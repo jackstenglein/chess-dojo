@@ -615,12 +615,8 @@
                 "days": "Dias",
                 "timePerDay": "Tempo por dia",
                 "perDay": "Definir por dia",
-                "overbooked": "Suas tarefas fixadas passam do tempo planejado em {days}.",
                 "unpin": "Desafixar",
-                "pin": "Fixar",
-                "overbookedDay": "{day} está sobrecarregado: as tarefas fixadas levam {allocated}, mas você planejou {goal}.",
-                "raiseGoal": "Planejar {time} para {day}",
-                "trimTasks": "Reduzir tarefas para {time}"
+                "pin": "Fixar"
             }
         },
         "activity": {

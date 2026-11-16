@@ -35,7 +35,7 @@ import { useLocalStorage } from 'usehooks-ts';
 import { useDoneColor } from '../barColor';
 import { CategoryLabel } from '../CategoryLabel';
 import { displayProgress } from '../full/FullTrainingPlanItem';
-import { OverbookedDayAlert } from '../OverbookedDayAlert';
+import { getDefaultLogMinutes } from '../pinSchedule';
 import { useTrainingPlanSections } from '../PlanMenu';
 import { ScheduleClassicalGameDaily } from '../ScheduleClassicalGame';
 import { SectionHeader } from '../SectionHeader';
@@ -114,8 +114,6 @@ export function DailyTrainingPlan() {
                 showProgress={!isLoading}
                 testId='today'
             />
-
-            {!isLoading && <OverbookedDayAlert dayIndex={new Date().getDay()} />}
 
             <Collapse in={expanded}>
                 {isLoading ? (
@@ -225,6 +223,12 @@ function DailyTrainingPlanInternal({
                     initialView={taskDialogView}
                     progress={user.progress[selectedTask.id]}
                     cohort={user.dojoCohort}
+                    initialMinutes={getDefaultLogMinutes(
+                        selectedTask.id,
+                        suggestionsByDay[new Date().getDay()],
+                        user,
+                        new Date().getDay(),
+                    )}
                 />
             )}
 
