@@ -1,4 +1,8 @@
 discordAuth: ''
 clientId: ''
 clientSecret: ''
+discordPublicKey: ''
 discordPurchasesWebhookUrl: ''
+githubToken: ''
+githubOwner: jackstenglein
+githubRepo: chess-dojo
