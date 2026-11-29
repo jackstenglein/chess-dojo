@@ -49,6 +49,11 @@ services:
       apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
 
+  ticketService:
+    path: ticketService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+
   coach:
     path: coach
     params:
