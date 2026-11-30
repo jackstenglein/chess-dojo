@@ -809,6 +809,15 @@ export function LiveMatchPage() {
             initialClock={feed.initialClock}
             increment={feed.increment}
             ply={ply}
+            // While the game is on, the side to move's line follows their clock.
+            thinking={
+                clocks.running
+                    ? {
+                          color: clocks.running,
+                          seconds: Math.round(clocks[clocks.running]),
+                      }
+                    : undefined
+            }
             onSelectPly={(p) =>
                 goTo(p === moves.length ? null : (findNode(tree, mainSans.slice(0, p)) ?? null))
             }

@@ -22,6 +22,12 @@ interface ClockGraphProps {
     onSelectPly: (ply: number) => void;
     /** Grows to fill the room its column has, with the graph taking the extra height. */
     fill?: boolean;
+    /**
+     * During the game, the side to move and their ticking clock. Their line runs
+     * on to it, so the graph moves with the clock. The ratings count only the
+     * moves played.
+     */
+    thinking?: { color: 'white' | 'black'; seconds: number };
 }
 
 const IDEAL = 'Ideal clock';
@@ -76,6 +82,7 @@ export function ClockGraph({
     ply,
     onSelectPly,
     fill,
+    thinking,
 }: ClockGraphProps) {
     const light = useLightMode();
     const white = shortName(whiteName, 'White');
@@ -88,9 +95,21 @@ export function ClockGraph({
     const currentMove = Math.ceil(ply / 2);
     const top = graph.white[0]?.seconds ?? 0;
     const data = useMemo((): UserSerie<ClockPoint>[] => {
+        // The side to move's line goes on to where their clock is now.
+        const withNow = (line: ClockPoint[], color: 'white' | 'black') =>
+            thinking?.color === color
+                ? [
+                      ...line,
+                      {
+                          moveNumber: Math.ceil((moves.length + 1) / 2),
+                          seconds: thinking.seconds,
+                          ply: moves.length,
+                      },
+                  ]
+                : line;
         const series: UserSerie<ClockPoint>[] = [
-            { label: white, data: graph.white },
-            { label: black, data: graph.black },
+            { label: white, data: withNow(graph.white, 'white') },
+            { label: black, data: withNow(graph.black, 'black') },
         ];
         if (graph.ideal.length > 0) {
             series.push({ label: IDEAL, data: graph.ideal });
@@ -105,7 +124,7 @@ export function ClockGraph({
             });
         }
         return series;
-    }, [graph, white, black, ply, currentMove, top]);
+    }, [graph, white, black, ply, currentMove, top, thinking, moves.length]);
 
     const getSeriesStyle = useCallback(
         (series: Series<ClockPoint>) => {
