@@ -808,6 +808,13 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                         : data.blackTimePerMove;
                                 onClickMove(moves[item.dataIndex]?.move ?? null);
                             }}
+                            onAxisClick={(_, event) => {
+                                if (event) {
+                                    onClickMove(
+                                        data.whiteTimePerMove[event.dataIndex]?.move ?? null,
+                                    );
+                                }
+                            }}
                         />
                     </Box>
                 </Stack>
