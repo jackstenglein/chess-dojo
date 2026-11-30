@@ -832,7 +832,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
     );
 };
 
-function TimeRatingCard({
+export function TimeRatingCard({
     backgroundColor,
     title,
     titleColor,
