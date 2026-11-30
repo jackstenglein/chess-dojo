@@ -41,7 +41,6 @@ import { AuthStatus, useAuth } from '../../../../auth/Auth';
 import { useChess } from '../../PgnBoard';
 import ResizeHandle from '../../ResizeHandle';
 import Explorer from '../../explorer/Explorer';
-import { PlayerOpeningTreeProvider } from '../../explorer/player/PlayerOpeningTree';
 import { UnderboardPgnText } from '../../pgnText/PgnText';
 import { ResizableData } from '../../resize';
 import Editor from './Editor';
@@ -457,9 +456,7 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
                                     />
                                 )}
                                 {underboard === DefaultUnderboardTab.Explorer && (
-                                    <PlayerOpeningTreeProvider>
-                                        <Explorer storageKey={explorerStorageKey} />
-                                    </PlayerOpeningTreeProvider>
+                                    <Explorer storageKey={explorerStorageKey} />
                                 )}
                                 {underboard === DefaultUnderboardTab.Settings && (
                                     <Settings showEditor={isOwner} sidePanelTabs={sidePanelTabs} />

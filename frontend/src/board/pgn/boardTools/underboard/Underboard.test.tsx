@@ -61,12 +61,6 @@ vi.mock('../../explorer/Explorer', () => ({
     },
 }));
 
-vi.mock('../../explorer/player/PlayerOpeningTree', () => ({
-    PlayerOpeningTreeProvider: ({ children }: { children: ReactNode }) => (
-        <div data-testid='player-opening-tree-provider'>{children}</div>
-    ),
-}));
-
 vi.mock('./Editor', () => ({
     default: function MockEditor({ focusEditor }: { focusEditor: boolean }) {
         const ref = useRef<HTMLInputElement>(null);
@@ -222,7 +216,6 @@ describe('Underboard side-panel tabs', () => {
             />,
         );
 
-        expect(screen.getByTestId('player-opening-tree-provider')).toBeInTheDocument();
         expect(explorerProps[0]).toEqual({ storageKey: 'analysis.left.explorerTab' });
     });
 
