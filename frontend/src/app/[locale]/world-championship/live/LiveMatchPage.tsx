@@ -801,6 +801,8 @@ export function LiveMatchPage() {
     // Both players' clocks over the game, with their time management ratings.
     const clockGraph = (
         <ClockGraph
+            // In the stream views it fills the room beside the board.
+            fill={!streamView}
             moves={moves}
             whiteName={feed.white?.name}
             blackName={feed.black?.name}
@@ -1346,10 +1348,7 @@ export function LiveMatchPage() {
                             {crosstableView}
                         </Stack>
                     ) : (
-                        <>
-                            {clockGraph}
-                            {crosstableView}
-                        </>
+                        crosstableView
                     )}
                     {feed.status === 'error' && (
                         <Alert severity='error' sx={fan('notice')}>
@@ -1402,6 +1401,9 @@ export function LiveMatchPage() {
                         username={username}
                         compact={streamView}
                     />
+                    {/* The stream views have room between the leaderboard and the guess,
+                        level with the board, so the clock is on the first screen. */}
+                    {!streamView && clockGraph}
                     {!streamView && guessPanel}
                 </Stack>
 
