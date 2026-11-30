@@ -1,11 +1,8 @@
 import { GameContext } from '@/context/useGame';
 import { Game } from '@/database/game';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PgnBoard from './PgnBoard';
-import { DefaultUnderboardTab } from './boardTools/underboard/underboardTabs';
-import { usePlayerOpeningTree } from './explorer/player/PlayerOpeningTree';
 
 interface FakeCall {
     type: 'set' | 'toggle';
@@ -126,35 +123,8 @@ vi.mock('./pgnText/PgnText', () => ({
     ResizablePgnText: () => null,
 }));
 vi.mock('./boardTools/underboard/Underboard', () => ({
-    // Stands in for a panel whose Explorer tab unmounts when another tab is selected.
-    default: function MockUnderboard({
-        buttonTestIdPrefix = 'left-',
-    }: {
-        buttonTestIdPrefix?: string;
-    }) {
-        const [explorerOpen, setExplorerOpen] = useState(true);
-        return (
-            <>
-                <button onClick={() => setExplorerOpen((open) => !open)}>
-                    {`Switch ${buttonTestIdPrefix}tab`}
-                </button>
-                {explorerOpen && <OpeningTreeProbe label={`${buttonTestIdPrefix}opponent`} />}
-            </>
-        );
-    },
+    default: () => null,
 }));
-
-function OpeningTreeProbe({ label }: { label: string }) {
-    const { sources, setSources } = usePlayerOpeningTree();
-    return (
-        <input
-            aria-label={label}
-            value={sources[0].username}
-            onChange={(e) => setSources([{ ...sources[0], username: e.target.value }])}
-        />
-    );
-}
-
 // The board area and Board stay real; everything around them is mocked.
 vi.mock('./PlayerHeader', () => ({
     default: () => null,
@@ -364,33 +334,5 @@ describe('PgnBoard navigation guard', () => {
             expect(fake.navigateToGame).toHaveBeenCalledWith('1500-1600', 'game-2');
         });
         expect(screen.queryByText('suggestedVariationWarning')).not.toBeInTheDocument();
-    });
-});
-
-describe('PgnBoard Repertoire Spy state', () => {
-    afterEach(() => {
-        cleanup();
-    });
-
-    it('keeps the state when a panel switches away from Explorer and back', () => {
-        render(
-            <div id='resize-container'>
-                <PgnBoard
-                    pgn={PGN_A}
-                    underboardTabs={[DefaultUnderboardTab.Explorer]}
-                    rightTabs={[DefaultUnderboardTab.Explorer]}
-                />
-            </div>,
-        );
-
-        fireEvent.change(screen.getByRole('textbox', { name: 'left-opponent' }), {
-            target: { value: 'flora' },
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Switch left-tab' }));
-        expect(screen.queryByRole('textbox', { name: 'left-opponent' })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Switch left-tab' }));
-
-        expect(screen.getByRole('textbox', { name: 'left-opponent' })).toHaveValue('flora');
-        expect(screen.getByRole('textbox', { name: 'right-opponent' })).toHaveValue('flora');
     });
 });

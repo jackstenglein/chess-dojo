@@ -166,6 +166,30 @@ test.describe('Player Opening Explorer', () => {
         expect(callCount.games).toBe(apiCallsAfterLoad.games);
     });
 
+    test('keeps the loaded tree after switching to Comments and back', async ({ page }) => {
+        const callCount = await mockChesscomRoutes(page);
+        await openPlayerTab(page);
+
+        await page.getByPlaceholder('Chess.com Username').fill('testuser');
+        await page.getByRole('button', { name: 'Load Games' }).click();
+
+        const playerTree = page.getByTestId('explorer-tab-player');
+        await expect(playerTree.getByRole('gridcell', { name: /e4/ })).toBeVisible({
+            timeout: 15000,
+        });
+        const apiCallsAfterLoad = { ...callCount };
+
+        await page.getByTestId('underboard-button-comments').click();
+        await page.getByTestId('underboard-button-explorer').click();
+
+        await expect(
+            page.getByRole('tab', { name: 'Repertoire Spy', selected: true }),
+        ).toBeVisible();
+        await expect(playerTree.getByRole('gridcell', { name: /e4/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Load Games' })).not.toBeVisible();
+        expect(callCount).toEqual(apiCallsAfterLoad);
+    });
+
     test('clear data resets the tree', async ({ page }) => {
         await mockChesscomRoutes(page);
         await openPlayerTab(page);

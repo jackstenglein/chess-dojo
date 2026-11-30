@@ -32,7 +32,6 @@ import {
 import { AutoSaveVariations } from './boardTools/underboard/settings/ViewerSettings';
 import { CoordinateSize } from './boardTools/underboard/settings/viewerSettingsConstants';
 import { DefaultUnderboardTab, UnderboardTab } from './boardTools/underboard/underboardTabs';
-import { PlayerOpeningTreeProvider } from './explorer/player/PlayerOpeningTree';
 import { ButtonProps as MoveButtonProps } from './pgnText/MoveButton';
 import { CONTAINER_ID } from './resize';
 import {
@@ -397,27 +396,24 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                         <RequestSnackbar request={autoSaveRequest} />
                         <GameContext.Provider value={guardedGameContext}>
                             <UndoDeleteProvider>
-                                {/* Above both panels so a loaded Repertoire Spy tree survives tab and panel switches. */}
-                                <PlayerOpeningTreeProvider>
-                                    <ResizableContainer
-                                        {...{
-                                            allowPanelHiding,
-                                            underboardTabs,
-                                            initialUnderboardTab,
-                                            rightTabs,
-                                            initialRightTab,
-                                            tabStorageKeyPrefix,
-                                            sidePanelTabs,
-                                            largeBoard,
-                                            showPlayerHeaders,
-                                            pgn,
-                                            fen,
-                                            startOrientation: gameOrientation,
-                                            onInitialize,
-                                            hideBoardButtons,
-                                        }}
-                                    />
-                                </PlayerOpeningTreeProvider>
+                                <ResizableContainer
+                                    {...{
+                                        allowPanelHiding,
+                                        underboardTabs,
+                                        initialUnderboardTab,
+                                        rightTabs,
+                                        initialRightTab,
+                                        tabStorageKeyPrefix,
+                                        sidePanelTabs,
+                                        largeBoard,
+                                        showPlayerHeaders,
+                                        pgn,
+                                        fen,
+                                        startOrientation: gameOrientation,
+                                        onInitialize,
+                                        hideBoardButtons,
+                                    }}
+                                />
                             </UndoDeleteProvider>
                         </GameContext.Provider>
                     </ChessContext.Provider>
