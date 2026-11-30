@@ -67,6 +67,7 @@ import { AddGameDialog } from './AddGameDialog';
 import { AdminView } from './AdminView';
 import { useAnalysis } from './analysisClient';
 import { BoardThemeButton } from './BoardThemeButton';
+import { ClockGraph } from './ClockGraph';
 import { ClockText } from './ClockText';
 import { formatResult, useCrosstable } from './crosstable';
 import { CrosstableView } from './CrosstableView';
@@ -797,6 +798,21 @@ export function LiveMatchPage() {
         />
     );
 
+    // Both players' clocks over the game, with their time management ratings.
+    const clockGraph = (
+        <ClockGraph
+            moves={moves}
+            whiteName={feed.white?.name}
+            blackName={feed.black?.name}
+            initialClock={feed.initialClock}
+            increment={feed.increment}
+            ply={ply}
+            onSelectPly={(p) =>
+                goTo(p === moves.length ? null : (findNode(tree, mainSans.slice(0, p)) ?? null))
+            }
+        />
+    );
+
     /** How each finished game ended, for the game picker. */
     const results = useMemo(() => {
         const byId: Record<string, string> = {};
@@ -1324,7 +1340,17 @@ export function LiveMatchPage() {
                         )}
                     </Box>
                     {streamView && <Box sx={fan('evals')}>{senseiEvals}</Box>}
-                    {streamView ? <Box sx={fan('cross')}>{crosstableView}</Box> : crosstableView}
+                    {streamView ? (
+                        <Stack spacing={2} sx={fan('cross')}>
+                            {clockGraph}
+                            {crosstableView}
+                        </Stack>
+                    ) : (
+                        <>
+                            {clockGraph}
+                            {crosstableView}
+                        </>
+                    )}
                     {feed.status === 'error' && (
                         <Alert severity='error' sx={fan('notice')}>
                             Could not load this game from Lichess.
