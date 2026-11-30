@@ -20,9 +20,13 @@ interface ClockGraphProps {
     ply: number;
     /** Goes to the position after the given ply of the game. */
     onSelectPly: (ply: number) => void;
+    /** Grows to fill the room its column has, with the graph taking the extra height. */
+    fill?: boolean;
 }
 
 const IDEAL = 'Ideal clock';
+/** The card is too narrow for the title and the ratings on one line. */
+const NARROW = '@container (max-width: 440px)';
 const CURRENT = 'Current move';
 
 const primaryAxis: AxisOptions<ClockPoint> = {
@@ -71,6 +75,7 @@ export function ClockGraph({
     increment,
     ply,
     onSelectPly,
+    fill,
 }: ClockGraphProps) {
     const light = useLightMode();
     const white = shortName(whiteName, 'White');
@@ -127,7 +132,15 @@ export function ClockGraph({
 
     const rated = graph.whiteRating || graph.blackRating;
     return (
-        <Paper variant='outlined' sx={{ p: 1.5 }} data-testid='clock-graph'>
+        <Paper
+            variant='outlined'
+            sx={{
+                p: 1.5,
+                containerType: 'inline-size',
+                ...(fill && { flex: '1 1 0', display: 'flex', flexDirection: 'column' }),
+            }}
+            data-testid='clock-graph'
+        >
             <Stack
                 direction='row'
                 spacing={1}
@@ -138,39 +151,58 @@ export function ClockGraph({
                     Clock
                 </Typography>
                 {rated && (
+                    <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ display: 'none', [NARROW]: { display: 'block' } }}
+                    >
+                        Time management
+                    </Typography>
+                )}
+                {rated && (
                     <Stack
                         direction='row'
                         spacing={1}
-                        sx={{ alignItems: 'center' }}
+                        sx={{ alignItems: 'center', [NARROW]: { flexBasis: '100%' } }}
                         data-testid='clock-ratings'
                     >
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                            variant='caption'
+                            color='text.secondary'
+                            sx={{ [NARROW]: { display: 'none' } }}
+                        >
                             Time management
                         </Typography>
-                        <TimeRatingCard
-                            backgroundColor='common.white'
-                            title={white}
-                            titleColor='grey.800'
-                            rating={graph.whiteRating?.rating ?? -1}
-                            ratingColor='common.black'
-                            area={graph.whiteRating?.area ?? 0}
-                            movedFasterTooltip='Moved faster than the ideal clock'
-                            movedSlowerTooltip='Moved slower than the ideal clock'
-                        />
-                        <TimeRatingCard
-                            backgroundColor='#121212'
-                            title={black}
-                            titleColor='rgba(255, 255, 255, 0.7)'
-                            rating={graph.blackRating?.rating ?? -1}
-                            ratingColor='common.white'
-                            area={graph.blackRating?.area ?? 0}
-                            movedFasterTooltip='Moved faster than the ideal clock'
-                            movedSlowerTooltip='Moved slower than the ideal clock'
-                        />
+                        <Box sx={{ [NARROW]: { flex: 1, minWidth: 0 } }}>
+                            <TimeRatingCard
+                                backgroundColor='common.white'
+                                title={white}
+                                titleColor='grey.800'
+                                rating={graph.whiteRating?.rating ?? -1}
+                                ratingColor='common.black'
+                                area={graph.whiteRating?.area ?? 0}
+                                movedFasterTooltip='Moved faster than the ideal clock'
+                                movedSlowerTooltip='Moved slower than the ideal clock'
+                                minWidth={0}
+                            />
+                        </Box>
+                        <Box sx={{ [NARROW]: { flex: 1, minWidth: 0 } }}>
+                            <TimeRatingCard
+                                backgroundColor='#121212'
+                                title={black}
+                                titleColor='rgba(255, 255, 255, 0.7)'
+                                rating={graph.blackRating?.rating ?? -1}
+                                ratingColor='common.white'
+                                area={graph.blackRating?.area ?? 0}
+                                movedFasterTooltip='Moved faster than the ideal clock'
+                                movedSlowerTooltip='Moved slower than the ideal clock'
+                                minWidth={0}
+                            />
+                        </Box>
                     </Stack>
                 )}
             </Stack>
-            <Box sx={{ width: 1, height: 220 }}>
+            <Box sx={fill ? { width: 1, flex: 1, minHeight: 160 } : { width: 1, height: 220 }}>
                 <Chart
                     options={{
                         data,
