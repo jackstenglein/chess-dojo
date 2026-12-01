@@ -925,7 +925,7 @@ function ClosestMoveClickHandler({
     return null;
 }
 
-function TimeRatingCard({
+export function TimeRatingCard({
     backgroundColor,
     title,
     titleColor,
@@ -934,6 +934,7 @@ function TimeRatingCard({
     area,
     movedFasterTooltip,
     movedSlowerTooltip,
+    minWidth = 120,
 }: {
     backgroundColor: string;
     title: string;
@@ -943,9 +944,11 @@ function TimeRatingCard({
     area: number;
     movedFasterTooltip: string;
     movedSlowerTooltip: string;
+    /** Narrow places can let the card shrink below its usual width. */
+    minWidth?: number;
 }) {
     return (
-        <Card sx={{ p: 1, minWidth: 120, backgroundColor }} elevation={10}>
+        <Card sx={{ p: 1, minWidth, backgroundColor }} elevation={10}>
             <Box
                 sx={{
                     display: 'grid',
