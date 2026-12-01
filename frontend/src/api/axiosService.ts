@@ -39,13 +39,6 @@ axiosService.interceptors.response.use(
             `${response.config.functionName ?? response.config.url} response:`,
             response,
         );
-        trackEvent(EventType.ApiRequest, {
-            result: 'success',
-            statusCode: response.status,
-            url: response.config.url,
-            functionName: response.config.functionName,
-            latencyMillis: response.latencyMillis,
-        });
         return response;
     },
     (err: AxiosError) => {
