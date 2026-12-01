@@ -6,8 +6,9 @@ import { WcLeaderboard } from '@jackstenglein/chess-dojo-common/src/wcLive/api';
 import CloseIcon from '@mui/icons-material/Close';
 import InfoIcon from '@mui/icons-material/InfoOutlined';
 import { Alert, Box, Button, IconButton, Paper, Popover, Stack, Typography } from '@mui/material';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
+import { BELOW_THREE_COLUMNS, PHONE } from './liveLayout';
 
 export type GuessState =
     | { kind: 'signed-out' }
@@ -28,22 +29,80 @@ interface GuessPanelProps {
     onGoLive: () => void;
     /** Right guesses and moves guessed among the moves played. */
     score?: { correct: number; guessed: number };
+    /**
+     * The panel sits above the stream in the fan view's two columns. It takes
+     * its short form there too, which leaves the stream more of the screen.
+     */
+    shortInTwoColumns?: boolean;
 }
 
-export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
+export function GuessPanel({ state, onGoLive, score, shortInTwoColumns }: GuessPanelProps) {
+    // In its short form the title and the guess share a line, which keeps the
+    // panel low enough to sit under the board or beside it. A phone always has
+    // the short form.
+    const short = shortInTwoColumns ? BELOW_THREE_COLUMNS : PHONE;
+    // The lines after the first one.
+    const ownLine = { [short]: { flexBasis: '100%' } };
+    const lowerLine = { [short]: { flexBasis: '100%', order: 1 } };
+
     // Once hidden, the instructions stay hidden; the ⓘ by the leaderboard has them all.
+    // Someone who has guessed once knows how it works, so a guess hides them too.
     const [hideHowTo, setHideHowTo] = useLocalStorage('wcLive.hideHowTo', false);
+    const hasGuessed = (score?.guessed ?? 0) > 0 || (state.kind === 'open' && !!state.guessSan);
+    useEffect(() => {
+        if (hasGuessed) {
+            setHideHowTo(true);
+        }
+    }, [hasGuessed, setHideHowTo]);
+    const hasScore = !!score && score.guessed > 0;
     return (
         <Paper
             elevation={8}
             data-testid='guess-panel'
-            sx={{ p: 2, border: 2, borderColor: 'primary.main', borderRadius: 2 }}
+            sx={{
+                p: 2,
+                border: 2,
+                borderColor: 'primary.main',
+                borderRadius: 2,
+                [short]: {
+                    px: 1.5,
+                    py: 1,
+                    // The blue border is enough to find the short panel.
+                    boxShadow: 'none',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'baseline',
+                    columnGap: 1,
+                },
+            }}
         >
-            <Typography variant='subtitle1' sx={{ fontWeight: 700 }}>
+            <Typography
+                variant='subtitle1'
+                sx={{
+                    fontWeight: 700,
+                    [short]: { fontSize: '0.875rem', flexGrow: hasScore ? 0 : 1 },
+                }}
+            >
                 Guess the move
             </Typography>
+            {hasScore && (
+                // In the short form the score is short too and shares the title's line.
+                <Typography
+                    variant='body2'
+                    color='text.secondary'
+                    title='Moves guessed right in this game'
+                    data-testid='guess-score-short'
+                    sx={{
+                        display: 'none',
+                        fontVariantNumeric: 'tabular-nums',
+                        [short]: { display: 'block', flexGrow: 1 },
+                    }}
+                >
+                    {score.correct}/{score.guessed}
+                </Typography>
+            )}
             {state.kind === 'signed-out' && (
-                <Typography variant='body2' sx={{ mt: 1 }}>
+                <Typography variant='body2' sx={{ mt: 1, ...ownLine }}>
                     <Link
                         href={`/signin?redirectUri=${encodeURIComponent('/world-championship/live')}`}
                     >
@@ -53,12 +112,12 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                 </Typography>
             )}
             {state.kind === 'game-over' && (
-                <Typography variant='body2' sx={{ mt: 1 }}>
+                <Typography variant='body2' sx={{ mt: 1, ...ownLine }}>
                     This game is over. Guessing opens again for the next game.
                 </Typography>
             )}
             {state.kind === 'not-live' && (
-                <Stack direction='row' spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
+                <Stack direction='row' spacing={1} sx={{ mt: 1, alignItems: 'center', ...ownLine }}>
                     <Typography variant='body2'>You can guess from the live position.</Typography>
                     <Button size='small' variant='contained' onClick={onGoLive}>
                         Go live
@@ -68,7 +127,10 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
             {state.kind === 'open' && (
                 <>
                     {!hideHowTo && (
-                        <Stack direction='row' sx={{ mt: 1, alignItems: 'flex-start' }}>
+                        <Stack
+                            direction='row'
+                            sx={{ mt: 1, alignItems: 'flex-start', ...lowerLine }}
+                        >
                             <Typography variant='body2' sx={{ flexGrow: 1 }}>
                                 {state.altToGuess ? (
                                     <>
@@ -91,7 +153,14 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                             </IconButton>
                         </Stack>
                     )}
-                    <Typography sx={{ mt: 1, fontSize: '1.25rem', fontWeight: 800 }}>
+                    <Typography
+                        sx={{
+                            mt: 1,
+                            fontSize: '1.25rem',
+                            fontWeight: 800,
+                            [short]: { mt: 0, fontSize: '1rem' },
+                        }}
+                    >
                         {state.saving
                             ? 'Saving…'
                             : state.guessSan
@@ -99,14 +168,18 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                               : 'No guess yet'}
                     </Typography>
                     {state.error && (
-                        <Alert severity='warning' sx={{ mt: 1 }}>
+                        <Alert severity='warning' sx={{ mt: 1, ...lowerLine }}>
                             {state.error}
                         </Alert>
                     )}
                 </>
             )}
-            {score && score.guessed > 0 && (
-                <Typography variant='body2' color='text.secondary' sx={{ mt: 1 }}>
+            {hasScore && (
+                <Typography
+                    variant='body2'
+                    color='text.secondary'
+                    sx={{ mt: 1, [short]: { display: 'none' } }}
+                >
                     This game: {score.correct} of {score.guessed} guessed right
                 </Typography>
             )}
@@ -184,8 +257,10 @@ export function Leaderboard({ gameName, leaderboard, username, compact }: Leader
                         fontSize: '0.9rem',
                     }}
                 >
+                    {/* The name people chose, not the account ID (google_1234…). The
+                        link still goes to the profile by ID. */}
                     <Link href={`/profile/${e.username}`} sx={{ color: 'text.primary' }}>
-                        {e.username}
+                        {e.displayName || e.username}
                     </Link>
                 </Typography>
                 <Box

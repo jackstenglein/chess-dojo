@@ -40,21 +40,27 @@ export function usePlayerOpeningTree(): PlayerOpeningTreeContextType {
     return context;
 }
 
+interface OpeningTreeWorker {
+    worker: Worker;
+    factory: Remote<OpeningTreeLoaderFactory>;
+}
+
 export function PlayerOpeningTreeProvider({ children }: { children: ReactNode }) {
     const t = useTranslations('analysisBoard.explorer.player');
     const [sources, setSources] = useState([DEFAULT_PLAYER_SOURCE]);
     const [isLoading, setIsLoading] = useState(false);
     const [indexedCount, setIndexedCount] = useState(-1);
-    const workerRef = useRef<Remote<OpeningTreeLoaderFactory>>(undefined);
+    const workerRef = useRef<OpeningTreeWorker>(undefined);
     const openingTree = useRef<OpeningTree>(undefined);
     const loadComplete = useRef(false);
     const [filters, readonlyFilters] = useGameFilters(sources);
 
     useEffect(() => {
-        const worker = new Worker(new URL('./OpeningTreeLoader.ts', import.meta.url));
-        const proxy = wrap<OpeningTreeLoaderFactory>(worker);
-        workerRef.current = proxy;
-        return proxy[releaseProxy];
+        return () => {
+            workerRef.current?.factory[releaseProxy]();
+            workerRef.current?.worker.terminate();
+            workerRef.current = undefined;
+        };
     }, []);
 
     const onLoad = useCallback(async () => {
@@ -77,10 +83,12 @@ export function PlayerOpeningTreeProvider({ children }: { children: ReactNode })
             return;
         }
 
-        const loader = await workerRef.current?.newLoader();
-        if (!loader) {
-            return;
+        // Started on first load so boards that never use the Repertoire Spy don't spawn a worker.
+        if (!workerRef.current) {
+            const worker = new Worker(new URL('./OpeningTreeLoader.ts', import.meta.url));
+            workerRef.current = { worker, factory: wrap<OpeningTreeLoaderFactory>(worker) };
         }
+        const loader = await workerRef.current.factory.newLoader();
 
         setIsLoading(true);
         setIndexedCount(0);

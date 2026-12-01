@@ -432,54 +432,60 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
                                 })}
                             </Menu>
 
-                            <Stack
-                                data-testid={`${buttonTestIdPrefix}underboard-tab-content`}
-                                sx={{
-                                    overflowY:
-                                        underboard === DefaultUnderboardTab.PgnText
-                                            ? 'hidden'
-                                            : 'auto',
-                                    flexGrow: 1,
-                                    minHeight: 0,
-                                }}
-                            >
-                                {underboard === DefaultUnderboardTab.Directories && <Directories />}
-                                {underboard === DefaultUnderboardTab.PgnText && (
-                                    <UnderboardPgnText />
-                                )}
-                                {underboard === DefaultUnderboardTab.Tags && (
-                                    <Tags game={game} allowEdits={isOwner} />
-                                )}
-                                {underboard === DefaultUnderboardTab.Editor && (
-                                    <Editor
-                                        hidden={hidden}
-                                        focusEditor={focusEditor && !hidden}
-                                        setFocusEditor={setFocusEditor}
-                                    />
-                                )}
-                                {underboard === DefaultUnderboardTab.Explorer && (
-                                    <PlayerOpeningTreeProvider>
+                            {/* Outside the tab check so a loaded Repertoire Spy tree survives tab switches. */}
+                            <PlayerOpeningTreeProvider>
+                                <Stack
+                                    data-testid={`${buttonTestIdPrefix}underboard-tab-content`}
+                                    sx={{
+                                        overflowY:
+                                            underboard === DefaultUnderboardTab.PgnText
+                                                ? 'hidden'
+                                                : 'auto',
+                                        flexGrow: 1,
+                                        minHeight: 0,
+                                    }}
+                                >
+                                    {underboard === DefaultUnderboardTab.Directories && (
+                                        <Directories />
+                                    )}
+                                    {underboard === DefaultUnderboardTab.PgnText && (
+                                        <UnderboardPgnText />
+                                    )}
+                                    {underboard === DefaultUnderboardTab.Tags && (
+                                        <Tags game={game} allowEdits={isOwner} />
+                                    )}
+                                    {underboard === DefaultUnderboardTab.Editor && (
+                                        <Editor
+                                            hidden={hidden}
+                                            focusEditor={focusEditor && !hidden}
+                                            setFocusEditor={setFocusEditor}
+                                        />
+                                    )}
+                                    {underboard === DefaultUnderboardTab.Explorer && (
                                         <Explorer storageKey={explorerStorageKey} />
-                                    </PlayerOpeningTreeProvider>
-                                )}
-                                {underboard === DefaultUnderboardTab.Settings && (
-                                    <Settings showEditor={isOwner} sidePanelTabs={sidePanelTabs} />
-                                )}
-                                {underboard === DefaultUnderboardTab.Clocks && (
-                                    <ClockUsage showEditor={isOwner} />
-                                )}
-                                {underboard === DefaultUnderboardTab.Comments && (
-                                    <Comments
-                                        isReadonly={!isAuthenticated}
-                                        focusEditor={focusCommenter && !hidden}
-                                        setFocusEditor={setFocusCommenter}
-                                    />
-                                )}
-                                {underboard === DefaultUnderboardTab.Share && <ShareTab />}
-                                {underboard === DefaultUnderboardTab.Tools && <Tools />}
+                                    )}
+                                    {underboard === DefaultUnderboardTab.Settings && (
+                                        <Settings
+                                            showEditor={isOwner}
+                                            sidePanelTabs={sidePanelTabs}
+                                        />
+                                    )}
+                                    {underboard === DefaultUnderboardTab.Clocks && (
+                                        <ClockUsage showEditor={isOwner} />
+                                    )}
+                                    {underboard === DefaultUnderboardTab.Comments && (
+                                        <Comments
+                                            isReadonly={!isAuthenticated}
+                                            focusEditor={focusCommenter && !hidden}
+                                            setFocusEditor={setFocusCommenter}
+                                        />
+                                    )}
+                                    {underboard === DefaultUnderboardTab.Share && <ShareTab />}
+                                    {underboard === DefaultUnderboardTab.Tools && <Tools />}
 
-                                {customTab?.element}
-                            </Stack>
+                                    {customTab?.element}
+                                </Stack>
+                            </PlayerOpeningTreeProvider>
                         </Card>
                     </Stack>
                 </Stack>

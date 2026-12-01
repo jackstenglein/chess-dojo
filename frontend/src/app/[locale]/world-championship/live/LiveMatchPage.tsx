@@ -1,5 +1,6 @@
 'use client';
 
+import { useApi } from '@/api/Api';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Chess } from '@/board/Board';
 import type { Square } from '@jackstenglein/chess';
@@ -37,6 +38,7 @@ import AddIcon from '@mui/icons-material/Add';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import FirstPageIcon from '@mui/icons-material/FirstPage';
+import HeadsetMicIcon from '@mui/icons-material/HeadsetMic';
 import LastPageIcon from '@mui/icons-material/LastPage';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
@@ -46,6 +48,7 @@ import {
     Box,
     Button,
     Container,
+    GlobalStyles,
     IconButton,
     Paper,
     Stack,
@@ -55,15 +58,20 @@ import {
     ToggleButtonGroup,
     Tooltip,
     Typography,
+    useMediaQuery,
 } from '@mui/material';
 import { isAxiosError } from 'axios';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import { AddGameDialog } from './AddGameDialog';
 import { AdminView } from './AdminView';
 import { useAnalysis } from './analysisClient';
-import { useCrosstable } from './crosstable';
+import { BoardThemeButton } from './BoardThemeButton';
+import { ClockGraph } from './ClockGraph';
+import { ClockText } from './ClockText';
+import { formatResult, useCrosstable } from './crosstable';
 import { CrosstableView } from './CrosstableView';
+import { GamePicker } from './GamePicker';
 import { GuessPanel, GuessState, Leaderboard } from './GuessTheMove';
 import { useGuestAccess } from './guestAccess';
 import {
@@ -78,13 +86,43 @@ import {
     useRoundFeed,
 } from './lichessFeed';
 import { LiveBoard } from './LiveBoard';
+import {
+    ANALYSIS_LANDSCAPE_BOARD,
+    ANALYSIS_PHONE_LANDSCAPE,
+    boardColumnWidth,
+    FAN_STREAM_MAX_HEIGHT,
+    FAN_TABLET_BOARD,
+    FAN_UPRIGHT_WIDE_BOARD,
+    fanBoardBlockSx,
+    fanLandscapeBoard,
+    fanLandscapeGrid,
+    fanLandscapeStreamSx,
+    FanPart,
+    fanPartSx,
+    fanSmallLandscapeGrid,
+    fanTabletSidesSx,
+    fanTopBarSx,
+    fanTwoColumnGrid,
+    fanUnwrapSx,
+    fanUprightWideGrid,
+    parseLayout,
+    PHONE,
+    PHONE_LANDSCAPE,
+    resolveLayout,
+    SMALL_PHONE_LANDSCAPE,
+    TABLET_UPRIGHT,
+    TWO_COLUMNS,
+    UPRIGHT_WIDE,
+    WcLayout,
+} from './liveLayout';
 import { useActAs } from './localTesting';
 import { useMoveSounds } from './moveSounds';
 import { Notation } from './Notation';
+import { PLAYER_COLUMN_WIDTH, PlayerColumn } from './PlayerColumn';
 import { PlayerPhoto } from './PlayerPhoto';
-import { EVAL_BAR_WIDTH, EvalBar, SenseiStrip } from './SenseiEval';
+import { EVAL_BAR_GAP, EVAL_BAR_WIDTH, EvalAverage, EvalBar, SenseiStrip } from './SenseiEval';
 import { GuestLinks, SenseiPanel } from './SenseiPanel';
-import { TwitchEmbed } from './TwitchEmbed';
+import { StreamEmbed } from './StreamEmbed';
 import {
     addCustomGame,
     getLeaderboard,
@@ -128,6 +166,7 @@ const CUSTOM_NUMBER_BASE = 1000;
 
 export function LiveMatchPage() {
     const { user, status: authStatus } = useAuth();
+    const api = useApi();
     // On a local test run, ?as=<username> acts as that user. Never on the real site.
     const actAs = useActAs();
     const username = actAs ?? user?.username;
@@ -232,6 +271,8 @@ export function LiveMatchPage() {
     const mainSans = useMemo(() => moves.map((m) => m.san), [moves]);
     // A sensei's moves go on the analysis board. Holding Alt makes a move a guess instead.
     const altHeld = useRef(false);
+    // The board writes its drawn size here, so the player bars end where it ends.
+    const layoutRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Alt') {
@@ -299,6 +340,8 @@ export function LiveMatchPage() {
         ply++;
     }
     const atLive = node.mainline && node.ply === moves.length;
+    // A finished game has no live move, so the button to its latest move says "Last move".
+    const latestMoveLabel = gameOver ? 'Last move' : 'Live';
     const fen = node.fen;
 
     /** Shows a position: shared with the other senseis, or just here for fans. Null is live. */
@@ -360,18 +403,50 @@ export function LiveMatchPage() {
 
     // Two layouts. The stream view puts the ChessDojo stream beside the board and
     // the sensei evals under it; the analysis view keeps the evals by the notation
-    // and the stream below. Viewers start on the stream view, senseis on the
-    // analysis view, and a choice made with the switch is remembered.
-    const [savedLayout, setSavedLayout] = useLocalStorage<'stream' | 'analysis' | null>(
-        'wcLive.layout',
-        null,
-    );
-    const layout = savedLayout ?? (canAnalyze ? 'analysis' : 'stream');
+    // and the stream below. Viewers always have the stream view. Senseis start on
+    // the analysis view, and the browser remembers the view they pick with the switch.
+    // Analysis view 2 is analysis view 1 with the players and clocks in a column
+    // left of the board, the way chess.com shows a broadcast. A phone has no room
+    // for the column, so there it falls back to the player bars.
+    //
+    // The view someone picks is saved in this browser and on their account, so it
+    // follows them to other devices. The account's choice wins. A local test run
+    // acting as someone else (?as=) leaves the signed-in account alone.
+    const [savedLayout, setSavedLayout] = useLocalStorage<WcLayout | null>('wcLive.layout', null);
+    const accountLayout = actAs ? null : parseLayout(user?.wcLiveLayout);
+    const layout = resolveLayout(accountLayout ?? parseLayout(savedLayout), canAnalyze);
+    const chooseLayout = (next: WcLayout) => {
+        setSavedLayout(next);
+        if (!actAs && user && user.wcLiveLayout !== next) {
+            // The browser keeps the choice even if saving it to the account fails.
+            api.updateUser({ wcLiveLayout: next }).catch(() => undefined);
+        }
+    };
     const streamView = layout === 'stream';
+    const playerColumn = layout === 'analysis2';
+    // The games show only once the browser has loaded them, so the server never
+    // renders them. That makes it safe to ask for the screen's real size on the
+    // first render.
+    const phone = useMediaQuery(PHONE, { noSsr: true });
+    const twoColumns = useMediaQuery(TWO_COLUMNS, { noSsr: true });
+    const uprightWide = useMediaQuery(UPRIGHT_WIDE, { noSsr: true });
+    const phoneLandscape = useMediaQuery(PHONE_LANDSCAPE, { noSsr: true });
+    /** Only the fan view rearranges its parts on a phone. */
+    const fan = (part: FanPart) => (streamView ? fanPartSx(part) : {});
 
     // The Admin tab. The page always opens on a game, never here.
     const canAdmin = !!user?.isAdmin || (!!actAs && isSensei);
     const [adminOpen, setAdminOpen] = useState(false);
+    // In two columns, and on a phone on its side, a fan has no row above the
+    // board. The game picker is beside the board, which gets the height. A
+    // sensei keeps the row, which also holds the switch between the views. So
+    // does the Admin view, which hides everything under the row.
+    const fanWithoutTabs = streamView && !canAnalyze;
+    const pickerBeside =
+        fanWithoutTabs && (twoColumns || phoneLandscape) && !(adminOpen && canAdmin);
+    // One column has the game picker above the board. In the fan view so does a
+    // large tablet held upright.
+    const picker = phone || (streamView && uprightWide);
 
     const selectRound = (id: string) => {
         setAdminOpen(false);
@@ -698,13 +773,130 @@ export function LiveMatchPage() {
             <SenseiStrip roster={roster} pins={bar.pins} />
         );
 
+    const guessPanel = (
+        <GuessPanel
+            state={guessState}
+            onGoLive={() => goTo(null)}
+            score={myScore}
+            shortInTwoColumns={streamView}
+        />
+    );
+    const crosstableView = (
+        <CrosstableView
+            table={crosstable}
+            currentNumber={round?.number}
+            liveNumber={rounds.find((r) => r.ongoing && r.number > 0)?.number}
+            onSelectGame={(n) => {
+                const r = rounds.find((x) => x.number === n);
+                if (r) {
+                    selectRound(r.id);
+                }
+            }}
+            // In two columns and on a phone on its side, the fan view has the table in
+            // the narrow column beside the board.
+            narrow={streamView && (twoColumns || phoneLandscape)}
+        />
+    );
+
+    // Both players' clocks over the game, with their time management ratings.
+    const clockGraph = (
+        <ClockGraph
+            // In the stream views it fills the room beside the board.
+            fill={!streamView}
+            moves={moves}
+            whiteName={feed.white?.name}
+            blackName={feed.black?.name}
+            initialClock={feed.initialClock}
+            increment={feed.increment}
+            ply={ply}
+            // While the game is on, the side to move's line follows their clock.
+            thinking={
+                clocks.running
+                    ? {
+                          color: clocks.running,
+                          seconds: Math.round(clocks[clocks.running]),
+                      }
+                    : undefined
+            }
+            onSelectPly={(p) =>
+                goTo(p === moves.length ? null : (findNode(tree, mainSans.slice(0, p)) ?? null))
+            }
+        />
+    );
+
+    /** How each finished game ended, for the game picker. */
+    const results = useMemo(() => {
+        const byId: Record<string, string> = {};
+        for (const r of rounds) {
+            const inMatch = !r.pgnUrl && crosstable?.games.find((g) => g.number === r.number);
+            const result =
+                r.id === roundId && feed.result !== '*'
+                    ? feed.result
+                    : inMatch
+                      ? inMatch.result
+                      : '*';
+            const shown = formatResult(result);
+            if (shown) {
+                byId[r.id] = shown;
+            }
+        }
+        return byId;
+    }, [rounds, roundId, feed.result, crosstable]);
+    // The picker stands above the board on a screen with one column, and beside
+    // the board in two columns and on a phone on its side.
+    const gamePicker = (
+        <GamePicker
+            rounds={rounds}
+            roundId={roundId}
+            onSelect={selectRound}
+            admin={canAdmin ? { open: adminOpen, onOpen: () => setAdminOpen(true) } : undefined}
+            onRemove={isSensei ? (id) => void removeGame(id) : undefined}
+            results={results}
+        />
+    );
+
+    const notation = (
+        <Notation
+            root={tree}
+            current={node}
+            moves={moves}
+            guesses={myGuesses}
+            onSelect={goTo}
+            onLive={atLive ? undefined : () => goTo(null)}
+            gameOver={gameOver}
+            onPromote={canAnalyze ? (n) => analysisApi.promote(n.path) : undefined}
+            onDelete={canAnalyze ? (n) => analysisApi.remove(n.path) : undefined}
+            // In the stream view the moves scroll in a short box, so the stream
+            // under them starts higher up, next to the board.
+            compact={streamView}
+            fill={!streamView}
+        />
+    );
+
     // ---- Layout ----------------------------------------------------------
     const topColor = orientation === 'white' ? 'black' : 'white';
     const bottomColor = orientation;
     const player = (color: 'white' | 'black') => (color === 'white' ? feed.white : feed.black);
 
     return (
-        <Container maxWidth='xl' sx={{ py: { xs: 2, md: 3 } }}>
+        <Container
+            maxWidth='xl'
+            sx={{
+                py: { xs: 2, md: 3 },
+                // A phone gives the board the width that wider margins would take.
+                px: { xs: 1.5, sm: 3 },
+                ...(streamView && {
+                    // The board's column ends 5px above the bottom of the screen. With
+                    // the same margin under the page, the board is still in its place
+                    // when the page has scrolled to its end.
+                    [TWO_COLUMNS]: { pb: '5px' },
+                    [PHONE_LANDSCAPE]: { py: 1 },
+                }),
+            }}
+        >
+            {/* The two views differ in height. Reserving room for the scrollbar stops
+                the page from shifting sideways when a switch adds or removes one. */}
+            <GlobalStyles styles={{ html: { scrollbarGutter: 'stable' } }} />
             {actAs && (
                 <Alert severity='warning' sx={{ mb: 2 }} data-testid='acting-as'>
                     Local test: acting as <b>{actAs}</b>
@@ -731,12 +923,12 @@ export function LiveMatchPage() {
                     {guestAccess.error}
                 </Alert>
             )}
-            <Stack spacing={0.5} sx={{ mb: 2 }}>
-                <Typography variant='h4' component='h1' sx={{ fontWeight: 800 }}>
-                    Gukesh vs Sindarov · Live
-                </Typography>
-                <Typography color='text.secondary'>2026 World Championship, Geneva.</Typography>
-            </Stack>
+            {/* Screen readers and search engines get the title. It is not shown on
+                screen, because its 86px would push the bottom of the page out of view
+                on a laptop. */}
+            <Typography component='h1' sx={visuallyHidden}>
+                Gukesh vs Sindarov · Live. 2026 World Championship, Geneva.
+            </Typography>
 
             {roundsError && rounds.length === 0 && (
                 <Alert severity='error' sx={{ mb: 2 }}>
@@ -744,77 +936,97 @@ export function LiveMatchPage() {
                 </Alert>
             )}
 
-            {rounds.length > 0 && (
-                <Stack direction='row' sx={{ alignItems: 'center', mb: 2, minWidth: 0 }}>
-                    <Tabs
-                        value={adminOpen ? ADMIN_TAB : (roundId ?? false)}
-                        onChange={(_, id: string) =>
-                            id === ADMIN_TAB ? setAdminOpen(true) : selectRound(id)
-                        }
-                        variant='scrollable'
-                        scrollButtons='auto'
-                        sx={{ flexGrow: 1, minWidth: 0 }}
-                    >
-                        {canAdmin && (
-                            <Tab
-                                value={ADMIN_TAB}
-                                label='Admin'
-                                sx={{ textTransform: 'none', fontWeight: 700 }}
-                            />
-                        )}
-                        {rounds.map((r) => (
-                            <Tab
-                                key={r.id}
-                                value={r.id}
-                                sx={{ textTransform: 'none' }}
-                                label={
-                                    r.pgnUrl && isSensei ? (
-                                        <Stack direction='row' sx={{ alignItems: 'center' }}>
-                                            {r.name}
-                                            <Box
-                                                component='span'
-                                                role='button'
-                                                aria-label={`Remove ${r.name}`}
-                                                title='Remove this game'
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    void removeGame(r.id);
-                                                }}
-                                                sx={{
-                                                    ml: 0.75,
-                                                    px: 0.5,
-                                                    borderRadius: 0.5,
-                                                    color: 'text.secondary',
-                                                    '&:hover': { bgcolor: 'action.hover' },
-                                                }}
-                                            >
-                                                ×
-                                            </Box>
-                                        </Stack>
-                                    ) : r.ongoing ? (
-                                        `${r.name} · live`
-                                    ) : (
-                                        r.name
-                                    )
-                                }
-                            />
-                        ))}
-                    </Tabs>
-                    <ToggleButtonGroup
-                        size='small'
-                        exclusive
-                        value={layout}
-                        onChange={(_, v: 'stream' | 'analysis' | null) => v && setSavedLayout(v)}
-                        aria-label='Page layout'
-                        sx={{ flexShrink: 0, ml: 1, display: { xs: 'none', sm: 'flex' } }}
-                    >
-                        <ToggleButton value='stream' sx={{ textTransform: 'none', py: 0.25 }}>
-                            Stream view
-                        </ToggleButton>
-                        <ToggleButton value='analysis' sx={{ textTransform: 'none', py: 0.25 }}>
-                            Analysis view
-                        </ToggleButton>
-                    </ToggleButtonGroup>
+            {rounds.length > 0 && !pickerBeside && (
+                <Stack
+                    direction='row'
+                    sx={{ alignItems: 'center', mb: picker ? 1 : 2, minWidth: 0 }}
+                >
+                    {picker ? (
+                        gamePicker
+                    ) : (
+                        <Tabs
+                            value={adminOpen ? ADMIN_TAB : (roundId ?? false)}
+                            onChange={(_, id: string) =>
+                                id === ADMIN_TAB ? setAdminOpen(true) : selectRound(id)
+                            }
+                            variant='scrollable'
+                            scrollButtons='auto'
+                            sx={{ flexGrow: 1, minWidth: 0 }}
+                        >
+                            {canAdmin && (
+                                <Tab
+                                    value={ADMIN_TAB}
+                                    label='Admin'
+                                    sx={{ textTransform: 'none', fontWeight: 700 }}
+                                />
+                            )}
+                            {rounds.map((r) => (
+                                <Tab
+                                    key={r.id}
+                                    value={r.id}
+                                    sx={{ textTransform: 'none' }}
+                                    label={
+                                        r.pgnUrl && isSensei ? (
+                                            <Stack direction='row' sx={{ alignItems: 'center' }}>
+                                                {r.name}
+                                                <Box
+                                                    component='span'
+                                                    role='button'
+                                                    aria-label={`Remove ${r.name}`}
+                                                    title='Remove this game'
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        void removeGame(r.id);
+                                                    }}
+                                                    sx={{
+                                                        ml: 0.75,
+                                                        px: 0.5,
+                                                        borderRadius: 0.5,
+                                                        color: 'text.secondary',
+                                                        '&:hover': { bgcolor: 'action.hover' },
+                                                    }}
+                                                >
+                                                    ×
+                                                </Box>
+                                            </Stack>
+                                        ) : r.ongoing ? (
+                                            `${r.name} · live`
+                                        ) : (
+                                            r.name
+                                        )
+                                    }
+                                />
+                            ))}
+                        </Tabs>
+                    )}
+                    {canAnalyze && (
+                        <ToggleButtonGroup
+                            size='small'
+                            exclusive
+                            value={layout}
+                            onChange={(_, v: WcLayout | null) => v && chooseLayout(v)}
+                            aria-label='Page layout'
+                            sx={{ flexShrink: 0, ml: 1, display: { xs: 'none', sm: 'flex' } }}
+                        >
+                            <ToggleButton value='stream' sx={{ textTransform: 'none', py: 0.25 }}>
+                                Fan view
+                            </ToggleButton>
+                            {/* The two streamer views show a headset, numbered; the tooltip
+                                and the label still name them. */}
+                            {(['analysis', 'analysis2'] as const).map((value, i) => (
+                                <ToggleButton
+                                    key={value}
+                                    value={value}
+                                    aria-label={`Stream view ${i + 1}`}
+                                    title={`Stream view ${i + 1}`}
+                                    sx={{ textTransform: 'none', py: 0.25, gap: 0.5 }}
+                                >
+                                    <HeadsetMicIcon sx={{ fontSize: '1.1rem' }} />
+                                    {i + 1}
+                                </ToggleButton>
+                            ))}
+                        </ToggleButtonGroup>
+                    )}
                     {isSensei && (
                         <Button
                             size='small'
@@ -831,231 +1043,394 @@ export function LiveMatchPage() {
             {adminOpen && canAdmin && <AdminView rounds={rounds} initialRoundId={roundId} />}
 
             <Box
+                ref={layoutRef}
                 sx={{
                     display: adminOpen && canAdmin ? 'none' : 'grid',
                     columnGap: 3,
                     rowGap: 1,
                     alignItems: 'start',
-                    // Board, then the notation, then the leaderboard, with the stream
-                    // under the notation and leaderboard so it plays beside the board.
-                    // The top player bar has a row of its own, so the board, the
-                    // notation and the leaderboard all start on the same line. On a
-                    // phone everything stacks, with the stream under the board.
-                    gridTemplateColumns: {
-                        xs: '1fr',
-                        md: 'minmax(0, 1fr) 340px',
-                        // The leaderboard needs no more than this; wider only spreads it out.
-                        lg: 'minmax(0, 620px) 340px minmax(280px, 360px)',
-                    },
-                    gridTemplateAreas: streamView
+                    // Board, then the notation, then the leaderboard. In the stream view
+                    // on a wide screen the stream sits above the notation and leaderboard,
+                    // beside the board. In the analysis view it is under all three. The
+                    // top player bar has a row of its own, so everything beside the board
+                    // starts on the same line. On a phone everything stacks.
+                    gridTemplateColumns: playerColumn
                         ? {
-                              xs: '"top" "board" "twitch" "moves" "leaders"',
-                              md: '"top ." "board moves" "twitch twitch" "leaders leaders"',
-                              lg: '"top . ." "board moves leaders" "board twitch twitch"',
+                              xs: '1fr',
+                              md: `${PLAYER_COLUMN_WIDTH}px minmax(0, 1fr)`,
+                              // The notation and the leaderboard sit side by side right of the
+                              // board, a little narrower than in the other views so the board
+                              // keeps its size.
+                              lg: `${PLAYER_COLUMN_WIDTH}px minmax(0, 1fr) 260px 260px`,
+                              xl: `${PLAYER_COLUMN_WIDTH}px minmax(0, 1fr) 300px 300px`,
                           }
                         : {
-                              xs: '"top" "board" "moves" "leaders" "twitch"',
-                              md: '"top ." "board moves" "leaders leaders" "twitch twitch"',
-                              lg: '"top . ." "board moves leaders" "twitch twitch twitch"',
+                              xs: '1fr',
+                              // On a tablet on its side, or in a short window, the board is
+                              // no taller than the screen has room for. The column beside
+                              // the board takes the width that frees up.
+                              md: `${boardColumnWidth(!fanWithoutTabs)} minmax(340px, 1fr)`,
+                              // The leaderboard needs no more than this; wider only spreads it out.
+                              lg: 'minmax(0, 620px) 340px minmax(280px, 360px)',
                           },
-                    // In the stream view the board spans the notation row and the stream row.
-                    gridTemplateRows: streamView ? { lg: 'auto auto 1fr' } : undefined,
+                    gridTemplateAreas: streamView
+                        ? {
+                              // A phone stacks the parts in the order liveLayout gives them.
+                              xs: 'none',
+                              md: fanTwoColumnGrid.gridTemplateAreas,
+                              lg: '"top . ." "board twitch twitch" "board moves leaders"',
+                          }
+                        : playerColumn
+                          ? {
+                                xs: '"top" "board" "moves" "leaders" "twitch"',
+                                md: '"players board" "moves moves" "leaders leaders" "twitch twitch"',
+                                lg: '"players board moves leaders" "twitch twitch twitch twitch"',
+                            }
+                          : {
+                                xs: '"top" "board" "moves" "leaders" "twitch"',
+                                md: '"top ." "board moves" "leaders leaders" "twitch twitch"',
+                                lg: '"top . ." "board moves leaders" "twitch twitch twitch"',
+                            },
+                    // In the stream view the board spans the stream row and the notation row.
+                    gridTemplateRows: streamView
+                        ? { md: fanTwoColumnGrid.gridTemplateRows, lg: 'auto auto 1fr' }
+                        : undefined,
+                    ...(streamView && {
+                        [UPRIGHT_WIDE]: fanUprightWideGrid,
+                        [PHONE_LANDSCAPE]: fanLandscapeGrid,
+                        [SMALL_PHONE_LANDSCAPE]: fanSmallLandscapeGrid,
+                    }),
                 }}
             >
-                <Box sx={{ minWidth: 0, gridArea: 'top' }}>
+                <Box
+                    sx={{
+                        minWidth: 0,
+                        gridArea: 'top',
+                        // In analysis view 2 the player column replaces the bars, except on a phone.
+                        display: playerColumn ? { xs: 'block', md: 'none' } : 'block',
+                        ...fan('top'),
+                        ...(streamView && fanTopBarSx),
+                    }}
+                >
                     <PlayerBar
                         player={player(topColor)}
                         seconds={clocks[topColor]}
                         running={clocks.running === topColor}
+                        beside={streamView}
                     />
                 </Box>
-                <Stack spacing={1} sx={{ minWidth: 0, gridArea: 'board' }}>
-                    <Stack direction='row' spacing={1}>
-                        <EvalBar average={bar.average} pins={bar.pins} orientation={orientation} />
-                        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                            <LiveBoard
-                                fen={fen}
-                                lastMove={node.ply > 0 ? [node.from, node.to] : undefined}
+                {pickerBeside && rounds.length > 0 && (
+                    <Box sx={{ minWidth: 0, gridArea: 'games' }}>{gamePicker}</Box>
+                )}
+                {playerColumn && (
+                    <Box
+                        sx={{
+                            minWidth: 0,
+                            gridArea: 'players',
+                            display: { xs: 'none', md: 'block' },
+                        }}
+                    >
+                        <PlayerColumn
+                            top={{
+                                player: player(topColor),
+                                seconds: clocks[topColor],
+                                running: clocks.running === topColor,
+                            }}
+                            bottom={{
+                                player: player(bottomColor),
+                                seconds: clocks[bottomColor],
+                                running: clocks.running === bottomColor,
+                            }}
+                            crosstable={crosstable}
+                        />
+                    </Box>
+                )}
+                <Stack
+                    spacing={1}
+                    useFlexGap
+                    sx={{ minWidth: 0, gridArea: 'board', ...(streamView && fanUnwrapSx) }}
+                >
+                    <Box sx={streamView ? fanBoardBlockSx : { display: 'contents' }}>
+                        <Stack
+                            direction='row'
+                            spacing={EVAL_BAR_GAP}
+                            sx={[fan('board'), streamView && fanTabletSidesSx]}
+                        >
+                            <EvalBar
+                                average={bar.average}
+                                pins={bar.pins}
                                 orientation={orientation}
-                                onGuess={
-                                    canAnalyze
-                                        ? (uci) => {
-                                              if (altHeld.current && canGuess) {
-                                                  void onGuess(uci);
-                                                  return false;
-                                              }
-                                              // The move stays on the board.
-                                              return analysisMove(uci);
-                                          }
-                                        : canGuess
-                                          ? (uci) => {
-                                                void onGuess(uci);
-                                                return false;
-                                            }
-                                          : undefined
-                                }
-                                guessUci={canGuess ? myGuesses[nextPly] : undefined}
                             />
-                        </Box>
-                    </Stack>
-                    <PlayerBar
-                        player={player(bottomColor)}
-                        seconds={clocks[bottomColor]}
-                        running={clocks.running === bottomColor}
-                    />
-                    <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
-                        <Tooltip title='Start'>
-                            <span>
-                                <IconButton
-                                    size='small'
-                                    aria-label='Start'
-                                    onClick={() => goTo(tree)}
-                                    disabled={node.ply === 0}
-                                >
-                                    <FirstPageIcon />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
-                        <Tooltip title='Back'>
-                            <span>
-                                <IconButton
-                                    size='small'
-                                    aria-label='Back'
-                                    onClick={stepBack}
-                                    disabled={node.ply === 0}
-                                >
-                                    <ChevronLeftIcon />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
-                        <Typography
-                            data-testid='last-move'
+                            <Box
+                                sx={{
+                                    flexGrow: 1,
+                                    minWidth: 0,
+                                    // In analysis view 2 the board fits the window's height, so
+                                    // the bottom player card and the move buttons stay in view.
+                                    // 230px is the header, the tabs and the move buttons.
+                                    maxWidth: playerColumn
+                                        ? { md: 'max(360px, calc(100dvh - 230px))' }
+                                        : undefined,
+                                    ...(streamView
+                                        ? {
+                                              [TABLET_UPRIGHT]: { maxWidth: FAN_TABLET_BOARD },
+                                              [UPRIGHT_WIDE]: {
+                                                  maxWidth: FAN_UPRIGHT_WIDE_BOARD,
+                                              },
+                                              [PHONE_LANDSCAPE]: {
+                                                  flexGrow: 0,
+                                                  width: fanLandscapeBoard(!fanWithoutTabs),
+                                                  maxWidth: 'none',
+                                              },
+                                          }
+                                        : {
+                                              [ANALYSIS_PHONE_LANDSCAPE]: {
+                                                  maxWidth: ANALYSIS_LANDSCAPE_BOARD,
+                                              },
+                                          }),
+                                }}
+                            >
+                                <LiveBoard
+                                    fen={fen}
+                                    lastMove={node.ply > 0 ? [node.from, node.to] : undefined}
+                                    orientation={orientation}
+                                    onGuess={
+                                        canAnalyze
+                                            ? (uci) => {
+                                                  if (altHeld.current && canGuess) {
+                                                      void onGuess(uci);
+                                                      return false;
+                                                  }
+                                                  // The move stays on the board.
+                                                  return analysisMove(uci);
+                                              }
+                                            : canGuess
+                                              ? (uci) => {
+                                                    void onGuess(uci);
+                                                    return false;
+                                                }
+                                              : undefined
+                                    }
+                                    guessUci={canGuess ? myGuesses[nextPly] : undefined}
+                                    sizeVarsTo={layoutRef}
+                                />
+                            </Box>
+                        </Stack>
+                        <Box
                             sx={{
-                                flexGrow: 1,
-                                textAlign: 'center',
-                                fontWeight: 800,
-                                fontSize: { xs: '1rem', sm: '1.25rem' },
-                                fontVariantNumeric: 'tabular-nums',
-                                minWidth: 0,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
+                                display: playerColumn ? { xs: 'block', md: 'none' } : 'block',
+                                ...fan('bottom'),
                             }}
                         >
-                            {node.ply > 0 ? moveLabel(node.ply, node.san) : 'No moves yet'}
-                            {!atLive && (
-                                <Typography
-                                    component='span'
-                                    color='text.secondary'
-                                    sx={{ ml: 1, fontSize: '0.8rem', fontWeight: 400 }}
-                                >
-                                    {node.mainline ? '(not live)' : '(analysis)'}
-                                </Typography>
-                            )}
-                        </Typography>
-                        <Tooltip title='Next'>
-                            <span>
+                            <PlayerBar
+                                player={player(bottomColor)}
+                                seconds={clocks[bottomColor]}
+                                running={clocks.running === bottomColor}
+                                beside={streamView}
+                                underBar={<EvalAverage average={bar.average} />}
+                            />
+                        </Box>
+                        <Stack
+                            direction='row'
+                            spacing={0.5}
+                            useFlexGap
+                            sx={[
+                                { alignItems: 'center' },
+                                fan('nav'),
+                                // On a phone the fan view's buttons close up, which leaves
+                                // the move between them room to show in full.
+                                streamView && { [PHONE]: { gap: 0 } },
+                            ]}
+                        >
+                            <Tooltip title='Start'>
+                                <span>
+                                    <IconButton
+                                        size='small'
+                                        aria-label='Start'
+                                        onClick={() => goTo(tree)}
+                                        disabled={node.ply === 0}
+                                    >
+                                        <FirstPageIcon />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                            <Tooltip title='Back'>
+                                <span>
+                                    <IconButton
+                                        size='small'
+                                        aria-label='Back'
+                                        onClick={stepBack}
+                                        disabled={node.ply === 0}
+                                    >
+                                        <ChevronLeftIcon />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                            <Typography
+                                data-testid='last-move'
+                                sx={{
+                                    flexGrow: 1,
+                                    textAlign: 'center',
+                                    fontWeight: 800,
+                                    fontSize: { xs: '1rem', sm: '1.25rem' },
+                                    ...(streamView && { [PHONE]: { fontSize: '1rem' } }),
+                                    fontVariantNumeric: 'tabular-nums',
+                                    minWidth: 0,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
+                                {node.ply > 0 ? moveLabel(node.ply, node.san) : 'No moves yet'}
+                                {/* A finished game has no live move, so its earlier
+                                    moves get no note. */}
+                                {!atLive && !(gameOver && node.mainline) && (
+                                    <Typography
+                                        component='span'
+                                        color='text.secondary'
+                                        sx={{ ml: 1, fontSize: '0.8rem', fontWeight: 400 }}
+                                    >
+                                        {node.mainline ? '(not live)' : '(analysis)'}
+                                    </Typography>
+                                )}
+                            </Typography>
+                            <Tooltip title='Next'>
+                                <span>
+                                    <IconButton
+                                        size='small'
+                                        aria-label='Next'
+                                        onClick={stepNext}
+                                        disabled={!nextOf(node)}
+                                    >
+                                        <ChevronRightIcon />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                            <Tooltip title={latestMoveLabel}>
+                                <span>
+                                    <IconButton
+                                        size='small'
+                                        aria-label={latestMoveLabel}
+                                        onClick={() => goTo(null)}
+                                        disabled={atLive}
+                                        color={atLive ? 'default' : 'primary'}
+                                    >
+                                        <LastPageIcon />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
+                            <Tooltip
+                                title={sounds.enabled ? 'Mute move sounds' : 'Play move sounds'}
+                            >
                                 <IconButton
                                     size='small'
-                                    aria-label='Next'
-                                    onClick={stepNext}
-                                    disabled={!nextOf(node)}
+                                    aria-label={
+                                        sounds.enabled ? 'Mute move sounds' : 'Play move sounds'
+                                    }
+                                    onClick={() => sounds.setEnabled(!sounds.enabled)}
                                 >
-                                    <ChevronRightIcon />
+                                    {sounds.enabled ? <VolumeUpIcon /> : <VolumeOffIcon />}
                                 </IconButton>
-                            </span>
-                        </Tooltip>
-                        <Tooltip title='Live'>
-                            <span>
+                            </Tooltip>
+                            <Tooltip title='Flip board'>
                                 <IconButton
                                     size='small'
-                                    aria-label='Live'
-                                    onClick={() => goTo(null)}
-                                    disabled={atLive}
-                                    color={atLive ? 'default' : 'primary'}
+                                    onClick={() =>
+                                        setOrientation((o) => (o === 'white' ? 'black' : 'white'))
+                                    }
                                 >
-                                    <LastPageIcon />
+                                    <SwapVertIcon />
                                 </IconButton>
-                            </span>
-                        </Tooltip>
-                        <Tooltip title={sounds.enabled ? 'Mute move sounds' : 'Play move sounds'}>
-                            <IconButton
-                                size='small'
-                                aria-label={
-                                    sounds.enabled ? 'Mute move sounds' : 'Play move sounds'
-                                }
-                                onClick={() => sounds.setEnabled(!sounds.enabled)}
-                            >
-                                {sounds.enabled ? <VolumeUpIcon /> : <VolumeOffIcon />}
-                            </IconButton>
-                        </Tooltip>
-                        <Tooltip title='Flip board'>
-                            <IconButton
-                                size='small'
-                                onClick={() =>
-                                    setOrientation((o) => (o === 'white' ? 'black' : 'white'))
-                                }
-                            >
-                                <SwapVertIcon />
-                            </IconButton>
-                        </Tooltip>
-                    </Stack>
-                    {canAnalyze && analysisApi.error && (
-                        <Typography variant='caption' color='error'>
-                            {analysisApi.error}
-                        </Typography>
+                            </Tooltip>
+                            <BoardThemeButton />
+                        </Stack>
+                        {canAnalyze && analysisApi.error && (
+                            <Typography variant='caption' color='error' sx={fan('error')}>
+                                {analysisApi.error}
+                            </Typography>
+                        )}
+                    </Box>
+                    {streamView && <Box sx={fan('evals')}>{senseiEvals}</Box>}
+                    {streamView ? (
+                        <Stack spacing={2} sx={fan('cross')}>
+                            {clockGraph}
+                            {crosstableView}
+                        </Stack>
+                    ) : (
+                        crosstableView
                     )}
-                    {streamView && senseiEvals}
-                    <CrosstableView
-                        table={crosstable}
-                        currentNumber={round?.number}
-                        liveNumber={rounds.find((r) => r.ongoing && r.number > 0)?.number}
-                        onSelectGame={(n) => {
-                            const r = rounds.find((x) => x.number === n);
-                            if (r) {
-                                selectRound(r.id);
-                            }
-                        }}
-                    />
                     {feed.status === 'error' && (
-                        <Alert severity='error'>Could not load this game from Lichess.</Alert>
+                        <Alert severity='error' sx={fan('notice')}>
+                            Could not load this game from Lichess.
+                        </Alert>
                     )}
-                    {gameOver && (
-                        <Alert severity='info'>
+                    {/* The game picker shows the result beside the game's name. */}
+                    {gameOver && !picker && !pickerBeside && (
+                        <Alert severity='info' sx={fan('notice')}>
                             {round?.name ?? 'This game'} ended {feed.result.replace('1/2', '½')}.
                         </Alert>
                     )}
                 </Stack>
 
-                <Stack spacing={2} sx={{ minWidth: 0, gridArea: 'moves' }}>
-                    <Notation
-                        root={tree}
-                        current={node}
-                        moves={moves}
-                        guesses={myGuesses}
-                        onSelect={goTo}
-                        onLive={atLive ? undefined : () => goTo(null)}
-                        onPromote={canAnalyze ? (n) => analysisApi.promote(n.path) : undefined}
-                        onDelete={canAnalyze ? (n) => analysisApi.remove(n.path) : undefined}
-                        // In the stream view the moves scroll in a short box, so the stream
-                        // under them starts higher up, next to the board.
-                        compact={streamView}
-                    />
-                    <GuessPanel state={guessState} onGoLive={() => goTo(null)} score={myScore} />
+                {/* In the two sensei views the columns beside the board are exactly as
+                    tall as the board. The notation fills the top of its column and the
+                    sensei evals sit at the bottom, level with the board's bottom edge;
+                    next to them the guess panel sits under the leaderboard. */}
+                <Stack
+                    spacing={2}
+                    useFlexGap
+                    sx={{
+                        minWidth: 0,
+                        gridArea: 'moves',
+                        height: streamView ? undefined : { lg: 'var(---cg-height)' },
+                        ...(streamView && fanUnwrapSx),
+                    }}
+                >
+                    {/* In the fan view the guess panel comes first, above the moves. */}
+                    {streamView && <Box sx={fan('guess')}>{guessPanel}</Box>}
+                    {streamView ? <Box sx={fan('moves')}>{notation}</Box> : notation}
                     {!streamView && senseiEvals}
                 </Stack>
 
-                <Stack spacing={2} sx={{ minWidth: 0, gridArea: 'leaders' }}>
+                <Stack
+                    spacing={2}
+                    sx={{
+                        minWidth: 0,
+                        gridArea: 'leaders',
+                        ...fan('leaders'),
+                        ...(!streamView && {
+                            minHeight: { lg: 'var(---cg-height)' },
+                            justifyContent: 'space-between',
+                        }),
+                    }}
+                >
                     <Leaderboard
                         gameName={round?.name ?? 'This game'}
                         leaderboard={shownLeaderboard}
                         username={username}
                         compact={streamView}
                     />
+                    {/* The stream views have room between the leaderboard and the guess,
+                        level with the board, so the clock is on the first screen. */}
+                    {!streamView && clockGraph}
+                    {!streamView && guessPanel}
                 </Stack>
 
-                <Box sx={{ minWidth: 0, gridArea: 'twitch' }}>
-                    <TwitchEmbed />
+                <Box
+                    sx={[
+                        { minWidth: 0, gridArea: 'twitch' },
+                        fan('twitch'),
+                        // The stream is short enough for the first screen to hold
+                        // what comes with it. This is an entry of its own, so it adds
+                        // to the rules above for the same screens and does not
+                        // replace them.
+                        streamView && {
+                            [TWO_COLUMNS]: { '--wc-stream-max-height': FAN_STREAM_MAX_HEIGHT },
+                        },
+                        streamView && fanLandscapeStreamSx,
+                    ]}
+                >
+                    <StreamEmbed minimizable={streamView} />
                 </Box>
             </Box>
             <AddGameDialog open={addingGame} onClose={() => setAddingGame(false)} onAdd={addGame} />
@@ -1063,34 +1438,109 @@ export function LiveMatchPage() {
     );
 }
 
+/** Keeps an element in the page for screen readers and search engines without showing it. */
+const visuallyHidden = {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+} as const;
+
 function PlayerBar({
     player,
     seconds,
     running,
+    beside,
+    underBar,
 }: {
     player?: LivePlayer;
     seconds: number;
     running: boolean;
+    /** Shown in the space under the eval bar, left of the player. */
+    underBar?: ReactNode;
+    /**
+     * The bar is in the fan view. There it goes beside the board on a phone on
+     * its side, and lines up with the board on a tablet held upright.
+     */
+    beside?: boolean;
 }) {
     return (
         // The same row as the board: a space as wide as the eval bar, the same
         // gap, then the player, so the photo starts exactly at the board's edge.
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-            <Box sx={{ width: EVAL_BAR_WIDTH, flexShrink: 0 }} />
+        <Stack
+            direction='row'
+            spacing={EVAL_BAR_GAP}
+            useFlexGap
+            sx={{
+                alignItems: 'center',
+                // Under a board that is narrower than the screen, the bar starts and
+                // ends where the board does.
+                ...(beside && fanTabletSidesSx),
+            }}
+        >
+            <Box
+                sx={{
+                    width: EVAL_BAR_WIDTH,
+                    flexShrink: 0,
+                    ...(beside && { [PHONE_LANDSCAPE]: { display: 'none' } }),
+                }}
+            >
+                {underBar}
+            </Box>
             <Stack
                 direction='row'
                 sx={{
+                    containerType: 'inline-size',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     flexGrow: 1,
                     minWidth: 0,
+                    // Chessground rounds each square down to whole device pixels, which can
+                    // leave the board up to 8 device pixels narrower than its box. This cap
+                    // ends the clock at the board's edge, not the box's.
+                    maxWidth: 'var(---cg-width)',
+                    ...(beside && { [PHONE_LANDSCAPE]: { maxWidth: 'none' } }),
                 }}
             >
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-                    <PlayerPhoto name={player?.name} size={36} />
-                    <Typography sx={{ fontWeight: 700 }} noWrap>
+                <Stack
+                    direction='row'
+                    spacing={1}
+                    sx={{
+                        alignItems: 'center',
+                        minWidth: 0,
+                        // On a phone on its side the two players share a line, which
+                        // has no room for the photos, nor for the space after them.
+                        ...(beside && {
+                            [PHONE_LANDSCAPE]: { '& > :not(style) ~ :not(style)': { ml: 0 } },
+                        }),
+                    }}
+                >
+                    <PlayerPhoto name={player?.name} size={36} hiddenOnPhoneOnItsSide={beside} />
+                    <Typography
+                        sx={{
+                            fontWeight: 700,
+                            // On a narrow phone a long name fits beside the clock only
+                            // without the rating and a little smaller.
+                            '@container (max-width: 340px)': {
+                                fontSize: '0.9375rem',
+                                '& .rating': { display: 'none' },
+                            },
+                            // Where two players share a line on a phone on its side, the
+                            // name also does without the title.
+                            '@container (max-width: 220px)': {
+                                '& .title': { display: 'none' },
+                            },
+                        }}
+                        noWrap
+                    >
                         {player?.title && (
-                            <Box component='span' sx={{ color: 'warning.main', mr: 0.75 }}>
+                            <Box
+                                component='span'
+                                className='title'
+                                sx={{ color: 'warning.main', mr: 0.75 }}
+                            >
                                 {player.title}
                             </Box>
                         )}
@@ -1098,6 +1548,7 @@ function PlayerBar({
                         {player?.rating && (
                             <Box
                                 component='span'
+                                className='rating'
                                 sx={{ color: 'text.secondary', fontWeight: 400, ml: 0.75 }}
                             >
                                 {player.rating}
@@ -1108,17 +1559,33 @@ function PlayerBar({
                 <Paper
                     elevation={0}
                     sx={{
-                        px: 1.5,
+                        px: { xs: 1.25, sm: 1.5 },
                         py: 0.5,
-                        fontWeight: 800,
-                        fontSize: '1.15rem',
+                        // Trimming the line box to the digits centers them. The larger
+                        // padding makes up the height the trim removes.
+                        '@supports (text-box: trim-both cap alphabetic)': {
+                            textBox: 'trim-both cap alphabetic',
+                            py: { xs: '8px', sm: '11px' },
+                        },
+                        fontWeight: 600,
+                        // A phone's clock is smaller, which leaves the name more of the row.
+                        fontSize: { xs: '1.1rem', sm: '1.35rem' },
                         fontVariantNumeric: 'tabular-nums',
                         bgcolor: running ? 'text.primary' : 'action.hover',
                         color: running ? 'background.paper' : 'text.primary',
+                        // On a phone on its side the two players share a line, so the
+                        // clock is the small one there whatever the width.
+                        ...(beside && {
+                            [PHONE_LANDSCAPE]: {
+                                px: 1,
+                                fontSize: '1.1rem',
+                                '@supports (text-box: trim-both cap alphabetic)': { py: '8px' },
+                            },
+                        }),
                     }}
                     data-testid='player-clock'
                 >
-                    {formatClock(seconds)}
+                    <ClockText text={formatClock(seconds)} />
                 </Paper>
             </Stack>
         </Stack>
