@@ -14,7 +14,7 @@ require (
 	github.com/sajari/regression v1.0.1
 	github.com/stripe/stripe-go/v81 v81.4.0
 	go.mongodb.org/mongo-driver v1.17.9
-	golang.org/x/sync v0.24.0
+	golang.org/x/sync v0.25.0
 	google.golang.org/api v0.295.0
 )
 
