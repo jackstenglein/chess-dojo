@@ -4,8 +4,17 @@ import { formatTime, TimeRatingCard } from '@/board/pgn/boardTools/underboard/cl
 import { useLightMode } from '@/style/useLightMode';
 import { Box, Paper, Stack, Typography } from '@mui/material';
 import { green, grey, lime, pink } from '@mui/material/colors';
-import { useCallback, useMemo } from 'react';
-import { AxisOptions, Chart, Datum as ChartDatum, Series, UserSerie } from 'react-charts';
+import {
+    AxisValueFormatterContext,
+    ChartsReferenceLine,
+    getValueToPositionMapper,
+    LineChart,
+    useChartsLayerContainerRef,
+    useDrawingArea,
+    useXScale,
+    useYScale,
+} from '@mui/x-charts';
+import { useEffect, useMemo } from 'react';
 import { buildClockGraph, ClockPoint } from './clockGraphData';
 import { LiveMove } from './lichessFeed';
 
@@ -33,36 +42,93 @@ interface ClockGraphProps {
 const IDEAL = 'Ideal clock';
 /** The card is too narrow for the title and the ratings on one line. */
 const NARROW = '@container (max-width: 440px)';
-const CURRENT = 'Current move';
 
-const primaryAxis: AxisOptions<ClockPoint> = {
-    getValue: (datum) => datum.moveNumber,
-    scaleType: 'linear',
-    formatters: {
-        scale: (value: number) => (value % 1 === 0 ? `${value}` : ''),
-        tooltip: (value: number) => (value % 1 === 0 ? `Move ${value}` : ''),
-    },
-};
-
-/** Minutes on the clock, as the axis shows them: 0:20, 1:40. */
-function formatMinutes(minutes: number) {
-    const m = Math.round(minutes);
-    return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+function formatMove(value: number, context: AxisValueFormatterContext) {
+    return context.location === 'tooltip' ? `Move ${value}` : `${value}`;
 }
 
-// The clock is plotted in minutes, so the axis has round steps such as 20 minutes.
-const secondaryAxes: AxisOptions<ClockPoint>[] = [
-    {
-        getValue: (datum) => datum.seconds / 60,
-        min: 0,
-        scaleType: 'linear',
-        formatters: {
-            scale: (value: number) => formatMinutes(value),
-            tooltip: (value: number) => formatTime(Math.round(value * 60)),
+/** One player's clock, indexed by move number, with the ply a click on it goes to. */
+interface ClockSeries {
+    id: string;
+    label: string;
+    color: string;
+    values: (number | null)[];
+    plies: (number | null)[];
+}
+
+/** The side to move's line continues to where their clock is now. */
+function withThinking(
+    line: ClockPoint[],
+    color: 'white' | 'black',
+    thinking: ClockGraphProps['thinking'],
+    moveCount: number,
+): ClockPoint[] {
+    if (thinking?.color !== color) {
+        return line;
+    }
+    return [
+        ...line,
+        {
+            moveNumber: Math.ceil((moveCount + 1) / 2),
+            seconds: thinking.seconds,
+            ply: moveCount,
         },
-        tickCount: 6,
-    },
-];
+    ];
+}
+
+function alignSeries(
+    id: string,
+    label: string,
+    color: string,
+    points: ClockPoint[],
+    moveNumbers: number[],
+): ClockSeries {
+    const byMoveNumber = new Map(points.map((point) => [point.moveNumber, point]));
+    return {
+        id,
+        label,
+        color,
+        values: moveNumbers.map((moveNumber) => byMoveNumber.get(moveNumber)?.seconds ?? null),
+        plies: moveNumbers.map((moveNumber) => byMoveNumber.get(moveNumber)?.ply ?? null),
+    };
+}
+
+/**
+ * Returns the ply of the series point closest to a click at (x, y), in pixels from the top
+ * left of the chart. The series values are indexed by move number. Returns undefined if the
+ * click is outside the drawing area or no series has a point at the clicked move.
+ */
+export function getClosestPly(
+    series: ClockSeries[],
+    { x, y }: { x: number; y: number },
+    drawingArea: { left: number; top: number; width: number; height: number },
+    xToMoveNumber: (x: number) => number,
+    valueToY: (value: number) => number,
+): number | undefined {
+    const { left, top, width, height } = drawingArea;
+    if (x < left || x > left + width || y < top || y > top + height) {
+        return undefined;
+    }
+
+    const index = Math.round(xToMoveNumber(x));
+    let closest: { distance: number; ply: number } | undefined;
+    for (const s of series) {
+        const value = s.values[index];
+        const ply = s.plies[index];
+        if (value === null || value === undefined || ply === null || ply === undefined) {
+            continue;
+        }
+        const position = valueToY(value);
+        if (!Number.isFinite(position)) {
+            continue;
+        }
+        const distance = Math.abs(position - y);
+        if (!closest || distance < closest.distance) {
+            closest = { distance, ply };
+        }
+    }
+    return closest?.ply;
+}
 
 /** Same as the game editor's last name: the shortest name that is still clear. */
 function shortName(name: string | undefined, fallback: string) {
@@ -87,63 +153,43 @@ export function ClockGraph({
     const light = useLightMode();
     const white = shortName(whiteName, 'White');
     const black = shortName(blackName, 'Black');
+    const colors = useMemo(
+        () =>
+            light
+                ? { white: pink[200], black: '#212121', ideal: green[500], currentMove: grey[600] }
+                : {
+                      white: 'white',
+                      black: 'rgb(15, 131, 171)',
+                      ideal: green[500],
+                      currentMove: lime[100],
+                  },
+        [light],
+    );
     const graph = useMemo(
         () => buildClockGraph(moves, initialClock, increment),
         [moves, initialClock, increment],
     );
 
     const currentMove = Math.ceil(ply / 2);
-    const top = graph.white[0]?.seconds ?? 0;
-    const data = useMemo((): UserSerie<ClockPoint>[] => {
-        // The side to move's line goes on to where their clock is now.
-        const withNow = (line: ClockPoint[], color: 'white' | 'black') =>
-            thinking?.color === color
-                ? [
-                      ...line,
-                      {
-                          moveNumber: Math.ceil((moves.length + 1) / 2),
-                          seconds: thinking.seconds,
-                          ply: moves.length,
-                      },
-                  ]
-                : line;
-        const series: UserSerie<ClockPoint>[] = [
-            { label: white, data: withNow(graph.white, 'white') },
-            { label: black, data: withNow(graph.black, 'black') },
+    const { moveNumbers, series } = useMemo(() => {
+        const whiteLine = withThinking(graph.white, 'white', thinking, moves.length);
+        const blackLine = withThinking(graph.black, 'black', thinking, moves.length);
+        const maxMove = Math.max(
+            0,
+            ...whiteLine.map((point) => point.moveNumber),
+            ...blackLine.map((point) => point.moveNumber),
+            ...graph.ideal.map((point) => point.moveNumber),
+        );
+        const moveNumbers = Array.from({ length: maxMove + 1 }, (_, moveNumber) => moveNumber);
+        const series = [
+            alignSeries('white', white, colors.white, whiteLine, moveNumbers),
+            alignSeries('black', black, colors.black, blackLine, moveNumbers),
         ];
         if (graph.ideal.length > 0) {
-            series.push({ label: IDEAL, data: graph.ideal });
+            series.push(alignSeries('ideal', IDEAL, colors.ideal, graph.ideal, moveNumbers));
         }
-        if (ply > 0) {
-            series.push({
-                label: CURRENT,
-                data: [
-                    { moveNumber: currentMove, seconds: 0, ply },
-                    { moveNumber: currentMove, seconds: top, ply },
-                ],
-            });
-        }
-        return series;
-    }, [graph, white, black, ply, currentMove, top, thinking, moves.length]);
-
-    const getSeriesStyle = useCallback(
-        (series: Series<ClockPoint>) => {
-            if (series.label === CURRENT) {
-                const color = light ? grey[600] : lime[100];
-                return { fill: color, stroke: color, strokeDasharray: '3 10' };
-            }
-            if (series.label === IDEAL) {
-                return { fill: green[500], stroke: green[500] };
-            }
-            if (series.label === white) {
-                const color = light ? pink[200] : 'white';
-                return { fill: color, stroke: color };
-            }
-            const color = light ? '#212121' : 'rgb(15, 131, 171)';
-            return { fill: color, stroke: color };
-        },
-        [light, white],
-    );
+        return { moveNumbers, series };
+    }, [graph, white, black, colors, thinking, moves.length]);
 
     if (!graph.hasClocks) {
         return null;
@@ -221,24 +267,62 @@ export function ClockGraph({
                     </Stack>
                 )}
             </Stack>
-            <Box sx={fill ? { width: 1, flex: 1, minHeight: 160 } : { width: 1, height: 220 }}>
-                <Chart
-                    options={{
-                        data,
-                        primaryAxis,
-                        secondaryAxes,
-                        dark: !light,
-                        getSeriesStyle,
-                        onClickDatum: (datum: ChartDatum<ClockPoint> | null) => {
-                            if (datum && datum.seriesLabel !== CURRENT) {
-                                onSelectPly(datum.originalDatum.ply);
-                            }
+            <Box
+                sx={
+                    fill
+                        ? {
+                              width: 1,
+                              flex: 1,
+                              minHeight: 160,
+                              display: 'flex',
+                              flexDirection: 'column',
+                          }
+                        : { width: 1, height: 220, display: 'flex', flexDirection: 'column' }
+                }
+            >
+                <LineChart
+                    hideLegend
+                    grid={{ horizontal: true, vertical: true }}
+                    // The side to move's clock changes every second, so the line follows it.
+                    skipAnimation={thinking !== undefined}
+                    xAxis={[
+                        {
+                            data: moveNumbers,
+                            tickMinStep: 1,
+                            valueFormatter: formatMove,
+                            tickLabelStyle: { fontSize: 10 },
                         },
-                        tooltip: {
-                            showDatumInTooltip: (datum) => datum.seriesLabel !== CURRENT,
+                    ]}
+                    yAxis={[
+                        {
+                            min: 0,
+                            valueFormatter: formatTime,
+                            tickNumber: 6,
+                            width: 'auto',
+                            tickLabelStyle: { fontSize: 10 },
                         },
-                    }}
-                />
+                    ]}
+                    series={series.map((item) => ({
+                        id: item.id,
+                        label: item.label,
+                        color: item.color,
+                        data: item.values,
+                        showMark: false,
+                        valueFormatter: (value: number | null) =>
+                            value === null ? null : formatTime(value),
+                    }))}
+                >
+                    {ply > 0 && (
+                        <ChartsReferenceLine
+                            x={currentMove}
+                            lineStyle={{
+                                stroke: colors.currentMove,
+                                strokeDasharray: '3 10',
+                            }}
+                        />
+                    )}
+                    <ClosestPlyClickHandler series={series} onSelectPly={onSelectPly} />
+                </LineChart>
             </Box>
             <Stack
                 direction='row'
@@ -247,31 +331,67 @@ export function ClockGraph({
                 sx={{ justifyContent: 'center', flexWrap: 'wrap', mt: 0.5 }}
                 data-testid='clock-legend'
             >
-                {data
-                    .filter((series) => series.label !== CURRENT)
-                    .map((series) => (
-                        <Stack
-                            key={series.label}
-                            direction='row'
-                            spacing={0.75}
-                            sx={{ alignItems: 'center' }}
-                        >
-                            <Box
-                                sx={{
-                                    width: 14,
-                                    height: 3,
-                                    borderRadius: 1,
-                                    bgcolor: getSeriesStyle({
-                                        label: series.label,
-                                    } as Series<ClockPoint>).stroke,
-                                }}
-                            />
-                            <Typography variant='caption' color='text.secondary'>
-                                {series.label}
-                            </Typography>
-                        </Stack>
-                    ))}
+                {series.map((item) => (
+                    <Stack
+                        key={item.label}
+                        direction='row'
+                        spacing={0.75}
+                        sx={{ alignItems: 'center' }}
+                    >
+                        <Box
+                            sx={{
+                                width: 14,
+                                height: 3,
+                                borderRadius: 1,
+                                bgcolor: item.color,
+                            }}
+                        />
+                        <Typography variant='caption' color='text.secondary'>
+                            {item.label}
+                        </Typography>
+                    </Stack>
+                ))}
             </Stack>
         </Paper>
     );
+}
+
+/** Goes to the move of the series point closest to a click on the chart. */
+function ClosestPlyClickHandler({
+    series,
+    onSelectPly,
+}: {
+    series: ClockSeries[];
+    onSelectPly: (ply: number) => void;
+}) {
+    const containerRef = useChartsLayerContainerRef();
+    const drawingArea = useDrawingArea();
+    const xScale = useXScale<'linear'>();
+    const yScale = useYScale<'linear'>();
+
+    useEffect(() => {
+        const element = containerRef.current;
+        if (!element) {
+            return;
+        }
+
+        const onClickChart = (event: MouseEvent) => {
+            const rect = element.getBoundingClientRect();
+            const ply = getClosestPly(
+                series,
+                { x: event.clientX - rect.left, y: event.clientY - rect.top },
+                drawingArea,
+                (x) => xScale.invert(x),
+                (value) => getValueToPositionMapper(yScale)(value),
+            );
+            if (ply !== undefined) {
+                onSelectPly(ply);
+            }
+        };
+
+        element.addEventListener('click', onClickChart);
+        return () => element.removeEventListener('click', onClickChart);
+    }, [containerRef, drawingArea, xScale, yScale, series, onSelectPly]);
+
+    return null;
 }
