@@ -1,9 +1,10 @@
 'use client';
 
+import { GA_MEASUREMENT_ID } from '@/analytics/gaSession';
 import { useReportWebVitals } from 'next/web-vitals';
 import ReactGA from 'react-ga4';
 
-ReactGA.initialize('G-9VPNTDELD2');
+ReactGA.initialize(GA_MEASUREMENT_ID);
 
 export function WebVitals() {
     useReportWebVitals(({ id, name, value }) => {

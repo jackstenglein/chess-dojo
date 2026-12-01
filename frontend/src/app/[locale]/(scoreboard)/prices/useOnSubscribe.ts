@@ -1,4 +1,5 @@
 import { EventType, trackEvent } from '@/analytics/events';
+import { getGaCheckoutIds } from '@/analytics/gaSession';
 import { metaInitiateCheckout } from '@/analytics/meta';
 import { subscriptionCheckout, subscriptionManage } from '@/api/paymentApi';
 import { useRequest } from '@/api/Request';
@@ -52,12 +53,18 @@ export function useOnSubscribe() {
                     request.onFailure(err);
                 });
         } else {
-            subscriptionCheckout(/*idToken=*/ '', {
-                tier,
-                interval,
-                successUrl: redirect,
-                cancelUrl: redirect,
-            })
+            void getGaCheckoutIds()
+                .then((ga) =>
+                    subscriptionCheckout(/*idToken=*/ '', {
+                        tier,
+                        interval,
+                        successUrl: redirect,
+                        cancelUrl: redirect,
+                        gaClientId: ga.gaClientId,
+                        gaSessionId: ga.gaSessionId,
+                        gaDebug: ga.gaDebug || undefined,
+                    }),
+                )
                 .then((resp) => {
                     window.location.href = resp.data.url;
                 })

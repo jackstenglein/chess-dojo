@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackstenglein/chess-dojo-scheduler/backend/analytics"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/errors"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/log"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/database"
@@ -133,10 +134,13 @@ var subscriptionPriceIds = map[database.SubscriptionTier]map[string]string{
 }
 
 type PurchaseSubscriptionRequest struct {
-	Tier       database.SubscriptionTier `json:"tier"`
-	Interval   string                    `json:"interval"`
-	SuccessUrl string                    `json:"successUrl"`
-	CancelUrl  string                    `json:"cancelUrl"`
+	Tier        database.SubscriptionTier `json:"tier"`
+	Interval    string                    `json:"interval"`
+	SuccessUrl  string                    `json:"successUrl"`
+	CancelUrl   string                    `json:"cancelUrl"`
+	GaClientId  string                    `json:"gaClientId"`
+	GaSessionId string                    `json:"gaSessionId"`
+	GaDebug     bool                      `json:"gaDebug"`
 }
 
 func getPriceId(request *PurchaseSubscriptionRequest) (string, error) {
@@ -187,13 +191,7 @@ func PurchaseSubscriptionUrl(user *database.User, request *PurchaseSubscriptionR
 		CancelURL:           new(cancelUrl),
 		ClientReferenceID:   new(user.Username),
 		AllowPromotionCodes: new(true),
-		Metadata: map[string]string{
-			"type":      string(CheckoutSessionType_Subscription),
-			"userAgent": userAgent,
-			"ipAddress": ipAddress,
-			"username":  user.Username,
-			"tier":      string(request.Tier),
-		},
+		Metadata:            subscriptionCheckoutMetadata(user, request, priceId, userAgent, ipAddress),
 		SubscriptionData: &stripe.CheckoutSessionSubscriptionDataParams{
 			TrialSettings: &stripe.CheckoutSessionSubscriptionDataTrialSettingsParams{
 				EndBehavior: &stripe.CheckoutSessionSubscriptionDataTrialSettingsEndBehaviorParams{
@@ -220,6 +218,22 @@ func PurchaseSubscriptionUrl(user *database.User, request *PurchaseSubscriptionR
 		return "", errors.Wrap(500, "Temporary server error", "Failed to create Stripe checkout session", err)
 	}
 	return checkoutSession.URL, nil
+}
+
+func subscriptionCheckoutMetadata(user *database.User, request *PurchaseSubscriptionRequest, priceId, userAgent, ipAddress string) map[string]string {
+	metadata := map[string]string{
+		"type":      string(CheckoutSessionType_Subscription),
+		"userAgent": userAgent,
+		"ipAddress": ipAddress,
+		"username":  user.Username,
+		"tier":      string(request.Tier),
+		"interval":  request.Interval,
+		"priceId":   priceId,
+	}
+	for key, value := range analytics.CheckoutGaFields(request.GaClientId, request.GaSessionId, request.GaDebug) {
+		metadata[key] = value
+	}
+	return metadata
 }
 
 func CoachingCheckoutSession(user *database.User, event *database.Event) (*stripe.CheckoutSession, error) {
