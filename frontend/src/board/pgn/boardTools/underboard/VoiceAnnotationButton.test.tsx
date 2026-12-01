@@ -131,9 +131,14 @@ describe('VoiceAnnotationButton', () => {
         chess.setComment('Existing annotation');
         renderWithIntl(<VoiceAnnotationButton chess={chess} commentType={CommentType.After} />);
 
-        expect(
-            screen.getByRole('button', { name: 'Dictation is not supported in this browser' }),
-        ).toBeDisabled();
+        const button = screen.getByRole('button', {
+            name: 'Dictation is not supported in this browser',
+        });
+        expect(button).toBeDisabled();
+        expect(button.parentElement).toHaveStyle({
+            alignSelf: 'flex-start',
+            display: 'inline-flex',
+        });
         expect(chess.getComment()).toBe('Existing annotation');
         expect(MockRecognition.instances).toHaveLength(0);
     });

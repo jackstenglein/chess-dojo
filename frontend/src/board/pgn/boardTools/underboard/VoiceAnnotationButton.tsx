@@ -203,7 +203,7 @@ export default function VoiceAnnotationButton({
     return (
         <>
             <Tooltip title={label}>
-                <span>
+                <span style={{ alignSelf: 'flex-start', display: 'inline-flex' }}>
                     <IconButton
                         aria-label={label}
                         aria-pressed={listening}
