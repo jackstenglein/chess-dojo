@@ -1,5 +1,7 @@
 'use client';
 
+import { EventType, trackEvent } from '@/analytics/events';
+import { subscriptionPlanItem } from '@/analytics/plans';
 import { RequestSnackbar } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { anton } from '@/components/landing/fonts';
@@ -105,6 +107,8 @@ export function OfferSection() {
     const price = selected.price[interval];
     const [receiptSeen, setReceiptSeen] = useState(false);
     const receiptRef = useRef<HTMLDivElement>(null);
+    const plansRef = useRef<HTMLDivElement>(null);
+    const plansViewed = useRef(false);
 
     useEffect(() => {
         const element = receiptRef.current;
@@ -123,6 +127,38 @@ export function OfferSection() {
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
+
+    useEffect(() => {
+        const element = plansRef.current;
+        if (!element || plansViewed.current) {
+            return;
+        }
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (!entry.isIntersecting || plansViewed.current) {
+                    return;
+                }
+                plansViewed.current = true;
+                trackEvent(EventType.ViewItemList, {
+                    item_list_name: 'class_page_plans',
+                    items: OFFERS.map((offer) =>
+                        subscriptionPlanItem(offer.tier, interval, offer.price[interval]),
+                    ),
+                });
+                observer.disconnect();
+            },
+            { threshold: 0.1 },
+        );
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [interval]);
+
+    const trackPlan = (offer: Offer, billing: Interval) => {
+        trackEvent(EventType.SelectItem, {
+            item_list_name: 'class_page_plans',
+            items: [subscriptionPlanItem(offer.tier, billing, offer.price[billing])],
+        });
+    };
     const yearlySaving = (selected.price.month - selected.price.year) * 12;
 
     const onJoin = () => {
@@ -136,6 +172,7 @@ export function OfferSection() {
 
     return (
         <Box
+            ref={plansRef}
             id={OFFER_ELEMENT_ID}
             sx={{
                 position: 'relative',
@@ -189,7 +226,10 @@ export function OfferSection() {
                                     type='button'
                                     role='radio'
                                     aria-checked={active}
-                                    onClick={() => setSelected(offer)}
+                                    onClick={() => {
+                                        setSelected(offer);
+                                        trackPlan(offer, interval);
+                                    }}
                                     sx={{
                                         order: { xs: phoneOrder, md: 0 },
                                         p: { xs: 2.5, md: 3 },
@@ -290,7 +330,10 @@ export function OfferSection() {
                                     type='button'
                                     role='radio'
                                     aria-checked={interval === option}
-                                    onClick={() => setInterval(option)}
+                                    onClick={() => {
+                                        setInterval(option);
+                                        trackPlan(selected, option);
+                                    }}
                                     sx={{
                                         flex: 1,
                                         minHeight: 44,

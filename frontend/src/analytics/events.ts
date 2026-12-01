@@ -56,6 +56,11 @@ export enum EventType {
 
     // Class landing page
     ClassLead = 'class_lead',
+    VideoStart = 'video_start',
+    VideoProgress = 'video_progress',
+    VideoComplete = 'video_complete',
+    ViewItemList = 'view_item_list',
+    SelectItem = 'select_item',
 
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',

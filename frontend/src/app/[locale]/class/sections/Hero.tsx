@@ -11,7 +11,7 @@ import { keyframes } from '@mui/material/styles';
 import Image from 'next/image';
 import { useEffect } from 'react';
 import posterImage from '../assets/logical-chess-poster.webp';
-import { rememberAttribution } from '../classLead';
+import { ClassPlayLocation, rememberAttribution } from '../classLead';
 import { ClassId, CORE_OFFER, WORKSHOPS_OFFER } from '../content';
 import { HeroLibraryStats, LibraryBanner } from './LibraryBanner';
 import {
@@ -50,7 +50,7 @@ export function Hero({
     onPlay,
 }: {
     playing: boolean;
-    onPlay: (classId: ClassId) => void;
+    onPlay: (classId: ClassId, location: ClassPlayLocation) => void;
 }) {
     useEffect(() => {
         rememberAttribution(window.location.search);
@@ -219,7 +219,7 @@ export function Hero({
                         playAt={{ x: '50%', y: '80%' }}
                         priority
                         playing={playing}
-                        onPlay={() => onPlay(ClassId.enum.LOGICAL_CHESS)}
+                        onPlay={() => onPlay(ClassId.enum.LOGICAL_CHESS, 'hero')}
                         overlay={
                             <Stack
                                 direction='row'

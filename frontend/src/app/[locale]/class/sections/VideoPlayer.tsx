@@ -1,11 +1,24 @@
 'use client';
 
+import { EventType, trackEvent } from '@/analytics/events';
 import { PlayArrowRounded } from '@mui/icons-material';
 import { Box, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import Image, { StaticImageData } from 'next/image';
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useId, useRef } from 'react';
 import { EASE_OUT, ORANGE } from './shared';
+import {
+    applyYoutubeUpdate,
+    initialVideoTrackingState,
+    parseYoutubeMessage,
+    VideoTrackingEvent,
+} from './youtubeProgress';
+
+const VIDEO_EVENTS: Record<VideoTrackingEvent['name'], EventType> = {
+    video_start: EventType.VideoStart,
+    video_progress: EventType.VideoProgress,
+    video_complete: EventType.VideoComplete,
+};
 
 const ring = keyframes`
     0% { transform: scale(1); opacity: 0.55; }
@@ -36,6 +49,62 @@ export function VideoPlayer({
     /** Where the play button sits, so it never covers the important part of the poster. */
     playAt?: { x: string; y: string };
 }) {
+    const playerId = useId().replace(/:/g, '');
+    const iframeRef = useRef<HTMLIFrameElement>(null);
+
+    useEffect(() => {
+        if (!playing) {
+            return;
+        }
+        const iframe = iframeRef.current;
+        if (!iframe) {
+            return;
+        }
+
+        // The iframe is inserted when play starts, after GA has scanned the page,
+        // so the widget messages are what produce video_start / progress / complete.
+        let tracking = initialVideoTrackingState();
+        const post = (message: object) => {
+            iframe.contentWindow?.postMessage(JSON.stringify(message), 'https://www.youtube.com');
+        };
+        const listen = () => {
+            post({ event: 'listening', id: playerId, channel: 'widget' });
+            post({
+                event: 'command',
+                func: 'addEventListener',
+                args: ['onStateChange'],
+                id: playerId,
+                channel: 'widget',
+            });
+        };
+        const onMessage = (event: MessageEvent) => {
+            if (event.source !== iframe.contentWindow) {
+                return;
+            }
+            const update = parseYoutubeMessage(event.data, playerId);
+            if (!update) {
+                return;
+            }
+            const next = applyYoutubeUpdate(tracking, update, title);
+            tracking = next.state;
+            for (const videoEvent of next.events) {
+                trackEvent(VIDEO_EVENTS[videoEvent.name], videoEvent.params);
+            }
+        };
+
+        window.addEventListener('message', onMessage);
+        iframe.addEventListener('load', listen);
+        return () => {
+            window.removeEventListener('message', onMessage);
+            iframe.removeEventListener('load', listen);
+        };
+    }, [playing, playerId, title]);
+
+    const origin =
+        typeof window === 'undefined'
+            ? ''
+            : `&origin=${encodeURIComponent(window.location.origin)}`;
+
     return (
         <Box
             sx={{
@@ -50,7 +119,9 @@ export function VideoPlayer({
         >
             {playing ? (
                 <iframe
-                    src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0`}
+                    ref={iframeRef}
+                    id={playerId}
+                    src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&enablejsapi=1${origin}`}
                     title={title}
                     allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen'
                     allowFullScreen
