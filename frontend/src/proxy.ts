@@ -21,6 +21,24 @@ function buildPath(locale: string, path: string): string {
     return locale === DEFAULT_LOCALE ? path : `/${locale}${path}`;
 }
 
+/**
+ * `new URL(path, request.url)` replaces the path and drops the query, so a
+ * redirect would lose `?utm_*`. Copy the original search back when the
+ * target does not already have one. A hash on the target stays after the query.
+ */
+export function destinationKeepingQuery(
+    locale: string,
+    path: string,
+    requestUrl: string,
+    search: string,
+): URL {
+    const url = new URL(buildPath(locale, path), requestUrl);
+    if (!url.search) {
+        url.search = search;
+    }
+    return url;
+}
+
 const publicPaths = [
     /^\/_next\/.*$/,
     /^\/static\/.*$/,
@@ -65,7 +83,7 @@ const authenticatedRedirects: [RegExp, string][] = [
     [/^\/dojodigest\/unsubscribe$/, '/profile/edit#notifications-email'],
 ];
 
-const legacyRoutes = [
+export const legacyRoutes = [
     { oldPath: '/books-by-rating', newPath: '/learn/books' },
     { oldPath: '/books', newPath: '/learn/books' },
     { oldPath: '/recommendations', newPath: '/learn/books' },
@@ -81,6 +99,7 @@ const legacyRoutes = [
     { oldPath: '/material/memorizegames', newPath: '/learn/memorizegames' },
     { oldPath: '/material/guides', newPath: '/learn/guides' },
     { oldPath: '/material/ratings', newPath: '/learn/ratings' },
+    { oldPath: '/classes', newPath: '/class' },
 ];
 
 export async function proxy(request: NextRequest) {
@@ -96,6 +115,12 @@ export async function proxy(request: NextRequest) {
     }
     if (intlResponse?.headers.get('location')) {
         return intlResponse;
+    }
+
+    function redirectKeepingQuery(locale: string, path: string) {
+        return NextResponse.redirect(
+            destinationKeepingQuery(locale, path, request.url, request.nextUrl.search),
+        );
     }
 
     // Forward next-intl's rewrite header, or Next 404s the bare default-locale URL.
@@ -137,9 +162,7 @@ export async function proxy(request: NextRequest) {
 
     for (const route of legacyRoutes) {
         if (pathname === route.oldPath) {
-            return forwardIntlHeaders(
-                NextResponse.redirect(new URL(buildPath(locale, route.newPath), request.url)),
-            );
+            return forwardIntlHeaders(redirectKeepingQuery(locale, route.newPath));
         }
     }
 
@@ -162,9 +185,7 @@ export async function proxy(request: NextRequest) {
     if (authenticated) {
         for (const [path, redirect] of authenticatedRedirects) {
             if (pathname.match(path)) {
-                return forwardIntlHeaders(
-                    NextResponse.redirect(new URL(buildPath(locale, redirect), request.url)),
-                );
+                return forwardIntlHeaders(redirectKeepingQuery(locale, redirect));
             }
         }
     }
@@ -181,9 +202,7 @@ export async function proxy(request: NextRequest) {
     }
 
     if (authenticated) {
-        return forwardIntlHeaders(
-            NextResponse.redirect(new URL(buildPath(locale, '/profile'), request.url)),
-        );
+        return forwardIntlHeaders(redirectKeepingQuery(locale, '/profile'));
     }
 
     // Pass the unprefixed pathname + search so signin's router doesn't
