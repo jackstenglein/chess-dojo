@@ -33,8 +33,8 @@ importers:
         specifier: ^6.7.2
         version: 6.7.2
       '@jackstenglein/chess':
-        specifier: ^2.2.21
-        version: 2.2.21
+        specifier: ^2.3.0
+        version: 2.3.0
       '@jackstenglein/chess-dojo-common':
         specifier: file:../common
         version: file:../common(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -1069,11 +1069,14 @@ packages:
   '@jackstenglein/chess-dojo-common@file:../common':
     resolution: {directory: ../common, type: directory}
 
-  '@jackstenglein/chess@2.2.21':
-    resolution: {integrity: sha512-Y77sPhR3UeTaugZURpTj6wDnqlkbKn+VE371xMiJmb0qmDtbvKSBx//14zf114+tm5BfWfW5C0oAL2r+w34m4Q==}
+  '@jackstenglein/chess@2.3.0':
+    resolution: {integrity: sha512-pMBATjfZKrNZNjPd+jpg4xmCPv2MnJF3Rg0csBEw0sASlP91PfhAPg/cs9f5pnWO1Tt5WhFV2TOXcPEy6NMN0g==}
 
   '@jackstenglein/pgn-parser@2.0.13':
     resolution: {integrity: sha512-QnvOdpRxeOvVp8gfQFk8FJfb/2G4x9upMnenkSEfH/0xNUlvR5nTfO3Ug2x3M5V6wEV/7WupA2tBuOK8PuBlnA==}
+
+  '@jackstenglein/pgn-parser@2.0.14':
+    resolution: {integrity: sha512-USiYhVuy+cFzHdHlCOeC0HSYHiGBG0UPlEGXNQ21zMBj1QHx35tWpbuCLGky6016JaQ4fqKrzqhYhKdQMNBLaw==}
 
   '@jackstenglein/react-scheduler@5.0.7':
     resolution: {integrity: sha512-nClvOH4v2iHROKAm89+K1UEKhV8M5Jy2iq5gF3cn33oxY79q5dC+02xtcr9il1EIO/eQSSdd/92SwvFUMgFoog==}
@@ -6156,7 +6159,7 @@ snapshots:
 
   '@jackstenglein/chess-dojo-common@file:../common(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
-      '@jackstenglein/chess': 2.2.21
+      '@jackstenglein/chess': 2.3.0
       axios: 1.20.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       globals: 17.14.0
       ml-regression-simple-linear: 3.0.1
@@ -6167,12 +6170,14 @@ snapshots:
       - debug
       - supports-color
 
-  '@jackstenglein/chess@2.2.21':
+  '@jackstenglein/chess@2.3.0':
     dependencies:
-      '@jackstenglein/pgn-parser': 2.0.13
+      '@jackstenglein/pgn-parser': 2.0.14
       chess.js: 1.4.0
 
   '@jackstenglein/pgn-parser@2.0.13': {}
+
+  '@jackstenglein/pgn-parser@2.0.14': {}
 
   '@jackstenglein/react-scheduler@5.0.7(fbdb59843925b08f01ae4799eaea79fb)':
     dependencies:
