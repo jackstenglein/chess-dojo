@@ -10,12 +10,14 @@ import {
     buildTree,
     cursorIsCurrent,
     findNode,
+    shapesKey,
     WcAnalysis,
     WcAnalysisRequest,
 } from '@jackstenglein/chess-dojo-common/src/wcLive/analysis';
 import {
     barState,
     buildRoster,
+    guessApplies,
     isWcSensei,
     latestEvals,
     WcEval,
@@ -162,6 +164,34 @@ const ADMIN_TAB = '__admin';
 
 /** Added games sort after the match, numbered from here, so they never clash with it. */
 const CUSTOM_NUMBER_BASE = 1000;
+
+/** After a move comes in, the server may take this long to see it too. */
+const SERVER_CATCH_UP_MS = 2500;
+
+/** The move in UCI played from the position, or undefined if it isn't legal. */
+function playUci(fen: string, uci: string): { san: string; fen: string } | undefined {
+    try {
+        const chess = new Chess({ fen });
+        const move = chess.move({
+            from: uci.slice(0, 2) as Square,
+            to: uci.slice(2, 4) as Square,
+            promotion: uci[4],
+        });
+        return move ? { san: move.san, fen: chess.fen() } : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** The record with the ply set to value, or without it when value is undefined. */
+function withKey(
+    record: Record<string, string>,
+    ply: number,
+    value: string | undefined,
+): Record<string, string> {
+    const rest = Object.fromEntries(Object.entries(record).filter(([p]) => p !== String(ply)));
+    return value === undefined ? rest : { ...rest, [ply]: value };
+}
 
 export function LiveMatchPage() {
     const { user, status: authStatus } = useAuth();
@@ -594,19 +624,30 @@ export function LiveMatchPage() {
     );
 
     // ---- Guess the move --------------------------------------------------
+    // A guess for the next move, and optionally a reply to it: a guess for the
+    // move after, which only counts if the first guess is played (a
+    // conditional premove). conditions holds, by ply, the move a guess was made
+    // after while that move wasn't played yet.
     const [myGuesses, setMyGuesses] = useState<Record<string, string>>({});
+    const [myConditions, setMyConditions] = useState<Record<string, string>>({});
     const [guessSaving, setGuessSaving] = useState(false);
     const [guessError, setGuessError] = useState<string>();
 
     useEffect(() => {
         setMyGuesses({});
+        setMyConditions({});
         setGuessError(undefined);
         if (!roundId || !signedIn) {
             return;
         }
         let cancelled = false;
         getMyGuesses(roundId)
-            .then((g) => !cancelled && setMyGuesses(g.guesses))
+            .then((g) => {
+                if (!cancelled) {
+                    setMyGuesses(g.guesses);
+                    setMyConditions(g.conditions ?? {});
+                }
+            })
             .catch(() => undefined);
         return () => {
             cancelled = true;
@@ -618,38 +659,69 @@ export function LiveMatchPage() {
 
     const nextPly = moves.length + 1;
     const canGuess = signedIn && !gameOver && atLive && feed.status === 'ready';
+    const playedUcis = useMemo(() => moves.map((m) => m.uci), [moves]);
+    const liveFen = moves[moves.length - 1]?.fen ?? START_FEN;
+
+    // The guess for the next move, if it still counts (a reply guessed after a
+    // different move than the one played doesn't).
+    const nextGuess =
+        myGuesses[nextPly] && guessApplies(myConditions, nextPly, playedUcis)
+            ? myGuesses[nextPly]
+            : undefined;
+    // The reply guessed after that guess.
+    const replyGuess =
+        nextGuess && myConditions[nextPly + 1] === nextGuess ? myGuesses[nextPly + 1] : undefined;
+    const replyFen = useMemo(
+        () => (nextGuess ? playUci(liveFen, nextGuess)?.fen : undefined),
+        [liveFen, nextGuess],
+    );
 
     const onGuess = useCallback(
         async (uci: string) => {
             if (!roundId) {
                 return;
             }
-            const guessPly = nextPly;
-            const previous: string | undefined = myGuesses[guessPly];
-            try {
-                const guessed = new Chess({ fen: moves[moves.length - 1]?.fen ?? START_FEN }).move({
-                    from: uci.slice(0, 2) as Square,
-                    to: uci.slice(2, 4) as Square,
-                    promotion: uci[4],
-                });
-                if (guessed) {
-                    sounds.playSan(guessed.san);
-                }
-            } catch {
-                // The API refuses it and says why.
+            // A piece of the side to move guesses the next move; one of the other
+            // side's guesses the reply to that guess.
+            const live = new Chess({ fen: liveFen });
+            const piece = live.get(uci.slice(0, 2) as Square);
+            const isReply = !!piece && piece.color !== live.turn();
+            if (isReply && !nextGuess) {
+                return;
             }
-            setMyGuesses((g) => ({ ...g, [guessPly]: uci }));
+            const guessPly = isReply ? nextPly + 1 : nextPly;
+            // The move this guess follows: the guess it replies to, or the last
+            // move played. The server needs it when it hasn't seen that move yet.
+            const after = isReply ? nextGuess : playedUcis[nextPly - 2];
+            const played = playUci(isReply ? (replyFen ?? liveFen) : liveFen, uci);
+            if (played) {
+                sounds.playSan(played.san);
+            }
+
+            const previous = { guess: myGuesses[guessPly], condition: myConditions[guessPly] };
+            const set = (guess: string | undefined, condition: string | undefined) => {
+                setMyGuesses((g) => withKey(g, guessPly, guess));
+                setMyConditions((c) => withKey(c, guessPly, condition));
+            };
+            set(uci, isReply ? after : undefined);
             setGuessSaving(true);
             setGuessError(undefined);
+            const request = { roundId, ply: guessPly, uci, ...(after ? { after } : {}) };
             try {
-                await putGuess({ roundId, ply: guessPly, uci });
+                try {
+                    await putGuess(request);
+                } catch (err) {
+                    // Right after a move the server may still be a move behind,
+                    // and then a reply looks too far ahead. It catches up within a
+                    // few seconds, so try once more.
+                    if (!isAxiosError(err) || err.response?.status !== 400 || !isReply) {
+                        throw err;
+                    }
+                    await new Promise((r) => setTimeout(r, SERVER_CATCH_UP_MS));
+                    await putGuess(request);
+                }
             } catch (err) {
-                setMyGuesses((g) => {
-                    const rest = Object.fromEntries(
-                        Object.entries(g).filter(([p]) => p !== String(guessPly)),
-                    );
-                    return previous ? { ...rest, [guessPly]: previous } : rest;
-                });
+                set(previous.guess, previous.condition);
                 const data: unknown = isAxiosError(err) ? err.response?.data : undefined;
                 const serverMessage =
                     data && typeof data === 'object' && 'message' in data
@@ -668,26 +740,22 @@ export function LiveMatchPage() {
                 setGuessSaving(false);
             }
         },
-        [roundId, nextPly, myGuesses],
+        [
+            roundId,
+            nextPly,
+            myGuesses,
+            myConditions,
+            liveFen,
+            nextGuess,
+            replyFen,
+            playedUcis,
+            sounds,
+        ],
     );
 
-    const guessSan = useMemo(() => {
-        const uci = myGuesses[nextPly];
-        if (!uci) {
-            return undefined;
-        }
-        try {
-            const chess = new Chess({ fen: moves[moves.length - 1]?.fen ?? START_FEN });
-            const move = chess.move({
-                from: uci.slice(0, 2) as Square,
-                to: uci.slice(2, 4) as Square,
-                promotion: uci[4],
-            });
-            return move?.san;
-        } catch {
-            return uci;
-        }
-    }, [myGuesses, nextPly, moves]);
+    const guessSan = nextGuess ? (playUci(liveFen, nextGuess)?.san ?? nextGuess) : undefined;
+    const replySan =
+        replyGuess && replyFen ? (playUci(replyFen, replyGuess)?.san ?? replyGuess) : undefined;
 
     let guessState: GuessState;
     if (!signedIn) {
@@ -706,15 +774,28 @@ export function LiveMatchPage() {
                     ? 'the first move (open until the game starts)'
                     : `${moveLabel(nextPly)} (${nextPly % 2 === 1 ? 'White' : 'Black'} to play)`,
             guessSan,
+            replySan,
             saving: guessSaving,
             error: guessError,
         };
     }
 
+    // The guesses that count, for the score and the notation: a reply guessed
+    // after a move that wasn't played is left out.
+    const countedGuesses = useMemo(
+        () =>
+            Object.fromEntries(
+                Object.entries(myGuesses).filter(([p]) =>
+                    guessApplies(myConditions, parseInt(p), playedUcis),
+                ),
+            ),
+        [myGuesses, myConditions, playedUcis],
+    );
+
     const myScore = useMemo(() => {
         let correct = 0;
         let guessed = 0;
-        for (const [p, uci] of Object.entries(myGuesses)) {
+        for (const [p, uci] of Object.entries(countedGuesses)) {
             const m = moves[parseInt(p) - 1];
             if (m) {
                 guessed++;
@@ -724,7 +805,7 @@ export function LiveMatchPage() {
             }
         }
         return { correct, guessed };
-    }, [myGuesses, moves]);
+    }, [countedGuesses, moves]);
 
     // ---- Leaderboard -----------------------------------------------------
     const [leaderboard, setLeaderboard] = useState<WcLeaderboard>();
@@ -833,7 +914,7 @@ export function LiveMatchPage() {
             root={tree}
             current={node}
             moves={moves}
-            guesses={myGuesses}
+            guesses={countedGuesses}
             onSelect={goTo}
             onLive={atLive ? undefined : () => goTo(null)}
             gameOver={gameOver}
@@ -1184,7 +1265,19 @@ export function LiveMatchPage() {
                                                 }
                                               : undefined
                                     }
-                                    guessUci={canGuess ? myGuesses[nextPly] : undefined}
+                                    guessUci={canGuess ? nextGuess : undefined}
+                                    replyFen={canGuess ? replyFen : undefined}
+                                    replyUci={canGuess ? replyGuess : undefined}
+                                    shapes={
+                                        canAnalyze
+                                            ? (analysis?.shapes?.[shapesKey(node.path)] ?? [])
+                                            : undefined
+                                    }
+                                    onShapesChange={
+                                        canAnalyze
+                                            ? (drawn) => analysisApi.drawShapes(node.path, drawn)
+                                            : undefined
+                                    }
                                     sizeVarsTo={layoutRef}
                                 />
                             </Box>

@@ -1,4 +1,8 @@
-import { isWcSensei, WcRoundRequestSchema } from '@jackstenglein/chess-dojo-common/src/wcLive/api';
+import {
+    guessApplies,
+    isWcSensei,
+    WcRoundRequestSchema,
+} from '@jackstenglein/chess-dojo-common/src/wcLive/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
     ApiError,
@@ -59,6 +63,7 @@ export function computeGuessStats(
         username: string;
         displayName: string;
         guesses: Record<string, string>;
+        conditions?: Record<string, string>;
         times: Record<string, string>;
     }[],
     log: GuessLogEntry[],
@@ -68,7 +73,7 @@ export function computeGuessStats(
         let guessed = 0;
         for (const [plyKey, uci] of Object.entries(item.guesses)) {
             const ply = parseInt(plyKey);
-            if (ply < 1 || ply > played.length) {
+            if (ply < 1 || ply > played.length || !guessApplies(item.conditions, ply, played)) {
                 continue;
             }
             guessed++;
