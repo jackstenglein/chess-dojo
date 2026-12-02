@@ -164,6 +164,20 @@ functions:
           - dynamodb:UpdateItem
         Resource: !GetAtt WcLiveTable.Arn
 
+  overallLeaderboard:
+    handler: read.overallLeaderboard
+    timeout: 30
+    events:
+      - httpApi:
+          path: /public/wc-live/leaderboard
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+          - dynamodb:UpdateItem
+        Resource: !GetAtt WcLiveTable.Arn
+
   myGuesses:
     handler: read.myGuesses
     events:
