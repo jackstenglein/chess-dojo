@@ -134,12 +134,23 @@ export const WcRosterRequestSchema = z.discriminatedUnion('action', [
 ]);
 export type WcRosterRequest = z.input<typeof WcRosterRequestSchema>;
 
+const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
+
+/**
+ * A guess for the next move, or for the move after it. A guess for the move
+ * after the next one is a conditional premove: it says which move it follows
+ * (after), and it only counts if that move is played. The page also sends after
+ * for the next move: the last move it saw. That way a guess made the moment a
+ * move comes in still counts while the server is a second or two behind.
+ */
 export const WcGuessRequestSchema = z.object({
     roundId,
     /** The ply of the move being guessed: 1 is White's first move. */
     ply: ply.min(1),
     /** The guessed move in UCI, for example e2e4 or e7e8q. */
-    uci: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
+    uci,
+    /** The move this guess follows (ply - 1), in UCI. */
+    after: uci.optional(),
 });
 export type WcGuessRequest = z.infer<typeof WcGuessRequestSchema>;
 
@@ -168,6 +179,25 @@ export interface WcGuesses {
     displayName: string;
     /** Ply to the guessed move in UCI. */
     guesses: Record<string, string>;
+    /**
+     * Ply to the move a guess was made after, for guesses made before that move
+     * was played. Such a guess only counts if that move was played.
+     */
+    conditions?: Record<string, string>;
+}
+
+/**
+ * Whether the guess for a ply counts: a guess made ahead, after a move not yet
+ * played, counts only if that move was played.
+ * @param played The UCI of each move played, in order. played[0] is ply 1.
+ */
+export function guessApplies(
+    conditions: Record<string, string> | undefined,
+    ply: number,
+    played: readonly string[],
+): boolean {
+    const after = conditions?.[String(ply)];
+    return !after || played[ply - 2] === after;
 }
 
 export interface WcLeaderboardEntry {
@@ -195,17 +225,22 @@ export function scoreGuesses(played: string[], all: WcGuesses[]): WcLeaderboardE
     const entries = all.map((g) => {
         let correct = 0;
         let guessed = 0;
-        for (const [plyKey, uci] of Object.entries(g.guesses)) {
+        for (const [plyKey, guess] of Object.entries(g.guesses)) {
             const p = parseInt(plyKey);
-            if (p >= 1 && p <= played.length) {
+            if (p >= 1 && p <= played.length && guessApplies(g.conditions, p, played)) {
                 guessed++;
-                if (played[p - 1] === uci) {
+                if (played[p - 1] === guess) {
                     correct++;
                 }
             }
         }
         return { username: g.username, displayName: g.displayName, correct, guessed };
     });
+    return rankEntries(entries);
+}
+
+/** Most right guesses first; then fewer guesses; then by name. Empty entries are left out. */
+function rankEntries(entries: WcLeaderboardEntry[]): WcLeaderboardEntry[] {
     return entries
         .filter((e) => e.guessed > 0)
         .sort(
@@ -214,6 +249,33 @@ export function scoreGuesses(played: string[], all: WcGuesses[]): WcLeaderboardE
                 a.guessed - b.guessed ||
                 a.displayName.localeCompare(b.displayName),
         );
+}
+
+/** "Who's a GM today" over the whole match: every game's leaderboard added up. */
+export interface WcOverallLeaderboard {
+    /** Games of the match with at least one guess counted. */
+    games: number;
+    entries: WcLeaderboardEntry[];
+    updatedAt: string;
+}
+
+/** Adds up the leaderboards of several games, user by user. */
+export function combineLeaderboards(boards: WcLeaderboardEntry[][]): WcLeaderboardEntry[] {
+    const byUser = new Map<string, WcLeaderboardEntry>();
+    for (const board of boards) {
+        for (const e of board) {
+            const sum = byUser.get(e.username);
+            if (sum) {
+                sum.correct += e.correct;
+                sum.guessed += e.guessed;
+                // The name a user has now is the one from their latest game.
+                sum.displayName = e.displayName || sum.displayName;
+            } else {
+                byUser.set(e.username, { ...e });
+            }
+        }
+    }
+    return rankEntries([...byUser.values()]);
 }
 
 /**

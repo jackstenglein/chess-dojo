@@ -4,6 +4,7 @@ import { axiosService } from '@/api/axiosService';
 import {
     WcAnalysis,
     WcAnalysisRequest,
+    WcShape,
 } from '@jackstenglein/chess-dojo-common/src/wcLive/analysis';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { localRequestConfig } from './localTesting';
@@ -55,6 +56,8 @@ export interface AnalysisApi {
     remove: (path: string[]) => void;
     /** Moves the variation through the move at the end of the path up among its alternatives. */
     promote: (path: string[]) => void;
+    /** Shares the arrows and circles drawn on the position at the end of the path. */
+    drawShapes: (path: string[], shapes: WcShape[]) => void;
     error?: string;
 }
 
@@ -175,5 +178,7 @@ export function useAnalysis(
             withRound((id) => change({ action: 'select', roundId: id, path }, SELECT_DELAY_MS)),
         remove: (path) => withRound((id) => change({ action: 'delete', roundId: id, path })),
         promote: (path) => withRound((id) => change({ action: 'promote', roundId: id, path })),
+        drawShapes: (path, shapes) =>
+            withRound((id) => change({ action: 'shapes', roundId: id, path, shapes })),
     };
 }

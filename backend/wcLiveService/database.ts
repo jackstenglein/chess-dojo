@@ -17,11 +17,14 @@ import { dynamo, getUser } from '../directoryService/database';
  * One table for the live page:
  * - hash EVAL#<roundId>, range <ply, 3 digits>#<username>: one sensei eval of one position.
  * - hash GUESS#<roundId>, range <username>: a user's guesses for a game, one
- *   attribute per ply named g<ply>, so a guess is one SET without a read.
+ *   attribute per ply named g<ply>, so a guess is one SET without a read, and
+ *   c<ply> for the move a guess made ahead follows.
  */
 export const WC_LIVE_TABLE = `${process.env.stage}-wc-live`;
 
 const GUESS_PREFIX = 'g';
+/** c<ply>: the move a guess made ahead follows; empty when it follows a played move. */
+const CONDITION_PREFIX = 'c';
 
 /** A 200 response without logging the body, which can be the whole leaderboard. */
 export function ok(value: unknown): APIGatewayProxyResultV2 {
@@ -291,11 +294,16 @@ export async function putGuess(
     ply: number,
     uci: string,
     at: string,
+    /** The move this guess follows, if that move wasn't played yet (see guessApplies). */
+    after = '',
 ): Promise<void> {
     await store.set(`GUESS#${roundId}`, username, {
         username,
         displayName,
         [`${GUESS_PREFIX}${ply}`]: uci,
+        // Empty when the guess follows a move already played, so a new guess
+        // for the same ply replaces an earlier condition.
+        [`${CONDITION_PREFIX}${ply}`]: after,
         // When the guess for this move was last set, for the cheating checks.
         [`t${ply}`]: at,
     });
@@ -305,6 +313,7 @@ export async function putGuess(
         ply,
         uci,
         at,
+        ...(after ? { after } : {}),
     });
 }
 
@@ -370,15 +379,19 @@ export async function getPlayed(roundId: string): Promise<Record<number, string>
 
 function toGuesses(item: Item): WcGuesses {
     const guesses: Record<string, string> = {};
+    const conditions: Record<string, string> = {};
     for (const [key, value] of Object.entries(item)) {
         if (/^g\d+$/.test(key) && typeof value === 'string') {
             guesses[key.slice(GUESS_PREFIX.length)] = value;
+        } else if (/^c\d+$/.test(key) && typeof value === 'string' && value) {
+            conditions[key.slice(CONDITION_PREFIX.length)] = value;
         }
     }
     return {
         username: item.username as string,
         displayName: item.displayName as string,
         guesses,
+        ...(Object.keys(conditions).length ? { conditions } : {}),
     };
 }
 
@@ -401,6 +414,7 @@ export async function getAnalysis(roundId: string): Promise<WcAnalysis> {
         roundId,
         lines: (item.lines as string[][] | undefined) ?? [],
         cursor: item.cursor as WcAnalysis['cursor'],
+        shapes: item.shapes as WcAnalysis['shapes'],
         version: (item.version as number | undefined) ?? 0,
     };
 }
