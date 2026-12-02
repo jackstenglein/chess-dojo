@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
     barState,
     buildRoster,
+    combineLeaderboards,
     evalToWhiteShare,
     formatEval,
+    guessApplies,
     latestEvals,
     layoutPins,
     scoreGuesses,
@@ -164,6 +166,59 @@ describe('scoreGuesses', () => {
         expect(result).toEqual([
             { username: 'b', displayName: 'B', correct: 3, guessed: 3 },
             { username: 'a', displayName: 'A', correct: 2, guessed: 3 },
+        ]);
+    });
+});
+
+describe('guess conditions', () => {
+    const played = ['e2e4', 'c7c5', 'g1f3'];
+
+    it('counts a reply guessed ahead only if the move it follows was played', () => {
+        expect(guessApplies({ '3': 'c7c5' }, 3, played)).toBe(true);
+        expect(guessApplies({ '3': 'e7e5' }, 3, played)).toBe(false);
+        expect(guessApplies(undefined, 3, played)).toBe(true);
+    });
+
+    it('leaves a premove after a wrong guess out of the score', () => {
+        const entries = scoreGuesses(played, [
+            {
+                username: 'a',
+                displayName: 'A',
+                // Guessed 1...e5 and 2.Nf3 after it; 1...c5 was played.
+                guesses: { '2': 'e7e5', '3': 'g1f3' },
+                conditions: { '3': 'e7e5' },
+            },
+            {
+                username: 'b',
+                displayName: 'B',
+                // Guessed 1...c5 and 2.Nf3 after it: both count.
+                guesses: { '2': 'c7c5', '3': 'g1f3' },
+                conditions: { '3': 'c7c5' },
+            },
+        ]);
+        expect(entries).toEqual([
+            { username: 'b', displayName: 'B', correct: 2, guessed: 2 },
+            { username: 'a', displayName: 'A', correct: 0, guessed: 1 },
+        ]);
+    });
+});
+
+describe('combineLeaderboards', () => {
+    it('adds up each user over the games and ranks them', () => {
+        const combined = combineLeaderboards([
+            [
+                { username: 'a', displayName: 'A', correct: 5, guessed: 10 },
+                { username: 'b', displayName: 'B', correct: 3, guessed: 4 },
+            ],
+            [
+                { username: 'b', displayName: 'Bee', correct: 4, guessed: 6 },
+                { username: 'c', displayName: 'C', correct: 1, guessed: 1 },
+            ],
+        ]);
+        expect(combined).toEqual([
+            { username: 'b', displayName: 'Bee', correct: 7, guessed: 10 },
+            { username: 'a', displayName: 'A', correct: 5, guessed: 10 },
+            { username: 'c', displayName: 'C', correct: 1, guessed: 1 },
         ]);
     });
 });
