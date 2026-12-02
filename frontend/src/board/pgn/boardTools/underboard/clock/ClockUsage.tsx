@@ -19,7 +19,17 @@ import {
     Typography,
 } from '@mui/material';
 import { green, grey, lime, orange, pink } from '@mui/material/colors';
-import { AxisValueFormatterContext, BarChart, ChartsReferenceLine, LineChart } from '@mui/x-charts';
+import {
+    AxisValueFormatterContext,
+    BarChart,
+    ChartsReferenceLine,
+    getValueToPositionMapper,
+    LineChart,
+    useChartsLayerContainerRef,
+    useDrawingArea,
+    useXScale,
+    useYAxes,
+} from '@mui/x-charts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
@@ -871,6 +881,49 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
         </CardContent>
     );
 };
+
+/** Seeks to the move of the series point closest to a click on the chart. */
+function ClosestMoveClickHandler({
+    series,
+    onClick,
+}: {
+    series: RemainingSeries[];
+    onClick: (move: Move | null) => void;
+}) {
+    const containerRef = useChartsLayerContainerRef();
+    const drawingArea = useDrawingArea();
+    const xScale = useXScale<'linear'>();
+    const { yAxis } = useYAxes();
+
+    useEffect(() => {
+        const element = containerRef.current;
+        if (!element) {
+            return;
+        }
+
+        const onClickChart = (event: MouseEvent) => {
+            const rect = element.getBoundingClientRect();
+            const closest = getClosestMove(
+                series,
+                { x: event.clientX - rect.left, y: event.clientY - rect.top },
+                drawingArea,
+                (x) => xScale.invert(x),
+                (yAxisId, value) => {
+                    const axis = yAxis[yAxisId];
+                    return axis ? getValueToPositionMapper(axis.scale)(value) : undefined;
+                },
+            );
+            if (closest) {
+                onClick(closest.move);
+            }
+        };
+
+        element.addEventListener('click', onClickChart);
+        return () => element.removeEventListener('click', onClickChart);
+    }, [containerRef, drawingArea, xScale, yAxis, series, onClick]);
+
+    return null;
+}
 
 export function TimeRatingCard({
     backgroundColor,
