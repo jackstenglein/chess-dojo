@@ -313,12 +313,12 @@ export function applyAnalysisRequest(
         }
         case 'shapes': {
             // Drawing doesn't move anyone's board, so the cursor stays as it is.
-            const shapes = { ...(current.shapes ?? {}) };
             const key = shapesKey(request.path);
+            const shapes = Object.fromEntries(
+                Object.entries(current.shapes ?? {}).filter(([k]) => k !== key),
+            );
             if (request.shapes.length > 0) {
                 shapes[key] = request.shapes;
-            } else {
-                delete shapes[key];
             }
             if (Object.keys(shapes).length > MAX_SHAPE_POSITIONS) {
                 throw new AnalysisRuleError('Too many positions have arrows. Clear some first.');
