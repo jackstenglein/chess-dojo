@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@jackstenglein/chess':
-        specifier: ^2.2.21
-        version: 2.2.21
+        specifier: ^2.3.0
+        version: 2.3.0
       axios:
         specifier: ^1.20.0
         version: 1.20.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -128,11 +128,11 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@jackstenglein/chess@2.2.21':
-    resolution: {integrity: sha512-Y77sPhR3UeTaugZURpTj6wDnqlkbKn+VE371xMiJmb0qmDtbvKSBx//14zf114+tm5BfWfW5C0oAL2r+w34m4Q==}
+  '@jackstenglein/chess@2.3.0':
+    resolution: {integrity: sha512-pMBATjfZKrNZNjPd+jpg4xmCPv2MnJF3Rg0csBEw0sASlP91PfhAPg/cs9f5pnWO1Tt5WhFV2TOXcPEy6NMN0g==}
 
-  '@jackstenglein/pgn-parser@2.0.13':
-    resolution: {integrity: sha512-QnvOdpRxeOvVp8gfQFk8FJfb/2G4x9upMnenkSEfH/0xNUlvR5nTfO3Ug2x3M5V6wEV/7WupA2tBuOK8PuBlnA==}
+  '@jackstenglein/pgn-parser@2.0.14':
+    resolution: {integrity: sha512-USiYhVuy+cFzHdHlCOeC0HSYHiGBG0UPlEGXNQ21zMBj1QHx35tWpbuCLGky6016JaQ4fqKrzqhYhKdQMNBLaw==}
 
   '@jridgewell/resolve-uri@3.1.2':
     resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
@@ -1128,12 +1128,12 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@jackstenglein/chess@2.2.21':
+  '@jackstenglein/chess@2.3.0':
     dependencies:
-      '@jackstenglein/pgn-parser': 2.0.13
+      '@jackstenglein/pgn-parser': 2.0.14
       chess.js: 1.4.0
 
-  '@jackstenglein/pgn-parser@2.0.13': {}
+  '@jackstenglein/pgn-parser@2.0.14': {}
 
   '@jridgewell/resolve-uri@3.1.2': {}
 
