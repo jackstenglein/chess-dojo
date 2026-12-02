@@ -55,7 +55,7 @@
         "@fortawesome/free-solid-svg-icons": "^6.7.2",
         "@jackstenglein/chess": "^2.2.21",
         "@jackstenglein/chess-dojo-common": "file:../common",
-        "@jackstenglein/pgn-parser": "^2.0.13",
+        "@jackstenglein/pgn-parser": "^2.0.14",
         "@jackstenglein/react-scheduler": "^5.0.7",
         "@lichess-org/chessground": "^10.4.0",
         "@mui/icons-material": "^9.4.0",
