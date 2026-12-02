@@ -45,8 +45,8 @@ importers:
         specifier: ^39.0.1
         version: 39.0.1(supports-color@8.1.1)
       '@jackstenglein/chess':
-        specifier: ^2.2.21
-        version: 2.2.21
+        specifier: ^2.3.0
+        version: 2.3.0
       '@jackstenglein/chess-dojo-common':
         specifier: file:../common
         version: file:../common(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -672,11 +672,11 @@ packages:
   '@jackstenglein/chess-dojo-common@file:../common':
     resolution: {directory: ../common, type: directory}
 
-  '@jackstenglein/chess@2.2.21':
-    resolution: {integrity: sha512-Y77sPhR3UeTaugZURpTj6wDnqlkbKn+VE371xMiJmb0qmDtbvKSBx//14zf114+tm5BfWfW5C0oAL2r+w34m4Q==}
+  '@jackstenglein/chess@2.3.0':
+    resolution: {integrity: sha512-pMBATjfZKrNZNjPd+jpg4xmCPv2MnJF3Rg0csBEw0sASlP91PfhAPg/cs9f5pnWO1Tt5WhFV2TOXcPEy6NMN0g==}
 
-  '@jackstenglein/pgn-parser@2.0.13':
-    resolution: {integrity: sha512-QnvOdpRxeOvVp8gfQFk8FJfb/2G4x9upMnenkSEfH/0xNUlvR5nTfO3Ug2x3M5V6wEV/7WupA2tBuOK8PuBlnA==}
+  '@jackstenglein/pgn-parser@2.0.14':
+    resolution: {integrity: sha512-USiYhVuy+cFzHdHlCOeC0HSYHiGBG0UPlEGXNQ21zMBj1QHx35tWpbuCLGky6016JaQ4fqKrzqhYhKdQMNBLaw==}
 
   '@jridgewell/sourcemap-codec@1.5.5':
     resolution: {integrity: sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==}
@@ -968,12 +968,16 @@ packages:
   '@smithy/core@3.33.3':
     resolution: {integrity: sha512-CsOeKq/9kA3y6VJHt+/+VTCtBaxJ4OTFpgrjIUhPpDIKxBci1k2bJaQASF2h/ELWrulGp+t97DZ0mevfAD8idg==}
     engines: {node: '>=18.0.0'}
-    deprecated: Deprecated due to a bug in custom logger data redaction. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with this
+        version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/core@3.35.0':
     resolution: {integrity: sha512-zRMhfkByhT2snNdr1si24vJitU6Cr9ix2MikUfWmkAgp4jrNP0GcKSP5YvwQ+TlI8AZXER5QOGJn3JsVtSD9/A==}
     engines: {node: '>=18.0.0'}
-    deprecated: Deprecated due to a bug in custom logger data redaction. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with this
+        version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/credential-provider-imds@1.1.0':
     resolution: {integrity: sha512-kUMOdEu3RP6ozH0Ga8OeMP8gSkBsK1UqZZKyPLFnpZHrtZuHSSt7M7gsHYB/bYQBZAo3o7qrGmRty3BubYtYxQ==}
@@ -1082,6 +1086,9 @@ packages:
   '@smithy/smithy-client@4.12.13':
     resolution: {integrity: sha512-y/Pcj1V9+qG98gyu1gvftHB7rDpdh+7kIBIggs55yGm3JdtBV8GT8IFF3a1qxZ79QnaJHX9GXzvBG6tAd+czJA==}
     engines: {node: '>=18.0.0'}
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with
+        this version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/types@1.2.0':
     resolution: {integrity: sha512-z1r00TvBqF3dh4aHhya7nz1HhvCg4TRmw51fjMrh5do3h+ngSstt/yKlNbHeb9QxJmFbmN8KEVSWgb1bRvfEoA==}
@@ -4793,7 +4800,7 @@ snapshots:
 
   '@jackstenglein/chess-dojo-common@file:../common(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
-      '@jackstenglein/chess': 2.2.21
+      '@jackstenglein/chess': 2.3.0
       axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       globals: 17.12.0
       ml-regression-simple-linear: 3.0.1
@@ -4804,12 +4811,12 @@ snapshots:
       - debug
       - supports-color
 
-  '@jackstenglein/chess@2.2.21':
+  '@jackstenglein/chess@2.3.0':
     dependencies:
-      '@jackstenglein/pgn-parser': 2.0.13
+      '@jackstenglein/pgn-parser': 2.0.14
       chess.js: 1.4.0
 
-  '@jackstenglein/pgn-parser@2.0.13': {}
+  '@jackstenglein/pgn-parser@2.0.14': {}
 
   '@jridgewell/sourcemap-codec@1.5.5': {}
 
