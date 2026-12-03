@@ -548,7 +548,10 @@ export function queryUsage(
         }
     });
 
-    const periods = new GroupTotals(keys.length - firstBucket, users, 3);
+    const bucketCount = keys.length - firstBucket;
+    const periods = new GroupTotals(bucketCount, users, 3);
+    const periodTiers = new GroupTotals(bucketCount * USAGE_KINDS.length, users, 1);
+    const periodCategories = new GroupTotals(bucketCount * categoryNames.length, users, 1);
     const total = new GroupTotals(1, users, 3);
     const categories = new GroupTotals(categoryNames.length, users, 3);
     const cohorts = new GroupTotals(facts.cohorts.length, users, 3);
@@ -572,8 +575,21 @@ export function queryUsage(
         const points = facts.points[i];
         const both = tierOk && cohortOk;
 
-        if (both && bucket >= firstBucket) {
-            periods.add(bucket - firstBucket, user, flags, minutes, points);
+        if (bucket >= firstBucket) {
+            const at = bucket - firstBucket;
+            if (cohortOk) {
+                periodTiers.add(at * USAGE_KINDS.length + kind, user, flags, minutes, points);
+            }
+            if (both) {
+                periods.add(at, user, flags, minutes, points);
+                periodCategories.add(
+                    at * categoryNames.length + taskCategory[facts.task[i]],
+                    user,
+                    flags,
+                    minutes,
+                    points,
+                );
+            }
         }
         if (windowBucket >= 0 && bucket !== windowBucket) continue;
 
@@ -607,7 +623,23 @@ export function queryUsage(
 
     const periodRows: AdminUsagePeriodRow[] = [];
     for (let b = firstBucket; b < keys.length; b++) {
-        periodRows.push({ key: keys[b], ...periods.split(b - firstBucket) });
+        const at = b - firstBucket;
+        const tierRows: Record<string, { members: number; minutes: number }> = {};
+        USAGE_KINDS.forEach((kind, k) => {
+            const { members, minutes } = periodTiers.metrics(at * USAGE_KINDS.length + k);
+            tierRows[kind] = { members, minutes };
+        });
+        const categoryRows: Record<string, number> = {};
+        categoryNames.forEach((name, c) => {
+            const { minutes } = periodCategories.metrics(at * categoryNames.length + c);
+            if (minutes > 0) categoryRows[name] = minutes;
+        });
+        periodRows.push({
+            key: keys[b],
+            ...periods.split(at),
+            tiers: tierRows,
+            categories: categoryRows,
+        });
     }
 
     const groupRows = (names: readonly string[], totals: GroupTotals): AdminUsageGroupRow[] =>

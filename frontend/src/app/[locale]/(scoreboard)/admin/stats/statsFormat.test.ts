@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { periodCategories } from './UsageCharts';
 import {
     formatChange,
     formatHours,
@@ -223,5 +224,25 @@ describe('display names', () => {
         expect(formatTimezone('Etc/GMT-10')).toBe('UTC+10');
         expect(formatTimezone('Etc/GMT+0')).toBe('UTC');
         expect(formatTimezone('Europe/Berlin')).toBe('Europe/Berlin');
+    });
+});
+
+describe('periodCategories', () => {
+    it('lists the categories with hours, most first', () => {
+        const zero = { members: 0, updates: 0, completed: 0, minutes: 0, points: 0 };
+        const row = (key: string, categories?: Record<string, number>) => ({
+            key,
+            all: zero,
+            dojo: zero,
+            custom: zero,
+            categories,
+        });
+        expect(
+            periodCategories([
+                row('2026-11', { Tactics: 30, Endgame: 10 }),
+                row('2026-12', { Endgame: 50 }),
+                row('2027-01'),
+            ]),
+        ).toEqual(['Endgame', 'Tactics']);
     });
 });
