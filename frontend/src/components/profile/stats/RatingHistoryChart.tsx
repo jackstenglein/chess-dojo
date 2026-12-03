@@ -1,6 +1,63 @@
 import { ChartColors } from '@/style/ThemeProvider';
-import { ChartsReferenceLine, LineChart } from '@mui/x-charts';
+import { useTheme } from '@mui/material/styles';
+import { ChartsReferenceLine, LineChart, useDrawingArea, useXAxisTicks } from '@mui/x-charts';
 import { useMemo } from 'react';
+
+/**
+ * A border around the plot area. Drawn after the lines, so their ends sit under it
+ * instead of running past the last grid line.
+ */
+function PlotFrame() {
+    const { left, top, width, height } = useDrawingArea();
+    const theme = useTheme();
+    return (
+        <rect
+            x={left}
+            y={top}
+            width={width}
+            height={height}
+            fill='none'
+            stroke={theme.palette.divider}
+            strokeWidth={1}
+            shapeRendering='crispEdges'
+        />
+    );
+}
+
+const X_AXIS_ID = 'date';
+
+/** How close to the frame a vertical grid line can be before it reads as a doubled border. */
+const GRID_EDGE_GAP = 6;
+
+/**
+ * Vertical grid lines at the x-axis ticks, minus any that would sit just inside the
+ * frame. The built-in grid can't skip ticks on a time axis.
+ */
+function VerticalGrid() {
+    const ticks = useXAxisTicks(X_AXIS_ID);
+    const { left, top, width, height } = useDrawingArea();
+    const theme = useTheme();
+    return (
+        <g>
+            {ticks
+                .filter(
+                    ({ offset }) =>
+                        offset > left + GRID_EDGE_GAP && offset < left + width - GRID_EDGE_GAP,
+                )
+                .map(({ offset }) => (
+                    <line
+                        key={offset}
+                        x1={offset}
+                        x2={offset}
+                        y1={top}
+                        y2={top + height}
+                        stroke={theme.palette.divider}
+                        shapeRendering='crispEdges'
+                    />
+                ))}
+        </g>
+    );
+}
 
 interface RatingHistoryChartProps {
     data: { date: Date; rating: number }[];
@@ -40,13 +97,25 @@ export function RatingHistoryChart({
         };
     }, [data, graduation]);
 
+    // A label right at the plot's edge gets cut off, so leave it to the frame.
+    const isInnerLabel = useMemo(() => {
+        if (data.length < 2) {
+            return () => true;
+        }
+        const first = data[0].date.getTime();
+        const last = data[data.length - 1].date.getTime();
+        const margin = (last - first) * 0.02;
+        return (date: Date) => date.getTime() - first > margin && last - date.getTime() > margin;
+    }, [data]);
+
     return (
         <LineChart
             colors={ChartColors}
             hideLegend
-            grid={{ horizontal: true, vertical: true }}
+            grid={{ horizontal: true }}
             xAxis={[
                 {
+                    id: X_AXIS_ID,
                     scaleType: 'time',
                     data: data.map((d) => d.date),
                     valueFormatter: (date: Date, context) =>
@@ -54,6 +123,8 @@ export function RatingHistoryChart({
                             ? context.defaultTickLabel
                             : date.toLocaleDateString(),
                     tickLabelStyle: { fontSize: 10 },
+                    tickLabelInterval: isInnerLabel,
+                    disableTicks: true,
                 },
             ]}
             yAxis={[
@@ -77,6 +148,7 @@ export function RatingHistoryChart({
                 },
             ]}
         >
+            <VerticalGrid />
             {!!graduation && (
                 // A white line with a border in the cohort's color: the wide colored line
                 // underneath shows past both edges of the white one drawn on top.
@@ -91,6 +163,7 @@ export function RatingHistoryChart({
                     />
                 </>
             )}
+            <PlotFrame />
         </LineChart>
     );
 }
