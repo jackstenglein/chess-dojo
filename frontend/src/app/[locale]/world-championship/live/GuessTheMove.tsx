@@ -425,6 +425,7 @@ function HowItWorks() {
                 <InfoIcon fontSize='small' />
             </IconButton>
             <Popover
+                disableScrollLock
                 open={!!anchor}
                 anchorEl={anchor}
                 onClose={() => setAnchor(null)}

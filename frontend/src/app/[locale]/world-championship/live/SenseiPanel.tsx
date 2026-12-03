@@ -376,6 +376,7 @@ function SenseiCard({
             )}
 
             <Popover
+                disableScrollLock
                 open={!!colorAnchor}
                 anchorEl={colorAnchor}
                 onClose={() => setColorAnchor(null)}
@@ -435,7 +436,13 @@ function GuestLinkButton({ guest, links }: { guest: WcSensei; links: GuestLinks 
 
     return (
         <>
-            <Dialog open={!!manual} onClose={() => setManual(undefined)} fullWidth maxWidth='sm'>
+            <Dialog
+                disableScrollLock
+                open={!!manual}
+                onClose={() => setManual(undefined)}
+                fullWidth
+                maxWidth='sm'
+            >
                 <DialogTitle>{guest.name}&apos;s guest link</DialogTitle>
                 <DialogContent>
                     <Typography variant='body2' color='text.secondary' sx={{ mb: 1.5 }}>
@@ -472,7 +479,12 @@ function GuestLinkButton({ guest, links }: { guest: WcSensei; links: GuestLinks 
                     <LinkIcon fontSize='small' />
                 </IconButton>
             </Tooltip>
-            <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+            <Menu
+                disableScrollLock
+                anchorEl={anchor}
+                open={!!anchor}
+                onClose={() => setAnchor(null)}
+            >
                 <MenuItem
                     onClick={() => void copy(() => current ?? links.get(guest.id), 'Link copied')}
                 >
@@ -575,7 +587,7 @@ function AddSenseiDialog({
     };
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth='xs' fullWidth>
+        <Dialog disableScrollLock open={open} onClose={onClose} maxWidth='xs' fullWidth>
             <DialogTitle>Add a guest sensei</DialogTitle>
             <DialogContent>
                 <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
