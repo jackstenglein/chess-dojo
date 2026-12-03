@@ -41,6 +41,7 @@ import {
     periodOf,
 } from './statsFormat';
 import { number, Section, Tile } from './StatsLayout';
+import { GroupCharts, PeriodCharts, TaskChart } from './UsageCharts';
 
 const TIER_LABELS: Record<AdminUsageTier, string> = {
     all: 'All members',
@@ -168,11 +169,8 @@ export function UsageStats({ period }: { period: Period }) {
         return key === periodOf(now, shown) ? `${CURRENT_LABELS[shown]} (${name})` : name;
     };
     const windowLabel = windowName(breakdown.key);
-    const scope = [
-        tierLabel(usage.tier),
-        usage.cohort || 'all cohorts',
-        windowLabel.toLowerCase(),
-    ].join(' · ');
+    const windowLower = windowLabel[0].toLowerCase() + windowLabel.slice(1);
+    const scope = [tierLabel(usage.tier), usage.cohort || 'all cohorts', windowLower].join(' · ');
     const { total } = breakdown;
 
     const windowSelect = (
@@ -301,22 +299,26 @@ export function UsageStats({ period }: { period: Period }) {
                                             data: periods.map((p) => p.all.members),
                                             label: 'Any task',
                                             showMark: false,
+                                            curve: 'linear',
                                         },
                                         {
                                             data: periods.map((p) => p.dojo.members),
                                             label: 'Dojo tasks',
                                             showMark: false,
+                                            curve: 'linear',
                                         },
                                         {
                                             data: periods.map((p) => p.custom.members),
                                             label: 'Custom tasks',
                                             showMark: false,
+                                            curve: 'linear',
                                         },
                                     ]}
                                 />
                             </CardContent>
                         </Card>
                     </Grid>
+                    <PeriodCharts periods={periods} label={label} />
                 </Grid>
                 <SplitTable
                     title={unit[0].toUpperCase() + unit.slice(1)}
@@ -338,8 +340,9 @@ export function UsageStats({ period }: { period: Period }) {
 
             <Section
                 title='Free and paying members'
-                subtitle={`${usage.cohort || 'All cohorts'} · ${windowLabel.toLowerCase()}. Every kind of member, whichever is picked above.`}
+                subtitle={`${usage.cohort || 'All cohorts'} · ${windowLower}. Every kind of member, whichever is picked above.`}
             >
+                <GroupCharts rows={breakdown.tiers} name={(row) => tierLabel(row.name)} />
                 <SplitTable
                     title='Members'
                     rows={breakdown.tiers.map((t) => ({ ...t, label: tierLabel(t.name) }))}
@@ -347,43 +350,46 @@ export function UsageStats({ period }: { period: Period }) {
             </Section>
 
             <Section title='By category' subtitle={`${scope}. Most hours first.`}>
+                <GroupCharts rows={breakdown.categories} />
                 <SplitTable title='Category' rows={breakdown.categories} />
             </Section>
 
             <Section
                 title='By cohort'
-                subtitle={`${tierLabel(usage.tier)} · ${windowLabel.toLowerCase()}. The cohort the progress was logged in; every cohort, whichever is picked above.`}
+                subtitle={`${tierLabel(usage.tier)} · ${windowLower}. The cohort the progress was logged in; every cohort, whichever is picked above.`}
             >
-                <Card variant='outlined'>
-                    <CardContent>
-                        <BarChart
-                            height={300}
-                            xAxis={[
-                                {
-                                    data: breakdown.cohorts.map((c) => c.name),
-                                    scaleType: 'band',
-                                    tickLabelStyle: { angle: -45, textAnchor: 'end' },
-                                    height: 80,
-                                },
-                            ]}
-                            yAxis={[{ width: 60 }]}
-                            series={[
-                                {
-                                    data: breakdown.cohorts.map((c) => c.dojo.minutes / 60),
-                                    label: 'Dojo task hours',
-                                    stack: 'hours',
-                                    valueFormatter: (v) => formatHours((v ?? 0) * 60),
-                                },
-                                {
-                                    data: breakdown.cohorts.map((c) => c.custom.minutes / 60),
-                                    label: 'Custom task hours',
-                                    stack: 'hours',
-                                    valueFormatter: (v) => formatHours((v ?? 0) * 60),
-                                },
-                            ]}
-                        />
-                    </CardContent>
-                </Card>
+                {breakdown.cohorts.some((c) => c.all.updates > 0) && (
+                    <Card variant='outlined'>
+                        <CardContent>
+                            <BarChart
+                                height={300}
+                                xAxis={[
+                                    {
+                                        data: breakdown.cohorts.map((c) => c.name),
+                                        scaleType: 'band',
+                                        tickLabelStyle: { angle: -45, textAnchor: 'end' },
+                                        height: 80,
+                                    },
+                                ]}
+                                yAxis={[{ width: 60 }]}
+                                series={[
+                                    {
+                                        data: breakdown.cohorts.map((c) => c.dojo.minutes / 60),
+                                        label: 'Dojo task hours',
+                                        stack: 'hours',
+                                        valueFormatter: (v) => formatHours((v ?? 0) * 60),
+                                    },
+                                    {
+                                        data: breakdown.cohorts.map((c) => c.custom.minutes / 60),
+                                        label: 'Custom task hours',
+                                        stack: 'hours',
+                                        valueFormatter: (v) => formatHours((v ?? 0) * 60),
+                                    },
+                                ]}
+                            />
+                        </CardContent>
+                    </Card>
+                )}
                 <SplitTable title='Cohort' rows={breakdown.cohorts} maxHeight={520} />
             </Section>
 
@@ -391,6 +397,7 @@ export function UsageStats({ period }: { period: Period }) {
                 title='Most popular tasks'
                 subtitle={`${scope}. Dojo tasks by how many members logged them. ${number(breakdown.dojoTasksUsed)} of ${number(breakdown.dojoTasks)} current tasks were logged (${formatPercent(percent(breakdown.dojoTasksUsed, breakdown.dojoTasks))}).`}
             >
+                <TaskChart tasks={breakdown.topTasks} />
                 <TaskTable tasks={breakdown.topTasks} members={total.all.members} />
             </Section>
 
@@ -405,6 +412,7 @@ export function UsageStats({ period }: { period: Period }) {
                 title='Most popular custom tasks'
                 subtitle={`${scope}. Members’ own tasks, grouped by name and category.`}
             >
+                <TaskChart tasks={breakdown.topCustomTasks} />
                 <TaskTable tasks={breakdown.topCustomTasks} members={total.all.members} />
             </Section>
         </>

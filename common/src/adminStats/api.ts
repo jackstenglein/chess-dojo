@@ -243,6 +243,13 @@ export interface AdminUsageSplit {
 export interface AdminUsagePeriodRow extends AdminUsageSplit {
     /** YYYY-MM-DD (a day, or the Monday of a week), YYYY-MM or YYYY. */
     key: string;
+    /**
+     * Active members and minutes by kind of member (free, paying, churned,
+     * complimentary). Counts every kind, whatever kind was asked for.
+     */
+    tiers?: Record<string, { members: number; minutes: number }>;
+    /** Minutes by task category, for the categories with any. */
+    categories?: Record<string, number>;
 }
 
 /** The activity of one category, cohort or kind of member. */
