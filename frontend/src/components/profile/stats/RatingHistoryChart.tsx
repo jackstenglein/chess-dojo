@@ -3,35 +3,13 @@ import { useTheme } from '@mui/material/styles';
 import { ChartsReferenceLine, LineChart, useDrawingArea, useXAxisTicks } from '@mui/x-charts';
 import { useMemo } from 'react';
 
-/**
- * A border around the plot area. Drawn after the lines, so their ends sit under it
- * instead of running past the last grid line.
- */
-function PlotFrame() {
-    const { left, top, width, height } = useDrawingArea();
-    const theme = useTheme();
-    return (
-        <rect
-            x={left}
-            y={top}
-            width={width}
-            height={height}
-            fill='none'
-            stroke={theme.palette.divider}
-            strokeWidth={1}
-            shapeRendering='crispEdges'
-        />
-    );
-}
-
 const X_AXIS_ID = 'date';
 
-/** How close to the frame a vertical grid line can be before it reads as a doubled border. */
+/** How close to the plot's edges a vertical grid line can be before it reads as a border. */
 const GRID_EDGE_GAP = 6;
 
 /**
- * Vertical grid lines at the x-axis ticks, minus any that would sit just inside the
- * frame. The built-in grid can't skip ticks on a time axis.
+ * Vertical grid lines at the x-axis ticks, minus any right at the plot's edges. The built-in grid can't skip ticks on a time axis.
  */
 function VerticalGrid() {
     const ticks = useXAxisTicks(X_AXIS_ID);
@@ -97,7 +75,7 @@ export function RatingHistoryChart({
         };
     }, [data, graduation]);
 
-    // A label right at the plot's edge gets cut off, so leave it to the frame.
+    // A label right at the plot's edge gets cut off, so skip it.
     const isInnerLabel = useMemo(() => {
         if (data.length < 2) {
             return () => true;
@@ -133,7 +111,6 @@ export function RatingHistoryChart({
                     tickNumber: 8,
                     tickMinStep: 1,
                     width: 'auto',
-                    disableLine: true,
                     disableTicks: true,
                     tickLabelStyle: { fontSize: 10 },
                     ...yDomain,
@@ -163,7 +140,6 @@ export function RatingHistoryChart({
                     />
                 </>
             )}
-            <PlotFrame />
         </LineChart>
     );
 }
