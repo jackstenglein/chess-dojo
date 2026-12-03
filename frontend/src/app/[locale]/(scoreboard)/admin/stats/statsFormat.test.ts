@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { periodCategories } from './UsageCharts';
 import {
     formatChange,
+    formatHours,
     formatMonth,
     formatPercent,
+    formatPeriod,
+    formatPeriodLong,
+    formatTaskName,
+    formatTimezone,
     formatWeek,
     historyByPeriod,
     percent,
+    periodKeys,
+    periodOf,
     signupRows,
     snapshotWeekAgo,
+    sourceSeries,
+    starterRows,
     weekOf,
 } from './statsFormat';
 
@@ -135,5 +145,123 @@ describe('formatting', () => {
         expect(formatMonth('2026-11')).toBe('Nov 2026');
         expect(formatWeek('2026-11-23')).toBe('Nov 23');
         expect(formatWeek('2026-11-23', true)).toBe('Nov 23, 2026');
+    });
+});
+
+describe('days and years', () => {
+    const now = new Date('2026-12-02T12:00:00Z');
+
+    it('lists day and year keys', () => {
+        expect(periodKeys('day', 3, now)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02']);
+        expect(periodKeys('year', 2, now)).toEqual(['2025', '2026']);
+        expect(periodKeys('year', 0, now, '2023')).toEqual(['2023', '2024', '2025', '2026']);
+    });
+
+    it('fills signup days and years', () => {
+        const row = { signups: 2, free: 2, paying: 0, churned: 0, complimentary: 0 };
+        const periods = {
+            months: [],
+            days: [{ day: '2026-12-01', ...row, onboarded: 1, active30: 2 }],
+            years: [{ year: '2025', ...row, onboarded: 1, active30: 2, sources: { Reddit: 2 } }],
+        };
+        expect(signupRows(periods, 'day', 2, now).map((r) => [r.key, r.signups])).toEqual([
+            ['2026-12-01', 2],
+            ['2026-12-02', 0],
+        ]);
+        const years = signupRows(periods, 'year', 0, now);
+        expect(years.map((r) => [r.key, r.signups])).toEqual([
+            ['2025', 2],
+            ['2026', 0],
+        ]);
+        expect(sourceSeries(years)).toEqual([{ source: 'Reddit', data: [2, 0] }]);
+    });
+
+    it('keys and formats periods', () => {
+        expect(periodOf(now, 'day')).toBe('2026-12-02');
+        expect(periodOf(now, 'week')).toBe('2026-11-30');
+        expect(periodOf(now, 'year')).toBe('2026');
+        expect(formatPeriod('2026', 'year')).toBe('2026');
+        expect(formatPeriodLong('2026-11-30', 'week')).toBe('Week of Nov 30, 2026');
+        expect(formatHours(90)).toBe('1.5');
+    });
+
+    it('orders sources with the listed ones first', () => {
+        const rows = signupRows(
+            {
+                months: [
+                    {
+                        month: '2026-12',
+                        signups: 3,
+                        free: 3,
+                        paying: 0,
+                        churned: 0,
+                        complimentary: 0,
+                        onboarded: 0,
+                        active30: 0,
+                        sources: { 'Not answered': 1, Other: 1, YouTube: 1 },
+                    },
+                ],
+            },
+            'month',
+            1,
+            now,
+        );
+        expect(sourceSeries(rows).map((s) => s.source)).toEqual([
+            'YouTube',
+            'Other',
+            'Not answered',
+        ]);
+    });
+});
+
+describe('display names', () => {
+    it('drops the count placeholder from task names', () => {
+        expect(formatTaskName('Play {{count}} Classical Games')).toBe('Play Classical Games');
+        expect(formatTaskName('Polgar M2s')).toBe('Polgar M2s');
+    });
+
+    it('shows saved offsets the usual way round', () => {
+        expect(formatTimezone('Etc/GMT+5')).toBe('UTC-5');
+        expect(formatTimezone('Etc/GMT-10')).toBe('UTC+10');
+        expect(formatTimezone('Etc/GMT+0')).toBe('UTC');
+        expect(formatTimezone('Europe/Berlin')).toBe('Europe/Berlin');
+    });
+});
+
+describe('periodCategories', () => {
+    it('lists the categories with hours, most first', () => {
+        const zero = { members: 0, updates: 0, completed: 0, minutes: 0, points: 0 };
+        const row = (key: string, categories?: Record<string, number>) => ({
+            key,
+            all: zero,
+            dojo: zero,
+            custom: zero,
+            categories,
+        });
+        expect(
+            periodCategories([
+                row('2026-11', { Tactics: 30, Endgame: 10 }),
+                row('2026-12', { Endgame: 50 }),
+                row('2027-01'),
+            ]),
+        ).toEqual(['Endgame', 'Tactics']);
+    });
+});
+
+describe('starterRows from the launch', () => {
+    it('starts at the launch week whatever came before', () => {
+        const rows = starterRows(
+            [
+                { week: '2026-10-05', free: 9, paying: 9 },
+                { week: '2026-11-30', free: 1, paying: 2 },
+            ],
+            0,
+            new Date('2026-12-02T12:00:00Z'),
+            '2026-11-23',
+        );
+        expect(rows).toEqual([
+            { week: '2026-11-23', free: 0, paying: 0 },
+            { week: '2026-11-30', free: 1, paying: 2 },
+        ]);
     });
 });
