@@ -51,6 +51,8 @@ interface LiveBoardProps {
      * defaults to the board's own element.
      */
     sizeVarsTo?: RefObject<HTMLElement | null>;
+    /** Tints the board, to show it is not the live position of the game. */
+    tinted?: boolean;
 }
 
 /**
@@ -68,6 +70,7 @@ export function LiveBoard({
     shapes,
     onShapesChange,
     sizeVarsTo,
+    tinted,
 }: LiveBoardProps) {
     const ref = useRef<HTMLDivElement>(null);
     const [board, setBoard] = useState<BoardApi>();
@@ -234,12 +237,18 @@ export function LiveBoard({
                 ...getPieceSx(pieceStyle),
                 ...getBoardSx(boardStyle),
                 ...getCoordinateSx(coordinateSize),
+                filter: tinted ? ANALYSIS_TINT : 'none',
+                transition: 'filter 150ms',
             }}
+            data-tinted={tinted ? 'true' : undefined}
         >
             <div ref={ref} style={{ width: '100%', height: '100%', position: 'relative' }} />
         </Box>
     );
 }
+
+/** A warm, slightly faded look for the board away from the live position. */
+const ANALYSIS_TINT = 'sepia(0.4) saturate(1.15) brightness(0.94)';
 
 /** The four brushes a drawing is shared with: right-drag, with Shift, Alt or both. */
 const SHARED_BRUSHES = new Set(['green', 'red', 'blue', 'yellow']);
