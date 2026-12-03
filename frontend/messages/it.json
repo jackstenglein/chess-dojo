@@ -1017,11 +1017,13 @@
             },
             "ratingCard": {
                 "preferred": "Preferito",
+                "makePreferred": "Imposta come preferito",
+                "accountCreated": "Account creato il {date}",
                 "current": "Attuale",
                 "start": "Iniziale",
                 "change": "Variazione",
-                "normalized": "Normalizzato",
-                "normalizedTooltip": "Punteggio Dojo normalizzato tramite la tabella su Materiale > Conversioni dei punteggi",
+                "normalized": "Dojo",
+                "normalizedTooltip": "Il punteggio Dojo normalizzato. Vedi <link>Conversioni dei punteggi</link> per come viene convertito ogni punteggio.",
                 "nextGraduation": "Prossimo passaggio al livello successivo",
                 "naLabel": "N/D",
                 "tryAgainSeconds": "Riprova tra {seconds}s",
@@ -1029,7 +1031,9 @@
                 "ratingsUpdatedTooltip": "I punteggi vengono aggiornati ogni 24 ore",
                 "graphsUpdatedNote": "*I grafici vengono aggiornati ogni settimana",
                 "ratingChartLabel": "Punteggio",
-                "customRatingDisplayName": " ({name})"
+                "customRatingDisplayName": " ({name})",
+                "cohortProgress": "Progresso della coorte",
+                "ratingHistory": "Cronologia del punteggio"
             },
             "tacticsCard": {
                 "tacticsRating": "Punteggio tattica",

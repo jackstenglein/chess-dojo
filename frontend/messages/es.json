@@ -1017,11 +1017,13 @@
             },
             "ratingCard": {
                 "preferred": "Preferido",
+                "makePreferred": "Marcar como preferido",
+                "accountCreated": "Cuenta creada el {date}",
                 "current": "Actual",
                 "start": "Inicial",
                 "change": "Cambio",
-                "normalized": "Normalizado",
-                "normalizedTooltip": "Rating Dojo normalizado usando la tabla de Material > Conversiones de rating",
+                "normalized": "Dojo",
+                "normalizedTooltip": "El rating Dojo normalizado. Consulta <link>Conversiones de rating</link> para ver cómo se convierte cada rating.",
                 "nextGraduation": "Próxima graduación",
                 "naLabel": "N/A",
                 "tryAgainSeconds": "Inténtalo de nuevo en {seconds}s",
@@ -1029,7 +1031,9 @@
                 "ratingsUpdatedTooltip": "Los ratings se actualizan cada 24 horas",
                 "graphsUpdatedNote": "*Los gráficos se actualizan semanalmente",
                 "ratingChartLabel": "Rating",
-                "customRatingDisplayName": " ({name})"
+                "customRatingDisplayName": " ({name})",
+                "cohortProgress": "Progreso de la cohorte",
+                "ratingHistory": "Historial de rating"
             },
             "tacticsCard": {
                 "tacticsRating": "Rating de táctica",

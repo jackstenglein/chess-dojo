@@ -39,6 +39,11 @@ const (
 	// UpdateRatingsTimeoutAlarm: normal runs end around 600s elapsed plus
 	// one user's processing time, staying under the alarm.
 	checkpointBuffer = 300 * time.Second
+	// maxHistoryImports caps how many past rating histories one invocation
+	// imports, so the first runs after release spread existing users over a
+	// few nights instead of running into the checkpoint. Requests to one site
+	// are spaced 2s apart, so this is under two minutes even when all are FIDE.
+	maxHistoryImports = 50
 )
 
 type ratingsRepository interface {
@@ -56,6 +61,11 @@ var fetchBulkLichess = ratings.FetchBulkLichessRatings
 var fetchChesscom ratings.RatingFetchFunc = ratings.FetchChesscomRatingWithRetry
 var timeNow = time.Now
 var baseFetchFuncs = ratings.RatingFetchFuncs
+var historyFetchFuncs = ratings.HistoryFetchFuncs
+
+// historyImportsLeft is how many more histories this invocation may import.
+// The Handler sets it; it is 0 otherwise, so nothing is imported.
+var historyImportsLeft = 0
 
 // monthlySystems only publish new ratings monthly (or slower) and are
 // fetched on monthlyUpdateDay instead of daily.
@@ -210,6 +220,8 @@ func updateUser(user *database.User, fetchFuncs map[database.RatingSystem]rating
 			}
 		}
 
+		shouldUpdate = importHistory(user, system, rating) || shouldUpdate
+
 		if now.Weekday() == time.Monday {
 			history := user.RatingHistories[system]
 			if rating.CurrentRating > 0 && (len(history) == 0 || history[len(history)-1].Rating != rating.CurrentRating) {
@@ -226,6 +238,45 @@ func updateUser(user *database.User, fetchFuncs map[database.RatingSystem]rating
 	}
 
 	return shouldUpdate
+}
+
+// importHistory adds the rating's past history from the rating system, once per
+// username, before the first stored weekly snapshot. It reports whether the user
+// changed.
+func importHistory(user *database.User, system database.RatingSystem, rating *database.Rating) bool {
+	fetch := historyFetchFuncs[system]
+	username := strings.TrimSpace(rating.Username)
+	if fetch == nil || username == "" || rating.HistoryImported == username || historyImportsLeft <= 0 {
+		return false
+	}
+	if tracksNotFound(system) && rating.NotFoundCount > 0 {
+		return false
+	}
+	historyImportsLeft--
+
+	imported, err := fetch(username)
+	if err != nil {
+		var apiErr *errors.Error
+		if errors.As(err, &apiErr) && apiErr.Code == 404 {
+			// Nothing to import for this ID; don't ask again every night.
+			rating.HistoryImported = username
+			return true
+		}
+		log.Errorf("Failed to import %s rating history for %q: %v", system, username, err)
+		return false
+	}
+
+	if user.RatingHistories == nil {
+		user.RatingHistories = make(map[database.RatingSystem][]database.RatingHistory)
+	}
+	stored := user.RatingHistories[system]
+	merged := ratings.MergeHistory(stored, imported)
+	if len(merged) > 0 {
+		user.RatingHistories[system] = merged
+	}
+	rating.HistoryImported = username
+	log.Infof("Imported %d past %s ratings for %q", len(merged)-len(stored), system, user.Username)
+	return true
 }
 
 // fetchLichessRatings bulk-fetches lichess ratings for all users in the chunk,
@@ -392,6 +443,7 @@ func Handler(ctx context.Context, event Event) (Event, error) {
 	log.Infof("Event: %#v", event)
 	log.SetRequestId(event.ID)
 	now = timeNow()
+	historyImportsLeft = maxHistoryImports
 
 	var req RatingUpdateRequest
 	if err := json.Unmarshal(event.Detail, &req); err != nil {
