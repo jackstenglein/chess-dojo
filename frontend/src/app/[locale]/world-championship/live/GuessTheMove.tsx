@@ -152,7 +152,8 @@ export function GuessPanel({ state, onGoLive, score, shortInTwoColumns }: GuessP
                             <Typography variant='body2' sx={{ flexGrow: 1 }}>
                                 {state.altToGuess ? (
                                     <>
-                                        Hold <b>Alt</b> and move a piece to guess
+                                        Hold <b>Alt</b> to see the live position and move a piece to
+                                        guess
                                     </>
                                 ) : (
                                     'Drag a piece to guess'
@@ -439,7 +440,8 @@ function HowItWorks() {
                             <li>
                                 Sign in, then drag a piece on the live board to guess the next move.
                                 Senseis hold <b>Alt</b> while they move, since their moves go on the
-                                analysis board.
+                                analysis board. Away from the live position, Alt shows it until you
+                                let go.
                             </li>
                             <li>
                                 Change your guess as often as you like until the move is played.
