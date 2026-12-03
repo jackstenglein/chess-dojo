@@ -1,5 +1,6 @@
 import { CustomTask, Requirement, RequirementCategory } from '@/database/requirement';
 import { TimelineEntry } from '@/database/timeline';
+import { categoryRank } from '../categoryOrder';
 import { SCHEDULE_CLASSICAL_GAME_TASK_ID } from '../suggestedTasks';
 
 /** One day's column in the weekly grid. */
@@ -166,18 +167,6 @@ export function getChipDisplay(cell: WeekCell, day: WeekDay): ChipDisplay {
     };
 }
 
-/** The order categories are listed in, matching the full training plan. */
-const CATEGORY_ORDER: string[] = [
-    RequirementCategory.Welcome,
-    RequirementCategory.Games,
-    RequirementCategory.Tactics,
-    RequirementCategory.Middlegames,
-    RequirementCategory.Endgame,
-    RequirementCategory.Opening,
-    RequirementCategory.Graduation,
-    RequirementCategory.NonDojo,
-];
-
 /** A category's expected and logged time for the week. */
 export interface CategoryTotal {
     category: RequirementCategory;
@@ -204,13 +193,9 @@ export function getCategoryTotals(rows: WeekRow[]): CategoryTotal[] {
             total.workedMinutes += cell.workedMinutes;
         }
     }
-    const rank = (c: string) => {
-        const i = CATEGORY_ORDER.indexOf(c);
-        return i < 0 ? CATEGORY_ORDER.length : i;
-    };
     return [...totals.values()]
         .filter((t) => t.goalMinutes > 0 || t.workedMinutes > 0)
-        .sort((a, b) => rank(a.category) - rank(b.category));
+        .sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
 }
 
 /**
