@@ -248,7 +248,7 @@ export function LiveBoard({
                 ...getBoardSx(boardStyle),
                 ...getCoordinateSx(coordinateSize),
                 filter: tinted ? ANALYSIS_TINT : 'none',
-                transition: 'filter 150ms',
+                transition: 'filter 200ms',
             }}
             data-tinted={tinted ? 'true' : undefined}
         >
@@ -257,8 +257,11 @@ export function LiveBoard({
     );
 }
 
-/** A warm, slightly faded look for the board away from the live position. */
-const ANALYSIS_TINT = 'sepia(0.4) saturate(1.15) brightness(0.94)';
+/**
+ * Away from the live position the squares warm up a little, so viewers can
+ * tell analysis from the game. They stay as bright as on the live board.
+ */
+const ANALYSIS_TINT = 'sepia(0.18) saturate(1.2) brightness(1.03)';
 
 /** The four brushes a drawing is shared with: right-drag, with Shift, Alt or both. */
 const SHARED_BRUSHES = new Set(['green', 'red', 'blue', 'yellow']);
