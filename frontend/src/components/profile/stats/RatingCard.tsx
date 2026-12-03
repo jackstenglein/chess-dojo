@@ -443,7 +443,8 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                     direction='row'
                                     spacing={4}
                                     sx={{
-                                        ml: 'auto',
+                                        // Just after the "Rating History" title.
+                                        ml: 2,
                                         alignItems: 'center',
                                         flexWrap: 'wrap',
                                         rowGap: 2,
