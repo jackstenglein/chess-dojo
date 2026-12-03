@@ -20,6 +20,60 @@ export interface AdminStatsMonth {
     starterStarted?: number;
     /** Of those, accounts that finished or skipped the Dojo Starter Plan. */
     starterFinished?: number;
+    /** Of those, accounts that finished creating their profile. */
+    profileCreated?: number;
+    /** Of those, how many gave each answer to "how did you hear about us" (see signupSource). */
+    sources?: Record<string, number>;
+}
+
+/** Accounts that signed up on one day (UTC). The same counts as a month. */
+export interface AdminStatsDay extends Omit<AdminStatsMonth, 'month'> {
+    /** The day, as YYYY-MM-DD. */
+    day: string;
+}
+
+/** Accounts that signed up in one calendar year (UTC). The same counts as a month. */
+export interface AdminStatsYear extends Omit<AdminStatsMonth, 'month'> {
+    /** The year, as YYYY. */
+    year: string;
+}
+
+/** Signups sharing one value of a breakdown (one source, one language, and so on). */
+export interface AdminStatsSignupSlice {
+    value: string;
+    signups: number;
+    /** Of those, accounts that ever paid: subscribed now or canceled since. */
+    paid: number;
+    /** Of those, accounts with complimentary access. */
+    complimentary: number;
+    /** Of those, accounts that picked a cohort. */
+    onboarded: number;
+    /** Of those, accounts active in the last 30 days. */
+    active30: number;
+}
+
+/** Who signed up in a rolling window, broken down by what is known about them. */
+export interface AdminStatsSignupWindow {
+    /** The days back from now the window covers. 0 means all time. */
+    days: number;
+    /** Every signup in the window; its value is "All". */
+    total: AdminStatsSignupSlice;
+    /** Of those, accounts that finished creating their profile. */
+    profileCreated: number;
+    /** By the answer to "how did you hear about us", most signups first. */
+    sources: AdminStatsSignupSlice[];
+    /** The most common answers typed in under "Other", most signups first. */
+    otherSources: AdminStatsSignupSlice[];
+    /** By the site language the member picked. */
+    languages: AdminStatsSignupSlice[];
+    /** By the region of the time zone the member set, for those who set one. */
+    timezoneRegions: AdminStatsSignupSlice[];
+    /** By the time zone the member set, for those who set one. The most common ones. */
+    timezones: AdminStatsSignupSlice[];
+    /** By the rating system the member prefers; national systems hint at a country. */
+    ratingSystems: AdminStatsSignupSlice[];
+    /** By the cohort the member is in now. */
+    cohorts: AdminStatsSignupSlice[];
 }
 
 /** Accounts that signed up in one week, Monday to Sunday (UTC). The same counts as a month. */
@@ -131,6 +185,12 @@ export interface GetAdminStatsResponse {
     months: AdminStatsMonth[];
     /** Signup weeks, oldest first. */
     weeks: AdminStatsWeek[];
+    /** Signup days, oldest first. Only the most recent ones. */
+    days?: AdminStatsDay[];
+    /** Signup years, oldest first. */
+    years?: AdminStatsYear[];
+    /** Who signed up in the last 1, 7, 30 and 365 days, and overall. */
+    signupWindows?: AdminStatsSignupWindow[];
     /** Weeks with Dojo Starter Plan tasks done, oldest first. */
     starterWeeks: AdminStatsStarterWeek[];
     cohorts: AdminStatsCohort[];
@@ -138,4 +198,99 @@ export interface GetAdminStatsResponse {
     members: AdminStatsMembers;
     /** Nightly snapshots, oldest first. */
     history: AdminStatsSnapshot[];
+}
+
+/** How the usage stats group time. */
+export type AdminUsagePeriod = 'day' | 'week' | 'month' | 'year';
+
+/** Which members the usage stats count, by what the account is now. */
+export type AdminUsageTier = 'all' | 'free' | 'paying' | 'churned' | 'complimentary';
+
+export const ADMIN_USAGE_PERIODS: readonly AdminUsagePeriod[] = ['day', 'week', 'month', 'year'];
+export const ADMIN_USAGE_TIERS: readonly AdminUsageTier[] = [
+    'all',
+    'free',
+    'paying',
+    'churned',
+    'complimentary',
+];
+
+/** The window value meaning all time. */
+export const ADMIN_USAGE_OVERALL = 'all';
+
+/** Training plan activity summed over some members, tasks and time. */
+export interface AdminUsageMetrics {
+    /** Members who logged progress at least once. */
+    members: number;
+    /** Times progress was logged. */
+    updates: number;
+    /** Times a task was taken to its full count. */
+    completed: number;
+    /** Minutes logged. */
+    minutes: number;
+    /** Dojo points earned. */
+    points: number;
+}
+
+/** Activity on every task, and split into Dojo tasks and members' own custom tasks. */
+export interface AdminUsageSplit {
+    all: AdminUsageMetrics;
+    dojo: AdminUsageMetrics;
+    custom: AdminUsageMetrics;
+}
+
+/** The activity of one day, week, month or year. */
+export interface AdminUsagePeriodRow extends AdminUsageSplit {
+    /** YYYY-MM-DD (a day, or the Monday of a week), YYYY-MM or YYYY. */
+    key: string;
+}
+
+/** The activity of one category, cohort or kind of member. */
+export interface AdminUsageGroupRow extends AdminUsageSplit {
+    name: string;
+}
+
+/** The activity on one task. Custom tasks are grouped by category and name. */
+export interface AdminUsageTaskRow extends AdminUsageMetrics {
+    id: string;
+    name: string;
+    category: string;
+    custom: boolean;
+}
+
+/** The breakdowns of one window of time: a single period, or all time. */
+export interface AdminUsageWindow {
+    /** The period key, or ADMIN_USAGE_OVERALL. */
+    key: string;
+    total: AdminUsageSplit;
+    /** By task category, most minutes first. */
+    categories: AdminUsageGroupRow[];
+    /** By the cohort the progress was logged in. Counts every cohort, whatever cohort was asked for. */
+    cohorts: AdminUsageGroupRow[];
+    /** By kind of member. Counts every kind, whatever kind was asked for. */
+    tiers: AdminUsageGroupRow[];
+    /** The Dojo tasks the most members logged, most first. */
+    topTasks: AdminUsageTaskRow[];
+    /** The Dojo tasks the fewest members logged, fewest first. Includes tasks nobody logged. */
+    bottomTasks: AdminUsageTaskRow[];
+    /** The custom tasks the most members logged, by name. */
+    topCustomTasks: AdminUsageTaskRow[];
+    /** The Dojo tasks open to the cohort asked for, and how many of them were logged. */
+    dojoTasks: number;
+    dojoTasksUsed: number;
+}
+
+/** The response of GET /admin/site-stats/usage. */
+export interface GetAdminUsageResponse {
+    /** When the usage data was last rebuilt from the timeline (nightly), or null if never. */
+    builtAt: string | null;
+    period: AdminUsagePeriod;
+    tier: AdminUsageTier;
+    /** The cohort asked for, or empty for every cohort. */
+    cohort: string;
+    /** The day of the earliest logged progress, as YYYY-MM-DD. Empty without data. */
+    firstDay: string;
+    /** The activity of each period, oldest first. Days and weeks only go back so far. */
+    periods: AdminUsagePeriodRow[];
+    window: AdminUsageWindow;
 }

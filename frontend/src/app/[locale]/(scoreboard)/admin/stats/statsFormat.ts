@@ -1,14 +1,27 @@
 import {
+    AdminStatsDay,
     AdminStatsMonth,
     AdminStatsSnapshot,
     AdminStatsStarterWeek,
     AdminStatsWeek,
+    AdminStatsYear,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 
-/** How the page groups signups and history. */
-export type Period = 'week' | 'month';
+/** How the page groups signups, usage and history. */
+export type Period = 'day' | 'week' | 'month' | 'year';
 
-/** The signup counts of one week or month, keyed by YYYY-MM-DD (the Monday) or YYYY-MM. */
+/** The word for one period, for titles like "New accounts by week". */
+export const PERIOD_UNITS: Record<Period, string> = {
+    day: 'day',
+    week: 'week',
+    month: 'month',
+    year: 'year',
+};
+
+/**
+ * The signup counts of one period, keyed by YYYY-MM-DD (a day, or the Monday of a
+ * week), YYYY-MM or YYYY.
+ */
 export type SignupRow = Required<Omit<AdminStatsMonth, 'month'>> & { key: string };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,9 +61,32 @@ export function formatWeek(week: string, withYear = false): string {
     });
 }
 
-/** Formats a period key (a week's Monday or a month). */
+/** Formats a period key (a day, a week's Monday, a month or a year). */
 export function formatPeriod(key: string, period: Period, withYear = false): string {
-    return period === 'week' ? formatWeek(key, withYear) : formatMonth(key);
+    if (period === 'year') return key;
+    return period === 'month' ? formatMonth(key) : formatWeek(key, withYear);
+}
+
+/** Formats a period key for a table row or a menu, e.g. "Week of Nov 23, 2026". */
+export function formatPeriodLong(key: string, period: Period): string {
+    return (period === 'week' ? 'Week of ' : '') + formatPeriod(key, period, true);
+}
+
+/** Returns the key of the period a date falls in. */
+export function periodOf(date: Date, period: Period): string {
+    const day = date.toISOString().slice(0, 10);
+    if (period === 'week') return weekOf(date);
+    if (period === 'month') return day.slice(0, 7);
+    if (period === 'year') return day.slice(0, 4);
+    return day;
+}
+
+/** Formats minutes as hours, e.g. "1,234.5". */
+export function formatHours(minutes: number): string {
+    return (minutes / 60).toLocaleString('en-US', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    });
 }
 
 /** Returns the Monday (UTC) starting the week of the given date, as YYYY-MM-DD. */
@@ -67,12 +103,21 @@ export function weekOf(date: Date): string {
  */
 export function periodKeys(period: Period, count: number, now: Date, first?: string): string[] {
     const keys: string[] = [];
-    if (period === 'week') {
-        const end = Date.parse(`${weekOf(now)}T00:00:00Z`);
-        let start = end - (count - 1) * 7 * DAY_MS;
+    if (period === 'week' || period === 'day') {
+        const step = (period === 'week' ? 7 : 1) * DAY_MS;
+        const end = Date.parse(`${periodOf(now, period)}T00:00:00Z`);
+        let start = end - (count - 1) * step;
         if (count <= 0) start = first ? Date.parse(`${first}T00:00:00Z`) : end;
-        for (let t = start; t <= end; t += 7 * DAY_MS) {
+        for (let t = start; t <= end; t += step) {
             keys.push(new Date(t).toISOString().slice(0, 10));
+        }
+        return keys;
+    }
+    if (period === 'year') {
+        const end = now.getUTCFullYear();
+        const start = count <= 0 ? Number(first ?? end) : end - count + 1;
+        for (let year = start; year <= end; year++) {
+            keys.push(String(year));
         }
         return keys;
     }
@@ -104,27 +149,69 @@ const emptyRow = (key: string): SignupRow => ({
     active30: 0,
     starterStarted: 0,
     starterFinished: 0,
+    profileCreated: 0,
+    sources: {},
 });
 
+/** The signup periods the stats hold. Days only go back a few months. */
+export interface SignupPeriods {
+    months: AdminStatsMonth[];
+    weeks?: AdminStatsWeek[];
+    days?: AdminStatsDay[];
+    years?: AdminStatsYear[];
+}
+
 /**
- * Returns the signup rows of the last count weeks or months up to and including the
- * current one, filling periods without signups with zeros, oldest first. A count of 0
+ * Returns the signup rows of the last count periods up to and including the current
+ * one, filling periods without signups with zeros, oldest first. A count of 0
  * returns every period from the first signup.
  */
 export function signupRows(
-    { months, weeks }: { months: AdminStatsMonth[]; weeks?: AdminStatsWeek[] },
+    { months, weeks, days, years }: SignupPeriods,
     period: Period,
     count: number,
     now: Date,
 ): SignupRow[] {
-    const rows =
-        period === 'week'
-            ? (weeks ?? []).map(({ week, ...row }) => ({ ...emptyRow(week), ...row }))
-            : months.map(({ month, ...row }) => ({ ...emptyRow(month), ...row }));
+    let rows: SignupRow[];
+    if (period === 'week') {
+        rows = (weeks ?? []).map(({ week, ...row }) => ({ ...emptyRow(week), ...row }));
+    } else if (period === 'day') {
+        rows = (days ?? []).map(({ day, ...row }) => ({ ...emptyRow(day), ...row }));
+    } else if (period === 'year') {
+        rows = (years ?? []).map(({ year, ...row }) => ({ ...emptyRow(year), ...row }));
+    } else {
+        rows = months.map(({ month, ...row }) => ({ ...emptyRow(month), ...row }));
+    }
     const byKey = new Map(rows.map((row) => [row.key, row]));
     return periodKeys(period, count, now, rows[0]?.key).map(
         (key) => byKey.get(key) ?? emptyRow(key),
     );
+}
+
+/** The order sources are stacked in a chart; anything else follows by name. */
+const SOURCE_ORDER = [
+    'YouTube',
+    'Twitch',
+    'Google',
+    'Reddit',
+    'Discord',
+    'Twitter',
+    'Facebook',
+    'Friend/Word of Mouth',
+    'Other',
+    'Not answered',
+];
+
+/** Returns one chart series per signup source: its signups in each row. */
+export function sourceSeries(rows: SignupRow[]): { source: string; data: number[] }[] {
+    const sources = new Set(rows.flatMap((row) => Object.keys(row.sources)));
+    const rank = (source: string) => {
+        const index = SOURCE_ORDER.indexOf(source);
+        return index < 0 ? SOURCE_ORDER.length : index;
+    };
+    return [...sources]
+        .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+        .map((source) => ({ source, data: rows.map((row) => row.sources[source] ?? 0) }));
 }
 
 /** Returns the starter task weeks of the last count weeks, filling empty weeks with zeros. */
@@ -139,17 +226,14 @@ export function starterRows(
     );
 }
 
-/** Returns the last snapshot of each week or month, oldest first, keyed by its period. */
+/** Returns the last snapshot of each period, oldest first, keyed by its period. */
 export function historyByPeriod(
     history: AdminStatsSnapshot[],
     period: Period,
 ): (AdminStatsSnapshot & { key: string })[] {
     const byKey = new Map<string, AdminStatsSnapshot>();
     for (const snapshot of history) {
-        const key =
-            period === 'week'
-                ? weekOf(new Date(`${snapshot.date}T00:00:00Z`))
-                : snapshot.date.slice(0, 7);
+        const key = periodOf(new Date(`${snapshot.date}T00:00:00Z`), period);
         byKey.set(key, snapshot); // history is oldest first, so the last one wins
     }
     return [...byKey.entries()].map(([key, snapshot]) => ({ ...snapshot, key }));

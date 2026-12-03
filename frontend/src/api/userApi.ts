@@ -1,6 +1,11 @@
 import { CreatePatRequest, CreatePatResponse, ListPatsResponse } from '@/database/pat';
 import { RequirementProgress } from '@/database/requirement';
-import { GetAdminStatsResponse } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
+import {
+    AdminUsagePeriod,
+    AdminUsageTier,
+    GetAdminStatsResponse,
+    GetAdminUsageResponse,
+} from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import { DiscordAuthRequest } from '@jackstenglein/chess-dojo-common/src/auth/discord';
 import { AxiosResponse } from 'axios';
 import { DateTime } from 'luxon';
@@ -269,6 +274,25 @@ export function getAdminUser(username: string) {
 export function getAdminStatistics() {
     return axiosService.get<GetAdminStatsResponse>(`/admin/site-stats`, {
         functionName: 'getAdminStatistics',
+    });
+}
+
+/**
+ * Admin-only: returns training plan usage (progress logged, tasks completed, time
+ * and points) for the admin stats page.
+ * @param params The period to group by, the kind of member, the cohort (empty for
+ * all) and the period to break down ("all" for overall).
+ * @returns An AxiosResponse containing the usage.
+ */
+export function getAdminUsage(params: {
+    period: AdminUsagePeriod;
+    tier: AdminUsageTier;
+    cohort: string;
+    window: string;
+}) {
+    return axiosService.get<GetAdminUsageResponse>(`/admin/site-stats/usage`, {
+        params,
+        functionName: 'getAdminUsage',
     });
 }
 
