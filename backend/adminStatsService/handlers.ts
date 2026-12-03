@@ -1,4 +1,9 @@
-import { AttributeValue, PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
+import {
+    AttributeValue,
+    PutItemCommand,
+    QueryCommand,
+    ScanCommand,
+} from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import {
     AdminStatsSnapshot,
@@ -13,6 +18,7 @@ import {
     success,
 } from '../directoryService/api';
 import { dynamo, getUser, USER_TABLE } from '../directoryService/database';
+import { computeStarterStats, StarterRequirement, starterTaskIds } from './starter';
 import {
     computeAccountStats,
     NO_COHORT,
@@ -41,11 +47,16 @@ export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
         }
 
         const now = new Date();
-        const [users, history] = await Promise.all([listStatsUsers(), listHistory()]);
+        const requirements = await listStarterRequirements();
+        const [users, history] = await Promise.all([
+            listStatsUsers(starterTaskIds(requirements)),
+            listHistory(),
+        ]);
         const stats = computeAccountStats(users, dojoCohorts, now);
         const response: GetAdminStatsResponse = {
             generatedAt: now.toISOString(),
             ...stats,
+            starter: computeStarterStats(users, requirements),
             history,
         };
         return success(response);
@@ -68,25 +79,70 @@ export const snapshotHandler = async () => {
     console.log('Saved snapshot', snapshot);
 };
 
-/** Reads every account (only the fields the stats need), one cohort at a time in parallel. */
-export async function listStatsUsers(): Promise<StatsUser[]> {
-    const pages = await Promise.all([...dojoCohorts, NO_COHORT].map(listCohortUsers));
+/**
+ * Reads every account (only the fields the stats need), one cohort at a time in parallel.
+ * @param progressIds The ids of the tasks to also read each account's progress on.
+ */
+export async function listStatsUsers(progressIds: string[] = []): Promise<StatsUser[]> {
+    const pages = await Promise.all(
+        [...dojoCohorts, NO_COHORT].map((cohort) => listCohortUsers(cohort, progressIds)),
+    );
     return pages.flat();
 }
 
-async function listCohortUsers(cohort: string): Promise<StatsUser[]> {
+/** Returns the Dojo tasks with the fields the Starter Plan stats need. */
+async function listStarterRequirements(): Promise<StarterRequirement[]> {
+    const requirements: StarterRequirement[] = [];
+    let startKey: Record<string, AttributeValue> | undefined;
+    do {
+        const output = await dynamo.send(
+            new ScanCommand({
+                TableName: `${process.env.stage}-requirements`,
+                ProjectionExpression:
+                    '#id, #name, #category, #status, #isFree, #sortPriority, #startCount, #counts',
+                ExpressionAttributeNames: {
+                    '#id': 'id',
+                    '#name': 'name',
+                    '#category': 'category',
+                    '#status': 'status',
+                    '#isFree': 'isFree',
+                    '#sortPriority': 'sortPriority',
+                    '#startCount': 'startCount',
+                    '#counts': 'counts',
+                },
+                ExclusiveStartKey: startKey,
+            }),
+        );
+        requirements.push(
+            ...(output.Items ?? []).map((item) => unmarshall(item) as StarterRequirement),
+        );
+        startKey = output.LastEvaluatedKey;
+    } while (startKey);
+    return requirements;
+}
+
+async function listCohortUsers(cohort: string, progressIds: string[]): Promise<StatsUser[]> {
     const names: Record<string, string> = { '#cohort': 'dojoCohort' };
-    const projection = STATS_USER_ATTRIBUTES.map((path) =>
-        path
-            .split('.')
-            .map((part) => {
-                const [name, index = ''] = part.split(/(?=\[)/);
-                const placeholder = `#${name}`;
-                names[placeholder] = name;
-                return placeholder + index;
-            })
-            .join('.'),
-    ).join(', ');
+    if (progressIds.length) names['#progress'] = 'progress';
+    const progress = progressIds.map((id, i) => {
+        names[`#p${i}`] = id;
+        return `#progress.#p${i}.#counts`;
+    });
+    if (progressIds.length) names['#counts'] = 'counts';
+    const projection = [
+        ...progress,
+        ...STATS_USER_ATTRIBUTES.map((path) =>
+            path
+                .split('.')
+                .map((part) => {
+                    const [name, index = ''] = part.split(/(?=\[)/);
+                    const placeholder = `#${name}`;
+                    names[placeholder] = name;
+                    return placeholder + index;
+                })
+                .join('.'),
+        ),
+    ].join(', ');
 
     const users: StatsUser[] = [];
     let startKey: Record<string, AttributeValue> | undefined;

@@ -55,6 +55,10 @@ functions:
         Action:
           - dynamodb:Query
         Resource: !GetAtt AdminStatsHistoryTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Scan
+        Resource: ${param:RequirementsTableArn}
 
   getAdminUsage:
     handler: usageHandlers.getUsageHandler
