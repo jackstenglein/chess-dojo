@@ -7,7 +7,7 @@
 const VERSION = 'ef0ea5c7de';
 const CACHE = `tactics-forger-${VERSION}`;
 const SHELL = [
-  './', 'index.html', 'app.js', 'icons.js', 'styles.css', 'board.css',
+  './', 'index.html', 'app.js', 'icons.js', 'styles.css', 'apple.css', 'board.css',
   'vendor/chess.js/chess.js',
   'vendor/chessground/chessground.base.css', 'vendor/chessground/chessground.brown.css',
   'vendor/chessground/chessground.cburnett.css',

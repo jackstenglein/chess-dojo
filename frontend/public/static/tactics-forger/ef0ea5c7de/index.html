@@ -4,13 +4,15 @@
   <meta charset="utf-8" />
   <meta name="asset-base" content="/static/board" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
   <title>Dojo Tactics Forger</title>
   <link rel="stylesheet" href="vendor/chessground/chessground.base.css" />
   <link rel="stylesheet" href="vendor/chessground/chessground.brown.css" />
   <link rel="stylesheet" href="vendor/chessground/chessground.cburnett.css" />
   <link rel="stylesheet" href="board.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" crossorigin="anonymous" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="apple.css" />
 </head>
 <body>
   <header class="topbar">
@@ -22,18 +24,18 @@
   <div class="layout">
     <aside class="side-nav">
       <nav class="nav">
-        <a href="#" data-nav="tactics">Tactics</a>
-        <a href="#/o" data-nav="openings">Openings</a>
-        <a href="#/e" data-nav="endgames">Endgames</a>
-        <a href="#/custom" data-nav="custom">Custom</a>
-        <a href="#/review" data-nav="review">Review <span class="nav-badge" id="reviewBadge" hidden></span></a>
-        <a href="#/stats" data-nav="stats">Stats</a>
-        <a href="#/sessions" data-nav="sessions">Sessions</a>
-        <a href="#/leaderboard" data-nav="leaderboard">Leaderboard</a>
+        <a href="#" data-nav="tactics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 2.5L4.5 13.5h6.5l-1 8 9-11h-6.5l1-8z"/></svg><span>Tactics</span></a>
+        <a href="#/o" data-nav="openings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5v13.5c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5z"/><path d="M12 6v13.5"/></svg><span>Openings</span></a>
+        <a href="#/e" data-nav="endgames"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V3.5"/><path d="M5.5 4h12l-2.5 4.5 2.5 4.5h-12"/></svg><span>Endgames</span></a>
+        <a href="#/custom" data-nav="custom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg><span>Custom</span></a>
+        <a href="#/review" data-nav="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 102.6-6.1"/><path d="M3.5 3.5v5h5"/></svg><span>Review</span> <span class="nav-badge" id="reviewBadge" hidden></span></a>
+        <a href="#/stats" data-nav="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg><span>Stats</span></a>
+        <a href="#/sessions" data-nav="sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Sessions</span></a>
+        <a href="#/leaderboard" data-nav="leaderboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5.5a4 4 0 01-8 0V4z"/><path d="M8 6.5H5.5a2.5 2.5 0 002.7 3.2M16 6.5h2.5a2.5 2.5 0 01-2.7 3.2"/><path d="M12 13.5V17M8.5 20.5h7M10 17h4"/></svg><span>Leaderboard</span></a>
       </nav>
       <a class="side-brand" href="#" aria-label="Dojo Tactics Forger home">
         <span class="side-logo"></span>
-        <span class="side-name"><span>Dojo Tactics</span><b>Forger</b></span>
+        <span class="side-name"><b>Tactics Forger</b><span>ChessDojo</span></span>
       </a>
     </aside>
     <main id="app"></main>
