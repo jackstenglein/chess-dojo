@@ -360,116 +360,6 @@ const RatingCard: React.FC<RatingCardProps> = ({
                             </Stack>
                         </Stack>
 
-                        <Stack
-                            direction='row'
-                            spacing={4}
-                            sx={{
-                                alignItems: 'center',
-                                justifyContent: 'space-evenly',
-                                flexWrap: 'wrap',
-                                rowGap: 2,
-                                flexGrow: 1,
-                                maxWidth: { md: '70%' },
-                                mx: { xs: 0, md: 3 },
-                                px: { xs: 2, md: 3 },
-                                py: 1.5,
-                                borderRadius: 2,
-                                border: '1px solid',
-                                borderColor: 'divider',
-                                bgcolor: 'action.hover',
-                            }}
-                        >
-                            <HeaderStat label={t('start')}>
-                                <Typography sx={statNumberSx}>{startRating}</Typography>
-                            </HeaderStat>
-
-                            <Tooltip title={!onRefresh ? t('ratingsUpdatedTooltip') : ''}>
-                                <span>
-                                    <HeaderStat label={t('current')}>
-                                        <Typography sx={statNumberSx}>
-                                            {currentRating}
-                                            {/* Lichess classical stays provisional for a long time,
-                                                so its `?` is permanent noise — hide it there. */}
-                                            {isProvisional &&
-                                                system !== RatingSystem.Lichess &&
-                                                '?'}
-                                        </Typography>
-                                    </HeaderStat>
-                                </span>
-                            </Tooltip>
-
-                            <HeaderStat label={t('change')}>
-                                <Box sx={{ position: 'relative', display: 'inline-flex' }}>
-                                    <Typography
-                                        sx={{
-                                            ...statNumberSx,
-                                            color:
-                                                ratingChange >= 0 ? 'success.main' : 'error.main',
-                                        }}
-                                    >
-                                        {Math.abs(ratingChange)}
-                                    </Typography>
-                                    <Box
-                                        sx={{
-                                            position: 'absolute',
-                                            left: '100%',
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            ml: '3px',
-                                            display: 'flex',
-                                        }}
-                                    >
-                                        {ratingChange >= 0 ? (
-                                            <ArrowUpwardIcon
-                                                sx={{ fontSize: '0.9rem' }}
-                                                color='success'
-                                            />
-                                        ) : (
-                                            <ArrowDownwardIcon
-                                                sx={{ fontSize: '0.9rem' }}
-                                                color='error'
-                                            />
-                                        )}
-                                    </Box>
-                                </Box>
-                            </HeaderStat>
-
-                            {!isCustom(system) && (
-                                <Tooltip title={t('normalizedTooltip')}>
-                                    <span>
-                                        <HeaderStat label={t('normalized')}>
-                                            <Typography sx={statNumberSx}>
-                                                {Math.round(
-                                                    getNormalizedRating(currentRating, system),
-                                                )}
-                                            </Typography>
-                                        </HeaderStat>
-                                    </span>
-                                </Tooltip>
-                            )}
-
-                            {isPreferred && (
-                                <HeaderStat label={t('nextGraduation')}>
-                                    <Stack
-                                        direction='row'
-                                        spacing={0.5}
-                                        sx={{ alignItems: 'center' }}
-                                    >
-                                        <Typography sx={statNumberSx}>
-                                            {graduation || t('naLabel')}
-                                        </Typography>
-                                        {!!graduation && graduation > 0 && nextCohort && (
-                                            <CohortIcon
-                                                cohort={nextCohort}
-                                                size={20}
-                                                tooltip={nextCohort}
-                                            />
-                                        )}
-                                    </Stack>
-                                </HeaderStat>
-                            )}
-                        </Stack>
-
                         {isPreferred && (
                             <Chip
                                 label={t('preferred')}
@@ -477,6 +367,104 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                 color='success'
                                 sx={{ fontWeight: 600, flexShrink: 0 }}
                             />
+                        )}
+                    </Stack>
+
+                    <Stack
+                        direction='row'
+                        spacing={4}
+                        sx={{
+                            alignItems: 'center',
+                            justifyContent: 'space-evenly',
+                            flexWrap: 'wrap',
+                            rowGap: 2,
+                            px: { xs: 2, md: 3 },
+                            py: 1.5,
+                            borderRadius: 2,
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            bgcolor: 'action.hover',
+                        }}
+                    >
+                        <HeaderStat label={t('start')}>
+                            <Typography sx={statNumberSx}>{startRating}</Typography>
+                        </HeaderStat>
+
+                        <Tooltip title={!onRefresh ? t('ratingsUpdatedTooltip') : ''}>
+                            <span>
+                                <HeaderStat label={t('current')}>
+                                    <Typography sx={statNumberSx}>
+                                        {currentRating}
+                                        {/* Lichess classical stays provisional for a long time,
+                                            so its `?` is permanent noise — hide it there. */}
+                                        {isProvisional && system !== RatingSystem.Lichess && '?'}
+                                    </Typography>
+                                </HeaderStat>
+                            </span>
+                        </Tooltip>
+
+                        <HeaderStat label={t('change')}>
+                            <Box sx={{ position: 'relative', display: 'inline-flex' }}>
+                                <Typography
+                                    sx={{
+                                        ...statNumberSx,
+                                        color: ratingChange >= 0 ? 'success.main' : 'error.main',
+                                    }}
+                                >
+                                    {Math.abs(ratingChange)}
+                                </Typography>
+                                <Box
+                                    sx={{
+                                        position: 'absolute',
+                                        left: '100%',
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
+                                        ml: '3px',
+                                        display: 'flex',
+                                    }}
+                                >
+                                    {ratingChange >= 0 ? (
+                                        <ArrowUpwardIcon
+                                            sx={{ fontSize: '0.9rem' }}
+                                            color='success'
+                                        />
+                                    ) : (
+                                        <ArrowDownwardIcon
+                                            sx={{ fontSize: '0.9rem' }}
+                                            color='error'
+                                        />
+                                    )}
+                                </Box>
+                            </Box>
+                        </HeaderStat>
+
+                        {!isCustom(system) && (
+                            <Tooltip title={t('normalizedTooltip')}>
+                                <span>
+                                    <HeaderStat label={t('normalized')}>
+                                        <Typography sx={statNumberSx}>
+                                            {Math.round(getNormalizedRating(currentRating, system))}
+                                        </Typography>
+                                    </HeaderStat>
+                                </span>
+                            </Tooltip>
+                        )}
+
+                        {isPreferred && (
+                            <HeaderStat label={t('nextGraduation')}>
+                                <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
+                                    <Typography sx={statNumberSx}>
+                                        {graduation || t('naLabel')}
+                                    </Typography>
+                                    {!!graduation && graduation > 0 && nextCohort && (
+                                        <CohortIcon
+                                            cohort={nextCohort}
+                                            size={20}
+                                            tooltip={nextCohort}
+                                        />
+                                    )}
+                                </Stack>
+                            </HeaderStat>
                         )}
                     </Stack>
 
