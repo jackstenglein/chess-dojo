@@ -30,6 +30,7 @@ import {
     UsageFactsBuilder,
     UsageQuery,
     UsageRequirement,
+    usageScorecard,
 } from './usage';
 
 const s3 = new S3Client({ region: 'us-east-1' });
@@ -86,8 +87,19 @@ export const getUsageHandler: APIGatewayProxyHandlerV2 = async (event) => {
         };
 
         const facts = await loadFacts();
+        if (facts && params.only === 'scorecard') {
+            return success({
+                ...emptyUsage(query),
+                builtAt: facts.builtAt,
+                scorecard: usageScorecard(facts),
+            } satisfies GetAdminUsageResponse);
+        }
         const response: GetAdminUsageResponse = facts
-            ? { builtAt: facts.builtAt, ...queryUsage(facts, query, new Date()) }
+            ? {
+                  builtAt: facts.builtAt,
+                  ...queryUsage(facts, query, new Date()),
+                  scorecard: usageScorecard(facts),
+              }
             : emptyUsage(query);
         return success(response);
     } catch (err) {

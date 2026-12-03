@@ -78,7 +78,7 @@ export function hasStartedStarterPlan(tutorials: Record<string, boolean> | undef
 }
 
 /** Returns the days (as ms timestamps) the member marked Starter Plan tasks done. */
-function starterTaskTimes(tutorials: Record<string, boolean> | undefined): number[] {
+export function starterTaskTimes(tutorials: Record<string, boolean> | undefined): number[] {
     const times: number[] = [];
     for (const [key, value] of Object.entries(tutorials ?? {})) {
         if (!value || !key.startsWith(STARTER_TASK_PREFIX)) continue;
