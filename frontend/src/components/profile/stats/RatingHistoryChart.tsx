@@ -75,17 +75,6 @@ export function RatingHistoryChart({
         };
     }, [data, graduation]);
 
-    // A label right at the plot's edge gets cut off, so skip it.
-    const isInnerLabel = useMemo(() => {
-        if (data.length < 2) {
-            return () => true;
-        }
-        const first = data[0].date.getTime();
-        const last = data[data.length - 1].date.getTime();
-        const margin = (last - first) * 0.02;
-        return (date: Date) => date.getTime() - first > margin && last - date.getTime() > margin;
-    }, [data]);
-
     return (
         <LineChart
             colors={ChartColors}
@@ -101,7 +90,6 @@ export function RatingHistoryChart({
                             ? context.defaultTickLabel
                             : date.toLocaleDateString(),
                     tickLabelStyle: { fontSize: 10 },
-                    tickLabelInterval: isInnerLabel,
                     disableTicks: true,
                 },
             ]}
