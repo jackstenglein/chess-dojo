@@ -299,6 +299,36 @@ export function customPlanRows(
         .map((key) => ({ key, plans: 0, members: 0, ...totals.get(key) }));
 }
 
+/** How a key metric moved against the period before. */
+export interface ScoreChange {
+    /** E.g. "+12 (+8.3%)", "No change", or a dash when either side is unknown. */
+    text: string;
+    direction: 'up' | 'down' | 'same' | 'unknown';
+}
+
+/**
+ * Describes the change of a key metric from the period before.
+ * @param format Formats the size of the change, e.g. as hours.
+ */
+export function scoreChange(
+    current: number | null | undefined,
+    previous: number | null | undefined,
+    format: (value: number) => string = (value) => value.toLocaleString('en-US'),
+): ScoreChange {
+    if (current === null || current === undefined || previous === null || previous === undefined) {
+        return { text: '–', direction: 'unknown' };
+    }
+    const change = current - previous;
+    if (change === 0) return { text: 'No change', direction: 'same' };
+    const sign = change > 0 ? '+' : '−';
+    const share =
+        previous > 0 ? ` (${sign}${Math.abs((100 * change) / previous).toFixed(1)}%)` : '';
+    return {
+        text: `${sign}${format(Math.abs(change))}${share}`,
+        direction: change > 0 ? 'up' : 'down',
+    };
+}
+
 /** Formats a task name for a table: Dojo task names hold a {{count}} placeholder. */
 export function formatTaskName(name: string): string {
     return name

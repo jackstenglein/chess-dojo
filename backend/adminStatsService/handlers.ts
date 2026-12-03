@@ -19,6 +19,7 @@ import {
 } from '../directoryService/api';
 import { dynamo, getUser, USER_TABLE } from '../directoryService/database';
 import { computeCustomPlanStats } from './customPlans';
+import { computeAccountScorecard } from './scorecard';
 import { computeStarterStats, StarterRequirement, starterTaskIds } from './starter';
 import {
     computeAccountStats,
@@ -59,6 +60,7 @@ export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
             ...stats,
             starter: computeStarterStats(users, requirements),
             customPlans: computeCustomPlanStats(users, requirements, now),
+            scorecard: computeAccountScorecard(users, history, now),
             history,
         };
         return success(response);

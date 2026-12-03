@@ -15,6 +15,7 @@ import {
     percent,
     periodKeys,
     periodOf,
+    scoreChange,
     signupRows,
     snapshotWeekAgo,
     sourceSeries,
@@ -292,5 +293,21 @@ describe('customPlanRows', () => {
 
     it('is empty without plans', () => {
         expect(customPlanRows([], 'week', now)).toEqual([]);
+    });
+});
+
+describe('scoreChange', () => {
+    it('gives the change and its share of the period before', () => {
+        expect(scoreChange(112, 100)).toEqual({ text: '+12 (+12.0%)', direction: 'up' });
+        expect(scoreChange(90, 100)).toEqual({ text: '−10 (−10.0%)', direction: 'down' });
+    });
+
+    it('leaves out the share when the period before was zero', () => {
+        expect(scoreChange(3, 0)).toEqual({ text: '+3', direction: 'up' });
+    });
+
+    it('handles no change and unknown values', () => {
+        expect(scoreChange(5, 5).direction).toBe('same');
+        expect(scoreChange(5, null)).toEqual({ text: '–', direction: 'unknown' });
     });
 });

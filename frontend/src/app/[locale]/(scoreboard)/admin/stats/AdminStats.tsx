@@ -31,6 +31,7 @@ import {
 import { BarChart, LineChart } from '@mui/x-charts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CustomPlanStats } from './CustomPlanStats';
+import { Overview } from './Overview';
 import { SignupStats } from './SignupStats';
 import { StarterStats } from './StarterStats';
 import {
@@ -76,14 +77,14 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
     ],
 };
 
-type StatsTab = 'accounts' | 'signups' | 'usage';
-type UsageView = 'plan' | 'starter' | 'custom';
+type StatsTab = 'overview' | 'details';
+type DetailView = 'accounts' | 'signups' | 'plan' | 'starter' | 'custom';
 
 export function AdminStats() {
     const request = useRequest<GetAdminStatsResponse>();
     const [period, setPeriod] = useState<Period>('week');
-    const [tab, setTab] = useState<StatsTab>('accounts');
-    const [usageView, setUsageView] = useState<UsageView>('plan');
+    const [tab, setTab] = useState<StatsTab>('overview');
+    const [view, setView] = useState<DetailView>('accounts');
     const [ranges, setRanges] = useState<Record<Period, number>>({
         day: 30,
         week: 13,
@@ -147,6 +148,7 @@ export function AdminStats() {
     const { totals } = stats;
     const totalPaid = totals.paying + totals.churned;
     const weekAgo = snapshotWeekAgo(stats.history, new Date(stats.generatedAt));
+    const detail = tab === 'details' ? view : undefined;
     const unit = PERIOD_UNITS[period];
     const label = (key: string) => formatPeriod(key, period);
 
@@ -179,18 +181,6 @@ export function AdminStats() {
                         As of {new Date(stats.generatedAt).toLocaleString()}
                     </Typography>
                     <Stack direction='row' sx={{ ml: 'auto', alignItems: 'center', gap: 2 }}>
-                        <ToggleButtonGroup
-                            size='small'
-                            exclusive
-                            value={period}
-                            onChange={(_, value: Period | null) => value && setPeriod(value)}
-                            data-testid='admin-stats-period'
-                        >
-                            <ToggleButton value='day'>Daily</ToggleButton>
-                            <ToggleButton value='week'>Weekly</ToggleButton>
-                            <ToggleButton value='month'>Monthly</ToggleButton>
-                            <ToggleButton value='year'>Yearly</ToggleButton>
-                        </ToggleButtonGroup>
                         <Button
                             startIcon={<Refresh />}
                             onClick={load}
@@ -207,12 +197,11 @@ export function AdminStats() {
                     sx={{ borderBottom: 1, borderColor: 'divider' }}
                     data-testid='admin-stats-tabs'
                 >
-                    <Tab value='accounts' label='Accounts' />
-                    <Tab value='signups' label='Sign-ups' />
-                    <Tab value='usage' label='Training usage' />
+                    <Tab value='overview' label='Overview' />
+                    <Tab value='details' label='Details' />
                 </Tabs>
 
-                {tab === 'signups' && (
+                {detail === 'signups' && (
                     <SignupStats
                         stats={stats}
                         rows={rows}
@@ -221,24 +210,42 @@ export function AdminStats() {
                     />
                 )}
 
-                {tab === 'usage' && (
-                    <ToggleButtonGroup
-                        size='small'
-                        exclusive
-                        value={usageView}
-                        onChange={(_, value: UsageView | null) => value && setUsageView(value)}
-                        sx={{ alignSelf: 'start' }}
-                        data-testid='admin-usage-view'
-                    >
-                        <ToggleButton value='plan'>Training plan</ToggleButton>
-                        <ToggleButton value='starter'>Starter Plan</ToggleButton>
-                        <ToggleButton value='custom'>Custom plans</ToggleButton>
-                    </ToggleButtonGroup>
+                {tab === 'overview' && <Overview accounts={stats.scorecard} />}
+
+                {tab === 'details' && (
+                    <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+                        <ToggleButtonGroup
+                            size='small'
+                            exclusive
+                            value={view}
+                            onChange={(_, value: DetailView | null) => value && setView(value)}
+                            data-testid='admin-stats-view'
+                        >
+                            <ToggleButton value='accounts'>Accounts</ToggleButton>
+                            <ToggleButton value='signups'>Sign-ups</ToggleButton>
+                            <ToggleButton value='plan'>Training</ToggleButton>
+                            <ToggleButton value='starter'>Starter Plan</ToggleButton>
+                            <ToggleButton value='custom'>Custom plans</ToggleButton>
+                        </ToggleButtonGroup>
+                        <ToggleButtonGroup
+                            size='small'
+                            exclusive
+                            value={period}
+                            onChange={(_, value: Period | null) => value && setPeriod(value)}
+                            sx={{ ml: 'auto' }}
+                            data-testid='admin-stats-period'
+                        >
+                            <ToggleButton value='day'>Daily</ToggleButton>
+                            <ToggleButton value='week'>Weekly</ToggleButton>
+                            <ToggleButton value='month'>Monthly</ToggleButton>
+                            <ToggleButton value='year'>Yearly</ToggleButton>
+                        </ToggleButtonGroup>
+                    </Stack>
                 )}
 
-                {tab === 'usage' && usageView === 'plan' && <UsageStats period={period} />}
+                {detail === 'plan' && <UsageStats period={period} />}
 
-                {tab === 'usage' && usageView === 'custom' && (
+                {detail === 'custom' && (
                     <CustomPlanStats
                         stats={stats.customPlans}
                         period={period}
@@ -246,7 +253,7 @@ export function AdminStats() {
                     />
                 )}
 
-                {tab === 'usage' && usageView === 'starter' && (
+                {detail === 'starter' && (
                     <StarterStats
                         starter={stats.starter}
                         weekly={
@@ -286,7 +293,7 @@ export function AdminStats() {
                     />
                 )}
 
-                {tab === 'accounts' && (
+                {detail === 'accounts' && (
                     <>
                         <Section
                             title='Accounts'

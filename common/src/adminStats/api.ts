@@ -246,6 +246,25 @@ export interface AdminStatsCustomPlans {
     topTasks: { name: string; category: string; plans: number; members: number }[];
 }
 
+/** The lengths, in days, of the windows the scorecard compares. */
+export const ADMIN_SCORE_WINDOWS = [1, 7, 30] as const;
+
+/** A key metric over a window and over the same number of days before it. Null when unknown. */
+export interface AdminScoreValue {
+    current: number | null;
+    previous: number | null;
+}
+
+/** Key metrics of the last 1, 7 and 30 full days (UTC), each against the days before. */
+export interface AdminScorecard {
+    /** The last full day the windows end on, as YYYY-MM-DD. */
+    endDay: string;
+    /** By metric, one value per window of ADMIN_SCORE_WINDOWS. */
+    metrics: Record<string, AdminScoreValue[]>;
+    /** By metric, the value of each of the 30 days ending on endDay, oldest first. */
+    series: Record<string, (number | null)[]>;
+}
+
 /** The totals as they were on one day, saved nightly so trends build up over time. */
 export interface AdminStatsSnapshot {
     /** The day, as YYYY-MM-DD. */
@@ -290,6 +309,8 @@ export interface GetAdminStatsResponse {
     members: AdminStatsMembers;
     starter?: AdminStatsStarter;
     customPlans?: AdminStatsCustomPlans;
+    /** Sign-ups, account totals, Starter Plan activity and custom plans made. */
+    scorecard?: AdminScorecard;
     /** Nightly snapshots, oldest first. */
     history: AdminStatsSnapshot[];
 }
@@ -394,4 +415,6 @@ export interface GetAdminUsageResponse {
     /** The activity of each period, oldest first. Days and weeks only go back so far. */
     periods: AdminUsagePeriodRow[];
     window: AdminUsageWindow;
+    /** Members who logged training, tasks completed and time logged, for every member and cohort. */
+    scorecard?: AdminScorecard;
 }

@@ -1,5 +1,7 @@
 import {
+    ADMIN_SCORE_WINDOWS,
     ADMIN_USAGE_OVERALL,
+    AdminScorecard,
     AdminUsageGroupRow,
     AdminUsageMetrics,
     AdminUsagePeriod,
@@ -9,6 +11,7 @@ import {
     AdminUsageTier,
     GetAdminUsageResponse,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
+import { ScorecardBuilder } from './scorecard';
 import { AccountKind } from './stats';
 
 /**
@@ -697,6 +700,41 @@ export function queryUsage(
             dojoTasksUsed: openRows.filter((row) => row.updates > 0).length,
         },
     };
+}
+
+/**
+ * The training side of the scorecard: members who logged training (all, free,
+ * paying), tasks completed and minutes logged. Ends on the last full day
+ * before the facts were built.
+ */
+export function usageScorecard(facts: UsageFacts): AdminScorecard {
+    const endDay = ScorecardBuilder.lastFullDay(new Date(facts.builtAt));
+    const card = new ScorecardBuilder(endDay);
+    const memberKeys = ['activeMembers', 'activeFree', 'activePaying'];
+    card.declare(...memberKeys, 'tasksCompleted', 'minutes');
+
+    const free = USAGE_KINDS.indexOf('free');
+    const paying = USAGE_KINDS.indexOf('paying');
+    const firstDay = endDay - 2 * Math.max(...ADMIN_SCORE_WINDOWS) + 1;
+    const days = new Map<number, Set<number>>();
+    for (let row = facts.rows - 1; row >= 0; row--) {
+        const day = facts.startDay + facts.day[row];
+        if (day < firstDay) break; // rows are sorted by day
+        if (day > endDay) continue;
+        if (facts.flags[row] & FLAG_COMPLETED) card.add('tasksCompleted', day);
+        card.add('minutes', day, facts.minutes[row]);
+        const user = facts.user[row];
+        let seen = days.get(user);
+        if (!seen) days.set(user, (seen = new Set()));
+        seen.add(day);
+    }
+    for (const [user, seen] of days) {
+        card.addMember('activeMembers', seen);
+        const kind = facts.userKinds[user];
+        if (kind === free) card.addMember('activeFree', seen);
+        if (kind === paying) card.addMember('activePaying', seen);
+    }
+    return card.build();
 }
 
 /** Returns the usage response when the facts have never been built. */
