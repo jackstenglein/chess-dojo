@@ -18,7 +18,7 @@ import { useTranslations } from 'next-intl';
 import { use, useMemo, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import { CategoryLabel } from '../CategoryLabel';
-import { OverbookedDayAlert } from '../OverbookedDayAlert';
+import { getDefaultLogMinutes } from '../pinSchedule';
 import { useTrainingPlanSections } from '../PlanMenu';
 import { SECTION_TITLE_WIDTH, SectionHeader } from '../SectionHeader';
 import { TaskDialog, TaskDialogView } from '../TaskDialog';
@@ -133,14 +133,6 @@ export function WeeklyTrainingPlan() {
 
             <Collapse in={expanded}>
                 <Stack spacing={1.5}>
-                    {!isLoading &&
-                        weekDays
-                            // Today's warning is shown in the Today section.
-                            .filter((day) => !day.isPast && !day.isToday)
-                            .map((day) => (
-                                <OverbookedDayAlert key={day.dayIndex} dayIndex={day.dayIndex} />
-                            ))}
-
                     {!isLoading && <CategoryTotals totals={getCategoryTotals(allRows)} />}
 
                     {isLoading ? (
@@ -167,6 +159,12 @@ export function WeeklyTrainingPlan() {
                     initialView={taskDialogView}
                     progress={user.progress[selectedTask.id]}
                     cohort={user.dojoCohort}
+                    initialMinutes={getDefaultLogMinutes(
+                        selectedTask.id,
+                        suggestionsByDay[new Date().getDay()],
+                        user,
+                        new Date().getDay(),
+                    )}
                 />
             )}
         </Stack>
