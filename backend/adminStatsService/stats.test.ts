@@ -3,6 +3,7 @@ import {
     computeAccountStats,
     getAccountKind,
     hasStartedStarterPlan,
+    signupSource,
     StatsUser,
     toSnapshot,
     weekStart,
@@ -107,6 +108,8 @@ describe('computeAccountStats', () => {
                 active30: 1,
                 starterStarted: 1,
                 starterFinished: 0,
+                profileCreated: 0,
+                sources: { 'Not answered': 2 },
             },
             {
                 month: '2026-11',
@@ -119,6 +122,8 @@ describe('computeAccountStats', () => {
                 active30: 2,
                 starterStarted: 1,
                 starterFinished: 1,
+                profileCreated: 0,
+                sources: { 'Not answered': 2 },
             },
         ]);
     });
@@ -135,6 +140,8 @@ describe('computeAccountStats', () => {
             active30: 0,
             starterStarted: 0,
             starterFinished: 0,
+            profileCreated: 0,
+            sources: { 'Not answered': 1 },
             ...counts,
         });
         expect(stats.weeks).toEqual([
@@ -202,6 +209,109 @@ describe('computeAccountStats', () => {
             starterStarted: 2,
             starterFinished: 1,
         });
+    });
+});
+
+describe('signups', () => {
+    const users: StatsUser[] = [
+        {
+            username: 'a',
+            dojoCohort: '1000-1100',
+            createdAt: daysAgo(0.2),
+            updatedAt: daysAgo(0.1),
+            referralSource: 'Reddit',
+            hasCreatedProfile: true,
+            language: 'de',
+            timezoneOverride: 'Europe/Berlin',
+            ratingSystem: 'DWZ',
+        },
+        {
+            username: 'b',
+            dojoCohort: '1000-1100',
+            createdAt: daysAgo(3),
+            updatedAt: daysAgo(3),
+            subscriptionStatus: 'SUBSCRIBED',
+            referralSource: ' My Coach ',
+            hasCreatedProfile: true,
+            timezoneOverride: 'DEFAULT',
+            ratingSystem: 'CHESSCOM',
+        },
+        {
+            username: 'c',
+            dojoCohort: 'NO_COHORT',
+            createdAt: daysAgo(20),
+            updatedAt: daysAgo(20),
+        },
+        {
+            username: 'd',
+            dojoCohort: '1100-1200',
+            createdAt: daysAgo(400),
+            updatedAt: daysAgo(100),
+            subscriptionStatus: 'CANCELED',
+            referralSource: 'Reddit',
+            hasCreatedProfile: true,
+        },
+    ];
+    const stats = computeAccountStats(users, ['1000-1100', '1100-1200'], now);
+    const window = (days: number) => stats.signupWindows.find((w) => w.days === days)!;
+
+    it('classifies the source', () => {
+        expect(signupSource('Reddit')).toBe('Reddit');
+        expect(signupSource(' a podcast ')).toBe('Other');
+        expect(signupSource('')).toBe('Not answered');
+        expect(signupSource(undefined)).toBe('Not answered');
+    });
+
+    it('groups signups by day and year with their sources', () => {
+        expect(stats.days.map((d) => [d.day, d.signups])).toEqual([
+            ['2026-11-06', 1],
+            ['2026-11-23', 1],
+            ['2026-11-26', 1],
+        ]);
+        expect(stats.days[2]).toMatchObject({ profileCreated: 1, sources: { Reddit: 1 } });
+        expect(stats.years.map((y) => [y.year, y.signups, y.sources])).toEqual([
+            ['2025', 1, { Reddit: 1 }],
+            ['2026', 3, { Reddit: 1, Other: 1, 'Not answered': 1 }],
+        ]);
+        expect(stats.months.at(-1)?.sources).toEqual({ Reddit: 1, Other: 1, 'Not answered': 1 });
+    });
+
+    it('breaks down rolling windows', () => {
+        expect(stats.signupWindows.map((w) => [w.days, w.total.signups])).toEqual([
+            [1, 1],
+            [7, 2],
+            [30, 3],
+            [365, 3],
+            [0, 4],
+        ]);
+        expect(window(7).total).toMatchObject({ signups: 2, paid: 1, onboarded: 2, active30: 2 });
+        expect(window(7).profileCreated).toBe(2);
+    });
+
+    it('counts sources and what was typed under Other', () => {
+        expect(window(0).sources).toEqual([
+            expect.objectContaining({ value: 'Reddit', signups: 2, paid: 1 }),
+            expect.objectContaining({ value: 'Not answered', signups: 1, paid: 0 }),
+            expect.objectContaining({ value: 'Other', signups: 1, paid: 1 }),
+        ]);
+        expect(window(0).otherSources).toEqual([
+            expect.objectContaining({ value: 'my coach', signups: 1 }),
+        ]);
+    });
+
+    it('counts the location hints', () => {
+        expect(window(0).languages.map((l) => [l.value, l.signups])).toEqual([
+            ['en', 3],
+            ['de', 1],
+        ]);
+        expect(window(0).timezones.map((t) => t.value)).toEqual(['Europe/Berlin']);
+        expect(window(0).timezoneRegions.map((t) => t.value)).toEqual(['Europe']);
+        expect(window(0).ratingSystems.map((r) => r.value)).toEqual(['CHESSCOM', 'DWZ']);
+        expect(window(0).cohorts.map((c) => [c.value, c.signups])).toEqual([
+            ['1000-1100', 2],
+            ['1100-1200', 1],
+            ['No cohort', 1],
+        ]);
     });
 });
 
