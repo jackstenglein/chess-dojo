@@ -57,7 +57,7 @@ export function AddGameDialog({ open, onClose, onAdd }: AddGameDialogProps) {
     };
 
     return (
-        <Dialog open={open} onClose={close} maxWidth='sm' fullWidth>
+        <Dialog disableScrollLock open={open} onClose={close} maxWidth='sm' fullWidth>
             <DialogTitle>Add a game</DialogTitle>
             <DialogContent>
                 <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>

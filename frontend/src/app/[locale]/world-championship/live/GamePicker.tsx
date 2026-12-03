@@ -164,6 +164,7 @@ export function GamePicker({
                 <ChevronRightIcon />
             </IconButton>
             <Menu
+                disableScrollLock
                 anchorEl={anchor}
                 open={!!anchor}
                 onClose={() => setAnchor(null)}

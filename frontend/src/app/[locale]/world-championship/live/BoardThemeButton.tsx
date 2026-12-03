@@ -23,6 +23,7 @@ export function BoardThemeButton() {
                 </IconButton>
             </Tooltip>
             <Dialog
+                disableScrollLock
                 open={open}
                 onClose={() => setOpen(false)}
                 maxWidth='xs'
