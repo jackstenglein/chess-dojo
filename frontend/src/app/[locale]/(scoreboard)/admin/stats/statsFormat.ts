@@ -214,14 +214,21 @@ export function sourceSeries(rows: SignupRow[]): { source: string; data: number[
         .map((source) => ({ source, data: rows.map((row) => row.sources[source] ?? 0) }));
 }
 
+/**
+ * The day the Dojo Starter Plan reached the live site (PR #2856 merged into main).
+ * Starter Plan history starts here; anything earlier is testing.
+ */
+export const STARTER_PLAN_LAUNCH_DAY = '2026-11-24';
+
 /** Returns the starter task weeks of the last count weeks, filling empty weeks with zeros. */
 export function starterRows(
     weeks: AdminStatsStarterWeek[],
     count: number,
     now: Date,
+    first: string | undefined = weeks[0]?.week,
 ): AdminStatsStarterWeek[] {
     const byWeek = new Map(weeks.map((w) => [w.week, w]));
-    return periodKeys('week', count, now, weeks[0]?.week).map(
+    return periodKeys('week', count, now, first).map(
         (week) => byWeek.get(week) ?? { week, free: 0, paying: 0 },
     );
 }

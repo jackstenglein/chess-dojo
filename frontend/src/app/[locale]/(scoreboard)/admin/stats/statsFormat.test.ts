@@ -17,6 +17,7 @@ import {
     signupRows,
     snapshotWeekAgo,
     sourceSeries,
+    starterRows,
     weekOf,
 } from './statsFormat';
 
@@ -244,5 +245,23 @@ describe('periodCategories', () => {
                 row('2027-01'),
             ]),
         ).toEqual(['Endgame', 'Tactics']);
+    });
+});
+
+describe('starterRows from the launch', () => {
+    it('starts at the launch week whatever came before', () => {
+        const rows = starterRows(
+            [
+                { week: '2026-10-05', free: 9, paying: 9 },
+                { week: '2026-11-30', free: 1, paying: 2 },
+            ],
+            0,
+            new Date('2026-12-02T12:00:00Z'),
+            '2026-11-23',
+        );
+        expect(rows).toEqual([
+            { week: '2026-11-23', free: 0, paying: 0 },
+            { week: '2026-11-30', free: 1, paying: 2 },
+        ]);
     });
 });
