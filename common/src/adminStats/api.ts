@@ -154,6 +154,47 @@ export interface AdminStatsMembers {
     paying: AdminStatsMemberGroup;
 }
 
+/** How far one kind of member got through the Dojo Starter Plan. */
+export interface AdminStatsStarterGroup {
+    /** Members who began the Starter Plan. */
+    started: number;
+    /** Of those, members who left it: finished it or skipped the rest. */
+    finished: number;
+    /** Of those who left it, members who had done every task. */
+    completed: number;
+    /** Starter tasks done, and tasks on their plans, summed over the members who began. */
+    tasksDone: number;
+    tasksTotal: number;
+    /** The sum of each member's share of tasks done (0 to 100); divide by started for the average. */
+    percentSum: number;
+    /** Minutes logged on Starter Plan tasks. */
+    minutes: number;
+    /** Members by share of tasks done: 0%, 1-24%, 25-49%, 50-74%, 75-99% and 100%. */
+    distribution: number[];
+}
+
+/** One step of the Dojo Starter Plan and how many members did it. */
+export interface AdminStatsStarterStep {
+    name: string;
+    /** Members who began the Starter Plan and have this step on their plan. */
+    members: number;
+    /** Of those, members who did it. */
+    done: number;
+    /** The same, for free members only. */
+    freeMembers: number;
+    freeDone: number;
+}
+
+/** Progress through the Dojo Starter Plan. The Dojo Rush step is not counted. */
+export interface AdminStatsStarter {
+    all: AdminStatsStarterGroup;
+    free: AdminStatsStarterGroup;
+    /** Subscribed now, not complimentary. */
+    paying: AdminStatsStarterGroup;
+    /** The steps in plan order. */
+    steps: AdminStatsStarterStep[];
+}
+
 /** The totals as they were on one day, saved nightly so trends build up over time. */
 export interface AdminStatsSnapshot {
     /** The day, as YYYY-MM-DD. */
@@ -196,6 +237,7 @@ export interface GetAdminStatsResponse {
     cohorts: AdminStatsCohort[];
     freePlan: AdminStatsFreePlan;
     members: AdminStatsMembers;
+    starter?: AdminStatsStarter;
     /** Nightly snapshots, oldest first. */
     history: AdminStatsSnapshot[];
 }

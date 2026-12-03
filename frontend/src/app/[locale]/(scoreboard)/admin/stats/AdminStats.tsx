@@ -31,6 +31,7 @@ import {
 import { BarChart, LineChart } from '@mui/x-charts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SignupStats } from './SignupStats';
+import { StarterStats } from './StarterStats';
 import {
     formatChange,
     formatPercent,
@@ -72,7 +73,7 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
     ],
 };
 
-type StatsTab = 'accounts' | 'signups' | 'usage';
+type StatsTab = 'accounts' | 'signups' | 'usage' | 'starter';
 
 export function AdminStats() {
     const request = useRequest<GetAdminStatsResponse>();
@@ -199,6 +200,7 @@ export function AdminStats() {
                     <Tab value='accounts' label='Accounts' />
                     <Tab value='signups' label='Sign-ups' />
                     <Tab value='usage' label='Training usage' />
+                    <Tab value='starter' label='Starter Plan' />
                 </Tabs>
 
                 {tab === 'signups' && (
@@ -211,6 +213,63 @@ export function AdminStats() {
                 )}
 
                 {tab === 'usage' && <UsageStats period={period} />}
+
+                {tab === 'starter' && (
+                    <StarterStats
+                        starter={stats.starter}
+                        weekly={
+                            stats.starterWeeks && (
+                                <Section
+                                    title='Starter Plan activity by week'
+                                    subtitle='Members who marked at least one Starter Plan task done that week. Always weekly; paying means subscribed now.'
+                                    action={
+                                        <ToggleButtonGroup
+                                            size='small'
+                                            exclusive
+                                            value={ranges.week}
+                                            onChange={(_, value: number | null) =>
+                                                value !== null &&
+                                                setRanges((r) => ({ ...r, week: value }))
+                                            }
+                                        >
+                                            {RANGES.week.map((r) => (
+                                                <ToggleButton key={r.value} value={r.value}>
+                                                    {r.label}
+                                                </ToggleButton>
+                                            ))}
+                                        </ToggleButtonGroup>
+                                    }
+                                >
+                                    <Card variant='outlined'>
+                                        <CardContent>
+                                            <BarChart
+                                                height={280}
+                                                xAxis={[
+                                                    {
+                                                        data: starterWeeks.map((w) => w.week),
+                                                        scaleType: 'band',
+                                                        valueFormatter: (w: string) =>
+                                                            formatWeek(w),
+                                                    },
+                                                ]}
+                                                series={[
+                                                    {
+                                                        data: starterWeeks.map((w) => w.free),
+                                                        label: 'Free',
+                                                    },
+                                                    {
+                                                        data: starterWeeks.map((w) => w.paying),
+                                                        label: 'Paying',
+                                                    },
+                                                ]}
+                                            />
+                                        </CardContent>
+                                    </Card>
+                                </Section>
+                            )
+                        }
+                    />
+                )}
 
                 {tab === 'accounts' && (
                     <>
@@ -289,55 +348,6 @@ export function AdminStats() {
                                 subtitle='Paying means subscribed now (not complimentary). The Dojo Starter Plan is shown to members who joined since it launched, and to existing members who chose to start it.'
                             >
                                 <MemberTable members={stats.members} />
-                            </Section>
-                        )}
-
-                        {stats.starterWeeks && (
-                            <Section
-                                title='Starter Plan activity by week'
-                                subtitle='Members who marked at least one Starter Plan task done that week. Always weekly; paying means subscribed now.'
-                                action={
-                                    <ToggleButtonGroup
-                                        size='small'
-                                        exclusive
-                                        value={ranges.week}
-                                        onChange={(_, value: number | null) =>
-                                            value !== null &&
-                                            setRanges((r) => ({ ...r, week: value }))
-                                        }
-                                    >
-                                        {RANGES.week.map((r) => (
-                                            <ToggleButton key={r.value} value={r.value}>
-                                                {r.label}
-                                            </ToggleButton>
-                                        ))}
-                                    </ToggleButtonGroup>
-                                }
-                            >
-                                <Card variant='outlined'>
-                                    <CardContent>
-                                        <BarChart
-                                            height={280}
-                                            xAxis={[
-                                                {
-                                                    data: starterWeeks.map((w) => w.week),
-                                                    scaleType: 'band',
-                                                    valueFormatter: (w: string) => formatWeek(w),
-                                                },
-                                            ]}
-                                            series={[
-                                                {
-                                                    data: starterWeeks.map((w) => w.free),
-                                                    label: 'Free',
-                                                },
-                                                {
-                                                    data: starterWeeks.map((w) => w.paying),
-                                                    label: 'Paying',
-                                                },
-                                            ]}
-                                        />
-                                    </CardContent>
-                                </Card>
                             </Section>
                         )}
 

@@ -29,6 +29,8 @@ export interface StatsUser {
     language?: string;
     timezoneOverride?: string;
     ratingSystem?: string;
+    /** Progress on the Dojo Starter Plan tasks only, when it was asked for. */
+    progress?: Record<string, { counts?: Record<string, number> }>;
 }
 
 /** The attributes to read for a StatsUser. customPlans is checked by size, not loaded whole. */
