@@ -79,7 +79,7 @@ export function StarterStats({
         <>
             <Section
                 title='Dojo Starter Plan'
-                subtitle='Every member who began the Starter Plan since it went live on the site on Nov 24, 2026, by what their account is now. A task counts as done if it was marked done on the Starter Plan or the member already had progress on it. The Dojo Rush step is not counted, since runs are not saved on the account.'
+                subtitle='Members who began the Starter Plan since it went live for new sign-ups on Dec 2, 2026 (joined, or marked a starter task done, from then on), by what their account is now. A task counts as done if it was marked done on the Starter Plan or the member already had progress on it. The Dojo Rush step is not counted, since runs are not saved on the account.'
             >
                 <Grid container spacing={2}>
                     <Tile

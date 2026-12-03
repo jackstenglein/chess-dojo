@@ -244,7 +244,7 @@ export function AdminStats() {
                             stats.starterWeeks && (
                                 <Section
                                     title='Starter Plan activity by week'
-                                    subtitle='Members who marked at least one Starter Plan task done that week, since it went live on Nov 24, 2026. Always weekly; paying means subscribed now.'
+                                    subtitle='Members who marked at least one Starter Plan task done that week, since it went live for new sign-ups on Dec 2, 2026. Always weekly; paying means subscribed now.'
                                 >
                                     <Card variant='outlined'>
                                         <CardContent>
