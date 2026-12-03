@@ -277,6 +277,8 @@ services:
       httpApiId: ${chess-dojo-scheduler.HttpApiId}
       apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+      TimelineTableArn: ${chess-dojo-scheduler.TimelineTableArn}
+      RequirementsTableArn: ${chess-dojo-scheduler.RequirementsTableArn}
 
   liveClassService:
     path: liveClassService
