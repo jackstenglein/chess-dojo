@@ -4,10 +4,10 @@
 // first (the app fetches sounds whole, so no byte-range requests reach here). Puzzle files are
 // cached as you open them, or all at once with "Download for offline".
 // VERSION is filled in by scripts/export_to_site.sh; each version keeps its own cache.
-const VERSION = 'ef0ea5c7de';
+const VERSION = '7f082d29d9';
 const CACHE = `tactics-forger-${VERSION}`;
 const SHELL = [
-  './', 'index.html', 'app.js', 'icons.js', 'styles.css', 'board.css',
+  './', 'index.html', 'app.js', 'icons.js', 'styles.css', 'apple.css', 'board.css',
   'vendor/chess.js/chess.js',
   'vendor/chessground/chessground.base.css', 'vendor/chessground/chessground.brown.css',
   'vendor/chessground/chessground.cburnett.css',
