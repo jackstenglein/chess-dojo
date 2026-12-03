@@ -1,5 +1,6 @@
 import {
     ADMIN_STATS_STARTER_LAUNCH,
+    AdminStatsCustomPlanDay,
     AdminStatsDay,
     AdminStatsMonth,
     AdminStatsSnapshot,
@@ -269,6 +270,33 @@ export function formatChange(now: number, before: number | undefined): string | 
     if (before === undefined) return undefined;
     const change = now - before;
     return `${change > 0 ? '+' : ''}${change.toLocaleString('en-US')} vs last week`;
+}
+
+/** How many periods of custom plans the chart shows, counting back from now. */
+const CUSTOM_PLAN_PERIODS: Record<Period, number> = { day: 30, week: 26, month: 24, year: 0 };
+
+/**
+ * Returns the custom plans made in each of the latest periods, oldest first,
+ * with empty periods as zeros. Never starts before the first plan.
+ */
+export function customPlanRows(
+    days: AdminStatsCustomPlanDay[],
+    period: Period,
+    now: Date,
+): { key: string; plans: number; members: number }[] {
+    if (days.length === 0) return [];
+    const totals = new Map<string, { plans: number; members: number }>();
+    for (const { day, plans, members } of days) {
+        const key = periodOf(new Date(`${day}T00:00:00Z`), period);
+        const row = totals.get(key) ?? { plans: 0, members: 0 };
+        row.plans += plans;
+        row.members += members;
+        totals.set(key, row);
+    }
+    const first = [...totals.keys()].sort()[0];
+    return periodKeys(period, CUSTOM_PLAN_PERIODS[period], now, first)
+        .filter((key) => key >= first)
+        .map((key) => ({ key, plans: 0, members: 0, ...totals.get(key) }));
 }
 
 /** Formats a task name for a table: Dojo task names hold a {{count}} placeholder. */
