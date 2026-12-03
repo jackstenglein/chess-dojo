@@ -153,6 +153,13 @@ type Rating struct {
 	// Chesscom and Lichess only; fetches are skipped once it reaches the
 	// threshold.
 	NotFoundCount int `dynamodbav:"notFoundCount,omitempty" json:"-"`
+
+	// The username/id whose past rating history has been imported into the
+	// user's RatingHistories. Maintained by the ratings update pipeline; a
+	// value that doesn't match Username means the import is still to do.
+	// Sent to the frontend so profile saves, which send back the whole
+	// rating, keep it.
+	HistoryImported string `dynamodbav:"historyImported,omitempty" json:"historyImported,omitempty"`
 }
 
 type RatingHistory struct {
