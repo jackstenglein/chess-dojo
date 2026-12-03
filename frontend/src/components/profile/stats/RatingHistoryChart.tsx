@@ -62,6 +62,8 @@ export function RatingHistoryChart({
                     tickNumber: 8,
                     tickMinStep: 1,
                     width: 'auto',
+                    disableLine: true,
+                    disableTicks: true,
                     tickLabelStyle: { fontSize: 10 },
                     ...yDomain,
                 },
@@ -85,10 +87,7 @@ export function RatingHistoryChart({
                     />
                     <ChartsReferenceLine
                         y={graduation}
-                        label={`${graduation}`}
-                        labelAlign='start'
                         lineStyle={{ stroke: '#ffffff', strokeWidth: 2 }}
-                        labelStyle={{ fill: graduationColor, fontSize: 11, fontWeight: 800 }}
                     />
                 </>
             )}
