@@ -301,12 +301,16 @@ export function LiveMatchPage() {
     const mainSans = useMemo(() => moves.map((m) => m.san), [moves]);
     // A sensei's moves go on the analysis board. Holding Alt makes a move a guess instead.
     const altHeld = useRef(false);
+    // Also kept as state: while a sensei holds Alt away from the live position,
+    // the board shows the live position to guess from.
+    const [altDown, setAltDown] = useState(false);
     // The board writes its drawn size here, so the player bars end where it ends.
     const layoutRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Alt') {
                 altHeld.current = e.type === 'keydown';
+                setAltDown(altHeld.current);
                 // Alt on its own opens the browser menu on Windows; keep the page focused.
                 e.preventDefault();
             }
@@ -314,10 +318,12 @@ export function LiveMatchPage() {
         const onPointer = (e: PointerEvent) => {
             if (e.altKey) {
                 altHeld.current = true;
+                setAltDown(true);
             }
         };
         const release = () => {
             altHeld.current = false;
+            setAltDown(false);
         };
         window.addEventListener('keydown', onKey, true);
         window.addEventListener('keyup', onKey, true);
@@ -370,9 +376,14 @@ export function LiveMatchPage() {
         ply++;
     }
     const atLive = node.mainline && node.ply === moves.length;
+    // A sensei holding Alt away from the live position sees the live position, to
+    // guess from it. The shared analysis position stays where it is.
+    const peeking = canAnalyze && altDown && !atLive;
+    const liveNode = findNode(tree, mainSans) ?? tree;
+    /** The position on the board. */
+    const shown = peeking ? liveNode : node;
     // A finished game has no live move, so the button to its latest move says "Last move".
     const latestMoveLabel = gameOver ? 'Last move' : 'Live';
-    const fen = node.fen;
 
     /** Shows a position: shared with the other senseis, or just here for fans. Null is live. */
     const goTo = (target: AnalysisNode | null) => {
@@ -659,7 +670,7 @@ export function LiveMatchPage() {
     useEffect(() => setGuessError(undefined), [moves.length]);
 
     const nextPly = moves.length + 1;
-    const canGuess = signedIn && !gameOver && atLive && feed.status === 'ready';
+    const canGuess = signedIn && !gameOver && (atLive || peeking) && feed.status === 'ready';
     const playedUcis = useMemo(() => moves.map((m) => m.uci), [moves]);
     const liveFen = moves[moves.length - 1]?.fen ?? START_FEN;
 
@@ -763,7 +774,8 @@ export function LiveMatchPage() {
         guessState = { kind: 'signed-out' };
     } else if (gameOver) {
         guessState = { kind: 'game-over' };
-    } else if (!atLive) {
+    } else if (!atLive && !canAnalyze) {
+        // Senseis can guess from anywhere: Alt shows them the live position.
         guessState = { kind: 'not-live' };
     } else {
         guessState = {
@@ -1272,8 +1284,11 @@ export function LiveMatchPage() {
                                 }}
                             >
                                 <LiveBoard
-                                    fen={fen}
-                                    lastMove={node.ply > 0 ? [node.from, node.to] : undefined}
+                                    fen={shown.fen}
+                                    lastMove={shown.ply > 0 ? [shown.from, shown.to] : undefined}
+                                    // Off the live position the board is tinted, so
+                                    // viewers can tell analysis from the game.
+                                    tinted={!atLive && !peeking}
                                     orientation={orientation}
                                     onGuess={
                                         canAnalyze
@@ -1297,12 +1312,12 @@ export function LiveMatchPage() {
                                     replyUci={canGuess ? replyGuess : undefined}
                                     shapes={
                                         canAnalyze
-                                            ? (analysis?.shapes?.[shapesKey(node.path)] ?? [])
+                                            ? (analysis?.shapes?.[shapesKey(shown.path)] ?? [])
                                             : undefined
                                     }
                                     onShapesChange={
                                         canAnalyze
-                                            ? (drawn) => analysisApi.drawShapes(node.path, drawn)
+                                            ? (drawn) => analysisApi.drawShapes(shown.path, drawn)
                                             : undefined
                                     }
                                     sizeVarsTo={layoutRef}
