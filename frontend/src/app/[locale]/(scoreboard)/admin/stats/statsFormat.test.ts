@@ -6,6 +6,8 @@ import {
     formatPercent,
     formatPeriod,
     formatPeriodLong,
+    formatTaskName,
+    formatTimezone,
     formatWeek,
     historyByPeriod,
     percent,
@@ -207,5 +209,19 @@ describe('days and years', () => {
             'Other',
             'Not answered',
         ]);
+    });
+});
+
+describe('display names', () => {
+    it('drops the count placeholder from task names', () => {
+        expect(formatTaskName('Play {{count}} Classical Games')).toBe('Play Classical Games');
+        expect(formatTaskName('Polgar M2s')).toBe('Polgar M2s');
+    });
+
+    it('shows saved offsets the usual way round', () => {
+        expect(formatTimezone('Etc/GMT+5')).toBe('UTC-5');
+        expect(formatTimezone('Etc/GMT-10')).toBe('UTC+10');
+        expect(formatTimezone('Etc/GMT+0')).toBe('UTC');
+        expect(formatTimezone('Europe/Berlin')).toBe('Europe/Berlin');
     });
 });

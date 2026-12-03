@@ -24,6 +24,7 @@ import {
     formatPercent,
     formatPeriod,
     formatPeriodLong,
+    formatTimezone,
     percent,
     Period,
     PERIOD_UNITS,
@@ -258,7 +259,7 @@ export function SignupStats({
             {window && (
                 <Section
                     title='Where they are'
-                    subtitle={`${WINDOW_LABELS[window.days]}. The site does not record a country at signup, so these are hints: the language picked for the site, the time zone members set for the calendar (most never set one), and the rating system they prefer.`}
+                    subtitle={`${WINDOW_LABELS[window.days]}. The site does not record a country at signup, so these are hints: the language picked for the site, the time zone members set for the calendar (most never set one, and it is saved as an offset from UTC, not a city), and the rating system they prefer.`}
                 >
                     <Grid container spacing={2}>
                         <SliceTable
@@ -268,18 +269,12 @@ export function SignupStats({
                             format={(value) => LANGUAGES[value] ?? value}
                         />
                         <SliceTable
-                            title='Time zone region'
-                            caption={`${number(sum(window.timezoneRegions))} of ${number(window.total.signups)} set a time zone.`}
-                            window={window}
-                            slices={window.timezoneRegions}
-                            of={sum(window.timezoneRegions)}
-                        />
-                        <SliceTable
                             title='Time zone'
-                            caption='The most common ones.'
+                            caption={`${number(sum(window.timezoneRegions))} of ${number(window.total.signups)} set one. The most common, as an offset from UTC.`}
                             window={window}
                             slices={window.timezones}
                             of={sum(window.timezoneRegions)}
+                            format={formatTimezone}
                         />
                         <SliceTable
                             title='Preferred rating system'
