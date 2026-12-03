@@ -2,6 +2,24 @@ import { Chessground } from './vendor/chessground/chessground.js';
 import { Chess } from './vendor/chess.js/chess.js';
 import { rankIcon, LOGO_SVG, LOGO_DATA_URI } from './icons.js';
 
+// Small line icons (SF Symbols style) used in place of emoji and text glyphs.
+const ICON = {
+  chevron: '<svg class="ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  list: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="17.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  flame: '<svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.6 2.2c.3 2.9-1 4.6-2.4 6.2-1.5 1.7-3.2 3.5-3.2 6.4C7 18.4 9.3 21 12.2 21s5.3-2.5 5.3-6c0-2.4-1-4.2-2.3-5.5-.3 1.3-1 2.4-2.1 2.9.6-3.7-.1-7.4-.5-10.2z"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  download: '<svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>',
+  offline: '<svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0119 0M6 12.5a9 9 0 0112 0M9.5 16a4 4 0 015 0M3 3l18 18"/></svg>',
+  back: '<svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  lock: '<svg class="ic" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M7 10V8a5 5 0 0110 0v2h.5A1.5 1.5 0 0119 11.5v8a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 19.5v-8A1.5 1.5 0 016.5 10H7zm2.2 0h5.6V8a2.8 2.8 0 00-5.6 0v2z"/></svg>',
+};
+// A small progress ring (Activity style) for a tier's header.
+const miniRing = (f) => {
+  const r = 15, c = 2 * Math.PI * r;
+  return `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="5"/>${f > 0
+    ? `<circle cx="20" cy="20" r="${r}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * Math.min(1, Math.max(f, 0.02))).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 20 20)"/>` : ''}</svg>`;
+};
+
 // ---- Rules -------------------------------------------------------------
 const SET_SIZE = 10;
 const PASS_SCORE = 8; // first-try solves needed to clear a set
@@ -756,7 +774,6 @@ function balanceLine(trk) {
   const tier = trk === 'tactics' ? ` in ${TACTIC_STAGES[trackRating('tactics').rating < 1000 ? 0 : trackRating('tactics').rating < 1500 ? 1 : 2].name}` : '';
   const least = full.sort((a, b) => a.n - b.n).slice(0, 3).map((b) => esc(name(b.key)));
   return `<div class="balance-line" title="Your rating grows fastest when you spread your puzzles across all the ${noun}. Up to ${BALANCE.buffer} puzzles over your fair share count fully; past that, wins in that one count for less and less.">
-    <span class="bl-icon">⚖️</span>
     <span><b>Balance:</b> ${full.length} of ${bs.length} ${noun}${tier} at full rating speed${slow.length
       ? ` · slowed: ${slow.slice(0, 4).map((b) => `<span class="bl-slow">${esc(name(b.key))} ${Math.round(b.f * 100)}%</span>`).join(', ')}${slow.length > 4 ? ` +${slow.length - 4} more` : ''}. Try ${least.join(', ')} to climb faster.`
       : '. Keep spreading your puzzles across them to climb at full speed.'}</span>
@@ -810,7 +827,7 @@ const stageGroups = (st) => st.groups ?? [['Tactics', st.tactics], ['Checkmate p
 
 // ---- Rings ------------------------------------------------------------------------
 // Each stage is a ring; each theme is a segment that fills as you clear its sets.
-const STAGE_COLORS = ['#3fbf6b', '#5aa9e6', '#c58af9', '#e8875b'];
+const STAGE_COLORS = ['#30d158', '#0a84ff', '#bf5af2', '#ff9f0a'];
 function stageKeys(si) {
   const st = STAGES[si];
   const keys = stageGroups(st).flatMap(([, ks]) => ks);
@@ -880,7 +897,7 @@ function ringsSvg({ stages, size = 300, stroke = 20, gap = 8, highlight = null, 
       const st = sg?.[key];
       // Strengths: a scored slice is filled in its score's colour; no score yet = empty track.
       const frac = sg ? (st?.score != null ? 1 : 0) : cl / t.sets;
-      const col = sg ? (st?.score != null ? strengthColor(st.score) : '#5a6272') : color;
+      const col = sg ? (st?.score != null ? strengthColor(st.score) : '#3a3a3c') : color;
       const start = before && key in before ? before[key] : frac;
       const d = arcD(c, r, a0, a1);
       const seg = `<path class="track" d="${d}" stroke="${col}" stroke-width="${stroke}"/>
@@ -936,7 +953,7 @@ function toast(msg) {
 }
 
 function confetti() {
-  const colors = ['#f5a524', '#3fbf6b', '#5aa9e6', '#e5534b', '#c58af9'];
+  const colors = ['#f7941f', '#30d158', '#0a84ff', '#bf5af2', '#f5f5f7'];
   const box = el('<div class="confetti"></div>');
   for (let i = 0; i < 80; i++) {
     const p = document.createElement('i');
@@ -995,7 +1012,7 @@ function renderToday() {
   }).join('');
   box.innerHTML = `<div class="tp-card">
     <div class="tp-head"><b>Today</b><span>${new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span></div>
-    <div class="tp-big"><b>${n}</b><span>puzzle${n === 1 ? '' : 's'}<br><em>⏱ ${fmtDur(ms)}</em></span></div>
+    <div class="tp-big"><b>${n}</b><span>puzzle${n === 1 ? '' : 's'}<br><em>${fmtDur(ms)}</em></span></div>
     <div class="tp-acc"><div class="tp-acc-top"><span>First try</span><b>${n ? `${Math.round(acc * 100)}%` : '–'}</b></div>
       <div class="rr-bar small"><div style="width:${acc * 100}%"></div></div></div>
     <div class="tp-grid">
@@ -1003,7 +1020,7 @@ function renderToday() {
       <div><b>${cleared}<i>/${setsToday.length}</i></b><small>sets cleared</small></div>
     </div>
     ${byTab ? `<ul class="tp-tabs">${byTab}</ul>` : '<p class="tp-empty">Nothing yet today. Solve a set to get going!</p>'}
-    <a class="tp-link" href="#/stats">All stats →</a>
+    <a class="tp-link" href="#/stats">All stats ${ICON.chevron}</a>
   </div>${totalsCard(attempts)}${catalog(track) ? balanceLine(track) : ''}`; // the tip needs the puzzle index, which may still be loading
 }
 // Puzzles solved (and time spent) today, this week, month, year and in all, under Today.
@@ -1042,10 +1059,10 @@ function renderStats() {
     ${Object.entries(TRACKS).filter(([tr]) => indexes[tr]).map(([tr, t]) => `<a class="stat rank-stat ${tr === track ? 'cur' : ''}" href="${hrefHome(tr)}" title="${t.label}: ${userRank(tr)[2]} · rating ${ratingText(tr)}${trackRating(tr).provisional ? ' (provisional)' : ''} · ${solvedCount(tr).toLocaleString()} solved">${rankIcon(userRank(tr)[1], 22)}<span class="rs-txt"><small>${t.label}</small><b>${ratingText(tr)}</b></span></a>`).join('')}
     ${todayChip()}
     ${offlineChip()}
-    <div class="stat" title="Day streak">🔥 <b>${progress.streak || 0}</b></div>
-    <div class="stat" title="Puzzles solved">✓ <b>${solvedCount().toLocaleString()}</b></div>
+    <div class="stat streak-stat" title="Day streak">${ICON.flame}<b>${progress.streak || 0}</b></div>
+    <div class="stat solved-stat" title="Puzzles solved">${ICON.check}<b>${solvedCount().toLocaleString()}</b></div>
     <div class="level" title="${progress.xp.toLocaleString()} XP">
-      <span>Lv ${lvl}</span>
+      <span>Level ${lvl}</span>
       <div class="xpbar"><div style="width:${Math.round((cur / need) * 100)}%"></div></div>
     </div>`;
   // Same stats in the top bar (narrow screens) and at the top of the right column (wide screens).
@@ -1170,6 +1187,7 @@ function showHome() {
   };
   const page = el(`<div class="home">
     <section class="hero">
+      <header class="page-head"><h1>${T().label}</h1><p>Clear a set with ${PASS_SCORE}/${SET_SIZE} first-try solves to unlock the next one.</p></header>
       ${HERO[track][0] ? `<div class="hero-text">
         <h1>${HERO[track][0]}</h1>
         ${track === 'tactics' ? '' : `<p>${HERO[track][1]}
@@ -1238,13 +1256,13 @@ function showHome() {
         <a class="slice-go" href="${f >= 1 ? hrefTheme(k) : hrefPlay(k, flat)}" title="${f >= 1 ? 'Ladder complete' : `Play ${esc(shortName(t))} ${b.min}–${b.max}`}">
           <span class="slice-name">${esc(shortName(t))}</span>
           ${strong
-            ? `<span class="slice-bar" style="--c:${sg[k]?.score != null ? strengthColor(sg[k].score) : '#5a6272'}"><i style="width:${sg[k]?.score ?? 0}%"></i></span>
+            ? `<span class="slice-bar" style="--c:${sg[k]?.score != null ? strengthColor(sg[k].score) : '#3a3a3c'}"><i style="width:${sg[k]?.score ?? 0}%"></i></span>
           <span class="slice-left"><i class="sl-pill ${sg[k]?.label ? `sl-${sg[k].label.toLowerCase()}` : 'sl-none'}" title="${sg[k]?.score != null ? `${Math.round(sg[k].acc * 100)}% first try · ${fmtSec(sg[k].med)} median` : `${sg[k]?.n ?? 0} of ${STRENGTH.min} puzzles played`}">${sg[k]?.score != null ? sg[k].label : `${sg[k]?.n ?? 0}/${STRENGTH.min}`}</i></span>`
             : `<span class="slice-bar" style="--c:${color}"><i style="width:${f > 0 ? Math.max(f * 100, 1.5) : 0}%"></i></span>
-          <span class="slice-left">${f >= 1 ? 'Done ✓' : `${b.min}–${b.max}`}</span>`}
-          <span class="slice-play" aria-hidden="true">${f >= 1 ? '' : '▶'}</span>
+          <span class="slice-left">${f >= 1 ? 'Done' : `${b.min}–${b.max}`}</span>`}
+          <span class="slice-play" aria-hidden="true">${f >= 1 ? ICON.check : ICON.chevron}</span>
         </a>
-        <a class="slice-ladder" href="${hrefTheme(k)}" title="${esc(shortName(t))} ladder: ${t.bands} stages, ${t.sets} sets" aria-label="${esc(shortName(t))} ladder">☰</a>
+        <a class="slice-ladder" href="${hrefTheme(k)}" title="${esc(shortName(t))} ladder: ${t.bands} stages, ${t.sets} sets" aria-label="${esc(shortName(t))} ladder">${ICON.list}</a>
       </div>`;
     }).join('');
     hero.innerHTML = `
@@ -1256,20 +1274,20 @@ function showHome() {
         ${STAGES.map((st, i) => {
           const p2 = stageProgress(i);
           return `<button class="ring-tab ${i === si ? 'active' : ''}" data-si="${i}" role="tab" style="--c:${STAGE_COLORS[i]}">
-            <span class="ring-tab-dot"></span>${esc(st.name)}<small>${p2.frac >= 1 ? '✓' : `${ringPct(p2.frac)}%`}</small></button>`;
+            <span class="ring-tab-dot"></span><span class="rt-name">${esc(st.name).replace(/ (Tactics|Openings|Endgames)$/, '<span class="rt-tail"> $1</span>')}</span><small>${p2.frac >= 1 ? '✓' : `${ringPct(p2.frac)}%`}</small></button>`;
         }).join('')}
       </div>
       <div class="ring-body">
         <div class="ring-wrap big">
-          ${ringsSvg({ stages: [si], size: 470, stroke: 52, gap: 0, labels: true, pad: 84, mode: strong ? 'strengths' : 'progress' })}
+          ${ringsSvg({ stages: [si], size: 380, stroke: 36, gap: 0, labels: false, pad: 4, mode: strong ? 'strengths' : 'progress' })}
           <div class="ring-center">${centerDefault}</div>
         </div>
         <div class="ring-legend">
           <h2>${esc(STAGES[si].name)}</h2>
           <div class="slice-list">${rows}</div>
           ${strong && weakest && sg[weakest].score < 60
-            ? `<a class="btn primary next-up" href="${hrefPlay(weakest, nextFlat(store()[weakest], themeMeta(weakest).sets))}">Train your weakest: ${esc(themeMeta(weakest).name)} →</a>`
-            : nextT ? `<a class="btn primary next-up" href="${hrefPlay(nextKey, nextF)}">Next up: ${esc(nextT.name)} ${nextB.min}–${nextB.max} →</a>` : ''}
+            ? `<a class="btn primary next-up" href="${hrefPlay(weakest, nextFlat(store()[weakest], themeMeta(weakest).sets))}">Train your weakest: ${esc(themeMeta(weakest).name)}</a>`
+            : nextT ? `<a class="btn primary next-up" href="${hrefPlay(nextKey, nextF)}">Next up: ${esc(nextT.name)} ${nextB.min}–${nextB.max}</a>` : ''}
         </div>
       </div>`;
     hero.querySelectorAll('.ring-tab').forEach((b) => {
@@ -1336,7 +1354,7 @@ function showHome() {
         <span class="card-name">${esc(shortName(t))}</span>
         <span class="card-stars">★ ${tot.stars}<small>/${t.sets * 3}</small></span>
       </div>
-      <div class="card-rung">${done ? 'Complete! 🏆' : `${b.min}–${b.max}`}</div>
+      <div class="card-rung">${done ? 'Complete' : `${b.min}–${b.max}`}</div>
       <div class="card-sub">${done ? 'Every stage cleared' : `Stage ${rungNo} of ${t.bands} · set ${b.n + 1} of ${b.count}`}</div>
       <div class="segs" title="Sets in this stage">${segs}</div>
       <div class="card-foot">
@@ -1362,7 +1380,7 @@ function showHome() {
     const isOpen = openStages()[openKey] ?? si === curStage; // the tier you're on starts open
     const sec = el(`<section class="stage stage-${si + 1} ${isOpen ? '' : 'collapsed'}">
       <div class="stage-head" role="button" tabindex="0" aria-expanded="${isOpen}" title="Show or hide this tier's ${T().nounPl}">
-        <div class="stage-badge">${st.icon}</div>
+        <div class="stage-badge">${miniRing(sets ? cl / sets : 0)}</div>
         <div class="stage-title">
           <div class="stage-kicker">${track === 'openings' ? 'Specialty' : `Tier ${si + 1}`}</div>
           <h2>${esc(st.name)}</h2>
@@ -1452,7 +1470,7 @@ function repCard(t, slot) {
     <a class="rep-board" href="${hrefTheme(t.key, 'openings')}" title="Open the ${esc(t.name)} ladder">${openingDiagram(t)}</a>
     <div class="starter-title-row"><span class="starter-emblem"><i>${STARTERS[t.key]?.emblem ?? OPT_EMBLEM[t.key] ?? '♟'}</i></span><b class="starter-name">${esc(t.opening)}</b></div>
     <div class="rep-tags">${STARTERS[t.key] ? `<em class="starter-nick">${STARTERS[t.key].nick}</em>` : `<code>${esc(t.moves)}</code>`} ${styleBadge(t.key)}</div>
-    <div class="rep-stage">${done ? 'Ladder complete 🏆' : `<b>${b.min}–${b.max}</b> · stage ${rungNo} of ${t.bands} · set ${b.n + 1} of ${b.count}`}</div>
+    <div class="rep-stage">${done ? 'Ladder complete' : `<b>${b.min}–${b.max}</b> · stage ${rungNo} of ${t.bands} · set ${b.n + 1} of ${b.count}`}</div>
     <div class="rep-bar"><i style="width:${p > 0 ? Math.max(p, 1.5) : 0}%"></i></div>
     <div class="rep-nums"><span><b>${cleared}</b>/${t.sets} sets</span><span>★ <b>${stars}</b></span><span><b>${solved.toLocaleString()}</b>/${t.puzzles.toLocaleString()} solved</span></div>
     <div class="rep-actions">
@@ -1503,7 +1521,7 @@ function showOpeningsHome() {
     ${rankRoad()}
     ${startLink('openings')}
     <section class="try-others">
-      <div class="try-head"><h2>🧪 Try other openings</h2>
+      <div class="try-head"><h2>Try other openings</h2>
         <p>Play any ladder without changing your repertoire. Progress is kept and counts toward your Openings rating.</p></div>
       ${cat.slots.map((slot) => {
         const opts = cat.themes.filter((t) => t.slot === slot.key && t.key !== sp[slot.key]);
@@ -1696,12 +1714,12 @@ function showSpecialtyPicker(opts = {}) {
     }
     if (starterReady) {
       const t = meta(starterReady);
-      page.innerHTML = `<div class="starter-top"><h1 class="starter-title">🎉 ${esc(t.opening)} is your starter!</h1>
+      page.innerHTML = `<div class="starter-top"><h1 class="starter-title">${esc(t.opening)} is your starter!</h1>
           <p class="starter-sub">Jump straight into its puzzles, or look around first. You'll pick your Black openings when you get to Black puzzles.</p></div>
         <div class="starter-ready" style="--c:${optColor(t)}">${card(t, true)}
           <div class="ready-actions">
             <button type="button" class="btn primary big-go" id="startTraining">▶ Start training</button>
-            <button type="button" class="btn ghost big-go" id="explore">🧭 Explore the openings</button>
+            <button type="button" class="btn ghost big-go" id="explore">Explore the openings</button>
           </div>
           <button type="button" class="link-btn" id="pickBlack">or choose my Black openings now</button></div>`;
       const saveWhite = () => {
@@ -1750,7 +1768,7 @@ function showSpecialtyPicker(opts = {}) {
         <div class="stepper">${stepper}<i class="st-line"></i><button type="button" class="st-dot ${step === slots.length ? 'cur' : ''} ${firstOpen() === slots.length ? 'done' : ''}" data-step="${slots.length}" style="--c:var(--accent)"><span>🎯</span><small>Your repertoire</small></button></div>
         <h1 class="starter-title">${title}</h1>
         <p class="starter-sub">${sub}</p>
-        <button type="button" class="btn ghost small" id="dojoPick">🎲 Let the Dojo decide</button>
+        <button type="button" class="btn ghost small" id="dojoPick">Let the Dojo decide</button>
       </div>
       <div class="starter-body" style="--c:${step === 0 ? 'var(--accent)' : step < slots.length ? STARTER_COLORS[SLOT_COLOR[slots[step]]] : 'var(--accent)'}">${body}</div>
       ${pending ? (() => {
@@ -2170,7 +2188,6 @@ function placementCard() {
     const days = Math.ceil(wait / (24 * 3600e3));
     const when = new Date(pl.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return `<section class="placement-done">
-      <span class="pd-icon" aria-hidden="true">🎯</span>
       <div class="pd-main">
         <div class="pd-label">Placement rating</div>
         <div class="pd-rating">${Math.round(pl.perf)}</div>
@@ -2182,10 +2199,12 @@ function placementCard() {
       </div>
     </section>`;
   }
-  return `<section class="start-card placement-card">
-    <h2><span class="pc-icon" aria-hidden="true">🎯</span> Placement test <small>optional</small></h2>
+  return `<section class="placement-card">
+    <div class="pc-text">
+    <h2>Placement test <small>Optional</small></h2>
     <p>Your puzzle rating starts at <b>${seedRating()}</b>${cohort ? `, the low end of your cohort (${esc(cohort)})` : ''}. Take ${PLACEMENT.n} puzzles to check it: your start moves up if you do well and down if they're hard for you. You can take it once a week.</p>
-    <a class="btn primary" href="#/placement">Take the placement test →</a>
+    </div>
+    <a class="btn primary" href="#/placement">Take the test</a>
   </section>`;
 }
 // Every placement test taken (older saves only kept the latest one).
@@ -2381,7 +2400,7 @@ function showReview() {
                <td>${esc(themeName(r.k))}</td><td>${tabOf(r.k)}</td><td>${r.r}</td><td>${r.n}</td><td>${r.last ? new Date(r.last).toLocaleDateString() : '–'}</td></tr>`;
            }).join('')}</tbody></table>
            ${ids.length > 100 ? `<p class="muted">Showing the 100 oldest of ${ids.length.toLocaleString()}.</p>` : ''}`
-        : '<div class="empty-card">Nothing to review — every puzzle you’ve played was solved first try (or you’ve cleared them since). 🎉</div>'}
+        : '<div class="empty-card">Nothing to review — every puzzle you’ve played was solved first try (or you’ve cleared them since).</div>'}
     </section>
   </div>`);
   $app.replaceChildren(page);
@@ -3078,14 +3097,14 @@ async function showLadder(key) {
   const tp = themeProgress(key);
   const page = el(`<div class="ladder-page">
     <div class="ladder-head">
-      <a class="back" href="${hrefHome()}">← All ${T().nounPl}</a>
+      <a class="back" href="${hrefHome()}">${ICON.back}All ${T().nounPl}</a>
       <h1>${esc(theme.name)}</h1>
-      ${track === 'openings' && !specialtyKeys().includes(key) ? `<div class="try-banner">🧪 Trying out an opening outside your specialty. Progress here is kept.
+      ${track === 'openings' && !specialtyKeys().includes(key) ? `<div class="try-banner">Trying out an opening outside your specialty. Progress here is kept.
         <button type="button" class="btn small" id="makeSpec">Make it my specialty pick</button></div>` : ''}
       <div class="ladder-summary"></div>
     </div>
     <div class="ladder-actions">
-        <button class="btn primary" id="cont">${tp.frontier >= theme.sets.length ? 'Ladder complete 🏆' : 'Continue climbing'}</button>
+        <button class="btn primary" id="cont">${tp.frontier >= theme.sets.length ? 'Ladder complete' : 'Continue climbing'}</button>
         <label class="jump">Jump to
           <select id="jump">${theme.bands.map((b, i) => {
             const flat = theme.sets.findIndex((s) => s.band === i);
@@ -3151,7 +3170,7 @@ async function showLadder(key) {
       const node = el(`<button class="node ${state}"
         title="Set ${theme.sets[f].n + 1} · ${b.min}–${b.max} · ${known}/${theme.sets[f].puzzles.length} puzzles solved${wait ? ` · practice only, clear it in ${fmtWait(wait)}` : ''}">
         <span class="node-n">${theme.sets[f].n + 1}</span>
-        <span class="node-stars">${st ? starStr(st) : state === 'next' ? 'GO' : state === 'wait' ? '🔒' : ''}</span>
+        <span class="node-stars">${st ? starStr(st) : state === 'next' ? 'GO' : state === 'wait' ? ICON.lock : ''}</span>
         ${known && !st ? `<span class="node-known">${known}/${theme.sets[f].puzzles.length}</span>` : ''}
       </button>`);
       node.onclick = () => (location.hash = hrefPlay(key, f));
@@ -3306,8 +3325,8 @@ async function showPlay(key, flat) {
     backHref: hrefTheme(key),
     backLabel: '', // the title links back to the ladder
     head: `<a class="set-name" href="${hrefTheme(key)}" title="Back to the ${esc(theme.name)} ladder"><span class="set-back" aria-hidden="true">‹</span><h2>${esc(theme.name)}</h2></a>
-      ${waitMs ? `<div class="wait-badge" title="You missed this set. Play it as much as you like; it can be cleared again in ${fmtWait(waitMs)}.">🔒 Practice only · clear it in ${fmtWait(waitMs)}</div>` : ''}
-      ${tryingAhead && !waitMs ? `<div class="ahead-badge" title="You've skipped ahead of sets you haven't cleared. Clearing this one saves its stars and fills your ring; the lower sets stay open.">🚀 Trying ahead</div>` : ''}
+      ${waitMs ? `<div class="wait-badge" title="You missed this set. Play it as much as you like; it can be cleared again in ${fmtWait(waitMs)}.">Practice only · clear it in ${fmtWait(waitMs)}</div>` : ''}
+      ${tryingAhead && !waitMs ? `<div class="ahead-badge" title="You've skipped ahead of sets you haven't cleared. Clearing this one saves its stars and fills your ring; the lower sets stay open.">Trying ahead</div>` : ''}
       <div class="set-sub"><b>${set.min}–${set.max}</b> · Stage ${set.band + 1}/${theme.bands.length} · Set ${set.n + 1}/${theme.sets.filter((s) => s.band === set.band).length}${known ? ` · <span class="known-note" title="Puzzles you've solved before are underlined in the progress row.">${known}/${set.puzzles.length} seen before</span>` : ''}</div>`,
     progress: `<div class="theme-progress">
         <div class="tp-row"><span>Sets cleared</span><span>${cleared}/${theme.sets.length}</span></div>
@@ -3363,7 +3382,7 @@ async function showPlay(key, flat) {
     const stageAfter = si >= 0 ? stageProgress(si).frac : 0;
     const ringDoneNow = si >= 0 && stageBefore < 1 && stageAfter >= 1;
     if (stars === 3 || themeDoneNow || ringDoneNow) confetti();
-    if (ringDoneNow) toast(`💍 ${STAGES[si].name} complete!${si < STAGES.length - 1 ? ` ${STAGES[si + 1].name} awaits.` : ''}`);
+    if (ringDoneNow) toast(`${STAGES[si].name} complete!${si < STAGES.length - 1 ? ` ${STAGES[si + 1].name} awaits.` : ''}`);
     else if (themeDoneNow) toast(`${theme.name} slice complete!`);
     const panel = el(`<div class="result ${passed ? 'pass' : 'fail'} ${stars === 3 ? 'perfect' : ''}">
       <div class="result-card">
@@ -3378,7 +3397,7 @@ async function showPlay(key, flat) {
           <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
         </div>
         <p>${passed
-          ? newRung ? `🎉 New stage unlocked: <b>${next.min}–${next.max}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
+          ? newRung ? `New stage unlocked: <b>${next.min}–${next.max}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
           : practice ? `Practice run. You can clear this set in <b>${fmtWait(waitNow)}</b>.`
           : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
         ${solvedNote}
@@ -3532,14 +3551,14 @@ function playRun(run) {
   const $setSound = page.querySelector('#setSound');
   $setBoard.value = progress.settings.board;
   $setPieces.value = progress.settings.pieces;
-  const soundLabel = () => ($setSound.textContent = progress.settings.sound ? '🔊 Sound' : '🔇 Muted');
+  const soundLabel = () => ($setSound.textContent = progress.settings.sound ? 'Sound on' : 'Sound off');
   soundLabel();
   $setBoard.onchange = () => { progress.settings.board = $setBoard.value; saveProgress(); applyBoardLook($board); checkOfflineReady(); };
   $setPieces.onchange = () => { progress.settings.pieces = $setPieces.value; saveProgress(); applyBoardLook($board); checkOfflineReady(); };
   $setSound.onclick = () => { progress.settings.sound = !progress.settings.sound; saveProgress(); soundLabel(); };
   const $setPause = page.querySelector('#setPause');
   const pauseLabel = () => {
-    $setPause.textContent = progress.settings.pauseAfter ? '⏸ Pause after each puzzle: on' : '⏵ Pause after each puzzle: off';
+    $setPause.textContent = progress.settings.pauseAfter ? 'Pause after each puzzle: on' : 'Pause after each puzzle: off';
     $setPause.classList.toggle('on', !!progress.settings.pauseAfter);
   };
   pauseLabel();
@@ -3570,7 +3589,7 @@ function playRun(run) {
     const misses = results.filter((r) => r === false).length;
     const safe = run.passScore ? N - run.passScore - misses : null;
     $combo.innerHTML = `
-      <span class="combo-streak ${combo >= 3 ? 'hot' : ''}">${combo >= 2 ? `🔥 ${combo} in a row` : '&nbsp;'}</span>
+      <span class="combo-streak ${combo >= 3 ? 'hot' : ''}">${combo >= 2 ? `${combo} in a row` : '&nbsp;'}</span>
       <span class="combo-safe ${safe == null ? '' : safe < 0 ? 'out' : safe === 0 ? 'edge' : ''}">${safe == null ? '' : safe < 0 ? 'Set can’t be cleared — finish for practice · ' : safe === 0 ? 'No more misses allowed! · ' : `${safe} miss${safe === 1 ? '' : 'es'} to spare · `}${score} ✓</span>`;
   };
   const renderPips = () => {
@@ -3628,7 +3647,7 @@ function playRun(run) {
   const tick = () => {
     if (!$clock.isConnected) return;
     const pz = tStart && ply > 0 ? (tEnd ?? performance.now()) - tStart : 0;
-    $clock.innerHTML = `<span title="Time on this run">⏱ ${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(Date.now() - runStart)}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
+    $clock.innerHTML = `<span title="Time on this run">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(Date.now() - runStart)}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
   };
   ticker = setInterval(tick, 200);
   tick();
@@ -4198,12 +4217,12 @@ async function downloadForOffline() {
   else if (offline.failed) toast('Some puzzles didn\'t download. Try again when the connection is better.');
 }
 function offlineChip() {
-  const st = !offline.online ? ['off', '⚡', 'Offline']
-    : offline.dl ? ['dl', '⬇', `${Math.round((offline.dl.done / Math.max(1, offline.dl.total)) * 100)}%`]
-    : offline.ready ? ['ready', '✓', 'Offline']
-    : offline.sw ? ['get', '⬇', 'Offline'] : null;
+  const st = !offline.online ? ['off', ICON.offline, 'Offline']
+    : offline.dl ? ['dl', ICON.download, `${Math.round((offline.dl.done / Math.max(1, offline.dl.total)) * 100)}%`]
+    : offline.ready ? ['ready', ICON.check, 'Offline']
+    : offline.sw ? ['get', ICON.download, 'Offline'] : null;
   if (!st) return '<button type="button" class="stat offline-chip" data-offline hidden></button>'; // filled in once the worker is ready
-  return `<button type="button" class="stat offline-chip oc-${st[0]}" data-offline title="Offline play">${st[1]} <b>${st[2]}</b></button>`;
+  return `<button type="button" class="stat offline-chip oc-${st[0]}" data-offline title="Offline play">${st[1]}<b>${st[2]}</b></button>`;
 }
 function renderOfflineChip() {
   const html = offlineChip();

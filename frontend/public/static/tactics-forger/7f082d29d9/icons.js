@@ -208,11 +208,7 @@ export function rankIcon(key, size = 24) {
 // Logo: the ChessDojo logo (gi with the chessboard square, from the site's ChessDojoIcon) in icy
 // blue — frosted white at the top fading to glacier blue, with a cold glow. Also the favicon.
 export const LOGO_SVG = `<svg class="logo-svg" viewBox="-12 -12 409.44 338.15" width="36" height="36" aria-hidden="true">
-  <defs>
-    <linearGradient id="lg-ice" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#f4fbff"/><stop offset=".45" stop-color="#a8dcff"/><stop offset="1" stop-color="#3b8dff"/></linearGradient>
-    <filter id="lg-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" result="b"/><feFlood flood-color="#4aa8ff" flood-opacity=".55"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  </defs>
-  <g fill="url(#lg-ice)" filter="url(#lg-glow)">
+  <g fill="#f7941f">
     <path d="m339.83,167.44l-64.34-51.44c-2.31-1.87-5.43-2.05-8.01-.62-2.58,1.42-3.92,4.36-3.47,7.21l10.77,70.12h-122.8l46.63-71.72,66.74-102.6,103.67,90.68-29.19,58.38Zm-245.61,132.06l14.24-92.55h70.39l-27.59,38.62,11.57,8.28,29.81-41.74,29.81,41.74,11.57-8.28-27.59-38.62h70.39l14.24,92.55H94.22Zm-48.59-132.06l-29.19-58.38L120.03,18.39l64.25,98.69-49.21,75.64h-24.38l10.77-70.12c.44-2.94-.98-5.78-3.47-7.21-2.58-1.42-5.7-1.25-8.01.62l-64.34,51.44ZM250.75,14.74l-58.02,89.34L134.71,14.74h116.04Zm131.79,87.21L268.64,2.28c-1.33-1.16-2.94-1.78-4.72-1.78H121.54c-1.69,0-3.38.62-4.72,1.78L2.92,101.95c-2.4,2.14-3.11,5.61-1.69,8.54l35.6,71.19c.98,1.96,2.76,3.29,4.81,3.74,2.05.44,4.27-.09,5.96-1.42l56.95-45.56-25.72,167.03c-.27,2.05.27,4.09,1.6,5.7,1.33,1.6,3.29,2.49,5.43,2.49h213.57c2.05,0,4-.89,5.43-2.49,1.33-1.6,1.96-3.65,1.6-5.7l-25.63-166.94,56.95,45.56c1.69,1.33,3.92,1.87,5.96,1.42,2.14-.44,3.92-1.87,4.81-3.74l35.6-71.19c1.51-2.94.8-6.5-1.6-8.63Z"/>
     <path d="m213.43,154.3v-22.22h22.22v-22.22h22.22v22.22h-22.22v22.22h-22.22Zm47.22,1.39v-47.22c0-.37-.15-.72-.41-.98-.26-.26-.61-.41-.98-.41h-47.22c-.37,0-.72.15-.98.41-.26.26-.41.61-.41.98v47.22c0,.37.15.72.41.98.26.26.61.41.98.41h47.22c.37,0,.72-.15.98-.41.26-.26.41-.61.41-.98Z"/>
   </g>
