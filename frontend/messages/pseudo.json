@@ -1017,11 +1017,12 @@
             },
             "ratingCard": {
                 "preferred": "[T] Preferred",
+                "makePreferred": "[T] Make preferred",
                 "current": "[T] Current",
                 "start": "[T] Start",
                 "change": "[T] Change",
-                "normalized": "[T] Normalized",
-                "normalizedTooltip": "[T] Normalized Dojo rating using the table on Material > Rating Conversions",
+                "normalized": "[T] Dojo",
+                "normalizedTooltip": "[T] The Dojo normalized rating. See <link>Rating Conversions</link> for how each rating converts.",
                 "nextGraduation": "[T] Next Graduation",
                 "naLabel": "[T] N/A",
                 "tryAgainSeconds": "[T] Try again in {seconds}s",
@@ -1029,7 +1030,9 @@
                 "ratingsUpdatedTooltip": "[T] Ratings are updated every 24 hours",
                 "graphsUpdatedNote": "[T] *Graphs are updated weekly",
                 "ratingChartLabel": "[T] Rating",
-                "customRatingDisplayName": "[T]  ({name})"
+                "customRatingDisplayName": "[T]  ({name})",
+                "cohortProgress": "[T] Cohort Progress",
+                "ratingHistory": "[T] Rating History"
             },
             "tacticsCard": {
                 "tacticsRating": "[T] Tactics Rating",
