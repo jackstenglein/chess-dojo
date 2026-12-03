@@ -2,21 +2,28 @@ import { cleanup, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+// Entries the mocked API returns, and whether the card has already requested them.
+const mocks = vi.hoisted(() => ({ entries: [] as unknown[], sent: true }));
+
 vi.mock('@/auth/Auth', () => ({
     useAuth: () => ({ user: { dojoCohort: '1300-1400' } }),
 }));
 
 vi.mock('@/api/Api', () => ({
     useApi: () => ({
-        listNewsfeed: vi.fn().mockResolvedValue({ data: { entries: [], lastKeys: {} } }),
+        listNewsfeed: vi.fn(() =>
+            Promise.resolve({ data: { entries: mocks.entries, lastKeys: {} } }),
+        ),
     }),
 }));
 
 vi.mock('@/api/Request', () => ({
     useRequest: () => ({
-        isSent: () => true,
+        isSent: () => mocks.sent,
         isLoading: () => false,
-        onStart: vi.fn(),
+        onStart: () => {
+            mocks.sent = true;
+        },
         onSuccess: vi.fn(),
         onFailure: vi.fn(),
         reset: vi.fn(),
@@ -58,6 +65,8 @@ function renderWithIntl(ui: React.ReactElement) {
 describe('NewsfeedCard', () => {
     afterEach(() => {
         cleanup();
+        mocks.entries = [];
+        mocks.sent = true;
     });
 
     it('renders the Newsfeed heading', () => {
@@ -81,5 +90,23 @@ describe('NewsfeedCard', () => {
         expect(
             screen.getByText('No recent activity from your follows or cohort.'),
         ).toBeInTheDocument();
+    });
+
+    it('orders entries by the date they show, so backdated ones stay down', async () => {
+        mocks.sent = false;
+        mocks.entries = [
+            // Logged last, but dated a week back.
+            { id: 'backdated', date: '2026-11-24T20:00:00Z', createdAt: '2026-12-02T09:00:00Z' },
+            { id: 'newest', date: '2026-12-01T20:00:00Z', createdAt: '2026-12-01T20:05:00Z' },
+            // No date of its own, so its logging time counts.
+            { id: 'undated', createdAt: '2026-11-28T12:00:00Z' },
+        ];
+        renderWithIntl(<NewsfeedCard />);
+        const items = await screen.findAllByTestId(/^newsfeed-item-/);
+        expect(items.map((item) => item.dataset.testid)).toEqual([
+            'newsfeed-item-newest',
+            'newsfeed-item-undated',
+            'newsfeed-item-backdated',
+        ]);
     });
 });
