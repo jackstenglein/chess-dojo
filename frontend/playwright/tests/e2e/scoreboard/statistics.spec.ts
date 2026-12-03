@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { useUserOverride } from '../../../lib/helpers';
 
 test.describe('Statistics Page', () => {
     test.beforeEach(async ({ page }) => {
+        // Admins get an extra Subscription Changes chart.
+        await useUserOverride(page, { isAdmin: false });
         await page.goto('/scoreboard/stats');
         await expect(page.getByTestId('chart-title').first()).toBeVisible();
     });
