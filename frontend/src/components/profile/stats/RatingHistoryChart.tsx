@@ -1,6 +1,14 @@
+import { ChessDojoIcon } from '@/style/ChessDojoIcon';
 import { ChartColors } from '@/style/ThemeProvider';
+import { Box, Tooltip } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { ChartsReferenceLine, LineChart, useDrawingArea, useXAxisTicks } from '@mui/x-charts';
+import {
+    ChartsReferenceLine,
+    LineChart,
+    useDrawingArea,
+    useXAxisTicks,
+    useXScale,
+} from '@mui/x-charts';
 import { useMemo } from 'react';
 
 const X_AXIS_ID = 'date';
@@ -37,6 +45,46 @@ function VerticalGrid() {
     );
 }
 
+/** The size of the joined-the-Dojo marker, in pixels. */
+const JOINED_ICON_SIZE = 16;
+
+/**
+ * A Dojo icon sitting on the x-axis line at the date the user joined, with the date on
+ * hover. Hidden when the date falls outside the chart's range.
+ */
+function JoinedMarker({ date, tooltip }: { date: Date; tooltip: string }) {
+    const xScale = useXScale<'time'>(X_AXIS_ID);
+    const { left, top, width, height } = useDrawingArea();
+    const x = xScale(date);
+    if (x === undefined || x < left || x > left + width) {
+        return null;
+    }
+    return (
+        <foreignObject
+            x={x - JOINED_ICON_SIZE / 2}
+            y={top + height - JOINED_ICON_SIZE / 2}
+            width={JOINED_ICON_SIZE}
+            height={JOINED_ICON_SIZE}
+            style={{ overflow: 'visible' }}
+        >
+            <Tooltip title={tooltip} placement='top'>
+                <Box
+                    component='span'
+                    data-testid='rating-chart-joined'
+                    sx={{
+                        display: 'flex',
+                        cursor: 'default',
+                        // Matches the chart's background, so the axis line stops at the icon.
+                        bgcolor: 'background.paper',
+                    }}
+                >
+                    <ChessDojoIcon sx={{ fontSize: JOINED_ICON_SIZE, color: 'text.secondary' }} />
+                </Box>
+            </Tooltip>
+        </foreignObject>
+    );
+}
+
 interface RatingHistoryChartProps {
     data: { date: Date; rating: number }[];
     label?: string;
@@ -44,6 +92,8 @@ interface RatingHistoryChartProps {
     graduation?: number;
     /** The line's color, such as the next cohort's color. */
     graduationColor?: string;
+    /** When the user joined the Dojo, marked on the x-axis with this hover text. */
+    joined?: { date: Date; tooltip: string };
 }
 
 export function RatingHistoryChart({
@@ -51,6 +101,7 @@ export function RatingHistoryChart({
     label,
     graduation,
     graduationColor,
+    joined,
 }: RatingHistoryChartProps) {
     // Size the y-axis off the ratings themselves, then stretch it just enough to keep the
     // graduation line in view. Padding off the combined range would squash the real data
@@ -75,17 +126,6 @@ export function RatingHistoryChart({
         };
     }, [data, graduation]);
 
-    // A label right at the plot's edge gets cut off, so skip it.
-    const isInnerLabel = useMemo(() => {
-        if (data.length < 2) {
-            return () => true;
-        }
-        const first = data[0].date.getTime();
-        const last = data[data.length - 1].date.getTime();
-        const margin = (last - first) * 0.02;
-        return (date: Date) => date.getTime() - first > margin && last - date.getTime() > margin;
-    }, [data]);
-
     return (
         <LineChart
             colors={ChartColors}
@@ -101,7 +141,6 @@ export function RatingHistoryChart({
                             ? context.defaultTickLabel
                             : date.toLocaleDateString(),
                     tickLabelStyle: { fontSize: 10 },
-                    tickLabelInterval: isInnerLabel,
                     disableTicks: true,
                 },
             ]}
@@ -140,6 +179,7 @@ export function RatingHistoryChart({
                     />
                 </>
             )}
+            {joined && <JoinedMarker date={joined.date} tooltip={joined.tooltip} />}
         </LineChart>
     );
 }

@@ -123,6 +123,7 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
                 }
                 name={user.ratings[preferredSystem]?.name}
                 isProvisional={user.ratings[preferredSystem]?.isProvisional}
+                joinedAt={user.createdAt}
                 onRefresh={
                     isOwnProfile && !isCustom(preferredSystem)
                         ? () => handleRefresh(preferredSystem)
@@ -156,6 +157,7 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
                         ratingHistory={user.ratingHistories ? user.ratingHistories[rs] : undefined}
                         name={user.ratings[rs]?.name}
                         isProvisional={user.ratings[rs]?.isProvisional}
+                        joinedAt={user.createdAt}
                         onRefresh={
                             isOwnProfile && !isCustom(rs) ? () => handleRefresh(rs) : undefined
                         }
