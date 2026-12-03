@@ -262,3 +262,22 @@ export function formatChange(now: number, before: number | undefined): string | 
     const change = now - before;
     return `${change > 0 ? '+' : ''}${change.toLocaleString('en-US')} vs last week`;
 }
+
+/** Formats a task name for a table: Dojo task names hold a {{count}} placeholder. */
+export function formatTaskName(name: string): string {
+    return name
+        .replace(/\{\{count\}\}/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
+ * Formats a saved time zone. The calendar saves a fixed offset as Etc/GMT+5,
+ * whose sign is the reverse of the usual one: Etc/GMT+5 is UTC-5.
+ */
+export function formatTimezone(timezone: string): string {
+    const match = /^Etc\/GMT([+-])(\d+)$/.exec(timezone);
+    if (!match) return timezone === 'Etc/GMT' ? 'UTC' : timezone;
+    if (match[2] === '0') return 'UTC';
+    return `UTC${match[1] === '+' ? '-' : '+'}${match[2]}`;
+}

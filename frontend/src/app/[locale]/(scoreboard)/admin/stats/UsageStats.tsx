@@ -34,6 +34,7 @@ import {
     formatPercent,
     formatPeriod,
     formatPeriodLong,
+    formatTaskName,
     percent,
     Period,
     PERIOD_UNITS,
@@ -511,7 +512,7 @@ function TaskTable({
                     {tasks.map((task, i) => (
                         <TableRow key={task.id} hover>
                             <TableCell>{i + 1}</TableCell>
-                            <TableCell>{task.name}</TableCell>
+                            <TableCell>{formatTaskName(task.name)}</TableCell>
                             <TableCell>{task.category}</TableCell>
                             <TableCell align='right'>{number(task.members)}</TableCell>
                             <TableCell align='right'>
