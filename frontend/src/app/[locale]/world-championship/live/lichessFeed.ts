@@ -117,6 +117,8 @@ export interface RoundFeed {
     liveClocks?: { white: number; black: number; lastMove?: string };
     /** What each clock starts at: two hours in the match, or an added game's own. */
     initialClock?: number;
+    /** An added game's increment per move. The match's own clock leaves it out. */
+    increment?: number;
 }
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -215,6 +217,7 @@ export function parseGamePgn(pgn: string) {
         moves: addTimeSpent(moves, tc),
         result: chess.header().getRawValue('Result') || '*',
         initialClock: tc?.initial ?? START_CLOCK_SECONDS,
+        increment: tc?.increment,
     };
 }
 
