@@ -66,6 +66,21 @@ export function clearCustomGameCache(): void {
     customCache = undefined;
 }
 
+async function loadTour(): Promise<void> {
+    const tour = (await getJson(`${LICHESS}/api/broadcast/${WC_LICHESS_TOUR_ID}`)) as {
+        rounds?: { id: string }[];
+    };
+    tourCache = { at: Date.now(), roundIds: new Set((tour.rounds ?? []).map((r) => r.id)) };
+}
+
+/** The rounds of the match, in order: one game each. Test and added games are not included. */
+export async function listMatchRoundIds(): Promise<string[]> {
+    if (!tourCache || Date.now() - tourCache.at > TOUR_TTL_MS) {
+        await loadTour();
+    }
+    return [...(tourCache?.roundIds ?? [])];
+}
+
 export async function requireMatchRound(roundId: string): Promise<void> {
     if (await findCustomGame(roundId)) {
         return;
@@ -80,10 +95,7 @@ export async function requireMatchRound(roundId: string): Promise<void> {
     // cannot make every request call Lichess.
     const age = tourCache ? Date.now() - tourCache.at : Infinity;
     if (age > TOUR_TTL_MS || (!tourCache?.roundIds.has(roundId) && age > 60_000)) {
-        const tour = (await getJson(`${LICHESS}/api/broadcast/${WC_LICHESS_TOUR_ID}`)) as {
-            rounds?: { id: string }[];
-        };
-        tourCache = { at: Date.now(), roundIds: new Set((tour.rounds ?? []).map((r) => r.id)) };
+        await loadTour();
     }
     if (!tourCache?.roundIds.has(roundId)) {
         throw new ApiError({
@@ -114,7 +126,14 @@ async function notePlayed(roundId: string, plies: number): Promise<void> {
     const before = noted.get(roundId) ?? 0;
     if (plies > before) {
         noted.set(roundId, plies);
-        await recordPlayed(roundId, before + 1, plies, new Date().toISOString());
+        try {
+            await recordPlayed(roundId, before + 1, plies, new Date().toISOString());
+        } catch (err) {
+            // Reading the game must not fail because this note could not be
+            // written. The next read tries again.
+            noted.set(roundId, before);
+            console.error(`Recording the moves of ${roundId} failed: `, err);
+        }
     }
 }
 

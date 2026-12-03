@@ -46,6 +46,11 @@ async function loadRoutes() {
         },
         {
             method: 'GET',
+            pattern: /^\/public\/wc-live\/leaderboard$/,
+            handler: read.overallLeaderboard as unknown as Handler,
+        },
+        {
+            method: 'GET',
             pattern: /^\/wc-live\/rounds\/(?<roundId>[^/]+)\/guesses$/,
             handler: read.myGuesses as unknown as Handler,
         },
