@@ -56,6 +56,28 @@ describe('checkGuess', () => {
         expect(statusOf(() => checkGuess(afterE4, 2, 'c7c5'))).toBeUndefined();
     });
 
+    it('accepts a reply guessed ahead, saved with the move it follows', () => {
+        // After 1.e4: a guess for White's move 2 after Black's 1...c5.
+        expect(checkGuess(afterE4, 3, 'g1f3', 'c7c5')).toBe('c7c5');
+    });
+
+    it('rejects a reply that is not legal after the move it follows', () => {
+        expect(statusOf(() => checkGuess(afterE4, 3, 'g1f3', 'e7e4'))).toBe(400);
+        expect(statusOf(() => checkGuess(afterE4, 3, 'e4e5', 'e7e5'))).toBe(400);
+    });
+
+    it('rejects guesses more than two moves ahead', () => {
+        expect(statusOf(() => checkGuess(afterE4, 4, 'b8c6', 'g1f3'))).toBe(400);
+    });
+
+    it('saves a guess for the next move without a condition', () => {
+        expect(checkGuess(afterE4, 2, 'c7c5', 'e2e4')).toBe('');
+    });
+
+    it('rejects a guess that follows a move that was not played', () => {
+        expect(statusOf(() => checkGuess(afterE4, 2, 'c7c5', 'd2d4'))).toBe(409);
+    });
+
     it('rejects guesses once the game is over', () => {
         const over = parseRoundPgn(`${HEADERS}[Result "1/2-1/2"]\n\n1. e4 1/2-1/2\n`);
         expect(statusOf(() => checkGuess(over, 2, 'c7c5'))).toBe(409);

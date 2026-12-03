@@ -382,6 +382,9 @@ export function Notation({
                 onClose={() => setMenu(undefined)}
                 anchorReference='anchorPosition'
                 anchorPosition={menu ? { top: menu.y, left: menu.x } : undefined}
+                // Hiding the page's scrollbar while the menu is open would shift
+                // the whole page sideways.
+                disableScrollLock
             >
                 {onPromote && (
                     <MenuItem

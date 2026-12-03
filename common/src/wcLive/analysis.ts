@@ -31,10 +31,27 @@ export interface WcAnalysisCursor {
     at: string;
 }
 
+/** An arrow (or a circle, without dest) a sensei drew on a position. */
+export interface WcShape {
+    orig: string;
+    dest?: string;
+    /** Chessground's brush: right-drag, with Shift, Alt or both. */
+    brush: 'green' | 'red' | 'blue' | 'yellow';
+}
+
+/** The shapes of a position are kept under its path, moves joined by spaces. */
+export const shapesKey = (path: readonly string[]) => path.join(' ');
+
+/** At most this many shapes on one position, and positions with shapes. */
+export const MAX_SHAPES = 40;
+export const MAX_SHAPE_POSITIONS = 300;
+
 export interface WcAnalysis {
     roundId: string;
     lines: string[][];
     cursor?: WcAnalysisCursor;
+    /** The arrows and circles the senseis drew, by position (see shapesKey). */
+    shapes?: Record<string, WcShape[]>;
     /** Bumped on every write, so two senseis saving at once cannot lose a line. */
     version: number;
 }
@@ -42,6 +59,12 @@ export interface WcAnalysis {
 const san = z.string().regex(/^[A-Za-z0-9+#=-]{2,8}$/);
 const path = z.array(san).max(MAX_PATH);
 const roundId = z.string().regex(/^[A-Za-z0-9]{8}$/);
+const square = z.string().regex(/^[a-h][1-8]$/);
+const shape = z.object({
+    orig: square,
+    dest: square.optional(),
+    brush: z.enum(['green', 'red', 'blue', 'yellow']),
+});
 
 export const WcAnalysisRequestSchema = z.discriminatedUnion('action', [
     /** Plays a move: path ends with it. Adds a variation if it leaves the known moves. */
@@ -55,6 +78,13 @@ export const WcAnalysisRequestSchema = z.discriminatedUnion('action', [
      * among its alternatives. It never passes the game's own move.
      */
     z.object({ action: z.literal('promote'), roundId, path: path.min(1) }),
+    /** Replaces the arrows and circles drawn on the position at the end of path. */
+    z.object({
+        action: z.literal('shapes'),
+        roundId,
+        path,
+        shapes: z.array(shape).max(MAX_SHAPES),
+    }),
 ]);
 export type WcAnalysisRequest = z.infer<typeof WcAnalysisRequestSchema>;
 
@@ -280,6 +310,20 @@ export function applyAnalysisRequest(
             const through = current.lines.filter((line) => startsWith(line, request.path));
             const others = current.lines.filter((line) => !startsWith(line, request.path));
             return { ...current, lines: [...through, ...others], cursor: cursor(request.path) };
+        }
+        case 'shapes': {
+            // Drawing doesn't move anyone's board, so the cursor stays as it is.
+            const key = shapesKey(request.path);
+            const shapes = Object.fromEntries(
+                Object.entries(current.shapes ?? {}).filter(([k]) => k !== key),
+            );
+            if (request.shapes.length > 0) {
+                shapes[key] = request.shapes;
+            }
+            if (Object.keys(shapes).length > MAX_SHAPE_POSITIONS) {
+                throw new AnalysisRuleError('Too many positions have arrows. Clear some first.');
+            }
+            return { ...current, shapes };
         }
         case 'delete': {
             if (request.path.every((m, i) => mainline[i] === m)) {
