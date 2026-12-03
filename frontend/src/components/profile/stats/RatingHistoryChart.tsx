@@ -76,17 +76,21 @@ export function RatingHistoryChart({
             ]}
         >
             {!!graduation && (
-                <ChartsReferenceLine
-                    y={graduation}
-                    label={`${graduation}`}
-                    labelAlign='start'
-                    lineStyle={{
-                        stroke: graduationColor,
-                        strokeWidth: 2,
-                        strokeDasharray: '6 4',
-                    }}
-                    labelStyle={{ fill: graduationColor, fontSize: 11, fontWeight: 800 }}
-                />
+                // A white line with a border in the cohort's color: the wide colored line
+                // underneath shows past both edges of the white one drawn on top.
+                <>
+                    <ChartsReferenceLine
+                        y={graduation}
+                        lineStyle={{ stroke: graduationColor, strokeWidth: 6 }}
+                    />
+                    <ChartsReferenceLine
+                        y={graduation}
+                        label={`${graduation}`}
+                        labelAlign='start'
+                        lineStyle={{ stroke: '#ffffff', strokeWidth: 2 }}
+                        labelStyle={{ fill: graduationColor, fontSize: 11, fontWeight: 800 }}
+                    />
+                </>
             )}
         </LineChart>
     );
