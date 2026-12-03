@@ -15,6 +15,7 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import {
     Box,
+    Button,
     Card,
     CardContent,
     Chip,
@@ -187,6 +188,8 @@ interface RatingCardProps {
     isProvisional?: boolean;
     onRefresh?: () => Promise<void>;
     refreshCooldown?: number;
+    /** Makes this the user's preferred rating system. Leave out to hide the button. */
+    onMakePreferred?: () => Promise<void>;
 }
 
 /** A single header stat: uniform-size number, overline label. All stats in the header row share this size. */
@@ -224,10 +227,12 @@ const RatingCard: React.FC<RatingCardProps> = ({
     isProvisional,
     onRefresh,
     refreshCooldown,
+    onMakePreferred,
 }) => {
     const t = useTranslations('profile.stats.ratingCard');
     const tRating = useTranslations('enums.ratingSystem');
     const [refreshing, setRefreshing] = useState(false);
+    const [makingPreferred, setMakingPreferred] = useState(false);
     const [chartPeriodMonths, setChartPeriodMonths] = useState<number | undefined>(
         DEFAULT_CHART_PERIOD_MONTHS,
     );
@@ -367,6 +372,32 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                 color='success'
                                 sx={{ fontWeight: 600, flexShrink: 0 }}
                             />
+                        )}
+                        {!isPreferred && onMakePreferred && (
+                            <Button
+                                size='small'
+                                variant='outlined'
+                                color='success'
+                                loading={makingPreferred}
+                                onClick={async () => {
+                                    setMakingPreferred(true);
+                                    try {
+                                        await onMakePreferred();
+                                    } finally {
+                                        setMakingPreferred(false);
+                                    }
+                                }}
+                                sx={{
+                                    flexShrink: 0,
+                                    borderRadius: 4,
+                                    py: 0,
+                                    fontWeight: 600,
+                                    textTransform: 'none',
+                                }}
+                                data-testid='make-preferred-rating'
+                            >
+                                {t('makePreferred')}
+                            </Button>
                         )}
                     </Stack>
 

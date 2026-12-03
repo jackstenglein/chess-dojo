@@ -993,6 +993,7 @@
             },
             "ratingCard": {
                 "preferred": "[T] Preferred",
+                "makePreferred": "[T] Make preferred",
                 "current": "[T] Current",
                 "start": "[T] Start",
                 "change": "[T] Change",

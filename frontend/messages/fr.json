@@ -993,6 +993,7 @@
             },
             "ratingCard": {
                 "preferred": "Préféré",
+                "makePreferred": "Définir comme préféré",
                 "current": "Actuel",
                 "start": "Début",
                 "change": "Variation",
