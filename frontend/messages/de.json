@@ -615,12 +615,8 @@
                 "days": "Tage",
                 "timePerDay": "Zeit pro Tag",
                 "perDay": "Pro Tag festlegen",
-                "overbooked": "Deine angehefteten Aufgaben überschreiten deine geplante Zeit am {days}.",
                 "unpin": "Lösen",
-                "pin": "Anheften",
-                "overbookedDay": "{day} ist überbucht: Angeheftete Aufgaben brauchen {allocated}, geplant sind {goal}.",
-                "raiseGoal": "{time} für {day} planen",
-                "trimTasks": "Aufgaben auf {time} kürzen"
+                "pin": "Anheften"
             }
         },
         "activity": {
