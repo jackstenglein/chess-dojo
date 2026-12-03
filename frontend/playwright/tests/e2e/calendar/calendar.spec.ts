@@ -44,7 +44,13 @@ test.describe('Calendar Page', () => {
             statusCode: 200,
             body: { events },
         });
-        await useUserOverride(page, { dojoCohort: '1500-1600', timezoneOverride: 'Etc/GMT+0' });
+        // Admins also see unpublished events, so the counts below assume a regular member.
+        await useUserOverride(page, {
+            dojoCohort: '1500-1600',
+            timezoneOverride: 'Etc/GMT+0',
+            isAdmin: false,
+            isCalendarAdmin: false,
+        });
         await page.goto('/calendar');
         await expect(visibleFilters(page)).toBeVisible();
     });
