@@ -82,6 +82,13 @@ export interface AdminStatsWeek extends Omit<AdminStatsMonth, 'month'> {
     week: string;
 }
 
+/**
+ * When the Dojo Starter Plan went live for new sign-ups on the live site (the
+ * frontend's NEXT_PUBLIC_STARTER_PLAN_LAUNCH_DATE). The admin stats count the
+ * Starter Plan from here on; anything earlier was testing.
+ */
+export const ADMIN_STATS_STARTER_LAUNCH = '2026-12-02T00:00:00.000-05:00';
+
 /** Members who marked at least one Dojo Starter Plan task done in one week (UTC, from Monday). */
 export interface AdminStatsStarterWeek {
     /** The Monday the week starts, as YYYY-MM-DD. */

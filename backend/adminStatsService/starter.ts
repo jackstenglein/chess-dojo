@@ -1,4 +1,5 @@
 import {
+    ADMIN_STATS_STARTER_LAUNCH,
     AdminStatsStarter,
     AdminStatsStarterGroup,
     AdminStatsStarterStep,
@@ -96,10 +97,13 @@ function bucketOf(percent: number): number {
  * Counts how far the members who began the Dojo Starter Plan got through it.
  * @param users Every account, with tutorials and their progress on the starter tasks.
  * @param requirements Every Dojo task.
+ * @param since Only members who joined, or marked a starter task done, from this time on
+ *   (ms) are counted. Defaults to the launch on the live site.
  */
 export function computeStarterStats(
     users: Iterable<StatsUser>,
     requirements: StarterRequirement[],
+    since: number = Date.parse(ADMIN_STATS_STARTER_LAUNCH),
 ): AdminStatsStarter {
     const tasks = requirements
         .map((task) => ({ task, step: starterStepOf(task) }))
@@ -118,11 +122,14 @@ export function computeStarterStats(
         const freeOnly = kind === 'free' || kind === 'churned';
         const tutorials = user.tutorials ?? {};
         const records = new Map<string, number>();
+        let latest = user.createdAt ? Date.parse(user.createdAt) || 0 : 0;
         for (const [key, value] of Object.entries(tutorials)) {
             if (!value || !key.startsWith(STARTER_TASK_PREFIX)) continue;
-            const [taskId, minutes] = key.slice(STARTER_TASK_PREFIX.length).split(':');
+            const [taskId, minutes, time] = key.slice(STARTER_TASK_PREFIX.length).split(':');
             records.set(taskId, Number(minutes) || 0);
+            latest = Math.max(latest, Number(time) || 0);
         }
+        if (latest < since) continue;
 
         const isDone = (task: StarterRequirement) => {
             if (records.has(task.id)) return true;
