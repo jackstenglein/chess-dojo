@@ -1,4 +1,5 @@
 import {
+    ADMIN_STATS_STARTER_LAUNCH,
     AdminStatsDay,
     AdminStatsMonth,
     AdminStatsSnapshot,
@@ -215,10 +216,10 @@ export function sourceSeries(rows: SignupRow[]): { source: string; data: number[
 }
 
 /**
- * The day the Dojo Starter Plan reached the live site (PR #2856 merged into main).
+ * The day new sign-ups on the live site began starting on the Dojo Starter Plan.
  * Starter Plan history starts here; anything earlier is testing.
  */
-export const STARTER_PLAN_LAUNCH_DAY = '2026-11-24';
+export const STARTER_PLAN_LAUNCH_DAY = ADMIN_STATS_STARTER_LAUNCH.slice(0, 10);
 
 /** Returns the starter task weeks of the last count weeks, filling empty weeks with zeros. */
 export function starterRows(

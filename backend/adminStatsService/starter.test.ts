@@ -154,7 +154,7 @@ describe('computeStarterStats', () => {
         user({ username: 'none', tutorials: { Other: true } }),
         user({ username: 'nocohort', dojoCohort: 'NO_COHORT', tutorials: { StarterPlan: true } }),
     ];
-    const stats = computeStarterStats(users, requirements);
+    const stats = computeStarterStats(users, requirements, 0);
 
     it('counts members who began, left and completed it', () => {
         expect(stats.all).toMatchObject({ started: 3, finished: 2, completed: 1 });
@@ -182,5 +182,35 @@ describe('computeStarterStats', () => {
             ['Complete an endgame algorithm position', 2, 3, 1, 2],
             ['Study master games', 1, 1, 0, 0],
         ]);
+    });
+});
+
+describe('computeStarterStats since the launch', () => {
+    const since = Date.parse('2026-12-02T05:00:00.000Z');
+    const count = (overrides: Partial<StatsUser>) =>
+        computeStarterStats([user(overrides)], requirements, since).all.started;
+
+    it('leaves out members who only used it before the launch', () => {
+        expect(
+            count({
+                createdAt: '2026-11-20T00:00:00.000Z',
+                tutorials: { [`starter:intro:5:${since - 1}`]: true },
+            }),
+        ).toBe(0);
+    });
+
+    it('counts members who joined from the launch on', () => {
+        expect(
+            count({ createdAt: '2026-12-02T05:00:00.000Z', tutorials: { StarterPlan: true } }),
+        ).toBe(1);
+    });
+
+    it('counts earlier members who marked a task done after the launch', () => {
+        expect(
+            count({
+                createdAt: '2026-01-01T00:00:00.000Z',
+                tutorials: { [`starter:intro:5:${since + 1}`]: true },
+            }),
+        ).toBe(1);
     });
 });
