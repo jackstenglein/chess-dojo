@@ -43,7 +43,9 @@ import {
     PERIOD_UNITS,
     signupRows,
     snapshotWeekAgo,
+    STARTER_PLAN_LAUNCH_DAY,
     starterRows,
+    weekOf,
 } from './statsFormat';
 import { number, Section, Tile } from './StatsLayout';
 import { UsageStats } from './UsageStats';
@@ -73,12 +75,13 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
     ],
 };
 
-type StatsTab = 'accounts' | 'signups' | 'usage' | 'starter';
+type StatsTab = 'accounts' | 'signups' | 'usage';
 
 export function AdminStats() {
     const request = useRequest<GetAdminStatsResponse>();
     const [period, setPeriod] = useState<Period>('week');
     const [tab, setTab] = useState<StatsTab>('accounts');
+    const [usageView, setUsageView] = useState<'plan' | 'starter'>('plan');
     const [ranges, setRanges] = useState<Record<Period, number>>({
         day: 30,
         week: 13,
@@ -109,9 +112,14 @@ export function AdminStats() {
     const starterWeeks = useMemo(
         () =>
             stats?.starterWeeks
-                ? starterRows(stats.starterWeeks, ranges.week, new Date(stats.generatedAt))
+                ? starterRows(
+                      stats.starterWeeks,
+                      0,
+                      new Date(stats.generatedAt),
+                      weekOf(new Date(`${STARTER_PLAN_LAUNCH_DAY}T00:00:00Z`)),
+                  )
                 : [],
-        [stats, ranges.week],
+        [stats],
     );
     const history = useMemo(
         () => (stats ? historyByPeriod(stats.history, period) : []),
@@ -200,7 +208,6 @@ export function AdminStats() {
                     <Tab value='accounts' label='Accounts' />
                     <Tab value='signups' label='Sign-ups' />
                     <Tab value='usage' label='Training usage' />
-                    <Tab value='starter' label='Starter Plan' />
                 </Tabs>
 
                 {tab === 'signups' && (
@@ -212,33 +219,32 @@ export function AdminStats() {
                     />
                 )}
 
-                {tab === 'usage' && <UsageStats period={period} />}
+                {tab === 'usage' && (
+                    <ToggleButtonGroup
+                        size='small'
+                        exclusive
+                        value={usageView}
+                        onChange={(_, value: 'plan' | 'starter' | null) =>
+                            value && setUsageView(value)
+                        }
+                        sx={{ alignSelf: 'start' }}
+                        data-testid='admin-usage-view'
+                    >
+                        <ToggleButton value='plan'>Training plan</ToggleButton>
+                        <ToggleButton value='starter'>Starter Plan</ToggleButton>
+                    </ToggleButtonGroup>
+                )}
 
-                {tab === 'starter' && (
+                {tab === 'usage' && usageView === 'plan' && <UsageStats period={period} />}
+
+                {tab === 'usage' && usageView === 'starter' && (
                     <StarterStats
                         starter={stats.starter}
                         weekly={
                             stats.starterWeeks && (
                                 <Section
                                     title='Starter Plan activity by week'
-                                    subtitle='Members who marked at least one Starter Plan task done that week. Always weekly; paying means subscribed now.'
-                                    action={
-                                        <ToggleButtonGroup
-                                            size='small'
-                                            exclusive
-                                            value={ranges.week}
-                                            onChange={(_, value: number | null) =>
-                                                value !== null &&
-                                                setRanges((r) => ({ ...r, week: value }))
-                                            }
-                                        >
-                                            {RANGES.week.map((r) => (
-                                                <ToggleButton key={r.value} value={r.value}>
-                                                    {r.label}
-                                                </ToggleButton>
-                                            ))}
-                                        </ToggleButtonGroup>
-                                    }
+                                    subtitle='Members who marked at least one Starter Plan task done that week, since it went live on Nov 24, 2026. Always weekly; paying means subscribed now.'
                                 >
                                     <Card variant='outlined'>
                                         <CardContent>
