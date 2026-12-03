@@ -115,7 +115,7 @@ const TacticsScoreCard: React.FC<TacticsScoreCardProps> = ({ user }) => {
                             borderColor: 'divider',
                             borderRadius: 2,
                             px: { xs: 2, md: 3 },
-                            py: 2,
+                            py: 2.5,
                         }}
                     >
                         <Grid

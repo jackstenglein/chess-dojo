@@ -314,7 +314,7 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                 spacing={0.5}
                                 sx={{ alignItems: 'baseline', flexWrap: 'wrap' }}
                             >
-                                <Typography variant='h6' sx={{ fontWeight: 600, mr: 0.5 }}>
+                                <Typography variant='h6' sx={{ fontWeight: 600, mr: 1 }}>
                                     {formatRatingSystem(system, tRating)}
                                     {isCustom(system) &&
                                         name &&
