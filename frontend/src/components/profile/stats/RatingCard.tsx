@@ -311,10 +311,10 @@ const RatingCard: React.FC<RatingCardProps> = ({
 
                             <Stack
                                 direction='row'
-                                spacing={0.5}
+                                spacing={1}
                                 sx={{ alignItems: 'baseline', flexWrap: 'wrap' }}
                             >
-                                <Typography variant='h6' sx={{ fontWeight: 600, mr: 1 }}>
+                                <Typography variant='h6' sx={{ fontWeight: 600 }}>
                                     {formatRatingSystem(system, tRating)}
                                     {isCustom(system) &&
                                         name &&
@@ -335,7 +335,9 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                                 : t('refreshRating')
                                         }
                                     >
-                                        <span>
+                                        {/* Cancels the row spacing: the button's own padding already spaces the icon
+                                            as far from the username as the username is from the name. */}
+                                        <span style={{ marginLeft: 0 }}>
                                             <IconButton
                                                 size='small'
                                                 disabled={refreshing || !!refreshCooldown}
