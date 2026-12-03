@@ -1433,8 +1433,8 @@ export function LiveMatchPage() {
 
                 {/* In the two sensei views the columns beside the board are exactly as
                     tall as the board. The notation fills the top of its column and the
-                    sensei evals sit at the bottom, level with the board's bottom edge;
-                    next to them the guess panel sits under the leaderboard. */}
+                    sensei evals and the guess panel under them sit at the bottom, level
+                    with the board's bottom edge. */}
                 <Stack
                     spacing={2}
                     useFlexGap
@@ -1449,6 +1449,7 @@ export function LiveMatchPage() {
                     {streamView && <Box sx={fan('guess')}>{guessPanel}</Box>}
                     {streamView ? <Box sx={fan('moves')}>{notation}</Box> : notation}
                     {!streamView && senseiEvals}
+                    {!streamView && guessPanel}
                 </Stack>
 
                 <Stack
@@ -1469,7 +1470,6 @@ export function LiveMatchPage() {
                         username={username}
                         compact={streamView}
                     />
-                    {!streamView && guessPanel}
                 </Stack>
 
                 <Box
