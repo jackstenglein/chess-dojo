@@ -202,6 +202,50 @@ export interface AdminStatsStarter {
     steps: AdminStatsStarterStep[];
 }
 
+/** Custom training plans of one kind of member. Only plans that still exist are counted. */
+export interface AdminStatsCustomPlanGroup {
+    /** Members with at least one custom plan. */
+    members: number;
+    plans: number;
+    /** Members whose training plan now shows a custom plan instead of the Dojo plan. */
+    usingPlan: number;
+    /** Members with a plan who were active in the last 30 days. */
+    active30: number;
+    /** Buckets across the plans. */
+    buckets: number;
+    /** Tasks across the plans. */
+    tasks: number;
+    /** Of the tasks, those from the Dojo program. */
+    dojoTasks: number;
+    /** Of the tasks, those the member wrote. */
+    customTasks: number;
+}
+
+/** Custom plans made on one day (UTC). */
+export interface AdminStatsCustomPlanDay {
+    /** The day, as YYYY-MM-DD. */
+    day: string;
+    plans: number;
+    /** Members whose oldest plan was made that day. */
+    members: number;
+}
+
+/** Stats on members' custom training plans. */
+export interface AdminStatsCustomPlans {
+    all: AdminStatsCustomPlanGroup;
+    free: AdminStatsCustomPlanGroup;
+    /** Subscribed now, not complimentary. */
+    paying: AdminStatsCustomPlanGroup;
+    /** Plans by number of tasks: 0, 1–3, 4–6, 7–10, 11–15, 16 or more. */
+    sizes: number[];
+    /** Days plans were made, oldest first. */
+    created: AdminStatsCustomPlanDay[];
+    /** Buckets by the Dojo category they stand for, most tasks first. */
+    buckets: { name: string; buckets: number; tasks: number }[];
+    /** The Dojo tasks in the most plans. */
+    topTasks: { name: string; category: string; plans: number; members: number }[];
+}
+
 /** The totals as they were on one day, saved nightly so trends build up over time. */
 export interface AdminStatsSnapshot {
     /** The day, as YYYY-MM-DD. */
@@ -245,6 +289,7 @@ export interface GetAdminStatsResponse {
     freePlan: AdminStatsFreePlan;
     members: AdminStatsMembers;
     starter?: AdminStatsStarter;
+    customPlans?: AdminStatsCustomPlans;
     /** Nightly snapshots, oldest first. */
     history: AdminStatsSnapshot[];
 }

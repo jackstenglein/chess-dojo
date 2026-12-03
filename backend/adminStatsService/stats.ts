@@ -23,7 +23,8 @@ export interface StatsUser {
     subscriptionStatus?: string;
     paymentInfo?: { customerId?: string };
     tutorials?: Record<string, boolean>;
-    customPlans?: unknown[];
+    customPlans?: StatsCustomPlan[];
+    activePlanId?: string;
     referralSource?: string;
     hasCreatedProfile?: boolean;
     language?: string;
@@ -33,7 +34,14 @@ export interface StatsUser {
     progress?: Record<string, { counts?: Record<string, number> }>;
 }
 
-/** The attributes to read for a StatsUser. customPlans is checked by size, not loaded whole. */
+/** A custom training plan, as saved on the account. */
+export interface StatsCustomPlan {
+    id?: string;
+    createdAt?: string;
+    buckets?: { name?: string; category?: string; taskIds?: string[] }[];
+}
+
+/** The attributes to read for a StatsUser. */
 export const STATS_USER_ATTRIBUTES = [
     'username',
     'dojoCohort',
@@ -42,7 +50,8 @@ export const STATS_USER_ATTRIBUTES = [
     'subscriptionStatus',
     'paymentInfo.customerId',
     'tutorials',
-    'customPlans[0].id',
+    'customPlans',
+    'activePlanId',
     'referralSource',
     'hasCreatedProfile',
     'language',

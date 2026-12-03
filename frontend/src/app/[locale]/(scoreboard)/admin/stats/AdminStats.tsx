@@ -30,6 +30,7 @@ import {
 } from '@mui/material';
 import { BarChart, LineChart } from '@mui/x-charts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CustomPlanStats } from './CustomPlanStats';
 import { SignupStats } from './SignupStats';
 import { StarterStats } from './StarterStats';
 import {
@@ -76,12 +77,13 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
 };
 
 type StatsTab = 'accounts' | 'signups' | 'usage';
+type UsageView = 'plan' | 'starter' | 'custom';
 
 export function AdminStats() {
     const request = useRequest<GetAdminStatsResponse>();
     const [period, setPeriod] = useState<Period>('week');
     const [tab, setTab] = useState<StatsTab>('accounts');
-    const [usageView, setUsageView] = useState<'plan' | 'starter'>('plan');
+    const [usageView, setUsageView] = useState<UsageView>('plan');
     const [ranges, setRanges] = useState<Record<Period, number>>({
         day: 30,
         week: 13,
@@ -224,18 +226,25 @@ export function AdminStats() {
                         size='small'
                         exclusive
                         value={usageView}
-                        onChange={(_, value: 'plan' | 'starter' | null) =>
-                            value && setUsageView(value)
-                        }
+                        onChange={(_, value: UsageView | null) => value && setUsageView(value)}
                         sx={{ alignSelf: 'start' }}
                         data-testid='admin-usage-view'
                     >
                         <ToggleButton value='plan'>Training plan</ToggleButton>
                         <ToggleButton value='starter'>Starter Plan</ToggleButton>
+                        <ToggleButton value='custom'>Custom plans</ToggleButton>
                     </ToggleButtonGroup>
                 )}
 
                 {tab === 'usage' && usageView === 'plan' && <UsageStats period={period} />}
+
+                {tab === 'usage' && usageView === 'custom' && (
+                    <CustomPlanStats
+                        stats={stats.customPlans}
+                        period={period}
+                        now={new Date(stats.generatedAt)}
+                    />
+                )}
 
                 {tab === 'usage' && usageView === 'starter' && (
                     <StarterStats
