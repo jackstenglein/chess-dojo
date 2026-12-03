@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
     formatChange,
+    formatHours,
     formatMonth,
     formatPercent,
+    formatPeriod,
+    formatPeriodLong,
     formatWeek,
     historyByPeriod,
     percent,
+    periodKeys,
+    periodOf,
     signupRows,
     snapshotWeekAgo,
+    sourceSeries,
     weekOf,
 } from './statsFormat';
 
@@ -135,5 +141,71 @@ describe('formatting', () => {
         expect(formatMonth('2026-11')).toBe('Nov 2026');
         expect(formatWeek('2026-11-23')).toBe('Nov 23');
         expect(formatWeek('2026-11-23', true)).toBe('Nov 23, 2026');
+    });
+});
+
+describe('days and years', () => {
+    const now = new Date('2026-12-02T12:00:00Z');
+
+    it('lists day and year keys', () => {
+        expect(periodKeys('day', 3, now)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02']);
+        expect(periodKeys('year', 2, now)).toEqual(['2025', '2026']);
+        expect(periodKeys('year', 0, now, '2023')).toEqual(['2023', '2024', '2025', '2026']);
+    });
+
+    it('fills signup days and years', () => {
+        const row = { signups: 2, free: 2, paying: 0, churned: 0, complimentary: 0 };
+        const periods = {
+            months: [],
+            days: [{ day: '2026-12-01', ...row, onboarded: 1, active30: 2 }],
+            years: [{ year: '2025', ...row, onboarded: 1, active30: 2, sources: { Reddit: 2 } }],
+        };
+        expect(signupRows(periods, 'day', 2, now).map((r) => [r.key, r.signups])).toEqual([
+            ['2026-12-01', 2],
+            ['2026-12-02', 0],
+        ]);
+        const years = signupRows(periods, 'year', 0, now);
+        expect(years.map((r) => [r.key, r.signups])).toEqual([
+            ['2025', 2],
+            ['2026', 0],
+        ]);
+        expect(sourceSeries(years)).toEqual([{ source: 'Reddit', data: [2, 0] }]);
+    });
+
+    it('keys and formats periods', () => {
+        expect(periodOf(now, 'day')).toBe('2026-12-02');
+        expect(periodOf(now, 'week')).toBe('2026-11-30');
+        expect(periodOf(now, 'year')).toBe('2026');
+        expect(formatPeriod('2026', 'year')).toBe('2026');
+        expect(formatPeriodLong('2026-11-30', 'week')).toBe('Week of Nov 30, 2026');
+        expect(formatHours(90)).toBe('1.5');
+    });
+
+    it('orders sources with the listed ones first', () => {
+        const rows = signupRows(
+            {
+                months: [
+                    {
+                        month: '2026-12',
+                        signups: 3,
+                        free: 3,
+                        paying: 0,
+                        churned: 0,
+                        complimentary: 0,
+                        onboarded: 0,
+                        active30: 0,
+                        sources: { 'Not answered': 1, Other: 1, YouTube: 1 },
+                    },
+                ],
+            },
+            'month',
+            1,
+            now,
+        );
+        expect(sourceSeries(rows).map((s) => s.source)).toEqual([
+            'YouTube',
+            'Other',
+            'Not answered',
+        ]);
     });
 });

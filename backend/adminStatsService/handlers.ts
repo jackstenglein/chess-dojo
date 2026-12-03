@@ -69,7 +69,7 @@ export const snapshotHandler = async () => {
 };
 
 /** Reads every account (only the fields the stats need), one cohort at a time in parallel. */
-async function listStatsUsers(): Promise<StatsUser[]> {
+export async function listStatsUsers(): Promise<StatsUser[]> {
     const pages = await Promise.all([...dojoCohorts, NO_COHORT].map(listCohortUsers));
     return pages.flat();
 }
