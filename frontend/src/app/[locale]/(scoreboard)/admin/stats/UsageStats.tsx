@@ -196,12 +196,12 @@ export function UsageStats({ period }: { period: Period }) {
 
             <Section
                 title={`Usage: ${windowLabel}`}
-                subtitle='A member counts once however often they log. Tasks completed are the times a task was taken to its full count.'
+                subtitle='Active members logged progress at least once; each counts once however often they log. Tasks completed are the times a task was taken to its full count.'
                 action={windowSelect}
             >
                 <Grid container spacing={2}>
                     <Tile
-                        label='Members who logged'
+                        label='Active members'
                         value={number(total.all.members)}
                         detail={`${number(total.dojo.members)} on Dojo tasks · ${number(total.custom.members)} on custom tasks`}
                     />
@@ -271,7 +271,7 @@ export function UsageStats({ period }: { period: Period }) {
                     <Grid size={{ xs: 12, lg: 6 }}>
                         <Card variant='outlined'>
                             <CardContent>
-                                <Typography variant='subtitle2'>Members who logged</Typography>
+                                <Typography variant='subtitle2'>Active members</Typography>
                                 <LineChart
                                     height={280}
                                     xAxis={[
@@ -422,7 +422,7 @@ function SplitTable({
                 <TableHead>
                     <TableRow>
                         <TableCell>{title}</TableCell>
-                        {head('Members who logged')}
+                        {head('Active members')}
                         {head('Progress updates')}
                         {head('Tasks completed')}
                         {head('Hours')}
@@ -493,7 +493,7 @@ function TaskTable({
                         <TableCell>#</TableCell>
                         <TableCell>Task</TableCell>
                         <TableCell>Category</TableCell>
-                        <TableCell align='right'>Members who logged</TableCell>
+                        <TableCell align='right'>Members</TableCell>
                         <TableCell align='right'>Share of active members</TableCell>
                         <TableCell align='right'>Progress updates</TableCell>
                         <TableCell align='right'>Times completed</TableCell>
