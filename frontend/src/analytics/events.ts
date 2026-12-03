@@ -5,6 +5,11 @@ import {
 import ReactGA from 'react-ga4';
 import { User } from '../database/user';
 import { GA_MEASUREMENT_ID } from './gaSession';
+import {
+    INTERNAL_TRAFFIC_TYPE,
+    internalTrafficParam,
+    rememberInternalTraffic,
+} from './internalTraffic';
 
 export enum EventType {
     // API events
@@ -93,11 +98,16 @@ export function setAnalyticsUserId(userId: string) {
     ReactGA.gtag('config', GA_MEASUREMENT_ID, {
         user_id: userId,
         send_page_view: false,
+        ...internalTrafficParam(),
     });
 }
 
 export function setUserProperties(user: User) {
+    rememberInternalTraffic(user.isAdmin);
     setAnalyticsUserId(user.username);
+    if (user.isAdmin) {
+        ReactGA.gtag('set', 'traffic_type', INTERNAL_TRAFFIC_TYPE);
+    }
     ReactGA.gtag('set', 'user_properties', {
         username: user.username,
         dojo_cohort: user.dojoCohort,

@@ -28,6 +28,7 @@ import {
     setAnalyticsUserId,
     trackEvent,
 } from '../analytics/events';
+import { rememberInternalTraffic } from '../analytics/internalTraffic';
 import { syncPurchases } from '../api/paymentApi';
 import { getUser } from '../api/userApi';
 import {
@@ -279,6 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             trackEvent(EventType.Logout);
             await amplifySignOut();
+            rememberInternalTraffic(false);
             window.location.href = '/';
         } catch (err) {
             logger.error?.('Error signing out: ', err);
