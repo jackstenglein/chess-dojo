@@ -493,7 +493,15 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                     </HeaderStat>
 
                                     {!isCustom(system) && (
-                                        <Tooltip title={t('normalizedTooltip')}>
+                                        <Tooltip
+                                            title={t.rich('normalizedTooltip', {
+                                                link: (chunks) => (
+                                                    <Link href='/learn/ratings' color='inherit'>
+                                                        {chunks}
+                                                    </Link>
+                                                ),
+                                            })}
+                                        >
                                             <span>
                                                 <HeaderStat label={t('normalized')}>
                                                     <Typography sx={statNumberSx}>
