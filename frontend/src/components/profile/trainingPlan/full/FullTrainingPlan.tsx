@@ -18,6 +18,7 @@ import { IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mu
 import { useTranslations } from 'next-intl';
 import { ReactNode, use, useMemo, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
+import { categoryRank } from '../categoryOrder';
 import { FreeCustomPlanView } from '../custom/FreeCustomPlanView';
 import {
     getUpcomingGameSchedule,
@@ -107,7 +108,9 @@ export function FullTrainingPlan({
 
         // Graduating is prompted from Today and tracked in the sidebar's rating bar,
         // so it isn't a section of the full plan.
-        return sections.filter((section) => section.category !== RequirementCategory.Graduation);
+        return sections
+            .filter((section) => section.category !== RequirementCategory.Graduation)
+            .sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
     }, [allRequirements, user, cohort, timeline, t]);
 
     if (activePlan) {
