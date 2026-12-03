@@ -126,7 +126,14 @@ async function notePlayed(roundId: string, plies: number): Promise<void> {
     const before = noted.get(roundId) ?? 0;
     if (plies > before) {
         noted.set(roundId, plies);
-        await recordPlayed(roundId, before + 1, plies, new Date().toISOString());
+        try {
+            await recordPlayed(roundId, before + 1, plies, new Date().toISOString());
+        } catch (err) {
+            // Reading the game must not fail because this note could not be
+            // written. The next read tries again.
+            noted.set(roundId, before);
+            console.error(`Recording the moves of ${roundId} failed: `, err);
+        }
     }
 }
 

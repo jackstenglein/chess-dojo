@@ -60,18 +60,12 @@ const dynamoStore: Store = {
     },
 
     async set(hash, range, attrs) {
-        const names: Record<string, string> = {};
-        const values: Item = {};
-        const sets = Object.entries(attrs).map(([key, value], i) => {
-            names[`#a${i}`] = key;
-            values[`:v${i}`] = value;
-            return `#a${i} = :v${i}`;
-        });
+        const { expression, names, values } = updateExpression(attrs, false);
         await dynamo.send(
             new UpdateItemCommand({
                 TableName: WC_LIVE_TABLE,
                 Key: marshall({ hash, range }),
-                UpdateExpression: `SET ${sets.join(', ')}`,
+                UpdateExpression: expression,
                 ExpressionAttributeNames: names,
                 ExpressionAttributeValues: marshall(values),
             }),
@@ -79,21 +73,15 @@ const dynamoStore: Store = {
     },
 
     async setIfMissing(hash, range, attrs) {
-        const names: Record<string, string> = {};
-        const values: Item = {};
-        const sets = Object.entries(attrs).map(([key, value], i) => {
-            names[`#a${i}`] = key;
-            values[`:v${i}`] = value;
-            return `#a${i} = if_not_exists(#a${i}, :v${i})`;
-        });
-        if (sets.length === 0) {
+        if (Object.keys(attrs).length === 0) {
             return;
         }
+        const { expression, names, values } = updateExpression(attrs, true);
         await dynamo.send(
             new UpdateItemCommand({
                 TableName: WC_LIVE_TABLE,
                 Key: marshall({ hash, range }),
-                UpdateExpression: `SET ${sets.join(', ')}`,
+                UpdateExpression: expression,
                 ExpressionAttributeNames: names,
                 ExpressionAttributeValues: marshall(values),
             }),
@@ -150,6 +138,28 @@ const dynamoStore: Store = {
     },
 };
 
+/** DynamoDB refuses an update expression longer than this. */
+const MAX_EXPRESSION_BYTES = 4096;
+
+/** The SET expression for an update, with ifMissing keeping values already there. */
+function updateExpression(attrs: Item, ifMissing: boolean) {
+    const names: Record<string, string> = {};
+    const values: Item = {};
+    const sets = Object.entries(attrs).map(([key, value], i) => {
+        names[`#a${i}`] = key;
+        values[`:v${i}`] = value;
+        return ifMissing ? `#a${i} = if_not_exists(#a${i}, :v${i})` : `#a${i} = :v${i}`;
+    });
+    return { expression: `SET ${sets.join(', ')}`, names, values };
+}
+
+/** Throws as DynamoDB would when an update's expression is too long. */
+function checkExpressionSize(attrs: Item, ifMissing: boolean) {
+    if (updateExpression(attrs, ifMissing).expression.length > MAX_EXPRESSION_BYTES) {
+        throw new Error('Invalid UpdateExpression: Expression size has exceeded the maximum');
+    }
+}
+
 /**
  * Keeps everything in memory, for running the service on a laptop with
  * localServer.ts. Data is lost when the process stops.
@@ -170,11 +180,13 @@ function memoryStore(): Store {
             return Promise.resolve();
         },
         set(hash, range, attrs) {
+            checkExpressionSize(attrs, false);
             const p = partition(hash);
             p.set(range, { ...(p.get(range) ?? { hash, range }), ...attrs });
             return Promise.resolve();
         },
         setIfMissing(hash, range, attrs) {
+            checkExpressionSize(attrs, true);
             const p = partition(hash);
             const current = p.get(range) ?? { hash, range };
             const missing = Object.fromEntries(
@@ -358,12 +370,21 @@ export async function listGuessItems(roundId: string): Promise<
  * When the server first saw each move of a game, by ply. A move's time is
  * written once and never changed, so it is the earliest any server saw it.
  */
+/**
+ * Moves written per update. DynamoDB caps an update expression at 4 KB, and a
+ * long game recorded in one go (a new Lambda instance seeing a finished game)
+ * would go over it.
+ */
+export const PLAYED_CHUNK = 40;
+
 export async function recordPlayed(roundId: string, fromPly: number, toPly: number, at: string) {
-    const attrs: Item = {};
-    for (let p = fromPly; p <= toPly; p++) {
-        attrs[`p${p}`] = at;
+    for (let start = fromPly; start <= toPly; start += PLAYED_CHUNK) {
+        const attrs: Item = {};
+        for (let p = start; p <= Math.min(toPly, start + PLAYED_CHUNK - 1); p++) {
+            attrs[`p${p}`] = at;
+        }
+        await store.setIfMissing(`PLAYED#${roundId}`, 'moves', attrs);
     }
-    await store.setIfMissing(`PLAYED#${roundId}`, 'moves', attrs);
 }
 
 export async function getPlayed(roundId: string): Promise<Record<number, string>> {
