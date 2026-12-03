@@ -222,6 +222,27 @@ describe('queryUsage', () => {
         expect(months.at(-2)).toMatchObject({ key: '2026-11', all: { members: 1, updates: 1 } });
     });
 
+    it('gives each period its kinds of member and categories', () => {
+        const weeks = queryUsage(facts, query({ tier: 'free' }), now).periods;
+        // Every kind, whatever kind was asked for.
+        expect(weeks.at(-1)?.tiers).toEqual({
+            free: { members: 1, minutes: 60 },
+            paying: { members: 1, minutes: 110 },
+            churned: { members: 0, minutes: 0 },
+            complimentary: { members: 0, minutes: 0 },
+        });
+        // Only the kind asked for.
+        expect(weeks.at(-1)?.categories).toEqual({ Tactics: 60 });
+        expect(weeks.at(-3)?.categories).toEqual({});
+
+        const all = queryUsage(facts, query(), now).periods;
+        expect(all.at(-1)?.categories).toEqual({
+            Tactics: 60,
+            'Games + Analysis': 90,
+            'Non-Dojo': 20,
+        });
+    });
+
     it('filters by kind of member', () => {
         const free = queryUsage(facts, query({ tier: 'free' }), now).window;
         expect(free.total.all).toMatchObject({ members: 2, updates: 4, minutes: 85 });
