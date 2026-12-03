@@ -315,10 +315,14 @@ export function LiveMatchPage() {
                 e.preventDefault();
             }
         };
+        // Every pointer event says whether Alt is down. Following it, and not only
+        // Alt's keydown and keyup, means a keyup the page never got (Alt let go
+        // during a drag, or in another window) can't leave Alt stuck down. Then
+        // every move after a guess was taken as another guess.
         const onPointer = (e: PointerEvent) => {
-            if (e.altKey) {
-                altHeld.current = true;
-                setAltDown(true);
+            if (altHeld.current !== e.altKey) {
+                altHeld.current = e.altKey;
+                setAltDown(e.altKey);
             }
         };
         const release = () => {
@@ -328,11 +332,13 @@ export function LiveMatchPage() {
         window.addEventListener('keydown', onKey, true);
         window.addEventListener('keyup', onKey, true);
         window.addEventListener('pointerdown', onPointer, true);
+        window.addEventListener('pointermove', onPointer, true);
         window.addEventListener('blur', release);
         return () => {
             window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('keyup', onKey, true);
             window.removeEventListener('pointerdown', onPointer, true);
+            window.removeEventListener('pointermove', onPointer, true);
             window.removeEventListener('blur', release);
         };
     }, []);
