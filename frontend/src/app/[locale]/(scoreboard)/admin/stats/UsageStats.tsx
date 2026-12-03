@@ -38,6 +38,7 @@ import {
     percent,
     Period,
     PERIOD_UNITS,
+    periodOf,
 } from './statsFormat';
 import { number, Section, Tile } from './StatsLayout';
 
@@ -47,6 +48,14 @@ const TIER_LABELS: Record<AdminUsageTier, string> = {
     paying: 'Paying',
     churned: 'Canceled',
     complimentary: 'Complimentary',
+};
+
+/** What the period in progress is called. */
+const CURRENT_LABELS: Record<Period, string> = {
+    day: 'Today',
+    week: 'This week so far',
+    month: 'This month so far',
+    year: 'This year so far',
 };
 
 const tierLabel = (tier: string) => TIER_LABELS[tier as AdminUsageTier] ?? tier;
@@ -62,13 +71,15 @@ const hoursEach = (m: AdminUsageMetrics) =>
 export function UsageStats({ period }: { period: Period }) {
     const [tier, setTier] = useState<AdminUsageTier>('all');
     const [cohort, setCohort] = useState('');
-    const [window, setWindow] = useState({ period, key: ADMIN_USAGE_OVERALL });
+    const [window, setWindow] = useState<{ period: Period; key: string }>();
+    const [now] = useState(() => new Date());
     const [usage, setUsage] = useState<GetAdminUsageResponse>();
     /** The request that last finished, and whether it failed. */
     const [settled, setSettled] = useState({ key: '', failed: false });
 
-    // A window is a period of the current grouping, so a new grouping starts from overall.
-    const windowKey = window.period === period ? window.key : ADMIN_USAGE_OVERALL;
+    // The tiles and breakdowns show the current day, week, month or year of the
+    // grouping picked at the top of the page, until another one (or overall) is picked.
+    const windowKey = window?.period === period ? window.key : periodOf(now, period);
 
     const requestKey = [period, tier, cohort, windowKey].join('|');
     const loading = settled.key !== requestKey;
@@ -151,8 +162,12 @@ export function UsageStats({ period }: { period: Period }) {
     const shown = usage.period;
     const label = (key: string) => formatPeriod(key, shown);
     const { periods, window: breakdown } = usage;
-    const windowLabel =
-        breakdown.key === ADMIN_USAGE_OVERALL ? 'Overall' : formatPeriodLong(breakdown.key, shown);
+    const windowName = (key: string) => {
+        if (key === ADMIN_USAGE_OVERALL) return 'Overall';
+        const name = formatPeriodLong(key, shown);
+        return key === periodOf(now, shown) ? `${CURRENT_LABELS[shown]} (${name})` : name;
+    };
+    const windowLabel = windowName(breakdown.key);
     const scope = [
         tierLabel(usage.tier),
         usage.cohort || 'all cohorts',
@@ -164,7 +179,7 @@ export function UsageStats({ period }: { period: Period }) {
         <TextField
             select
             size='small'
-            label='Break down'
+            label='Showing'
             value={windowKey}
             onChange={(e) => setWindow({ period, key: e.target.value })}
             sx={{ minWidth: 220 }}
@@ -173,7 +188,7 @@ export function UsageStats({ period }: { period: Period }) {
             <MenuItem value={ADMIN_USAGE_OVERALL}>Overall</MenuItem>
             {[...periods].reverse().map((p) => (
                 <MenuItem key={p.key} value={p.key}>
-                    {formatPeriodLong(p.key, shown)}
+                    {windowName(p.key)}
                 </MenuItem>
             ))}
         </TextField>
@@ -234,7 +249,7 @@ export function UsageStats({ period }: { period: Period }) {
 
             <Section
                 title={`Usage by ${unit}`}
-                subtitle={`${tierLabel(usage.tier)} · ${usage.cohort || 'all cohorts'}. Click a row to break that ${unit} down below.${shown === 'day' || shown === 'week' ? ` Only the last ${periods.length} ${unit}s are kept here.` : ''}`}
+                subtitle={`${tierLabel(usage.tier)} · ${usage.cohort || 'all cohorts'}. Click a row to show that ${unit} above and in the breakdowns below; pick Overall for all time.${shown === 'day' || shown === 'week' ? ` Only the last ${periods.length} ${unit}s are kept here.` : ''}`}
             >
                 <Grid container spacing={2}>
                     <Grid size={{ xs: 12, lg: 6 }}>
