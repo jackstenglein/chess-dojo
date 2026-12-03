@@ -1,13 +1,17 @@
 import {
     AdminStatsCohort,
+    AdminStatsDay,
     AdminStatsFreePlan,
     AdminStatsMemberGroup,
     AdminStatsMembers,
     AdminStatsMonth,
+    AdminStatsSignupSlice,
+    AdminStatsSignupWindow,
     AdminStatsSnapshot,
     AdminStatsStarterWeek,
     AdminStatsTotals,
     AdminStatsWeek,
+    AdminStatsYear,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 
 /** The user fields the stats need; everything else is left out of the query. */
@@ -20,6 +24,13 @@ export interface StatsUser {
     paymentInfo?: { customerId?: string };
     tutorials?: Record<string, boolean>;
     customPlans?: unknown[];
+    referralSource?: string;
+    hasCreatedProfile?: boolean;
+    language?: string;
+    timezoneOverride?: string;
+    ratingSystem?: string;
+    /** Progress on the Dojo Starter Plan tasks only, when it was asked for. */
+    progress?: Record<string, { counts?: Record<string, number> }>;
 }
 
 /** The attributes to read for a StatsUser. customPlans is checked by size, not loaded whole. */
@@ -32,6 +43,11 @@ export const STATS_USER_ATTRIBUTES = [
     'paymentInfo.customerId',
     'tutorials',
     'customPlans[0].id',
+    'referralSource',
+    'hasCreatedProfile',
+    'language',
+    'timezoneOverride',
+    'ratingSystem',
 ] as const;
 
 export const NO_COHORT = 'NO_COHORT';
@@ -72,9 +88,40 @@ export function weekStart(time: number): string {
         .slice(0, 10);
 }
 
-type SignupCounts = Omit<AdminStatsMonth, 'month'>;
+/** The answers offered for "how did you hear about us"; anything else was typed in under Other. */
+export const SIGNUP_SOURCES: readonly string[] = [
+    'Twitch',
+    'YouTube',
+    'Discord',
+    'Twitter',
+    'Reddit',
+    'Facebook',
+    'Google',
+    'Friend/Word of Mouth',
+];
+export const SOURCE_OTHER = 'Other';
+export const SOURCE_NONE = 'Not answered';
 
-const emptySignupCounts = (): Required<SignupCounts> => ({
+/** How many signup days to return; older signups are still in the weeks, months and years. */
+export const SIGNUP_DAYS = 120;
+/** The rolling windows (in days back from now) the signup breakdowns cover. 0 is all time. */
+export const SIGNUP_WINDOWS: readonly number[] = [1, 7, 30, 365, 0];
+/** How many typed-in sources and time zones to list. */
+const TOP_VALUES = 25;
+
+/** Returns the listed source the member picked, Other for a typed-in one, or Not answered. */
+export function signupSource(referralSource: string | undefined): string {
+    const source = referralSource?.trim();
+    if (!source) return SOURCE_NONE;
+    return SIGNUP_SOURCES.includes(source) ? source : SOURCE_OTHER;
+}
+
+type SignupCounts = Omit<AdminStatsMonth, 'month'>;
+type SignupRow = Required<SignupCounts>;
+
+const emptySignupCounts = (): SignupRow => ({
+    profileCreated: 0,
+    sources: {},
     signups: 0,
     free: 0,
     paying: 0,
@@ -121,9 +168,98 @@ export interface AccountStats {
     months: AdminStatsMonth[];
     cohorts: AdminStatsCohort[];
     weeks: AdminStatsWeek[];
+    days: AdminStatsDay[];
+    years: AdminStatsYear[];
+    signupWindows: AdminStatsSignupWindow[];
     starterWeeks: AdminStatsStarterWeek[];
     freePlan: AdminStatsFreePlan;
     members: AdminStatsMembers;
+}
+
+/** Counts signups by the values of one breakdown. */
+class SliceCounter {
+    private slices = new Map<string, AdminStatsSignupSlice>();
+
+    add(value: string, kind: AccountKind, onboarded: boolean, active30: boolean) {
+        let slice = this.slices.get(value);
+        if (!slice) {
+            slice = { value, signups: 0, paid: 0, complimentary: 0, onboarded: 0, active30: 0 };
+            this.slices.set(value, slice);
+        }
+        slice.signups++;
+        if (kind === 'paying' || kind === 'churned') slice.paid++;
+        if (kind === 'complimentary') slice.complimentary++;
+        if (onboarded) slice.onboarded++;
+        if (active30) slice.active30++;
+    }
+
+    /** Returns the slices, most signups first, optionally only the top ones. */
+    list(limit?: number): AdminStatsSignupSlice[] {
+        const sorted = [...this.slices.values()].sort(
+            (a, b) => b.signups - a.signups || a.value.localeCompare(b.value),
+        );
+        return limit ? sorted.slice(0, limit) : sorted;
+    }
+}
+
+/** The breakdown counters of one signup window. */
+class WindowCounter {
+    total = new SliceCounter();
+    profileCreated = 0;
+    sources = new SliceCounter();
+    otherSources = new SliceCounter();
+    languages = new SliceCounter();
+    timezoneRegions = new SliceCounter();
+    timezones = new SliceCounter();
+    ratingSystems = new SliceCounter();
+    cohorts = new SliceCounter();
+
+    constructor(readonly days: number) {}
+
+    add(user: StatsUser, kind: AccountKind, onboarded: boolean, active30: boolean) {
+        const add = (counter: SliceCounter, value: string) =>
+            counter.add(value, kind, onboarded, active30);
+
+        add(this.total, 'All');
+        if (user.hasCreatedProfile) this.profileCreated++;
+
+        const source = signupSource(user.referralSource);
+        add(this.sources, source);
+        if (source === SOURCE_OTHER) {
+            add(this.otherSources, (user.referralSource ?? '').trim().toLowerCase());
+        }
+        add(this.languages, user.language || 'en');
+
+        const timezone = user.timezoneOverride;
+        if (timezone && timezone !== 'DEFAULT') {
+            add(this.timezones, timezone);
+            add(this.timezoneRegions, timezone.includes('/') ? timezone.split('/')[0] : timezone);
+        }
+        if (user.ratingSystem) add(this.ratingSystems, user.ratingSystem);
+        add(this.cohorts, onboarded ? (user.dojoCohort ?? '') : 'No cohort');
+    }
+
+    result(): AdminStatsSignupWindow {
+        return {
+            days: this.days,
+            total: this.total.list()[0] ?? {
+                value: 'All',
+                signups: 0,
+                paid: 0,
+                complimentary: 0,
+                onboarded: 0,
+                active30: 0,
+            },
+            profileCreated: this.profileCreated,
+            sources: this.sources.list(),
+            otherSources: this.otherSources.list(TOP_VALUES),
+            languages: this.languages.list(),
+            timezoneRegions: this.timezoneRegions.list(),
+            timezones: this.timezones.list(TOP_VALUES),
+            ratingSystems: this.ratingSystems.list(),
+            cohorts: this.cohorts.list(),
+        };
+    }
 }
 
 /**
@@ -152,8 +288,14 @@ export function computeAccountStats(
         paidActive30: 0,
         complimentaryActive30: 0,
     };
-    const months = new Map<string, Required<SignupCounts>>();
-    const weeks = new Map<string, Required<SignupCounts>>();
+    const months = new Map<string, SignupRow>();
+    const weeks = new Map<string, SignupRow>();
+    const days = new Map<string, SignupRow>();
+    const years = new Map<string, SignupRow>();
+    const windows = SIGNUP_WINDOWS.map((window) => new WindowCounter(window));
+    const firstDay = new Date(now.getTime() - (SIGNUP_DAYS - 1) * DAY_MS)
+        .toISOString()
+        .slice(0, 10);
     const starterWeeks = new Map<string, AdminStatsStarterWeek>();
     const cohortStats = new Map<string, AdminStatsCohort>(
         cohorts.map((cohort) => [cohort, { cohort, free: 0, paid: 0, active30: 0 }]),
@@ -183,10 +325,14 @@ export function computeAccountStats(
         const finished = !!user.tutorials?.[STARTER_PLAN_FINISHED_KEY];
         const created = user.createdAt ? Date.parse(user.createdAt) : NaN;
         if (!Number.isNaN(created)) {
-            const keys: [Map<string, Required<SignupCounts>>, string][] = [
-                [months, new Date(created).toISOString().slice(0, 7)],
+            const day = new Date(created).toISOString().slice(0, 10);
+            const source = signupSource(user.referralSource);
+            const keys: [Map<string, SignupRow>, string][] = [
+                [months, day.slice(0, 7)],
                 [weeks, weekStart(created)],
+                [years, day.slice(0, 4)],
             ];
+            if (day >= firstDay) keys.push([days, day]);
             for (const [periods, key] of keys) {
                 let row = periods.get(key);
                 if (!row) {
@@ -199,6 +345,15 @@ export function computeAccountStats(
                 if (active30) row.active30++;
                 if (started) row.starterStarted++;
                 if (finished) row.starterFinished++;
+                if (user.hasCreatedProfile) row.profileCreated++;
+                row.sources[source] = (row.sources[source] ?? 0) + 1;
+            }
+
+            const age = (now.getTime() - created) / DAY_MS;
+            for (const window of windows) {
+                if (window.days === 0 || age < window.days) {
+                    window.add(user, kind, onboarded, active30);
+                }
             }
         }
 
@@ -237,14 +392,16 @@ export function computeAccountStats(
         }
     }
 
+    const sorted = (periods: Map<string, SignupRow>) =>
+        [...periods.entries()].sort(([a], [b]) => a.localeCompare(b));
+
     return {
         totals,
-        months: [...months.entries()]
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([month, row]) => ({ month, ...row })),
-        weeks: [...weeks.entries()]
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([week, row]) => ({ week, ...row })),
+        months: sorted(months).map(([month, row]) => ({ month, ...row })),
+        weeks: sorted(weeks).map(([week, row]) => ({ week, ...row })),
+        days: sorted(days).map(([day, row]) => ({ day, ...row })),
+        years: sorted(years).map(([year, row]) => ({ year, ...row })),
+        signupWindows: windows.map((window) => window.result()),
         starterWeeks: [...starterWeeks.values()].sort((a, b) => a.week.localeCompare(b.week)),
         cohorts: [...cohortStats.values()],
         freePlan,

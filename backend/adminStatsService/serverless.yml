@@ -1,7 +1,9 @@
 # Deploys the admin statistics page backend: account, activity and conversion
-# counts computed from the users table, plus a nightly history of the totals.
-# It only reads the users table and owns its own history table, so it deploys
-# on its own without touching the users service.
+# counts computed from the users table, plus a nightly history of the totals,
+# and training plan usage condensed nightly from the timeline table.
+# It only reads the users, timeline and requirements tables and owns its own
+# history table and usage bucket, so it deploys on its own without touching
+# the users service.
 
 service: chess-dojo-admin-stats
 
@@ -19,6 +21,7 @@ provider:
   logRetentionInDays: 14
   environment:
     stage: ${sls:stage}
+    usageBucket: !Ref AdminStatsUsageBucket
   httpApi:
     id: ${param:httpApiId}
   deploymentMethod: direct
@@ -52,6 +55,63 @@ functions:
         Action:
           - dynamodb:Query
         Resource: !GetAtt AdminStatsHistoryTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Scan
+        Resource: ${param:RequirementsTableArn}
+
+  getAdminUsage:
+    handler: usageHandlers.getUsageHandler
+    timeout: 29
+    memorySize: 2048
+    events:
+      - httpApi:
+          path: /admin/site-stats/usage
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+        Resource: !Join ['', [!GetAtt AdminStatsUsageBucket.Arn, '/*']]
+      # Without this, a missing file reads as access denied instead of not found.
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt AdminStatsUsageBucket.Arn
+
+  buildAdminUsage:
+    handler: usageHandlers.buildUsageHandler
+    timeout: 900
+    memorySize: 3008
+    events:
+      - schedule:
+          rate: cron(15 0 * * ? *)
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource:
+          - Fn::Join:
+              - ''
+              - - ${param:UsersTableArn}
+                - '/index/CohortIdx'
+      - Effect: Allow
+        Action:
+          - dynamodb:Scan
+        Resource:
+          - ${param:TimelineTableArn}
+          - ${param:RequirementsTableArn}
+      - Effect: Allow
+        Action:
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt AdminStatsUsageBucket.Arn, '/*']]
 
   snapshotAdminStatistics:
     handler: handlers.snapshotHandler
@@ -76,6 +136,16 @@ functions:
 
 resources:
   Resources:
+    AdminStatsUsageBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: chess-dojo-${sls:stage}-admin-stats-usage
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+
     AdminStatsHistoryTable:
       Type: AWS::DynamoDB::Table
       DeletionPolicy: Retain
