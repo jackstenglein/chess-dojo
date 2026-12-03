@@ -1018,6 +1018,7 @@
             "ratingCard": {
                 "preferred": "Préféré",
                 "makePreferred": "Définir comme préféré",
+                "accountCreated": "Compte créé le {date}",
                 "current": "Actuel",
                 "start": "Début",
                 "change": "Variation",

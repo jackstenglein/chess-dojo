@@ -190,6 +190,8 @@ interface RatingCardProps {
     refreshCooldown?: number;
     /** Makes this the user's preferred rating system. Leave out to hide the button. */
     onMakePreferred?: () => Promise<void>;
+    /** When the user created their account, marked on the chart. */
+    joinedAt?: string;
 }
 
 /** A single header stat: uniform-size number, overline label. All stats in the header row share this size. */
@@ -228,6 +230,7 @@ const RatingCard: React.FC<RatingCardProps> = ({
     onRefresh,
     refreshCooldown,
     onMakePreferred,
+    joinedAt,
 }) => {
     const t = useTranslations('profile.stats.ratingCard');
     const tRating = useTranslations('enums.ratingSystem');
@@ -259,6 +262,17 @@ const RatingCard: React.FC<RatingCardProps> = ({
             data: series.data.filter((d) => d.date >= cutoff),
         }));
     }, [historyData, chartPeriodMonths]);
+
+    const joined = useMemo(() => {
+        const date = joinedAt ? new Date(joinedAt) : undefined;
+        if (!date || isNaN(date.getTime())) {
+            return undefined;
+        }
+        return {
+            date,
+            tooltip: t('accountCreated', { date: date.toLocaleDateString() }),
+        };
+    }, [joinedAt, t]);
 
     if (!system || (!currentRating && !startRating)) {
         return null;
@@ -555,6 +569,7 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                             label={displayedHistoryData[0]?.label}
                                             graduation={showProgress ? graduation : undefined}
                                             graduationColor={graduationColor}
+                                            joined={joined}
                                         />
                                     </Box>
                                     <Stack
