@@ -131,7 +131,17 @@ export function LiveBoard({
             return own;
         }
         try {
-            return new Map([...own, ...toDests(new Chess({ fen: replyFen }))]);
+            // toDests lists every square, with no moves for the side not to move.
+            // Only the reply side's real moves are added, or those empty lists
+            // would replace the moves of the side to move, and none of its
+            // pieces could be moved once a guess was in.
+            const merged = new Map(own);
+            for (const [square, to] of toDests(new Chess({ fen: replyFen }))) {
+                if (to.length > 0) {
+                    merged.set(square, to);
+                }
+            }
+            return merged;
         } catch {
             return own;
         }
