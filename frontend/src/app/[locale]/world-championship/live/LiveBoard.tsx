@@ -247,11 +247,8 @@ export function LiveBoard({
                 ...getPieceSx(pieceStyle),
                 ...getBoardSx(boardStyle),
                 ...getCoordinateSx(coordinateSize),
-                position: 'relative',
-                borderRadius: '4px',
                 filter: tinted ? ANALYSIS_TINT : 'none',
-                boxShadow: tinted ? ANALYSIS_FRAME : '0 0 0 0 transparent',
-                transition: 'filter 200ms, box-shadow 200ms',
+                transition: 'filter 200ms',
             }}
             data-tinted={tinted ? 'true' : undefined}
         >
@@ -261,12 +258,10 @@ export function LiveBoard({
 }
 
 /**
- * Away from the live position the board glows amber, so viewers can tell
- * analysis from the game. The squares only warm up a little: they stay as
- * bright as on the live board.
+ * Away from the live position the squares warm up a little, so viewers can
+ * tell analysis from the game. They stay as bright as on the live board.
  */
 const ANALYSIS_TINT = 'sepia(0.18) saturate(1.2) brightness(1.03)';
-const ANALYSIS_FRAME = '0 0 0 3px #f5a623, 0 0 22px 4px rgba(245, 166, 35, 0.55)';
 
 /** The four brushes a drawing is shared with: right-drag, with Shift, Alt or both. */
 const SHARED_BRUSHES = new Set(['green', 'red', 'blue', 'yellow']);
