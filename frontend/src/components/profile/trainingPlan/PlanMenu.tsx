@@ -248,8 +248,8 @@ function MenuSubheader({ children }: { children: ReactNode }) {
 }
 
 /**
- * A row of swatches to pick the Today and This Week bar color: the multicolor
- * blend (the default), black and white, or one single color.
+ * A row of swatches to pick the Today and This Week bar color: black and white
+ * (the default), the multicolor blend, or one single color.
  */
 function BarColorPicker() {
     const t = useTranslations('profile.trainingPlan.planMenu');
