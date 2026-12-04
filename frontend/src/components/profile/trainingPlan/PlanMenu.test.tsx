@@ -88,15 +88,15 @@ describe('PlanMenu', () => {
         expect(screen.queryByTestId('plan-menu-reset')).toBeNull();
     });
 
-    it('picks a bar color, with multicolor as the default', () => {
+    it('picks a bar color, with black and white as the default', () => {
         localStorage.removeItem('training-plan-bar-color');
         render(<Harness isCurrentUser />);
         openMenu();
 
-        expect(screen.getByTestId('bar-color-multicolor')).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByTestId('bar-color-mono')).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(screen.getByTestId('bar-color-purple'));
         expect(screen.getByTestId('bar-color-purple')).toHaveAttribute('aria-checked', 'true');
-        expect(screen.getByTestId('bar-color-multicolor')).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByTestId('bar-color-mono')).toHaveAttribute('aria-checked', 'false');
         expect(localStorage.getItem('training-plan-bar-color')).toBe('"purple"');
         localStorage.removeItem('training-plan-bar-color');
     });
