@@ -21,6 +21,7 @@ import { useLocalStorage } from 'usehooks-ts';
 import {
     BAR_COLORS,
     BarColor,
+    MONO_SWATCH,
     MULTICOLOR_SWATCH,
     SINGLE_BAR_COLORS,
     useBarColor,
@@ -247,8 +248,8 @@ function MenuSubheader({ children }: { children: ReactNode }) {
 }
 
 /**
- * A row of swatches to pick the Today and This Week bar color: the multicolor
- * blend (the default) or one single color.
+ * A row of swatches to pick the Today and This Week bar color: black and white
+ * (the default), the multicolor blend, or one single color.
  */
 function BarColorPicker() {
     const t = useTranslations('profile.trainingPlan.planMenu');
@@ -284,9 +285,13 @@ function BarColorPicker() {
                                 flexShrink: 0,
                                 borderRadius: '50%',
                                 background:
-                                    choice === 'multicolor'
-                                        ? MULTICOLOR_SWATCH
-                                        : SINGLE_BAR_COLORS[choice],
+                                    choice === 'mono'
+                                        ? MONO_SWATCH
+                                        : choice === 'multicolor'
+                                          ? MULTICOLOR_SWATCH
+                                          : SINGLE_BAR_COLORS[choice],
+                                // Keeps the white half visible on the light theme.
+                                boxShadow: choice === 'mono' ? 'inset 0 0 0 1px #9e9e9e' : 'none',
                                 outline: selected ? '1.5px solid' : 'none',
                                 outlineColor: 'text.primary',
                                 outlineOffset: 2,
@@ -296,7 +301,14 @@ function BarColorPicker() {
                                 },
                             }}
                         >
-                            {selected && <Check sx={{ fontSize: 14, color: '#000' }} />}
+                            {selected && (
+                                <Check
+                                    sx={{
+                                        fontSize: 14,
+                                        color: choice === 'mono' ? '#9e9e9e' : '#000',
+                                    }}
+                                />
+                            )}
                         </ButtonBase>
                     </Tooltip>
                 );

@@ -494,6 +494,7 @@
                 "resetProgress": "Reset progress",
                 "barColor": "Bar color",
                 "barColors": {
+                    "mono": "Black and white",
                     "multicolor": "Multicolor",
                     "teal": "Teal",
                     "blue": "Blue",
