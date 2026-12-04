@@ -519,6 +519,7 @@ export interface AdminStarterSeries {
 /**
  * Starter Plan progress, one value per day (UTC) from the day the plan
  * launched (ADMIN_STATS_STARTER_LAUNCH) to the day the numbers were built.
+ * Only members who joined from the launch on are counted.
  * Members are split by whether they had a paid subscription that day and by
  * the training cohort they are in now.
  */
