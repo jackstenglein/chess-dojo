@@ -25,7 +25,7 @@ export function starterGroupOf(cohort: string | undefined): AdminStarterGroup | 
 
 /**
  * Builds the daily Starter Plan numbers, from the day the plan launched.
- * Members without a training cohort are left out: the plan is made from the
+ * Only members who joined from the launch on are counted. Members without a training cohort are left out: the plan is made from the
  * cohort. A member counts in the cohort they are in now, and as paid on the
  * days they had a subscription.
  * @param users Every account.
@@ -39,7 +39,8 @@ export function buildStarterProgress(
     plans: Map<string, StarterMemberPlan>,
     now: Date,
 ): AdminStarterProgress {
-    const first = toDay(Date.parse(ADMIN_STATS_STARTER_LAUNCH));
+    const launch = Date.parse(ADMIN_STATS_STARTER_LAUNCH);
+    const first = toDay(launch);
     const today = toDay(now.getTime());
     const length = Math.max(0, today - first + 1);
 
@@ -58,8 +59,10 @@ export function buildStarterProgress(
 
     for (const user of users) {
         const group = starterGroupOf(user.dojoCohort);
-        const created = user.createdAt ? toDay(Date.parse(user.createdAt)) : NaN;
-        if (!group || Number.isNaN(created) || created > today) continue;
+        const createdAt = user.createdAt ? Date.parse(user.createdAt) : NaN;
+        const created = toDay(createdAt);
+        // Only members who joined once the plan was live: it was made for new sign-ups.
+        if (!group || Number.isNaN(created) || createdAt < launch || created > today) continue;
 
         // Whether the member was subscribed on each day since the launch.
         const paid = new Uint8Array(length);
