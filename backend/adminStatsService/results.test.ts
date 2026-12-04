@@ -82,6 +82,27 @@ describe('ResultsBuilder', () => {
         expect(results.minutes.BASIC.every((v) => v === 0)).toBe(true);
     });
 
+    it('counts no more than three passes through a task for a member', () => {
+        const builder = new ResultsBuilder(history, units, now, new Map([['pages-task', 100]]));
+        const log = (date: string, newCount: number) =>
+            builder.add({
+                owner: 'ann',
+                requirementId: 'pages-task',
+                date,
+                previousCount: 0,
+                newCount,
+            });
+        log('2026-03-04', 100);
+        log('2026-03-02', 100);
+        log('2026-03-06', 100);
+        log('2026-03-08', 100);
+        log('2026-03-09', 100);
+        const pages = builder.build().units.Pages;
+        expect(pages.reduce((a, b) => a + b, 0)).toBe(300);
+        expect(pages[at({ firstDay: '2026-03-02' }, '2026-03-06')]).toBe(100);
+        expect(pages[at({ firstDay: '2026-03-02' }, '2026-03-08')]).toBe(0);
+    });
+
     it('counts no more than a day for one entry', () => {
         const builder = new ResultsBuilder(history, units, now);
         builder.add({

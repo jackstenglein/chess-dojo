@@ -208,7 +208,8 @@ export const buildUsageHandler = async () => {
     const history = await loadSubscriptionHistory(users, now);
     const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
     const lifetime = history && new LifetimeBuilder(history, taskUnits, now);
-    const results = history && new ResultsBuilder(history, taskUnits, now);
+    const taskSizes = new Map(requirements.map((r) => [r.id, r.size ?? 0]));
+    const results = history && new ResultsBuilder(history, taskUnits, now, taskSizes);
     const activeDays = history && new ActiveDays(history);
     const kinds = new Map<string, AccountKind>(
         users.map((user) => [user.username, getAccountKind(user)]),
@@ -452,6 +453,10 @@ async function listRequirements(): Promise<UsageRequirement[]> {
                 name: item.name?.S,
                 category: item.category?.S,
                 unit: item.progressBarSuffix?.S,
+                size: Math.max(
+                    0,
+                    ...Object.values(item.counts?.M ?? {}).map((count) => Number(count.N ?? 0)),
+                ),
                 counts: Object.fromEntries(Object.keys(item.counts?.M ?? {}).map((c) => [c, 1])),
             });
         }

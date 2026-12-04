@@ -19,6 +19,11 @@ const CATEGORIES = new Set<string>(ADMIN_RESULT_CATEGORIES);
 const OTHER_CATEGORY = 'Other';
 /** No single entry counts for more than a day; a few are logged with impossible times. */
 const MAX_ENTRY_MINUTES = 24 * 60;
+/**
+ * How many times over a member's progress on one task can count: members do
+ * repeat books, but a few log far more than any number of passes.
+ */
+const MAX_TASK_PASSES = 3;
 
 /** A number for each day something happened. */
 type Daily = Map<number, number>;
@@ -43,12 +48,13 @@ export class ResultsBuilder {
     private readonly graduations = byTier<Daily>(() => new Map());
     private readonly ratingPoints = byTier<Daily>(() => new Map());
     private readonly ratingBySystem = new Map<string, Daily>();
-    private readonly units = new Map<string, Daily>();
     private readonly paidCategories = new Map<string, Daily>();
     private readonly freeCategories = new Map<string, Daily>();
     private readonly tactics = Object.fromEntries(
         ADMIN_TACTICS_TOOLS.map((tool) => [tool, { paid: new Map(), free: new Map() }]),
     ) as Record<AdminTacticsTool, Record<'paid' | 'free', Daily>>;
+    /** Progress on the Dojo's own tasks, by member and task, until it is capped and added up. */
+    private readonly progress = new Map<string, { day: number; gained: number; size: number }[]>();
     private ratingMembers = 0;
     private readonly dayCache = new Map<string, number>();
 
@@ -56,11 +62,13 @@ export class ResultsBuilder {
      * @param history When each member was subscribed, and in which tier.
      * @param taskUnits The unit of each Dojo task, by its id.
      * @param now The time the numbers are built.
+     * @param taskSizes The largest count each Dojo task asks for, by its id.
      */
     constructor(
         private readonly history: SubscriptionHistory,
         private readonly taskUnits: Map<string, string>,
         private readonly now: Date,
+        private readonly taskSizes = new Map<string, number>(),
     ) {}
 
     private periodOn(username: string, day: number): SubscribedPeriod | undefined {
@@ -117,7 +125,16 @@ export class ResultsBuilder {
             : normalizeUnit(this.taskUnits.get(entry.requirementId));
         let gained = next - previous;
         if (total > 0) gained = Math.min(gained, total);
-        if (!SKIPPED_UNITS.has(unit) && gained > 0) bump(named(this.units, unit), day, gained);
+        if (!SKIPPED_UNITS.has(unit) && gained > 0) {
+            const key = `${entry.owner}\n${entry.requirementId}`;
+            let events = this.progress.get(key);
+            if (!events) this.progress.set(key, (events = []));
+            events.push({
+                day,
+                gained,
+                size: Math.max(this.taskSizes.get(entry.requirementId) ?? 0, total),
+            });
+        }
     }
 
     /**
@@ -158,15 +175,36 @@ export class ResultsBuilder {
         if (measured) this.ratingMembers++;
     }
 
+    /**
+     * Adds up the progress by unit, counting for each member no more than
+     * three passes through a task: the earliest progress counts first.
+     */
+    private capProgress(): Map<string, Daily> {
+        const units = new Map<string, Daily>();
+        for (const [key, events] of this.progress) {
+            const unit = normalizeUnit(this.taskUnits.get(key.slice(key.indexOf('\n') + 1)));
+            const size = Math.max(...events.map((event) => event.size));
+            let left = size > 0 ? size * MAX_TASK_PASSES : Infinity;
+            for (const event of events.sort((a, b) => a.day - b.day)) {
+                const counted = Math.min(event.gained, left);
+                if (counted <= 0) break;
+                bump(named(units, unit), event.day, counted);
+                left -= counted;
+            }
+        }
+        return units;
+    }
+
     build(): AdminResults {
         const today = toDay(this.now.getTime());
+        const units = this.capProgress();
         const groups = [
             ...Object.values(this.minutes),
             ...Object.values(this.tasksCompleted),
             ...Object.values(this.graduations),
             ...Object.values(this.ratingPoints),
             ...this.ratingBySystem.values(),
-            ...this.units.values(),
+            ...units.values(),
             ...this.paidCategories.values(),
             ...this.freeCategories.values(),
             ...Object.values(this.tactics).flatMap((tool) => [tool.paid, tool.free]),
@@ -200,7 +238,7 @@ export class ResultsBuilder {
             ratingPoints: tiers(this.ratingPoints),
             ratingBySystem: arrays(this.ratingBySystem),
             ratingMembers: this.ratingMembers,
-            units: arrays(this.units),
+            units: arrays(units),
             categoryMinutes: {
                 paid: arrays(this.paidCategories),
                 free: arrays(this.freeCategories),
