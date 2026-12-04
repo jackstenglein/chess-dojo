@@ -2673,7 +2673,18 @@ function topLabel(st) {
   const top = Math.max(0.1, (1 - st.pctAhead) * 100);
   return `#${st.rank} of ${st.n.toLocaleString()} · top ${top < 1 ? top.toFixed(1) : Math.round(top)}%`;
 }
-const standingView = { cohortOnly: null }; // null: your cohort when you have one
+const standingView = { cohortOnly: null, sort: 'solved', asc: false }; // cohortOnly null: your cohort when you have one
+// Leaderboard columns you can sort by. `low` means lower is better, so it sorts that way first.
+const LB_COLS = [
+  { key: 'name', label: 'Dojoer', val: (p) => p.name?.toLowerCase() ?? '', low: true },
+  { key: 'solved', label: 'Solved', val: (p) => p.solved },
+  { key: 'sets', label: 'Sets', val: (p) => p.setsCleared },
+  { key: 'accuracy', label: 'Accuracy', val: (p) => p.accuracy },
+  { key: 'avg', label: 'Avg time', val: (p) => p.avgMs, low: true },
+  { key: 'tactics', label: 'Tactics', val: (p) => p.rating },
+  { key: 'openings', label: 'Openings', val: (p) => p.openingsRating },
+  { key: 'endgames', label: 'Endgames', val: (p) => p.endgamesRating },
+];
 async function showStanding() {
   const src = COHORT_SOURCES[COHORT_SOURCE];
   const everyone = await src.load();
@@ -2705,8 +2716,8 @@ async function showStanding() {
     </section>
     ${communitySection(everyone, meAll.cohort)}
     <section class="metric-grid"></section>
-    <section class="panel"><h2>Top Dojoers <span class="h2-meta">by puzzles solved</span></h2>
-      <table class="theme-table lb"><thead><tr><th>#</th><th>Dojoer</th><th>Solved</th><th>Sets</th><th>Accuracy</th><th>Avg time</th><th>Tactics</th><th>Openings</th><th>Endgames</th></tr></thead><tbody></tbody></table>
+    <section class="panel"><h2>${cohortOnly ? 'Your cohort' : 'All Dojoers'} <span class="h2-meta">click a column to sort</span></h2>
+      <div class="lb-scroll"><table class="theme-table lb"><thead><tr><th>#</th>${LB_COLS.map((c) => `<th><button type="button" class="lb-sort" data-k="${c.key}">${c.label}<i></i></button></th>`).join('')}</tr></thead><tbody></tbody></table></div>
       ${HOSTED ? '' : `<label class="name-edit">Your display name <input id="dname" maxlength="24" placeholder="You" value="${esc(progress.settings.name || '')}"></label>`}
     </section>
   </div>`);
@@ -2722,16 +2733,38 @@ async function showStanding() {
     </div>`));
   }
   const tb = page.querySelector('.lb tbody');
-  const ranked = cohort.slice().sort((a, b) => b.solved - a.solved);
-  const myIdx = ranked.findIndex((p) => p.me);
-  // Top 10, plus your row if you're further down.
-  ranked.forEach((p, i) => {
-    if (i >= 10 && !p.me) return;
-    if (i === myIdx && i > 10) tb.append(el('<tr class="gap"><td colspan="9">⋯</td></tr>'));
-    tb.append(el(`<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(p.name)}${p.me ? ' <span class="you">you</span>' : ''}</td>
+  const box = page.querySelector('.lb-scroll');
+  // Everyone, in a scrolling box that opens on your row. # is the place in the current sort;
+  // missing values always go last, ties fall back to puzzles solved.
+  const fillTable = () => {
+    const col = LB_COLS.find((c) => c.key === standingView.sort) || LB_COLS[1];
+    const dir = standingView.asc ? 1 : -1;
+    const ranked = cohort.slice().sort((a, b) => {
+      const x = col.val(a), y = col.val(b);
+      if (x == null || y == null) return x == null && y == null ? b.solved - a.solved : x == null ? 1 : -1;
+      if (x !== y) return (typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y) * dir;
+      return b.solved - a.solved;
+    });
+    tb.replaceChildren(...ranked.map((p, i) => el(`<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(p.name)}${p.me ? ' <span class="you">you</span>' : ''}</td>
       <td>${p.solved.toLocaleString()}</td><td>${p.setsCleared.toLocaleString()}</td>
       <td>${p.accuracy == null ? '–' : `${Math.round(p.accuracy * 100)}%`}</td>
-      <td>${p.avgMs == null ? '–' : fmtSec(p.avgMs)}</td><td>${p.rating ?? '–'}</td><td>${p.openingsRating ?? '–'}</td><td>${p.endgamesRating ?? '–'}</td></tr>`));
+      <td>${p.avgMs == null ? '–' : fmtSec(p.avgMs)}</td><td>${p.rating ?? '–'}</td><td>${p.openingsRating ?? '–'}</td><td>${p.endgamesRating ?? '–'}</td></tr>`)));
+    page.querySelectorAll('.lb-sort').forEach((b) => {
+      const on = b.dataset.k === col.key;
+      b.classList.toggle('on', on);
+      b.closest('th').setAttribute('aria-sort', on ? (standingView.asc ? 'ascending' : 'descending') : 'none');
+      b.querySelector('i').textContent = on ? (standingView.asc ? ' ▲' : ' ▼') : '';
+    });
+    const mine = tb.children[ranked.findIndex((p) => p.me)];
+    box.scrollTop = mine && mine.offsetTop + mine.offsetHeight > box.clientHeight ? mine.offsetTop - box.clientHeight / 2 : 0;
+  };
+  page.querySelectorAll('.lb-sort').forEach((b) => {
+    b.onclick = () => {
+      const col = LB_COLS.find((c) => c.key === b.dataset.k);
+      if (standingView.sort === col.key) standingView.asc = !standingView.asc;
+      else { standingView.sort = col.key; standingView.asc = !!col.low; }
+      fillTable();
+    };
   });
   const dn = page.querySelector('#dname');
   if (dn) {
@@ -2745,6 +2778,7 @@ async function showStanding() {
     b.onclick = () => { standingView.cohortOnly = b.dataset.c === '1'; showStanding(); };
   });
   $app.replaceChildren(page);
+  fillTable();
 }
 
 // ---- Stats page -----------------------------------------------------------------
