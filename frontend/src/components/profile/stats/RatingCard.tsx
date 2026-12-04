@@ -425,27 +425,34 @@ const RatingCard: React.FC<RatingCardProps> = ({
                         }}
                     >
                         <Stack spacing={1.5}>
-                            <Stack
-                                direction='row'
+                            <Box
                                 sx={{
+                                    // The numbers sit in the middle, over the chart, with the
+                                    // "Rating History" title at the left. On phones they stack.
+                                    display: 'grid',
+                                    gridTemplateColumns: { xs: '1fr', md: '1fr auto 1fr' },
                                     alignItems: 'center',
-                                    flexWrap: 'wrap',
                                     rowGap: 1.5,
                                     columnGap: 2,
                                 }}
                             >
-                                {historyData.length > 0 && (
-                                    <Typography variant='overline' sx={{ color: 'text.secondary' }}>
-                                        {t('ratingHistory')}
-                                    </Typography>
-                                )}
+                                <Box>
+                                    {historyData.length > 0 && (
+                                        <Typography
+                                            variant='overline'
+                                            sx={{ color: 'text.secondary' }}
+                                        >
+                                            {t('ratingHistory')}
+                                        </Typography>
+                                    )}
+                                </Box>
                                 <Stack
                                     direction='row'
                                     spacing={4}
+                                    useFlexGap
                                     sx={{
-                                        // Just after the "Rating History" title.
-                                        ml: 2,
                                         alignItems: 'center',
+                                        justifyContent: 'center',
                                         flexWrap: 'wrap',
                                         rowGap: 2,
                                     }}
@@ -553,7 +560,7 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                         </HeaderStat>
                                     )}
                                 </Stack>
-                            </Stack>
+                            </Box>
 
                             {historyData.length > 0 && (
                                 <>
