@@ -18,6 +18,10 @@ dotenv.config({
 
 const isCI = !!process.env.CI;
 
+/** The port and address of the chess.com stand-in (chesscomServer.mjs). */
+const CHESSCOM_PORT = 3999;
+const CHESSCOM_ORIGIN = `http://localhost:${CHESSCOM_PORT}`;
+
 export default defineConfig({
     testDir: './tests',
     testIgnore: ['**/*.test.ts', '**/node_modules/**'],
@@ -64,11 +68,22 @@ export default defineConfig({
         },
     ],
 
-    webServer: {
-        command: isCI ? 'npm run start:build' : 'npm run start:test',
-        url: 'http://localhost:3000',
-        reuseExistingServer: !isCI,
-        cwd: path.join(__dirname, '..'),
-        timeout: isCI ? 60 * 1000 : 120 * 1000,
-    },
+    webServer: [
+        // A stand-in for chess.com with saved games, so the chess.com import tests
+        // don't depend on chess.com.
+        {
+            command: `node ${path.join(__dirname, 'chesscomServer.mjs')}`,
+            url: `${CHESSCOM_ORIGIN}/health`,
+            reuseExistingServer: !isCI,
+            env: { CHESSCOM_SERVER_PORT: String(CHESSCOM_PORT) },
+        },
+        {
+            command: isCI ? 'npm run start:build' : 'npm run start:test',
+            url: 'http://localhost:3000',
+            reuseExistingServer: !isCI,
+            cwd: path.join(__dirname, '..'),
+            timeout: isCI ? 60 * 1000 : 120 * 1000,
+            env: { CHESSCOM_ORIGIN },
+        },
+    ],
 });
