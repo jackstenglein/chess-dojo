@@ -153,8 +153,8 @@ importers:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.2.18)(react@19.2.8)(supports-color@7.2.0)
       react-minimal-pie-chart:
-        specifier: ^9.1.2
-        version: 9.1.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: ^9.1.3
+        version: 9.1.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react-resizable:
         specifier: ^4.0.2
         version: 4.0.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -4426,8 +4426,8 @@ packages:
       '@types/react': '>=18'
       react: '>=18'
 
-  react-minimal-pie-chart@9.1.2:
-    resolution: {integrity: sha512-fX5kuhM1rrpPdgb6iWPpqfBB2K6AUk8p1Pz99MhA5OW5Gaj+Qvv5ulz20tsbI/dwh0UKYBnYYrKlZFqMor8igg==}
+  react-minimal-pie-chart@9.1.3:
+    resolution: {integrity: sha512-wrxB7QVeNsWYUCEp4k8LJQ+p87/DD7Y6J3DI1Qk6pRXKCH4hv2bK+d4490/TKyBdQFrV9tFyry1M/0wMyho1KA==}
     peerDependencies:
       react: ^16.8.0 || ^17 || ^18 || ^19
       react-dom: ^16.8.0 || ^17 || ^18 || ^19
@@ -9760,7 +9760,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  react-minimal-pie-chart@9.1.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+  react-minimal-pie-chart@9.1.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
