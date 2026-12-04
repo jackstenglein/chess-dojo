@@ -24,8 +24,8 @@ import { getRoundState, listMatchRoundIds, requireMatchRound } from './lichess';
  */
 const EVALS_TTL_MS = 2000;
 const LEADERBOARD_TTL_MS = 15000;
-/** The overall leaderboard reads every game of the match, so it is kept a minute. */
-const OVERALL_TTL_MS = 60_000;
+/** Finished games are kept, so only the game on now is read again: a few seconds is enough. */
+const OVERALL_TTL_MS = 5000;
 
 const evalsCache = new Map<string, { at: number; response: WcEvalsResponse }>();
 const leaderboardCache = new Map<string, { at: number; leaderboard: WcLeaderboard }>();
@@ -77,11 +77,37 @@ export const leaderboard: APIGatewayProxyHandlerV2 = async (event) => {
     }
 };
 
+/**
+ * Each game's right guesses as last read. A finished game never changes, so it
+ * is read once; a game on now is read again, and if Lichess or the database
+ * fails, its last good board is used, so the total never drops a game.
+ */
+const gameBoards = new Map<string, { entries: WcLeaderboardEntry[]; final: boolean }>();
+
+async function readGame(roundId: string): Promise<WcLeaderboardEntry[]> {
+    const [state, all] = await Promise.all([getRoundState(roundId), listGuesses(roundId)]);
+    const entries = scoreGuesses(state.played, all);
+    gameBoards.set(roundId, { entries, final: state.result !== '*' });
+    return entries;
+}
+
 /** One game's right guesses, or none if the game can't be read (not started yet). */
 async function gameEntries(roundId: string): Promise<WcLeaderboardEntry[]> {
+    const known = gameBoards.get(roundId);
+    if (known?.final) {
+        return known.entries;
+    }
     try {
-        const [state, all] = await Promise.all([getRoundState(roundId), listGuesses(roundId)]);
-        return scoreGuesses(state.played, all);
+        return await readGame(roundId);
+    } catch {
+        if (known) {
+            return known.entries;
+        }
+    }
+    // Not read before: try once more, since a game left out changes the total.
+    try {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return await readGame(roundId);
     } catch {
         return [];
     }
