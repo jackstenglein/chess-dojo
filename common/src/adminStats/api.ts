@@ -488,6 +488,42 @@ export interface AdminDashboard {
     activity: Record<AdminEngagementPeriod, AdminDashboardActivity>;
     /** Where the subscription dates came from, in members. */
     sources: AdminLifetime['sources'];
+    /** Starter Plan progress since its launch. Missing from numbers built before it was added. */
+    starterProgress?: AdminStarterProgress;
+}
+
+/** The training cohorts in groups of 500 points, by the cohort's lower bound. */
+export const ADMIN_STARTER_GROUPS = [
+    '0-500',
+    '500-1000',
+    '1000-1500',
+    '1500-2000',
+    '2000+',
+] as const;
+export type AdminStarterGroup = (typeof ADMIN_STARTER_GROUPS)[number];
+
+/** Starter Plan numbers for one kind of member, one value per day. */
+export interface AdminStarterSeries {
+    /** Members with a training cohort at the end of the day. */
+    members: number[];
+    /** Of those, the members who had begun the Starter Plan by then. */
+    started: number[];
+    /** The sum of those members' share of Starter Plan tasks done by then (0 to 100). */
+    percentSum: number[];
+    /** Starter Plan tasks marked done that day. */
+    tasks: number[];
+}
+
+/**
+ * Starter Plan progress, one value per day (UTC) from the day the plan
+ * launched (ADMIN_STATS_STARTER_LAUNCH) to the day the numbers were built.
+ * Members are split by whether they had a paid subscription that day and by
+ * the training cohort they are in now.
+ */
+export interface AdminStarterProgress {
+    /** The first day of the daily arrays, as YYYY-MM-DD: the launch day. */
+    firstDay: string;
+    series: Record<'free' | 'paid', Record<AdminStarterGroup, AdminStarterSeries>>;
 }
 
 /** The task categories time is counted under; anything else counts as Other. */

@@ -40,7 +40,7 @@ export class ActiveDays {
 }
 
 /** Joins periods that overlap or touch, whatever their tier. */
-function unionPeriods(periods: SubscribedPeriod[]): SubscribedPeriod[] {
+export function unionPeriods(periods: SubscribedPeriod[]): SubscribedPeriod[] {
     const union: SubscribedPeriod[] = [];
     for (const period of [...periods].sort((a, b) => a.start - b.start)) {
         const last = union[union.length - 1];
@@ -62,7 +62,11 @@ function customPlanDay(user: StatsUser): number | undefined {
  * Returns the day the member began the Dojo Starter Plan: the first starter
  * task they marked done, else when they joined (or the launch, if later).
  */
-function starterPlanDay(user: StatsUser, created: number, launch: number): number | undefined {
+export function starterPlanDay(
+    user: StatsUser,
+    created: number,
+    launch: number,
+): number | undefined {
     if (!hasStartedStarterPlan(user.tutorials)) return undefined;
     const times = starterTaskTimes(user.tutorials);
     return times.length ? toDay(Math.min(...times)) : Math.max(created, launch);
