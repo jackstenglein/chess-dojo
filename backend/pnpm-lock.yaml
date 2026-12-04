@@ -45,8 +45,8 @@ importers:
         specifier: ^39.0.1
         version: 39.0.1(supports-color@8.1.1)
       '@jackstenglein/chess':
-        specifier: ^2.2.21
-        version: 2.2.21
+        specifier: ^2.3.0
+        version: 2.3.0
       '@jackstenglein/chess-dojo-common':
         specifier: file:../common
         version: file:../common(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -672,11 +672,11 @@ packages:
   '@jackstenglein/chess-dojo-common@file:../common':
     resolution: {directory: ../common, type: directory}
 
-  '@jackstenglein/chess@2.2.21':
-    resolution: {integrity: sha512-Y77sPhR3UeTaugZURpTj6wDnqlkbKn+VE371xMiJmb0qmDtbvKSBx//14zf114+tm5BfWfW5C0oAL2r+w34m4Q==}
+  '@jackstenglein/chess@2.3.0':
+    resolution: {integrity: sha512-pMBATjfZKrNZNjPd+jpg4xmCPv2MnJF3Rg0csBEw0sASlP91PfhAPg/cs9f5pnWO1Tt5WhFV2TOXcPEy6NMN0g==}
 
-  '@jackstenglein/pgn-parser@2.0.13':
-    resolution: {integrity: sha512-QnvOdpRxeOvVp8gfQFk8FJfb/2G4x9upMnenkSEfH/0xNUlvR5nTfO3Ug2x3M5V6wEV/7WupA2tBuOK8PuBlnA==}
+  '@jackstenglein/pgn-parser@2.0.14':
+    resolution: {integrity: sha512-USiYhVuy+cFzHdHlCOeC0HSYHiGBG0UPlEGXNQ21zMBj1QHx35tWpbuCLGky6016JaQ4fqKrzqhYhKdQMNBLaw==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -4778,7 +4778,7 @@ snapshots:
 
   '@jackstenglein/chess-dojo-common@file:../common(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
-      '@jackstenglein/chess': 2.2.21
+      '@jackstenglein/chess': 2.3.0
       axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       globals: 17.12.0
       ml-regression-simple-linear: 3.0.1
@@ -4789,12 +4789,12 @@ snapshots:
       - debug
       - supports-color
 
-  '@jackstenglein/chess@2.2.21':
+  '@jackstenglein/chess@2.3.0':
     dependencies:
-      '@jackstenglein/pgn-parser': 2.0.13
+      '@jackstenglein/pgn-parser': 2.0.14
       chess.js: 1.4.0
 
-  '@jackstenglein/pgn-parser@2.0.13': {}
+  '@jackstenglein/pgn-parser@2.0.14': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
