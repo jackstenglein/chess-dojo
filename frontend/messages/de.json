@@ -4699,7 +4699,8 @@
         "seeAll": "Alle anzeigen",
         "open": "Öffnen",
         "new": "NEU",
-        "manage": "Karten verwalten"
+        "manage": "Karten verwalten",
+        "markRead": "Als gelesen markieren"
     },
     "starterPlanSwitch": {
         "title": "Zum Starter-Plan wechseln?",

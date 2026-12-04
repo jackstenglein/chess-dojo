@@ -13,14 +13,8 @@ const api = vi.hoisted(() => ({
     ),
     updateWhatsNewCard: vi.fn(),
     deleteWhatsNewCard: vi.fn(),
-    uploadWhatsNewImage: vi.fn(() =>
-        Promise.resolve('https://pictures.example.com/whats-new/abc.webp'),
-    ),
 }));
 vi.mock('@/api/whatsNewApi', () => api);
-vi.mock('@/components/whatsNew/resizeImage', () => ({
-    resizeImageForUpload: vi.fn(() => Promise.resolve({ contentType: 'image/webp', data: 'AAAA' })),
-}));
 vi.mock('@/components/navigation/Link', () => ({
     Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
         <a href={href}>{children}</a>
@@ -59,7 +53,7 @@ describe('AdminWhatsNewPage', () => {
                     title: 'Try the Dojo Starter Plan',
                     link: '/starter-plan',
                     active: true,
-                    imageUrl: undefined,
+                    icon: 'rocket',
                 }),
             ),
         );
@@ -78,24 +72,27 @@ describe('AdminWhatsNewPage', () => {
         expect(screen.getByRole('button', { name: 'Create card' })).toBeDisabled();
     });
 
-    it('uploads an image and uses it as the thumbnail', async () => {
+    it('lets admins pick an icon for the card', async () => {
         renderPage();
         await screen.findByText('No cards yet.');
-        const file = new File(['x'], 'rush.png', { type: 'image/png' });
-        fireEvent.change(screen.getByTestId('whats-new-image-input'), {
-            target: { files: [file] },
-        });
+        expect(screen.getByRole('button', { name: 'General' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
 
+        fireEvent.click(screen.getByText('Dojo Rush'));
+        expect(screen.getByRole('button', { name: 'Puzzles / tactics' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Tournaments' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create card' }));
         await waitFor(() =>
-            expect(screen.getByLabelText(/^Image URL/)).toHaveValue(
-                'https://pictures.example.com/whats-new/abc.webp',
+            expect(api.createWhatsNewCard).toHaveBeenCalledWith(
+                expect.objectContaining({ icon: 'trophy', link: '/puzzles/rush' }),
             ),
         );
-        expect(api.uploadWhatsNewImage).toHaveBeenCalledWith({
-            contentType: 'image/webp',
-            data: 'AAAA',
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-        expect(screen.getByLabelText(/^Image URL/)).toHaveValue('');
+        expect(api.createWhatsNewCard.mock.calls[0][0]).not.toHaveProperty('imageUrl');
     });
 });

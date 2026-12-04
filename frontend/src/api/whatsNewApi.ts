@@ -1,9 +1,6 @@
-import { getConfig } from '@/config';
 import {
     CreateWhatsNewCardRequest,
     UpdateWhatsNewCardRequest,
-    UploadWhatsNewImageRequest,
-    UploadWhatsNewImageResponse,
     WhatsNewCard,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { AxiosResponse } from 'axios';
@@ -50,15 +47,4 @@ export function deleteWhatsNewCard(id: string): Promise<AxiosResponse<{ id: stri
     return axiosService.delete<{ id: string }>(`/whats-new/${encodeURIComponent(id)}`, {
         functionName: 'deleteWhatsNewCard',
     });
-}
-
-/**
- * Uploads a What's New thumbnail to the public pictures bucket. Admins only.
- * @returns The public URL of the uploaded image.
- */
-export async function uploadWhatsNewImage(request: UploadWhatsNewImageRequest): Promise<string> {
-    const res = await axiosService.post<UploadWhatsNewImageResponse>('/whats-new/images', request, {
-        functionName: 'uploadWhatsNewImage',
-    });
-    return `${getConfig().media.picturesBucket}/${res.data.key}`;
 }

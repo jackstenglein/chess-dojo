@@ -4699,7 +4699,8 @@
         "seeAll": "Tout voir",
         "open": "Ouvrir",
         "new": "NOUVEAU",
-        "manage": "Gérer les cartes"
+        "manage": "Gérer les cartes",
+        "markRead": "Marquer comme lu"
     },
     "starterPlanSwitch": {
         "title": "Passer au plan de démarrage ?",

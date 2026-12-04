@@ -6,23 +6,23 @@ import {
     deleteWhatsNewCard,
     listWhatsNewCards,
     updateWhatsNewCard,
-    uploadWhatsNewImage,
 } from '@/api/whatsNewApi';
 import { Link } from '@/components/navigation/Link';
 import { STARTER_PLAN_SWITCH_PATH } from '@/components/profile/trainingPlan/starter/starterLinks';
-import { resizeImageForUpload } from '@/components/whatsNew/resizeImage';
 import { invalidateWhatsNew } from '@/components/whatsNew/useWhatsNew';
 import { WhatsNewCardItem } from '@/components/whatsNew/WhatsNewCardItem';
+import { WHATS_NEW_ICON_OPTIONS } from '@/components/whatsNew/whatsNewIcons';
 import LoadingPage from '@/loading/LoadingPage';
 import {
     WHATS_NEW_DESCRIPTION_MAX,
+    WHATS_NEW_ICONS,
     WHATS_NEW_TITLE_MAX,
     WhatsNewCard,
+    WhatsNewIcon,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
-import UploadIcon from '@mui/icons-material/Upload';
 import {
     Box,
     Button,
@@ -40,6 +40,8 @@ import {
     Stack,
     Switch,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -49,7 +51,7 @@ interface Draft {
     title: string;
     description: string;
     link: string;
-    imageUrl: string;
+    icon: WhatsNewIcon;
     active: boolean;
 }
 
@@ -57,7 +59,7 @@ const EMPTY_DRAFT: Draft = {
     title: '',
     description: '',
     link: '',
-    imageUrl: '',
+    icon: 'sparkle',
     active: true,
 };
 
@@ -71,6 +73,7 @@ const TEMPLATES: { label: string; draft: Draft }[] = [
             description:
                 'Solve as many puzzles as you can against the clock, and track your best runs.',
             link: '/puzzles/rush',
+            icon: 'puzzle',
         },
     },
     {
@@ -81,6 +84,7 @@ const TEMPLATES: { label: string; draft: Draft }[] = [
             description:
                 'A short guided plan that shows how Dojo training works. Everything you have already done stays completed.',
             link: STARTER_PLAN_SWITCH_PATH,
+            icon: 'rocket',
         },
     },
 ];
@@ -89,21 +93,12 @@ function isValidLink(link: string) {
     return link.startsWith('/') || /^https?:\/\/\S+$/.test(link);
 }
 
-function isValidUrl(url: string) {
-    try {
-        new URL(url);
-        return /^https?:/.test(url);
-    } catch {
-        return false;
-    }
-}
-
 function toDraft(card: WhatsNewCard): Draft {
     return {
         title: card.title,
         description: card.description,
         link: card.link,
-        imageUrl: card.imageUrl ?? '',
+        icon: card.icon ?? 'sparkle',
         active: card.active,
     };
 }
@@ -112,7 +107,6 @@ function toDraft(card: WhatsNewCard): Draft {
 export function AdminWhatsNewPage() {
     const listRequest = useRequest();
     const saveRequest = useRequest<string>();
-    const uploadRequest = useRequest();
     const [cards, setCards] = useState<WhatsNewCard[]>();
     const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
     const [editingId, setEditingId] = useState<string>();
@@ -137,30 +131,14 @@ export function AdminWhatsNewPage() {
     const titleError = draft.title.trim().length > WHATS_NEW_TITLE_MAX;
     const descriptionError = draft.description.trim().length > WHATS_NEW_DESCRIPTION_MAX;
     const linkError = draft.link.trim() !== '' && !isValidLink(draft.link.trim());
-    const imageError = draft.imageUrl.trim() !== '' && !isValidUrl(draft.imageUrl.trim());
     const canSave =
         draft.title.trim() !== '' &&
         draft.link.trim() !== '' &&
         !titleError &&
         !descriptionError &&
-        !linkError &&
-        !imageError;
+        !linkError;
 
     const update = (fields: Partial<Draft>) => setDraft((d) => ({ ...d, ...fields }));
-
-    const onUploadImage = async (file: File | undefined) => {
-        if (!file) {
-            return;
-        }
-        uploadRequest.onStart();
-        try {
-            const imageUrl = await uploadWhatsNewImage(await resizeImageForUpload(file));
-            update({ imageUrl });
-            uploadRequest.onSuccess();
-        } catch (err) {
-            uploadRequest.onFailure(err);
-        }
-    };
 
     const resetForm = () => {
         setDraft(EMPTY_DRAFT);
@@ -178,25 +156,18 @@ export function AdminWhatsNewPage() {
             title: draft.title.trim(),
             description: draft.description.trim(),
             link: draft.link.trim(),
+            icon: draft.icon,
             active: draft.active,
         };
-        const imageUrl = draft.imageUrl.trim();
 
         saveRequest.onStart();
         try {
             if (editingId) {
-                const res = await updateWhatsNewCard({
-                    id: editingId,
-                    ...fields,
-                    imageUrl: imageUrl || null,
-                });
+                const res = await updateWhatsNewCard({ id: editingId, ...fields });
                 replaceCard(res.data);
                 saveRequest.onSuccess('Card updated');
             } else {
-                const res = await createWhatsNewCard({
-                    ...fields,
-                    imageUrl: imageUrl || undefined,
-                });
+                const res = await createWhatsNewCard(fields);
                 replaceCard(res.data);
                 saveRequest.onSuccess('Card created');
             }
@@ -243,7 +214,6 @@ export function AdminWhatsNewPage() {
         <Container sx={{ py: 5 }}>
             <RequestSnackbar request={listRequest} />
             <RequestSnackbar request={saveRequest} showSuccess />
-            <RequestSnackbar request={uploadRequest} />
 
             <Stack direction='row' sx={{ alignItems: 'center', gap: 2, mb: 3 }}>
                 <IconButton component={Link} href='/admin'>
@@ -314,47 +284,30 @@ export function AdminWhatsNewPage() {
                                         : 'Site paths open in the same tab, full URLs in a new tab'
                                 }
                             />
-                            <Stack spacing={1}>
-                                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-                                    <Button
-                                        component='label'
-                                        variant='outlined'
-                                        startIcon={<UploadIcon />}
-                                        loading={uploadRequest.isLoading()}
-                                    >
-                                        Upload image
-                                        <input
-                                            hidden
-                                            type='file'
-                                            accept='image/*'
-                                            data-testid='whats-new-image-input'
-                                            onChange={(e) => {
-                                                void onUploadImage(e.target.files?.[0]);
-                                                e.target.value = '';
-                                            }}
-                                        />
-                                    </Button>
-                                    {draft.imageUrl && (
-                                        <Button
-                                            color='error'
-                                            onClick={() => update({ imageUrl: '' })}
-                                        >
-                                            Remove
-                                        </Button>
-                                    )}
-                                </Stack>
-                                <TextField
-                                    label='Image URL (optional)'
-                                    placeholder='Upload an image or paste https://…'
-                                    value={draft.imageUrl}
-                                    onChange={(e) => update({ imageUrl: e.target.value })}
-                                    error={imageError}
-                                    helperText={
-                                        imageError
-                                            ? 'Must be a full http(s) URL'
-                                            : 'Shown as a small square thumbnail. Uploads are shrunk to 256px.'
+                            <Stack spacing={0.5}>
+                                <Typography variant='body2' color='text.secondary'>
+                                    Icon
+                                </Typography>
+                                <ToggleButtonGroup
+                                    exclusive
+                                    size='small'
+                                    value={draft.icon}
+                                    onChange={(_, icon: WhatsNewIcon | null) =>
+                                        icon && update({ icon })
                                     }
-                                />
+                                    sx={{ flexWrap: 'wrap' }}
+                                >
+                                    {WHATS_NEW_ICONS.map((icon) => {
+                                        const { Icon, label } = WHATS_NEW_ICON_OPTIONS[icon];
+                                        return (
+                                            <Tooltip key={icon} title={label}>
+                                                <ToggleButton value={icon} aria-label={label}>
+                                                    <Icon />
+                                                </ToggleButton>
+                                            </Tooltip>
+                                        );
+                                    })}
+                                </ToggleButtonGroup>
                             </Stack>
                             <FormControlLabel
                                 control={
@@ -368,7 +321,7 @@ export function AdminWhatsNewPage() {
                             <Stack direction='row' spacing={1}>
                                 <Button
                                     variant='contained'
-                                    disabled={!canSave || uploadRequest.isLoading()}
+                                    disabled={!canSave}
                                     loading={saveRequest.isLoading()}
                                     onClick={() => void onSave()}
                                 >
@@ -390,7 +343,6 @@ export function AdminWhatsNewPage() {
                                 card={{
                                     ...draft,
                                     title: draft.title || 'Card title',
-                                    imageUrl: imageError ? undefined : draft.imageUrl || undefined,
                                 }}
                                 unread
                             />

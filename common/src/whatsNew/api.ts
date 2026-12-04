@@ -8,6 +8,30 @@ export const WHATS_NEW_TITLE_MAX = 80;
 export const WHATS_NEW_DESCRIPTION_MAX = 200;
 
 /**
+ * The icons a card can show. Each names what it suits, e.g. puzzle for tactics.
+ * The frontend maps each to an icon; cards without one show sparkle.
+ */
+export const WHATS_NEW_ICONS = [
+    'sparkle',
+    'puzzle',
+    'timer',
+    'rocket',
+    'training',
+    'book',
+    'video',
+    'trophy',
+    'calendar',
+    'community',
+    'chart',
+] as const;
+
+/** Verifies a card's icon. */
+export const WhatsNewIconSchema = z.enum(WHATS_NEW_ICONS);
+
+/** The icon a What's New card shows. */
+export type WhatsNewIcon = z.infer<typeof WhatsNewIconSchema>;
+
+/**
  * A link is either a site-relative path (e.g. /puzzles/rush) or an absolute http(s) URL.
  */
 const linkSchema = z
@@ -30,8 +54,8 @@ export const WhatsNewCardSchema = z.object({
     description: z.string(),
     /** Where the card navigates when clicked. */
     link: z.string(),
-    /** Optional thumbnail image URL. */
-    imageUrl: z.string().optional(),
+    /** The icon shown on the card. Defaults to sparkle. */
+    icon: WhatsNewIconSchema.optional(),
     /** Whether the card is shown to members. */
     active: z.boolean(),
     /** When the card was created, in ISO 8601. Cards are sorted newest first by this. */
@@ -48,7 +72,7 @@ export const createWhatsNewCardRequestSchema = z.object({
     title: z.string().trim().min(1).max(WHATS_NEW_TITLE_MAX),
     description: z.string().trim().max(WHATS_NEW_DESCRIPTION_MAX),
     link: linkSchema,
-    imageUrl: z.url().optional(),
+    icon: WhatsNewIconSchema.optional(),
     active: z.boolean().default(true),
 });
 
@@ -61,8 +85,7 @@ export const updateWhatsNewCardRequestSchema = z.object({
     title: z.string().trim().min(1).max(WHATS_NEW_TITLE_MAX).optional(),
     description: z.string().trim().max(WHATS_NEW_DESCRIPTION_MAX).optional(),
     link: linkSchema.optional(),
-    /** Pass null to remove the image. */
-    imageUrl: z.url().nullable().optional(),
+    icon: WhatsNewIconSchema.optional(),
     active: z.boolean().optional(),
 });
 
@@ -82,28 +105,3 @@ export const listWhatsNewCardsRequestSchema = z.object({
         .transform((v) => v === 'true')
         .optional(),
 });
-
-/** The image types a What's New thumbnail can be uploaded as. */
-export const WhatsNewImageTypeSchema = z.enum(['image/webp', 'image/png', 'image/jpeg']);
-
-/** The largest thumbnail upload, in bytes, after the browser shrinks it. */
-export const WHATS_NEW_IMAGE_MAX_BYTES = 1024 * 1024;
-
-/** Verifies a request to upload a What's New thumbnail. */
-export const uploadWhatsNewImageRequestSchema = z.object({
-    /** The image's MIME type. */
-    contentType: WhatsNewImageTypeSchema,
-    /** The image, base64 encoded. */
-    data: z
-        .string()
-        .min(1)
-        .max(Math.ceil((WHATS_NEW_IMAGE_MAX_BYTES * 4) / 3) + 4),
-});
-
-/** A request to upload a What's New thumbnail. */
-export type UploadWhatsNewImageRequest = z.infer<typeof uploadWhatsNewImageRequestSchema>;
-
-/** The response to an image upload: the image's key in the public pictures bucket. */
-export interface UploadWhatsNewImageResponse {
-    key: string;
-}

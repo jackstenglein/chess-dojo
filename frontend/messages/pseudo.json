@@ -4699,7 +4699,8 @@
         "seeAll": "[T] See all",
         "open": "[T] Open",
         "new": "[T] NEW",
-        "manage": "[T] Manage cards"
+        "manage": "[T] Manage cards",
+        "markRead": "[T] Mark as read"
     },
     "starterPlanSwitch": {
         "title": "[T] Switch to the Starter Plan?",

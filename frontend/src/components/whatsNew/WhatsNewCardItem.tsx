@@ -1,19 +1,19 @@
 'use client';
 
 import { WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { Box, Card, CardActionArea, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { isExternalLink } from './useWhatsNewCardClick';
+import { WhatsNewIconView } from './whatsNewIcons';
 
 /** The size of the card's thumbnail, in px. */
 const THUMBNAIL_SIZE = 56;
 
 export interface WhatsNewCardItemProps {
     /** The card to show. Fields may be partial while an admin is drafting it. */
-    card: Pick<WhatsNewCard, 'title' | 'description' | 'link' | 'imageUrl'>;
+    card: Pick<WhatsNewCard, 'title' | 'description' | 'link' | 'icon'>;
     /** Whether to highlight the card as new. */
     unread?: boolean;
     /** Called when the card is clicked. Omit for a static preview. */
@@ -47,7 +47,6 @@ export function WhatsNewCardItem({ card, unread, onClick }: WhatsNewCardItemProp
                             height: THUMBNAIL_SIZE,
                             flexShrink: 0,
                             borderRadius: 1.5,
-                            overflow: 'hidden',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -55,16 +54,7 @@ export function WhatsNewCardItem({ card, unread, onClick }: WhatsNewCardItemProp
                             color: 'primary.contrastText',
                         }}
                     >
-                        {card.imageUrl ? (
-                            <Box
-                                component='img'
-                                src={card.imageUrl}
-                                alt=''
-                                sx={{ width: 1, height: 1, objectFit: 'cover' }}
-                            />
-                        ) : (
-                            <AutoAwesomeIcon />
-                        )}
+                        <WhatsNewIconView icon={card.icon} />
                     </Box>
 
                     <Stack sx={{ minWidth: 0, flexGrow: 1 }}>
