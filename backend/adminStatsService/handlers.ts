@@ -18,6 +18,8 @@ import {
     success,
 } from '../directoryService/api';
 import { dynamo, getUser, USER_TABLE } from '../directoryService/database';
+import { computeCustomPlanStats } from './customPlans';
+import { computeAccountScorecard } from './scorecard';
 import { computeStarterStats, StarterRequirement, starterTaskIds } from './starter';
 import {
     computeAccountStats,
@@ -57,6 +59,8 @@ export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
             generatedAt: now.toISOString(),
             ...stats,
             starter: computeStarterStats(users, requirements),
+            customPlans: computeCustomPlanStats(users, requirements, now),
+            scorecard: computeAccountScorecard(users, history, now),
             history,
         };
         return success(response);
@@ -82,16 +86,22 @@ export const snapshotHandler = async () => {
 /**
  * Reads every account (only the fields the stats need), one cohort at a time in parallel.
  * @param progressIds The ids of the tasks to also read each account's progress on.
+ * @param extraAttributes More attributes to read, for the callers that need them.
  */
-export async function listStatsUsers(progressIds: string[] = []): Promise<StatsUser[]> {
+export async function listStatsUsers(
+    progressIds: string[] = [],
+    extraAttributes: string[] = [],
+): Promise<StatsUser[]> {
     const pages = await Promise.all(
-        [...dojoCohorts, NO_COHORT].map((cohort) => listCohortUsers(cohort, progressIds)),
+        [...dojoCohorts, NO_COHORT].map((cohort) =>
+            listCohortUsers(cohort, progressIds, extraAttributes),
+        ),
     );
     return pages.flat();
 }
 
 /** Returns the Dojo tasks with the fields the Starter Plan stats need. */
-async function listStarterRequirements(): Promise<StarterRequirement[]> {
+export async function listStarterRequirements(): Promise<StarterRequirement[]> {
     const requirements: StarterRequirement[] = [];
     let startKey: Record<string, AttributeValue> | undefined;
     do {
@@ -121,7 +131,11 @@ async function listStarterRequirements(): Promise<StarterRequirement[]> {
     return requirements;
 }
 
-async function listCohortUsers(cohort: string, progressIds: string[]): Promise<StatsUser[]> {
+async function listCohortUsers(
+    cohort: string,
+    progressIds: string[],
+    extraAttributes: string[],
+): Promise<StatsUser[]> {
     const names: Record<string, string> = { '#cohort': 'dojoCohort' };
     if (progressIds.length) names['#progress'] = 'progress';
     const progress = progressIds.map((id, i) => {
@@ -131,7 +145,7 @@ async function listCohortUsers(cohort: string, progressIds: string[]): Promise<S
     if (progressIds.length) names['#counts'] = 'counts';
     const projection = [
         ...progress,
-        ...STATS_USER_ATTRIBUTES.map((path) =>
+        ...[...STATS_USER_ATTRIBUTES, ...extraAttributes].map((path) =>
             path
                 .split('.')
                 .map((part) => {

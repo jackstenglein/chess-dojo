@@ -99,11 +99,13 @@ function bucketOf(percent: number): number {
  * @param requirements Every Dojo task.
  * @param since Only members who joined, or marked a starter task done, from this time on
  *   (ms) are counted. Defaults to the launch on the live site.
+ * @param onMember Called for each member counted, with their share of tasks done (0 to 100).
  */
 export function computeStarterStats(
     users: Iterable<StatsUser>,
     requirements: StarterRequirement[],
     since: number = Date.parse(ADMIN_STATS_STARTER_LAUNCH),
+    onMember?: (user: StatsUser, percent: number) => void,
 ): AdminStatsStarter {
     const tasks = requirements
         .map((task) => ({ task, step: starterStepOf(task) }))
@@ -179,6 +181,7 @@ export function computeStarterStats(
         }
 
         const percent = (100 * done) / plan.length;
+        onMember?.(user, percent);
         const finished = !!tutorials[STARTER_PLAN_FINISHED_KEY];
         const minutes = [...records.values()].reduce((sum, m) => sum + m, 0);
         const memberGroups = [groups.all];
