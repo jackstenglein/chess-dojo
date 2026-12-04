@@ -233,8 +233,8 @@ export function RatingHistoryChart({
                 {
                     label,
                     data: data.map((d) => d.rating),
-                    // Ratings hold until the next update, so step instead of sloping between points.
-                    curve: 'stepAfter',
+                    // Straight lines between ratings read cleaner than stair steps.
+                    curve: 'linear',
                     showMark: data.length === 1,
                     valueFormatter: (value) => `${value ?? ''}`,
                 },
