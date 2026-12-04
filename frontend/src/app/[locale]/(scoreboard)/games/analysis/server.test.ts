@@ -139,12 +139,12 @@ describe('getChesscomGame', () => {
 
     it('uses CHESSCOM_ORIGIN when it is set', async () => {
         vi.stubEnv('CHESSCOM_ORIGIN', 'http://localhost:3999');
-        axiosGetMock.mockResolvedValue({ data: await fixture('live-108036079387.json') });
+        axiosGetMock.mockResolvedValue({ data: await fixture('live-107855985867.json') });
         const { getChesscomGame } = await importServer();
 
-        await getChesscomGame('https://www.chess.com/analysis/game/live/108036079387');
+        await getChesscomGame('https://www.chess.com/live/game/107855985867');
         expect(axiosGetMock).toHaveBeenCalledWith(
-            'http://localhost:3999/callback/live/game/108036079387',
+            'http://localhost:3999/callback/live/game/107855985867',
         );
     });
 });
