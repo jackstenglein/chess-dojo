@@ -48,7 +48,7 @@ interface Range {
     grouping: Period;
 }
 
-const RANGES: Range[] = [
+export const RANGES: Range[] = [
     { label: '1D', name: 'the last day', days: 1, grouping: 'day' },
     { label: '1W', name: 'the last 7 days', days: 7, grouping: 'day' },
     { label: '1M', name: 'the last 30 days', days: 30, grouping: 'day' },
@@ -68,7 +68,7 @@ const GROUPINGS: { value: Period; label: string; minDays: number; maxDays: numbe
 ];
 
 /** The membership tiers and plans, each with the one colour it has on every chart. */
-const TIER_INFO: Record<AdminPaidTier, { label: string; color: string }> = {
+export const TIER_INFO: Record<AdminPaidTier, { label: string; color: string }> = {
     BASIC: { label: 'Core', color: '#5b7cfa' },
     LECTURE: { label: 'Workshop', color: '#4fc3a1' },
     GAME_REVIEW: { label: 'Sensei Review', color: '#f5c451' },
@@ -77,12 +77,12 @@ const FREE_COLOR = '#b8bcc4';
 const STARTER_COLOR = '#f08a5d';
 const CUSTOM_COLOR = '#b08bf0';
 
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
+export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
 const oneDecimal = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
 /** The periods of a date range: each one's key and the daily values it covers. */
-interface Buckets {
+export interface Buckets {
     keys: string[];
     /** For each period, the first and last index into the daily arrays, both included. */
     spans: [number, number][];
@@ -92,9 +92,13 @@ interface Buckets {
 }
 
 /** Splits the last `days` days of the daily arrays into periods. */
-function bucketDays(dashboard: AdminDashboard, days: number, grouping: Period): Buckets {
-    const length = dashboard.freeSignups.length;
-    const first = Date.parse(`${dashboard.firstDay}T00:00:00Z`);
+export function bucketDays(
+    firstDay: string,
+    length: number,
+    days: number,
+    grouping: Period,
+): Buckets {
+    const first = Date.parse(`${firstDay}T00:00:00Z`);
     const from = days > 0 ? Math.max(0, length - days) : 0;
     const keys: string[] = [];
     const spans: [number, number][] = [];
@@ -111,14 +115,14 @@ function bucketDays(dashboard: AdminDashboard, days: number, grouping: Period): 
 }
 
 /** Adds up a daily count over each period. */
-const perPeriod = (values: number[], buckets: Buckets) =>
+export const perPeriod = (values: number[], buckets: Buckets) =>
     buckets.spans.map(([a, b]) => sum(values.slice(a, b + 1)));
 /** Takes a daily total as it stood at the end of each period. */
 const atPeriodEnd = (values: number[], buckets: Buckets) =>
     buckets.spans.map(([, b]) => values[b] ?? 0);
 
 /** One line of a chart. */
-interface Line {
+export interface Line {
     key: string;
     label: string;
     color: string;
@@ -128,7 +132,7 @@ interface Line {
 }
 
 /** A total against the same stretch of time before it. */
-function Change({ current, previous }: { current: number; previous?: number }) {
+export function Change({ current, previous }: { current: number; previous?: number }) {
     if (previous === undefined) return null;
     const change = current - previous;
     const relative = previous > 0 ? ` (${oneDecimal(Math.abs((change / previous) * 100))}%)` : '';
@@ -148,7 +152,7 @@ function Change({ current, previous }: { current: number; previous?: number }) {
 }
 
 /** A card with a title, a line chart and a legend of buttons that show or hide each line. */
-function LineCard({
+export function LineCard({
     title,
     subtitle,
     lines,
@@ -156,6 +160,7 @@ function LineCard({
     grouping,
     format,
     whole,
+    negative,
     headline,
     action,
     testId,
@@ -168,6 +173,8 @@ function LineCard({
     format: (value: number) => string;
     /** Whether the values are whole numbers, so the axis only marks those. */
     whole?: boolean;
+    /** Whether the values can fall below zero. */
+    negative?: boolean;
     headline?: ReactNode;
     action?: ReactNode;
     testId: string;
@@ -247,7 +254,7 @@ function LineCard({
                     ]}
                     yAxis={[
                         {
-                            min: 0,
+                            min: negative ? undefined : 0,
                             tickMinStep: whole ? 1 : undefined,
                             valueFormatter: (value: number) => format(value),
                         },
@@ -267,6 +274,99 @@ function LineCard({
     );
 }
 
+/** The date range and grouping buttons, which stay in view while the page scrolls. */
+export function RangeControls({
+    rangeIndex,
+    grouping,
+    length,
+    builtAt,
+    onChange,
+}: {
+    rangeIndex: number;
+    grouping: Period;
+    /** How many days of data there are. */
+    length: number;
+    builtAt: string;
+    onChange: (rangeIndex: number, grouping: Period) => void;
+}) {
+    // The same rule the site header uses to hide itself.
+    const isMedium = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'));
+    const scrolledDown = useScrollTrigger({ threshold: 20 });
+    const headerShown = !scrolledDown || isMedium;
+
+    const daysOf = (index: number) =>
+        RANGES[index].days > 0 ? Math.min(RANGES[index].days, length) : length;
+    const rangeDays = daysOf(rangeIndex);
+    const allowed = (g: (typeof GROUPINGS)[number], days: number) =>
+        days >= g.minDays && days <= g.maxDays;
+    const pickRange = (index: number) => {
+        const current = GROUPINGS.find((g) => g.value === grouping);
+        const keep = current && allowed(current, daysOf(index));
+        onChange(index, keep ? grouping : RANGES[index].grouping);
+    };
+
+    return (
+        <Stack
+            direction='row'
+            sx={{
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                columnGap: 2,
+                rowGap: 1,
+                position: 'sticky',
+                // Below the site header, which is fixed over the page and, on
+                // narrow screens, slides away while scrolling down.
+                top: headerShown ? 'var(--navbar-height)' : 0,
+                transition: 'top 225ms',
+                zIndex: 2,
+                py: 1,
+                bgcolor: 'background.default',
+            }}
+            data-testid='admin-overview-controls'
+        >
+            <ToggleButtonGroup
+                size='small'
+                exclusive
+                value={rangeIndex}
+                onChange={(_, value: number | null) => value !== null && pickRange(value)}
+                data-testid='admin-overview-range'
+            >
+                {RANGES.map((r, i) => (
+                    <ToggleButton key={r.label} value={i}>
+                        {r.label}
+                    </ToggleButton>
+                ))}
+            </ToggleButtonGroup>
+            <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
+                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                    Group by
+                </Typography>
+                <ToggleButtonGroup
+                    size='small'
+                    exclusive
+                    value={grouping}
+                    onChange={(_, value: Period | null) => value && onChange(rangeIndex, value)}
+                    data-testid='admin-overview-grouping'
+                >
+                    {GROUPINGS.map((g) => (
+                        <ToggleButton
+                            key={g.value}
+                            value={g.value}
+                            disabled={!allowed(g, rangeDays)}
+                        >
+                            {g.label}
+                        </ToggleButton>
+                    ))}
+                </ToggleButtonGroup>
+            </Stack>
+            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                Built {formatPeriodLong(builtAt.slice(0, 10), 'day')}; rebuilt every night. Days are
+                in UTC.
+            </Typography>
+        </Stack>
+    );
+}
+
 /**
  * The Overview tab: free sign-ups, paid sign-ups by tier, how active paid
  * members are, how many free members take up a plan, and a summary of the
@@ -278,10 +378,6 @@ export function Overview() {
     const [activityMetric, setActivityMetric] = useState<'percent' | 'count'>('percent');
     const [dashboard, setDashboard] = useState<AdminDashboard>();
     const [failed, setFailed] = useState(false);
-    // The same rule the site header uses to hide itself.
-    const isMedium = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'));
-    const scrolledDown = useScrollTrigger({ threshold: 20 });
-    const headerShown = !scrolledDown || isMedium;
     const range = RANGES[rangeIndex];
 
     useEffect(() => {
@@ -299,22 +395,12 @@ export function Overview() {
     }, []);
 
     const length = dashboard?.freeSignups.length ?? 0;
-    const rangeDays = range.days > 0 ? Math.min(range.days, length) : length;
-    const allowed = (g: (typeof GROUPINGS)[number]) =>
-        rangeDays >= g.minDays && rangeDays <= g.maxDays;
-
-    const pickRange = (index: number) => {
-        setRangeIndex(index);
-        const next = RANGES[index];
-        const days = next.days > 0 ? Math.min(next.days, length) : length;
-        const current = GROUPINGS.find((g) => g.value === grouping);
-        if (!current || days < current.minDays || days > current.maxDays) {
-            setGrouping(next.grouping);
-        }
-    };
 
     const buckets = useMemo(
-        () => (dashboard ? bucketDays(dashboard, range.days, grouping) : undefined),
+        () =>
+            dashboard
+                ? bucketDays(dashboard.firstDay, dashboard.freeSignups.length, range.days, grouping)
+                : undefined,
         [dashboard, range, grouping],
     );
 
@@ -372,60 +458,16 @@ export function Overview() {
 
     return (
         <Stack spacing={3}>
-            <Stack
-                direction='row'
-                sx={{
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    columnGap: 2,
-                    rowGap: 1,
-                    position: 'sticky',
-                    // Below the site header, which is fixed over the page and, on
-                    // narrow screens, slides away while scrolling down.
-                    top: headerShown ? 'var(--navbar-height)' : 0,
-                    transition: 'top 225ms',
-                    zIndex: 2,
-                    py: 1,
-                    bgcolor: 'background.default',
+            <RangeControls
+                rangeIndex={rangeIndex}
+                grouping={grouping}
+                length={length}
+                builtAt={dashboard.builtAt}
+                onChange={(index, g) => {
+                    setRangeIndex(index);
+                    setGrouping(g);
                 }}
-                data-testid='admin-overview-controls'
-            >
-                <ToggleButtonGroup
-                    size='small'
-                    exclusive
-                    value={rangeIndex}
-                    onChange={(_, value: number | null) => value !== null && pickRange(value)}
-                    data-testid='admin-overview-range'
-                >
-                    {RANGES.map((r, i) => (
-                        <ToggleButton key={r.label} value={i}>
-                            {r.label}
-                        </ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
-                <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
-                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                        Group by
-                    </Typography>
-                    <ToggleButtonGroup
-                        size='small'
-                        exclusive
-                        value={grouping}
-                        onChange={(_, value: Period | null) => value && setGrouping(value)}
-                        data-testid='admin-overview-grouping'
-                    >
-                        {GROUPINGS.map((g) => (
-                            <ToggleButton key={g.value} value={g.value} disabled={!allowed(g)}>
-                                {g.label}
-                            </ToggleButton>
-                        ))}
-                    </ToggleButtonGroup>
-                </Stack>
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                    Built {formatPeriodLong(dashboard.builtAt.slice(0, 10), 'day')}; rebuilt every
-                    night. Days are in UTC.
-                </Typography>
-            </Stack>
+            />
 
             <LineCard
                 title='Free sign-ups'
