@@ -5,12 +5,13 @@
  *
  * It serves the saved games in tests/fixtures/chesscom:
  * - /callback/{live|daily}/game/{id} returns {type}-{id}.json.
- * - /a/{id} and /analysis/game/pgn/{id} return a page with analysis-{id}.pgn, the way
- *   chess.com puts a saved analysis on window.chesscom.
+ * - /a/{id} and /analysis/game/{pgn|live}/{id} return a page with analysis-{id}.pgn,
+ *   the way chess.com puts a saved analysis on window.chesscom.
  */
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import process from 'process';
 import { fileURLToPath } from 'url';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tests/fixtures/chesscom');
@@ -38,7 +39,7 @@ http.createServer((req, res) => {
         }
     }
 
-    const analysis = /^\/(?:a|analysis\/game\/pgn)\/(\w+)$/.exec(pathname);
+    const analysis = /^\/(?:a|analysis\/game(?:\/(?:pgn|live))?)\/(\w+)$/.exec(pathname);
     if (analysis) {
         const pgn = readFixture(`analysis-${analysis[1]}.pgn`);
         if (pgn) {
@@ -51,4 +52,4 @@ http.createServer((req, res) => {
     }
 
     res.writeHead(404).end('Not found');
-}).listen(port, () => console.log(`chess.com stand-in on http://localhost:${port}`));
+}).listen(port);
