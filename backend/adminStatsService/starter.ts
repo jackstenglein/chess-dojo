@@ -75,6 +75,16 @@ function welcomeStepName(name: string): string {
     return name.replace(/(How to Make) \d+$/i, '$1 [your next rating]');
 }
 
+/** One member's Starter Plan: how many tasks it has and which are done. */
+export interface StarterMemberPlan {
+    /** The tasks on the member's plan. */
+    size: number;
+    /** The tasks done. */
+    done: number;
+    /** When the member marked a task of the plan done (ms), for the tasks done that way. */
+    doneTimes: number[];
+}
+
 const emptyGroup = (): AdminStatsStarterGroup => ({
     started: 0,
     finished: 0,
@@ -99,13 +109,14 @@ function bucketOf(percent: number): number {
  * @param requirements Every Dojo task.
  * @param since Only members who joined, or marked a starter task done, from this time on
  *   (ms) are counted. Defaults to the launch on the live site.
- * @param onMember Called for each member counted, with their share of tasks done (0 to 100).
+ * @param onMember Called for each member counted, with their share of tasks done (0 to 100)
+ *   and their plan.
  */
 export function computeStarterStats(
     users: Iterable<StatsUser>,
     requirements: StarterRequirement[],
     since: number = Date.parse(ADMIN_STATS_STARTER_LAUNCH),
-    onMember?: (user: StatsUser, percent: number) => void,
+    onMember?: (user: StatsUser, percent: number, plan: StarterMemberPlan) => void,
 ): AdminStatsStarter {
     const tasks = requirements
         .map((task) => ({ task, step: starterStepOf(task) }))
@@ -124,11 +135,13 @@ export function computeStarterStats(
         const freeOnly = kind === 'free' || kind === 'churned';
         const tutorials = user.tutorials ?? {};
         const records = new Map<string, number>();
+        const recordTimes = new Map<string, number>();
         let latest = user.createdAt ? Date.parse(user.createdAt) || 0 : 0;
         for (const [key, value] of Object.entries(tutorials)) {
             if (!value || !key.startsWith(STARTER_TASK_PREFIX)) continue;
             const [taskId, minutes, time] = key.slice(STARTER_TASK_PREFIX.length).split(':');
             records.set(taskId, Number(minutes) || 0);
+            if (Number(time) > 0) recordTimes.set(taskId, Number(time));
             latest = Math.max(latest, Number(time) || 0);
         }
         if (latest < since) continue;
@@ -181,7 +194,11 @@ export function computeStarterStats(
         }
 
         const percent = (100 * done) / plan.length;
-        onMember?.(user, percent);
+        onMember?.(user, percent, {
+            size: plan.length,
+            done,
+            doneTimes: plan.flatMap(({ task }) => recordTimes.get(task.id) ?? []),
+        });
         const finished = !!tutorials[STARTER_PLAN_FINISHED_KEY];
         const minutes = [...records.values()].reduce((sum, m) => sum + m, 0);
         const memberGroups = [groups.all];

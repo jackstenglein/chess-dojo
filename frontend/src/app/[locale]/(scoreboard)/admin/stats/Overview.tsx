@@ -1,8 +1,12 @@
 import { getAdminUsage } from '@/api/userApi';
 import {
     ADMIN_PAID_TIERS,
+    ADMIN_STARTER_GROUPS,
+    AdminCustomPlanUsage,
     AdminDashboard,
     AdminPaidTier,
+    AdminStarterGroup,
+    AdminStarterProgress,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import {
     Alert,
@@ -11,6 +15,8 @@ import {
     CardContent,
     Chip,
     LinearProgress,
+    MenuItem,
+    Select,
     Stack,
     Table,
     TableBody,
@@ -575,6 +581,22 @@ export function Overview() {
                 testId='admin-overview-adoption'
             />
 
+            {dashboard.starterProgress && (
+                <StarterProgressCard
+                    progress={dashboard.starterProgress}
+                    range={range}
+                    grouping={grouping}
+                />
+            )}
+
+            {dashboard.customPlanUsage && (
+                <CustomPlanUsageCard
+                    usage={dashboard.customPlanUsage}
+                    range={range}
+                    grouping={grouping}
+                />
+            )}
+
             <Box>
                 <Typography variant='h6' sx={{ fontWeight: 'bold' }}>
                     Free tier summary
@@ -632,5 +654,315 @@ function SummaryRow({ metric, value, detail }: { metric: string; value: string; 
             </TableCell>
             <TableCell sx={{ color: 'text.secondary' }}>{detail}</TableCell>
         </TableRow>
+    );
+}
+
+type PlanMembership = 'all' | 'free' | 'paid';
+type PlanGroup = AdminStarterGroup | 'all';
+
+const PLAN_MEMBERSHIPS: Record<PlanMembership, { label: string; name: string }> = {
+    all: { label: 'All members', name: 'members' },
+    free: { label: 'Free members', name: 'free members' },
+    paid: { label: 'Paid members', name: 'paid members' },
+};
+/** The next finer grouping, for when a grouping leaves too few points to draw. */
+const FINER_GROUPING: Partial<Record<Period, Period>> = {
+    year: 'month',
+    month: 'week',
+    week: 'day',
+};
+/** Small shares keep a second decimal so they do not all read 0.0%. */
+const formatSmallPercent = (value: number) =>
+    value > 0 && value < 1 ? `${value.toFixed(2)}%` : formatPercent(value);
+const groupName = (group: AdminStarterGroup) => group.replace('-', '–');
+
+/** Adds up the daily numbers of the members picked, over their tiers and cohort groups. */
+function pickSeries<S extends { [K in keyof S]: number[] }>(
+    series: Record<'free' | 'paid', Record<AdminStarterGroup, S>>,
+    membership: PlanMembership,
+    group: PlanGroup,
+): S {
+    const tiers = membership === 'all' ? (['free', 'paid'] as const) : [membership];
+    const groups = group === 'all' ? ADMIN_STARTER_GROUPS : [group];
+    const all = tiers.flatMap((tier) => groups.map((g) => series[tier][g]));
+    return Object.fromEntries(
+        (Object.keys(all[0]) as (keyof S)[]).map((field) => [
+            field,
+            all[0][field].map((_, i) => sum(all.map((one) => one[field][i]))),
+        ]),
+    ) as S;
+}
+
+/**
+ * Splits a range into periods. Data that began only recently can leave a
+ * coarse grouping with a single point, so a finer one is used until it does not.
+ */
+function fitBuckets(firstDay: string, length: number, days: number, grouping: Period) {
+    let shown = grouping;
+    let buckets = bucketDays(firstDay, length, days, shown);
+    while (buckets.keys.length < 2 && FINER_GROUPING[shown]) {
+        shown = FINER_GROUPING[shown] ?? 'day';
+        buckets = bucketDays(firstDay, length, days, shown);
+    }
+    return { buckets, grouping: shown };
+}
+
+/** The buttons picking a metric, free or paid members and a group of training cohorts. */
+function PlanFilters<M extends string>({
+    metrics,
+    metric,
+    membership,
+    group,
+    onMetric,
+    onMembership,
+    onGroup,
+    testId,
+}: {
+    metrics: Record<M, string>;
+    metric: M;
+    membership: PlanMembership;
+    group: PlanGroup;
+    onMetric: (metric: M) => void;
+    onMembership: (membership: PlanMembership) => void;
+    onGroup: (group: PlanGroup) => void;
+    testId: string;
+}) {
+    return (
+        <Stack direction='row' sx={{ width: 1, alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
+            <ToggleButtonGroup
+                size='small'
+                exclusive
+                value={metric}
+                onChange={(_, value: M | null) => value && onMetric(value)}
+                sx={{ mr: 'auto' }}
+                data-testid={`${testId}-metric`}
+            >
+                {Object.entries<string>(metrics).map(([value, label]) => (
+                    <ToggleButton key={value} value={value} sx={{ textTransform: 'none' }}>
+                        {label}
+                    </ToggleButton>
+                ))}
+            </ToggleButtonGroup>
+            <Select
+                size='small'
+                value={membership}
+                onChange={(event) => onMembership(event.target.value)}
+                sx={{ minWidth: 150 }}
+                data-testid={`${testId}-membership`}
+            >
+                {Object.entries(PLAN_MEMBERSHIPS).map(([value, { label }]) => (
+                    <MenuItem key={value} value={value}>
+                        {label}
+                    </MenuItem>
+                ))}
+            </Select>
+            <Select
+                size='small'
+                value={group}
+                onChange={(event) => onGroup(event.target.value)}
+                sx={{ minWidth: 150 }}
+                data-testid={`${testId}-group`}
+            >
+                <MenuItem value='all'>All cohorts</MenuItem>
+                {ADMIN_STARTER_GROUPS.map((g) => (
+                    <MenuItem key={g} value={g}>
+                        {groupName(g)}
+                    </MenuItem>
+                ))}
+            </Select>
+        </Stack>
+    );
+}
+
+const STARTER_METRICS = {
+    tasks: 'Tasks completed',
+    percent: 'Average completion %',
+    started: 'Started %',
+};
+
+/**
+ * Starter Plan progress since the plan launched: tasks completed, the average
+ * share of the plan done and the share of members who began it, for free or
+ * paid members and one group of training cohorts. Nothing before the launch
+ * is shown, whatever the date range.
+ */
+function StarterProgressCard({
+    progress,
+    range,
+    grouping,
+}: {
+    progress: AdminStarterProgress;
+    range: Range;
+    grouping: Period;
+}) {
+    const [metric, setMetric] = useState<keyof typeof STARTER_METRICS>('tasks');
+    const [membership, setMembership] = useState<PlanMembership>('all');
+    const [group, setGroup] = useState<PlanGroup>('all');
+    const picked = useMemo(
+        () => pickSeries(progress.series, membership, group),
+        [progress, membership, group],
+    );
+
+    const length = picked.members.length;
+    if (length === 0) return null;
+
+    const fit = fitBuckets(progress.firstDay, length, range.days, grouping);
+    const { buckets } = fit;
+    const unit = PERIOD_UNITS[fit.grouping];
+    const launch = formatPeriodLong(progress.firstDay, 'day');
+    const span = range.days === 0 || range.days >= length ? 'since the launch' : `in ${range.name}`;
+    const who = `${PLAN_MEMBERSHIPS[membership].name}${group === 'all' ? '' : ` in the ${groupName(group)} cohorts`}`;
+    const last = length - 1;
+    const members = picked.members[last];
+
+    let line: Pick<Line, 'label' | 'data' | 'headline'>;
+    let subtitle: string;
+    if (metric === 'tasks') {
+        line = {
+            label: `Tasks completed ${span}`,
+            data: perPeriod(picked.tasks, buckets),
+            headline: number(sum(picked.tasks.slice(buckets.from))),
+        };
+        subtitle = `Starter Plan tasks marked done per ${unit} by ${who}.`;
+    } else if (metric === 'percent') {
+        line = {
+            label: 'Average completion now',
+            data: buckets.spans.map(([, b]) =>
+                picked.members[b] ? picked.percentSum[b] / picked.members[b] : 0,
+            ),
+            headline: formatSmallPercent(members ? picked.percentSum[last] / members : 0),
+        };
+        subtitle = `The average share of the Starter Plan done at the end of each ${unit}, over all ${number(members)} ${who}. Members who have not begun count as 0%.`;
+    } else {
+        line = {
+            label: 'Started now',
+            data: buckets.spans.map(([, b]) => share(picked.started[b], picked.members[b])),
+            headline: `${formatSmallPercent(share(picked.started[last], members))} (${number(picked.started[last])} of ${number(members)})`,
+        };
+        subtitle = `The share of ${who} who had begun the Starter Plan by the end of each ${unit}. Beginning it counts; no task needs to be done.`;
+    }
+    const notes = [
+        `Starts at the launch, ${launch}.`,
+        fit.grouping === grouping ? '' : `Shown by ${unit} until there is more history.`,
+        'Cohort groups use the training cohort a member is in now.',
+    ].filter(Boolean);
+
+    return (
+        <LineCard
+            title='Starter Plan progress'
+            subtitle={`${subtitle} ${notes.join(' ')}`}
+            keys={buckets.keys}
+            grouping={fit.grouping}
+            format={metric === 'tasks' ? number : formatSmallPercent}
+            whole={metric === 'tasks'}
+            lines={[{ key: metric, color: STARTER_COLOR, ...line }]}
+            action={
+                <PlanFilters
+                    metrics={STARTER_METRICS}
+                    metric={metric}
+                    membership={membership}
+                    group={group}
+                    onMetric={setMetric}
+                    onMembership={setMembership}
+                    onGroup={setGroup}
+                    testId='admin-overview-starter'
+                />
+            }
+            testId='admin-overview-starter-progress'
+        />
+    );
+}
+
+const CUSTOM_PLAN_METRICS = {
+    plans: 'Plans created',
+    firstPlans: 'New plan makers',
+    withPlan: 'Have a plan %',
+};
+
+/**
+ * Custom plan usage since the first plan was made: plans created, members
+ * making their first plan and the share of members who have one, for free or
+ * paid members and one group of training cohorts.
+ */
+function CustomPlanUsageCard({
+    usage,
+    range,
+    grouping,
+}: {
+    usage: AdminCustomPlanUsage;
+    range: Range;
+    grouping: Period;
+}) {
+    const [metric, setMetric] = useState<keyof typeof CUSTOM_PLAN_METRICS>('plans');
+    const [membership, setMembership] = useState<PlanMembership>('all');
+    const [group, setGroup] = useState<PlanGroup>('all');
+    const picked = useMemo(
+        () => pickSeries(usage.series, membership, group),
+        [usage, membership, group],
+    );
+
+    const length = picked.members.length;
+    if (length === 0) return null;
+
+    const fit = fitBuckets(usage.firstDay, length, range.days, grouping);
+    const { buckets } = fit;
+    const unit = PERIOD_UNITS[fit.grouping];
+    const first = formatPeriodLong(usage.firstDay, 'day');
+    const span =
+        range.days === 0 || range.days >= length ? 'since the first plan' : `in ${range.name}`;
+    const who = `${PLAN_MEMBERSHIPS[membership].name}${group === 'all' ? '' : ` in the ${groupName(group)} cohorts`}`;
+    const last = length - 1;
+    const members = picked.members[last];
+
+    let line: Pick<Line, 'label' | 'data' | 'headline'>;
+    let subtitle: string;
+    if (metric === 'withPlan') {
+        line = {
+            label: 'Have a plan now',
+            data: buckets.spans.map(([, b]) => share(picked.withPlan[b], picked.members[b])),
+            headline: `${formatSmallPercent(share(picked.withPlan[last], members))} (${number(picked.withPlan[last])} of ${number(members)})`,
+        };
+        subtitle = `The share of ${who} who had made a custom plan by the end of each ${unit}.`;
+    } else {
+        const values = picked[metric];
+        line = {
+            label: `${metric === 'plans' ? 'Plans created' : 'Members who made their first plan'} ${span}`,
+            data: perPeriod(values, buckets),
+            headline: number(sum(values.slice(buckets.from))),
+        };
+        subtitle =
+            metric === 'plans'
+                ? `Custom plans made per ${unit} by ${who}.`
+                : `Members making their first custom plan per ${unit}, among ${who}.`;
+    }
+    const notes = [
+        `Starts with the first plan, ${first}.`,
+        fit.grouping === grouping ? '' : `Shown by ${unit} until there is more history.`,
+        'Deleted plans are not counted. Cohort groups use the training cohort a member is in now.',
+    ].filter(Boolean);
+
+    return (
+        <LineCard
+            title='Custom plan usage'
+            subtitle={`${subtitle} ${notes.join(' ')}`}
+            keys={buckets.keys}
+            grouping={fit.grouping}
+            format={metric === 'withPlan' ? formatSmallPercent : number}
+            whole={metric !== 'withPlan'}
+            lines={[{ key: metric, color: CUSTOM_COLOR, ...line }]}
+            action={
+                <PlanFilters
+                    metrics={CUSTOM_PLAN_METRICS}
+                    metric={metric}
+                    membership={membership}
+                    group={group}
+                    onMetric={setMetric}
+                    onMembership={setMembership}
+                    onGroup={setGroup}
+                    testId='admin-overview-custom'
+                />
+            }
+            testId='admin-overview-custom-usage'
+        />
     );
 }
