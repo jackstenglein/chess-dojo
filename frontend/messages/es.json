@@ -4699,8 +4699,12 @@
         "seeAll": "Ver todo",
         "open": "Abrir",
         "new": "NUEVO",
-        "startStarterPlan": "Empezar el Plan de Inicio",
-        "continueStarterPlan": "Continuar el Plan de Inicio",
         "manage": "Gestionar tarjetas"
+    },
+    "starterPlanSwitch": {
+        "title": "¿Cambiar al Plan de Inicio?",
+        "description": "El Plan de Inicio es un plan guiado y breve que te muestra cómo funciona el entrenamiento en el Dojo. Tu progreso se conserva: todo lo que ya hiciste sigue completado.",
+        "confirm": "Sí, cambiar",
+        "cancel": "Ahora no"
     }
 }

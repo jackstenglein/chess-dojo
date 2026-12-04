@@ -4699,8 +4699,12 @@
         "seeAll": "Vedi tutto",
         "open": "Apri",
         "new": "NUOVO",
-        "startStarterPlan": "Inizia il Piano Starter",
-        "continueStarterPlan": "Continua il Piano Starter",
         "manage": "Gestisci schede"
+    },
+    "starterPlanSwitch": {
+        "title": "Passare al Piano Starter?",
+        "description": "Il Piano Starter è un breve piano guidato che ti mostra come funziona l'allenamento nel Dojo. I tuoi progressi restano: tutto ciò che hai già fatto resta completato.",
+        "confirm": "Sì, passa",
+        "cancel": "Non ora"
     }
 }

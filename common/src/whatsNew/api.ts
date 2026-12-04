@@ -18,21 +18,6 @@ const linkSchema = z
         message: 'Link must start with / or http(s)://',
     });
 
-/**
- * What happens when a member clicks a card:
- *   LINK                opens the card's link
- *   START_STARTER_PLAN  switches the member to the Starter Plan (keeping all their
- *                       progress), then opens their training plan
- */
-export const WhatsNewActionSchema = z.enum(['LINK', 'START_STARTER_PLAN']);
-/** What's New action values (e.g. WhatsNewActions.LINK). */
-export const WhatsNewActions = WhatsNewActionSchema.enum;
-/** What's New action type. */
-export type WhatsNewAction = z.infer<typeof WhatsNewActionSchema>;
-
-/** Where a Starter Plan card takes the member: their training plan. */
-export const STARTER_PLAN_LINK = '/profile?view=progress';
-
 /** Verifies the shape of a What's New card. */
 export const WhatsNewCardSchema = z.object({
     /** The partition key. Always WHATS_NEW. */
@@ -45,8 +30,6 @@ export const WhatsNewCardSchema = z.object({
     description: z.string(),
     /** Where the card navigates when clicked. */
     link: z.string(),
-    /** What clicking the card does. Missing means LINK. */
-    action: WhatsNewActionSchema.optional(),
     /** Optional thumbnail image URL. */
     imageUrl: z.string().optional(),
     /** Whether the card is shown to members. */
@@ -65,7 +48,6 @@ export const createWhatsNewCardRequestSchema = z.object({
     title: z.string().trim().min(1).max(WHATS_NEW_TITLE_MAX),
     description: z.string().trim().max(WHATS_NEW_DESCRIPTION_MAX),
     link: linkSchema,
-    action: WhatsNewActionSchema.default('LINK'),
     imageUrl: z.url().optional(),
     active: z.boolean().default(true),
 });
@@ -79,7 +61,6 @@ export const updateWhatsNewCardRequestSchema = z.object({
     title: z.string().trim().min(1).max(WHATS_NEW_TITLE_MAX).optional(),
     description: z.string().trim().max(WHATS_NEW_DESCRIPTION_MAX).optional(),
     link: linkSchema.optional(),
-    action: WhatsNewActionSchema.optional(),
     /** Pass null to remove the image. */
     imageUrl: z.url().nullable().optional(),
     active: z.boolean().optional(),

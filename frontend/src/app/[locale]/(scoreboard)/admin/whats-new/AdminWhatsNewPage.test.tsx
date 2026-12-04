@@ -43,29 +43,27 @@ function renderPage() {
 }
 
 describe('AdminWhatsNewPage', () => {
-    it('creates a Starter Plan card from its template', async () => {
+    it('creates a Starter Plan card that links to the switch page', async () => {
         renderPage();
         await screen.findByText('No cards yet.');
         expect(screen.getByRole('button', { name: 'Create card' })).toBeDisabled();
+        expect(screen.queryByLabelText(/When clicked/)).toBeNull();
 
         fireEvent.click(screen.getByText('Starter Plan'));
-        // The preview shows the Starter Plan call to action, and there is no link field.
-        expect(screen.getAllByText('Start the Starter Plan').length).toBeGreaterThan(0);
-        expect(screen.queryByLabelText(/^Link/)).toBeNull();
+        expect(screen.getByLabelText(/^Link/)).toHaveValue('/starter-plan');
 
         fireEvent.click(screen.getByRole('button', { name: 'Create card' }));
         await waitFor(() =>
             expect(api.createWhatsNewCard).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    action: 'START_STARTER_PLAN',
                     title: 'Try the Dojo Starter Plan',
-                    link: '/profile?view=progress',
+                    link: '/starter-plan',
                     active: true,
                     imageUrl: undefined,
                 }),
             ),
         );
-        expect(api.createWhatsNewCard.mock.calls[0][0].description).toContain('stays completed');
+        expect(api.createWhatsNewCard.mock.calls[0][0]).not.toHaveProperty('action');
         expect(await screen.findAllByText('Try the Dojo Starter Plan')).not.toHaveLength(0);
     });
 

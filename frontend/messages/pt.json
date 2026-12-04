@@ -4699,8 +4699,12 @@
         "seeAll": "Ver tudo",
         "open": "Abrir",
         "new": "NOVO",
-        "startStarterPlan": "Começar o Plano Inicial",
-        "continueStarterPlan": "Continuar o Plano Inicial",
         "manage": "Gerenciar cartões"
+    },
+    "starterPlanSwitch": {
+        "title": "Mudar para o Plano Inicial?",
+        "description": "O Plano Inicial é um plano guiado e curto que mostra como funciona o treino no Dojo. Seu progresso é mantido: tudo o que você já fez continua concluído.",
+        "confirm": "Sim, mudar",
+        "cancel": "Agora não"
     }
 }

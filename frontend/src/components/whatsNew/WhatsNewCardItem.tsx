@@ -1,11 +1,10 @@
 'use client';
 
-import { WhatsNewActions, WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
+import { WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import SchoolIcon from '@mui/icons-material/School';
-import { Box, Card, CardActionArea, CircularProgress, Stack, Typography } from '@mui/material';
+import { Box, Card, CardActionArea, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { isExternalLink } from './useWhatsNewCardClick';
 
@@ -14,34 +13,17 @@ const THUMBNAIL_SIZE = 56;
 
 export interface WhatsNewCardItemProps {
     /** The card to show. Fields may be partial while an admin is drafting it. */
-    card: Pick<WhatsNewCard, 'title' | 'description' | 'link' | 'imageUrl' | 'action'>;
+    card: Pick<WhatsNewCard, 'title' | 'description' | 'link' | 'imageUrl'>;
     /** Whether to highlight the card as new. */
     unread?: boolean;
-    /** Whether the member is already on the Starter Plan, for a Starter Plan card's label. */
-    onStarterPlan?: boolean;
-    /** Whether the card's click is in progress. */
-    loading?: boolean;
     /** Called when the card is clicked. Omit for a static preview. */
     onClick?: () => void;
 }
 
 /** A compact, clickable What's New card: thumbnail, title, short description and a call to action. */
-export function WhatsNewCardItem({
-    card,
-    unread,
-    onStarterPlan,
-    loading,
-    onClick,
-}: WhatsNewCardItemProps) {
+export function WhatsNewCardItem({ card, unread, onClick }: WhatsNewCardItemProps) {
     const t = useTranslations('whatsNew');
-    const isStarter = card.action === WhatsNewActions.START_STARTER_PLAN;
-    const external = !isStarter && isExternalLink(card.link);
-
-    const cta = isStarter
-        ? onStarterPlan
-            ? t('continueStarterPlan')
-            : t('startStarterPlan')
-        : t('open');
+    const external = isExternalLink(card.link);
 
     return (
         <Card
@@ -54,7 +36,7 @@ export function WhatsNewCardItem({
             }}
         >
             <CardActionArea
-                disabled={!onClick || loading}
+                disabled={!onClick}
                 onClick={onClick}
                 sx={{ p: 1.25, '&.Mui-disabled': { opacity: 1 } }}
             >
@@ -80,8 +62,6 @@ export function WhatsNewCardItem({
                                 alt=''
                                 sx={{ width: 1, height: 1, objectFit: 'cover' }}
                             />
-                        ) : isStarter ? (
-                            <SchoolIcon />
                         ) : (
                             <AutoAwesomeIcon />
                         )}
@@ -134,11 +114,9 @@ export function WhatsNewCardItem({
                             sx={{ alignItems: 'center', color: 'primary.main', mt: 0.25 }}
                         >
                             <Typography variant='caption' sx={{ fontWeight: 600 }}>
-                                {cta}
+                                {t('open')}
                             </Typography>
-                            {loading ? (
-                                <CircularProgress size={12} sx={{ ml: 0.5 }} />
-                            ) : external ? (
+                            {external ? (
                                 <OpenInNewIcon sx={{ fontSize: 14 }} />
                             ) : (
                                 <ChevronRightIcon sx={{ fontSize: 16 }} />
