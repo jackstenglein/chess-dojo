@@ -108,10 +108,30 @@ functions:
         Resource:
           - ${param:TimelineTableArn}
           - ${param:RequirementsTableArn}
+          # The tactics trainers: one row per attempt, read for its day only.
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-puzzle-rush-results
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-puzzle-results
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-mate-in-one-results
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-square-color-results
       - Effect: Allow
         Action:
           - s3:PutObject
         Resource: !Join ['', [!GetAtt AdminStatsUsageBucket.Arn, '/*']]
+      # The export of the old Wix site's subscriptions, uploaded by hand.
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+        Resource: !Join ['', [!GetAtt AdminStatsUsageBucket.Arn, '/private/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt AdminStatsUsageBucket.Arn
+      # Read-only use: lists subscriptions to learn when each member was subscribed.
+      - Effect: Allow
+        Action:
+          - secretsmanager:GetSecretValue
+        Resource:
+          - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-stripeKey-*
 
   snapshotAdminStatistics:
     handler: handlers.snapshotHandler

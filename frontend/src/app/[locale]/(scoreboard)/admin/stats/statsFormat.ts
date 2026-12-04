@@ -1,5 +1,11 @@
 import {
+    ADMIN_ENGAGEMENT_DAY_BUCKETS,
     ADMIN_STATS_STARTER_LAUNCH,
+    AdminEngagement,
+    AdminEngagementPeriod,
+    AdminEngagementRow,
+    AdminEngagementTier,
+    AdminStatsCustomPlanDay,
     AdminStatsDay,
     AdminStatsMonth,
     AdminStatsSnapshot,
@@ -271,6 +277,63 @@ export function formatChange(now: number, before: number | undefined): string | 
     return `${change > 0 ? '+' : ''}${change.toLocaleString('en-US')} vs last week`;
 }
 
+/** How many periods of custom plans the chart shows, counting back from now. */
+const CUSTOM_PLAN_PERIODS: Record<Period, number> = { day: 30, week: 26, month: 24, year: 0 };
+
+/**
+ * Returns the custom plans made in each of the latest periods, oldest first,
+ * with empty periods as zeros. Never starts before the first plan.
+ */
+export function customPlanRows(
+    days: AdminStatsCustomPlanDay[],
+    period: Period,
+    now: Date,
+): { key: string; plans: number; members: number }[] {
+    if (days.length === 0) return [];
+    const totals = new Map<string, { plans: number; members: number }>();
+    for (const { day, plans, members } of days) {
+        const key = periodOf(new Date(`${day}T00:00:00Z`), period);
+        const row = totals.get(key) ?? { plans: 0, members: 0 };
+        row.plans += plans;
+        row.members += members;
+        totals.set(key, row);
+    }
+    const first = [...totals.keys()].sort()[0];
+    return periodKeys(period, CUSTOM_PLAN_PERIODS[period], now, first)
+        .filter((key) => key >= first)
+        .map((key) => ({ key, plans: 0, members: 0, ...totals.get(key) }));
+}
+
+/** How a key metric moved against the period before. */
+export interface ScoreChange {
+    /** E.g. "+12 (+8.3%)", "No change", or a dash when either side is unknown. */
+    text: string;
+    direction: 'up' | 'down' | 'same' | 'unknown';
+}
+
+/**
+ * Describes the change of a key metric from the period before.
+ * @param format Formats the size of the change, e.g. as hours.
+ */
+export function scoreChange(
+    current: number | null | undefined,
+    previous: number | null | undefined,
+    format: (value: number) => string = (value) => value.toLocaleString('en-US'),
+): ScoreChange {
+    if (current === null || current === undefined || previous === null || previous === undefined) {
+        return { text: '–', direction: 'unknown' };
+    }
+    const change = current - previous;
+    if (change === 0) return { text: 'No change', direction: 'same' };
+    const sign = change > 0 ? '+' : '−';
+    const share =
+        previous > 0 ? ` (${sign}${Math.abs((100 * change) / previous).toFixed(1)}%)` : '';
+    return {
+        text: `${sign}${format(Math.abs(change))}${share}`,
+        direction: change > 0 ? 'up' : 'down',
+    };
+}
+
 /** Formats a task name for a table: Dojo task names hold a {{count}} placeholder. */
 export function formatTaskName(name: string): string {
     return name
@@ -288,4 +351,60 @@ export function formatTimezone(timezone: string): string {
     if (!match) return timezone === 'Etc/GMT' ? 'UTC' : timezone;
     if (match[2] === '0') return 'UTC';
     return `UTC${match[1] === '+' ? '-' : '+'}${match[2]}`;
+}
+
+const emptyEngagementTier = (buckets: number): AdminEngagementTier => ({
+    active: 0,
+    minutes: 0,
+    medianMinutes: 0,
+    fresh: 0,
+    returning: 0,
+    back: 0,
+    lapsed: 0,
+    days: new Array<number>(buckets).fill(0),
+    activeDays: 0,
+});
+
+/**
+ * Returns the engagement rows of the last count periods up to and including
+ * the one the data ends in, filling periods without activity with zeros,
+ * oldest first. A count of 0 returns every period from the first.
+ */
+export function engagementRows(
+    engagement: AdminEngagement,
+    period: AdminEngagementPeriod,
+    count: number,
+): AdminEngagementRow[] {
+    const rows =
+        period === 'day'
+            ? engagement.days
+            : period === 'week'
+              ? engagement.weeks
+              : period === 'year'
+                ? (engagement.years ?? [])
+                : engagement.months;
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    const buckets = ADMIN_ENGAGEMENT_DAY_BUCKETS[period].length;
+    const end = new Date(`${engagement.endDay}T00:00:00Z`);
+    return periodKeys(period, count, end, rows[0]?.key).map(
+        (key) =>
+            byKey.get(key) ?? {
+                key,
+                free: emptyEngagementTier(buckets),
+                paid: emptyEngagementTier(buckets),
+                medianMinutes: 0,
+            },
+    );
+}
+
+/** Names the "days active" buckets of a period, e.g. "1 day", "2–3 days", "4–7 days". */
+export function dayBucketLabels(period: AdminEngagementPeriod): string[] {
+    const buckets = ADMIN_ENGAGEMENT_DAY_BUCKETS[period];
+    const most = period === 'week' ? 7 : period === 'day' ? 1 : 366;
+    return buckets.map((from, i) => {
+        const to = i + 1 < buckets.length ? buckets[i + 1] - 1 : most;
+        if (i + 1 === buckets.length && most > 7) return `${from}+ days`;
+        if (from === to) return `${from} day${from === 1 ? '' : 's'}`;
+        return `${from}–${to} days`;
+    });
 }

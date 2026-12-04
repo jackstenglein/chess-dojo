@@ -289,6 +289,8 @@ export function getAdminUsage(params: {
     tier: AdminUsageTier;
     cohort: string;
     window: string;
+    /** Pass 'scorecard', 'engagement' or 'dashboard' to get only that part, which is much faster. */
+    only?: 'scorecard' | 'engagement' | 'dashboard' | 'results';
 }) {
     return axiosService.get<GetAdminUsageResponse>(`/admin/site-stats/usage`, {
         params,
