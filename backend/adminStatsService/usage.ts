@@ -77,6 +77,8 @@ export interface UsageEntry {
 /** The fields of a requirement the facts need. */
 export interface UsageRequirement {
     id: string;
+    /** The largest count the task asks of any cohort; 0 or missing when it has none. */
+    size?: number;
     name?: string;
     category?: string;
     counts?: Record<string, number>;
