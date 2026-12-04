@@ -31,6 +31,7 @@ import {
 import { BarChart, LineChart } from '@mui/x-charts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CustomPlanStats } from './CustomPlanStats';
+import { EngagementDetails } from './EngagementDetails';
 import { Overview } from './Overview';
 import { SignupStats } from './SignupStats';
 import { StarterStats } from './StarterStats';
@@ -78,7 +79,7 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
 };
 
 type StatsTab = 'overview' | 'details';
-type DetailView = 'accounts' | 'signups' | 'plan' | 'starter' | 'custom';
+type DetailView = 'accounts' | 'signups' | 'engagement' | 'plan' | 'starter' | 'custom';
 
 export function AdminStats() {
     const request = useRequest<GetAdminStatsResponse>();
@@ -210,7 +211,7 @@ export function AdminStats() {
                     />
                 )}
 
-                {tab === 'overview' && <Overview accounts={stats.scorecard} />}
+                {tab === 'overview' && <Overview />}
 
                 {tab === 'details' && (
                     <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
@@ -223,6 +224,7 @@ export function AdminStats() {
                         >
                             <ToggleButton value='accounts'>Accounts</ToggleButton>
                             <ToggleButton value='signups'>Sign-ups</ToggleButton>
+                            <ToggleButton value='engagement'>Engagement</ToggleButton>
                             <ToggleButton value='plan'>Training</ToggleButton>
                             <ToggleButton value='starter'>Starter Plan</ToggleButton>
                             <ToggleButton value='custom'>Custom plans</ToggleButton>
@@ -241,6 +243,14 @@ export function AdminStats() {
                             <ToggleButton value='year'>Yearly</ToggleButton>
                         </ToggleButtonGroup>
                     </Stack>
+                )}
+
+                {detail === 'engagement' && (
+                    <EngagementDetails
+                        stats={stats}
+                        totals={stats.totals}
+                        now={new Date(stats.generatedAt)}
+                    />
                 )}
 
                 {detail === 'plan' && <UsageStats period={period} />}

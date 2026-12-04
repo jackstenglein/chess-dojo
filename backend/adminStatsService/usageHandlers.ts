@@ -4,12 +4,15 @@ import {
     ADMIN_USAGE_OVERALL,
     ADMIN_USAGE_PERIODS,
     ADMIN_USAGE_TIERS,
+    AdminDashboard,
+    AdminLifetime,
     AdminUsagePeriod,
     AdminUsageTier,
     GetAdminUsageResponse,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import { dojoCohorts } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
+import Stripe from 'stripe';
 import { gunzipSync, gzipSync } from 'zlib';
 import {
     ApiError,
@@ -18,8 +21,18 @@ import {
     success,
 } from '../directoryService/api';
 import { dynamo, getUser } from '../directoryService/database';
-import { listStatsUsers } from './handlers';
-import { AccountKind, getAccountKind } from './stats';
+import { getSecret } from '../roundRobinService/secret';
+import { ActiveDays, buildDashboard } from './dashboard';
+import { usageEngagement } from './engagement';
+import { listStarterRequirements, listStatsUsers } from './handlers';
+import {
+    LifetimeBuilder,
+    StripeSubscription,
+    subscriptionHistory,
+    SubscriptionHistory,
+} from './lifetime';
+import { computeStarterStats, starterTaskIds } from './starter';
+import { AccountKind, getAccountKind, StatsUser } from './stats';
 import {
     decodeFacts,
     emptyUsage,
@@ -36,6 +49,8 @@ import {
 const s3 = new S3Client({ region: 'us-east-1' });
 const BUCKET = process.env.usageBucket;
 const FACTS_KEY = 'usage/facts.bin.gz';
+const LIFETIME_KEY = 'usage/lifetime.json';
+const DASHBOARD_KEY = 'usage/dashboard.json';
 const TIMELINE_TABLE = `${process.env.stage}-timeline`;
 const REQUIREMENTS_TABLE = `${process.env.stage}-requirements`;
 
@@ -56,6 +71,7 @@ const ENTRY_ATTRIBUTES = [
     'newCount',
     'dojoPoints',
     'minutesSpent',
+    'progressBarSuffix',
     'date',
     'createdAt',
 ] as const;
@@ -86,12 +102,29 @@ export const getUsageHandler: APIGatewayProxyHandlerV2 = async (event) => {
             window: params.window || ADMIN_USAGE_OVERALL,
         };
 
+        if (params.only === 'dashboard') {
+            const dashboard = await loadJson<AdminDashboard>(DASHBOARD_KEY);
+            return success({
+                ...emptyUsage(query),
+                builtAt: dashboard?.builtAt ?? null,
+                dashboard,
+            } satisfies GetAdminUsageResponse);
+        }
+
         const facts = await loadFacts();
         if (facts && params.only === 'scorecard') {
             return success({
                 ...emptyUsage(query),
                 builtAt: facts.builtAt,
                 scorecard: usageScorecard(facts),
+            } satisfies GetAdminUsageResponse);
+        }
+        if (facts && params.only === 'engagement') {
+            return success({
+                ...emptyUsage(query),
+                builtAt: facts.builtAt,
+                engagement: usageEngagement(facts),
+                lifetime: await loadJson<AdminLifetime>(LIFETIME_KEY),
             } satisfies GetAdminUsageResponse);
         }
         const response: GetAdminUsageResponse = facts
@@ -142,14 +175,37 @@ async function loadFacts(): Promise<UsageFacts | undefined> {
  */
 export const buildUsageHandler = async () => {
     const now = new Date();
-    const [users, requirements] = await Promise.all([listStatsUsers(), listRequirements()]);
+    const [requirements, starterRequirements] = await Promise.all([
+        listRequirements(),
+        listStarterRequirements(),
+    ]);
+    const users = await listStatsUsers(starterTaskIds(starterRequirements), [
+        'ratingHistories',
+        'paymentInfo.updatedAt',
+        'subscriptionTier',
+    ]);
+    const history = await loadSubscriptionHistory(users, now);
+    const lifetime =
+        history &&
+        new LifetimeBuilder(history, new Map(requirements.map((r) => [r.id, r.unit ?? ''])), now);
+    const activeDays = history && new ActiveDays(history);
     const kinds = new Map<string, AccountKind>(
         users.map((user) => [user.username, getAccountKind(user)]),
     );
-    const builder = new UsageFactsBuilder(kinds, dojoCohorts, requirements, now);
+    const created = new Map<string, number>();
+    for (const user of users) {
+        const time = user.createdAt ? Date.parse(user.createdAt) : NaN;
+        if (!Number.isNaN(time)) created.set(user.username, Math.floor(time / 86_400_000));
+    }
+    const builder = new UsageFactsBuilder(kinds, dojoCohorts, requirements, now, created);
 
     await Promise.all(
-        Array.from({ length: SCAN_SEGMENTS }, (_, segment) => scanTimeline(segment, builder)),
+        Array.from({ length: SCAN_SEGMENTS }, (_, segment) =>
+            scanTimeline(segment, builder, (entry) => {
+                lifetime?.add(entry);
+                activeDays?.add(entry);
+            }),
+        ),
     );
 
     const facts = builder.build();
@@ -163,10 +219,98 @@ export const buildUsageHandler = async () => {
         bytes: body.length,
         seconds: (Date.now() - now.getTime()) / 1000,
     });
+
+    if (lifetime) {
+        users.forEach((user) => lifetime.addRatings(user));
+        const totals = lifetime.build();
+        await saveJson(LIFETIME_KEY, totals);
+        console.log('Saved lifetime totals', totals);
+    }
+
+    if (history && activeDays) {
+        const starterPercent = new Map<string, number>();
+        computeStarterStats(users, starterRequirements, undefined, (user, percent) =>
+            starterPercent.set(user.username, percent),
+        );
+        const dashboard = buildDashboard(users, history, activeDays.days, starterPercent, now);
+        await saveJson(DASHBOARD_KEY, dashboard);
+        console.log('Saved dashboard', {
+            firstDay: dashboard.firstDay,
+            days: dashboard.freeSignups.length,
+            paidMembers: history.periods.size,
+            sources: dashboard.sources,
+        });
+    }
 };
 
+function saveJson(key: string, value: unknown) {
+    return s3.send(
+        new PutObjectCommand({
+            Bucket: BUCKET,
+            Key: key,
+            Body: JSON.stringify(value),
+            ContentType: 'application/json',
+        }),
+    );
+}
+
+/**
+ * Reads every subscription from Stripe and works out when each member was
+ * subscribed. Returns undefined if Stripe cannot be read, so the usage facts
+ * are still built.
+ */
+async function loadSubscriptionHistory(
+    users: StatsUser[],
+    now: Date,
+): Promise<SubscriptionHistory | undefined> {
+    try {
+        return subscriptionHistory(users, await listStripeSubscriptions(), now);
+    } catch (err) {
+        console.error('Failed to read subscriptions from Stripe; skipping the totals', err);
+        return undefined;
+    }
+}
+
+/** Returns every subscription in Stripe, whatever its status. Read-only. */
+async function listStripeSubscriptions(): Promise<StripeSubscription[]> {
+    const key = await getSecret(`chess-dojo-${process.env.stage}-stripeKey`);
+    if (!key) throw new Error('No Stripe key');
+    const stripe = new Stripe(key);
+    const subscriptions: StripeSubscription[] = [];
+    for await (const subscription of stripe.subscriptions.list({ status: 'all', limit: 100 })) {
+        subscriptions.push({
+            customer:
+                typeof subscription.customer === 'string'
+                    ? subscription.customer
+                    : subscription.customer.id,
+            username: subscription.metadata?.username,
+            status: subscription.status,
+            start: subscription.start_date,
+            end: subscription.ended_at,
+            tier: subscription.items?.data[0]?.price?.metadata?.tier,
+        });
+    }
+    return subscriptions;
+}
+
+/** Returns a saved JSON file, or undefined if it was never built. */
+async function loadJson<T>(key: string): Promise<T | undefined> {
+    try {
+        const output = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+        const body = await output.Body?.transformToString();
+        return body ? (JSON.parse(body) as T) : undefined;
+    } catch (err) {
+        if ((err as { name?: string }).name === 'NoSuchKey') return undefined;
+        throw err;
+    }
+}
+
 /** Adds one segment of the timeline table to the builder. */
-async function scanTimeline(segment: number, builder: UsageFactsBuilder) {
+async function scanTimeline(
+    segment: number,
+    builder: UsageFactsBuilder,
+    onEntry: (entry: UsageEntry) => void,
+) {
     const names = Object.fromEntries(ENTRY_ATTRIBUTES.map((name) => [`#${name}`, name]));
     let startKey: Record<string, AttributeValue> | undefined;
     do {
@@ -181,7 +325,9 @@ async function scanTimeline(segment: number, builder: UsageFactsBuilder) {
             }),
         );
         for (const item of output.Items ?? []) {
-            builder.add(toEntry(item));
+            const entry = toEntry(item);
+            builder.add(entry);
+            onEntry(entry);
         }
         startKey = output.LastEvaluatedKey;
     } while (startKey);
@@ -204,6 +350,7 @@ function toEntry(item: Record<string, AttributeValue>): UsageEntry {
         newCount: number(item.newCount),
         dojoPoints: number(item.dojoPoints),
         minutesSpent: number(item.minutesSpent),
+        progressBarSuffix: item.progressBarSuffix?.S,
         date: item.date?.S,
         createdAt: item.createdAt?.S,
     };
@@ -217,12 +364,13 @@ async function listRequirements(): Promise<UsageRequirement[]> {
         const output = await dynamo.send(
             new ScanCommand({
                 TableName: REQUIREMENTS_TABLE,
-                ProjectionExpression: '#id, #name, #category, #counts',
+                ProjectionExpression: '#id, #name, #category, #counts, #unit',
                 ExpressionAttributeNames: {
                     '#id': 'id',
                     '#name': 'name',
                     '#category': 'category',
                     '#counts': 'counts',
+                    '#unit': 'progressBarSuffix',
                 },
                 ExclusiveStartKey: startKey,
             }),
@@ -233,6 +381,7 @@ async function listRequirements(): Promise<UsageRequirement[]> {
                 id: item.id.S,
                 name: item.name?.S,
                 category: item.category?.S,
+                unit: item.progressBarSuffix?.S,
                 counts: Object.fromEntries(Object.keys(item.counts?.M ?? {}).map((c) => [c, 1])),
             });
         }

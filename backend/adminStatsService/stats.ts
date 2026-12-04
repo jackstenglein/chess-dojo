@@ -21,7 +21,11 @@ export interface StatsUser {
     createdAt?: string;
     updatedAt?: string;
     subscriptionStatus?: string;
-    paymentInfo?: { customerId?: string };
+    /** Only read when asked for: FREE, BASIC, LECTURE or GAME_REVIEW. */
+    subscriptionTier?: string;
+    paymentInfo?: { customerId?: string; updatedAt?: string };
+    /** Only read when asked for: the member's rating over time, by rating system. */
+    ratingHistories?: Record<string, { date?: string; rating?: number }[]>;
     tutorials?: Record<string, boolean>;
     customPlans?: StatsCustomPlan[];
     activePlanId?: string;
