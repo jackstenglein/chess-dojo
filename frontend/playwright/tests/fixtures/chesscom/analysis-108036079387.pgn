@@ -1,0 +1,9 @@
+[Event "Live Chess"]
+[Site "Chess.com"]
+[Date "2024.05.02"]
+[White "DojoAnalysisWhite"]
+[Black "DojoAnalysisBlack"]
+[Result "*"]
+[TimeControl "600"]
+
+1. d4 {[%clk 0:10:00]} 1... d5 {[%clk 0:10:00]} 2. c4 {[%clk 0:09:59]} 2... e6 {[%clk 0:09:58]} 3. Nc3 {[%clk 0:09:55]} 3... Nf6 {[%clk 0:09:54]} 4. Bg5 {[%clk 0:09:50]} 4... Be7 {[%clk 0:09:50]} 5. e3 {[%clk 0:09:45]} 5... O-O {[%clk 0:09:48]} 6. Nf3 {[%clk 0:08:57]} *
