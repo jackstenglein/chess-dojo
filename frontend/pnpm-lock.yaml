@@ -39,8 +39,8 @@ importers:
         specifier: file:../common
         version: file:../common(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@jackstenglein/pgn-parser':
-        specifier: ^2.0.13
-        version: 2.0.13
+        specifier: ^2.0.14
+        version: 2.0.14
       '@jackstenglein/react-scheduler':
         specifier: ^5.0.7
         version: 5.0.7(fbdb59843925b08f01ae4799eaea79fb)
@@ -1064,8 +1064,8 @@ packages:
   '@jackstenglein/chess@2.2.21':
     resolution: {integrity: sha512-Y77sPhR3UeTaugZURpTj6wDnqlkbKn+VE371xMiJmb0qmDtbvKSBx//14zf114+tm5BfWfW5C0oAL2r+w34m4Q==}
 
-  '@jackstenglein/pgn-parser@2.0.13':
-    resolution: {integrity: sha512-QnvOdpRxeOvVp8gfQFk8FJfb/2G4x9upMnenkSEfH/0xNUlvR5nTfO3Ug2x3M5V6wEV/7WupA2tBuOK8PuBlnA==}
+  '@jackstenglein/pgn-parser@2.0.14':
+    resolution: {integrity: sha512-USiYhVuy+cFzHdHlCOeC0HSYHiGBG0UPlEGXNQ21zMBj1QHx35tWpbuCLGky6016JaQ4fqKrzqhYhKdQMNBLaw==}
 
   '@jackstenglein/react-scheduler@5.0.7':
     resolution: {integrity: sha512-nClvOH4v2iHROKAm89+K1UEKhV8M5Jy2iq5gF3cn33oxY79q5dC+02xtcr9il1EIO/eQSSdd/92SwvFUMgFoog==}
@@ -6103,10 +6103,10 @@ snapshots:
 
   '@jackstenglein/chess@2.2.21':
     dependencies:
-      '@jackstenglein/pgn-parser': 2.0.13
+      '@jackstenglein/pgn-parser': 2.0.14
       chess.js: 1.4.0
 
-  '@jackstenglein/pgn-parser@2.0.13': {}
+  '@jackstenglein/pgn-parser@2.0.14': {}
 
   '@jackstenglein/react-scheduler@5.0.7(fbdb59843925b08f01ae4799eaea79fb)':
     dependencies:
