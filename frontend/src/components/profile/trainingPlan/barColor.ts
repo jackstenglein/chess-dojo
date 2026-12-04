@@ -31,15 +31,15 @@ export const MONO_BAR_COLORS = { dark: '#ffffff', light: '#000000' } as const;
 export const MONO_SWATCH = 'linear-gradient(135deg, #ffffff 50%, #000000 50%)';
 
 /**
- * The viewer's choice of bar color: the multicolor blend, black and white, or one
+ * The viewer's choice of bar color: black and white, the multicolor blend, or one
  * single color.
  */
 export type BarColor = 'mono' | 'multicolor' | keyof typeof SINGLE_BAR_COLORS;
 
 /** The bar color choices, in the order the menu shows them. */
 export const BAR_COLORS: BarColor[] = [
-    'multicolor',
     'mono',
+    'multicolor',
     ...(Object.keys(SINGLE_BAR_COLORS) as (keyof typeof SINGLE_BAR_COLORS)[]),
 ];
 
@@ -48,10 +48,10 @@ export const MULTICOLOR_SWATCH = `linear-gradient(135deg, #f7941f, #f5d33f, ${MU
 
 /**
  * Returns the viewer's bar color choice and its setter. The choice is saved in the
- * browser, like which sections are shown. Multicolor is the default.
+ * browser, like which sections are shown. Black and white is the default.
  */
 export function useBarColor() {
-    return useLocalStorage<BarColor>('training-plan-bar-color', 'multicolor');
+    return useLocalStorage<BarColor>('training-plan-bar-color', 'mono');
 }
 
 /**
