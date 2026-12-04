@@ -36,7 +36,7 @@ import {
 } from './lifetime';
 import { ResultsBuilder } from './results';
 import { computeStarterStats, StarterMemberPlan, starterTaskIds } from './starter';
-import { buildStarterProgress } from './starterProgress';
+import { buildCustomPlanUsage, buildStarterProgress } from './starterProgress';
 import { AccountKind, getAccountKind, StatsUser } from './stats';
 import {
     decodeFacts,
@@ -286,6 +286,7 @@ export const buildUsageHandler = async () => {
             starterPlans.set(user.username, plan),
         );
         dashboard.starterProgress = buildStarterProgress(users, history, starterPlans, now);
+        dashboard.customPlanUsage = buildCustomPlanUsage(users, history, now);
         await saveJson(DASHBOARD_KEY, dashboard);
         console.log('Saved dashboard', {
             firstDay: dashboard.firstDay,

@@ -1,6 +1,8 @@
 import {
     ADMIN_STARTER_GROUPS,
     ADMIN_STATS_STARTER_LAUNCH,
+    AdminCustomPlanSeries,
+    AdminCustomPlanUsage,
     AdminStarterGroup,
     AdminStarterProgress,
     AdminStarterSeries,
@@ -98,6 +100,77 @@ export function buildStarterProgress(
     for (const groups of Object.values(series)) {
         for (const group of Object.values(groups)) {
             group.percentSum = group.percentSum.map((sum) => Math.round(sum * 10) / 10);
+        }
+    }
+    return { firstDay: fromEpochDay(first), series };
+}
+
+/**
+ * Builds the daily custom plan numbers, from the day the first plan that
+ * still exists was made. Members without a training cohort are left out, as
+ * on the Starter Plan numbers. A member counts in the cohort they are in now,
+ * and as paid on the days they had a subscription.
+ * @param users Every account.
+ * @param history When each member had a paid subscription.
+ * @param now The time the numbers are built.
+ */
+export function buildCustomPlanUsage(
+    users: StatsUser[],
+    history: SubscriptionHistory,
+    now: Date,
+): AdminCustomPlanUsage {
+    const today = toDay(now.getTime());
+    /** The days each member with a cohort made their plans, oldest first. */
+    const planDays = new Map<string, number[]>();
+    let first = today;
+    for (const user of users) {
+        if (!starterGroupOf(user.dojoCohort)) continue;
+        const days = (user.customPlans ?? [])
+            .map((plan) => (plan?.id && plan.createdAt ? toDay(Date.parse(plan.createdAt)) : NaN))
+            .filter((day) => !Number.isNaN(day) && day <= today)
+            .sort((a, b) => a - b);
+        if (days.length === 0) continue;
+        planDays.set(user.username, days);
+        first = Math.min(first, days[0]);
+    }
+    const length = today - first + 1;
+
+    const emptySeries = (): AdminCustomPlanSeries => ({
+        members: new Array<number>(length).fill(0),
+        withPlan: new Array<number>(length).fill(0),
+        plans: new Array<number>(length).fill(0),
+        firstPlans: new Array<number>(length).fill(0),
+    });
+    const emptyGroups = () =>
+        Object.fromEntries(ADMIN_STARTER_GROUPS.map((group) => [group, emptySeries()])) as Record<
+            AdminStarterGroup,
+            AdminCustomPlanSeries
+        >;
+    const series = { free: emptyGroups(), paid: emptyGroups() };
+
+    for (const user of users) {
+        const group = starterGroupOf(user.dojoCohort);
+        const created = user.createdAt ? toDay(Date.parse(user.createdAt)) : NaN;
+        if (!group || Number.isNaN(created) || created > today) continue;
+
+        const paid = new Uint8Array(length);
+        for (const period of unionPeriods(history.periods.get(user.username) ?? [])) {
+            const to = Math.min(period.end, today) - first;
+            for (let i = Math.max(period.start - first, 0); i <= to; i++) paid[i] = 1;
+        }
+        const tier = (i: number) => series[paid[i] ? 'paid' : 'free'][group];
+
+        const days = planDays.get(user.username) ?? [];
+        days.forEach((day, n) => {
+            tier(day - first).plans[day - first]++;
+            if (n === 0) tier(day - first).firstPlans[day - first]++;
+        });
+        const from = Math.max(created - first, 0);
+        const planIndex = days.length ? Math.max(days[0] - first, from) : length;
+        for (let i = from; i < length; i++) {
+            const day = tier(i);
+            day.members[i]++;
+            if (i >= planIndex) day.withPlan[i]++;
         }
     }
     return { firstDay: fromEpochDay(first), series };
