@@ -4691,5 +4691,15 @@
         "playAsWhite": "Play as White",
         "playAsBlack": "Play as Black",
         "randomColor": "Random Color"
+    },
+    "whatsNew": {
+        "title": "What's New",
+        "empty": "Nothing new right now. Check back soon!",
+        "error": "Couldn't load what's new.",
+        "seeAll": "See all",
+        "open": "Open",
+        "new": "NEW",
+        "startStarterPlan": "Start the Starter Plan",
+        "continueStarterPlan": "Continue the Starter Plan"
     }
 }
