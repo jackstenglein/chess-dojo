@@ -490,6 +490,8 @@ export interface AdminDashboard {
     sources: AdminLifetime['sources'];
     /** Starter Plan progress since its launch. Missing from numbers built before it was added. */
     starterProgress?: AdminStarterProgress;
+    /** Custom plan usage since the first plan was made. Missing from numbers built before it was added. */
+    customPlanUsage?: AdminCustomPlanUsage;
 }
 
 /** The training cohorts in groups of 500 points, by the cohort's lower bound. */
@@ -524,6 +526,30 @@ export interface AdminStarterProgress {
     /** The first day of the daily arrays, as YYYY-MM-DD: the launch day. */
     firstDay: string;
     series: Record<'free' | 'paid', Record<AdminStarterGroup, AdminStarterSeries>>;
+}
+
+/** Custom plan numbers for one kind of member, one value per day. */
+export interface AdminCustomPlanSeries {
+    /** Members with a training cohort at the end of the day. */
+    members: number[];
+    /** Of those, the members who had made a custom plan by then. */
+    withPlan: number[];
+    /** Custom plans made that day. */
+    plans: number[];
+    /** Members who made their first custom plan that day. */
+    firstPlans: number[];
+}
+
+/**
+ * Custom plan usage, one value per day (UTC) from the day the first plan was
+ * made to the day the numbers were built. Only plans that still exist are
+ * seen. Members are split by whether they had a paid subscription that day
+ * and by the training cohort they are in now.
+ */
+export interface AdminCustomPlanUsage {
+    /** The first day of the daily arrays, as YYYY-MM-DD. */
+    firstDay: string;
+    series: Record<'free' | 'paid', Record<AdminStarterGroup, AdminCustomPlanSeries>>;
 }
 
 /** The task categories time is counted under; anything else counts as Other. */

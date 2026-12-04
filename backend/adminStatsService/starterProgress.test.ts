@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { subscriptionHistory } from './lifetime';
-import { buildStarterProgress, starterGroupOf } from './starterProgress';
+import { buildCustomPlanUsage, buildStarterProgress, starterGroupOf } from './starterProgress';
 import { StatsUser } from './stats';
 
 const now = new Date('2026-12-05T12:00:00Z');
@@ -78,5 +78,61 @@ describe('buildStarterProgress', () => {
         expect(progress.series.paid['1000-1500'].members).toEqual([0, 0, 1, 1]);
         expect(progress.series.paid['1000-1500'].started).toEqual([0, 0, 1, 1]);
         expect(progress.series.paid['1000-1500'].percentSum).toEqual([0, 0, 0, 0]);
+    });
+});
+
+describe('buildCustomPlanUsage', () => {
+    const users: StatsUser[] = [
+        { username: 'old', createdAt: '2025-01-01T00:00:00Z', dojoCohort: '300-400' },
+        // Made two plans, one of them the day the numbers start.
+        {
+            username: 'planner',
+            createdAt: '2026-11-01T00:00:00Z',
+            dojoCohort: '0-300',
+            customPlans: [
+                { id: 'p2', createdAt: '2026-12-05T09:00:00Z' },
+                { id: 'p1', createdAt: '2026-12-03T09:00:00Z' },
+            ],
+        },
+        // Made a plan the day before subscribing.
+        {
+            username: 'payer',
+            createdAt: '2026-12-04T00:00:00Z',
+            dojoCohort: '2400+',
+            subscriptionStatus: 'SUBSCRIBED',
+            paymentInfo: { customerId: 'cus_1' },
+            customPlans: [{ id: 'p3', createdAt: '2026-12-04T10:00:00Z' }],
+        },
+        // No training cohort: left out, plan and all.
+        {
+            username: 'nocohort',
+            createdAt: '2026-11-01T00:00:00Z',
+            customPlans: [{ id: 'p4', createdAt: '2026-11-20T00:00:00Z' }],
+        },
+    ];
+    const history = subscriptionHistory(
+        users,
+        [{ customer: 'cus_1', status: 'active', start: at('2026-12-05') / 1000, tier: 'BASIC' }],
+        now,
+    );
+    const usage = buildCustomPlanUsage(users, history, now);
+
+    it('starts the day the first plan was made', () => {
+        expect(usage.firstDay).toBe('2026-12-03');
+    });
+
+    it('counts plans, first plans and members with a plan', () => {
+        const free = usage.series.free['0-500'];
+        expect(free.members).toEqual([2, 2, 2]);
+        expect(free.withPlan).toEqual([1, 1, 1]);
+        expect(free.plans).toEqual([1, 0, 1]);
+        expect(free.firstPlans).toEqual([1, 0, 0]);
+    });
+
+    it('counts a plan under the tier the member had that day', () => {
+        expect(usage.series.free['2000+'].plans).toEqual([0, 1, 0]);
+        expect(usage.series.free['2000+'].withPlan).toEqual([0, 1, 0]);
+        expect(usage.series.paid['2000+'].withPlan).toEqual([0, 0, 1]);
+        expect(usage.series.paid['2000+'].plans).toEqual([0, 0, 0]);
     });
 });
