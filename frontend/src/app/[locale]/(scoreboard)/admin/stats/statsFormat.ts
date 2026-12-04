@@ -1,5 +1,10 @@
 import {
+    ADMIN_ENGAGEMENT_DAY_BUCKETS,
     ADMIN_STATS_STARTER_LAUNCH,
+    AdminEngagement,
+    AdminEngagementPeriod,
+    AdminEngagementRow,
+    AdminEngagementTier,
     AdminStatsCustomPlanDay,
     AdminStatsDay,
     AdminStatsMonth,
@@ -346,4 +351,60 @@ export function formatTimezone(timezone: string): string {
     if (!match) return timezone === 'Etc/GMT' ? 'UTC' : timezone;
     if (match[2] === '0') return 'UTC';
     return `UTC${match[1] === '+' ? '-' : '+'}${match[2]}`;
+}
+
+const emptyEngagementTier = (buckets: number): AdminEngagementTier => ({
+    active: 0,
+    minutes: 0,
+    medianMinutes: 0,
+    fresh: 0,
+    returning: 0,
+    back: 0,
+    lapsed: 0,
+    days: new Array<number>(buckets).fill(0),
+    activeDays: 0,
+});
+
+/**
+ * Returns the engagement rows of the last count periods up to and including
+ * the one the data ends in, filling periods without activity with zeros,
+ * oldest first. A count of 0 returns every period from the first.
+ */
+export function engagementRows(
+    engagement: AdminEngagement,
+    period: AdminEngagementPeriod,
+    count: number,
+): AdminEngagementRow[] {
+    const rows =
+        period === 'day'
+            ? engagement.days
+            : period === 'week'
+              ? engagement.weeks
+              : period === 'year'
+                ? (engagement.years ?? [])
+                : engagement.months;
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    const buckets = ADMIN_ENGAGEMENT_DAY_BUCKETS[period].length;
+    const end = new Date(`${engagement.endDay}T00:00:00Z`);
+    return periodKeys(period, count, end, rows[0]?.key).map(
+        (key) =>
+            byKey.get(key) ?? {
+                key,
+                free: emptyEngagementTier(buckets),
+                paid: emptyEngagementTier(buckets),
+                medianMinutes: 0,
+            },
+    );
+}
+
+/** Names the "days active" buckets of a period, e.g. "1 day", "2–3 days", "4–7 days". */
+export function dayBucketLabels(period: AdminEngagementPeriod): string[] {
+    const buckets = ADMIN_ENGAGEMENT_DAY_BUCKETS[period];
+    const most = period === 'week' ? 7 : period === 'day' ? 1 : 366;
+    return buckets.map((from, i) => {
+        const to = i + 1 < buckets.length ? buckets[i + 1] - 1 : most;
+        if (i + 1 === buckets.length && most > 7) return `${from}+ days`;
+        if (from === to) return `${from} day${from === 1 ? '' : 's'}`;
+        return `${from}–${to} days`;
+    });
 }

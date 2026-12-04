@@ -315,6 +315,179 @@ export interface GetAdminStatsResponse {
     history: AdminStatsSnapshot[];
 }
 
+/** How the engagement stats group time. */
+export type AdminEngagementPeriod = 'day' | 'week' | 'month' | 'year';
+
+/**
+ * The fewest active days of each "days active" bucket, by period. A week's
+ * buckets are 1 day, 2-3 days and 4-7 days.
+ */
+export const ADMIN_ENGAGEMENT_DAY_BUCKETS: Record<AdminEngagementPeriod, readonly number[]> = {
+    day: [1],
+    week: [1, 2, 4],
+    month: [1, 2, 5, 15],
+    year: [1, 2, 5, 15, 50],
+};
+
+/** Members of one kind (free or paid, by what the account is now) active in a period. */
+export interface AdminEngagementTier {
+    /** Members who logged training in the period. */
+    active: number;
+    /** The minutes they logged. */
+    minutes: number;
+    /** The median minutes logged per active member. */
+    medianMinutes: number;
+    /** Of the active members, those who logged training for the first time ever. */
+    fresh: number;
+    /** Of the active members, those also active in the period before. */
+    returning: number;
+    /** Of the active members, those active before, but not in the period before. */
+    back: number;
+    /** Members active in the period before who were not active in this one. */
+    lapsed: number;
+    /** The active members by how many days they were active: one count per bucket. */
+    days: number[];
+    /** The days the active members were active, added up. */
+    activeDays: number;
+}
+
+/** Training activity in one day, week (from its Monday), month or year, in UTC. */
+export interface AdminEngagementRow {
+    /** The day or the week's Monday as YYYY-MM-DD, the month as YYYY-MM, or the year as YYYY. */
+    key: string;
+    free: AdminEngagementTier;
+    paid: AdminEngagementTier;
+    /** The median minutes logged per active member, free and paid together. */
+    medianMinutes: number;
+}
+
+/** The stretches after signing up that retention is measured over, in days since the sign-up. */
+export const ADMIN_RETENTION_WINDOWS = [
+    { label: 'First week', from: 0, to: 6 },
+    { label: 'Month 2', from: 30, to: 59 },
+    { label: 'Month 3', from: 60, to: 89 },
+    { label: 'Month 6', from: 150, to: 179 },
+    { label: 'Month 12', from: 330, to: 359 },
+] as const;
+
+/** Members of one kind who signed up in a month, and how many logged training later. */
+export interface AdminRetentionTier {
+    /** Accounts created in the month. */
+    members: number;
+    /**
+     * How many logged training in each window of ADMIN_RETENTION_WINDOWS. Null
+     * while the window has not passed yet for everyone who signed up that month.
+     */
+    active: (number | null)[];
+}
+
+/** The members who signed up in one month (UTC). */
+export interface AdminRetentionRow {
+    /** The sign-up month, as YYYY-MM. */
+    month: string;
+    free: AdminRetentionTier;
+    paid: AdminRetentionTier;
+}
+
+/** How often members log training, how much, and whether they keep coming back. */
+export interface AdminEngagement {
+    /** The last full day (UTC) counted, as YYYY-MM-DD. */
+    endDay: string;
+    /** The most recent days, oldest first. */
+    days: AdminEngagementRow[];
+    /** The most recent weeks, oldest first. The last one may still be running. */
+    weeks: AdminEngagementRow[];
+    /** Every month since the first logged training, oldest first. */
+    months: AdminEngagementRow[];
+    /** Every year since the first logged training, oldest first. */
+    years?: AdminEngagementRow[];
+    /** Sign-up months, oldest first. Missing until the usage data is rebuilt with sign-up dates. */
+    retention: AdminRetentionRow[];
+}
+
+/**
+ * Everything members did while they had a paid subscription, added up over the
+ * whole history of the Dojo. Subscription dates come from Stripe.
+ */
+export interface AdminLifetime {
+    /** When the totals were built (nightly), in ISO 8601. */
+    builtAt: string;
+    /** Members who had a paid subscription at any time. */
+    members: number;
+    /** The days those members were subscribed, added up. */
+    memberDays: number;
+    /**
+     * Rating points gained minus points lost while subscribed, over every
+     * rating system a member has a history in.
+     */
+    ratingPoints: number;
+    /** The same, by rating system. */
+    ratingBySystem: Record<string, number>;
+    /** Members whose rating change could be measured in at least one system. */
+    ratingMembers: number;
+    /** Minutes of training logged while subscribed. */
+    minutes: number;
+    tasksCompleted: number;
+    graduations: number;
+    /** Progress logged by the unit of the task, e.g. Pages, Exercises, Games, Chapters. */
+    units: Record<string, number>;
+    /** Where the subscription dates of those members came from. */
+    sources: {
+        /** Members with subscriptions found in Stripe. */
+        stripe: number;
+        /** Members who paid outside Stripe (Wix); their dates are estimated. */
+        estimated: number;
+        /** Members marked as having paid, for whom no dates were found; they are left out. */
+        unknown: number;
+    };
+}
+
+/** The paid subscription tiers, as saved on the account: Core, Workshop and Sensei Review. */
+export const ADMIN_PAID_TIERS = ['BASIC', 'LECTURE', 'GAME_REVIEW'] as const;
+export type AdminPaidTier = (typeof ADMIN_PAID_TIERS)[number];
+
+/** Paid members and how many of them logged training, in each period of one grouping. */
+export interface AdminDashboardActivity {
+    /** The periods, oldest first: days and week Mondays as YYYY-MM-DD, months as YYYY-MM, years as YYYY. */
+    keys: string[];
+    /** By tier, the members subscribed at some time in each period. */
+    members: Record<AdminPaidTier, number[]>;
+    /** By tier, those of them who logged progress on a task while subscribed in the period. */
+    active: Record<AdminPaidTier, number[]>;
+}
+
+/**
+ * The numbers behind the Overview charts, built nightly. The daily arrays hold
+ * one value per day (UTC) from firstDay to the day they were built. Who was
+ * subscribed when, and in which tier, comes from Stripe.
+ */
+export interface AdminDashboard {
+    /** When the numbers were built, in ISO 8601. */
+    builtAt: string;
+    /** The first day of the daily arrays, as YYYY-MM-DD. */
+    firstDay: string;
+    /** Accounts created each day that did not start a paid subscription that same day. */
+    freeSignups: number[];
+    /** Of those, the accounts that started a paid subscription later. */
+    freeConverted: number[];
+    /** Of those, the accounts that are still free and began the Starter Plan. */
+    freeStarters: number[];
+    /** The sum of those members' share of Starter Plan tasks done (0 to 100). */
+    freeStarterPercent: number[];
+    /** By tier, the paid subscriptions started each day. */
+    paidSignups: Record<AdminPaidTier, number[]>;
+    /** Members without a paid subscription at the end of each day. */
+    freeMembers: number[];
+    /** Of those, the members who had begun the Starter Plan by then. */
+    starterMembers: number[];
+    /** Of those, the members who had made a custom plan by then. */
+    customMembers: number[];
+    /** Paid member activity, by how time is grouped. */
+    activity: Record<AdminEngagementPeriod, AdminDashboardActivity>;
+    /** Where the subscription dates came from, in members. */
+    sources: AdminLifetime['sources'];
+}
+
 /** How the usage stats group time. */
 export type AdminUsagePeriod = 'day' | 'week' | 'month' | 'year';
 
@@ -417,4 +590,10 @@ export interface GetAdminUsageResponse {
     window: AdminUsageWindow;
     /** Members who logged training, tasks completed and time logged, for every member and cohort. */
     scorecard?: AdminScorecard;
+    /** Activity, stickiness and time logged; only when asked for with only=engagement. */
+    engagement?: AdminEngagement;
+    /** Totals while subscribed; sent along with the engagement, once they have been built. */
+    lifetime?: AdminLifetime;
+    /** The Overview numbers; only when asked for with only=dashboard, once they have been built. */
+    dashboard?: AdminDashboard;
 }
