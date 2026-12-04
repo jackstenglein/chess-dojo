@@ -179,28 +179,6 @@ export function FullTrainingPlan({
                     {t('heading')}
                 </Typography>
 
-                <TextField
-                    id='training-plan-cohort-select'
-                    select
-                    label={t('cohort')}
-                    value={cohort}
-                    onChange={(event) => onChangeCohort(event.target.value)}
-                    size='small'
-                    sx={{ borderBottom: 0 }}
-                >
-                    {dojoCohorts.map((option) => (
-                        <MenuItem key={option} value={option}>
-                            <CohortIcon
-                                cohort={option}
-                                sx={{ marginRight: '0.6rem', verticalAlign: 'middle' }}
-                                tooltip=''
-                                size={30}
-                            />{' '}
-                            {option}
-                        </MenuItem>
-                    ))}
-                </TextField>
-
                 <Stack
                     direction='row'
                     spacing={1}
@@ -210,6 +188,28 @@ export function FullTrainingPlan({
                         ml: 'auto',
                     }}
                 >
+                    {/* The cohort to view the plan for, at the right of the heading. */}
+                    <TextField
+                        id='training-plan-cohort-select'
+                        select
+                        label={t('cohort')}
+                        value={cohort}
+                        onChange={(event) => onChangeCohort(event.target.value)}
+                        size='small'
+                        sx={{ borderBottom: 0 }}
+                    >
+                        {dojoCohorts.map((option) => (
+                            <MenuItem key={option} value={option}>
+                                <CohortIcon
+                                    cohort={option}
+                                    sx={{ marginRight: '0.6rem', verticalAlign: 'middle' }}
+                                    tooltip=''
+                                    size={30}
+                                />{' '}
+                                {option}
+                            </MenuItem>
+                        ))}
+                    </TextField>
                     {headerAction}
                     <Tooltip title={allExpanded ? t('collapseAll') : t('expandAll')}>
                         <IconButton

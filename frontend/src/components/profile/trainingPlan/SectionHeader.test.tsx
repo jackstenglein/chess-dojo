@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../../messages/en.json';
-import { getBarColor, getProgressColor } from './barColor';
-import { getShine, SectionHeader } from './SectionHeader';
+import { getBarColor, getProgressColor, MULTICOLOR_DONE } from './barColor';
+import { SectionHeader } from './SectionHeader';
 import { TrainingPlanContext } from './TrainingPlanTab';
 import { UseWeeklyTrainingPlanResponse } from './useTrainingPlan';
 import { getWeeklyGoalMinutes } from './workGoal';
@@ -69,6 +69,12 @@ describe('getProgressColor', () => {
         expect(getBarColor(50, 'multicolor')).toBe(getProgressColor(50));
     });
 
+    it('is white, or black on the light theme, until the goal is met for black and white', () => {
+        expect(getBarColor(40, 'mono')).toBe('#ffffff');
+        expect(getBarColor(40, 'mono', true)).toBe('#000000');
+        expect(getBarColor(100, 'mono')).toBe(MULTICOLOR_DONE);
+    });
+
     it('clamps out-of-range percents', () => {
         expect(getProgressColor(-10)).toBe('rgb(247, 148, 31)');
         expect(getProgressColor(150)).toBe('rgb(67, 201, 94)');
@@ -81,7 +87,9 @@ describe('SectionHeader', () => {
     it('shows the title and the time against the goal', () => {
         renderHeader({ goal: 90, worked: 15 });
         expect(screen.getByTestId('today-title').textContent).toBe('Today');
-        expect(screen.getByText('15m / 1h 30m')).toBeInTheDocument();
+        // The time is written on the bar.
+        expect(screen.getAllByText('15m / 1h 30m').length).toBeGreaterThan(0);
+        expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '17');
         expect(screen.getByTestId('today-goal')).toHaveAttribute(
             'aria-label',
             'Set Weekly Goal: 15m / 1h 30m',
@@ -104,23 +112,16 @@ describe('SectionHeader', () => {
     it('does not let others edit the goal', () => {
         renderHeader({ isCurrentUser: false });
         expect(screen.queryByTestId('today-goal')).toBeNull();
-        expect(screen.getByText('30m / 1h')).toBeInTheDocument();
+        expect(screen.getAllByText('30m / 1h').length).toBeGreaterThan(0);
+    });
+
+    it('shows a check once the goal is met', () => {
+        renderHeader({ goal: 60, worked: 75 });
+        expect(screen.getByTestId('goal-met')).toBeInTheDocument();
     });
 
     it('shows a hidden section as collapsed', () => {
         renderHeader({ expanded: false });
         expect(screen.getByTestId('today-toggle')).toHaveAttribute('aria-expanded', 'false');
-    });
-});
-
-describe('getShine', () => {
-    it('only shines past the goal, building up to double it', () => {
-        expect(getShine(30, 60)).toBe(0);
-        expect(getShine(60, 60)).toBe(0);
-        expect(getShine(61, 60)).toBeGreaterThan(0.35);
-        expect(getShine(90, 60)).toBeCloseTo(0.675);
-        expect(getShine(120, 60)).toBe(1);
-        expect(getShine(300, 60)).toBe(1);
-        expect(getShine(30, 0)).toBe(0);
     });
 });

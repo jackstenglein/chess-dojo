@@ -486,6 +486,7 @@
                 "resetProgress": "Restablecer progreso",
                 "barColor": "Color de la barra",
                 "barColors": {
+                    "mono": "Blanco y negro",
                     "multicolor": "Multicolor",
                     "teal": "Verde azulado",
                     "blue": "Azul",
