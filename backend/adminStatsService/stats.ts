@@ -24,6 +24,9 @@ export interface StatsUser {
     /** Only read when asked for: FREE, BASIC, LECTURE or GAME_REVIEW. */
     subscriptionTier?: string;
     paymentInfo?: { customerId?: string; updatedAt?: string };
+    /** The emails a subscription bought on the old Wix site is matched by. */
+    email?: string;
+    wixEmail?: string;
     /** Only read when asked for: the member's rating over time, by rating system. */
     ratingHistories?: Record<string, { date?: string; rating?: number }[]>;
     tutorials?: Record<string, boolean>;

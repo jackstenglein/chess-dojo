@@ -36,6 +36,31 @@ export interface StripeSubscription {
     tier?: string;
 }
 
+/** A subscription bought on the old Wix site, from an export of its subscriptions report. */
+export interface WixSubscription {
+    email: string;
+    /** Active or Canceled. */
+    status: string;
+    /** When it started, as M/D/YYYY. */
+    start: string;
+    /** When it ended, as M/D/YYYY, or Unknown. */
+    end: string;
+    /** The plan's name; a yearly plan has Year in it. */
+    name?: string;
+}
+
+/** The subscriptions exported from Wix, and when. */
+export interface WixExport {
+    exportedAt: string;
+    subscriptions: WixSubscription[];
+}
+
+/** Returns the day of a M/D/YYYY date, or NaN. */
+function wixDay(date: string): number {
+    const [month, day, year] = date.split('/').map(Number);
+    return year && month && day ? toDay(Date.UTC(year, month - 1, day)) : NaN;
+}
+
 /** Subscriptions that never became paid. */
 const UNPAID_STATUSES = new Set(['incomplete', 'incomplete_expired']);
 /** Customer ids that are not Stripe customers. */
@@ -78,11 +103,18 @@ export interface SubscriptionHistory {
  * still subscribed, else until their subscription last changed. Members who
  * are subscribed now but are not in Stripe count from when their subscription
  * last changed. Complimentary access is not a paid subscription and is left out.
+ *
+ * With an export of the Wix subscriptions, those are matched to members by
+ * email and used as they are, in place of the estimates. One still active in
+ * the export runs until now if the member is still subscribed, else until the
+ * export was made. One that ended without an end date counts for one billing
+ * period.
  */
 export function subscriptionHistory(
     users: StatsUser[],
     subscriptions: StripeSubscription[],
     now: Date,
+    wix?: WixExport,
 ): SubscriptionHistory {
     const today = toDay(now.getTime());
     const usernames = new Set(users.map((user) => user.username));
@@ -113,7 +145,44 @@ export function subscriptionHistory(
         starts.push({ day: start, tier });
     }
 
-    const sources = { stripe: found.size, estimated: 0, unknown: 0 };
+    const sources: SubscriptionHistory['sources'] = {
+        stripe: found.size,
+        estimated: 0,
+        unknown: 0,
+    };
+
+    if (wix) {
+        const byEmail = new Map<string, StatsUser>();
+        for (const user of users) {
+            for (const email of [user.email, user.wixEmail]) {
+                if (email) byEmail.set(email.trim().toLowerCase(), user);
+            }
+        }
+        const exported = Math.min(toDay(Date.parse(wix.exportedAt)), today);
+        const matched = new Set<string>();
+        for (const subscription of wix.subscriptions) {
+            const user = byEmail.get(subscription.email.trim().toLowerCase());
+            const start = wixDay(subscription.start);
+            if (!user || Number.isNaN(start) || start > today) continue;
+            let end = wixDay(subscription.end);
+            if (Number.isNaN(end)) {
+                if (subscription.status === 'Active') {
+                    end = user.subscriptionStatus === 'SUBSCRIBED' ? today : exported;
+                } else {
+                    end = start + (/year/i.test(subscription.name ?? '') ? 365 : 30);
+                }
+            }
+            end = Math.min(end, today);
+            if (end < start) continue;
+            let periods = found.get(user.username);
+            if (!periods) found.set(user.username, (periods = []));
+            periods.push({ start, end, tier: 'BASIC' });
+            starts.push({ day: start, tier: 'BASIC' });
+            matched.add(user.username);
+        }
+        sources.wix = matched.size;
+    }
+
     for (const user of users) {
         if (found.has(user.username)) continue;
         const paid =
