@@ -33,6 +33,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CustomPlanStats } from './CustomPlanStats';
 import { EngagementDetails } from './EngagementDetails';
 import { Overview } from './Overview';
+import { Results } from './Results';
 import { SignupStats } from './SignupStats';
 import { StarterStats } from './StarterStats';
 import {
@@ -78,7 +79,7 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
     ],
 };
 
-type StatsTab = 'overview' | 'details';
+type StatsTab = 'overview' | 'results' | 'details';
 type DetailView = 'accounts' | 'signups' | 'engagement' | 'plan' | 'starter' | 'custom';
 
 export function AdminStats() {
@@ -199,6 +200,7 @@ export function AdminStats() {
                     data-testid='admin-stats-tabs'
                 >
                     <Tab value='overview' label='Overview' />
+                    <Tab value='results' label='Results' />
                     <Tab value='details' label='Details' />
                 </Tabs>
 
@@ -212,6 +214,7 @@ export function AdminStats() {
                 )}
 
                 {tab === 'overview' && <Overview />}
+                {tab === 'results' && <Results />}
 
                 {tab === 'details' && (
                     <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>

@@ -6,6 +6,8 @@ import {
     ADMIN_USAGE_TIERS,
     AdminDashboard,
     AdminLifetime,
+    AdminResults,
+    AdminTacticsTool,
     AdminUsagePeriod,
     AdminUsageTier,
     GetAdminUsageResponse,
@@ -31,6 +33,7 @@ import {
     subscriptionHistory,
     SubscriptionHistory,
 } from './lifetime';
+import { ResultsBuilder } from './results';
 import { computeStarterStats, starterTaskIds } from './starter';
 import { AccountKind, getAccountKind, StatsUser } from './stats';
 import {
@@ -51,8 +54,17 @@ const BUCKET = process.env.usageBucket;
 const FACTS_KEY = 'usage/facts.bin.gz';
 const LIFETIME_KEY = 'usage/lifetime.json';
 const DASHBOARD_KEY = 'usage/dashboard.json';
+const RESULTS_KEY = 'usage/results.json';
 const TIMELINE_TABLE = `${process.env.stage}-timeline`;
 const REQUIREMENTS_TABLE = `${process.env.stage}-requirements`;
+
+/** The table each tactics trainer saves its attempts in, one row per attempt. */
+const TACTICS_TABLES: Record<AdminTacticsTool, string> = {
+    rush: `${process.env.stage}-puzzle-rush-results`,
+    checkmate: `${process.env.stage}-puzzle-results`,
+    mateInOne: `${process.env.stage}-mate-in-one-results`,
+    squareColors: `${process.env.stage}-square-color-results`,
+};
 
 /** How many parts the timeline scan is split into, read in parallel. */
 const SCAN_SEGMENTS = 8;
@@ -108,6 +120,15 @@ export const getUsageHandler: APIGatewayProxyHandlerV2 = async (event) => {
                 ...emptyUsage(query),
                 builtAt: dashboard?.builtAt ?? null,
                 dashboard,
+            } satisfies GetAdminUsageResponse);
+        }
+
+        if (params.only === 'results') {
+            const results = await loadJson<AdminResults>(RESULTS_KEY);
+            return success({
+                ...emptyUsage(query),
+                builtAt: results?.builtAt ?? null,
+                results,
             } satisfies GetAdminUsageResponse);
         }
 
@@ -185,9 +206,9 @@ export const buildUsageHandler = async () => {
         'subscriptionTier',
     ]);
     const history = await loadSubscriptionHistory(users, now);
-    const lifetime =
-        history &&
-        new LifetimeBuilder(history, new Map(requirements.map((r) => [r.id, r.unit ?? ''])), now);
+    const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
+    const lifetime = history && new LifetimeBuilder(history, taskUnits, now);
+    const results = history && new ResultsBuilder(history, taskUnits, now);
     const activeDays = history && new ActiveDays(history);
     const kinds = new Map<string, AccountKind>(
         users.map((user) => [user.username, getAccountKind(user)]),
@@ -203,6 +224,7 @@ export const buildUsageHandler = async () => {
         Array.from({ length: SCAN_SEGMENTS }, (_, segment) =>
             scanTimeline(segment, builder, (entry) => {
                 lifetime?.add(entry);
+                results?.add(entry);
                 activeDays?.add(entry);
             }),
         ),
@@ -225,6 +247,24 @@ export const buildUsageHandler = async () => {
         const totals = lifetime.build();
         await saveJson(LIFETIME_KEY, totals);
         console.log('Saved lifetime totals', totals);
+    }
+
+    if (results) {
+        await Promise.all(
+            Object.entries(TACTICS_TABLES).map(([tool, table]) =>
+                scanAttempts(table, (username, createdAt) =>
+                    results.addTactic(tool as AdminTacticsTool, username, createdAt),
+                ),
+            ),
+        );
+        users.forEach((user) => results.addRatings(user));
+        const built = results.build();
+        await saveJson(RESULTS_KEY, built);
+        console.log('Saved results', {
+            firstDay: built.firstDay,
+            days: built.days,
+            units: Object.keys(built.units).length,
+        });
     }
 
     if (history && activeDays) {
@@ -302,6 +342,36 @@ async function loadJson<T>(key: string): Promise<T | undefined> {
     } catch (err) {
         if ((err as { name?: string }).name === 'NoSuchKey') return undefined;
         throw err;
+    }
+}
+
+/**
+ * Reads who made each attempt in a tactics trainer and when. A table that
+ * cannot be read is skipped, so the rest is still built.
+ */
+async function scanAttempts(
+    table: string,
+    onAttempt: (username: string | undefined, createdAt: string | undefined) => void,
+) {
+    try {
+        let startKey: Record<string, AttributeValue> | undefined;
+        do {
+            const output = await dynamo.send(
+                new ScanCommand({
+                    TableName: table,
+                    ProjectionExpression: '#username, #createdAt',
+                    ExpressionAttributeNames: {
+                        '#username': 'username',
+                        '#createdAt': 'createdAt',
+                    },
+                    ExclusiveStartKey: startKey,
+                }),
+            );
+            for (const item of output.Items ?? []) onAttempt(item.username?.S, item.createdAt?.S);
+            startKey = output.LastEvaluatedKey;
+        } while (startKey);
+    } catch (err) {
+        console.error(`Failed to read ${table}; skipping its attempts`, err);
     }
 }
 

@@ -488,6 +488,67 @@ export interface AdminDashboard {
     sources: AdminLifetime['sources'];
 }
 
+/** The task categories time is counted under; anything else counts as Other. */
+export const ADMIN_RESULT_CATEGORIES = [
+    'Games + Analysis',
+    'Tactics',
+    'Middlegames + Strategy',
+    'Endgame',
+    'Opening',
+    'Non-Dojo',
+    'Welcome to the Dojo',
+] as const;
+
+/** The tactics trainers whose attempts are counted. */
+export const ADMIN_TACTICS_TOOLS = ['rush', 'checkmate', 'mateInOne', 'squareColors'] as const;
+export type AdminTacticsTool = (typeof ADMIN_TACTICS_TOOLS)[number];
+
+/**
+ * What members did while they had a paid subscription, built nightly. The
+ * daily arrays hold one value per day (UTC) from firstDay to the day they
+ * were built. Who was subscribed when, and in which tier, comes from Stripe.
+ */
+export interface AdminResults {
+    /** When the numbers were built, in ISO 8601. */
+    builtAt: string;
+    /** The first day of the daily arrays, as YYYY-MM-DD. */
+    firstDay: string;
+    /** How many days the daily arrays hold. */
+    days: number;
+    /** Members who had a paid subscription at any time. */
+    members: number;
+    /** By tier, the minutes of training logged each day. */
+    minutes: Record<AdminPaidTier, number[]>;
+    /** By tier, the tasks completed each day. */
+    tasksCompleted: Record<AdminPaidTier, number[]>;
+    /** By tier, the graduations each day. */
+    graduations: Record<AdminPaidTier, number[]>;
+    /**
+     * By tier, the rating points gained minus those lost each day, over every
+     * rating system a member has a history in.
+     */
+    ratingPoints: Record<AdminPaidTier, number[]>;
+    /** The same, by rating system instead of tier. */
+    ratingBySystem: Record<string, number[]>;
+    /** Members whose rating change could be measured in at least one system. */
+    ratingMembers: number;
+    /** Progress logged each day on the Dojo's own tasks, by their unit, e.g. Pages, Games. */
+    units: Record<string, number[]>;
+    /**
+     * Minutes logged each day by task category: by members who were
+     * subscribed that day (paid) and by everyone else (free).
+     */
+    categoryMinutes: Record<'paid' | 'free', Record<string, number[]>>;
+    /**
+     * Attempts each day in each tactics trainer: Dojo Rush runs, checkmate
+     * trainer puzzles, mate-in-one runs and square colour runs; by members who
+     * were subscribed that day (paid) and by everyone else (free).
+     */
+    tactics: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
+    /** Where the subscription dates came from, in members. */
+    sources: AdminLifetime['sources'];
+}
+
 /** How the usage stats group time. */
 export type AdminUsagePeriod = 'day' | 'week' | 'month' | 'year';
 
@@ -596,4 +657,6 @@ export interface GetAdminUsageResponse {
     lifetime?: AdminLifetime;
     /** The Overview numbers; only when asked for with only=dashboard, once they have been built. */
     dashboard?: AdminDashboard;
+    /** Results while subscribed; only when asked for with only=results, once they have been built. */
+    results?: AdminResults;
 }

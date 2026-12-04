@@ -108,6 +108,11 @@ functions:
         Resource:
           - ${param:TimelineTableArn}
           - ${param:RequirementsTableArn}
+          # The tactics trainers: one row per attempt, read for its day only.
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-puzzle-rush-results
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-puzzle-results
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-mate-in-one-results
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-square-color-results
       - Effect: Allow
         Action:
           - s3:PutObject
