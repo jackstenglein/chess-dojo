@@ -12,7 +12,6 @@ import { isCustom } from '@jackstenglein/chess-dojo-common/src/ratings/ratings';
 import { Button, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DrillRatingsCard } from './DrillRatingsCard';
 import RatingCard from './RatingCard';
 import TacticsScoreCard from './TacticsScoreCard';
 import { TimeManagementRatingCard } from './TimeManagementRatingCard';
@@ -148,8 +147,6 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
             })}
 
             <TimeManagementRatingCard user={user} />
-
-            <DrillRatingsCard mateInOneRating={user.mateInOneRating} />
 
             <TacticsScoreCard user={user} />
         </Stack>
