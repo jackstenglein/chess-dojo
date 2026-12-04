@@ -53,7 +53,7 @@
         "@formatjs/icu-messageformat-parser": "3.5.20",
         "@fortawesome/free-brands-svg-icons": "^6.7.2",
         "@fortawesome/free-solid-svg-icons": "^6.7.2",
-        "@jackstenglein/chess": "^2.2.21",
+        "@jackstenglein/chess": "^2.3.0",
         "@jackstenglein/chess-dojo-common": "file:../common",
         "@jackstenglein/pgn-parser": "^2.0.13",
         "@jackstenglein/react-scheduler": "^5.0.7",
