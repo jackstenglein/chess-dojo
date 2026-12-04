@@ -15,6 +15,8 @@ import {
     CardContent,
     Chip,
     LinearProgress,
+    MenuItem,
+    Select,
     Stack,
     Table,
     TableBody,
@@ -660,8 +662,8 @@ type PlanGroup = AdminStarterGroup | 'all';
 
 const PLAN_MEMBERSHIPS: Record<PlanMembership, { label: string; name: string }> = {
     all: { label: 'All members', name: 'members' },
-    free: { label: 'Free', name: 'free members' },
-    paid: { label: 'Paid', name: 'paid members' },
+    free: { label: 'Free members', name: 'free members' },
+    paid: { label: 'Paid members', name: 'paid members' },
 };
 /** The next finer grouping, for when a grouping leaves too few points to draw. */
 const FINER_GROUPING: Partial<Record<Period, Period>> = {
@@ -726,47 +728,48 @@ function PlanFilters<M extends string>({
     testId: string;
 }) {
     return (
-        <Stack sx={{ gap: 1, alignItems: { xs: 'start', md: 'end' } }}>
+        <Stack direction='row' sx={{ width: 1, alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
             <ToggleButtonGroup
                 size='small'
                 exclusive
                 value={metric}
                 onChange={(_, value: M | null) => value && onMetric(value)}
+                sx={{ mr: 'auto' }}
                 data-testid={`${testId}-metric`}
             >
                 {Object.entries<string>(metrics).map(([value, label]) => (
-                    <ToggleButton key={value} value={value}>
+                    <ToggleButton key={value} value={value} sx={{ textTransform: 'none' }}>
                         {label}
                     </ToggleButton>
                 ))}
             </ToggleButtonGroup>
-            <ToggleButtonGroup
+            <Select
                 size='small'
-                exclusive
                 value={membership}
-                onChange={(_, value: PlanMembership | null) => value && onMembership(value)}
+                onChange={(event) => onMembership(event.target.value)}
+                sx={{ minWidth: 150 }}
                 data-testid={`${testId}-membership`}
             >
                 {Object.entries(PLAN_MEMBERSHIPS).map(([value, { label }]) => (
-                    <ToggleButton key={value} value={value}>
+                    <MenuItem key={value} value={value}>
                         {label}
-                    </ToggleButton>
+                    </MenuItem>
                 ))}
-            </ToggleButtonGroup>
-            <ToggleButtonGroup
+            </Select>
+            <Select
                 size='small'
-                exclusive
                 value={group}
-                onChange={(_, value: PlanGroup | null) => value && onGroup(value)}
+                onChange={(event) => onGroup(event.target.value)}
+                sx={{ minWidth: 150 }}
                 data-testid={`${testId}-group`}
             >
-                <ToggleButton value='all'>All groups</ToggleButton>
+                <MenuItem value='all'>All cohorts</MenuItem>
                 {ADMIN_STARTER_GROUPS.map((g) => (
-                    <ToggleButton key={g} value={g}>
+                    <MenuItem key={g} value={g}>
                         {groupName(g)}
-                    </ToggleButton>
+                    </MenuItem>
                 ))}
-            </ToggleButtonGroup>
+            </Select>
         </Stack>
     );
 }
