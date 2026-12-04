@@ -1,0 +1,15 @@
+{
+    "game": {
+        "moveList": "mC0Kgv5QfA!TvMZJCJTJM181",
+        "moveTimestamps": "3000,3000,2980,2990,2950,2960,2900,2930,2860,2880,2840,2850",
+        "pgnHeaders": {
+            "Event": "Live Chess",
+            "Site": "Chess.com",
+            "Date": "2024.05.01",
+            "White": "DojoWhite",
+            "Black": "DojoBlack",
+            "Result": "*",
+            "TimeControl": "300"
+        }
+    }
+}
