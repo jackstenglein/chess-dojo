@@ -243,6 +243,8 @@ export function Leaderboard({ gameName, leaderboard, username, compact }: Leader
     });
     const overallShown = tab === 'overall';
     const [overall, setOverall] = useState<WcOverallLeaderboard>();
+    // Read again on each new move of the game, and now and then besides.
+    const plies = leaderboard?.plies;
     useEffect(() => {
         if (!overallShown) {
             return;
@@ -250,7 +252,12 @@ export function Leaderboard({ gameName, leaderboard, username, compact }: Leader
         let cancelled = false;
         const load = () =>
             getOverallLeaderboard()
-                .then((l) => !cancelled && setOverall(l))
+                .then(
+                    (l) =>
+                        !cancelled &&
+                        // A board missing a game it had before is a failed read, not news.
+                        setOverall((prev) => (prev && l.games < prev.games ? prev : l)),
+                )
                 .catch(() => undefined);
         void load();
         const timer = setInterval(() => void load(), OVERALL_POLL_MS);
@@ -258,7 +265,7 @@ export function Leaderboard({ gameName, leaderboard, username, compact }: Leader
             cancelled = true;
             clearInterval(timer);
         };
-    }, [overallShown]);
+    }, [overallShown, plies]);
 
     const entries: WcLeaderboardEntry[] =
         (overallShown ? overall?.entries : leaderboard?.entries) ?? [];
