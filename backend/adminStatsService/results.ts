@@ -17,6 +17,8 @@ const EARLIEST_DAY = toEpochDay('2020-01-01');
 const SKIPPED_UNITS = new Set(['', 'Minutes', 'Hours', 'Score', '%', 'Rating', 'Points']);
 const CATEGORIES = new Set<string>(ADMIN_RESULT_CATEGORIES);
 const OTHER_CATEGORY = 'Other';
+/** No single entry counts for more than a day; a few are logged with impossible times. */
+const MAX_ENTRY_MINUTES = 24 * 60;
 
 /** A number for each day something happened. */
 type Daily = Map<number, number>;
@@ -93,7 +95,7 @@ export class ResultsBuilder {
         }
         if (!entry.requirementId || entry.requirementId === 'GameSubmission') return;
 
-        const minutes = Math.max(0, entry.minutesSpent ?? 0);
+        const minutes = Math.min(MAX_ENTRY_MINUTES, Math.max(0, entry.minutesSpent ?? 0));
         if (minutes > 0) {
             const category = CATEGORIES.has(entry.requirementCategory ?? '')
                 ? (entry.requirementCategory ?? '')
