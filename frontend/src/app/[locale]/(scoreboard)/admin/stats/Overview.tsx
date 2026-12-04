@@ -842,7 +842,7 @@ function StarterProgressCard({
         subtitle = `The share of ${who} who had begun the Starter Plan by the end of each ${unit}. Beginning it counts; no task needs to be done.`;
     }
     const notes = [
-        `Starts at the launch, ${launch}.`,
+        `Counts only members who joined since the launch, ${launch}.`,
         fit.grouping === grouping ? '' : `Shown by ${unit} until there is more history.`,
         'Cohort groups use the training cohort a member is in now.',
     ].filter(Boolean);

@@ -21,8 +21,15 @@ describe('starterGroupOf', () => {
 
 describe('buildStarterProgress', () => {
     const users: StatsUser[] = [
-        // Joined long before the launch and never began the plan.
-        { username: 'old', createdAt: '2025-01-01T00:00:00Z', dojoCohort: '300-400' },
+        // Joined before the launch: left out, though they began the plan.
+        {
+            username: 'old',
+            createdAt: '2026-12-01T00:00:00Z',
+            dojoCohort: '300-400',
+            tutorials: { StarterPlanStarted: true },
+        },
+        // Joined after the launch and never began the plan.
+        { username: 'idle', createdAt: '2026-12-02T09:00:00Z', dojoCohort: '300-400' },
         // Joined after the launch; did one task that day and one two days later.
         {
             username: 'starter',
@@ -33,10 +40,10 @@ describe('buildStarterProgress', () => {
                 [`starter:b:10:${at('2026-12-05')}`]: true,
             },
         },
-        // Began the plan without doing a task, while subscribed from Dec 4 on.
+        // Began the plan without doing a task; subscribed from Dec 4 on.
         {
             username: 'payer',
-            createdAt: '2026-11-01T00:00:00Z',
+            createdAt: '2026-12-02T10:00:00Z',
             dojoCohort: '1200-1300',
             subscriptionStatus: 'SUBSCRIBED',
             paymentInfo: { customerId: 'cus_1' },
@@ -51,6 +58,7 @@ describe('buildStarterProgress', () => {
         now,
     );
     const plans = new Map([
+        ['old', { size: 4, done: 4, doneTimes: [] }],
         // Four tasks: one done before through other progress, two marked done.
         ['starter', { size: 4, done: 3, doneTimes: [at('2026-12-03'), at('2026-12-05')] }],
         ['payer', { size: 5, done: 0, doneTimes: [] }],
@@ -62,7 +70,7 @@ describe('buildStarterProgress', () => {
         expect(progress.series.free['0-500'].members).toHaveLength(4);
     });
 
-    it('counts every member with a cohort, started or not', () => {
+    it('counts only members who joined from the launch on, started or not', () => {
         expect(progress.series.free['0-500'].members).toEqual([1, 2, 2, 2]);
         expect(progress.series.free['0-500'].started).toEqual([0, 1, 1, 1]);
     });
