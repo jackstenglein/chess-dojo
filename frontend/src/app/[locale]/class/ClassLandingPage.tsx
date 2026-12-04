@@ -2,6 +2,7 @@
 
 import { Box } from '@mui/material';
 import { useState } from 'react';
+import { ClassPlayLocation } from './classLead';
 import { ClassId } from './content';
 import { Closing } from './sections/Closing';
 import { Community } from './sections/Community';
@@ -23,13 +24,13 @@ import { InkGround, pageSx, useClassAccess } from './sections/shared';
 export function ClassLandingPage() {
     const hasAccess = useClassAccess();
     const [unlocked, setUnlocked] = useState<ClassId[]>([]);
-    const [gateFor, setGateFor] = useState<ClassId>();
+    const [gateFor, setGateFor] = useState<{ classId: ClassId; location: ClassPlayLocation }>();
 
-    const onPlay = (classId: ClassId) => {
+    const onPlay = (classId: ClassId, location: ClassPlayLocation) => {
         if (hasAccess) {
             setUnlocked((current) => [...current, classId]);
         } else {
-            setGateFor(classId);
+            setGateFor({ classId, location });
         }
     };
 
@@ -54,10 +55,11 @@ export function ClassLandingPage() {
             <Objections />
             <OfferSection />
             <Faq />
-            <Closing onWatch={() => onPlay(ClassId.enum.LOGICAL_CHESS)} />
+            <Closing onWatch={() => onPlay(ClassId.enum.LOGICAL_CHESS, 'footer')} />
             <StickyOfferBar />
             <GateDialog
-                classId={gateFor}
+                classId={gateFor?.classId}
+                location={gateFor?.location}
                 onClose={() => setGateFor(undefined)}
                 onUnlocked={onUnlocked}
             />

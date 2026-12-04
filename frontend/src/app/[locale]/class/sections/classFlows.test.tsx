@@ -4,6 +4,8 @@ import { hasClassAccess, savePendingCheckout } from '../classLead';
 import { GateDialog } from './GateDialog';
 import { OfferSection } from './OfferSection';
 
+const observers: Array<(entries: { isIntersecting: boolean }[]) => void> = [];
+
 const mocks = vi.hoisted(() => ({
     auth: { status: 'Unauthenticated', user: undefined as object | undefined },
     push: vi.fn(),
@@ -46,7 +48,11 @@ vi.mock('@/api/axiosService', () => ({
 }));
 
 vi.mock('@/analytics/events', () => ({
-    EventType: { ClassLead: 'class_lead' },
+    EventType: {
+        ClassLead: 'class_lead',
+        ViewItemList: 'view_item_list',
+        SelectItem: 'select_item',
+    },
     trackEvent: mocks.trackEvent,
 }));
 
@@ -63,10 +69,14 @@ vi.mock('../../(scoreboard)/prices/useOnSubscribe', () => ({
 
 beforeEach(() => {
     mocks.post.mockReset();
+    observers.length = 0;
     window.localStorage.clear();
     vi.stubGlobal(
         'IntersectionObserver',
         class {
+            constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+                observers.push(callback);
+            }
             observe() {
                 return undefined;
             }
@@ -120,6 +130,64 @@ describe('OfferSection', () => {
         const button = screen.getByRole('button', { name: 'Join this week’s live classes' });
         expect((button as HTMLButtonElement).disabled).toBe(true);
     });
+
+    it('records the plans when they scroll into view', () => {
+        render(<OfferSection />);
+
+        for (const callback of observers) {
+            callback([{ isIntersecting: true }]);
+        }
+
+        expect(mocks.trackEvent).toHaveBeenCalledWith(
+            'view_item_list',
+            expect.objectContaining({
+                item_list_name: 'class_page_plans',
+                items: expect.arrayContaining([
+                    expect.objectContaining({ item_name: 'Core', item_variant: 'year', price: 12 }),
+                    expect.objectContaining({
+                        item_name: 'Workshops',
+                        item_variant: 'year',
+                        price: 67,
+                    }),
+                    expect.objectContaining({
+                        item_name: 'Game & Profile Review',
+                        item_variant: 'year',
+                        price: 180,
+                    }),
+                ]),
+            }),
+        );
+    });
+
+    it('records the plan and billing period that was clicked', () => {
+        render(<OfferSection />);
+
+        fireEvent.click(screen.getByRole('radio', { name: /^Core/ }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
+
+        expect(mocks.trackEvent).toHaveBeenCalledWith('select_item', {
+            item_list_name: 'class_page_plans',
+            items: [
+                expect.objectContaining({
+                    item_name: 'Core',
+                    item_variant: 'year',
+                    price: 12,
+                    quantity: 1,
+                }),
+            ],
+        });
+        expect(mocks.trackEvent).toHaveBeenCalledWith('select_item', {
+            item_list_name: 'class_page_plans',
+            items: [
+                expect.objectContaining({
+                    item_name: 'Core',
+                    item_variant: 'month',
+                    price: 20,
+                    quantity: 1,
+                }),
+            ],
+        });
+    });
 });
 
 describe('GateDialog', () => {
@@ -146,7 +214,14 @@ describe('GateDialog', () => {
     it('posts the lead and unlocks the class', async () => {
         mocks.post.mockResolvedValue({ data: {} });
         const onUnlocked = vi.fn();
-        render(<GateDialog classId='LOGICAL_CHESS' onClose={vi.fn()} onUnlocked={onUnlocked} />);
+        render(
+            <GateDialog
+                classId='LOGICAL_CHESS'
+                location='hero'
+                onClose={vi.fn()}
+                onUnlocked={onUnlocked}
+            />,
+        );
 
         fillAndSubmit('player@example.com', true);
 
@@ -163,7 +238,10 @@ describe('GateDialog', () => {
         );
         expect(hasClassAccess()).toBe(true);
         expect(mocks.metaLead).toHaveBeenCalledTimes(1);
-        expect(mocks.trackEvent).toHaveBeenCalledWith('class_lead', { class_id: 'LOGICAL_CHESS' });
+        expect(mocks.trackEvent).toHaveBeenCalledWith('class_lead', {
+            class_id: 'LOGICAL_CHESS',
+            location: 'hero',
+        });
     });
 
     it('still gives the visitor the class if the request fails', async () => {
