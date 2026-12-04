@@ -486,6 +486,7 @@
                 "resetProgress": "Fortschritt zurücksetzen",
                 "barColor": "Balkenfarbe",
                 "barColors": {
+                    "mono": "Schwarz-Weiß",
                     "multicolor": "Mehrfarbig",
                     "teal": "Petrol",
                     "blue": "Blau",

@@ -20,7 +20,7 @@ import { useLocalStorage } from 'usehooks-ts';
 import { CategoryLabel } from '../CategoryLabel';
 import { OverbookedDayAlert } from '../OverbookedDayAlert';
 import { useTrainingPlanSections } from '../PlanMenu';
-import { SECTION_TITLE_WIDTH, SectionHeader } from '../SectionHeader';
+import { SECTION_BAR_WIDTH, SECTION_TITLE_WIDTH, SectionHeader } from '../SectionHeader';
 import { TaskDialog, TaskDialogView } from '../TaskDialog';
 import { taskDisplayName } from '../taskDisplayName';
 import { splitDisplayName } from '../taskVerb';
@@ -253,7 +253,7 @@ function CategoryTotals({ totals }: { totals: CategoryTotal[] }) {
                             // together so each category and its goal read at a glance.
                             gridTemplateColumns: {
                                 xs: 'minmax(0, 1fr) 56px auto',
-                                sm: `${CATEGORY_NAME_WIDTH}px 120px auto`,
+                                sm: `${CATEGORY_NAME_WIDTH}px ${SECTION_BAR_WIDTH}px auto`,
                             },
                             gridTemplateAreas: '"name bar time"',
                             justifyContent: 'start',

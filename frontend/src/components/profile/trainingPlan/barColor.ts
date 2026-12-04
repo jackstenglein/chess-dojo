@@ -1,3 +1,4 @@
+import { useLightMode } from '@/style/useLightMode';
 import { useLocalStorage } from 'usehooks-ts';
 
 /**
@@ -23,12 +24,22 @@ export const SINGLE_BAR_COLORS = {
     green: '#4ce06a',
 } as const;
 
-/** The viewer's choice of bar color: the multicolor blend or one single color. */
-export type BarColor = 'multicolor' | keyof typeof SINGLE_BAR_COLORS;
+/** The black and white bar: white on the dark theme, black on the light one. */
+export const MONO_BAR_COLORS = { dark: '#ffffff', light: '#000000' } as const;
+
+/** A swatch for the black and white bar, half white and half black. */
+export const MONO_SWATCH = 'linear-gradient(135deg, #ffffff 50%, #000000 50%)';
+
+/**
+ * The viewer's choice of bar color: the multicolor blend, black and white, or one
+ * single color.
+ */
+export type BarColor = 'mono' | 'multicolor' | keyof typeof SINGLE_BAR_COLORS;
 
 /** The bar color choices, in the order the menu shows them. */
 export const BAR_COLORS: BarColor[] = [
     'multicolor',
+    'mono',
     ...(Object.keys(SINGLE_BAR_COLORS) as (keyof typeof SINGLE_BAR_COLORS)[]),
 ];
 
@@ -62,8 +73,16 @@ export function getProgressColor(percent: number): string {
  * Returns the color of a progress bar at the given percent for the viewer's choice.
  * @param percent The percent of the goal done.
  * @param choice The viewer's bar color choice. Unknown values fall back to multicolor.
+ * @param isLight Whether the light theme is on, for the black and white bar.
  */
-export function getBarColor(percent: number, choice: BarColor): string {
+export function getBarColor(percent: number, choice: BarColor, isLight = false): string {
+    if (choice === 'mono') {
+        // Black and white until the goal is met, then the same green as multicolor.
+        if (percent >= 100) {
+            return MULTICOLOR_DONE;
+        }
+        return isLight ? MONO_BAR_COLORS.light : MONO_BAR_COLORS.dark;
+    }
     if (choice !== 'multicolor' && choice in SINGLE_BAR_COLORS) {
         return SINGLE_BAR_COLORS[choice];
     }
@@ -71,10 +90,19 @@ export function getBarColor(percent: number, choice: BarColor): string {
 }
 
 /**
+ * Returns a function giving the viewer's bar color at a percent of the goal, for
+ * their choice and the current theme.
+ */
+export function useGetBarColor(): (percent: number) => string {
+    const [barColor] = useBarColor();
+    const isLight = useLightMode();
+    return (percent: number) => getBarColor(percent, barColor, isLight);
+}
+
+/**
  * Returns the color for something done, from the viewer's bar color: bright green
- * for multicolor, or their single color.
+ * for black and white or multicolor, or their single color.
  */
 export function useDoneColor(): string {
-    const [barColor] = useBarColor();
-    return getBarColor(100, barColor);
+    return useGetBarColor()(100);
 }
