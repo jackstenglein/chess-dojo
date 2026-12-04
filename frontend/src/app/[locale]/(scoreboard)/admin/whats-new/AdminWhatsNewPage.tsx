@@ -6,8 +6,10 @@ import {
     deleteWhatsNewCard,
     listWhatsNewCards,
     updateWhatsNewCard,
+    uploadWhatsNewImage,
 } from '@/api/whatsNewApi';
 import { Link } from '@/components/navigation/Link';
+import { resizeImageForUpload } from '@/components/whatsNew/resizeImage';
 import { invalidateWhatsNew } from '@/components/whatsNew/useWhatsNew';
 import { WhatsNewCardItem } from '@/components/whatsNew/WhatsNewCardItem';
 import LoadingPage from '@/loading/LoadingPage';
@@ -22,6 +24,7 @@ import {
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import UploadIcon from '@mui/icons-material/Upload';
 import {
     Box,
     Button,
@@ -116,6 +119,7 @@ function toDraft(card: WhatsNewCard): Draft {
 export function AdminWhatsNewPage() {
     const listRequest = useRequest();
     const saveRequest = useRequest<string>();
+    const uploadRequest = useRequest();
     const [cards, setCards] = useState<WhatsNewCard[]>();
     const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
     const [editingId, setEditingId] = useState<string>();
@@ -151,6 +155,20 @@ export function AdminWhatsNewPage() {
         !imageError;
 
     const update = (fields: Partial<Draft>) => setDraft((d) => ({ ...d, ...fields }));
+
+    const onUploadImage = async (file: File | undefined) => {
+        if (!file) {
+            return;
+        }
+        uploadRequest.onStart();
+        try {
+            const imageUrl = await uploadWhatsNewImage(await resizeImageForUpload(file));
+            update({ imageUrl });
+            uploadRequest.onSuccess();
+        } catch (err) {
+            uploadRequest.onFailure(err);
+        }
+    };
 
     const resetForm = () => {
         setDraft(EMPTY_DRAFT);
@@ -234,6 +252,7 @@ export function AdminWhatsNewPage() {
         <Container sx={{ py: 5 }}>
             <RequestSnackbar request={listRequest} />
             <RequestSnackbar request={saveRequest} showSuccess />
+            <RequestSnackbar request={uploadRequest} />
 
             <Stack direction='row' sx={{ alignItems: 'center', gap: 2, mb: 3 }}>
                 <IconButton component={Link} href='/admin'>
@@ -324,18 +343,48 @@ export function AdminWhatsNewPage() {
                                     }
                                 />
                             )}
-                            <TextField
-                                label='Image URL (optional)'
-                                placeholder='https://…'
-                                value={draft.imageUrl}
-                                onChange={(e) => update({ imageUrl: e.target.value })}
-                                error={imageError}
-                                helperText={
-                                    imageError
-                                        ? 'Must be a full http(s) URL'
-                                        : 'Shown as a small square thumbnail'
-                                }
-                            />
+                            <Stack spacing={1}>
+                                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                                    <Button
+                                        component='label'
+                                        variant='outlined'
+                                        startIcon={<UploadIcon />}
+                                        loading={uploadRequest.isLoading()}
+                                    >
+                                        Upload image
+                                        <input
+                                            hidden
+                                            type='file'
+                                            accept='image/*'
+                                            data-testid='whats-new-image-input'
+                                            onChange={(e) => {
+                                                void onUploadImage(e.target.files?.[0]);
+                                                e.target.value = '';
+                                            }}
+                                        />
+                                    </Button>
+                                    {draft.imageUrl && (
+                                        <Button
+                                            color='error'
+                                            onClick={() => update({ imageUrl: '' })}
+                                        >
+                                            Remove
+                                        </Button>
+                                    )}
+                                </Stack>
+                                <TextField
+                                    label='Image URL (optional)'
+                                    placeholder='Upload an image or paste https://…'
+                                    value={draft.imageUrl}
+                                    onChange={(e) => update({ imageUrl: e.target.value })}
+                                    error={imageError}
+                                    helperText={
+                                        imageError
+                                            ? 'Must be a full http(s) URL'
+                                            : 'Shown as a small square thumbnail. Uploads are shrunk to 256px.'
+                                    }
+                                />
+                            </Stack>
                             <FormControlLabel
                                 control={
                                     <Switch
@@ -348,7 +397,7 @@ export function AdminWhatsNewPage() {
                             <Stack direction='row' spacing={1}>
                                 <Button
                                     variant='contained'
-                                    disabled={!canSave}
+                                    disabled={!canSave || uploadRequest.isLoading()}
                                     loading={saveRequest.isLoading()}
                                     onClick={() => void onSave()}
                                 >

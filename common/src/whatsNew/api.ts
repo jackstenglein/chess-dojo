@@ -101,3 +101,28 @@ export const listWhatsNewCardsRequestSchema = z.object({
         .transform((v) => v === 'true')
         .optional(),
 });
+
+/** The image types a What's New thumbnail can be uploaded as. */
+export const WhatsNewImageTypeSchema = z.enum(['image/webp', 'image/png', 'image/jpeg']);
+
+/** The largest thumbnail upload, in bytes, after the browser shrinks it. */
+export const WHATS_NEW_IMAGE_MAX_BYTES = 1024 * 1024;
+
+/** Verifies a request to upload a What's New thumbnail. */
+export const uploadWhatsNewImageRequestSchema = z.object({
+    /** The image's MIME type. */
+    contentType: WhatsNewImageTypeSchema,
+    /** The image, base64 encoded. */
+    data: z
+        .string()
+        .min(1)
+        .max(Math.ceil((WHATS_NEW_IMAGE_MAX_BYTES * 4) / 3) + 4),
+});
+
+/** A request to upload a What's New thumbnail. */
+export type UploadWhatsNewImageRequest = z.infer<typeof uploadWhatsNewImageRequestSchema>;
+
+/** The response to an image upload: the image's key in the public pictures bucket. */
+export interface UploadWhatsNewImageResponse {
+    key: string;
+}
