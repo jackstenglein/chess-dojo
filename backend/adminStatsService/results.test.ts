@@ -82,6 +82,18 @@ describe('ResultsBuilder', () => {
         expect(results.minutes.BASIC.every((v) => v === 0)).toBe(true);
     });
 
+    it('counts no more than a day for one entry', () => {
+        const builder = new ResultsBuilder(history, units, now);
+        builder.add({
+            owner: 'bob',
+            requirementId: 'x',
+            requirementCategory: 'Non-Dojo',
+            date: '2026-03-03',
+            minutesSpent: 1_000_000,
+        });
+        expect(builder.build().categoryMinutes.free['Non-Dojo'][0]).toBe(1440);
+    });
+
     it('leaves the units of custom tasks out and caps progress at the size of the task', () => {
         const builder = new ResultsBuilder(history, units, now);
         builder.add({
