@@ -35,7 +35,8 @@ import {
     WixExport,
 } from './lifetime';
 import { ResultsBuilder } from './results';
-import { computeStarterStats, starterTaskIds } from './starter';
+import { computeStarterStats, StarterMemberPlan, starterTaskIds } from './starter';
+import { buildCustomPlanUsage, buildStarterProgress } from './starterProgress';
 import { AccountKind, getAccountKind, StatsUser } from './stats';
 import {
     decodeFacts,
@@ -279,6 +280,13 @@ export const buildUsageHandler = async () => {
             starterPercent.set(user.username, percent),
         );
         const dashboard = buildDashboard(users, history, activeDays.days, starterPercent, now);
+        // Everyone who began the plan, with no cut-off: the chart starts at the launch itself.
+        const starterPlans = new Map<string, StarterMemberPlan>();
+        computeStarterStats(users, starterRequirements, 0, (user, _percent, plan) =>
+            starterPlans.set(user.username, plan),
+        );
+        dashboard.starterProgress = buildStarterProgress(users, history, starterPlans, now);
+        dashboard.customPlanUsage = buildCustomPlanUsage(users, history, now);
         await saveJson(DASHBOARD_KEY, dashboard);
         console.log('Saved dashboard', {
             firstDay: dashboard.firstDay,
