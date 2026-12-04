@@ -11,6 +11,7 @@ import {
     PieceStyle,
     PieceStyleKey,
 } from '@/board/pgn/boardTools/underboard/settings/ViewerSettings';
+import { WcShape } from '@jackstenglein/chess-dojo-common/src/wcLive/analysis';
 import { Chessground } from '@lichess-org/chessground';
 import { Api as BoardApi } from '@lichess-org/chessground/api';
 import { DrawShape } from '@lichess-org/chessground/draw';
@@ -32,11 +33,26 @@ interface LiveBoardProps {
     /** The current guess, drawn as an arrow. */
     guessUci?: string;
     /**
+     * The position after the current guess. When set, the other side's pieces
+     * can be dragged too, to guess the reply to the guess.
+     */
+    replyFen?: string;
+    /** The reply guessed after the current guess, drawn as a blue arrow. */
+    replyUci?: string;
+    /**
+     * Arrows and circles shared with the other senseis. When onShapesChange is
+     * set, what is drawn here is passed to it, and these replace what is drawn.
+     */
+    shapes?: WcShape[];
+    onShapesChange?: (shapes: WcShape[]) => void;
+    /**
      * Chessground writes the board's drawn size to this element, as ---cg-width
      * and ---cg-height, so things outside the board can line up with it. It
      * defaults to the board's own element.
      */
     sizeVarsTo?: RefObject<HTMLElement | null>;
+    /** Tints the board, to show it is not the live position of the game. */
+    tinted?: boolean;
 }
 
 /**
@@ -49,7 +65,12 @@ export function LiveBoard({
     orientation,
     onGuess,
     guessUci,
+    replyFen,
+    replyUci,
+    shapes,
+    onShapesChange,
     sizeVarsTo,
+    tinted,
 }: LiveBoardProps) {
     const ref = useRef<HTMLDivElement>(null);
     const [board, setBoard] = useState<BoardApi>();
@@ -64,13 +85,23 @@ export function LiveBoard({
     useEffect(() => {
         onGuessRef.current = onGuess;
     }, [onGuess]);
+    const onShapesRef = useRef(onShapesChange);
+    useEffect(() => {
+        onShapesRef.current = onShapesChange;
+    }, [onShapesChange]);
 
     useEffect(() => {
         if (!ref.current) {
             return;
         }
         const el = ref.current;
-        const api = Chessground(el, { coordinates: true });
+        const api = Chessground(el, {
+            coordinates: true,
+            drawable: {
+                // A sensei's drawing goes to the other senseis.
+                onChange: (drawn) => onShapesRef.current?.(toWcShapes(drawn)),
+            },
+        });
         api.set({ addDimensionsCssVarsTo: sizeVarsTo?.current ?? el });
         setBoard(api);
 
@@ -92,6 +123,30 @@ export function LiveBoard({
     const chess = useMemo(() => new Chess({ fen }), [fen]);
     const turnColor = chess.turn() === 'w' ? 'white' : 'black';
     const guessing = !!onGuess;
+    // The side to move guesses from this position; the other side's pieces
+    // guess the reply, with the moves they have after the guess.
+    const dests = useMemo(() => {
+        const own = toDests(chess);
+        if (!replyFen) {
+            return own;
+        }
+        try {
+            // toDests lists every square, with no moves for the side not to move.
+            // Only the reply side's real moves are added, or those empty lists
+            // would replace the moves of the side to move, and none of its
+            // pieces could be moved once a guess was in.
+            const merged = new Map(own);
+            for (const [square, to] of toDests(new Chess({ fen: replyFen }))) {
+                if (to.length > 0) {
+                    merged.set(square, to);
+                }
+            }
+            return merged;
+        } catch {
+            return own;
+        }
+    }, [chess, replyFen]);
+    const movableColor = replyFen ? 'both' : turnColor;
     // The page passes a new lastMove array on every render, and it renders each
     // second while a clock runs. Comparing it as text keeps the effect below from
     // running every second.
@@ -118,8 +173,8 @@ export function LiveBoard({
             check: chess.isCheck() ? turnColor : false,
             movable: {
                 free: false,
-                color: guessing ? turnColor : undefined,
-                dests: guessing ? toDests(chess) : new Map(),
+                color: guessing ? movableColor : undefined,
+                dests: guessing ? dests : new Map(),
                 showDests: true,
                 events: {
                     after: (orig, dest) => {
@@ -132,9 +187,16 @@ export function LiveBoard({
                             // Put the pieces back: a guess is shown as an arrow. They go
                             // back at once. A piece that slides back to where it came
                             // from looks like a move the board refused.
+                            // Chessground also passed the turn and forgot the legal
+                            // moves when the piece was dropped, so both are given
+                            // back too. Otherwise nothing could be moved until the
+                            // position changed.
                             board.set({
                                 fen,
+                                turnColor,
                                 lastMove: lastMoveKeys,
+                                check: chess.isCheck() ? turnColor : false,
+                                movable: { color: movableColor, dests },
                                 animation: { enabled: false },
                             });
                             board.set({ animation: { enabled: true } });
@@ -146,20 +208,36 @@ export function LiveBoard({
             draggable: { enabled: guessing },
             selectable: { enabled: guessing },
         });
-    }, [board, fen, lastMoveKey, orientation, turnColor, chess, guessing]);
+    }, [board, fen, lastMoveKey, orientation, turnColor, chess, guessing, dests, movableColor]);
 
     useEffect(() => {
-        const shapes: DrawShape[] = guessUci
-            ? [
-                  {
-                      orig: guessUci.slice(0, 2) as Key,
-                      dest: guessUci.slice(2, 4) as Key,
-                      brush: 'green',
-                  },
-              ]
-            : [];
-        board?.setAutoShapes(shapes);
-    }, [board, guessUci, fen]);
+        const arrow = (uci: string, brush: string): DrawShape => ({
+            orig: uci.slice(0, 2) as Key,
+            dest: uci.slice(2, 4) as Key,
+            brush,
+        });
+        const auto: DrawShape[] = [];
+        if (guessUci) {
+            auto.push(arrow(guessUci, 'green'));
+            if (replyUci) {
+                auto.push(arrow(replyUci, 'blue'));
+            }
+        }
+        board?.setAutoShapes(auto);
+    }, [board, guessUci, replyUci, fen]);
+
+    // The senseis' shared drawing. It is given again after a new position,
+    // since chessground clears the drawing when it is given a position.
+    const shapesKey = shapes ? JSON.stringify(shapes) : undefined;
+    useEffect(() => {
+        if (!board || shapesKey === undefined) {
+            return;
+        }
+        const shared = JSON.parse(shapesKey) as WcShape[];
+        if (JSON.stringify(toWcShapes(board.state.drawable.shapes)) !== shapesKey) {
+            board.setShapes(shared.map((sh) => ({ ...sh }) as DrawShape));
+        }
+    }, [board, shapesKey, fen]);
 
     return (
         <Box
@@ -169,9 +247,33 @@ export function LiveBoard({
                 ...getPieceSx(pieceStyle),
                 ...getBoardSx(boardStyle),
                 ...getCoordinateSx(coordinateSize),
+                filter: tinted ? ANALYSIS_TINT : 'none',
+                transition: 'filter 200ms',
             }}
+            data-tinted={tinted ? 'true' : undefined}
         >
             <div ref={ref} style={{ width: '100%', height: '100%', position: 'relative' }} />
         </Box>
     );
+}
+
+/**
+ * Away from the live position the squares warm up a little, so viewers can
+ * tell analysis from the game. They stay as bright as on the live board.
+ */
+const ANALYSIS_TINT = 'sepia(0.18) saturate(1.2) brightness(1.03)';
+
+/** The four brushes a drawing is shared with: right-drag, with Shift, Alt or both. */
+const SHARED_BRUSHES = new Set(['green', 'red', 'blue', 'yellow']);
+const MAX_SHARED_SHAPES = 40;
+
+function toWcShapes(drawn: DrawShape[]): WcShape[] {
+    return drawn
+        .filter((sh) => SHARED_BRUSHES.has(sh.brush ?? 'green'))
+        .slice(0, MAX_SHARED_SHAPES)
+        .map((sh) => ({
+            orig: sh.orig,
+            ...(sh.dest ? { dest: sh.dest } : {}),
+            brush: (sh.brush ?? 'green') as WcShape['brush'],
+        }));
 }

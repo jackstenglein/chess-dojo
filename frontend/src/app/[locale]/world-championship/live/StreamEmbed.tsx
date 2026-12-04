@@ -12,9 +12,11 @@ import {
     ToggleButtonGroup,
     Tooltip,
     Typography,
+    useMediaQuery,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
+import { PHONE_LANDSCAPE } from './liveLayout';
 
 export const TWITCH_CHANNEL = 'chessdojo';
 
@@ -38,7 +40,10 @@ export function StreamEmbed({ minimizable }: { minimizable?: boolean } = {}) {
     const [savedMinimized, setMinimized] = useLocalStorage('wcLive.streamMinimized', false, {
         initializeWithValue: false,
     });
-    const minimized = !!minimizable && savedMinimized;
+    // A phone on its side hides the header, and with it the button that shows
+    // the stream again, so the stream is never minimized there.
+    const phoneLandscape = useMediaQuery(PHONE_LANDSCAPE);
+    const minimized = !!minimizable && savedMinimized && !phoneLandscape;
     useEffect(() => setHost(window.location.hostname), []);
     // The server cannot see the saved choice, so the first render is always
     // Twitch and the saved choice is read after that. Reading it straight away
@@ -60,7 +65,15 @@ export function StreamEmbed({ minimizable }: { minimizable?: boolean } = {}) {
     return (
         <Paper
             variant='outlined'
-            sx={{ p: 1.5, containerType: 'inline-size' }}
+            sx={{
+                p: 1.5,
+                containerType: 'inline-size',
+                // Beside the board on a phone on its side there is room for the
+                // player and nothing else.
+                ...(minimizable && {
+                    [PHONE_LANDSCAPE]: { p: 0, border: 0, bgcolor: 'transparent' },
+                }),
+            }}
             data-testid='stream-embed'
         >
             <Stack
@@ -70,6 +83,7 @@ export function StreamEmbed({ minimizable }: { minimizable?: boolean } = {}) {
                 sx={{
                     alignItems: 'center',
                     mb: minimized ? 0 : 1,
+                    ...(minimizable && { [PHONE_LANDSCAPE]: { display: 'none' } }),
                     // A narrow card has two lines: the title and the minimize button,
                     // then the switch and the link.
                     flexWrap: 'wrap',
@@ -130,6 +144,9 @@ export function StreamEmbed({ minimizable }: { minimizable?: boolean } = {}) {
                     width: 1,
 
                     aspectRatio: '16 / 9',
+                    // The page can cap the player's height. A lower player shows
+                    // the picture with bars at its sides.
+                    maxHeight: 'var(--wc-stream-max-height, none)',
                     bgcolor: 'black',
                     borderRadius: 1,
                     overflow: 'hidden',

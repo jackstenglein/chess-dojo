@@ -6,6 +6,7 @@ import {
     WcGuesses,
     WcGuessRequest,
     WcLeaderboard,
+    WcOverallLeaderboard,
     WcRosterRequest,
     WcSensei,
 } from '@jackstenglein/chess-dojo-common/src/wcLive/api';
@@ -48,6 +49,15 @@ export async function getLeaderboard(roundId: string): Promise<WcLeaderboard> {
         `/public/wc-live/rounds/${roundId}/leaderboard`,
         { functionName: 'wcLiveLeaderboard', ...localRequestConfig() },
     );
+    return resp.data;
+}
+
+/** "Who's a GM today" over the whole match. */
+export async function getOverallLeaderboard(): Promise<WcOverallLeaderboard> {
+    const resp = await axiosService.get<WcOverallLeaderboard>('/public/wc-live/leaderboard', {
+        functionName: 'wcLiveOverallLeaderboard',
+        ...localRequestConfig(),
+    });
     return resp.data;
 }
 

@@ -115,7 +115,7 @@ export function GuessStatsPanel({ roundId, autoLoad }: { roundId?: string; autoL
                             <Table size='small' stickyHeader sx={{ '& td, & th': { px: 0.75 } }}>
                                 <TableHead>
                                     <TableRow>
-                                        <TableCell>Username</TableCell>
+                                        <TableCell>Name</TableCell>
                                         <TableCell align='right'>Right</TableCell>
                                         <TableCell
                                             align='right'
@@ -144,7 +144,11 @@ export function GuessStatsPanel({ roundId, autoLoad }: { roundId?: string; autoL
                                                 }
                                                 sx={{ cursor: 'pointer' }}
                                             >
-                                                <TableCell>{r.username}</TableCell>
+                                                {/* The name people chose, not the account ID
+                                                    (google_1234…), which shows on hover. */}
+                                                <TableCell title={r.username}>
+                                                    {r.displayName || r.username}
+                                                </TableCell>
                                                 <TableCell align='right'>{r.correct}</TableCell>
                                                 <TableCell
                                                     align='right'

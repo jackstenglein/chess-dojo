@@ -1,4 +1,5 @@
 import { useApi } from '@/api/Api';
+import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import {
     getRatingUsername,
@@ -31,6 +32,7 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
         viewer?.enableZenMode && viewer.username === user.username,
     );
     const isOwnProfile = viewer?.username === user.username;
+    const preferredRequest = useRequest();
 
     const [cooldowns, setCooldowns] = useState<Partial<Record<RatingSystem, number>>>({});
     const intervalsRef = useRef<Map<RatingSystem, ReturnType<typeof setInterval>>>(new Map());
@@ -73,6 +75,19 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
         [api, user.ratings],
     );
 
+    const handleMakePreferred = useCallback(
+        async (ratingSystem: RatingSystem) => {
+            preferredRequest.onStart();
+            try {
+                await api.updateUser({ ratingSystem });
+                preferredRequest.onSuccess();
+            } catch (err) {
+                preferredRequest.onFailure(err);
+            }
+        },
+        [api, preferredRequest],
+    );
+
     if (hidden) {
         return (
             <Stack
@@ -93,6 +108,8 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
 
     return (
         <Stack spacing={4}>
+            <RequestSnackbar request={preferredRequest} />
+
             <RatingCard
                 system={preferredSystem}
                 cohort={user.dojoCohort}
@@ -106,6 +123,7 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
                 }
                 name={user.ratings[preferredSystem]?.name}
                 isProvisional={user.ratings[preferredSystem]?.isProvisional}
+                joinedAt={user.createdAt}
                 onRefresh={
                     isOwnProfile && !isCustom(preferredSystem)
                         ? () => handleRefresh(preferredSystem)
@@ -139,10 +157,12 @@ const StatsTab: React.FC<StatsTabProps> = ({ user }) => {
                         ratingHistory={user.ratingHistories ? user.ratingHistories[rs] : undefined}
                         name={user.ratings[rs]?.name}
                         isProvisional={user.ratings[rs]?.isProvisional}
+                        joinedAt={user.createdAt}
                         onRefresh={
                             isOwnProfile && !isCustom(rs) ? () => handleRefresh(rs) : undefined
                         }
                         refreshCooldown={cooldowns[rs]}
+                        onMakePreferred={isOwnProfile ? () => handleMakePreferred(rs) : undefined}
                     />
                 );
             })}

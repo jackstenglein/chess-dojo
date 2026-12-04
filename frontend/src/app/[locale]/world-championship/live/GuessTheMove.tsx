@@ -2,13 +2,29 @@
 
 import { Link } from '@/components/navigation/Link';
 import Avatar from '@/profile/Avatar';
-import { WcLeaderboard } from '@jackstenglein/chess-dojo-common/src/wcLive/api';
+import {
+    WcLeaderboard,
+    WcLeaderboardEntry,
+    WcOverallLeaderboard,
+} from '@jackstenglein/chess-dojo-common/src/wcLive/api';
 import CloseIcon from '@mui/icons-material/Close';
 import InfoIcon from '@mui/icons-material/InfoOutlined';
-import { Alert, Box, Button, IconButton, Paper, Popover, Stack, Typography } from '@mui/material';
+import {
+    Alert,
+    Box,
+    Button,
+    IconButton,
+    Paper,
+    Popover,
+    Stack,
+    ToggleButton,
+    ToggleButtonGroup,
+    Typography,
+} from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
-import { PHONE } from './liveLayout';
+import { BELOW_THREE_COLUMNS, PHONE } from './liveLayout';
+import { getOverallLeaderboard } from './wcLiveApi';
 
 export type GuessState =
     | { kind: 'signed-out' }
@@ -18,6 +34,8 @@ export type GuessState =
           kind: 'open';
           moveLabel: string;
           guessSan?: string;
+          /** The reply guessed after the guess: it counts if the guess is played. */
+          replySan?: string;
           saving: boolean;
           error?: string;
           /** Senseis move pieces for analysis, so they hold Alt to guess. */
@@ -29,17 +47,22 @@ interface GuessPanelProps {
     onGoLive: () => void;
     /** Right guesses and moves guessed among the moves played. */
     score?: { correct: number; guessed: number };
+    /**
+     * The panel sits above the stream in the fan view's two columns. It takes
+     * its short form there too, which leaves the stream more of the screen.
+     */
+    shortInTwoColumns?: boolean;
 }
 
-/**
- * On a phone the title and the guess share a line, which keeps the panel short
- * enough to sit under the board or beside it. These are the lines after that
- * one.
- */
-const ownLine = { [PHONE]: { flexBasis: '100%' } };
-const lowerLine = { [PHONE]: { flexBasis: '100%', order: 1 } };
+export function GuessPanel({ state, onGoLive, score, shortInTwoColumns }: GuessPanelProps) {
+    // In its short form the title and the guess share a line, which keeps the
+    // panel low enough to sit under the board or beside it. A phone always has
+    // the short form.
+    const short = shortInTwoColumns ? BELOW_THREE_COLUMNS : PHONE;
+    // The lines after the first one.
+    const ownLine = { [short]: { flexBasis: '100%' } };
+    const lowerLine = { [short]: { flexBasis: '100%', order: 1 } };
 
-export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
     // Once hidden, the instructions stay hidden; the ⓘ by the leaderboard has them all.
     // Someone who has guessed once knows how it works, so a guess hides them too.
     const [hideHowTo, setHideHowTo] = useLocalStorage('wcLive.hideHowTo', false);
@@ -59,10 +82,10 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                 border: 2,
                 borderColor: 'primary.main',
                 borderRadius: 2,
-                [PHONE]: {
+                [short]: {
                     px: 1.5,
                     py: 1,
-                    // The blue border is enough to find the panel on a phone.
+                    // The blue border is enough to find the short panel.
                     boxShadow: 'none',
                     display: 'flex',
                     flexWrap: 'wrap',
@@ -75,13 +98,13 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                 variant='subtitle1'
                 sx={{
                     fontWeight: 700,
-                    [PHONE]: { fontSize: '0.875rem', flexGrow: hasScore ? 0 : 1 },
+                    [short]: { fontSize: '0.875rem', flexGrow: hasScore ? 0 : 1 },
                 }}
             >
                 Guess the move
             </Typography>
             {hasScore && (
-                // On a phone the score is short and shares the title's line.
+                // In the short form the score is short too and shares the title's line.
                 <Typography
                     variant='body2'
                     color='text.secondary'
@@ -90,7 +113,7 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                     sx={{
                         display: 'none',
                         fontVariantNumeric: 'tabular-nums',
-                        [PHONE]: { display: 'block', flexGrow: 1 },
+                        [short]: { display: 'block', flexGrow: 1 },
                     }}
                 >
                     {score.correct}/{score.guessed}
@@ -129,13 +152,15 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                             <Typography variant='body2' sx={{ flexGrow: 1 }}>
                                 {state.altToGuess ? (
                                     <>
-                                        Hold <b>Alt</b> and move a piece to guess
+                                        Hold <b>Alt</b> to see the live position and move a piece to
+                                        guess
                                     </>
                                 ) : (
                                     'Drag a piece to guess'
                                 )}{' '}
-                                <b>{state.moveLabel}</b>. You can change it until the move is
-                                played.
+                                <b>{state.moveLabel}</b>. Then drag one of the other side&apos;s
+                                pieces to guess the reply too: it counts if your first guess is
+                                played. You can change both until the moves are played.
                             </Typography>
                             <IconButton
                                 size='small'
@@ -153,7 +178,7 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                             mt: 1,
                             fontSize: '1.25rem',
                             fontWeight: 800,
-                            [PHONE]: { mt: 0, fontSize: '1rem' },
+                            [short]: { mt: 0, fontSize: '1rem' },
                         }}
                     >
                         {state.saving
@@ -161,6 +186,15 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                             : state.guessSan
                               ? `Your guess: ${state.guessSan}`
                               : 'No guess yet'}
+                        {!state.saving && state.guessSan && state.replySan && (
+                            <Box
+                                component='span'
+                                title='Your guess for the reply. It counts if your first guess is played.'
+                                sx={{ fontWeight: 600, color: 'info.main', ml: 1 }}
+                            >
+                                then {state.replySan}
+                            </Box>
+                        )}
                     </Typography>
                     {state.error && (
                         <Alert severity='warning' sx={{ mt: 1, ...lowerLine }}>
@@ -173,7 +207,7 @@ export function GuessPanel({ state, onGoLive, score }: GuessPanelProps) {
                 <Typography
                     variant='body2'
                     color='text.secondary'
-                    sx={{ mt: 1, [PHONE]: { display: 'none' } }}
+                    sx={{ mt: 1, [short]: { display: 'none' } }}
                 >
                     This game: {score.correct} of {score.guessed} guessed right
                 </Typography>
@@ -195,9 +229,39 @@ const TOP = 50;
 /** Gold, silver and bronze for the first three places. */
 const MEDALS = ['#f4c430', '#c0c6cc', '#cd8a4f'];
 
-/** "WHO'S A GM TODAY": right guesses in one game, move 1 included. */
+/** The overall leaderboard reads every game, so it is fetched once a minute. */
+const OVERALL_POLL_MS = 60_000;
+
+/**
+ * "WHO'S A GM TODAY": right guesses in this game, move 1 included, or over the
+ * whole match.
+ */
 export function Leaderboard({ gameName, leaderboard, username, compact }: LeaderboardProps) {
-    const entries = leaderboard?.entries ?? [];
+    // Read after the first render, which must match the server's.
+    const [tab, setTab] = useLocalStorage<'game' | 'overall'>('wcLive.leaderboardTab', 'game', {
+        initializeWithValue: false,
+    });
+    const overallShown = tab === 'overall';
+    const [overall, setOverall] = useState<WcOverallLeaderboard>();
+    useEffect(() => {
+        if (!overallShown) {
+            return;
+        }
+        let cancelled = false;
+        const load = () =>
+            getOverallLeaderboard()
+                .then((l) => !cancelled && setOverall(l))
+                .catch(() => undefined);
+        void load();
+        const timer = setInterval(() => void load(), OVERALL_POLL_MS);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, [overallShown]);
+
+    const entries: WcLeaderboardEntry[] =
+        (overallShown ? overall?.entries : leaderboard?.entries) ?? [];
     const myIndex = entries.findIndex((e) => e.username === username);
     const shown = entries.slice(0, TOP);
 
@@ -279,6 +343,17 @@ export function Leaderboard({ gameName, leaderboard, username, compact }: Leader
         );
     };
 
+    let caption: string;
+    if (overallShown) {
+        caption = `Whole match · moves guessed right${
+            overall ? ` · ${overall.games} game${overall.games === 1 ? '' : 's'}` : ''
+        }`;
+    } else {
+        caption = `${gameName} · moves guessed right${
+            leaderboard ? ` · after ${Math.ceil(leaderboard.plies / 2)} moves` : ''
+        }`;
+    }
+
     return (
         <Paper variant='outlined' sx={{ p: 2 }} data-testid='wc-leaderboard'>
             <Stack direction='row' sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
@@ -287,13 +362,25 @@ export function Leaderboard({ gameName, leaderboard, username, compact }: Leader
                 </Typography>
                 <HowItWorks />
             </Stack>
-            <Typography variant='caption' color='text.secondary'>
-                {gameName} · moves guessed right
-                {leaderboard ? ` · after ${Math.ceil(leaderboard.plies / 2)} moves` : ''}
+            <ToggleButtonGroup
+                size='small'
+                exclusive
+                value={tab}
+                onChange={(_, value: 'game' | 'overall' | null) => value && setTab(value)}
+                aria-label='Leaderboard'
+                sx={{ my: 0.75, '& .MuiToggleButton-root': { py: 0.25, px: 1.25 } }}
+            >
+                <ToggleButton value='game'>This game</ToggleButton>
+                <ToggleButton value='overall'>Overall</ToggleButton>
+            </ToggleButtonGroup>
+            <Typography variant='caption' component='div' color='text.secondary'>
+                {caption}
             </Typography>
             {entries.length === 0 ? (
                 <Typography variant='body2' sx={{ mt: 1.5 }}>
-                    No right guesses yet. Guess the next move to get on the board.
+                    {overallShown && !overall
+                        ? 'Loading…'
+                        : 'No right guesses yet. Guess the next move to get on the board.'}
                 </Typography>
             ) : (
                 <Stack
@@ -338,6 +425,7 @@ function HowItWorks() {
                 <InfoIcon fontSize='small' />
             </IconButton>
             <Popover
+                disableScrollLock
                 open={!!anchor}
                 anchorEl={anchor}
                 onClose={() => setAnchor(null)}
@@ -353,16 +441,22 @@ function HowItWorks() {
                             <li>
                                 Sign in, then drag a piece on the live board to guess the next move.
                                 Senseis hold <b>Alt</b> while they move, since their moves go on the
-                                analysis board.
+                                analysis board. Away from the live position, Alt shows it until you
+                                let go.
                             </li>
                             <li>
                                 Change your guess as often as you like until the move is played.
                                 Move 1 is open until the game starts.
                             </li>
+                            <li>
+                                Once you have guessed, drag one of the other side&apos;s pieces to
+                                guess the reply too (a blue arrow). It counts only if your first
+                                guess is played; otherwise it is dropped.
+                            </li>
                             <li>Every move you guess right is a point, move 1 included.</li>
                             <li>
-                                Each game has its own leaderboard. Ties share a place. You are
-                                highlighted if you are on it.
+                                Each game has its own leaderboard, and Overall adds up the whole
+                                match. Ties share a place. You are highlighted if you are on it.
                             </li>
                             <li>Moves you guessed right turn green in the notation.</li>
                         </Box>

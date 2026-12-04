@@ -24,11 +24,12 @@ export function NewsfeedCard() {
     const [entries, setEntries] = useState<TimelineEntry[]>([]);
 
     const handleResponse = useCallback((resp: ListNewsfeedResponse) => {
-        // Most recently logged first, so the latest activity is at the top.
+        // Newest first by the date each entry shows, like the full newsfeed, so a session
+        // logged today but dated last week doesn't jump to the top.
         setEntries(
             resp.entries
                 .filter((entry) => !isRestDayEntry(entry) && !isNegativeEntry(entry))
-                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .sort((a, b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt))
                 .slice(0, MAX_ITEMS),
         );
     }, []);

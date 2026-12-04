@@ -94,6 +94,10 @@ func PurchaseCourseUrl(user *database.User, course *database.Course, purchaseOpt
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
 		},
+		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
+			Name:    new("auto"),
+			Address: new("auto"),
+		},
 	}
 
 	if user != nil {
@@ -207,6 +211,10 @@ func PurchaseSubscriptionUrl(user *database.User, request *PurchaseSubscriptionR
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
 		},
+		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
+			Name:    new("auto"),
+			Address: new("auto"),
+		},
 	}
 
 	if customerId := user.PaymentInfo.GetCustomerId(); customerId != "" && customerId != "WIX" && customerId != "OVERRIDE" {
@@ -290,6 +298,10 @@ func CoachingCheckoutSession(user *database.User, event *database.Event) (*strip
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
 		},
+		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
+			Name:    new("auto"),
+			Address: new("auto"),
+		},
 	}
 
 	if user.PaymentInfo.GetCustomerId() != "" {
@@ -334,6 +346,10 @@ func GameReviewCheckoutSession(user *database.User, cohort, id string, reviewTyp
 		},
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
+		},
+		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
+			Name:    new("auto"),
+			Address: new("auto"),
 		},
 	}
 

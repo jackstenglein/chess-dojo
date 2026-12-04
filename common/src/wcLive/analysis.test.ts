@@ -145,3 +145,31 @@ describe('cursorIsCurrent', () => {
         expect(cursorIsCurrent(undefined, 4)).toBe(false);
     });
 });
+
+describe('shapes', () => {
+    const empty = { roundId: 'abcdefgh', lines: [], version: 0 };
+    const arrow = { orig: 'e2', dest: 'e4', brush: 'green' };
+
+    it('keeps the shapes drawn on each position for everyone', () => {
+        const next = applyAnalysisRequest(
+            empty,
+            { action: 'shapes', roundId: 'abcdefgh', path: ['e4'], shapes: [arrow] },
+            [],
+            'jesse',
+        );
+        expect(next.shapes).toEqual({ e4: [arrow] });
+        // Drawing moves nobody's board.
+        expect(next.cursor).toBeUndefined();
+    });
+
+    it('clears a position when its last shape is removed', () => {
+        const drawn = { ...empty, shapes: { e4: [arrow], '': [arrow] } };
+        const next = applyAnalysisRequest(
+            drawn,
+            { action: 'shapes', roundId: 'abcdefgh', path: ['e4'], shapes: [] },
+            [],
+            'jesse',
+        );
+        expect(next.shapes).toEqual({ '': [arrow] });
+    });
+});

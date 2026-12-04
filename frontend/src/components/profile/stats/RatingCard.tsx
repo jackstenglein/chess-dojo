@@ -1,34 +1,36 @@
-import { useAuth } from '@/auth/Auth';
 import {
-    RatingHistory,
-    RatingSystem,
+    cohortColors,
+    dojoCohorts,
     formatRatingSystem,
     getNormalizedRating,
     getRatingBoundary,
     isCustom,
+    RatingHistory,
+    RatingSystem,
 } from '@/database/user';
+import CohortIcon from '@/scoreboard/CohortIcon';
 import { RatingSystemIcon } from '@/style/RatingSystemIcons';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import HelpIcon from '@mui/icons-material/Help';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import {
     Box,
+    Button,
     Card,
     CardContent,
     Chip,
     CircularProgress,
-    Grid,
     IconButton,
     Link,
     Stack,
+    ToggleButton,
+    ToggleButtonGroup,
     Tooltip,
     Typography,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
-import { AxisOptions, Chart } from 'react-charts';
+import { RatingHistoryChart } from './RatingHistoryChart';
 
 export function getMemberLink(ratingSystem: RatingSystem, username: string): string {
     switch (ratingSystem) {
@@ -133,6 +135,18 @@ export function getChartData(
     return [{ label, data }];
 }
 
+/** Chart time-range options. `months` is undefined for "All". */
+const CHART_PERIOD_OPTIONS: { label: string; months?: number }[] = [
+    { label: '1M', months: 1 },
+    { label: '3M', months: 3 },
+    { label: '6M', months: 6 },
+    { label: '1Y', months: 12 },
+    { label: '2Y', months: 24 },
+    { label: '3Y', months: 36 },
+    { label: 'All' },
+];
+const DEFAULT_CHART_PERIOD_MONTHS = 12;
+
 function RatingProfileLink({
     usernameHidden,
     username,
@@ -146,46 +160,20 @@ function RatingProfileLink({
         return null;
     }
     return (
-        <Stack
-            direction='row'
+        <Link
+            variant='subtitle2'
+            underline='hover'
+            target='_blank'
+            rel='noopener noreferrer'
+            href={getMemberLink(system, username)}
             sx={{
-                alignItems: 'end',
+                color: 'text.secondary',
             }}
         >
-            <Typography
-                variant='subtitle1'
-                sx={{
-                    color: 'text.secondary',
-                }}
-            >
-                {username}
-            </Typography>
-            <Link target='_blank' rel='noopener noreferrer' href={getMemberLink(system, username)}>
-                <OpenInNewIcon sx={{ fontSize: '1rem', ml: '3px' }} />
-            </Link>
-        </Stack>
+            {username}
+        </Link>
     );
 }
-
-interface Datum {
-    date: Date;
-    rating: number;
-}
-
-export const primaryAxis: AxisOptions<Datum> = {
-    scaleType: 'time',
-    getValue: (datum) => datum.date,
-};
-
-export const secondaryAxes: AxisOptions<Datum>[] = [
-    {
-        scaleType: 'linear',
-        getValue: (datum) => datum.rating,
-        formatters: {
-            scale: (value) => `${value}`,
-        },
-    },
-];
 
 interface RatingCardProps {
     system: RatingSystem;
@@ -200,7 +188,33 @@ interface RatingCardProps {
     isProvisional?: boolean;
     onRefresh?: () => Promise<void>;
     refreshCooldown?: number;
+    /** Makes this the user's preferred rating system. Leave out to hide the button. */
+    onMakePreferred?: () => Promise<void>;
+    /** When the user created their account, marked on the chart. */
+    joinedAt?: string;
 }
+
+/** A single header stat: uniform-size number, overline label. All stats in the header row share this size. */
+function HeaderStat({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <Stack sx={{ alignItems: 'center' }}>
+            <Typography
+                variant='overline'
+                sx={{ color: 'text.secondary', lineHeight: 1.4, whiteSpace: 'nowrap' }}
+            >
+                {label}
+            </Typography>
+            {children}
+        </Stack>
+    );
+}
+
+const statNumberSx = {
+    fontSize: '1.5rem',
+    letterSpacing: '-0.01em',
+    lineHeight: 1,
+    fontWeight: 'bold',
+} as const;
 
 const RatingCard: React.FC<RatingCardProps> = ({
     system,
@@ -215,104 +229,119 @@ const RatingCard: React.FC<RatingCardProps> = ({
     isProvisional,
     onRefresh,
     refreshCooldown,
+    onMakePreferred,
+    joinedAt,
 }) => {
     const t = useTranslations('profile.stats.ratingCard');
     const tRating = useTranslations('enums.ratingSystem');
-    const { user } = useAuth();
-    const dark = !user?.enableLightMode;
     const [refreshing, setRefreshing] = useState(false);
+    const [makingPreferred, setMakingPreferred] = useState(false);
+    const [chartPeriodMonths, setChartPeriodMonths] = useState<number | undefined>(
+        DEFAULT_CHART_PERIOD_MONTHS,
+    );
     const ratingChange = currentRating - startRating;
     const graduation = getRatingBoundary(cohort, system);
+    const nextCohort = dojoCohorts[dojoCohorts.indexOf(cohort) + 1];
+    const graduationColor = nextCohort ? cohortColors[nextCohort] : undefined;
+    // Graduation helpers (line, badge, next-cohort stat) only ever show on
+    // the preferred rating card.
+    const showProgress = !!isPreferred && !!graduation && graduation > 0 && currentRating > 0;
 
     const historyData = useMemo(() => {
         return getChartData(ratingHistory, currentRating, t('ratingChartLabel'));
     }, [ratingHistory, currentRating, t]);
+
+    const displayedHistoryData = useMemo(() => {
+        if (chartPeriodMonths === undefined) {
+            return historyData;
+        }
+        const cutoff = new Date();
+        cutoff.setMonth(cutoff.getMonth() - chartPeriodMonths);
+        return historyData.map((series) => ({
+            ...series,
+            data: series.data.filter((d) => d.date >= cutoff),
+        }));
+    }, [historyData, chartPeriodMonths]);
+
+    const joined = useMemo(() => {
+        const date = joinedAt ? new Date(joinedAt) : undefined;
+        if (!date || isNaN(date.getTime())) {
+            return undefined;
+        }
+        return {
+            date,
+            tooltip: t('accountCreated', { date: date.toLocaleDateString() }),
+        };
+    }, [joinedAt, t]);
 
     if (!system || (!currentRating && !startRating)) {
         return null;
     }
 
     return (
-        <Card variant='outlined'>
-            <CardContent>
-                <Stack
-                    direction='row'
-                    sx={{
-                        justifyContent: 'space-between',
-                        mb: 2,
-                    }}
-                >
+        <Card
+            variant='outlined'
+            sx={{
+                borderRadius: 3,
+                overflow: 'hidden',
+                boxShadow: 1,
+            }}
+        >
+            <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+                <Stack spacing={2.5}>
                     <Stack
                         direction='row'
-                        spacing={1.5}
                         sx={{
+                            justifyContent: 'space-between',
                             alignItems: 'center',
-                        }}
-                    >
-                        <RatingSystemIcon system={system} />
-
-                        <Stack>
-                            <Typography variant='h6' sx={{ mb: -1 }}>
-                                {formatRatingSystem(system, tRating)}
-                                {isCustom(system) && name && t('customRatingDisplayName', { name })}
-                            </Typography>
-                            <RatingProfileLink
-                                usernameHidden={usernameHidden}
-                                username={username}
-                                system={system}
-                            />
-                        </Stack>
-                    </Stack>
-
-                    {isPreferred && (
-                        <Chip label={t('preferred')} variant='outlined' color='success' />
-                    )}
-                </Stack>
-
-                <Grid
-                    container
-                    sx={{
-                        justifyContent: 'space-around',
-                        rowGap: 2,
-                    }}
-                >
-                    <Grid
-                        size={{ xs: 6, sm: 3, md: 'grow' }}
-                        sx={{
-                            display: 'flex',
-                            justifyContent: 'center',
+                            flexWrap: 'wrap',
+                            rowGap: 1.5,
                         }}
                     >
                         <Stack
+                            direction='row'
+                            spacing={1.5}
                             sx={{
                                 alignItems: 'center',
+                                flexWrap: 'wrap',
+                                rowGap: 0.5,
+                                flexShrink: 0,
                             }}
                         >
-                            <Typography
-                                variant='subtitle2'
+                            <Box
                                 sx={{
-                                    color: 'text.secondary',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: 44,
+                                    height: 44,
+                                    borderRadius: '50%',
+                                    bgcolor: 'action.hover',
+                                    flexShrink: 0,
                                 }}
                             >
-                                {t('current')}
-                            </Typography>
+                                <RatingSystemIcon system={system} />
+                            </Box>
+
                             <Stack
                                 direction='row'
-                                sx={{
-                                    alignItems: 'end',
-                                }}
+                                spacing={1}
+                                sx={{ alignItems: 'baseline', flexWrap: 'wrap' }}
                             >
-                                <Typography
-                                    sx={{
-                                        fontSize: '2.25rem',
-                                        lineHeight: 1,
-                                        fontWeight: 'bold',
-                                    }}
-                                >
-                                    {currentRating}
-                                    {isProvisional && '?'}
+                                <Typography variant='h6' sx={{ fontWeight: 600 }}>
+                                    {formatRatingSystem(system, tRating)}
+                                    {isCustom(system) &&
+                                        name &&
+                                        t('customRatingDisplayName', { name })}
                                 </Typography>
-                                {onRefresh ? (
+
+                                <RatingProfileLink
+                                    usernameHidden={usernameHidden}
+                                    username={username}
+                                    system={system}
+                                />
+
+                                {onRefresh && (
                                     <Tooltip
                                         title={
                                             refreshCooldown
@@ -320,7 +349,9 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                                 : t('refreshRating')
                                         }
                                     >
-                                        <span>
+                                        {/* Cancels the row spacing: the button's own padding already spaces the icon
+                                            as far from the username as the username is from the name. */}
+                                        <span style={{ marginLeft: 0 }}>
                                             <IconButton
                                                 size='small'
                                                 disabled={refreshing || !!refreshCooldown}
@@ -332,14 +363,13 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                                         setRefreshing(false);
                                                     }
                                                 }}
-                                                sx={{ mb: '2px', ml: '3px' }}
                                             >
                                                 {refreshing ? (
-                                                    <CircularProgress size={16} />
+                                                    <CircularProgress size={14} />
                                                 ) : (
                                                     <RefreshIcon
                                                         sx={{
-                                                            fontSize: '1.25rem',
+                                                            fontSize: '1.1rem',
                                                             color: 'text.secondary',
                                                         }}
                                                     />
@@ -347,231 +377,241 @@ const RatingCard: React.FC<RatingCardProps> = ({
                                             </IconButton>
                                         </span>
                                     </Tooltip>
-                                ) : (
-                                    <Tooltip title={t('ratingsUpdatedTooltip')}>
-                                        <HelpIcon
-                                            sx={{
-                                                mb: '5px',
-                                                ml: '3px',
-                                                color: 'text.secondary',
-                                            }}
-                                        />
-                                    </Tooltip>
                                 )}
                             </Stack>
                         </Stack>
-                    </Grid>
 
-                    <Grid
-                        size={{ xs: 6, sm: 3, md: 'grow' }}
+                        {isPreferred && (
+                            <Chip
+                                label={t('preferred')}
+                                size='small'
+                                color='success'
+                                sx={{ fontWeight: 600, flexShrink: 0 }}
+                            />
+                        )}
+                        {!isPreferred && onMakePreferred && (
+                            <Button
+                                size='small'
+                                variant='outlined'
+                                color='success'
+                                loading={makingPreferred}
+                                onClick={async () => {
+                                    setMakingPreferred(true);
+                                    try {
+                                        await onMakePreferred();
+                                    } finally {
+                                        setMakingPreferred(false);
+                                    }
+                                }}
+                                sx={{
+                                    flexShrink: 0,
+                                    borderRadius: 4,
+                                    py: 0,
+                                    fontWeight: 600,
+                                    textTransform: 'none',
+                                }}
+                                data-testid='make-preferred-rating'
+                            >
+                                {t('makePreferred')}
+                            </Button>
+                        )}
+                    </Stack>
+
+                    <Box
                         sx={{
-                            display: 'flex',
-                            justifyContent: 'center',
+                            bgcolor: 'action.hover',
+                            borderRadius: 2,
+                            p: { xs: 1.5, sm: 2 },
                         }}
                     >
-                        <Stack
-                            sx={{
-                                alignItems: 'center',
-                            }}
-                        >
-                            <Typography
-                                variant='subtitle2'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
-                                {t('start')}
-                            </Typography>
-
-                            <Typography
-                                sx={{
-                                    fontSize: '2.25rem',
-                                    lineHeight: 1,
-                                    fontWeight: 'bold',
-                                }}
-                            >
-                                {startRating}
-                            </Typography>
-                        </Stack>
-                    </Grid>
-
-                    <Grid
-                        size={{ xs: 6, sm: 3, md: 'grow' }}
-                        sx={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                        }}
-                    >
-                        <Stack
-                            sx={{
-                                alignItems: 'center',
-                            }}
-                        >
-                            <Typography
-                                variant='subtitle2'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
-                                {t('change')}
-                            </Typography>
-
+                        <Stack spacing={1.5}>
                             <Stack
                                 direction='row'
                                 sx={{
-                                    alignItems: 'start',
-                                }}
-                            >
-                                {ratingChange >= 0 ? (
-                                    <ArrowUpwardIcon
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            fontWeight: 'bold',
-                                            mt: '-3px',
-                                        }}
-                                        color='success'
-                                    />
-                                ) : (
-                                    <ArrowDownwardIcon
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            fontWeight: 'bold',
-                                            mt: '-3px',
-                                        }}
-                                        color='error'
-                                    />
-                                )}
-
-                                <Typography
-                                    sx={{
-                                        fontSize: '2.25rem',
-                                        lineHeight: 1,
-                                        fontWeight: 'bold',
-                                        color: ratingChange >= 0 ? 'success.main' : 'error.main',
-                                    }}
-                                >
-                                    {Math.abs(ratingChange)}
-                                </Typography>
-                            </Stack>
-                        </Stack>
-                    </Grid>
-
-                    {!isCustom(system) && (
-                        <Grid
-                            size={{ xs: 6, sm: 3, md: 'grow' }}
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <Stack
-                                sx={{
                                     alignItems: 'center',
+                                    flexWrap: 'wrap',
+                                    rowGap: 1.5,
+                                    columnGap: 2,
                                 }}
                             >
-                                <Typography
-                                    variant='subtitle2'
-                                    sx={{
-                                        color: 'text.secondary',
-                                    }}
-                                >
-                                    {t('normalized')}
-                                </Typography>
+                                {historyData.length > 0 && (
+                                    <Typography variant='overline' sx={{ color: 'text.secondary' }}>
+                                        {t('ratingHistory')}
+                                    </Typography>
+                                )}
                                 <Stack
                                     direction='row'
+                                    spacing={4}
                                     sx={{
-                                        alignItems: 'end',
+                                        // Just after the "Rating History" title.
+                                        ml: 2,
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        rowGap: 2,
                                     }}
                                 >
-                                    <Typography
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            lineHeight: 1,
-                                            fontWeight: 'bold',
-                                        }}
-                                    >
-                                        {Math.round(getNormalizedRating(currentRating, system))}
-                                    </Typography>
-                                    <Tooltip title={t('normalizedTooltip')}>
-                                        <HelpIcon
-                                            sx={{
-                                                mb: '5px',
-                                                ml: '3px',
-                                                color: 'text.secondary',
-                                            }}
-                                        />
+                                    <HeaderStat label={t('start')}>
+                                        <Typography sx={statNumberSx}>{startRating}</Typography>
+                                    </HeaderStat>
+
+                                    <Tooltip title={!onRefresh ? t('ratingsUpdatedTooltip') : ''}>
+                                        <span>
+                                            <HeaderStat label={t('current')}>
+                                                <Typography sx={statNumberSx}>
+                                                    {currentRating}
+                                                    {/* Lichess classical stays provisional for a long time,
+                                                        so its `?` is permanent noise — hide it there. */}
+                                                    {isProvisional &&
+                                                        system !== RatingSystem.Lichess &&
+                                                        '?'}
+                                                </Typography>
+                                            </HeaderStat>
+                                        </span>
                                     </Tooltip>
+
+                                    <HeaderStat label={t('change')}>
+                                        <Box sx={{ position: 'relative', display: 'inline-flex' }}>
+                                            <Typography
+                                                sx={{
+                                                    ...statNumberSx,
+                                                    color:
+                                                        ratingChange >= 0
+                                                            ? 'success.main'
+                                                            : 'error.main',
+                                                }}
+                                            >
+                                                {Math.abs(ratingChange)}
+                                            </Typography>
+                                            <Box
+                                                sx={{
+                                                    position: 'absolute',
+                                                    left: '100%',
+                                                    top: '50%',
+                                                    transform: 'translateY(-50%)',
+                                                    ml: '3px',
+                                                    display: 'flex',
+                                                }}
+                                            >
+                                                {ratingChange >= 0 ? (
+                                                    <ArrowUpwardIcon
+                                                        sx={{ fontSize: '0.9rem' }}
+                                                        color='success'
+                                                    />
+                                                ) : (
+                                                    <ArrowDownwardIcon
+                                                        sx={{ fontSize: '0.9rem' }}
+                                                        color='error'
+                                                    />
+                                                )}
+                                            </Box>
+                                        </Box>
+                                    </HeaderStat>
+
+                                    {!isCustom(system) && (
+                                        <Tooltip
+                                            title={t.rich('normalizedTooltip', {
+                                                link: (chunks) => (
+                                                    <Link href='/learn/ratings' color='inherit'>
+                                                        {chunks}
+                                                    </Link>
+                                                ),
+                                            })}
+                                        >
+                                            <span>
+                                                <HeaderStat label={t('normalized')}>
+                                                    <Typography sx={statNumberSx}>
+                                                        {Math.round(
+                                                            getNormalizedRating(
+                                                                currentRating,
+                                                                system,
+                                                            ),
+                                                        )}
+                                                    </Typography>
+                                                </HeaderStat>
+                                            </span>
+                                        </Tooltip>
+                                    )}
+
+                                    {isPreferred && (
+                                        <HeaderStat label={t('nextGraduation')}>
+                                            <Stack
+                                                direction='row'
+                                                spacing={0.5}
+                                                sx={{ alignItems: 'center' }}
+                                            >
+                                                <Typography sx={statNumberSx}>
+                                                    {graduation || t('naLabel')}
+                                                </Typography>
+                                                {!!graduation && graduation > 0 && nextCohort && (
+                                                    <CohortIcon
+                                                        cohort={nextCohort}
+                                                        size={20}
+                                                        tooltip={nextCohort}
+                                                    />
+                                                )}
+                                            </Stack>
+                                        </HeaderStat>
+                                    )}
                                 </Stack>
                             </Stack>
-                        </Grid>
-                    )}
 
-                    <Grid
-                        size={{ xs: 6, sm: 3, md: 'grow' }}
-                        sx={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                        }}
-                    >
-                        <Stack
-                            sx={{
-                                alignItems: 'center',
-                            }}
-                        >
-                            <Typography
-                                variant='subtitle2'
-                                sx={{
-                                    color: 'text.secondary',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                {t('nextGraduation')}
-                            </Typography>
-
-                            <Typography
-                                sx={{
-                                    fontSize: '2.25rem',
-                                    lineHeight: 1,
-                                    fontWeight: 'bold',
-                                }}
-                            >
-                                {graduation || t('naLabel')}
-                            </Typography>
+                            {historyData.length > 0 && (
+                                <>
+                                    <Box
+                                        sx={{
+                                            height: 300,
+                                            bgcolor: 'background.paper',
+                                            borderRadius: 1.5,
+                                            p: 1,
+                                        }}
+                                    >
+                                        <RatingHistoryChart
+                                            data={displayedHistoryData[0]?.data ?? []}
+                                            label={displayedHistoryData[0]?.label}
+                                            graduation={showProgress ? graduation : undefined}
+                                            graduationColor={graduationColor}
+                                            joined={joined}
+                                        />
+                                    </Box>
+                                    <Stack
+                                        direction='row'
+                                        sx={{
+                                            alignItems: 'center',
+                                            flexWrap: 'wrap',
+                                            rowGap: 1,
+                                            ml: 0.5,
+                                        }}
+                                    >
+                                        <Typography
+                                            variant='caption'
+                                            sx={{ color: 'text.secondary' }}
+                                        >
+                                            {t('graphsUpdatedNote')}
+                                        </Typography>
+                                        <ToggleButtonGroup
+                                            exclusive
+                                            size='small'
+                                            value={chartPeriodMonths ?? 'all'}
+                                            onChange={(_, value: number | 'all' | null) =>
+                                                value !== null &&
+                                                setChartPeriodMonths(
+                                                    value === 'all' ? undefined : value,
+                                                )
+                                            }
+                                            sx={{ ml: 'auto' }}
+                                        >
+                                            {CHART_PERIOD_OPTIONS.map(({ label, months }) => (
+                                                <ToggleButton key={label} value={months ?? 'all'}>
+                                                    {label}
+                                                </ToggleButton>
+                                            ))}
+                                        </ToggleButtonGroup>
+                                    </Stack>
+                                </>
+                            )}
                         </Stack>
-                    </Grid>
-                </Grid>
-
-                {historyData.length > 0 && (
-                    <Stack>
-                        <Box
-                            sx={{
-                                height: 300,
-                                mt: 2,
-                            }}
-                        >
-                            <Chart
-                                options={{
-                                    data: historyData,
-                                    primaryAxis,
-                                    secondaryAxes,
-                                    dark,
-                                    interactionMode: 'closest',
-                                    tooltip: false,
-                                }}
-                            />
-                        </Box>
-                        <Typography
-                            variant='caption'
-                            sx={{
-                                color: 'text.secondary',
-                                mt: 0.5,
-                                ml: 0.5,
-                            }}
-                        >
-                            {t('graphsUpdatedNote')}
-                        </Typography>
-                    </Stack>
-                )}
+                    </Box>
+                </Stack>
             </CardContent>
         </Card>
     );
