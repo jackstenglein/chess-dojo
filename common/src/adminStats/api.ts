@@ -435,6 +435,8 @@ export interface AdminLifetime {
     sources: {
         /** Members with subscriptions found in Stripe. */
         stripe: number;
+        /** Members with a subscription in the export from the old Wix site. */
+        wix?: number;
         /** Members who paid outside Stripe (Wix); their dates are estimated. */
         estimated: number;
         /** Members marked as having paid, for whom no dates were found; they are left out. */

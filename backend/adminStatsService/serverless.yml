@@ -117,6 +117,15 @@ functions:
         Action:
           - s3:PutObject
         Resource: !Join ['', [!GetAtt AdminStatsUsageBucket.Arn, '/*']]
+      # The export of the old Wix site's subscriptions, uploaded by hand.
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+        Resource: !Join ['', [!GetAtt AdminStatsUsageBucket.Arn, '/private/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt AdminStatsUsageBucket.Arn
       # Read-only use: lists subscriptions to learn when each member was subscribed.
       - Effect: Allow
         Action:

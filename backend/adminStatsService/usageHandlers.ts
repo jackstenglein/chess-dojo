@@ -32,6 +32,7 @@ import {
     StripeSubscription,
     subscriptionHistory,
     SubscriptionHistory,
+    WixExport,
 } from './lifetime';
 import { ResultsBuilder } from './results';
 import { computeStarterStats, starterTaskIds } from './starter';
@@ -55,6 +56,8 @@ const FACTS_KEY = 'usage/facts.bin.gz';
 const LIFETIME_KEY = 'usage/lifetime.json';
 const DASHBOARD_KEY = 'usage/dashboard.json';
 const RESULTS_KEY = 'usage/results.json';
+/** An export of the subscriptions sold on the old Wix site, uploaded by hand. Holds emails. */
+const WIX_KEY = 'private/wix-subscriptions.json';
 const TIMELINE_TABLE = `${process.env.stage}-timeline`;
 const REQUIREMENTS_TABLE = `${process.env.stage}-requirements`;
 
@@ -204,6 +207,8 @@ export const buildUsageHandler = async () => {
         'ratingHistories',
         'paymentInfo.updatedAt',
         'subscriptionTier',
+        'email',
+        'wixEmail',
     ]);
     const history = await loadSubscriptionHistory(users, now);
     const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
@@ -305,7 +310,11 @@ async function loadSubscriptionHistory(
     now: Date,
 ): Promise<SubscriptionHistory | undefined> {
     try {
-        return subscriptionHistory(users, await listStripeSubscriptions(), now);
+        const [subscriptions, wix] = await Promise.all([
+            listStripeSubscriptions(),
+            loadJson<WixExport>(WIX_KEY),
+        ]);
+        return subscriptionHistory(users, subscriptions, now, wix);
     } catch (err) {
         console.error('Failed to read subscriptions from Stripe; skipping the totals', err);
         return undefined;

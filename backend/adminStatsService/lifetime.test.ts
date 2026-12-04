@@ -97,6 +97,42 @@ describe('subscriptionHistory', () => {
         expect(history.sources).toEqual({ stripe: 1, estimated: 1, unknown: 1 });
     });
 
+    it('uses the Wix export in place of the estimates, matched by email', () => {
+        const wixUsers = [
+            { username: 'a', email: 'A@x.com', subscriptionStatus: 'SUBSCRIBED' },
+            { username: 'b', wixEmail: 'b@x.com', subscriptionStatus: 'NOT_SUBSCRIBED' },
+            { username: 'c', email: 'c@x.com', subscriptionStatus: 'NOT_SUBSCRIBED' },
+        ] as never[];
+        const withWix = subscriptionHistory(wixUsers, [], now, {
+            exportedAt: '2026-11-01T00:00:00Z',
+            subscriptions: [
+                { email: 'a@x.com', status: 'Active', start: '5/2/2022', end: 'Unknown' },
+                { email: 'B@x.com ', status: 'Canceled', start: '1/10/2023', end: '3/10/2023' },
+                { email: 'b@x.com', status: 'Active', start: '6/1/2026', end: 'Unknown' },
+                {
+                    email: 'c@x.com',
+                    status: 'Canceled',
+                    start: '1/1/2024',
+                    end: 'Unknown',
+                    name: 'Training Program - Yearly',
+                },
+                { email: 'nobody@x.com', status: 'Active', start: '1/1/2024', end: 'Unknown' },
+            ],
+        });
+        expect(withWix.periods.get('a')).toEqual([
+            { start: day('2022-05-02'), end: day('2026-12-02'), tier: 'BASIC' },
+        ]);
+        expect(withWix.periods.get('b')).toEqual([
+            { start: day('2023-01-10'), end: day('2023-03-10'), tier: 'BASIC' },
+            { start: day('2026-06-01'), end: day('2026-11-01'), tier: 'BASIC' },
+        ]);
+        expect(withWix.periods.get('c')).toEqual([
+            { start: day('2024-01-01'), end: day('2024-12-31'), tier: 'BASIC' },
+        ]);
+        expect(withWix.sources).toEqual({ stripe: 0, estimated: 0, unknown: 0, wix: 3 });
+        expect(withWix.starts).toHaveLength(4);
+    });
+
     it('joins overlapping subscriptions', () => {
         const joined = subscriptionHistory(
             users,
