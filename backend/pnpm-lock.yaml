@@ -99,8 +99,8 @@ importers:
         specifier: ^3.39.0
         version: 3.40.0(@types/node@26.6.3)(debug@4.4.3(supports-color@8.1.1))
       stripe:
-        specifier: ^17.5.0
-        version: 17.7.0
+        specifier: ^23.2.0
+        version: 23.2.0(@types/node@26.6.3)
       uuid:
         specifier: ^13.0.0
         version: 13.0.0
@@ -3361,6 +3361,15 @@ packages:
   stripe@17.7.0:
     resolution: {integrity: sha512-aT2BU9KkizY9SATf14WhhYVv2uOapBWX0OFWF4xvcj1mPaNotlSc2CsxpS4DS46ZueSppmCF5BX1sNYBtwBvfw==}
     engines: {node: '>=12.*'}
+
+  stripe@23.2.0:
+    resolution: {integrity: sha512-0W0J4yA9qFO2rnF61v8Y62OiO2SmAR+Cv04VJaFUMpCxiq8lG5bxEYbeSMSpMDR9ofFZGd+Z/iUIgSFbOolmUw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
 
   strtok3@6.3.0:
     resolution: {integrity: sha512-fZtbhtvI9I48xDSywd/somNqgUHl2L2cstmXCCif0itOf96jeW18MBSyrLuNicYQVkvpOxkZtkzujiTJ9LW5Jw==}
@@ -7848,6 +7857,10 @@ snapshots:
     dependencies:
       '@types/node': 26.6.3
       qs: 6.15.2
+
+  stripe@23.2.0(@types/node@26.6.3):
+    optionalDependencies:
+      '@types/node': 26.6.3
 
   strtok3@6.3.0:
     dependencies:
