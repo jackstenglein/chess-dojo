@@ -4699,7 +4699,8 @@
         "seeAll": "Ver tudo",
         "open": "Abrir",
         "new": "NOVO",
-        "manage": "Gerenciar cartões"
+        "manage": "Gerenciar cartões",
+        "markRead": "Marcar como lido"
     },
     "starterPlanSwitch": {
         "title": "Mudar para o Plano Inicial?",

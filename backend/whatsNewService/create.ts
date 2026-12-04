@@ -31,7 +31,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             title: request.title,
             description: request.description,
             link: request.link,
-            imageUrl: request.imageUrl,
+            icon: request.icon,
             active: request.active,
             createdAt: now,
             updatedAt: now,

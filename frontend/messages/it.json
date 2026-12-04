@@ -4699,7 +4699,8 @@
         "seeAll": "Vedi tutto",
         "open": "Apri",
         "new": "NUOVO",
-        "manage": "Gestisci schede"
+        "manage": "Gestisci schede",
+        "markRead": "Segna come letto"
     },
     "starterPlanSwitch": {
         "title": "Passare al Piano Starter?",

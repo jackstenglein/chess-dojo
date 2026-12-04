@@ -22,7 +22,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         console.log('Event: %j', event);
         await requireAdmin(requireUserInfo(event).username);
-        const { id, imageUrl, ...fields } = parseEvent(event, updateWhatsNewCardRequestSchema);
+        const { id, ...fields } = parseEvent(event, updateWhatsNewCardRequestSchema);
 
         const output = await dynamo.send(
             new GetItemCommand({
@@ -41,7 +41,6 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const card: WhatsNewCard = {
             ...existing,
             ...definedFields,
-            imageUrl: imageUrl === undefined ? existing.imageUrl : (imageUrl ?? undefined),
             updatedAt: new Date().toISOString(),
         };
 

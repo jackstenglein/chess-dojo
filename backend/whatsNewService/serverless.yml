@@ -79,31 +79,6 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
-  uploadImage:
-    handler: uploadImage.handler
-    environment:
-      picturesBucket: ${param:PicturesBucket}
-    events:
-      - httpApi:
-          path: /whats-new/images
-          method: post
-          authorizer:
-            type: jwt
-            id: ${param:apiAuthorizer}
-    iamRoleStatements:
-      - Effect: Allow
-        Action:
-          - s3:PutObject
-        Resource: !Join
-          - ''
-          - - 'arn:aws:s3:::'
-            - ${param:PicturesBucket}
-            - /whats-new/*
-      - Effect: Allow
-        Action:
-          - dynamodb:GetItem
-        Resource: ${param:UsersTableArn}
-
   delete:
     handler: delete.handler
     events:
