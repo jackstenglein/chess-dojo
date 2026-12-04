@@ -130,7 +130,7 @@
         "nyc": "^18.0.0",
         "prettier": "^3.10.1",
         "prettier-plugin-organize-imports": "^4.3.0",
-        "serve": "^14.2.5",
+        "serve": "^14.2.8",
         "typedoc": "^0.28.19",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.54.0",
