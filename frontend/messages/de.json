@@ -4691,5 +4691,15 @@
         "playAsWhite": "Als Weiß spielen",
         "playAsBlack": "Als Schwarz spielen",
         "randomColor": "Zufällige Farbe"
+    },
+    "whatsNew": {
+        "title": "Neuigkeiten",
+        "empty": "Gerade gibt es nichts Neues. Schau bald wieder vorbei!",
+        "error": "Neuigkeiten konnten nicht geladen werden.",
+        "seeAll": "Alle anzeigen",
+        "open": "Öffnen",
+        "new": "NEU",
+        "startStarterPlan": "Starter-Plan beginnen",
+        "continueStarterPlan": "Starter-Plan fortsetzen"
     }
 }

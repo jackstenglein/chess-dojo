@@ -4691,5 +4691,15 @@
         "playAsWhite": "[PlayMaia.playAsWhite]",
         "playAsBlack": "[PlayMaia.playAsBlack]",
         "randomColor": "[PlayMaia.randomColor]"
+    },
+    "whatsNew": {
+        "title": "[T] What's New",
+        "empty": "[T] Nothing new right now. Check back soon!",
+        "error": "[T] Couldn't load what's new.",
+        "seeAll": "[T] See all",
+        "open": "[T] Open",
+        "new": "[T] NEW",
+        "startStarterPlan": "[T] Start the Starter Plan",
+        "continueStarterPlan": "[T] Continue the Starter Plan"
     }
 }

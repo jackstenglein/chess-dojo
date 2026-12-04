@@ -4691,5 +4691,15 @@
         "playAsWhite": "Jouer les Blancs",
         "playAsBlack": "Jouer les Noirs",
         "randomColor": "Couleur aléatoire"
+    },
+    "whatsNew": {
+        "title": "Nouveautés",
+        "empty": "Rien de nouveau pour le moment. Revenez bientôt !",
+        "error": "Impossible de charger les nouveautés.",
+        "seeAll": "Tout voir",
+        "open": "Ouvrir",
+        "new": "NOUVEAU",
+        "startStarterPlan": "Commencer le plan de démarrage",
+        "continueStarterPlan": "Continuer le plan de démarrage"
     }
 }
