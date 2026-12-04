@@ -1,48 +1,28 @@
 import { formatTime } from '@/database/requirement';
 import { ExpandMore } from '@mui/icons-material';
-import { alpha, Box, ButtonBase, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, ButtonBase, Tooltip, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { use, useState } from 'react';
-import { getBarColor, useBarColor } from './barColor';
+import { useGetBarColor } from './barColor';
+import { GoalBar, GoalTime } from './GoalBar';
 import { TrainingPlanContext } from './TrainingPlanTab';
 import { WorkGoalDialog } from './WorkGoalDialog';
 
 /**
  * The width of the title column in the Today and This Week headers, in px,
- * measured from the header's outer edge. The time label starts after it, so the
- * This Week category bars below can line up with it.
+ * including the header's 8px inset. The bar starts after it, so the This Week
+ * category bars below line up with it.
  */
 export const SECTION_TITLE_WIDTH = 208;
 
-/**
- * Returns how much a bar should shine, from 0 (at or under the goal) to 1 (at
- * double the goal or more).
- * @param worked The time worked, in minutes.
- * @param goal The goal, in minutes.
- */
-export function getShine(worked: number, goal: number): number {
-    if (goal <= 0 || worked <= goal) {
-        return 0;
-    }
-    // Noticeable as soon as the goal is passed, then building to full at double it.
-    return Math.min(1, 0.35 + 0.65 * (worked / goal - 1));
-}
-
-/** The width of the header's border, in px. */
-const BORDER = 1;
-
-/** The padding at the header's left, in px. */
-const PADDING_LEFT = 16;
-
-/** The gap between the title and the time label, in px. */
-const GAP = 16;
+/** The width of the progress bar in the header, matching the category bars below it. */
+export const SECTION_BAR_WIDTH = 144;
 
 /**
- * The header of the Today and This Week sections. The whole header is a progress
- * bar: it fills from the left as time is logged against the goal, and turns green
- * once the goal is met. The chevron at the right shows or hides the section; for
- * the plan's owner, clicking anywhere else on the header opens the weekly goal
- * editor.
+ * The v1 header of the Today and This Week sections: the title, which shows or hides
+ * the section, then a bar and the time logged against the goal, laid out like the
+ * This Week category rows below so they line up. For the plan's owner, the bar
+ * and time open the weekly goal editor.
  */
 export function SectionHeader({
     title,
@@ -75,118 +55,108 @@ export function SectionHeader({
     const [goalOpen, setGoalOpen] = useState(false);
 
     const percent = goal > 0 ? Math.min(100, (100 * worked) / goal) : 0;
-    // The viewer's bar color: by default it blends from orange through yellow to
-    // green as the goal nears; they can pick a single color instead.
-    const [barColor] = useBarColor();
-    const progressColor = getBarColor(percent, barColor);
-    // Past the goal the bar gets a brighter fill and outline, growing up to
-    // double the goal.
-    const shine = getShine(worked, goal);
+    const getBarColor = useGetBarColor();
+    const doneColor = getBarColor(100);
     const time = `${formatTime(worked, tTime)} / ${formatTime(goal, tTime)}`;
+
+    const progress = (
+        <>
+            <GoalBar
+                worked={worked}
+                goal={goal}
+                color={getBarColor(percent)}
+                doneColor={doneColor}
+                height={22}
+                label={time}
+                sparks
+            />
+            {worked >= goal && goal > 0 && (
+                <GoalTime worked={worked} goal={goal} doneColor={doneColor} checkOnly />
+            )}
+        </>
+    );
+    // The bar, with the time written on it, and the check once the goal is met sit
+    // in the header's last two columns.
+    const progressSx = {
+        gridColumn: '2 / 4',
+        display: 'grid',
+        gridTemplateColumns: 'subgrid',
+        alignItems: 'center',
+        justifyItems: 'start',
+        '& > :first-of-type': { justifySelf: 'stretch' },
+    } as const;
 
     return (
         <Box
             data-testid={`${testId}-header`}
             sx={{
-                position: 'relative',
-                overflow: 'hidden',
-                width: { xs: 1, sm: 'fit-content' },
-                minWidth: { sm: 440 },
-                border: `${BORDER}px solid`,
-                borderColor: (theme) =>
-                    showProgress ? alpha(progressColor, 0.7 + 0.3 * shine) : theme.palette.divider,
-                backgroundColor: showProgress
-                    ? alpha(progressColor, 0.05 + 0.1 * shine)
-                    : 'transparent',
-                borderRadius: '26px',
-                transition: 'border-color 300ms',
+                display: 'grid',
+                alignItems: 'center',
+                justifyContent: 'start',
+                columnGap: 2,
+                px: 1,
+                py: 0.5,
+                gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr) 112px auto',
+                    sm: `${SECTION_TITLE_WIDTH - 8}px ${SECTION_BAR_WIDTH}px auto`,
+                },
             }}
         >
-            {showProgress && isCurrentUser && (
-                <Tooltip title={tMenu('workGoal')} followCursor>
-                    <ButtonBase
-                        onClick={() => setGoalOpen(true)}
-                        aria-label={`${tMenu('workGoal')}: ${time}`}
-                        data-testid={`${testId}-goal`}
-                        sx={{
-                            position: 'absolute',
-                            inset: 0,
-                            transition: 'background-color 150ms',
-                            '&:hover, &.Mui-focusVisible': { backgroundColor: 'action.hover' },
-                        }}
-                    />
-                </Tooltip>
-            )}
-
-            {showProgress && (
-                <Box
-                    aria-hidden
-                    sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        pointerEvents: 'none',
-                        width: `${percent}%`,
-                        background: `linear-gradient(90deg, ${alpha(progressColor, 0.18 + 0.22 * shine)}, ${alpha(progressColor, 0.42 + 0.4 * shine)})`,
-                        transition: 'width 400ms ease-out, background 400ms',
-                    }}
-                />
-            )}
-
-            <Box
-                sx={{
-                    position: 'relative',
-                    // Clicks outside the chevron fall through to the goal button behind.
-                    pointerEvents: 'none',
-                    display: 'grid',
-                    alignItems: 'center',
-                    columnGap: `${GAP}px`,
-                    py: 0.75,
-                    pl: `${PADDING_LEFT}px`,
-                    pr: 1,
-                    // Title, time, and the chevron at the far right.
-                    gridTemplateColumns: {
-                        xs: 'auto minmax(0, 1fr) auto',
-                        sm: `${SECTION_TITLE_WIDTH - BORDER - PADDING_LEFT}px minmax(0, 1fr) auto`,
-                    },
-                }}
-            >
-                <Typography
-                    variant='h5'
-                    component='h2'
-                    data-testid={`${testId}-title`}
+            <Tooltip title={expanded ? tCommon('hide') : tCommon('show')} placement='top-start'>
+                <ButtonBase
+                    onClick={onToggle}
+                    aria-label={expanded ? tCommon('hide') : tCommon('show')}
+                    aria-expanded={expanded}
+                    data-testid={`${testId}-toggle`}
                     sx={{
                         justifySelf: 'start',
-                        fontWeight: 'bold',
-                        whiteSpace: 'nowrap',
+                        gap: 0.5,
+                        borderRadius: 1,
                         color: 'text.primary',
+                        '& .section-chevron': { color: 'text.secondary' },
+                        '&:hover .section-chevron, &.Mui-focusVisible .section-chevron': {
+                            color: 'text.primary',
+                        },
                     }}
                 >
-                    {title}
-                </Typography>
-
-                <Box sx={{ justifySelf: { xs: 'end', sm: 'start' } }}>
-                    {showProgress && <GoalTime time={time} />}
-                </Box>
-
-                {/* Matches the arrows on the Training Plan's category rows. */}
-                <Tooltip title={expanded ? tCommon('hide') : tCommon('show')}>
-                    <IconButton
-                        onClick={onToggle}
-                        aria-label={expanded ? tCommon('hide') : tCommon('show')}
-                        aria-expanded={expanded}
-                        data-testid={`${testId}-toggle`}
-                        size='small'
-                        sx={{ pointerEvents: 'auto' }}
+                    <Typography
+                        variant='h5'
+                        component='h2'
+                        data-testid={`${testId}-title`}
+                        sx={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}
                     >
-                        <ExpandMore
+                        {title}
+                    </Typography>
+                    <ExpandMore
+                        className='section-chevron'
+                        sx={{
+                            transform: expanded ? 'rotate(180deg)' : undefined,
+                            transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms',
+                        }}
+                    />
+                </ButtonBase>
+            </Tooltip>
+
+            {showProgress &&
+                (isCurrentUser ? (
+                    <Tooltip title={tMenu('workGoal')}>
+                        <ButtonBase
+                            onClick={() => setGoalOpen(true)}
+                            aria-label={`${tMenu('workGoal')}: ${time}`}
+                            data-testid={`${testId}-goal`}
                             sx={{
-                                transform: expanded ? 'rotate(180deg)' : undefined,
-                                transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1)',
+                                ...progressSx,
+                                py: 0.5,
+                                borderRadius: 1,
+                                '&:hover, &.Mui-focusVisible': { opacity: 0.8 },
                             }}
-                        />
-                    </IconButton>
-                </Tooltip>
-            </Box>
+                        >
+                            {progress}
+                        </ButtonBase>
+                    </Tooltip>
+                ) : (
+                    <Box sx={progressSx}>{progress}</Box>
+                ))}
 
             {isCurrentUser && (
                 <WorkGoalDialog
@@ -198,21 +168,5 @@ export function SectionHeader({
                 />
             )}
         </Box>
-    );
-}
-
-/** The time against the goal, in the text color whether or not the goal is met. */
-function GoalTime({ time }: { time: string }) {
-    return (
-        <Typography
-            sx={{
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                fontVariantNumeric: 'tabular-nums',
-                color: 'text.primary',
-            }}
-        >
-            {time}
-        </Typography>
     );
 }
