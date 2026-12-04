@@ -4694,12 +4694,13 @@
     },
     "whatsNew": {
         "title": "Nouveautés",
-        "empty": "Rien de nouveau pour le moment. Revenez bientôt !",
+        "empty": "Pas de nouveautés pour le moment, allez vous entraîner !",
         "error": "Impossible de charger les nouveautés.",
         "seeAll": "Tout voir",
         "open": "Ouvrir",
         "new": "NOUVEAU",
         "startStarterPlan": "Commencer le plan de démarrage",
-        "continueStarterPlan": "Continuer le plan de démarrage"
+        "continueStarterPlan": "Continuer le plan de démarrage",
+        "manage": "Gérer les cartes"
     }
 }

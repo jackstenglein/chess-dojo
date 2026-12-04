@@ -4694,12 +4694,13 @@
     },
     "whatsNew": {
         "title": "Novità",
-        "empty": "Nessuna novità al momento. Torna presto!",
+        "empty": "Nessuna novità per ora, vai ad allenarti!",
         "error": "Impossibile caricare le novità.",
         "seeAll": "Vedi tutto",
         "open": "Apri",
         "new": "NUOVO",
         "startStarterPlan": "Inizia il Piano Starter",
-        "continueStarterPlan": "Continua il Piano Starter"
+        "continueStarterPlan": "Continua il Piano Starter",
+        "manage": "Gestisci schede"
     }
 }

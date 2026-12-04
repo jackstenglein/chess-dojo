@@ -4694,12 +4694,13 @@
     },
     "whatsNew": {
         "title": "Novidades",
-        "empty": "Nada de novo por enquanto. Volte em breve!",
+        "empty": "Sem novidades por enquanto, vá treinar!",
         "error": "Não foi possível carregar as novidades.",
         "seeAll": "Ver tudo",
         "open": "Abrir",
         "new": "NOVO",
         "startStarterPlan": "Começar o Plano Inicial",
-        "continueStarterPlan": "Continuar o Plano Inicial"
+        "continueStarterPlan": "Continuar o Plano Inicial",
+        "manage": "Gerenciar cartões"
     }
 }

@@ -4694,12 +4694,13 @@
     },
     "whatsNew": {
         "title": "[T] What's New",
-        "empty": "[T] Nothing new right now. Check back soon!",
+        "empty": "[T] No updates for now, go train!",
         "error": "[T] Couldn't load what's new.",
         "seeAll": "[T] See all",
         "open": "[T] Open",
         "new": "[T] NEW",
         "startStarterPlan": "[T] Start the Starter Plan",
-        "continueStarterPlan": "[T] Continue the Starter Plan"
+        "continueStarterPlan": "[T] Continue the Starter Plan",
+        "manage": "[T] Manage cards"
     }
 }
