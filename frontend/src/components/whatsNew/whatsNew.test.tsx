@@ -1,9 +1,8 @@
 import {
     createWhatsNewCardRequestSchema,
-    STARTER_PLAN_LINK,
     WhatsNewCard,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '~/messages/en.json';
@@ -11,26 +10,8 @@ import { isWhatsNewUnread } from './useWhatsNew';
 import { useWhatsNewCardClick } from './useWhatsNewCardClick';
 import { WhatsNewCardItem } from './WhatsNewCardItem';
 
-const mocks = vi.hoisted(() => ({
-    user: {},
-    apiUpdateUser: vi.fn((update: Record<string, unknown>) => Promise.resolve({ data: update })),
-    authUpdateUser: vi.fn(),
-    push: vi.fn(),
-}));
-
-vi.mock('@/auth/Auth', () => ({
-    useAuth: () => ({ user: mocks.user, updateUser: mocks.authUpdateUser }),
-}));
-vi.mock('@/api/Api', () => ({ useApi: () => ({ updateUser: mocks.apiUpdateUser }) }));
+const mocks = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('@/hooks/useRouter', () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock('@/api/Request', () => ({
-    useRequest: () => ({
-        onStart: vi.fn(),
-        onSuccess: vi.fn(),
-        onFailure: vi.fn(),
-        isLoading: () => false,
-    }),
-}));
 
 afterEach(() => {
     cleanup();
@@ -52,13 +33,13 @@ function card(overrides: Partial<WhatsNewCard> = {}): WhatsNewCard {
 }
 
 describe('createWhatsNewCardRequestSchema', () => {
-    it('accepts site paths and http(s) links and defaults action and active', () => {
+    it('accepts site paths and http(s) links and defaults active', () => {
         const parsed = createWhatsNewCardRequestSchema.parse({
             title: ' Dojo Rush ',
             description: '',
             link: '/puzzles/rush',
         });
-        expect(parsed).toMatchObject({ title: 'Dojo Rush', action: 'LINK', active: true });
+        expect(parsed).toMatchObject({ title: 'Dojo Rush', active: true });
         expect(
             createWhatsNewCardRequestSchema.safeParse({
                 title: 'x',
@@ -94,78 +75,33 @@ describe('isWhatsNewUnread', () => {
 });
 
 describe('useWhatsNewCardClick', () => {
-    it('starts the Starter Plan keeping all existing progress', async () => {
-        mocks.user = {
-            createdAt: '2020-01-01T00:00:00Z',
-            progress: { task: { count: 5 } },
-            tutorials: {
-                SomeTutorial: true,
-                StarterPlan: true,
-                'starter:abc:10:1700000000000': true,
-            },
-        };
+    it('opens site links in the app and external links in a new tab', () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
         const onDone = vi.fn();
         const { result } = renderHook(() => useWhatsNewCardClick(onDone));
-        await act(() => result.current.onClick(card({ action: 'START_STARTER_PLAN' })));
 
-        const expected = {
-            tutorials: {
-                SomeTutorial: true,
-                'starter:abc:10:1700000000000': true,
-                StarterPlanStarted: true,
-            },
-        };
-        expect(mocks.apiUpdateUser).toHaveBeenCalledWith(expected);
-        expect(mocks.authUpdateUser).toHaveBeenCalledWith(expected);
-        // Only tutorials are sent: real task progress is never touched.
-        expect(Object.keys(mocks.apiUpdateUser.mock.calls[0][0])).toEqual(['tutorials']);
-        expect(mocks.push).toHaveBeenCalledWith(STARTER_PLAN_LINK);
+        result.current(card({ link: '/starter-plan' }));
+        expect(mocks.push).toHaveBeenCalledWith('/starter-plan');
         expect(onDone).toHaveBeenCalled();
-    });
 
-    it('does not update the user when they are already on the Starter Plan', async () => {
-        mocks.user = { createdAt: '2020-01-01T00:00:00Z', tutorials: { StarterPlanStarted: true } };
-        const { result } = renderHook(() => useWhatsNewCardClick());
-        await act(() => result.current.onClick(card({ action: 'START_STARTER_PLAN' })));
-        expect(mocks.apiUpdateUser).not.toHaveBeenCalled();
-        expect(mocks.push).toHaveBeenCalledWith(STARTER_PLAN_LINK);
-    });
-
-    it('opens site links in the app and external links in a new tab', async () => {
-        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-        const { result } = renderHook(() => useWhatsNewCardClick());
-        await act(() => result.current.onClick(card()));
-        expect(mocks.push).toHaveBeenCalledWith('/puzzles/rush');
-        await act(() => result.current.onClick(card({ link: 'https://example.com' })));
+        result.current(card({ link: 'https://example.com' }));
         expect(open).toHaveBeenCalledWith('https://example.com', '_blank', 'noopener,noreferrer');
-        expect(mocks.apiUpdateUser).not.toHaveBeenCalled();
     });
 });
 
 describe('WhatsNewCardItem', () => {
-    function renderCard(props: Parameters<typeof WhatsNewCardItem>[0]) {
-        return render(
-            <NextIntlClientProvider locale='en' messages={{ whatsNew: messages.whatsNew }}>
-                <WhatsNewCardItem {...props} />
-            </NextIntlClientProvider>,
-        );
-    }
-
     it('shows the title, description and NEW badge and is clickable', () => {
         const onClick = vi.fn();
-        renderCard({ card: card(), unread: true, onClick });
+        render(
+            <NextIntlClientProvider locale='en' messages={{ whatsNew: messages.whatsNew }}>
+                <WhatsNewCardItem card={card()} unread onClick={onClick} />
+            </NextIntlClientProvider>,
+        );
         expect(screen.getByText('Dojo Rush')).toBeInTheDocument();
         expect(screen.getByText('Solve puzzles against the clock')).toBeInTheDocument();
         expect(screen.getByText('NEW')).toBeInTheDocument();
+        expect(screen.getByText('Open')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button'));
         expect(onClick).toHaveBeenCalled();
-    });
-
-    it('labels Starter Plan cards by whether the member is on it', () => {
-        renderCard({ card: card({ action: 'START_STARTER_PLAN' }), onStarterPlan: false });
-        expect(screen.getByText('Start the Starter Plan')).toBeInTheDocument();
-        cleanup();
-        renderCard({ card: card({ action: 'START_STARTER_PLAN' }), onStarterPlan: true });
-        expect(screen.getByText('Continue the Starter Plan')).toBeInTheDocument();
     });
 });

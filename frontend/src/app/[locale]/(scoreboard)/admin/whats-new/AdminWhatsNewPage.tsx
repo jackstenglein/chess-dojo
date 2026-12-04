@@ -6,22 +6,23 @@ import {
     deleteWhatsNewCard,
     listWhatsNewCards,
     updateWhatsNewCard,
+    uploadWhatsNewImage,
 } from '@/api/whatsNewApi';
 import { Link } from '@/components/navigation/Link';
+import { STARTER_PLAN_SWITCH_PATH } from '@/components/profile/trainingPlan/starter/starterLinks';
+import { resizeImageForUpload } from '@/components/whatsNew/resizeImage';
 import { invalidateWhatsNew } from '@/components/whatsNew/useWhatsNew';
 import { WhatsNewCardItem } from '@/components/whatsNew/WhatsNewCardItem';
 import LoadingPage from '@/loading/LoadingPage';
 import {
-    STARTER_PLAN_LINK,
     WHATS_NEW_DESCRIPTION_MAX,
     WHATS_NEW_TITLE_MAX,
-    WhatsNewAction,
-    WhatsNewActions,
     WhatsNewCard,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import UploadIcon from '@mui/icons-material/Upload';
 import {
     Box,
     Button,
@@ -36,7 +37,6 @@ import {
     DialogTitle,
     FormControlLabel,
     IconButton,
-    MenuItem,
     Stack,
     Switch,
     TextField,
@@ -46,7 +46,6 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 
 interface Draft {
-    action: WhatsNewAction;
     title: string;
     description: string;
     link: string;
@@ -55,7 +54,6 @@ interface Draft {
 }
 
 const EMPTY_DRAFT: Draft = {
-    action: WhatsNewActions.LINK,
     title: '',
     description: '',
     link: '',
@@ -79,11 +77,10 @@ const TEMPLATES: { label: string; draft: Draft }[] = [
         label: 'Starter Plan',
         draft: {
             ...EMPTY_DRAFT,
-            action: WhatsNewActions.START_STARTER_PLAN,
             title: 'Try the Dojo Starter Plan',
             description:
                 'A short guided plan that shows how Dojo training works. Everything you have already done stays completed.',
-            link: STARTER_PLAN_LINK,
+            link: STARTER_PLAN_SWITCH_PATH,
         },
     },
 ];
@@ -103,7 +100,6 @@ function isValidUrl(url: string) {
 
 function toDraft(card: WhatsNewCard): Draft {
     return {
-        action: card.action ?? WhatsNewActions.LINK,
         title: card.title,
         description: card.description,
         link: card.link,
@@ -116,6 +112,7 @@ function toDraft(card: WhatsNewCard): Draft {
 export function AdminWhatsNewPage() {
     const listRequest = useRequest();
     const saveRequest = useRequest<string>();
+    const uploadRequest = useRequest();
     const [cards, setCards] = useState<WhatsNewCard[]>();
     const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
     const [editingId, setEditingId] = useState<string>();
@@ -137,20 +134,33 @@ export function AdminWhatsNewPage() {
         }
     }, [listRequest, fetchCards]);
 
-    const isStarter = draft.action === WhatsNewActions.START_STARTER_PLAN;
     const titleError = draft.title.trim().length > WHATS_NEW_TITLE_MAX;
     const descriptionError = draft.description.trim().length > WHATS_NEW_DESCRIPTION_MAX;
-    const linkError = !isStarter && draft.link.trim() !== '' && !isValidLink(draft.link.trim());
+    const linkError = draft.link.trim() !== '' && !isValidLink(draft.link.trim());
     const imageError = draft.imageUrl.trim() !== '' && !isValidUrl(draft.imageUrl.trim());
     const canSave =
         draft.title.trim() !== '' &&
-        (isStarter || draft.link.trim() !== '') &&
+        draft.link.trim() !== '' &&
         !titleError &&
         !descriptionError &&
         !linkError &&
         !imageError;
 
     const update = (fields: Partial<Draft>) => setDraft((d) => ({ ...d, ...fields }));
+
+    const onUploadImage = async (file: File | undefined) => {
+        if (!file) {
+            return;
+        }
+        uploadRequest.onStart();
+        try {
+            const imageUrl = await uploadWhatsNewImage(await resizeImageForUpload(file));
+            update({ imageUrl });
+            uploadRequest.onSuccess();
+        } catch (err) {
+            uploadRequest.onFailure(err);
+        }
+    };
 
     const resetForm = () => {
         setDraft(EMPTY_DRAFT);
@@ -165,10 +175,9 @@ export function AdminWhatsNewPage() {
 
     const onSave = async () => {
         const fields = {
-            action: draft.action,
             title: draft.title.trim(),
             description: draft.description.trim(),
-            link: isStarter ? STARTER_PLAN_LINK : draft.link.trim(),
+            link: draft.link.trim(),
             active: draft.active,
         };
         const imageUrl = draft.imageUrl.trim();
@@ -234,6 +243,7 @@ export function AdminWhatsNewPage() {
         <Container sx={{ py: 5 }}>
             <RequestSnackbar request={listRequest} />
             <RequestSnackbar request={saveRequest} showSuccess />
+            <RequestSnackbar request={uploadRequest} />
 
             <Stack direction='row' sx={{ alignItems: 'center', gap: 2, mb: 3 }}>
                 <IconButton component={Link} href='/admin'>
@@ -275,24 +285,6 @@ export function AdminWhatsNewPage() {
                     <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: 3 }}>
                         <Stack spacing={2} sx={{ flex: 1 }}>
                             <TextField
-                                select
-                                label='When clicked'
-                                value={draft.action}
-                                onChange={(e) =>
-                                    update({ action: e.target.value as WhatsNewAction })
-                                }
-                                helperText={
-                                    isStarter
-                                        ? 'Switches the member to the Starter Plan and opens their training plan. Their progress is kept.'
-                                        : 'Opens the link below.'
-                                }
-                            >
-                                <MenuItem value={WhatsNewActions.LINK}>Open a link</MenuItem>
-                                <MenuItem value={WhatsNewActions.START_STARTER_PLAN}>
-                                    Start the Starter Plan
-                                </MenuItem>
-                            </TextField>
-                            <TextField
                                 label='Title'
                                 required
                                 value={draft.title}
@@ -309,33 +301,61 @@ export function AdminWhatsNewPage() {
                                 error={descriptionError}
                                 helperText={`${draft.description.trim().length}/${WHATS_NEW_DESCRIPTION_MAX} · cards show 2 lines`}
                             />
-                            {!isStarter && (
-                                <TextField
-                                    label='Link'
-                                    required
-                                    placeholder='/puzzles/rush or https://…'
-                                    value={draft.link}
-                                    onChange={(e) => update({ link: e.target.value })}
-                                    error={linkError}
-                                    helperText={
-                                        linkError
-                                            ? 'Use a site path starting with / or a full http(s) URL'
-                                            : 'Site paths open in the same tab, full URLs in a new tab'
-                                    }
-                                />
-                            )}
                             <TextField
-                                label='Image URL (optional)'
-                                placeholder='https://…'
-                                value={draft.imageUrl}
-                                onChange={(e) => update({ imageUrl: e.target.value })}
-                                error={imageError}
+                                label='Link'
+                                required
+                                placeholder='/puzzles/rush or https://…'
+                                value={draft.link}
+                                onChange={(e) => update({ link: e.target.value })}
+                                error={linkError}
                                 helperText={
-                                    imageError
-                                        ? 'Must be a full http(s) URL'
-                                        : 'Shown as a small square thumbnail'
+                                    linkError
+                                        ? 'Use a site path starting with / or a full http(s) URL'
+                                        : 'Site paths open in the same tab, full URLs in a new tab'
                                 }
                             />
+                            <Stack spacing={1}>
+                                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                                    <Button
+                                        component='label'
+                                        variant='outlined'
+                                        startIcon={<UploadIcon />}
+                                        loading={uploadRequest.isLoading()}
+                                    >
+                                        Upload image
+                                        <input
+                                            hidden
+                                            type='file'
+                                            accept='image/*'
+                                            data-testid='whats-new-image-input'
+                                            onChange={(e) => {
+                                                void onUploadImage(e.target.files?.[0]);
+                                                e.target.value = '';
+                                            }}
+                                        />
+                                    </Button>
+                                    {draft.imageUrl && (
+                                        <Button
+                                            color='error'
+                                            onClick={() => update({ imageUrl: '' })}
+                                        >
+                                            Remove
+                                        </Button>
+                                    )}
+                                </Stack>
+                                <TextField
+                                    label='Image URL (optional)'
+                                    placeholder='Upload an image or paste https://…'
+                                    value={draft.imageUrl}
+                                    onChange={(e) => update({ imageUrl: e.target.value })}
+                                    error={imageError}
+                                    helperText={
+                                        imageError
+                                            ? 'Must be a full http(s) URL'
+                                            : 'Shown as a small square thumbnail. Uploads are shrunk to 256px.'
+                                    }
+                                />
+                            </Stack>
                             <FormControlLabel
                                 control={
                                     <Switch
@@ -348,7 +368,7 @@ export function AdminWhatsNewPage() {
                             <Stack direction='row' spacing={1}>
                                 <Button
                                     variant='contained'
-                                    disabled={!canSave}
+                                    disabled={!canSave || uploadRequest.isLoading()}
                                     loading={saveRequest.isLoading()}
                                     onClick={() => void onSave()}
                                 >

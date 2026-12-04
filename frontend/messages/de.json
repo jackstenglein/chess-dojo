@@ -4694,12 +4694,17 @@
     },
     "whatsNew": {
         "title": "Neuigkeiten",
-        "empty": "Gerade gibt es nichts Neues. Schau bald wieder vorbei!",
+        "empty": "Gerade keine Neuigkeiten – ab ins Training!",
         "error": "Neuigkeiten konnten nicht geladen werden.",
         "seeAll": "Alle anzeigen",
         "open": "Öffnen",
         "new": "NEU",
-        "startStarterPlan": "Starter-Plan beginnen",
-        "continueStarterPlan": "Starter-Plan fortsetzen"
+        "manage": "Karten verwalten"
+    },
+    "starterPlanSwitch": {
+        "title": "Zum Starter-Plan wechseln?",
+        "description": "Der Starter-Plan ist ein kurzer, geführter Plan, der dir zeigt, wie das Training im Dojo funktioniert. Dein Fortschritt bleibt erhalten: Alles, was du schon erledigt hast, bleibt abgeschlossen.",
+        "confirm": "Ja, wechseln",
+        "cancel": "Nicht jetzt"
     }
 }

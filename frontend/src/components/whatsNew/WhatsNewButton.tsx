@@ -1,6 +1,8 @@
 'use client';
 
+import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
+import EditIcon from '@mui/icons-material/Edit';
 import NewReleasesIcon from '@mui/icons-material/NewReleases';
 import {
     Badge,
@@ -28,6 +30,8 @@ const POPOVER_LIMIT = 5;
 export function WhatsNewButton() {
     const t = useTranslations('whatsNew');
     const { cards, loading, error, lastSeen, unreadCount, markAllSeen, retry } = useWhatsNew();
+    // Admins get a shortcut to edit, hide and delete the cards.
+    const isAdmin = !!useAuth().user?.isAdmin;
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     // The lastSeen value when the popover opened, so new cards stay highlighted while it is open.
     const [openedLastSeen, setOpenedLastSeen] = useState(lastSeen);
@@ -49,6 +53,7 @@ export function WhatsNewButton() {
     }, [anchorEl, cards, markAllSeen]);
 
     const shown = (cards ?? []).slice(0, POPOVER_LIMIT);
+    const hasMore = (cards?.length ?? 0) > POPOVER_LIMIT;
 
     return (
         <>
@@ -90,17 +95,33 @@ export function WhatsNewButton() {
                             onDone={handleClose}
                         />
                     )}
-                    {(cards?.length ?? 0) > POPOVER_LIMIT && (
+                    {(hasMore || isAdmin) && (
                         <>
                             <Divider />
-                            <Button
-                                component={Link}
-                                href='/whats-new'
-                                size='small'
-                                onClick={handleClose}
-                            >
-                                {t('seeAll')}
-                            </Button>
+                            <Stack direction='row' sx={{ justifyContent: 'center', gap: 1 }}>
+                                {hasMore && (
+                                    <Button
+                                        component={Link}
+                                        href='/whats-new'
+                                        size='small'
+                                        onClick={handleClose}
+                                    >
+                                        {t('seeAll')}
+                                    </Button>
+                                )}
+                                {isAdmin && (
+                                    <Button
+                                        component={Link}
+                                        href='/admin/whats-new'
+                                        size='small'
+                                        startIcon={<EditIcon />}
+                                        onClick={handleClose}
+                                        data-testid='whats-new-manage'
+                                    >
+                                        {t('manage')}
+                                    </Button>
+                                )}
+                            </Stack>
                         </>
                     )}
                 </Stack>

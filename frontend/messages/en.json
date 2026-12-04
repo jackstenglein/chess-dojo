@@ -4694,12 +4694,17 @@
     },
     "whatsNew": {
         "title": "What's New",
-        "empty": "Nothing new right now. Check back soon!",
+        "empty": "No updates for now, go train!",
         "error": "Couldn't load what's new.",
         "seeAll": "See all",
         "open": "Open",
         "new": "NEW",
-        "startStarterPlan": "Start the Starter Plan",
-        "continueStarterPlan": "Continue the Starter Plan"
+        "manage": "Manage cards"
+    },
+    "starterPlanSwitch": {
+        "title": "Switch to the Starter Plan?",
+        "description": "The Starter Plan is a short guided plan that shows you how Dojo training works. Your progress is kept: anything you have already done stays completed.",
+        "confirm": "Yes, switch",
+        "cancel": "Not now"
     }
 }
