@@ -4779,6 +4779,8 @@
             "hidden": "Oculto (solo administradores)",
             "hiddenHelp": "Guardado, pero no se muestra a los miembros.",
             "noTiers": "Elige al menos un nivel de pago.",
+            "showToVisitors": "Mostrar también a visitantes sin sesión iniciada",
+            "showToVisitorsHelp": "En la página de inicio, arriba del todo.",
             "hasCode": "Mostrar un código de descuento",
             "hasLink": "Mostrar un botón con enlace",
             "linkUrl": "Enlace",
@@ -4820,7 +4822,8 @@
                 "scheduled": "Programado",
                 "ended": "Terminado",
                 "hidden": "Oculto"
-            }
+            },
+            "visitors": "visitantes sin sesión"
         }
     }
 }
