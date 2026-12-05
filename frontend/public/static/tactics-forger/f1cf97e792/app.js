@@ -1176,6 +1176,16 @@ function renderStats() {
 }
 
 // ---- Router ----------------------------------------------------------------
+// Phones show the menu as a sideways-scrolling tab row: keep the current tab in view.
+function revealActiveTab() {
+  const a = document.querySelector('.nav a.active');
+  const row = a?.closest('.nav');
+  if (!row || row.scrollWidth <= row.clientWidth) return;
+  const ar = a.getBoundingClientRect(), rr = row.getBoundingClientRect();
+  const left = row.scrollLeft + ar.left - rr.left - (row.clientWidth - ar.width) / 2;
+  row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+}
+
 function route() {
   let h = location.hash.replace(/^#\/?/, '');
   const isHub = h === ''; // '#' is the Dashboard ('#/o' strips to '' below but is Openings)
@@ -1193,6 +1203,7 @@ function route() {
   if (view === 'practice') return (location.hash = '#/custom'); // old name
   const nav = isHub ? 'home' : ['sessions', 'leaderboard', 'custom', 'review', 'stats'].includes(view) ? view : tr;
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
+  revealActiveTab();
   if (isHub) {
     renderStats();
     return showHub();

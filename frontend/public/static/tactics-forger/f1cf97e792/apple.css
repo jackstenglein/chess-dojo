@@ -1143,3 +1143,11 @@ a.us-row:hover span { color: var(--cat); }
 .hw-head .hw-logo { width: 64px; height: 64px; flex: none; object-fit: contain; }
 .hw-head > div > :last-child { margin-bottom: 0; }
 @media (max-width: 600px) { .hw-head .hw-logo { width: 48px; height: 48px; } }
+
+/* Phones: keep the Overall tooltip on screen, and the top-bar logo inside the bar. */
+@media (max-width: 600px) {
+  .ht-tip { left: auto; right: 0; transform: translateY(-4px); white-space: normal; width: min(300px, calc(100vw - 48px)); }
+  .hr-total:hover .ht-tip, .hr-total:focus-visible .ht-tip { transform: none; }
+}
+.topbar .brand .logo-svg { width: 30px; height: 30px; margin-top: 0; }
+@media (max-width: 860px) { html:not(.embed) .topbar { padding-top: 8px; } }
