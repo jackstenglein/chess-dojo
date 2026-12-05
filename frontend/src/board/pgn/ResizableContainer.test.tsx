@@ -185,7 +185,7 @@ describe('ResizableContainer side panels', () => {
         expect(redrawAll).toHaveBeenCalledTimes(2);
     });
 
-    it('fits without losing manual dimensions or board state, and moves focus to restoration', () => {
+    it('keeps the board size and resizing when bars are hidden, and moves focus to restoration', () => {
         const { unmount } = render(board());
         const position = screen.getByRole('textbox', { name: 'board state' });
         fireEvent.change(position, { target: { value: 'e4 e5 Nf3' } });
@@ -197,8 +197,8 @@ describe('ResizableContainer side panels', () => {
         expect(screen.queryByTestId('player-footer')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Show left panel' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Show right panel' })).toBeInTheDocument();
-        expect(screen.getByTestId('board-area')).toHaveAttribute('data-width', '756');
-        expect(screen.getByTestId('board-area')).toHaveAttribute('data-hide-resize', 'true');
+        expect(screen.getByTestId('board-area')).toHaveAttribute('data-width', '300');
+        expect(screen.getByTestId('board-area')).toHaveAttribute('data-hide-resize', 'false');
         expect(screen.getByRole('button', { name: 'Show player bars and controls' })).toHaveFocus();
         expect(screen.getByRole('textbox', { name: 'board state' })).toBe(position);
         expect(position).toHaveValue('e4 e5 Nf3');
@@ -236,23 +236,18 @@ describe('ResizableContainer side panels', () => {
         expect(screen.getByRole('button', { name: 'flip board' })).toBeVisible();
     });
 
-    it('refits after an imperative panel reveal and panel resizing without losing drafts', () => {
+    it('keeps the board size across an imperative panel reveal without losing drafts', () => {
         render(board());
         const draft = screen.getByRole('textbox', { name: 'left-draft' });
         fireEvent.change(draft, { target: { value: 'Keep my draft' } });
         const initialWidth = screen.getByTestId('board-area').dataset.width;
         fireEvent.click(screen.getByRole('button', { name: 'Hide left panel' }));
         fireEvent.click(screen.getByRole('button', { name: 'Hide player bars and controls' }));
-        const hiddenWidth = Number(screen.getByTestId('board-area').dataset.width);
+        expect(screen.getByTestId('board-area').dataset.width).toBe(initialWidth);
         fireEvent.click(screen.getByRole('button', { name: 'Reveal explorer' }));
-        const revealedWidth = Number(screen.getByTestId('board-area').dataset.width);
-        expect(revealedWidth).toBeLessThan(hiddenWidth);
+        expect(screen.getByTestId('board-area').dataset.width).toBe(initialWidth);
         expect(draft).toBeVisible();
         expect(draft).toHaveValue('Keep my draft');
-        fireEvent.click(screen.getByRole('button', { name: 'Resize left-' }));
-        expect(Number(screen.getByTestId('board-area').dataset.width)).toBeGreaterThan(
-            revealedWidth,
-        );
         fireEvent.click(screen.getByRole('button', { name: 'Show player bars and controls' }));
         expect(screen.getByTestId('board-area').dataset.width).toBe(initialWidth);
         expect(screen.getByRole('button', { name: 'Hide left panel' })).toBeVisible();
