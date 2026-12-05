@@ -1051,3 +1051,16 @@ a.us-row:hover span { color: var(--cat); }
 #pThemes .mix-tier .mix-chev { transform: none; }
 #pThemes .mix-tier.open .mix-chev { transform: rotate(180deg); }
 #pThemes .mix-tier-themes { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+/* Next puzzle under the board (pause after each puzzle / after the solution) */
+.board-next { display: flex; gap: 8px; margin: 10px 0 0; }
+.board-next[hidden] { display: none; }
+.board-next .btn { flex: 1; justify-content: center; }
+.board-next .btn.primary { flex: 2; }
+@media (max-width: 700px) { .play .board-next { order: 1; margin: 0; align-self: stretch; } }
+/* Phones: per-theme tables fit the screen */
+@media (max-width: 700px) {
+  .acc-cell .acc-bar { width: 36px; min-width: 36px; }
+  .acc-cell { gap: 6px; }
+  .theme-table td, .theme-table th { padding-left: 6px; padding-right: 6px; }
+}
+.cm-table td:first-child { white-space: nowrap; }

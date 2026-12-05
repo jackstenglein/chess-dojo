@@ -4214,6 +4214,7 @@ function playRun(run) {
         <div id="board" class="cg-board-wrap dojo-board"></div>
         <span class="board-resize" role="separator" aria-label="Resize the board" title="Drag to resize the board · double-click to reset"></span>
       </div>
+      <div class="controls board-next" id="boardNext" hidden></div>
       <div class="board-settings">
         <label>Board <select id="setBoard">${Object.entries(BOARDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <label>Pieces <select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
@@ -4308,12 +4309,19 @@ function playRun(run) {
     $status.className = `status ${cls}`;
     $status.innerHTML = html;
   };
+  // "Next puzzle" (after a pause or the solution) goes right under the board so you don't have
+  // to scroll to the side panel for it; every other button stays in the side panel.
+  const $boardNext = page.querySelector('#boardNext');
   const controls = (buttons) => {
-    $controls.replaceChildren(...buttons.map(([label, fn, cls]) => {
+    const under = buttons.some(([label]) => label.startsWith('Next puzzle'));
+    const made = buttons.map(([label, fn, cls]) => {
       const b = el(`<button class="btn ${cls || ''}">${label}</button>`);
       b.onclick = fn;
       return b;
-    }));
+    });
+    $controls.replaceChildren(...(under ? [] : made));
+    $boardNext.replaceChildren(...(under ? made : []));
+    $boardNext.hidden = !under;
   };
 
   cg = Chessground(page.querySelector('#board'), {
