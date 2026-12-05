@@ -1,5 +1,6 @@
 'use client';
 
+import CourseRatingSummary from '@/components/courses/CourseRatingSummary';
 import CourseReviews from '@/components/courses/CourseReviews';
 import { Link } from '@/components/navigation/Link';
 import { Course, displayCourseType } from '@/database/course';
@@ -92,6 +93,15 @@ const PurchaseCoursePage: React.FC<PurchaseCoursePageProps> = ({
                             >
                                 {course.name}
                             </Typography>
+
+                            {!preview && (
+                                <CourseRatingSummary
+                                    key={`${course.type}/${course.id}`}
+                                    type={course.type}
+                                    id={course.id}
+                                    invite
+                                />
+                            )}
 
                             {course.ownerDisplayName && (
                                 <Stack direction='row' spacing={0.75} sx={{ alignItems: 'center' }}>

@@ -7,6 +7,7 @@ import { GetCourseResponse } from '@/api/courseApi';
 import { AuthStatus, useAuth, useFreeTier } from '@/auth/Auth';
 import { coursePageNeedsVideo } from '@/coep/courseCoep';
 import { useCoepMode } from '@/coep/syncCrossOriginIsolation';
+import CourseRatingSummary from '@/components/courses/CourseRatingSummary';
 import CourseReviews from '@/components/courses/CourseReviews';
 import { Link } from '@/components/navigation/Link';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
@@ -159,6 +160,12 @@ export const CoursePage = ({
                 <Grid size={{ xs: 12, md: 9.5 }}>
                     <Stack>
                         <Typography variant='h4'>{course.name}</Typography>
+                        <CourseRatingSummary
+                            key={`${course.type}/${course.id}`}
+                            type={course.type}
+                            id={course.id}
+                            invite
+                        />
                         <Typography
                             variant='h5'
                             sx={{

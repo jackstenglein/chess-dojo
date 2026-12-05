@@ -56,12 +56,11 @@ it('rejects non-whitelisted links without replacing an existing review', async (
     expect((await getDemoCourseReviews('', 'WORKSHOP', 'a')).ownReview?.rating).toBe(5);
 });
 
-it('requires non-whitespace review text and preserves the existing submission', async () => {
-    await saveDemoCourseReview('', 'WORKSHOP', 'a', 4, 'Helpful course');
+it('saves a rating without review text as approved', async () => {
     for (const text of ['', '   ', '\n\t']) {
-        await expect(saveDemoCourseReview('', 'WORKSHOP', 'a', 5, text)).rejects.toThrow(
-            'Please write a review',
-        );
+        const { data } = await saveDemoCourseReview('', 'WORKSHOP', 'a', 5, text);
+        expect(data.review).toBe('');
+        expect(data.moderationStatus).toBe('APPROVED');
     }
-    expect((await getDemoCourseReviews('', 'WORKSHOP', 'a')).ownReview?.rating).toBe(4);
+    expect((await getDemoCourseReviews('', 'WORKSHOP', 'a')).ownReview?.rating).toBe(5);
 });

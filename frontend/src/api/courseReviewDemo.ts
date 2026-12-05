@@ -33,18 +33,17 @@ export function saveDemoCourseReview(
 ) {
     return Promise.resolve().then(() => {
         const text = review.trim();
-        if (!text) throw new Error('Please write a review along with your rating.');
         if (!Number.isInteger(rating) || rating < 1 || rating > 5 || [...text].length > 5000) {
             throw new Error('Choose 1–5 stars and limit the review to 5000 characters');
         }
         if (hasDisallowedReviewLinks(text)) throw new Error(reviewLinkMessage);
-        if (profanityFilter.isProfane(text)) {
+        if (text && profanityFilter.isProfane(text)) {
             throw new Error(
                 'Please remove profanity or explicit sexual language from your review.',
             );
         }
         const data: CourseReview = {
-            moderationStatus: 'PENDING',
+            moderationStatus: text ? 'PENDING' : 'APPROVED',
             username,
             displayName: 'Local demo reviewer',
             rating,

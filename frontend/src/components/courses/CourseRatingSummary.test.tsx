@@ -56,3 +56,12 @@ it('reads local demo ratings when demo mode is enabled', async () => {
     expect(await screen.findByText('4.0 / 5 · 1 rating')).toBeInTheDocument();
     expect(getCourseReviews).not.toHaveBeenCalled();
 });
+it('invites a rating on the course page when there are none, even if loading fails', async () => {
+    vi.mocked(getCourseReviews).mockRejectedValue(new Error('offline'));
+    render(<CourseRatingSummary type='OPENING' id='course' invite />);
+    expect(await screen.findByText('No ratings yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Rate this course' })).toHaveAttribute(
+        'href',
+        '#course-reviews',
+    );
+});
