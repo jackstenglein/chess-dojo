@@ -577,7 +577,7 @@ function ratingChanges(before) {
     if (!b) continue;
     const L = TRACKS[tr].label;
     const r = trackRating(tr);
-    if (r.calibrated && !b.calibrated) html += `<div class="rating-change">${L} rating unlocked: <b>${r.rating}</b> <small>provisional</small></div>`;
+    if (r.calibrated && !b.calibrated) html += `<div class="rating-change">${L} rating unlocked: <b>${r.rating}</b></div>`;
     else if (r.calibrated && r.rating !== b.rating) {
       const d = r.rating - b.rating;
       html += `<div class="rating-change">${L} rating <b>${r.rating}</b> <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</span></div>`;
@@ -768,7 +768,7 @@ function rankRoad(trk = track) {
       <span class="rank-icon" title="${rp.rank[2]}: ${rp.rank[3]}">${rankIcon(rp.rank[1], 40)}</span>
       <div class="rr-title"><small>Your ${L} rank</small><b>${rp.rank[2]}</b></div>
       <div class="rr-rating" title="${ratingHelp(trk)}">
-        <small>${L} rating${tr.calibrated ? ' · provisional' : ''}</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>
+        <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>
       <div class="rr-next">${rp.next
         ? `<span title="${rp.toGo.toLocaleString()} XP to go"><small>Next rank</small><b class="inline-rank">${rankIcon(rp.next[1], 22)} ${rp.next[2]}</b></span>`
         : '<b>Top rank reached</b>'}</div>
@@ -1176,6 +1176,16 @@ function renderStats() {
 }
 
 // ---- Router ----------------------------------------------------------------
+// Phones show the menu as a sideways-scrolling tab row: keep the current tab in view.
+function revealActiveTab() {
+  const a = document.querySelector('.nav a.active');
+  const row = a?.closest('.nav');
+  if (!row || row.scrollWidth <= row.clientWidth) return;
+  const ar = a.getBoundingClientRect(), rr = row.getBoundingClientRect();
+  const left = row.scrollLeft + ar.left - rr.left - (row.clientWidth - ar.width) / 2;
+  row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+}
+
 function route() {
   let h = location.hash.replace(/^#\/?/, '');
   const isHub = h === ''; // '#' is the Dashboard ('#/o' strips to '' below but is Openings)
@@ -1193,6 +1203,7 @@ function route() {
   if (view === 'practice') return (location.hash = '#/custom'); // old name
   const nav = isHub ? 'home' : ['sessions', 'leaderboard', 'custom', 'review', 'stats'].includes(view) ? view : tr;
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
+  revealActiveTab();
   if (isHub) {
     renderStats();
     return showHub();
@@ -2660,6 +2671,8 @@ const HUB_COLS = [
 ];
 // The three category boxes (Openings, Middlegames, Endgames): a ring with calibration progress (or
 // the rating once it's done), each section's progress or rating, and what to do next.
+// Dashboard card titles.
+const CAT_TITLE = { openings: 'Opening Tactics', tactics: 'Middlegame Tactics', endgames: 'Endgame Tactics' };
 const CAT_LOOK = {
   openings: { color: '#ff453a', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5v13.5c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5z"/><path d="M12 6v13.5"/></svg>' },
   tactics: { color: '#0a84ff', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 2.5L4.5 13.5h6.5l-1 8 9-11h-6.5l1-8z"/></svg>' },
@@ -2674,15 +2687,16 @@ function catRing(frac) {
 }
 function catCard(tr, i, next) {
   const c = calibrationStatus(tr);
-  const L = TRACKS[tr].label;
   const look = CAT_LOOK[tr];
   const st = ratingEngine().state[tr];
-  const rk = userRank(tr);
-  const rows = tr === 'openings' && c.missingRep
+  // Openings: one row per repertoire slot, in order (White, vs 1.e4, vs 1.d4), labelled by slot.
+  const SLOT_LABEL = { white: 'White', e4: 'vs 1.e4', d4: 'vs 1.d4' };
+  const rows = tr === 'openings'
     ? (catalogs.openings?.slots ?? []).map((s) => {
       const k = progress.specialty?.[s.key];
       const u = k ? st.units.find((x) => x.unit === unitOf('openings', k)) : null;
-      return [k ? unitName(unitOf('openings', k)) : s.name, u?.n ?? 0, k ? null : 'Not picked', u];
+      const pick = k ? unitName(unitOf('openings', k)).replace(/ \((White|Black)\)$/, '') : '';
+      return [pick, u?.n ?? 0, k ? null : 'Not picked', u, SLOT_LABEL[s.key] ?? s.name];
     })
     : st.units.map((x) => [unitName(x.unit), x.n, null, x]);
   // "Rook Endgames" -> "Rook", "Endgame Tricks" -> "Tricks": the box already says Endgames.
@@ -2692,19 +2706,19 @@ function catCard(tr, i, next) {
     const n = name.replace(/ Endgames?$/, '').replace(/^Endgame /, '').replace(/ & Promotion$/, '');
     return EG_SHORT[n] ?? n;
   };
-  const status = c.done ? '<em class="cc-status done">Rated</em>' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
+  const status = c.done ? '' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
   const href = c.done ? hrefHome(tr) : calHref(tr, c);
-  const label = c.done ? `Open ${L}` : c.missingRep ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
+  const label = c.done ? 'Keep training' : c.missingRep ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
-      <div class="cc-title"><h3>${L}</h3><small>${c.done ? `${rk[2]} · ${Math.round(tabXp(tr)).toLocaleString()} XP` : `Step ${i + 1} · ${c.total} puzzles`}</small>${status ? `<small>${status}</small>` : ''}</div></div>
+      <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3>${c.done ? '' : `<small>Step ${i + 1} · ${c.total} puzzles</small>`}${status ? `<small>${status}</small>` : ''}</div></div>
     <div class="cc-ring">${catRing(c.done ? 1 : c.have / c.total)}
       <div class="cc-center">${c.done
-        ? `<b>${trackRating(tr).rating}</b><small>provisional</small>`
+        ? `<b>${trackRating(tr).rating}</b>`
         : `<b>${c.have}</b><small>of ${c.total}</small>`}</div></div>
-    <ul class="cc-units">${rows.map(([name, n, note, u]) => {
+    <ul class="cc-units">${rows.map(([name, n, note, u, slot]) => {
       const rated = n >= c.need;
-      return `<li class="${rated ? 'ok' : ''}"><span class="cu-name" title="${esc(name)}">${esc(short(name))}</span>
+      return `<li class="${rated ? 'ok' : ''}"><span class="cu-name${name ? ' has-tip' : ''}" data-tip="${esc(name)}">${slot ? `<em class="cu-slot">${esc(slot)}</em>` : ''}${esc(short(name))}</span>
         <span class="cu-val">${note ? note : rated ? Math.round(u.est) : `${n}/${c.need}`}</span>
         <span class="cu-bar"><i style="width:${Math.min(100, (n / c.need) * 100)}%"></i></span></li>`;
     }).join('')}</ul>
@@ -2718,20 +2732,39 @@ function welcomePanel(cal) {
   const total = sum(tabs.map((t) => cal[t].total));
   const next = tabs.find((t) => !cal[t].done);
   return `<section class="hub-welcome">
-    <h2>${have ? 'Rating Placement' : 'Welcome to the Tactics Forger'}</h2>
-    <p>Solve ${total} puzzles to get your initial rating. Go at your own pace; your progress is saved.</p>
+    <div class="hw-head"><img class="hw-logo" src="brand/logo-128.png" width="64" height="64" alt="" aria-hidden="true">
+      <div><h2>${have ? 'Rating Placement' : 'Welcome to the Tactics Forger'}</h2>
+      <p>Solve ${total} puzzles to get your initial rating. Go at your own pace — your progress is saved.</p></div></div>
     <div class="hw-total"><span><b>${have}</b> / ${total} rating puzzles</span>
       <div class="rr-bar"><div style="width:${have ? Math.max(1.5, (have / total) * 100) : 0}%"></div></div></div>
     <div class="cat-cards">${tabs.map((tr, i) => catCard(tr, i, next)).join('')}</div>
     <p class="hw-browse"><a href="${hrefHome(next)}">All puzzles ${ICON.chevron}</a></p>
   </section>`;
 }
+// Your rank in each section, under its card: emblem, rank, and XP toward the next one.
+function catRank(tr) {
+  const rp = rankProgress(tr);
+  return `<a class="cat-rank" href="${hrefHome(tr)}" style="--cat:${CAT_LOOK[tr].color}" title="${esc(rp.rank[2])}: ${esc(rp.rank[3])}${rp.next ? ` · next: ${esc(rp.next[2])}` : ''}">
+    <span class="cr-icon">${rankIcon(rp.rank[1], 34)}</span>
+    <span class="cr-text"><small>${TRACKS[tr].label} rank</small><b>${esc(rp.rank[2])}</b>
+      <span class="cr-bar"><i style="width:${rp.frac * 100}%"></i></span>
+      <em>${rp.next ? `${Math.round(rp.xp).toLocaleString()} / ${rp.need.toLocaleString()} XP` : `${Math.round(rp.xp).toLocaleString()} XP · top rank`}</em></span></a>`;
+}
+// Overall rating as a green badge; hover explains it's the average of the three ratings.
+function overallBadge() {
+  const ov = overallRating();
+  const trs = Object.keys(TRACKS);
+  const rs = trs.map((tr) => trackRating(tr).rating);
+  return `<div class="hr-total" tabindex="0" aria-describedby="htTip">
+    <span class="ht-tip" id="htTip" role="tooltip">The average of your three ratings:<br>Openings <b>${rs[0]}</b> · Middlegames <b>${rs[1]}</b> · Endgames <b>${rs[2]}</b></span>
+    <span class="ht-label">Overall</span><b>${ov ?? '–'}</b></div>`;
+}
 function ratingsPanel() {
-  const xp = totalXp();
   return `<section class="hub-ratings">
-    <div class="hr-overall"><div><small>Overall rating · provisional</small><b>${overallRating() ?? '–'}</b></div>
-      <span>The average of your Openings, Middlegames and Endgames ratings · ${xp.toLocaleString()} XP</span></div>
+    <div class="hb-head hr-head">
+      <h2>Ratings</h2>${overallBadge()}</div>
     <div class="cat-cards">${Object.keys(TRACKS).map((tr, i) => catCard(tr, i, null)).join('')}</div>
+    <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
 }
 // One leaderboard (cohort or Dojo-wide) into `sec`, sortable by any rating column.
@@ -2772,7 +2805,7 @@ async function showHub() {
   const cal = Object.fromEntries(Object.keys(TRACKS).map((tr) => [tr, calibrationStatus(tr)]));
   const done = Object.values(cal).every((c) => c.done);
   const page = el(`<div class="hub">
-    <header class="page-head"><h1>Dashboard</h1></header>
+    <h1 class="sr-only">Dashboard</h1>
     ${done ? ratingsPanel() : welcomePanel(cal)}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
@@ -5020,8 +5053,7 @@ function setupOffline() {
 (async () => {
   document.querySelector('.brand-mark').outerHTML = LOGO_SVG;
   const sideLogo = document.querySelector('.side-logo');
-  // Own gradient ids: the header copy can be display:none, and shared ids would render blank here.
-  if (sideLogo) sideLogo.innerHTML = LOGO_SVG.replace('width="36" height="36"', 'width="76" height="76"').replaceAll('lg-', 'lgs-');
+  if (sideLogo) sideLogo.innerHTML = LOGO_SVG.replace('width="36" height="36"', 'width="76" height="76"');
   const fav = document.createElement('link');
   fav.rel = 'icon';
   fav.href = LOGO_DATA_URI;
