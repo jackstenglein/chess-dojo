@@ -656,15 +656,12 @@
                     "all": "[T] All members",
                     "free": "[T] Free members",
                     "paid": "[T] Paid members",
-                    "allPaid": "[T] All paid members",
-                    "somePaid": "[T] Paid: {tiers}",
                     "tiers": {
                         "BASIC": "[T] Core",
                         "LECTURE": "[T] Workshop",
                         "GAME_REVIEW": "[T] Sensei Review"
                     }
-                },
-                "shownTo": "[T] Shown to: {audience}"
+                }
             }
         },
         "activity": {

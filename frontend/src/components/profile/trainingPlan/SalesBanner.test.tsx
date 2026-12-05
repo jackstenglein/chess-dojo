@@ -144,13 +144,4 @@ describe('SalesBanner', () => {
         await vi.waitFor(() => expect(api.getSaleBanner).toHaveBeenCalledTimes(2));
         expect(screen.queryByTestId('sale-banner')).toBeNull();
     });
-
-    it('tells admins who sees a live banner', async () => {
-        vi.useFakeTimers({ now: DURING_SALE, toFake: ['Date'] });
-        api.getSaleBanner.mockResolvedValue({
-            data: { banner: { ...saved, audience: 'paid', paidTiers: [SubscriptionTier.Basic] } },
-        });
-        renderBanner(true, SubscriptionTier.GameReview);
-        expect((await screen.findByTestId('sale-banner-status')).textContent).toBe('Paid: Core');
-    });
 });

@@ -656,15 +656,12 @@
                     "all": "Todos os membros",
                     "free": "Membros gratuitos",
                     "paid": "Membros pagantes",
-                    "allPaid": "Todos os membros pagantes",
-                    "somePaid": "Pagantes: {tiers}",
                     "tiers": {
                         "BASIC": "Core",
                         "LECTURE": "Workshop",
                         "GAME_REVIEW": "Sensei Review"
                     }
-                },
-                "shownTo": "Visível para: {audience}"
+                }
             }
         },
         "activity": {
