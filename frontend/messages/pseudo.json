@@ -4779,6 +4779,8 @@
             "hidden": "[T] Hidden (admins only)",
             "hiddenHelp": "[T] Saved but not shown to members.",
             "noTiers": "[T] Pick at least one paid tier.",
+            "showToVisitors": "[T] Also show to visitors who aren't signed in",
+            "showToVisitorsHelp": "[T] On the home page, at the top.",
             "hasCode": "[T] Show a discount code",
             "hasLink": "[T] Show a link button",
             "linkUrl": "[T] Link",
@@ -4820,7 +4822,8 @@
                 "scheduled": "[T] Scheduled",
                 "ended": "[T] Ended",
                 "hidden": "[T] Hidden"
-            }
+            },
+            "visitors": "[T] signed-out visitors"
         }
     }
 }

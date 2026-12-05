@@ -71,6 +71,12 @@ const bannerFieldsObject = z.object({
      * option lack it, which means false.
      */
     reappearsDaily: z.boolean().default(false),
+    /**
+     * Whether visitors who are not signed in see the banner too, on the home page,
+     * besides the members in its audience. Banners saved before this option lack it,
+     * which means false.
+     */
+    showToVisitors: z.boolean().default(false),
     /** The banner's color. */
     color: z.enum(BANNER_COLORS),
     /** When the banner starts showing, as an ISO 8601 timestamp. */
@@ -181,9 +187,23 @@ export function bannersForMember<T extends BannerFields>(
     tier: SubscriptionTier,
     now: Date = new Date(),
 ): T[] {
-    const shown = banners
-        .filter((b) => isBannerLive(b, now) && isBannerForTier(b, tier))
-        .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
+    return stackBanners(banners.filter((b) => isBannerLive(b, now) && isBannerForTier(b, tier)));
+}
+
+/**
+ * Returns the banners visitors who are not signed in see now, stacked like a member's
+ * (newest start first, each in a different color).
+ */
+export function bannersForVisitors<T extends BannerFields>(
+    banners: T[],
+    now: Date = new Date(),
+): T[] {
+    return stackBanners(banners.filter((b) => isBannerLive(b, now) && b.showToVisitors));
+}
+
+/** Sorts banners newest start first and gives a different color to each one. */
+function stackBanners<T extends BannerFields>(banners: T[]): T[] {
+    const shown = [...banners].sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
     const used = new Set<BannerColor>();
     return shown.map((b) => {
         const color = used.has(b.color)

@@ -4779,6 +4779,8 @@
             "hidden": "Nascosto (solo admin)",
             "hiddenHelp": "Salvato ma non mostrato ai membri.",
             "noTiers": "Scegli almeno un livello a pagamento.",
+            "showToVisitors": "Mostra anche ai visitatori non connessi",
+            "showToVisitorsHelp": "Nella home page, in alto.",
             "hasCode": "Mostra un codice sconto",
             "hasLink": "Mostra un pulsante con link",
             "linkUrl": "Link",
@@ -4820,7 +4822,8 @@
                 "scheduled": "Programmato",
                 "ended": "Terminato",
                 "hidden": "Nascosto"
-            }
+            },
+            "visitors": "visitatori non connessi"
         }
     }
 }
