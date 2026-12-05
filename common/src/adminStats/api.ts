@@ -89,6 +89,12 @@ export interface AdminStatsWeek extends Omit<AdminStatsMonth, 'month'> {
  */
 export const ADMIN_STATS_STARTER_LAUNCH = '2026-12-02T00:00:00.000-05:00';
 
+/**
+ * When custom plans opened to free members on the live site: the day the
+ * free-tier plans release was merged and the first plans were made.
+ */
+export const ADMIN_STATS_CUSTOM_PLAN_LAUNCH = '2026-11-26T00:00:00.000Z';
+
 /** Members who marked at least one Dojo Starter Plan task done in one week (UTC, from Monday). */
 export interface AdminStatsStarterWeek {
     /** The Monday the week starts, as YYYY-MM-DD. */
@@ -202,6 +208,69 @@ export interface AdminStatsStarter {
     steps: AdminStatsStarterStep[];
 }
 
+/** Custom training plans of one kind of member. Only plans that still exist are counted. */
+export interface AdminStatsCustomPlanGroup {
+    /** Members with at least one custom plan. */
+    members: number;
+    plans: number;
+    /** Members whose training plan now shows a custom plan instead of the Dojo plan. */
+    usingPlan: number;
+    /** Members with a plan who were active in the last 30 days. */
+    active30: number;
+    /** Buckets across the plans. */
+    buckets: number;
+    /** Tasks across the plans. */
+    tasks: number;
+    /** Of the tasks, those from the Dojo program. */
+    dojoTasks: number;
+    /** Of the tasks, those the member wrote. */
+    customTasks: number;
+}
+
+/** Custom plans made on one day (UTC). */
+export interface AdminStatsCustomPlanDay {
+    /** The day, as YYYY-MM-DD. */
+    day: string;
+    plans: number;
+    /** Members whose oldest plan was made that day. */
+    members: number;
+}
+
+/** Stats on members' custom training plans. */
+export interface AdminStatsCustomPlans {
+    all: AdminStatsCustomPlanGroup;
+    free: AdminStatsCustomPlanGroup;
+    /** Subscribed now, not complimentary. */
+    paying: AdminStatsCustomPlanGroup;
+    /** Plans by number of tasks: 0, 1–3, 4–6, 7–10, 11–15, 16 or more. */
+    sizes: number[];
+    /** Days plans were made, oldest first. */
+    created: AdminStatsCustomPlanDay[];
+    /** Buckets by the Dojo category they stand for, most tasks first. */
+    buckets: { name: string; buckets: number; tasks: number }[];
+    /** The Dojo tasks in the most plans. */
+    topTasks: { name: string; category: string; plans: number; members: number }[];
+}
+
+/** The lengths, in days, of the windows the scorecard compares. */
+export const ADMIN_SCORE_WINDOWS = [1, 7, 30] as const;
+
+/** A key metric over a window and over the same number of days before it. Null when unknown. */
+export interface AdminScoreValue {
+    current: number | null;
+    previous: number | null;
+}
+
+/** Key metrics of the last 1, 7 and 30 full days (UTC), each against the days before. */
+export interface AdminScorecard {
+    /** The last full day the windows end on, as YYYY-MM-DD. */
+    endDay: string;
+    /** By metric, one value per window of ADMIN_SCORE_WINDOWS. */
+    metrics: Record<string, AdminScoreValue[]>;
+    /** By metric, the value of each of the 30 days ending on endDay, oldest first. */
+    series: Record<string, (number | null)[]>;
+}
+
 /** The totals as they were on one day, saved nightly so trends build up over time. */
 export interface AdminStatsSnapshot {
     /** The day, as YYYY-MM-DD. */
@@ -245,8 +314,334 @@ export interface GetAdminStatsResponse {
     freePlan: AdminStatsFreePlan;
     members: AdminStatsMembers;
     starter?: AdminStatsStarter;
+    customPlans?: AdminStatsCustomPlans;
+    /** Sign-ups, account totals, Starter Plan activity and custom plans made. */
+    scorecard?: AdminScorecard;
     /** Nightly snapshots, oldest first. */
     history: AdminStatsSnapshot[];
+}
+
+/** How the engagement stats group time. */
+export type AdminEngagementPeriod = 'day' | 'week' | 'month' | 'year';
+
+/**
+ * The fewest active days of each "days active" bucket, by period. A week's
+ * buckets are 1 day, 2-3 days and 4-7 days.
+ */
+export const ADMIN_ENGAGEMENT_DAY_BUCKETS: Record<AdminEngagementPeriod, readonly number[]> = {
+    day: [1],
+    week: [1, 2, 4],
+    month: [1, 2, 5, 15],
+    year: [1, 2, 5, 15, 50],
+};
+
+/** Members of one kind (free or paid, by what the account is now) active in a period. */
+export interface AdminEngagementTier {
+    /** Members who logged training in the period. */
+    active: number;
+    /** The minutes they logged. */
+    minutes: number;
+    /** The median minutes logged per active member. */
+    medianMinutes: number;
+    /** Of the active members, those who logged training for the first time ever. */
+    fresh: number;
+    /** Of the active members, those also active in the period before. */
+    returning: number;
+    /** Of the active members, those active before, but not in the period before. */
+    back: number;
+    /** Members active in the period before who were not active in this one. */
+    lapsed: number;
+    /** The active members by how many days they were active: one count per bucket. */
+    days: number[];
+    /** The days the active members were active, added up. */
+    activeDays: number;
+}
+
+/** Training activity in one day, week (from its Monday), month or year, in UTC. */
+export interface AdminEngagementRow {
+    /** The day or the week's Monday as YYYY-MM-DD, the month as YYYY-MM, or the year as YYYY. */
+    key: string;
+    free: AdminEngagementTier;
+    paid: AdminEngagementTier;
+    /** The median minutes logged per active member, free and paid together. */
+    medianMinutes: number;
+}
+
+/** The stretches after signing up that retention is measured over, in days since the sign-up. */
+export const ADMIN_RETENTION_WINDOWS = [
+    { label: 'First week', from: 0, to: 6 },
+    { label: 'Month 2', from: 30, to: 59 },
+    { label: 'Month 3', from: 60, to: 89 },
+    { label: 'Month 6', from: 150, to: 179 },
+    { label: 'Month 12', from: 330, to: 359 },
+] as const;
+
+/** Members of one kind who signed up in a month, and how many logged training later. */
+export interface AdminRetentionTier {
+    /** Accounts created in the month. */
+    members: number;
+    /**
+     * How many logged training in each window of ADMIN_RETENTION_WINDOWS. Null
+     * while the window has not passed yet for everyone who signed up that month.
+     */
+    active: (number | null)[];
+}
+
+/** The members who signed up in one month (UTC). */
+export interface AdminRetentionRow {
+    /** The sign-up month, as YYYY-MM. */
+    month: string;
+    free: AdminRetentionTier;
+    paid: AdminRetentionTier;
+}
+
+/** How often members log training, how much, and whether they keep coming back. */
+export interface AdminEngagement {
+    /** The last full day (UTC) counted, as YYYY-MM-DD. */
+    endDay: string;
+    /** The most recent days, oldest first. */
+    days: AdminEngagementRow[];
+    /** The most recent weeks, oldest first. The last one may still be running. */
+    weeks: AdminEngagementRow[];
+    /** Every month since the first logged training, oldest first. */
+    months: AdminEngagementRow[];
+    /** Every year since the first logged training, oldest first. */
+    years?: AdminEngagementRow[];
+    /** Sign-up months, oldest first. Missing until the usage data is rebuilt with sign-up dates. */
+    retention: AdminRetentionRow[];
+}
+
+/**
+ * Everything members did while they had a paid subscription, added up over the
+ * whole history of the Dojo. Subscription dates come from Stripe.
+ */
+export interface AdminLifetime {
+    /** When the totals were built (nightly), in ISO 8601. */
+    builtAt: string;
+    /** Members who had a paid subscription at any time. */
+    members: number;
+    /** The days those members were subscribed, added up. */
+    memberDays: number;
+    /**
+     * Rating points gained minus points lost while subscribed, over every
+     * rating system a member has a history in.
+     */
+    ratingPoints: number;
+    /** The same, by rating system. */
+    ratingBySystem: Record<string, number>;
+    /** Members whose rating change could be measured in at least one system. */
+    ratingMembers: number;
+    /** Minutes of training logged while subscribed. */
+    minutes: number;
+    tasksCompleted: number;
+    graduations: number;
+    /** Progress logged by the unit of the task, e.g. Pages, Exercises, Games, Chapters. */
+    units: Record<string, number>;
+    /** Where the subscription dates of those members came from. */
+    sources: {
+        /** Members with subscriptions found in Stripe. */
+        stripe: number;
+        /** Members with a subscription in the export from the old Wix site. */
+        wix?: number;
+        /** Members who paid outside Stripe (Wix); their dates are estimated. */
+        estimated: number;
+        /** Members marked as having paid, for whom no dates were found; they are left out. */
+        unknown: number;
+    };
+}
+
+/** The paid subscription tiers, as saved on the account: Core, Workshop and Sensei Review. */
+export const ADMIN_PAID_TIERS = ['BASIC', 'LECTURE', 'GAME_REVIEW'] as const;
+export type AdminPaidTier = (typeof ADMIN_PAID_TIERS)[number];
+
+/** Paid members and how many of them logged training, in each period of one grouping. */
+export interface AdminDashboardActivity {
+    /** The periods, oldest first: days and week Mondays as YYYY-MM-DD, months as YYYY-MM, years as YYYY. */
+    keys: string[];
+    /** By tier, the members subscribed at some time in each period. */
+    members: Record<AdminPaidTier, number[]>;
+    /** By tier, those of them who logged progress on a task while subscribed in the period. */
+    active: Record<AdminPaidTier, number[]>;
+}
+
+/**
+ * The numbers behind the Overview charts, built nightly. The daily arrays hold
+ * one value per day (UTC) from firstDay to the day they were built. Who was
+ * subscribed when, and in which tier, comes from Stripe.
+ */
+export interface AdminDashboard {
+    /** When the numbers were built, in ISO 8601. */
+    builtAt: string;
+    /** The first day of the daily arrays, as YYYY-MM-DD. */
+    firstDay: string;
+    /** Accounts created each day that did not start a paid subscription that same day. */
+    freeSignups: number[];
+    /** Of those, the accounts that started a paid subscription later. */
+    freeConverted: number[];
+    /** Of those, the accounts that are still free and began the Starter Plan. */
+    freeStarters: number[];
+    /** The sum of those members' share of Starter Plan tasks done (0 to 100). */
+    freeStarterPercent: number[];
+    /** By tier, the paid subscriptions started each day. */
+    paidSignups: Record<AdminPaidTier, number[]>;
+    /** Members without a paid subscription at the end of each day. */
+    freeMembers: number[];
+    /** Of those, the members who had begun the Starter Plan by then. */
+    starterMembers: number[];
+    /** Of those, the members who had made a custom plan by then. */
+    customMembers: number[];
+    /** Paid member activity, by how time is grouped. */
+    activity: Record<AdminEngagementPeriod, AdminDashboardActivity>;
+    /** Where the subscription dates came from, in members. */
+    sources: AdminLifetime['sources'];
+    /**
+     * Plan take-up among the free members who signed up once each plan was
+     * live. Missing from numbers built before it was added.
+     */
+    planAdoption?: { starter: AdminPlanAdoption; custom: AdminPlanAdoption };
+    /** Starter Plan progress since its launch. Missing from numbers built before it was added. */
+    starterProgress?: AdminStarterProgress;
+    /** Custom plan usage since the first plan was made. Missing from numbers built before it was added. */
+    customPlanUsage?: AdminCustomPlanUsage;
+}
+
+/** How many of the members who joined since a plan launched took it up, one value per day (UTC). */
+export interface AdminPlanAdoption {
+    /** The first day of the daily arrays, as YYYY-MM-DD: the day the plan launched. */
+    firstDay: string;
+    /** Members who joined since the launch and had no paid subscription at the end of the day. */
+    members: number[];
+    /** Of those, the members who had begun the plan by then. */
+    adopted: number[];
+}
+
+/** The training cohorts in groups of 500 points, by the cohort's lower bound. */
+export const ADMIN_STARTER_GROUPS = [
+    '0-500',
+    '500-1000',
+    '1000-1500',
+    '1500-2000',
+    '2000+',
+] as const;
+export type AdminStarterGroup = (typeof ADMIN_STARTER_GROUPS)[number];
+
+/** Starter Plan numbers for one kind of member, one value per day. */
+export interface AdminStarterSeries {
+    /** Members with a training cohort at the end of the day. */
+    members: number[];
+    /** Of those, the members who had begun the Starter Plan by then. */
+    started: number[];
+    /** The sum of those members' share of Starter Plan tasks done by then (0 to 100). */
+    percentSum: number[];
+    /** Starter Plan tasks marked done that day. */
+    tasks: number[];
+}
+
+/**
+ * Starter Plan progress, one value per day (UTC) from the day the plan
+ * launched (ADMIN_STATS_STARTER_LAUNCH) to the day the numbers were built.
+ * Only members who joined from the launch on are counted.
+ * Members are split by whether they had a paid subscription that day and by
+ * the training cohort they are in now.
+ */
+export interface AdminStarterProgress {
+    /** The first day of the daily arrays, as YYYY-MM-DD: the launch day. */
+    firstDay: string;
+    series: Record<'free' | 'paid', Record<AdminStarterGroup, AdminStarterSeries>>;
+}
+
+/** Custom plan numbers for one kind of member, one value per day. */
+export interface AdminCustomPlanSeries {
+    /** Members with a training cohort at the end of the day. */
+    members: number[];
+    /** Of those, the members who had made a custom plan by then. */
+    withPlan: number[];
+    /** Custom plans made that day. */
+    plans: number[];
+    /** Members who made their first custom plan that day. */
+    firstPlans: number[];
+}
+
+/**
+ * Custom plan usage, one value per day (UTC) from the day the first plan was
+ * made to the day the numbers were built. Only plans that still exist are
+ * seen. Members are split by whether they had a paid subscription that day
+ * and by the training cohort they are in now.
+ */
+export interface AdminCustomPlanUsage {
+    /** The first day of the daily arrays, as YYYY-MM-DD. */
+    firstDay: string;
+    series: Record<'free' | 'paid', Record<AdminStarterGroup, AdminCustomPlanSeries>>;
+}
+
+/** The task categories time is counted under; anything else counts as Other. */
+export const ADMIN_RESULT_CATEGORIES = [
+    'Games + Analysis',
+    'Tactics',
+    'Middlegames + Strategy',
+    'Endgame',
+    'Opening',
+    'Non-Dojo',
+    'Welcome to the Dojo',
+] as const;
+
+/** The tactics trainers whose attempts are counted. */
+export const ADMIN_TACTICS_TOOLS = [
+    'rush',
+    'checkmate',
+    'mateInOne',
+    'squareColors',
+    'forger',
+] as const;
+export type AdminTacticsTool = (typeof ADMIN_TACTICS_TOOLS)[number];
+
+/**
+ * What members did while they had a paid subscription, built nightly. The
+ * daily arrays hold one value per day (UTC) from firstDay to the day they
+ * were built. Who was subscribed when, and in which tier, comes from Stripe.
+ */
+export interface AdminResults {
+    /** When the numbers were built, in ISO 8601. */
+    builtAt: string;
+    /** The first day of the daily arrays, as YYYY-MM-DD. */
+    firstDay: string;
+    /** How many days the daily arrays hold. */
+    days: number;
+    /** Members who had a paid subscription at any time. */
+    members: number;
+    /** By tier, the minutes of training logged each day. */
+    minutes: Record<AdminPaidTier, number[]>;
+    /** By tier, the tasks completed each day. */
+    tasksCompleted: Record<AdminPaidTier, number[]>;
+    /** By tier, the graduations each day. */
+    graduations: Record<AdminPaidTier, number[]>;
+    /**
+     * By tier, the rating points gained minus those lost each day, over every
+     * rating system a member has a history in.
+     */
+    ratingPoints: Record<AdminPaidTier, number[]>;
+    /** The same, by rating system instead of tier. */
+    ratingBySystem: Record<string, number[]>;
+    /** Members whose rating change could be measured in at least one system. */
+    ratingMembers: number;
+    /** Progress logged each day on the Dojo's own tasks, by their unit, e.g. Pages, Games. */
+    units: Record<string, number[]>;
+    /**
+     * Minutes logged each day by task category: by members who were
+     * subscribed that day (paid) and by everyone else (free).
+     */
+    categoryMinutes: Record<'paid' | 'free', Record<string, number[]>>;
+    /**
+     * Attempts each day in each tactics trainer: Dojo Rush runs, checkmate
+     * trainer puzzles, mate-in-one runs, square colour runs and Tactics Forger
+     * puzzles; by members who were subscribed that day (paid) and by everyone
+     * else (free).
+     */
+    tactics: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
+    /** The minutes spent on those attempts. Missing from numbers built before it was added. */
+    tacticsMinutes?: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
+    /** Where the subscription dates came from, in members. */
+    sources: AdminLifetime['sources'];
 }
 
 /** How the usage stats group time. */
@@ -349,4 +744,14 @@ export interface GetAdminUsageResponse {
     /** The activity of each period, oldest first. Days and weeks only go back so far. */
     periods: AdminUsagePeriodRow[];
     window: AdminUsageWindow;
+    /** Members who logged training, tasks completed and time logged, for every member and cohort. */
+    scorecard?: AdminScorecard;
+    /** Activity, stickiness and time logged; only when asked for with only=engagement. */
+    engagement?: AdminEngagement;
+    /** Totals while subscribed; sent along with the engagement, once they have been built. */
+    lifetime?: AdminLifetime;
+    /** The Overview numbers; only when asked for with only=dashboard, once they have been built. */
+    dashboard?: AdminDashboard;
+    /** Results while subscribed; only when asked for with only=results, once they have been built. */
+    results?: AdminResults;
 }
