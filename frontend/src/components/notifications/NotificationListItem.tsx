@@ -3,7 +3,9 @@
 import { useApi } from '@/api/Api';
 import { Request, RequestSnackbar, useRequest } from '@/api/Request';
 import { useCache } from '@/api/cache/Cache';
+import { isStaticVideoPage } from '@/coep/staticVideoPages';
 import { Link } from '@/components/navigation/Link';
+import { usePathname } from '@/i18n/navigation';
 import { logger } from '@/logging/logger';
 import {
     Notification,
@@ -22,6 +24,9 @@ import {
 import { useTranslations } from 'next-intl';
 import NotificationDescription from './NotificationDescription';
 
+/** How long to hold a full page load for the notification's delete request. */
+const MAX_DELETE_WAIT_MS = 2000;
+
 interface NotificationListItemProps {
     notification: Notification;
     menuItem?: boolean;
@@ -31,7 +36,7 @@ interface NotificationListItemProps {
 
 interface DeletableNotification {
     onDelete: (e: React.MouseEvent) => void;
-    onOpen: () => void;
+    onOpen: (e: React.MouseEvent<HTMLElement>) => void;
     deleteRequest: Request<never>;
 }
 
@@ -42,6 +47,7 @@ export const NotificationListItem: React.FC<NotificationListItemProps> = ({
 }) => {
     const api = useApi();
     const cache = useCache();
+    const pathname = usePathname();
     const request = useRequest<never>();
 
     const onDeleteNotification = (e: React.MouseEvent) => {
@@ -62,14 +68,27 @@ export const NotificationListItem: React.FC<NotificationListItemProps> = ({
     // Opening a notification dismisses it. The multi-game explorer notification
     // links to its own detail page, which needs the notification to exist, so
     // it is kept until the user deletes it.
-    const onOpenNotification = () => {
+    const onOpenNotification = (e: React.MouseEvent<HTMLElement>) => {
         onClick?.();
         if (isDetailPageLink(notification)) {
             return;
         }
-        api.deleteNotification(notification.id)
+        const deleted = api
+            .deleteNotification(notification.id)
             .then(() => cache.notifications.remove(notification.id))
             .catch((err: unknown) => logger.error?.('deleteNotification: ', err));
+
+        // Links between pages with and without a static video load the whole page,
+        // which would cancel the delete, so wait for it (briefly) before leaving.
+        // A navigation guard has already prevented the default and navigates itself.
+        const href = getLink(notification);
+        if (e.defaultPrevented || isStaticVideoPage(pathname) === isStaticVideoPage(href)) {
+            return;
+        }
+        e.preventDefault();
+        const target = (e.currentTarget as HTMLAnchorElement).href || href;
+        const timeout = new Promise((resolve) => setTimeout(resolve, MAX_DELETE_WAIT_MS));
+        void Promise.race([deleted, timeout]).then(() => window.location.assign(target));
     };
 
     return (
@@ -116,7 +135,7 @@ const NotificationItem: React.FC<NotificationListItemProps & DeletableNotificati
                 <NotificationDescription notification={notification} menuItem />
 
                 <Stack direction='row' spacing={2}>
-                    <Button component={Link} href={href} onClick={onOpen}>
+                    <Button component={Link} nativeButton={false} href={href} onClick={onOpen}>
                         {t('view')}
                     </Button>
 
