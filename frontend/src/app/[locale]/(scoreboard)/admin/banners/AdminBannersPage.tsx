@@ -3,6 +3,7 @@
 import { deleteBanner, listBanners } from '@/api/bannerApi';
 import { BannerEditor, newBannerFields } from '@/components/banner/BannerEditor';
 import { BannerStrip } from '@/components/banner/BannerStrip';
+import { DEFAULT_BANNER } from '@/components/banner/SiteBanners';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import {
@@ -58,9 +59,9 @@ const STATUS_COLORS: Record<Status, 'success' | 'info' | 'default'> = {
  */
 export function AdminBannersPage() {
     const t = useTranslations('banner.admin');
+    const tBanner = useTranslations('banner');
     const tAudience = useTranslations('banner.audience');
     const [banners, setBanners] = useState<Banner[]>();
-    const [loadError, setLoadError] = useState(false);
     const [editing, setEditing] = useState<Banner | BannerFields>();
     const [toDelete, setToDelete] = useState<Banner>();
     const [deleteError, setDeleteError] = useState(false);
@@ -68,7 +69,8 @@ export function AdminBannersPage() {
     useEffect(() => {
         listBanners(true)
             .then((resp) => setBanners(resp.data.banners))
-            .catch(() => setLoadError(true));
+            // Before the banner service is deployed there is nothing to list.
+            .catch(() => setBanners([]));
     }, []);
 
     const audienceLabel = (banner: Banner) => {
@@ -90,6 +92,16 @@ export function AdminBannersPage() {
             (banners ?? []).filter((b) => bannerStatus(b) === 'live').map((b) => b.color),
         );
         setEditing(newBannerFields(BANNER_COLORS.find((c) => !used.has(c)) ?? 'orange'));
+    };
+
+    // The World Championship sale, ready to save as a new banner.
+    const onWccTemplate = () => {
+        const { type, id, createdAt, updatedAt, updatedBy, ...fields } = DEFAULT_BANNER;
+        setEditing({
+            ...fields,
+            message: tBanner('defaultMessage'),
+            linkLabel: tBanner('viewPrices'),
+        });
     };
 
     const onSaved = (saved: Banner) => {
@@ -124,6 +136,9 @@ export function AdminBannersPage() {
                 <Typography variant='h5' sx={{ flex: 1 }}>
                     {t('title')}
                 </Typography>
+                <Button variant='outlined' onClick={onWccTemplate}>
+                    {t('wccTemplate')}
+                </Button>
                 <Button variant='contained' startIcon={<Add />} onClick={onNew}>
                     {t('newBanner')}
                 </Button>
@@ -132,9 +147,7 @@ export function AdminBannersPage() {
                 {t('description')}
             </Typography>
 
-            {loadError ? (
-                <Alert severity='error'>{t('loadError')}</Alert>
-            ) : !banners ? (
+            {!banners ? (
                 <LoadingPage />
             ) : banners.length === 0 ? (
                 <Typography color='text.secondary'>{t('empty')}</Typography>
