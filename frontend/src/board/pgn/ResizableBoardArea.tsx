@@ -128,7 +128,7 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
                         />
                     </Box>
                 )}
-                {showNagControls && !barsHidden && <NagControls underboardRef={underboardRef} />}
+                {showNagControls && <NagControls underboardRef={underboardRef} />}
             </Stack>
             {barsHidden && (
                 <Stack sx={{ width: RESTORE_GUTTER_WIDTH, pl: '4px', rowGap: 0.5 }}>
