@@ -11,7 +11,7 @@
         "prettier": "catalog:",
         "prettier-plugin-organize-imports": "catalog:",
         "serverless": "^3.39.0",
-        "serverless-esbuild": "^1.57.2",
+        "serverless-esbuild": "^1.60.0",
         "serverless-go-plugin": "^2.4.1",
         "serverless-plugin-custom-roles": "^3.1.1",
         "serverless-python-requirements": "^6.1.2",
