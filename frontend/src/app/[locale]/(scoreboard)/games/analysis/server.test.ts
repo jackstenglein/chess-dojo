@@ -89,7 +89,7 @@ describe('getLichessChapter', () => {
         await getLichessChapter('https://lichess.org/study/W67VW7nM/3wugVXBW');
 
         expect(axiosGetMock).toHaveBeenCalledWith(
-            'https://lichess.org/api/study/W67VW7nM/3wugVXBW.pgn?source=true',
+            'https://lichess.org/api/study/W67VW7nM/3wugVXBW.pgn',
             { headers: {}, maxRedirects: 0 },
         );
     });
@@ -101,9 +101,50 @@ describe('getLichessStudy', () => {
 
         await getLichessStudy('https://lichess.org/study/W67VW7nM');
 
+        expect(axiosGetMock).toHaveBeenCalledWith('https://lichess.org/api/study/W67VW7nM.pgn', {
+            headers: {},
+            maxRedirects: 0,
+        });
+    });
+});
+
+describe('getChesscomGame', () => {
+    /** Returns a saved chess.com game response from the Playwright fixtures. */
+    async function fixture(name: string) {
+        const fs = await import('fs');
+        const path = await import('path');
+        const file = path.join(process.cwd(), 'playwright/tests/fixtures/chesscom', name);
+        return JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
+    }
+
+    it('turns a live game into a PGN with clocks', async () => {
+        axiosGetMock.mockResolvedValue({ data: await fixture('live-107855985867.json') });
+        const { getChesscomGame } = await importServer();
+
+        const result = await getChesscomGame('https://www.chess.com/game/live/107855985867');
         expect(axiosGetMock).toHaveBeenCalledWith(
-            'https://lichess.org/api/study/W67VW7nM.pgn?source=true',
-            { headers: {}, maxRedirects: 0 },
+            'https://www.chess.com/callback/live/game/107855985867',
+        );
+        expect(result.data).toContain('[White "DojoWhite"]');
+        expect(result.data).toContain('6. Nxf7 { [%clk 0:04:44] } 6... Kxf7 { [%clk 0:04:45] }');
+    });
+
+    it('fixes daily games castling onto the rook', async () => {
+        axiosGetMock.mockResolvedValue({ data: await fixture('daily-926728269.json') });
+        const { getChesscomGame } = await importServer();
+
+        const result = await getChesscomGame('https://www.chess.com/game/daily/926728269');
+        expect(result.data).toContain('10. O-O O-O 11. Re1 Bg4');
+    });
+
+    it('uses CHESSCOM_ORIGIN when it is set', async () => {
+        vi.stubEnv('CHESSCOM_ORIGIN', 'http://localhost:3999');
+        axiosGetMock.mockResolvedValue({ data: await fixture('live-107855985867.json') });
+        const { getChesscomGame } = await importServer();
+
+        await getChesscomGame('https://www.chess.com/live/game/107855985867');
+        expect(axiosGetMock).toHaveBeenCalledWith(
+            'http://localhost:3999/callback/live/game/107855985867',
         );
     });
 });

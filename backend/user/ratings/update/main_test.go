@@ -162,6 +162,10 @@ func fideUser(name string) *database.User {
 }
 
 func TestUpdateUser_SkipsMonthlySystemsWhenNotIncluded(t *testing.T) {
+	origNow := now
+	t.Cleanup(func() { now = origNow })
+	now = time.Date(2026, 1, 6, 0, 0, 0, 0, time.UTC) // a Tuesday, to avoid rating history being saved
+
 	fetcher := &fakeFetcher{rating: &database.Rating{CurrentRating: 1600}}
 	user := fideUser("a")
 	fetchFuncs := map[database.RatingSystem]ratings.RatingFetchFunc{database.Fide: fetcher.fetch}
@@ -320,11 +324,12 @@ func setupHandler(t *testing.T, repo *fakeRepo, inv *fakeInvoker, remaining ...t
 	t.Helper()
 
 	origRepo, origInvoker, origRemaining, origBulk, origChesscom := repository, invoker, remainingTime, fetchBulkLichess, fetchChesscom
-	origTimeNow, origBase := timeNow, baseFetchFuncs
+	origTimeNow, origBase, origHistory, origHistoryLeft := timeNow, baseFetchFuncs, historyFetchFuncs, historyImportsLeft
 	t.Cleanup(func() {
 		repository, invoker, remainingTime, fetchBulkLichess, fetchChesscom = origRepo, origInvoker, origRemaining, origBulk, origChesscom
-		timeNow, baseFetchFuncs = origTimeNow, origBase
+		timeNow, baseFetchFuncs, historyFetchFuncs, historyImportsLeft = origTimeNow, origBase, origHistory, origHistoryLeft
 	})
+	historyFetchFuncs = map[database.RatingSystem]ratings.HistoryFetchFunc{}
 
 	repository = repo
 	invoker = inv
@@ -843,5 +848,101 @@ func TestHandler_CumulativeCountsFromRequestFeedThreshold(t *testing.T) {
 	}))
 	if err == nil {
 		t.Fatal("expected threshold error from cumulative 12/12 failures")
+	}
+}
+
+// setupHistoryImport stubs the history fetchers and allows the given number of imports.
+func setupHistoryImport(t *testing.T, budget int, fetch ratings.HistoryFetchFunc) *int {
+	t.Helper()
+	origFuncs, origLeft, origNow := historyFetchFuncs, historyImportsLeft, now
+	t.Cleanup(func() { historyFetchFuncs, historyImportsLeft, now = origFuncs, origLeft, origNow })
+	now = time.Date(2026, 1, 6, 0, 0, 0, 0, time.UTC) // a Tuesday, so no weekly snapshot
+
+	calls := 0
+	historyFetchFuncs = map[database.RatingSystem]ratings.HistoryFetchFunc{
+		database.Fide: func(id string) ([]database.RatingHistory, error) {
+			calls++
+			return fetch(id)
+		},
+	}
+	historyImportsLeft = budget
+	return &calls
+}
+
+func TestUpdateUser_ImportsHistoryOnce(t *testing.T) {
+	calls := setupHistoryImport(t, 10, func(string) ([]database.RatingHistory, error) {
+		return []database.RatingHistory{{Date: "2019-01-01T00:00:00Z", Rating: 1200}, {Date: "2025-01-01T00:00:00Z", Rating: 1600}}, nil
+	})
+	user := fideUser("a")
+	user.RatingHistories = map[database.RatingSystem][]database.RatingHistory{
+		database.Fide: {{Date: "2023-09-04T00:00:00Z", Rating: 1500}},
+	}
+
+	if !updateUser(user, nil, func(string) bool { return false }, false, newMonthlyStats(nil, nil)) {
+		t.Error("expected an update from the import")
+	}
+	history := user.RatingHistories[database.Fide]
+	if len(history) != 2 || history[0].Rating != 1200 || history[1].Rating != 1500 {
+		t.Errorf("expected the older rating before the stored one, got %v", history)
+	}
+	if user.Ratings[database.Fide].HistoryImported != "a" {
+		t.Error("expected the import to be marked done")
+	}
+
+	if updateUser(user, nil, func(string) bool { return false }, false, newMonthlyStats(nil, nil)) {
+		t.Error("expected no update on the second run")
+	}
+	if *calls != 1 {
+		t.Errorf("expected 1 fetch, got %d", *calls)
+	}
+}
+
+func TestUpdateUser_ImportsAgainForANewID(t *testing.T) {
+	calls := setupHistoryImport(t, 10, func(string) ([]database.RatingHistory, error) { return nil, nil })
+	user := fideUser("new")
+	user.Ratings[database.Fide].HistoryImported = "old"
+
+	updateUser(user, nil, func(string) bool { return false }, false, newMonthlyStats(nil, nil))
+	if *calls != 1 || user.Ratings[database.Fide].HistoryImported != "new" {
+		t.Errorf("expected an import for the new ID, calls=%d marker=%q", *calls, user.Ratings[database.Fide].HistoryImported)
+	}
+}
+
+func TestUpdateUser_HistoryNotFoundIsNotRetried(t *testing.T) {
+	setupHistoryImport(t, 10, func(string) ([]database.RatingHistory, error) {
+		return nil, errors.New(404, "not found", "")
+	})
+	user := fideUser("a")
+
+	if !updateUser(user, nil, func(string) bool { return false }, false, newMonthlyStats(nil, nil)) {
+		t.Error("expected the marker to be saved")
+	}
+	if user.Ratings[database.Fide].HistoryImported != "a" {
+		t.Error("expected a 404 to be marked done")
+	}
+}
+
+func TestUpdateUser_HistoryFailureIsRetried(t *testing.T) {
+	setupHistoryImport(t, 10, func(string) ([]database.RatingHistory, error) {
+		return nil, errors.New(500, "down", "")
+	})
+	user := fideUser("a")
+
+	if updateUser(user, nil, func(string) bool { return false }, false, newMonthlyStats(nil, nil)) {
+		t.Error("expected no update")
+	}
+	if user.Ratings[database.Fide].HistoryImported != "" {
+		t.Error("expected the import to stay to do")
+	}
+}
+
+func TestUpdateUser_HistoryImportsStopAtTheCap(t *testing.T) {
+	calls := setupHistoryImport(t, 1, func(string) ([]database.RatingHistory, error) { return nil, nil })
+
+	updateUser(fideUser("a"), nil, func(string) bool { return false }, false, newMonthlyStats(nil, nil))
+	b := fideUser("b")
+	updateUser(b, nil, func(string) bool { return false }, false, newMonthlyStats(nil, nil))
+	if *calls != 1 || b.Ratings[database.Fide].HistoryImported != "" {
+		t.Errorf("expected only one import, calls=%d", *calls)
 	}
 }

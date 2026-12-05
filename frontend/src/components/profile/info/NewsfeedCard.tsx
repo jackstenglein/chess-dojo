@@ -4,12 +4,14 @@ import { useApi } from '@/api/Api';
 import { useRequest } from '@/api/Request';
 import { ListNewsfeedResponse } from '@/api/newsfeedApi';
 import { useAuth } from '@/auth/Auth';
-import NewsfeedItem, { isRestDayEntry } from '@/components/newsfeed/NewsfeedItem';
+import { CompactNewsfeedItem } from '@/components/newsfeed/CompactNewsfeedItem';
+import { isNegativeEntry, isRestDayEntry } from '@/components/newsfeed/NewsfeedItem';
 import { TimelineEntry } from '@/database/timeline';
 import { Feed, OpenInNew } from '@mui/icons-material';
 import { Button, Card, CardContent, Skeleton, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
+import { CardTitle } from './CardTitle';
 
 const MAX_ITEMS = 3;
 const MAX_COMMENTS = 2;
@@ -22,7 +24,14 @@ export function NewsfeedCard() {
     const [entries, setEntries] = useState<TimelineEntry[]>([]);
 
     const handleResponse = useCallback((resp: ListNewsfeedResponse) => {
-        setEntries(resp.entries.filter((entry) => !isRestDayEntry(entry)).slice(0, MAX_ITEMS));
+        // Newest first by the date each entry shows, like the full newsfeed, so a session
+        // logged today but dated last week doesn't jump to the top.
+        setEntries(
+            resp.entries
+                .filter((entry) => !isRestDayEntry(entry) && !isNegativeEntry(entry))
+                .sort((a, b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt))
+                .slice(0, MAX_ITEMS),
+        );
     }, []);
 
     useEffect(() => {
@@ -57,20 +66,14 @@ export function NewsfeedCard() {
                             alignItems: 'center',
                         }}
                     >
-                        <Stack
-                            direction='row'
-                            spacing={1}
-                            sx={{
-                                alignItems: 'center',
-                            }}
-                        >
-                            <Feed fontSize='small' color='primary' />
-                            <Typography variant='h6'>{t('newsfeed')}</Typography>
-                        </Stack>
+                        <CardTitle icon={<Feed color='primary' aria-hidden />}>
+                            {t('newsfeed')}
+                        </CardTitle>
                         <Button
                             href='/newsfeed'
                             size='small'
                             endIcon={<OpenInNew fontSize='small' />}
+                            sx={{ textTransform: 'none', color: 'text.secondary' }}
                             data-testid='newsfeed-view-all'
                         >
                             {t('viewAll')}
@@ -85,12 +88,16 @@ export function NewsfeedCard() {
                     )}
 
                     {entries.map((entry) => (
-                        <NewsfeedItem
-                            key={entry.id}
-                            entry={entry}
-                            onEdit={onEdit}
-                            maxComments={MAX_COMMENTS}
-                        />
+                        <Card key={entry.id} variant='outlined'>
+                            <CardContent sx={{ p: 2, '&:last-child': { pb: 1 } }}>
+                                <CompactNewsfeedItem
+                                    entry={entry}
+                                    onEdit={onEdit}
+                                    maxComments={MAX_COMMENTS}
+                                    simple
+                                />
+                            </CardContent>
+                        </Card>
                     ))}
 
                     {!request.isLoading() && entries.length === 0 && (

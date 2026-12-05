@@ -30,12 +30,29 @@ services:
       DirectoriesTableArn: ${directoryService.DirectoriesTableArn}
       GamesTableArn: ${chess-dojo-scheduler.GamesTableArn}
 
+  leadService:
+    path: leadService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+
+  wcLiveService:
+    path: wcLiveService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+
   discordAuthService:
     path: discordAuthService
     params:
       httpApiId: ${chess-dojo-scheduler.HttpApiId}
       apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+
+  ticketService:
+    path: ticketService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
 
   coach:
     path: coach
@@ -247,6 +264,22 @@ services:
       apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
 
+  tacticsTrainerService:
+    path: tacticsTrainerService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+
+  adminStatsService:
+    path: adminStatsService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+      TimelineTableArn: ${chess-dojo-scheduler.TimelineTableArn}
+      RequirementsTableArn: ${chess-dojo-scheduler.RequirementsTableArn}
+
   liveClassService:
     path: liveClassService
     params:
@@ -272,6 +305,13 @@ services:
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
       NotificationEventQueueArn: ${notificationService.NotificationEventQueueArn}
       NotificationEventQueueUrl: ${notificationService.NotificationEventQueueUrl}
+
+  puzzlebaseService:
+    path: puzzlebaseService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
 
   translationService:
     path: translationService

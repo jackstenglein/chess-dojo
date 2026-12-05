@@ -1,162 +1,149 @@
-import { CustomTask, getCurrentCount, Requirement } from '@/database/requirement';
+import { CustomTask, formatTime, Requirement } from '@/database/requirement';
 import LoadingPage from '@/loading/LoadingPage';
-import { CategoryColors, themeRequirementCategory } from '@/style/ThemeProvider';
+import { categoryTextColor } from '@/style/categoryText';
+import { CategoryColors } from '@/style/ThemeProvider';
 import { useTranslatedRequirement } from '@/translation/useTranslatedRequirement';
-import { Check, ExpandMore } from '@mui/icons-material';
+import { Check } from '@mui/icons-material';
 import {
     alpha,
     Box,
     ButtonBase,
-    Card,
-    Chip,
     Collapse,
-    FormControlLabel,
-    Grid,
-    IconButton,
+    LinearProgress,
     Stack,
-    Switch,
     Tooltip,
     Typography,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { use, useMemo, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
-import { taskTitle } from '../daily/DailyTrainingPlan';
-import { SuggestedTask } from '../suggestedTasks';
+import { CategoryLabel } from '../CategoryLabel';
+import { getDefaultLogMinutes } from '../pinSchedule';
+import { useTrainingPlanSections } from '../PlanMenu';
+import { SECTION_BAR_WIDTH, SECTION_TITLE_WIDTH, SectionHeader } from '../SectionHeader';
 import { TaskDialog, TaskDialogView } from '../TaskDialog';
-import { TimeProgressChip } from '../TimeProgressChip';
+import { taskDisplayName } from '../taskDisplayName';
+import { splitDisplayName } from '../taskVerb';
+import { TaskVerbIcon } from '../TaskVerbIcon';
+import { TrainingPlanIcon } from '../TrainingPlanIcon';
 import { TrainingPlanContext } from '../TrainingPlanTab';
 import { useTrainingPlanProgress } from '../useTrainingPlan';
-import { WorkGoalSettingsEditor } from '../WorkGoalSettingsEditor';
+import { getWeeklyGoalMinutes } from '../workGoal';
+import {
+    CategoryTotal,
+    getCategoryTotals,
+    getCellState,
+    getChipDisplay,
+    getWeekDays,
+    getWeekRows,
+    WeekCell,
+    WeekDay,
+    WeekRow,
+    withoutSuggestions,
+} from './weekPlan';
 
 const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat'];
 
+/**
+ * Renders the weekly training plan as a grid of tasks by days. Each task gets one
+ * row, so its name has room to be read and a task planned on several days shows as
+ * one row rather than being repeated in every column.
+ */
+/**
+ * The width of the category name column in the weekly totals. With the list's
+ * 8px inset, the category bars start where the goal bar in the header starts.
+ */
+const CATEGORY_NAME_WIDTH = SECTION_TITLE_WIDTH - 8;
+
 export function WeeklyTrainingPlan() {
     const t = useTranslations('profile.trainingPlan.weekly');
-    const tCommon = useTranslations('profile.trainingPlan.common');
-    const { startDate, endDate, weekSuggestions, timeline, isCurrentUser, isLoading, user } =
-        use(TrainingPlanContext);
+    const {
+        startDate,
+        endDate,
+        weekSuggestions,
+        suggestionsByDay,
+        planTimeline: timeline,
+        isLoading,
+        user,
+        allRequirements,
+        pinnedTasks,
+    } = use(TrainingPlanContext);
 
-    const [goalTime, _, workedTime] = useTrainingPlanProgress({
+    const [, , workedTime] = useTrainingPlanProgress({
         startDate,
         endDate,
         tasks: weekSuggestions,
         timeline,
     });
+    // The weekly goal is the user's whole goal for the week, not just the time
+    // planned on the days left, and every task logged this week counts towards it.
+    const goalTime = getWeeklyGoalMinutes(user.workGoal);
 
     const [expanded, setExpanded] = useLocalStorage<boolean>('training-plan-weekly-expanded', true);
-    const [activeOnly, setActiveOnly] = useLocalStorage<boolean>(
-        'training-plan-weekly-active-only',
-        false,
-    );
 
     const [selectedTask, setSelectedTask] = useState<Requirement | CustomTask>();
     const [taskDialogView, setTaskDialogView] = useState<TaskDialogView>();
+
+    const weekDays = useMemo(
+        () => getWeekDays(startDate, user.weekStart),
+        [startDate, user.weekStart],
+    );
+
+    const { showSuggestions } = useTrainingPlanSections();
+    // Every task in the week's plan; the category goals always count all of them.
+    const allRows = useMemo(
+        () =>
+            getWeekRows({
+                weekDays,
+                suggestionsByDay,
+                timeline,
+                pinnedTaskIds: new Set(pinnedTasks.map((p) => p.id)),
+                findTask: (id) =>
+                    user.customTasks?.find((c) => c.id === id) ??
+                    allRequirements.find((r) => r.id === id),
+            }),
+        [weekDays, suggestionsByDay, timeline, pinnedTasks, user.customTasks, allRequirements],
+    );
+    // The calendar's tasks: the Plan menu can hide the plan's suggestions there,
+    // leaving pinned and logged tasks.
+    const rows = useMemo(
+        () =>
+            showSuggestions
+                ? allRows
+                : withoutSuggestions(allRows, new Set(pinnedTasks.map((p) => p.id))),
+        [allRows, showSuggestions, pinnedTasks],
+    );
 
     const onOpenTask = (task: Requirement | CustomTask, view: TaskDialogView) => {
         setSelectedTask(task);
         setTaskDialogView(view);
     };
 
-    const onCloseTask = () => {
-        setSelectedTask(undefined);
-        setTaskDialogView(undefined);
-    };
-
-    const toggleExpanded = () => {
-        setExpanded((v) => !v);
-    };
-
     return (
-        <Stack
-            spacing={2}
-            sx={{
-                width: 1,
-            }}
-        >
-            <Stack
-                direction='row'
-                sx={{
-                    alignItems: 'center',
-                    width: 1,
-                }}
-            >
-                <Tooltip title={expanded ? tCommon('hide') : tCommon('show')}>
-                    <IconButton onClick={toggleExpanded}>
-                        <ExpandMore
-                            sx={{
-                                transform: expanded ? 'rotate(180deg)' : undefined,
-                                transition: 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms',
-                            }}
-                        />
-                    </IconButton>
-                </Tooltip>
-
-                <Typography
-                    variant='h5'
-                    sx={{
-                        fontWeight: 'bold',
-                        ml: 0.5,
-                        mr: 2,
-                    }}
-                >
-                    {t('thisWeek')}
-                </Typography>
-
-                <WorkGoalSettingsEditor
-                    currentGoal={goalTime}
-                    currentValue={workedTime}
-                    disabled={!isCurrentUser}
-                    initialWeekStart={user.weekStart}
-                    workGoal={user.workGoal}
-                    workGoalHistory={user.workGoalHistory}
-                />
-            </Stack>
+        <Stack spacing={2} sx={{ width: 1 }}>
+            <SectionHeader
+                title={t('thisWeek')}
+                expanded={expanded}
+                onToggle={() => setExpanded((v) => !v)}
+                goal={goalTime}
+                worked={workedTime}
+                showProgress={!isLoading}
+                testId='week'
+            />
 
             <Collapse in={expanded}>
-                <Stack
-                    spacing={2}
-                    sx={{
-                        mb: 1,
-                    }}
-                >
-                    <Tooltip title={t('activeOnlyTooltip')} placement='right'>
-                        <FormControlLabel
-                            control={
-                                <Switch
-                                    checked={activeOnly}
-                                    onChange={(e) => setActiveOnly(e.target.checked)}
-                                    size='small'
-                                />
-                            }
-                            label={
-                                <Typography
-                                    variant='body2'
-                                    sx={{
-                                        color: 'text.secondary',
-                                    }}
-                                >
-                                    {t('activeOnlyLabel')}
-                                </Typography>
-                            }
-                            sx={{ ml: 1, width: 'fit-content' }}
-                        />
-                    </Tooltip>
+                <Stack spacing={1.5}>
+                    {!isLoading && <CategoryTotals totals={getCategoryTotals(allRows)} />}
 
                     {isLoading ? (
                         <LoadingPage />
                     ) : (
-                        <Grid container columns={7} sx={{ minHeight: '158px' }}>
-                            {days.map((_, i) => (
-                                <Grid key={i} size={1}>
-                                    <WeeklyTrainingPlanDay
-                                        dayIndex={(i + user.weekStart) % 7}
-                                        onOpenTask={onOpenTask}
-                                        activeOnly={activeOnly}
-                                    />
-                                </Grid>
-                            ))}
-                        </Grid>
+                        <WeekCalendar
+                            weekDays={weekDays}
+                            rows={rows}
+                            cohort={user.dojoCohort}
+                            onOpenTask={onOpenTask}
+                        />
                     )}
                 </Stack>
             </Collapse>
@@ -164,277 +151,352 @@ export function WeeklyTrainingPlan() {
             {taskDialogView && selectedTask && (
                 <TaskDialog
                     open
-                    onClose={onCloseTask}
+                    onClose={() => {
+                        setSelectedTask(undefined);
+                        setTaskDialogView(undefined);
+                    }}
                     task={selectedTask}
                     initialView={taskDialogView}
                     progress={user.progress[selectedTask.id]}
                     cohort={user.dojoCohort}
+                    initialMinutes={getDefaultLogMinutes(
+                        selectedTask.id,
+                        suggestionsByDay[new Date().getDay()],
+                        user,
+                        new Date().getDay(),
+                    )}
                 />
             )}
         </Stack>
     );
 }
 
-function WeeklyTrainingPlanDay({
-    dayIndex,
+/**
+ * Renders the week as a compact calendar: one column per day, one short line per
+ * task. On phones the days stack, so each day's tasks can wrap across the width.
+ */
+function WeekCalendar({
+    weekDays,
+    rows,
+    cohort,
     onOpenTask,
-    activeOnly,
 }: {
-    dayIndex: number;
+    weekDays: WeekDay[];
+    rows: WeekRow[];
+    cohort: string;
     onOpenTask: (task: Requirement | CustomTask, view: TaskDialogView) => void;
-    activeOnly: boolean;
 }) {
     const t = useTranslations('profile.trainingPlan.weekly');
-    const { suggestionsByDay, startDate, timeline, user, allRequirements, pinnedTasks } =
-        use(TrainingPlanContext);
-    const suggestedTasks = suggestionsByDay[dayIndex];
-    const todayIndex = new Date().getDay();
 
-    const dayStart = getDayOfWeekAfterDate(new Date(startDate), dayIndex);
-    const end = new Date(dayStart);
-    end.setDate(end.getDate() + 1);
-    const dayEnd = end.toISOString();
-
-    const [_, __, ___, extraTaskIds] = useTrainingPlanProgress({
-        startDate: dayStart,
-        endDate: dayEnd,
-        tasks: suggestedTasks,
-        timeline,
-    });
-
-    const extraTasks = useMemo(() => {
-        const tasks = [];
-        for (const id of extraTaskIds) {
-            const task =
-                user.customTasks?.find((t) => t.id === id) ??
-                allRequirements.find((t) => t.id === id);
-            if (task) {
-                tasks.push(task);
-            }
-        }
-        return tasks;
-    }, [user.customTasks, allRequirements, extraTaskIds]);
+    if (rows.length === 0) {
+        return <Typography sx={{ p: 2, color: 'text.primary' }}>{t('empty')}</Typography>;
+    }
 
     return (
-        <Stack
+        <Box
             sx={{
-                height: 1,
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', md: 'repeat(7, minmax(0, 1fr))' },
+                gap: { xs: 0, md: 0.75 },
+                width: 1,
             }}
+            data-testid='weekly-calendar'
         >
-            <Typography
-                variant='subtitle1'
-                color={todayIndex === dayIndex ? 'primary' : 'textSecondary'}
-                sx={{
-                    fontWeight: 'bold',
-                    ml: 0.25,
-                }}
-            >
-                {t(days[dayIndex])}
-            </Typography>
-
-            <Card
-                sx={{
-                    flexGrow: 1,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderLeft: dayIndex === 0 ? undefined : 'none',
-                }}
-            >
-                <Stack
-                    spacing={1}
-                    sx={{
-                        py: 1,
-                        px: 0.5,
-                    }}
-                >
-                    {suggestedTasks.map(
-                        (t) =>
-                            (t.goalMinutes > 0 ||
-                                pinnedTasks.some((pin) => pin.id === t.task.id)) && (
-                                <WeeklyTrainingPlanItem
-                                    key={t.task.id}
-                                    suggestion={t}
-                                    onOpenTask={onOpenTask}
-                                    startDate={dayStart}
-                                    endDate={dayEnd}
-                                    activeOnly={activeOnly}
-                                />
-                            ),
-                    )}
-
-                    {extraTasks.map((task) => (
-                        <WeeklyTrainingPlanItem
-                            key={task.id}
-                            suggestion={{ task, goalMinutes: 0 }}
-                            onOpenTask={onOpenTask}
-                            startDate={dayStart}
-                            endDate={dayEnd}
-                            activeOnly={false} // Extra tasks are always active
-                        />
-                    ))}
-                </Stack>
-            </Card>
-        </Stack>
+            {weekDays.map((day, i) => (
+                <WeekCalendarDay
+                    key={day.dayIndex}
+                    day={day}
+                    items={rows
+                        .map((row) => ({ row, cell: row.cells[i] }))
+                        .filter(({ cell }) => getCellState(cell, day) !== 'none')}
+                    cohort={cohort}
+                    onOpenTask={onOpenTask}
+                />
+            ))}
+        </Box>
     );
 }
 
-function WeeklyTrainingPlanItem({
-    suggestion,
-    onOpenTask,
-    startDate,
-    endDate,
-    activeOnly,
-}: {
-    suggestion: SuggestedTask;
-    onOpenTask: (task: Requirement | CustomTask, view: TaskDialogView) => void;
-    startDate: string;
-    endDate: string;
-    activeOnly: boolean;
-}) {
-    const task = useTranslatedRequirement(suggestion.task) ?? suggestion.task;
+/**
+ * Shows the week's expected hours for each category, one line each, with a bar
+ * filling as time is logged.
+ */
+function CategoryTotals({ totals }: { totals: CategoryTotal[] }) {
     const tTime = useTranslations('common');
-    const tCategoryShort = useTranslations('enums.requirementCategoryShort');
-    const { isCurrentUser, user, timeline } = use(TrainingPlanContext);
-    const tasks = useMemo(() => [suggestion], [suggestion]);
-    const [goalMinutes, timeWorked, _, __, active] = useTrainingPlanProgress({
-        startDate,
-        endDate,
-        tasks,
-        timeline,
-    });
-
-    const currentCount = getCurrentCount({
-        cohort: user.dojoCohort,
-        requirement: task,
-        progress: user.progress[task.id],
-        timeline,
-    });
-
-    const isComplete = timeWorked >= goalMinutes;
-
-    if (activeOnly && !active) {
+    if (totals.length === 0) {
         return null;
     }
 
-    const onOpenProgress = (e: React.MouseEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onOpenTask(task, TaskDialogView.Progress);
-    };
-
     return (
         <Stack
-            direction='row'
-            sx={{
-                borderRadius: 1.5,
-                position: 'relative',
-                overflow: 'hidden',
-                opacity: isComplete ? 0.6 : undefined,
-            }}
+            spacing={{ xs: 1.25, sm: 1 }}
+            sx={{ px: 1, pb: 1 }}
+            data-testid='weekly-category-totals'
         >
-            <Box
-                sx={{
-                    minWidth: '4px',
-                    minHeight: 1,
-                    backgroundColor: CategoryColors[task.category],
-                }}
-            />
-            <ButtonBase
-                onClick={() =>
-                    onOpenTask(
-                        task,
-                        isCurrentUser && currentCount > 0
-                            ? TaskDialogView.Progress
-                            : TaskDialogView.Details,
-                    )
-                }
-                sx={{
-                    flexGrow: 1,
-                    pl: 0.75,
-                    pr: 0.5,
-                    py: 1,
-                    textAlign: 'start',
-                    backgroundColor: alpha(CategoryColors[task.category], 0.2),
-                    '&:hover:not(:has(#time-progress-chip:hover))': {
-                        backgroundColor: alpha(CategoryColors[task.category], 0.13),
-                    },
-                }}
-            >
-                <Stack
-                    spacing={3}
-                    sx={{
-                        width: 1,
-                    }}
-                >
-                    <Typography
-                        variant='body2'
+            {totals.map((total) => {
+                const color = CategoryColors[total.category];
+                // Unplanned work in a category counts as meeting its (zero) goal.
+                const done = total.workedMinutes >= total.goalMinutes;
+                const percent =
+                    total.goalMinutes > 0
+                        ? Math.min(100, (100 * total.workedMinutes) / total.goalMinutes)
+                        : 100;
+                const worked = formatTime(total.workedMinutes, tTime);
+                return (
+                    <Box
+                        key={total.category}
                         sx={{
-                            fontWeight: 'bold',
+                            display: 'grid',
+                            // Name, a short bar and the time on one line, kept close
+                            // together so each category and its goal read at a glance.
+                            gridTemplateColumns: {
+                                xs: 'minmax(0, 1fr) 56px auto',
+                                sm: `${CATEGORY_NAME_WIDTH}px ${SECTION_BAR_WIDTH}px auto`,
+                            },
+                            gridTemplateAreas: '"name bar time"',
+                            justifyContent: 'start',
+                            alignItems: 'center',
+                            columnGap: 2,
+                            rowGap: 0.75,
                         }}
+                        data-testid='weekly-category-total'
                     >
-                        {taskTitle({ task, cohort: user.dojoCohort, goalMinutes, tCommon: tTime })}
-                    </Typography>
-
-                    <Stack
-                        direction='row'
-                        sx={{
-                            flexWrap: 'wrap',
-                            gap: 1,
-                        }}
-                    >
-                        <Chip
-                            label={
-                                tCategoryShort.has(task.category)
-                                    ? tCategoryShort(task.category)
-                                    : task.category
-                            }
-                            color={themeRequirementCategory(task.category)}
-                            size='small'
+                        <Box sx={{ gridArea: 'name', minWidth: 0 }}>
+                            <CategoryLabel category={total.category} />
+                        </Box>
+                        <LinearProgress
+                            variant='determinate'
+                            value={percent}
                             sx={{
-                                fontSize: '0.75rem',
-                                height: 'auto',
-                                '& .MuiChip-label': {
-                                    px: 0.5,
+                                gridArea: 'bar',
+                                height: 8,
+                                borderRadius: 4,
+                                backgroundColor: 'action.hover',
+                                '& .MuiLinearProgress-bar': {
+                                    borderRadius: 4,
+                                    backgroundColor: color,
                                 },
                             }}
                         />
-
-                        <TimeProgressChip
-                            goal={goalMinutes}
-                            value={timeWorked}
-                            slotProps={{
-                                container: {
-                                    id: 'time-progress-chip',
-                                },
-                                chip: {
-                                    size: 'small',
-                                    icon: isComplete ? (
-                                        <Check fontSize='inherit' color='success' />
-                                    ) : undefined,
-                                    onClick: isCurrentUser ? onOpenProgress : undefined,
-                                    sx: {
-                                        fontSize: '0.75rem',
-                                        height: 'auto',
-                                        '& .MuiChip-label': {
-                                            px: 0.5,
-                                        },
-                                    },
-                                },
-                            }}
-                        />
-                    </Stack>
-                </Stack>
-            </ButtonBase>
+                        <Typography
+                            variant='body2'
+                            sx={(theme) => ({
+                                gridArea: 'time',
+                                fontWeight: 600,
+                                fontVariantNumeric: 'tabular-nums',
+                                whiteSpace: 'nowrap',
+                                textAlign: 'left',
+                                ...(done
+                                    ? categoryTextColor(theme, color)
+                                    : { color: 'text.secondary' }),
+                            })}
+                        >
+                            {`${worked} / ${formatTime(total.goalMinutes, tTime)}`}
+                        </Typography>
+                    </Box>
+                );
+            })}
         </Stack>
     );
 }
 
-function getDayOfWeekAfterDate(reference: Date, day: number): string {
-    reference.setHours(0, 0, 0, 0);
-    if (reference.getDay() < day) {
-        reference.setDate(reference.getDate() + day - reference.getDay());
-    } else if (reference.getDay() > day) {
-        reference.setDate(reference.getDate() + 7 - reference.getDay() + day);
-    }
-    return reference.toISOString();
+function WeekCalendarDay({
+    day,
+    items,
+    cohort,
+    onOpenTask,
+}: {
+    day: WeekDay;
+    items: { row: WeekRow; cell: WeekCell }[];
+    cohort: string;
+    onOpenTask: (task: Requirement | CustomTask, view: TaskDialogView) => void;
+}) {
+    const t = useTranslations('profile.trainingPlan.weekly');
+
+    return (
+        <Box
+            sx={(theme) => ({
+                display: 'flex',
+                flexDirection: { xs: 'row', md: 'column' },
+                alignItems: { xs: 'flex-start', md: 'stretch' },
+                gap: { xs: 1.5, md: 0.5 },
+                p: 0.75,
+                py: { xs: 1, md: 0.75 },
+                borderRadius: { xs: 0, md: 1 },
+                borderBottom: {
+                    xs: `1px solid ${(theme.vars ?? theme).palette.divider}`,
+                    md: 'none',
+                },
+                backgroundColor: day.isToday
+                    ? theme.alpha((theme.vars ?? theme).palette.primary.main, 0.1)
+                    : undefined,
+                opacity: day.isPast ? 0.55 : undefined,
+            })}
+            data-testid={day.isToday ? 'weekly-day-today' : 'weekly-day'}
+        >
+            <Typography
+                variant='caption'
+                sx={{
+                    fontWeight: 'bold',
+                    minWidth: { xs: 44, md: 0 },
+                    pt: { xs: 0.5, md: 0 },
+                    px: { md: 0.25 },
+                    color: day.isToday ? 'primary.main' : 'text.secondary',
+                }}
+            >
+                {t(days[day.dayIndex])}
+            </Typography>
+
+            <Box
+                sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'row', md: 'column' },
+                    flexWrap: { xs: 'wrap', md: 'nowrap' },
+                    gap: 0.5,
+                    minWidth: 0,
+                    flexGrow: 1,
+                }}
+            >
+                {items.length === 0 ? (
+                    <Typography
+                        variant='caption'
+                        sx={{ color: 'text.disabled', pt: { xs: 0.5, md: 0 }, px: { md: 0.25 } }}
+                    >
+                        {t('restDay')}
+                    </Typography>
+                ) : (
+                    items.map(({ row, cell }) => (
+                        <WeekCalendarChip
+                            key={row.task.id}
+                            row={row}
+                            cell={cell}
+                            day={day}
+                            cohort={cohort}
+                            onOpenTask={onOpenTask}
+                        />
+                    ))
+                )}
+            </Box>
+        </Box>
+    );
+}
+
+function WeekCalendarChip({
+    row,
+    cell,
+    day,
+    cohort,
+    onOpenTask,
+}: {
+    row: WeekRow;
+    cell: WeekCell;
+    day: WeekDay;
+    cohort: string;
+    onOpenTask: (task: Requirement | CustomTask, view: TaskDialogView) => void;
+}) {
+    const t = useTranslations('profile.trainingPlan.weekly');
+    const tTime = useTranslations('common');
+    const task = useTranslatedRequirement(row.task) ?? row.task;
+    const fullName = taskDisplayName({ task, cohort });
+    // The task's verb ("Solve", "Read", "Spar") is shown as an icon, so the label
+    // drops it: "Solve Polgar M2s" reads as a puzzle icon and "Polgar M2s".
+    const { verb, rest } = splitDisplayName(fullName);
+    const color = CategoryColors[task.category];
+    const { state, looksDone, timeKind, percent } = getChipDisplay(cell, day);
+
+    const worked = formatTime(cell.workedMinutes, tTime);
+    const goal = formatTime(cell.goalMinutes, tTime);
+    const time =
+        timeKind === 'extra'
+            ? `+${worked}`
+            : timeKind === 'partial'
+              ? t('partialTime', { worked, goal })
+              : timeKind === 'goal'
+                ? goal
+                : '';
+
+    let status = t('cellPlanned', { goal });
+    if (state === 'done') status = t('cellDone', { worked, goal });
+    else if (state === 'missed') status = t('cellMissed', { worked, goal });
+    else if (state === 'extra') status = t('cellExtra', { worked });
+    else if (cell.workedMinutes > 0) status = t('cellPartial', { worked, goal });
+
+    return (
+        <Tooltip title={`${fullName} · ${status}`}>
+            <ButtonBase
+                // Clicking a task shows its details; logging is done from the details.
+                onClick={() => onOpenTask(task, TaskDialogView.Details)}
+                data-testid={`weekly-chip-${state}`}
+                sx={(theme) => ({
+                    position: 'relative',
+                    overflow: 'hidden',
+                    justifyContent: 'flex-start',
+                    gap: 0.5,
+                    minWidth: 0,
+                    maxWidth: { xs: 'calc(50% - 2px)', md: '100%' },
+                    px: 0.75,
+                    py: 0.5,
+                    borderRadius: 1,
+                    fontSize: '0.75rem',
+                    lineHeight: 1.3,
+                    textAlign: 'start',
+                    borderLeft: `3px solid ${color}`,
+                    backgroundColor: alpha(color, 0.12),
+                    color: (theme.vars ?? theme).palette.text.primary,
+                    ...(looksDone && {
+                        backgroundColor: alpha(color, 0.38),
+                    }),
+                    ...(state === 'missed' && {
+                        backgroundColor: 'transparent',
+                        color: (theme.vars ?? theme).palette.text.secondary,
+                    }),
+                    '&:hover': { filter: 'brightness(1.15)' },
+                })}
+            >
+                {percent > 0 && (
+                    <Box
+                        sx={{
+                            position: 'absolute',
+                            inset: 0,
+                            width: `${percent}%`,
+                            backgroundColor: alpha(color, 0.38),
+                        }}
+                    />
+                )}
+                {looksDone && <Check sx={{ fontSize: '0.85rem', color, zIndex: 1 }} />}
+                <Box sx={{ zIndex: 1, display: 'flex', color, '& [role=img]': { color } }}>
+                    {verb ? (
+                        <TaskVerbIcon verb={verb} size='0.95rem' />
+                    ) : (
+                        <TrainingPlanIcon category={task.category} sx={{ fontSize: '0.95rem' }} />
+                    )}
+                </Box>
+                <Box
+                    component='span'
+                    sx={{
+                        zIndex: 1,
+                        flexGrow: 1,
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        fontWeight: 500,
+                    }}
+                >
+                    {rest}
+                </Box>
+                <Box
+                    component='span'
+                    sx={{
+                        zIndex: 1,
+                        flexShrink: 0,
+                        fontVariantNumeric: 'tabular-nums',
+                        color: 'text.secondary',
+                    }}
+                >
+                    {time}
+                </Box>
+            </ButtonBase>
+        </Tooltip>
+    );
 }
