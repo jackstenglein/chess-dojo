@@ -14,7 +14,7 @@ import {
 } from '@/components/profile/trainingPlan/ForgerGoalDialog';
 import { CustomTask, RequirementProgress, ScoreboardDisplay } from '@/database/requirement';
 import { TimelineEntry } from '@/database/timeline';
-import { ALL_COHORTS, dojoCohorts, User } from '@/database/user';
+import { ALL_COHORTS, dojoCohorts, isFree, User } from '@/database/user';
 import { SaveTacticsForgerProgressRequest } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
 import { Box } from '@mui/material';
 import { AxiosError } from 'axios';
@@ -260,9 +260,15 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                         // The app says hello until this listener is up and the user is signed in,
                         // then starts loading. Answering before sign-in finishes would leave the app
                         // without a username for the whole visit (no owner, no training-plan time).
-                        // The cohort lets it suggest where to start.
+                        // The cohort lets it suggest where to start; free members get a daily
+                        // time limit in the app.
                         if (!u) return;
-                        reply({ ok: true, username: u.username, cohort: u.dojoCohort });
+                        reply({
+                            ok: true,
+                            username: u.username,
+                            cohort: u.dojoCohort,
+                            free: isFree(u),
+                        });
                         break;
                     case 'load': {
                         const res = await getTacticsForgerProgress();
@@ -271,6 +277,7 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                             data: res.data,
                             username: latest.current.user?.username,
                             cohort: latest.current.user?.dojoCohort,
+                            free: isFree(latest.current.user),
                         });
                         break;
                     }
