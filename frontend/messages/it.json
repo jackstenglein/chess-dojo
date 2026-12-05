@@ -622,6 +622,13 @@
                 "overbookedDay": "{day} è troppo pieno: le attività fissate richiedono {allocated}, ma hai pianificato {goal}.",
                 "raiseGoal": "Pianifica {time} per {day}",
                 "trimTasks": "Riduci le attività a {time}"
+            },
+            "wccSale": {
+                "message": "Offerta Campionato del Mondo: {percent}% di sconto su qualsiasi abbonamento con il codice <code></code>",
+                "viewPrices": "Vedi i prezzi",
+                "copy": "Copia codice",
+                "copied": "Copiato!",
+                "dismiss": "Chiudi"
             }
         },
         "activity": {

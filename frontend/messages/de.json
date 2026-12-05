@@ -622,6 +622,13 @@
                 "overbookedDay": "{day} ist überbucht: Angeheftete Aufgaben brauchen {allocated}, geplant sind {goal}.",
                 "raiseGoal": "{time} für {day} planen",
                 "trimTasks": "Aufgaben auf {time} kürzen"
+            },
+            "wccSale": {
+                "message": "WM-Aktion: Jede Mitgliedschaft {percent} % günstiger mit dem Code <code></code>",
+                "viewPrices": "Preise ansehen",
+                "copy": "Code kopieren",
+                "copied": "Kopiert!",
+                "dismiss": "Ausblenden"
             }
         },
         "activity": {

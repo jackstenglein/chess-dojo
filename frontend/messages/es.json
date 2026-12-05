@@ -622,6 +622,13 @@
                 "overbookedDay": "{day} tiene demasiado: las tareas fijadas ocupan {allocated}, pero planificaste {goal}.",
                 "raiseGoal": "Planificar {time} para el {day}",
                 "trimTasks": "Recortar tareas a {time}"
+            },
+            "wccSale": {
+                "message": "Oferta del Campeonato del Mundo: {percent} % de descuento en cualquier membresía con el código <code></code>",
+                "viewPrices": "Ver precios",
+                "copy": "Copiar código",
+                "copied": "¡Copiado!",
+                "dismiss": "Cerrar"
             }
         },
         "activity": {

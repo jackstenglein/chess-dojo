@@ -622,6 +622,13 @@
                 "overbookedDay": "[T] {day} is overbooked: pinned tasks take {allocated}, but you planned {goal}.",
                 "raiseGoal": "[T] Plan {time} for {day}",
                 "trimTasks": "[T] Trim tasks to {time}"
+            },
+            "wccSale": {
+                "message": "[T] World Championship sale: any membership is {percent}% off with code <code></code>",
+                "viewPrices": "[T] View prices",
+                "copy": "[T] Copy code",
+                "copied": "[T] Copied!",
+                "dismiss": "[T] Dismiss"
             }
         },
         "activity": {

@@ -622,6 +622,13 @@
                 "viewFullScoreboard": "View Full Scoreboard",
                 "loadError": "Failed to load leaderboard data.",
                 "empty": "No users currently in this cohort."
+            },
+            "wccSale": {
+                "message": "World Championship sale: any membership is {percent}% off with code <code></code>",
+                "viewPrices": "View prices",
+                "copy": "Copy code",
+                "copied": "Copied!",
+                "dismiss": "Dismiss"
             }
         },
         "activity": {
