@@ -55,9 +55,10 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 const TACTICS_INFO: Record<AdminTacticsTool, { label: string; unit: string; color: string }> = {
     rush: { label: 'Dojo Rush', unit: 'runs', color: '#f08a5d' },
-    checkmate: { label: 'Checkmate trainer', unit: 'puzzles', color: '#5b7cfa' },
-    mateInOne: { label: 'Mate in one', unit: 'runs', color: '#4fc3a1' },
-    squareColors: { label: 'Square colors', unit: 'runs', color: '#f5c451' },
+    checkmate: { label: 'Checkmate Trainer', unit: 'puzzles', color: '#5b7cfa' },
+    mateInOne: { label: 'Mate in One', unit: 'runs', color: '#4fc3a1' },
+    squareColors: { label: 'Square Colors', unit: 'runs', color: '#f5c451' },
+    forger: { label: 'Tactics Forger', unit: 'puzzles', color: '#b08bf0' },
 };
 
 const SYSTEM_NAMES: Record<string, string> = {
@@ -251,6 +252,7 @@ export function Results() {
     const [ratingBy, setRatingBy] = useState<'tier' | 'system'>('tier');
     const [categoryAudience, setCategoryAudience] = useState<Audience>('all');
     const [tacticsAudience, setTacticsAudience] = useState<Audience>('all');
+    const [tacticsMetric, setTacticsMetric] = useState<'attempts' | 'time'>('attempts');
     const [results, setResults] = useState<AdminResults>();
     const [failed, setFailed] = useState(false);
     const range = RANGES[rangeIndex];
@@ -351,10 +353,22 @@ export function Results() {
         .filter((category) => category.amount > 0)
         .sort((a, b) => b.amount - a.amount);
 
-    const tactics = ADMIN_TACTICS_TOOLS.map((tool) => {
-        const values = audienceOf(results.tactics[tool], tacticsAudience, length);
+    // Numbers built before a trainer or its time was added do not have them.
+    const byTime = tacticsMetric === 'time' && !!results.tacticsMinutes;
+    const tacticsSource = byTime ? results.tacticsMinutes : results.tactics;
+    const tactics = ADMIN_TACTICS_TOOLS.filter((tool) => tacticsSource?.[tool]).map((tool) => {
+        const values = audienceOf(
+            tacticsSource?.[tool] ?? { paid: [], free: [] },
+            tacticsAudience,
+            length,
+        );
         return { tool, values, ...TACTICS_INFO[tool] };
     });
+    /** Minutes as hours, to one decimal. */
+    const tacticsHours = (minutes: number) => Math.round(minutes / 6) / 10;
+    const formatTactics = byTime
+        ? (hours: number) => `${hours.toLocaleString('en-US', { maximumFractionDigits: 1 })} h`
+        : number;
     const audienceName = { all: 'all members', paid: 'paid members', free: 'free members' };
 
     return (
@@ -527,34 +541,54 @@ export function Results() {
 
             <LineCard
                 title='Tactics trainers'
-                subtitle={`Attempts per ${unit} by ${audienceName[tacticsAudience]}: Dojo Rush, mate-in-one and square color runs, and checkmate trainer puzzles.`}
+                subtitle={
+                    byTime
+                        ? `Hours spent in each trainer per ${unit} by ${audienceName[tacticsAudience]}.`
+                        : `Runs or puzzles per ${unit} by ${audienceName[tacticsAudience]}.`
+                }
                 keys={keys}
                 grouping={grouping}
-                format={number}
-                whole
-                lines={tactics.map((t) => ({
-                    key: t.tool,
-                    label: `${t.label} ${t.unit}`,
-                    color: t.color,
-                    data: perPeriod(t.values, buckets),
-                    headline: number(inRange(t.values)),
-                }))}
-                headline={
-                    <Change
-                        current={sum(tactics.map((t) => inRange(t.values)))}
-                        previous={
-                            previousFrom >= 0
-                                ? sum(tactics.map((t) => before(t.values) ?? 0))
-                                : undefined
-                        }
-                    />
-                }
+                format={formatTactics}
+                whole={!byTime}
+                lines={tactics.map((t) => {
+                    const amount = (minutes: number) => (byTime ? tacticsHours(minutes) : minutes);
+                    const previous = before(t.values);
+                    return {
+                        key: t.tool,
+                        label: t.label,
+                        color: t.color,
+                        data: perPeriod(t.values, buckets).map(amount),
+                        headline: `${formatTactics(amount(inRange(t.values)))}${byTime ? '' : ` ${t.unit}`}`,
+                        note: (
+                            <Change
+                                current={amount(inRange(t.values))}
+                                previous={previous === undefined ? undefined : amount(previous)}
+                            />
+                        ),
+                    };
+                })}
                 action={
-                    <AudienceToggle
-                        value={tacticsAudience}
-                        onChange={setTacticsAudience}
-                        testId='admin-results-tactics-audience'
-                    />
+                    <Stack direction='row' sx={{ gap: 1.5, flexWrap: 'wrap' }}>
+                        {results.tacticsMinutes && (
+                            <ToggleButtonGroup
+                                size='small'
+                                exclusive
+                                value={tacticsMetric}
+                                onChange={(_, next: 'attempts' | 'time' | null) =>
+                                    next && setTacticsMetric(next)
+                                }
+                                data-testid='admin-results-tactics-metric'
+                            >
+                                <ToggleButton value='attempts'>Attempts</ToggleButton>
+                                <ToggleButton value='time'>Time spent</ToggleButton>
+                            </ToggleButtonGroup>
+                        )}
+                        <AudienceToggle
+                            value={tacticsAudience}
+                            onChange={setTacticsAudience}
+                            testId='admin-results-tactics-audience'
+                        />
+                    </Stack>
                 }
                 testId='admin-results-tactics'
             />

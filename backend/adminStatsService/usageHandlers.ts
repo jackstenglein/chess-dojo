@@ -63,12 +63,14 @@ const TIMELINE_TABLE = `${process.env.stage}-timeline`;
 const REQUIREMENTS_TABLE = `${process.env.stage}-requirements`;
 
 /** The table each tactics trainer saves its attempts in, one row per attempt. */
-const TACTICS_TABLES: Record<AdminTacticsTool, string> = {
+const TACTICS_TABLES: Record<Exclude<AdminTacticsTool, 'forger'>, string> = {
     rush: `${process.env.stage}-puzzle-rush-results`,
     checkmate: `${process.env.stage}-puzzle-results`,
     mateInOne: `${process.env.stage}-mate-in-one-results`,
     squareColors: `${process.env.stage}-square-color-results`,
 };
+/** The Tactics Forger keeps one row per player: their whole saved state, gzipped. */
+const FORGER_PROGRESS_TABLE = `${process.env.stage}-tactics-trainer-progress`;
 
 /** How many parts the timeline scan is split into, read in parallel. */
 const SCAN_SEGMENTS = 8;
@@ -257,13 +259,16 @@ export const buildUsageHandler = async () => {
     }
 
     if (results) {
-        await Promise.all(
-            Object.entries(TACTICS_TABLES).map(([tool, table]) =>
-                scanAttempts(table, (username, createdAt) =>
-                    results.addTactic(tool as AdminTacticsTool, username, createdAt),
+        await Promise.all([
+            ...Object.entries(TACTICS_TABLES).map(([tool, table]) =>
+                scanAttempts(table, (username, createdAt, seconds) =>
+                    results.addTactic(tool as AdminTacticsTool, username, createdAt, seconds),
                 ),
             ),
-        );
+            scanForgerAttempts((username, createdAt, seconds) =>
+                results.addTactic('forger', username, createdAt, seconds),
+            ),
+        ]);
         users.forEach((user) => results.addRatings(user));
         const built = results.build();
         await saveJson(RESULTS_KEY, built);
@@ -363,29 +368,87 @@ async function loadJson<T>(key: string): Promise<T | undefined> {
     }
 }
 
+type OnAttempt = (
+    username: string | undefined,
+    createdAt: string | undefined,
+    seconds: number,
+) => void;
+
 /**
- * Reads who made each attempt in a tactics trainer and when. A table that
- * cannot be read is skipped, so the rest is still built.
+ * Reads every puzzle played in the Tactics Forger, from each player's saved
+ * state: who played it, when and for how long. If the table cannot be read
+ * its puzzles are skipped, so the rest is still built.
  */
-async function scanAttempts(
-    table: string,
-    onAttempt: (username: string | undefined, createdAt: string | undefined) => void,
-) {
+async function scanForgerAttempts(onAttempt: OnAttempt) {
+    try {
+        let startKey: Record<string, AttributeValue> | undefined;
+        do {
+            const output = await dynamo.send(
+                new ScanCommand({
+                    TableName: FORGER_PROGRESS_TABLE,
+                    ProjectionExpression: '#username, #progress',
+                    ExpressionAttributeNames: { '#username': 'username', '#progress': 'progress' },
+                    ExclusiveStartKey: startKey,
+                }),
+            );
+            for (const item of output.Items ?? []) {
+                if (!item.progress?.B) continue;
+                try {
+                    const progress = JSON.parse(
+                        gunzipSync(item.progress.B).toString('utf8'),
+                    ) as ForgerProgress;
+                    for (const session of progress.sessions ?? []) {
+                        // attempt: [theme, rating, solved first try, ms, puzzle id, detail]
+                        for (const attempt of session.attempts ?? []) {
+                            const detail = attempt[5] as { at?: number; total?: number } | null;
+                            const time = detail?.at ?? session.start;
+                            const ms = Number(detail?.total ?? attempt[3]) || 0;
+                            if (!time) continue;
+                            onAttempt(item.username?.S, new Date(time).toISOString(), ms / 1000);
+                        }
+                    }
+                } catch (err) {
+                    console.error('Failed to read one Tactics Forger save; skipping it', err);
+                }
+            }
+            startKey = output.LastEvaluatedKey;
+        } while (startKey);
+    } catch (err) {
+        console.error(`Failed to read ${FORGER_PROGRESS_TABLE}; skipping its puzzles`, err);
+    }
+}
+
+/** The part of a Tactics Forger save the stats read. */
+interface ForgerProgress {
+    sessions?: { start?: number; attempts?: unknown[][] }[];
+}
+
+/**
+ * Reads who made each attempt in a tactics trainer, when and for how long. A
+ * table that cannot be read is skipped, so the rest is still built.
+ */
+async function scanAttempts(table: string, onAttempt: OnAttempt) {
     try {
         let startKey: Record<string, AttributeValue> | undefined;
         do {
             const output = await dynamo.send(
                 new ScanCommand({
                     TableName: table,
-                    ProjectionExpression: '#username, #createdAt',
+                    ProjectionExpression: '#username, #createdAt, #total, #spent',
                     ExpressionAttributeNames: {
                         '#username': 'username',
                         '#createdAt': 'createdAt',
+                        // Runs save totalTimeSeconds; checkmate trainer puzzles timeSpentSeconds.
+                        '#total': 'totalTimeSeconds',
+                        '#spent': 'timeSpentSeconds',
                     },
                     ExclusiveStartKey: startKey,
                 }),
             );
-            for (const item of output.Items ?? []) onAttempt(item.username?.S, item.createdAt?.S);
+            for (const item of output.Items ?? []) {
+                const seconds = Number(item.totalTimeSeconds?.N ?? item.timeSpentSeconds?.N) || 0;
+                onAttempt(item.username?.S, item.createdAt?.S, seconds);
+            }
             startKey = output.LastEvaluatedKey;
         } while (startKey);
     } catch (err) {
