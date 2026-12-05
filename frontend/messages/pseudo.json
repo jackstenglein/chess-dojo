@@ -623,12 +623,32 @@
                 "raiseGoal": "[T] Plan {time} for {day}",
                 "trimTasks": "[T] Trim tasks to {time}"
             },
-            "wccSale": {
-                "message": "[T] World Championship sale: any membership is {percent}% off with code <code></code>",
+            "saleBanner": {
+                "defaultMessage": "[T] World Championship sale: any membership is 25% off with code",
                 "viewPrices": "[T] View prices",
                 "copy": "[T] Copy code",
                 "copied": "[T] Copied!",
-                "dismiss": "[T] Dismiss"
+                "dismiss": "[T] Dismiss",
+                "edit": "[T] Edit",
+                "status": {
+                    "off": "[T] Off for members",
+                    "scheduled": "[T] Not started yet",
+                    "ended": "[T] Ended"
+                },
+                "editor": {
+                    "title": "[T] Edit sale banner",
+                    "enabled": "[T] Show the banner to free members",
+                    "message": "[T] Message",
+                    "messageHelp": "[T] Shown before the code. Saved as typed, without translations.",
+                    "code": "[T] Discount code",
+                    "codeHelp": "[T] Leave empty to show no code.",
+                    "startsAt": "[T] Starts",
+                    "endsAt": "[T] Ends",
+                    "datesError": "[T] The end must be after the start.",
+                    "cancel": "[T] Cancel",
+                    "save": "[T] Save",
+                    "saveError": "[T] The banner could not be saved. Try again."
+                }
             }
         },
         "activity": {

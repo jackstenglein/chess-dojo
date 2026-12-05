@@ -12,13 +12,13 @@ import { FullTrainingPlan } from './full/FullTrainingPlan';
 import { MiniScoreboard } from './MiniScoreboard';
 import { PinTaskDialog } from './PinTaskDialog';
 import { PlanMenu, useTrainingPlanSections } from './PlanMenu';
+import { SalesBanner } from './SalesBanner';
 import { isStarterPlanActive } from './starter/starterPlan';
 import { StarterPlanSuggestion } from './starter/StarterPlanSuggestion';
 import { StarterPreviewMode, useStarterPlanPreview } from './starter/starterPreview';
 import { isStarterPlanFinished } from './starter/starterProgress';
 import { StarterTrainingPlan } from './starter/StarterTrainingPlan';
 import { useWeeklyTrainingPlan, UseWeeklyTrainingPlanResponse } from './useTrainingPlan';
-import { isWccSaleActive, WccSaleBanner } from './WccSaleBanner';
 import { WeeklyTrainingPlan } from './weekly/WeeklyTrainingPlan';
 
 // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -63,8 +63,9 @@ export function TrainingPlanTab({ user }: { user: User }) {
     // plan page and the join page go without them.
     const showPlan = !showStarterPlan && !showCreatePlan && !showJoinPrompt;
     const anySection = showPlan && (sections.showToday || sections.showWeek);
-    // Free members see the current sale, if any, right under the profile tabs.
-    const showSale = trainingPlan.isCurrentUser && isFree(user) && isWccSaleActive();
+    // Free members see the current sale, if any, right under the profile tabs. Admins
+    // always see it, to edit it.
+    const showSale = trainingPlan.isCurrentUser && (isFree(user) || user.isAdmin);
     const planMenu = (
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
             {/* Free members switch between their custom plan and the Dojo plan here. */}
@@ -84,7 +85,7 @@ export function TrainingPlanTab({ user }: { user: User }) {
             {showSale && (
                 // Pulled up through the tab panel's top padding, so it hangs from the tabs.
                 <Box sx={{ mt: -3, mb: 3 }}>
-                    <WccSaleBanner />
+                    <SalesBanner isAdmin={user.isAdmin} />
                 </Box>
             )}
 

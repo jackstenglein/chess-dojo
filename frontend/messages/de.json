@@ -623,12 +623,32 @@
                 "raiseGoal": "{time} für {day} planen",
                 "trimTasks": "Aufgaben auf {time} kürzen"
             },
-            "wccSale": {
-                "message": "WM-Aktion: Jede Mitgliedschaft {percent} % günstiger mit dem Code <code></code>",
+            "saleBanner": {
+                "defaultMessage": "WM-Aktion: Jede Mitgliedschaft 25 % günstiger mit dem Code",
                 "viewPrices": "Preise ansehen",
                 "copy": "Code kopieren",
                 "copied": "Kopiert!",
-                "dismiss": "Ausblenden"
+                "dismiss": "Ausblenden",
+                "edit": "Bearbeiten",
+                "status": {
+                    "off": "Für Mitglieder aus",
+                    "scheduled": "Noch nicht gestartet",
+                    "ended": "Beendet"
+                },
+                "editor": {
+                    "title": "Aktionsbanner bearbeiten",
+                    "enabled": "Banner für kostenlose Mitglieder anzeigen",
+                    "message": "Nachricht",
+                    "messageHelp": "Wird vor dem Code angezeigt. Wird so gespeichert, wie eingegeben, ohne Übersetzungen.",
+                    "code": "Rabattcode",
+                    "codeHelp": "Leer lassen, um keinen Code anzuzeigen.",
+                    "startsAt": "Beginn",
+                    "endsAt": "Ende",
+                    "datesError": "Das Ende muss nach dem Beginn liegen.",
+                    "cancel": "Abbrechen",
+                    "save": "Speichern",
+                    "saveError": "Das Banner konnte nicht gespeichert werden. Versuche es erneut."
+                }
             }
         },
         "activity": {

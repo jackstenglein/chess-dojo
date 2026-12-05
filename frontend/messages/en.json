@@ -623,12 +623,32 @@
                 "loadError": "Failed to load leaderboard data.",
                 "empty": "No users currently in this cohort."
             },
-            "wccSale": {
-                "message": "World Championship sale: any membership is {percent}% off with code <code></code>",
+            "saleBanner": {
+                "defaultMessage": "World Championship sale: any membership is 25% off with code",
                 "viewPrices": "View prices",
                 "copy": "Copy code",
                 "copied": "Copied!",
-                "dismiss": "Dismiss"
+                "dismiss": "Dismiss",
+                "edit": "Edit",
+                "status": {
+                    "off": "Off for members",
+                    "scheduled": "Not started yet",
+                    "ended": "Ended"
+                },
+                "editor": {
+                    "title": "Edit sale banner",
+                    "enabled": "Show the banner to free members",
+                    "message": "Message",
+                    "messageHelp": "Shown before the code. Saved as typed, without translations.",
+                    "code": "Discount code",
+                    "codeHelp": "Leave empty to show no code.",
+                    "startsAt": "Starts",
+                    "endsAt": "Ends",
+                    "datesError": "The end must be after the start.",
+                    "cancel": "Cancel",
+                    "save": "Save",
+                    "saveError": "The banner could not be saved. Try again."
+                }
             }
         },
         "activity": {

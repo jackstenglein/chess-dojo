@@ -623,12 +623,32 @@
                 "raiseGoal": "Pianifica {time} per {day}",
                 "trimTasks": "Riduci le attività a {time}"
             },
-            "wccSale": {
-                "message": "Offerta Campionato del Mondo: {percent}% di sconto su qualsiasi abbonamento con il codice <code></code>",
+            "saleBanner": {
+                "defaultMessage": "Offerta Campionato del Mondo: 25% di sconto su qualsiasi abbonamento con il codice",
                 "viewPrices": "Vedi i prezzi",
                 "copy": "Copia codice",
                 "copied": "Copiato!",
-                "dismiss": "Chiudi"
+                "dismiss": "Chiudi",
+                "edit": "Modifica",
+                "status": {
+                    "off": "Disattivato per i membri",
+                    "scheduled": "Non ancora iniziato",
+                    "ended": "Terminato"
+                },
+                "editor": {
+                    "title": "Modifica banner offerta",
+                    "enabled": "Mostra il banner ai membri gratuiti",
+                    "message": "Messaggio",
+                    "messageHelp": "Mostrato prima del codice. Salvato così com'è, senza traduzioni.",
+                    "code": "Codice sconto",
+                    "codeHelp": "Lascia vuoto per non mostrare alcun codice.",
+                    "startsAt": "Inizio",
+                    "endsAt": "Fine",
+                    "datesError": "La fine deve essere dopo l'inizio.",
+                    "cancel": "Annulla",
+                    "save": "Salva",
+                    "saveError": "Impossibile salvare il banner. Riprova."
+                }
             }
         },
         "activity": {

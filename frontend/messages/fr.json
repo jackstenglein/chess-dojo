@@ -623,12 +623,32 @@
                 "raiseGoal": "Prévoir {time} le {day}",
                 "trimTasks": "Réduire les tâches à {time}"
             },
-            "wccSale": {
-                "message": "Offre Championnat du monde : {percent} % de réduction sur tout abonnement avec le code <code></code>",
+            "saleBanner": {
+                "defaultMessage": "Offre Championnat du monde : 25 % de réduction sur tout abonnement avec le code",
                 "viewPrices": "Voir les prix",
                 "copy": "Copier le code",
                 "copied": "Copié !",
-                "dismiss": "Fermer"
+                "dismiss": "Fermer",
+                "edit": "Modifier",
+                "status": {
+                    "off": "Désactivé pour les membres",
+                    "scheduled": "Pas encore commencé",
+                    "ended": "Terminé"
+                },
+                "editor": {
+                    "title": "Modifier la bannière de promotion",
+                    "enabled": "Afficher la bannière aux membres gratuits",
+                    "message": "Message",
+                    "messageHelp": "Affiché avant le code. Enregistré tel quel, sans traductions.",
+                    "code": "Code de réduction",
+                    "codeHelp": "Laisser vide pour n'afficher aucun code.",
+                    "startsAt": "Début",
+                    "endsAt": "Fin",
+                    "datesError": "La fin doit être après le début.",
+                    "cancel": "Annuler",
+                    "save": "Enregistrer",
+                    "saveError": "La bannière n'a pas pu être enregistrée. Réessayez."
+                }
             }
         },
         "activity": {
