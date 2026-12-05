@@ -235,6 +235,7 @@ function RetryUnderboard({
                         startIcon={<ChevronLeft />}
                         disabled={!prevHref}
                         component={Link}
+                        nativeButton={false}
                         href={prevHref ?? '#'}
                     >
                         {t('previous')}
@@ -247,6 +248,7 @@ function RetryUnderboard({
                         endIcon={<ChevronRight />}
                         disabled={!nextHref}
                         component={Link}
+                        nativeButton={false}
                         href={nextHref ?? '#'}
                     >
                         {t('next')}
@@ -530,7 +532,7 @@ function MobileTab({
 }) {
     const linkProps = onClick
         ? { onClick }
-        : { component: Link, href: href ?? '#', disabled: !href };
+        : { component: Link, nativeButton: false, href: href ?? '#', disabled: !href };
     return (
         <Button
             color='inherit'
