@@ -94,6 +94,18 @@ describe('buildDashboard', () => {
         expect(dashboard.customMembers[index('2026-12-07')]).toBe(1);
     });
 
+    it('tracks plan adoption among the members who joined since each launch', () => {
+        const { starter, custom } = dashboard.planAdoption ?? {};
+        expect(custom?.firstDay).toBe('2026-11-26');
+        expect(custom?.members).toHaveLength(15);
+        // The two free members who joined in December; the one from October is left out.
+        expect(custom?.members.slice(-1)).toEqual([2]);
+        expect(custom?.adopted.slice(-5)).toEqual([0, 1, 1, 1, 1]);
+        expect(starter?.firstDay).toBe('2026-12-02');
+        expect(starter?.members).toEqual([0, 1, 2, 2, 2, 2, 2, 2, 2]);
+        expect(starter?.adopted).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 1]);
+    });
+
     it('sums Starter Plan completion by sign-up day', () => {
         expect(dashboard.freeStarters[index('2026-12-03')]).toBe(1);
         expect(dashboard.freeStarterPercent[index('2026-12-03')]).toBe(40);

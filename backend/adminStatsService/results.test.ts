@@ -158,7 +158,9 @@ describe('ResultsBuilder', () => {
 
     it('counts tactics attempts as paid or free by the day they were made', () => {
         const builder = new ResultsBuilder(history, units, now);
-        builder.addTactic('rush', 'ann', '2026-03-04T10:00:00Z');
+        builder.addTactic('rush', 'ann', '2026-03-04T10:00:00Z', 90);
+        builder.addTactic('forger', 'ann', '2026-03-04T11:00:00Z', 30);
+        builder.addTactic('forger', 'ann', '2026-03-04T11:01:00Z', 999_999);
         builder.addTactic('rush', 'ann', '2026-02-20T10:00:00Z');
         builder.addTactic('checkmate', 'bob', '2026-03-04T10:00:00Z');
         builder.addTactic('checkmate', 'bob', 'not a date');
@@ -168,5 +170,9 @@ describe('ResultsBuilder', () => {
         expect(results.tactics.rush.free[0]).toBe(1);
         expect(results.tactics.checkmate.free[at(results, '2026-03-04')]).toBe(1);
         expect(results.tactics.checkmate.paid.every((v) => v === 0)).toBe(true);
+        expect(results.tactics.forger.paid[at(results, '2026-03-04')]).toBe(2);
+        expect(results.tacticsMinutes?.rush.paid[at(results, '2026-03-04')]).toBe(1.5);
+        // One attempt counts for two hours at most.
+        expect(results.tacticsMinutes?.forger.paid[at(results, '2026-03-04')]).toBe(120.5);
     });
 });
