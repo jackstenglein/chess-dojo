@@ -13,7 +13,6 @@ export default function Page() {
                 <Link href='/admin/banners'>Banners</Link>
                 <Link href='/admin/blog'>Blog posts</Link>
                 <Link href='/admin/courses'>Courses</Link>
-                <Link href='/admin/courses/new'>Create Course</Link>
             </Stack>
         </Container>
     );
