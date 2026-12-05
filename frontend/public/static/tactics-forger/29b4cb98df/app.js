@@ -2624,7 +2624,6 @@ async function showCalibration(tr) {
     backHref: hrefHome(tr),
     backLabel: L,
     head: `<h2>${L} placement</h2><div class="set-sub">Puzzles ${c.have + 1}–${c.have + n} of ${c.total} · they adapt to you</div>`,
-    rule: 'These set your rating: only first-try solves count. You can stop after any puzzle; your progress is saved.',
     pick: () => pickNext() ?? puzzles[0],
     finish: (r) => {
       const after = calibrationStatus(tr);
@@ -3548,12 +3547,18 @@ function statsGraphs(tr) {
   const step = hi - lo > 1200 ? 400 : hi - lo > 600 ? 200 : 100;
   const rTicks = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) rTicks.push(v);
+  // Accuracy axis starts 10 points under your lowest accuracy (not at 0), so changes are easier to see.
+  const av = accSeries.flatMap((s) => s.pts.map((p) => p[1]));
+  const aLo = av.length ? Math.max(0, Math.floor((Math.min(...av) - 10) / 10) * 10) : 0;
+  const aStep = 100 - aLo > 60 ? 25 : 100 - aLo > 30 ? 10 : 5;
+  const aTicks = [];
+  for (let v = 100; v >= aLo; v -= aStep) aTicks.unshift(v);
   const sec = el(`<section class="panel stats-graphs">
     <div class="sg-card"><h2>Accuracy <span class="h2-meta">first try · average of your last ${ACC_WINDOW} sessions</span></h2><div class="sg-acc"></div></div>
     <div class="sg-card"><h2>Rating <span class="h2-meta">at the end of each session</span></h2><div class="sg-rat"></div></div>
   </section>`);
   sec.querySelector('.sg-acc').append(lineChart({
-    series: accSeries, xMax, yMin: 0, yMax: 100, yTicks: [0, 25, 50, 75, 100],
+    series: accSeries, xMax, yMin: aLo, yMax: 100, yTicks: aTicks,
     yFmt: (v) => `${Math.round(v)}%`, tipFmt: (v) => `${Math.round(v)}%`, empty: 'Solve some puzzles to see your accuracy here.',
   }));
   sec.querySelector('.sg-rat').append(lineChart({
@@ -4062,7 +4067,7 @@ async function showPlay(key, flat) {
         <div class="tp-row"><span>Sets cleared</span><span>${cleared}/${theme.sets.length}</span></div>
         <div class="bar"><div style="width:${pct(cleared, theme.sets.length)}%"></div></div>
       </div>`,
-    rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : `Clear the set with ${PASS_SCORE}/${SET_SIZE} first-try solves. Miss and you wait 24 hours to clear it.`,
+    rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : '',
     passScore: PASS_SCORE,
     finish: finishSet,
   });
@@ -4270,12 +4275,6 @@ function playRun(run) {
         <span class="board-resize" role="separator" aria-label="Resize the board" title="Drag to resize the board · double-click to reset"></span>
       </div>
       <div class="controls board-next" id="boardNext" hidden></div>
-      <div class="board-settings">
-        <label>Board <select id="setBoard">${Object.entries(BOARDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
-        <label>Pieces <select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
-        <button class="btn ghost small" id="setSound" type="button"></button>
-        <button class="btn ghost small" id="setPause" type="button" title="Stop after each puzzle so you can review it before the next one"></button>
-      </div>
     </div>
     <aside class="play-side">
       ${run.backLabel ? `<a class="back" href="${run.backHref}">← ${esc(run.backLabel)}</a>` : ''}
@@ -4287,8 +4286,15 @@ function playRun(run) {
       <div class="status" id="status"></div>
       <div class="puzzle-meta" id="pmeta"></div>
       <div class="controls" id="controls"></div>
-      <p class="rule">${run.rule}</p>
+      ${run.rule ? `<p class="rule">${run.rule}</p>` : ''}
       <div class="live-session" id="liveSession"></div>
+      <section class="play-settings" aria-label="Settings">
+        <h3>Settings</h3>
+        <label class="ps-row"><span>Board</span><select id="setBoard">${Object.entries(BOARDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
+        <label class="ps-row"><span>Pieces</span><select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
+        <div class="ps-row"><span id="lblSound">Sound</span><button class="ps-switch" id="setSound" type="button" role="switch" aria-labelledby="lblSound"></button></div>
+        <div class="ps-row" title="Stop after each puzzle so you can review it before the next one"><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
+      </section>
     </aside>
   </div>`);
   $app.replaceChildren(page);
@@ -4305,15 +4311,14 @@ function playRun(run) {
   const $setSound = page.querySelector('#setSound');
   $setBoard.value = progress.settings.board;
   $setPieces.value = progress.settings.pieces;
-  const soundLabel = () => ($setSound.textContent = progress.settings.sound ? 'Sound on' : 'Sound off');
+  const soundLabel = () => $setSound.setAttribute('aria-checked', String(!!progress.settings.sound));
   soundLabel();
   $setBoard.onchange = () => { progress.settings.board = $setBoard.value; saveProgress(); applyBoardLook($board); checkOfflineReady(); };
   $setPieces.onchange = () => { progress.settings.pieces = $setPieces.value; saveProgress(); applyBoardLook($board); checkOfflineReady(); };
   $setSound.onclick = () => { progress.settings.sound = !progress.settings.sound; saveProgress(); soundLabel(); };
   const $setPause = page.querySelector('#setPause');
   const pauseLabel = () => {
-    $setPause.textContent = progress.settings.pauseAfter ? 'Pause after each puzzle: on' : 'Pause after each puzzle: off';
-    $setPause.classList.toggle('on', !!progress.settings.pauseAfter);
+    $setPause.setAttribute('aria-checked', String(!!progress.settings.pauseAfter));
   };
   pauseLabel();
   $setPause.onclick = () => { progress.settings.pauseAfter = !progress.settings.pauseAfter; saveProgress(); pauseLabel(); };
@@ -4455,11 +4460,8 @@ function playRun(run) {
     // You can pick up a piece before the opponent's first move too.
     cg.set({ orientation: player, fen: p.fen, turnColor: colorName(chess.turn()), lastMove: undefined, check: false, movable: { color: player, dests: new Map(), events: { after: onUserMove } } });
     renderPips();
-    const rec = puzzleRec(p.id);
-    const seen = !rec ? '<span class="pz-tag new">New puzzle</span>'
-      : rec.ok ? `<span class="pz-tag done">✓ Solved before · best ${fmtSec(rec.best)}</span>`
-      : '<span class="pz-tag miss">Missed before</span>';
-    $meta.innerHTML = `Puzzle ${idx + 1}/${N} · rated <b>${p.rating}</b>${run.mode !== 'set' ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}<div>${seen}</div>`;
+    // Only the theme name, where the run mixes themes (placement, custom, review).
+    $meta.innerHTML = run.mode !== 'set' ? esc(themeName(sessionKey(p.key, p.track))) : '';
     status('', `<span class="dot ${player}"></span> <b>${player === 'white' ? 'White' : 'Black'} to play</b>`);
     controls([]);
     later(playComputer, 550);
