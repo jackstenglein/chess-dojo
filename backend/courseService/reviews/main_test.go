@@ -95,7 +95,16 @@ func TestReviewHandler(t *testing.T) {
 	if repo.review.Review != "Great course!" {
 		t.Fatal("review should be trimmed")
 	}
-	for _, body := range []string{`{}`, `{"rating":4}`, `{"rating":4,"review":""}`, `{"rating":4,"review":"   \n\t "}`, `{"rating":0}`, `{"rating":6}`, `{"rating":2.5}`, `{"rating":3,"review":"` + strings.Repeat("a", 5001) + `"}`, `invalid`} {
+	for _, body := range []string{`{"rating":4}`, `{"rating":4,"review":"   \n\t "}`} {
+		resp, err := handler(context.Background(), request("PUT", body, true))
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("rating without review: %v %v", resp, err)
+		}
+		if repo.review.Review != "" || repo.review.ModerationStatus != "APPROVED" {
+			t.Fatalf("rating-only review should be saved approved: %+v", repo.review)
+		}
+	}
+	for _, body := range []string{`{}`, `{"rating":0}`, `{"rating":6}`, `{"rating":2.5}`, `{"rating":3,"review":"` + strings.Repeat("a", 5001) + `"}`, `invalid`} {
 		resp, _ := handler(context.Background(), request("PUT", body, true))
 		if resp.StatusCode != 400 {
 			t.Fatalf("invalid input returned %d", resp.StatusCode)

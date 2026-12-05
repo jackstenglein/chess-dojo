@@ -17,6 +17,8 @@ import {
 } from '@/api/courseReviewDemo';
 import { hasDisallowedReviewLinks, reviewLinkMessage } from '@/api/courseReviewLinks';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { Link } from '@/components/navigation/Link';
+import { logger } from '@/logging/logger';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import {
     Alert,
@@ -35,6 +37,7 @@ import {
 } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
+import { COURSE_REVIEWS_ID } from './CourseRatingSummary';
 
 const loadReviews = isCourseReviewDemo ? getDemoCourseReviews : getCourseReviews;
 const saveReview = isCourseReviewDemo ? saveDemoCourseReview : saveCourseReview;
@@ -69,8 +72,14 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
                 setRating(result.ownReview?.rating ?? null);
                 setReview(result.ownReview?.review ?? '');
             })
-            .catch(() => {
-                if (active) setError('Unable to load course reviews. Please try again.');
+            .catch((err: unknown) => {
+                // Still show the empty state and the stars; saving reports its own error.
+                logger.error?.('Unable to load course reviews: ', err);
+                if (active) {
+                    setData({ reviews: [], ownReview: null, canReview: !!token });
+                    setRating(null);
+                    setReview('');
+                }
             });
         return () => {
             active = false;
@@ -79,10 +88,6 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
 
     async function submit(remove = false) {
         if (!data) return;
-        if (!remove && !review.trim()) {
-            setError('Please write a review along with your rating.');
-            return;
-        }
         if (!remove && hasDisallowedReviewLinks(review)) {
             setError(reviewLinkMessage);
             return;
@@ -163,7 +168,7 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
         : 0;
 
     return (
-        <Stack spacing={2} sx={{ mt: 5 }}>
+        <Stack id={COURSE_REVIEWS_ID} spacing={2} sx={{ mt: 5, scrollMarginTop: 80 }}>
             <Divider />
             <Typography variant='h5'>Ratings and reviews</Typography>
             {isCourseReviewDemo && (
@@ -207,7 +212,7 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
                             </Typography>
                         </Stack>
                     ) : (
-                        <Typography color='text.secondary'>No ratings yet.</Typography>
+                        <Typography color='text.secondary'>No reviews yet.</Typography>
                     )}
                     {canModerate && (
                         <Alert severity='info'>
@@ -227,7 +232,7 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
                             admin approval and is visible only to you and administrators.
                         </Alert>
                     )}
-                    {data.canReview && (!data.ownReview || editing) ? (
+                    {!data.ownReview || editing ? (
                         <Stack
                             spacing={2}
                             component='form'
@@ -240,7 +245,8 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
                                 {data.ownReview ? 'Your rating and review' : 'Rate this course'}
                             </Typography>
                             <Typography color='text.secondary'>
-                                To submit, choose a star rating and write a review.
+                                Choose a star rating. A written review is optional and appears once
+                                an admin approves it.
                             </Typography>
                             <Rating
                                 name='course-rating'
@@ -252,8 +258,7 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
                                 disabled={busy}
                             />
                             <TextField
-                                label='Review'
-                                required
+                                label='Review (optional)'
                                 multiline
                                 minRows={3}
                                 value={review}
@@ -284,37 +289,56 @@ export default function CourseReviews({ type, id }: { type: string; id: string }
                                 }}
                                 helperText={`${review.length}/5000`}
                             />
-                            <Stack direction='row' spacing={2}>
-                                <Button
-                                    type='submit'
-                                    variant='contained'
-                                    disabled={busy || !rating || !review.trim()}
-                                >
-                                    {data.ownReview ? 'Save changes' : 'Submit rating'}
-                                </Button>
-                                {data.ownReview && (
+                            {!token && !isCourseReviewDemo ? (
+                                <Box>
                                     <Button
-                                        disabled={busy}
-                                        onClick={() => {
-                                            setRating(data.ownReview?.rating ?? null);
-                                            setReview(data.ownReview?.review ?? '');
-                                            setEditing(false);
-                                            setError('');
-                                        }}
+                                        variant='contained'
+                                        component={Link}
+                                        nativeButton={false}
+                                        href='/signin'
                                     >
-                                        Cancel
+                                        Sign in to rate
                                     </Button>
-                                )}
-                                {data.ownReview && (
+                                </Box>
+                            ) : !data.canReview ? (
+                                <Typography color='text.secondary'>
+                                    Core members and higher tiers, and anyone who purchased this
+                                    course, can leave a rating.
+                                </Typography>
+                            ) : null}
+                            {data.canReview && (
+                                <Stack direction='row' spacing={2}>
                                     <Button
-                                        color='error'
-                                        disabled={busy}
-                                        onClick={() => void submit(true)}
+                                        type='submit'
+                                        variant='contained'
+                                        disabled={busy || !rating}
                                     >
-                                        Remove my rating
+                                        {data.ownReview ? 'Save changes' : 'Submit rating'}
                                     </Button>
-                                )}
-                            </Stack>
+                                    {data.ownReview && (
+                                        <Button
+                                            disabled={busy}
+                                            onClick={() => {
+                                                setRating(data.ownReview?.rating ?? null);
+                                                setReview(data.ownReview?.review ?? '');
+                                                setEditing(false);
+                                                setError('');
+                                            }}
+                                        >
+                                            Cancel
+                                        </Button>
+                                    )}
+                                    {data.ownReview && (
+                                        <Button
+                                            color='error'
+                                            disabled={busy}
+                                            onClick={() => void submit(true)}
+                                        >
+                                            Remove my rating
+                                        </Button>
+                                    )}
+                                </Stack>
+                            )}
                         </Stack>
                     ) : data.ownReview ? (
                         <Stack spacing={1}>
