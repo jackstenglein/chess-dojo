@@ -172,7 +172,6 @@ function recordAttempt(theme, rating, ok, ms, id, detail = null) {
   s.attempts.push([theme, rating, ok ? 1 : 0, Math.round(ms), id, detail]);
   s.end = Date.now();
   saveProgress();
-  refreshCalCard(); // each puzzle moves the calibration bars right away
 }
 // set timing (index 5): { run, start, end, ms: wall-clock duration, puzzleMs: [per puzzle total ms] }
 function recordSet(theme, flat, min, score, stars, xp, timing = null) {
@@ -181,6 +180,7 @@ function recordSet(theme, flat, min, score, stars, xp, timing = null) {
   s.xp += xp;
   s.end = Date.now();
   saveProgress();
+  refreshCalCard({ live: true }); // a finished set moves the calibration bars, with everyone's latest
 }
 function addSessionXp(xp) {
   const s = currentSession();
@@ -1048,7 +1048,8 @@ function renderToday() {
     const d = list.length && before ? list.at(-1).r - before.r : null;
     return `<li><span>${TRACKS[tr].label}</span><b>${a.length}</b>${d == null ? '<em></em>' : `<em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '+' : ''}${d}</em>`}</li>`;
   }).join('');
-  box.innerHTML = `${calibrationProgressCard()}<div class="tp-card">
+  refreshCalCard();
+  box.innerHTML = `<div class="tp-card">
     <div class="tp-head"><b>Today</b><span>${new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span></div>
     <div class="tp-big"><b>${n}</b><span>puzzle${n === 1 ? '' : 's'}<br><em>${fmtDur(ms)}</em></span></div>
     <div class="tp-acc"><div class="tp-acc-top"><span>First try</span><b>${n ? `${Math.round(acc * 100)}%` : '–'}</b></div>
@@ -1065,17 +1066,33 @@ function renderToday() {
 // Rating calibration beside every page: the Dojo-wide and your cohort's progress toward accurate
 // ratings (RATING_TIERS). Everyone else comes from the twice-a-day snapshot; your own puzzles are
 // live, so each one you play moves both bars.
-const calPeople = { list: null, loading: false, last: null };
-function refreshCalCard() {
-  const card = document.querySelector('#todayBox .cal-card');
-  if (card) card.outerHTML = calibrationProgressCard();
+const calPeople = { list: null, loading: false, last: null, fetchedAt: 0 };
+const CAL_POLL_MS = 2 * 60e3;
+// Pinned at the top of the right column (#calBox). live: fetch everyone's latest numbers first
+// (each player's save lands a few seconds after their puzzles), not the twice-a-day snapshot.
+function refreshCalCard({ live = false } = {}) {
+  if (live) return void loadCalPeople(true);
+  const box = document.getElementById('calBox');
+  if (box) box.innerHTML = calibrationProgressCard();
+  else calibrationProgressCard(); // still fills the phone strip
 }
+function loadCalPeople(live) {
+  if (calPeople.loading) return;
+  calPeople.loading = true;
+  calPeople.triedAt = Date.now();
+  COHORT_SOURCES[COHORT_SOURCE].load({ live })
+    .then((ps) => { calPeople.list = ps; calPeople.fetchedAt = Date.now(); })
+    .catch(() => {})
+    .finally(() => { calPeople.loading = false; refreshCalCard(); });
+}
+// Others' sets show up every couple of minutes, but not while you're mid-set on the board.
+setInterval(() => {
+  if (document.hidden || document.querySelector('.board-frame')) return;
+  if (Date.now() - calPeople.fetchedAt >= CAL_POLL_MS) loadCalPeople(true);
+}, 30e3);
 function calibrationProgressCard() {
   if (!calPeople.list) {
-    if (!calPeople.loading) {
-      calPeople.loading = true;
-      COHORT_SOURCES[COHORT_SOURCE].load().then((ps) => { calPeople.list = ps; renderToday(); }).catch(() => {});
-    }
+    if (Date.now() - (calPeople.triedAt ?? 0) > 30e3) loadCalPeople(true); // no retry storm on failure
     return '';
   }
   const me = { ...calPeople.list.find((p) => p.me), ...myProfile() };
@@ -2927,9 +2944,9 @@ const COHORT_SOURCES = {
   // device's numbers (fresher than the last save) with your Dojo name and cohort.
   dojo: {
     label: 'ChessDojo members',
-    async load() {
+    async load({ live = false } = {}) {
       const [me] = await COHORT_SOURCES.local.load();
-      const res = await leaderboardSnapshot();
+      const res = live ? await liveLeaderboard() : await leaderboardSnapshot();
       if (!res) return [me];
       const rows = res.players;
       const mine = rows.find((p) => p.username === res.username);
@@ -2987,6 +3004,11 @@ function snapshotSlot(now = new Date()) {
     d.setHours(20);
   }
   return d.getTime();
+}
+// Everyone's latest saved numbers, for the calibration bars (the leaderboard keeps the snapshot).
+async function liveLeaderboard() {
+  const res = await askHost('leaderboard').catch(() => null);
+  return res?.ok ? { username: res.username, players: res.data.players } : null;
 }
 async function leaderboardSnapshot() {
   const slot = snapshotSlot();
