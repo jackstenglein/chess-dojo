@@ -12,7 +12,6 @@ export default function Page() {
                 <Link href='/admin/whats-new'>What's New cards</Link>
                 <Link href='/admin/banners'>Banners</Link>
                 <Link href='/admin/blog'>Blog posts</Link>
-                <Link href='/admin/blog/new'>Create Blog Post</Link>
                 <Link href='/admin/courses'>Courses</Link>
                 <Link href='/admin/courses/new'>Create Course</Link>
             </Stack>
