@@ -43,6 +43,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             ...definedFields,
             updatedAt: new Date().toISOString(),
         };
+        if (card.audience !== 'paid') {
+            delete card.paidTiers;
+        }
 
         await dynamo.send(
             new PutItemCommand({

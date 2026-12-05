@@ -2,9 +2,9 @@
 
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
-import CampaignIcon from '@mui/icons-material/Campaign';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import EditIcon from '@mui/icons-material/Edit';
+import InboxIcon from '@mui/icons-material/Inbox';
 import {
     Badge,
     Box,
@@ -53,7 +53,7 @@ export function WhatsNewButton() {
             <Tooltip title={t('title')}>
                 <IconButton data-testid='whats-new' onClick={handleOpen} sx={{ color: 'white' }}>
                     <Badge badgeContent={unreadCount} color='secondary' overlap='circular'>
-                        <CampaignIcon />
+                        <InboxIcon />
                     </Badge>
                 </IconButton>
             </Tooltip>
@@ -142,7 +142,7 @@ export function WhatsNewMenuItem() {
         <MenuItem component={Link} href='/whats-new'>
             <ListItemIcon>
                 <Badge badgeContent={unreadCount} color='secondary' overlap='circular'>
-                    <CampaignIcon />
+                    <InboxIcon />
                 </Badge>
             </ListItemIcon>
             <Typography sx={{ textAlign: 'center' }}>{t('title')}</Typography>

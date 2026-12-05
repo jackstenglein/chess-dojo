@@ -33,6 +33,8 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             link: request.link,
             icon: request.icon,
             active: request.active,
+            audience: request.audience,
+            paidTiers: request.audience === 'paid' ? request.paidTiers : undefined,
             createdAt: now,
             updatedAt: now,
         };

@@ -13,10 +13,13 @@ import { invalidateWhatsNew } from '@/components/whatsNew/useWhatsNew';
 import { WhatsNewCardItem } from '@/components/whatsNew/WhatsNewCardItem';
 import { WHATS_NEW_ICON_OPTIONS } from '@/components/whatsNew/whatsNewIcons';
 import LoadingPage from '@/loading/LoadingPage';
+import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
     WHATS_NEW_DESCRIPTION_MAX,
     WHATS_NEW_ICONS,
+    WHATS_NEW_PAID_TIERS,
     WHATS_NEW_TITLE_MAX,
+    WhatsNewAudience,
     WhatsNewCard,
     WhatsNewIcon,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
@@ -28,6 +31,7 @@ import {
     Button,
     Card,
     CardContent,
+    Checkbox,
     Chip,
     Container,
     Dialog,
@@ -36,7 +40,10 @@ import {
     DialogContentText,
     DialogTitle,
     FormControlLabel,
+    FormGroup,
+    FormHelperText,
     IconButton,
+    MenuItem,
     Stack,
     Switch,
     TextField,
@@ -53,6 +60,44 @@ interface Draft {
     link: string;
     icon: WhatsNewIcon;
     active: boolean;
+    audience: WhatsNewAudience;
+    /** The paid tiers that see the card, when audience is paid. */
+    paidTiers: SubscriptionTier[];
+}
+
+/** What admins call each paid tier. */
+const TIER_LABELS: Record<(typeof WHATS_NEW_PAID_TIERS)[number], string> = {
+    [SubscriptionTier.Basic]: 'Core',
+    [SubscriptionTier.Lecture]: 'Workshop',
+    [SubscriptionTier.GameReview]: 'Sensei Review',
+};
+
+/** The "Who sees it" choices. Hidden maps to active: false. */
+type Visibility = WhatsNewAudience | 'hidden';
+
+const VISIBILITY_LABELS: Record<Visibility, string> = {
+    all: 'All members',
+    free: 'Free members',
+    paid: 'Paid members',
+    hidden: 'Hidden (admins only)',
+};
+
+/** A short label for who sees a card, shown in the card list. */
+function audienceLabel(card: Pick<WhatsNewCard, 'active' | 'audience' | 'paidTiers'>): string {
+    if (!card.active) {
+        return 'Hidden';
+    }
+    const audience = card.audience ?? 'all';
+    if (audience !== 'paid') {
+        return VISIBILITY_LABELS[audience];
+    }
+    const tiers = card.paidTiers ?? [];
+    if (tiers.length === 0 || tiers.length === WHATS_NEW_PAID_TIERS.length) {
+        return 'All paid members';
+    }
+    return `Paid: ${WHATS_NEW_PAID_TIERS.filter((t) => tiers.includes(t))
+        .map((t) => TIER_LABELS[t])
+        .join(', ')}`;
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -61,6 +106,8 @@ const EMPTY_DRAFT: Draft = {
     link: '',
     icon: 'sparkle',
     active: true,
+    audience: 'all',
+    paidTiers: [...WHATS_NEW_PAID_TIERS],
 };
 
 /** Ready-made cards for features worth announcing. Admins can edit them before saving. */
@@ -100,6 +147,8 @@ function toDraft(card: WhatsNewCard): Draft {
         link: card.link,
         icon: card.icon ?? 'sparkle',
         active: card.active,
+        audience: card.audience ?? 'all',
+        paidTiers: card.paidTiers?.length ? card.paidTiers : [...WHATS_NEW_PAID_TIERS],
     };
 }
 
@@ -131,12 +180,15 @@ export function AdminWhatsNewPage() {
     const titleError = draft.title.trim().length > WHATS_NEW_TITLE_MAX;
     const descriptionError = draft.description.trim().length > WHATS_NEW_DESCRIPTION_MAX;
     const linkError = draft.link.trim() !== '' && !isValidLink(draft.link.trim());
+    const noTiers = draft.audience === 'paid' && draft.paidTiers.length === 0;
+    const visibility: Visibility = draft.active ? draft.audience : 'hidden';
     const canSave =
         draft.title.trim() !== '' &&
         draft.link.trim() !== '' &&
         !titleError &&
         !descriptionError &&
-        !linkError;
+        !linkError &&
+        !noTiers;
 
     const update = (fields: Partial<Draft>) => setDraft((d) => ({ ...d, ...fields }));
 
@@ -158,6 +210,12 @@ export function AdminWhatsNewPage() {
             link: draft.link.trim(),
             icon: draft.icon,
             active: draft.active,
+            audience: draft.audience,
+            // Every paid tier is stored as none, so tiers added later see the card too.
+            paidTiers:
+                draft.audience === 'paid' && draft.paidTiers.length < WHATS_NEW_PAID_TIERS.length
+                    ? WHATS_NEW_PAID_TIERS.filter((t) => draft.paidTiers.includes(t))
+                    : [],
         };
 
         saveRequest.onStart();
@@ -309,15 +367,61 @@ export function AdminWhatsNewPage() {
                                     })}
                                 </ToggleButtonGroup>
                             </Stack>
-                            <FormControlLabel
-                                control={
-                                    <Switch
-                                        checked={draft.active}
-                                        onChange={(e) => update({ active: e.target.checked })}
-                                    />
+                            <TextField
+                                select
+                                label='Who sees it'
+                                value={visibility}
+                                onChange={(e) => {
+                                    const v = e.target.value as Visibility;
+                                    update(
+                                        v === 'hidden'
+                                            ? { active: false }
+                                            : { active: true, audience: v },
+                                    );
+                                }}
+                                helperText={
+                                    visibility === 'hidden'
+                                        ? 'Saved but not shown to members'
+                                        : undefined
                                 }
-                                label={draft.active ? 'Visible to members' : 'Hidden'}
-                            />
+                            >
+                                {(Object.keys(VISIBILITY_LABELS) as Visibility[]).map((v) => (
+                                    <MenuItem key={v} value={v}>
+                                        {VISIBILITY_LABELS[v]}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                            {visibility === 'paid' && (
+                                <Stack>
+                                    <FormGroup row>
+                                        {WHATS_NEW_PAID_TIERS.map((tier) => (
+                                            <FormControlLabel
+                                                key={tier}
+                                                label={TIER_LABELS[tier]}
+                                                control={
+                                                    <Checkbox
+                                                        checked={draft.paidTiers.includes(tier)}
+                                                        onChange={(e) =>
+                                                            update({
+                                                                paidTiers: e.target.checked
+                                                                    ? [...draft.paidTiers, tier]
+                                                                    : draft.paidTiers.filter(
+                                                                          (t) => t !== tier,
+                                                                      ),
+                                                            })
+                                                        }
+                                                    />
+                                                }
+                                            />
+                                        ))}
+                                    </FormGroup>
+                                    {noTiers && (
+                                        <FormHelperText error>
+                                            Pick at least one paid tier
+                                        </FormHelperText>
+                                    )}
+                                </Stack>
+                            )}
                             <Stack direction='row' spacing={1}>
                                 <Button
                                     variant='contained'
@@ -374,9 +478,18 @@ export function AdminWhatsNewPage() {
                                 <WhatsNewCardItem card={card} />
                             </Box>
                             <Stack direction='row' sx={{ alignItems: 'center', gap: 0.5 }}>
-                                <Typography variant='caption' color='text.secondary'>
-                                    {new Date(card.createdAt).toLocaleDateString()}
-                                </Typography>
+                                <Stack sx={{ alignItems: 'flex-end', mr: 0.5 }}>
+                                    <Typography variant='caption' color='text.secondary'>
+                                        {new Date(card.createdAt).toLocaleDateString()}
+                                    </Typography>
+                                    <Typography
+                                        variant='caption'
+                                        color='text.secondary'
+                                        data-testid='whats-new-audience'
+                                    >
+                                        {audienceLabel(card)}
+                                    </Typography>
+                                </Stack>
                                 <Tooltip
                                     title={card.active ? 'Hide from members' : 'Show to members'}
                                 >
