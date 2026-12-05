@@ -55,9 +55,9 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 const TACTICS_INFO: Record<AdminTacticsTool, { label: string; unit: string; color: string }> = {
     rush: { label: 'Dojo Rush', unit: 'runs', color: '#f08a5d' },
-    checkmate: { label: 'Checkmate trainer', unit: 'puzzles', color: '#5b7cfa' },
-    mateInOne: { label: 'Mate in one', unit: 'runs', color: '#4fc3a1' },
-    squareColors: { label: 'Square colors', unit: 'runs', color: '#f5c451' },
+    checkmate: { label: 'Checkmate Trainer', unit: 'puzzles', color: '#5b7cfa' },
+    mateInOne: { label: 'Mate in One', unit: 'runs', color: '#4fc3a1' },
+    squareColors: { label: 'Square Colors', unit: 'runs', color: '#f5c451' },
     forger: { label: 'Tactics Forger', unit: 'puzzles', color: '#b08bf0' },
 };
 
@@ -544,7 +544,7 @@ export function Results() {
                 subtitle={
                     byTime
                         ? `Hours spent in each trainer per ${unit} by ${audienceName[tacticsAudience]}.`
-                        : `Attempts per ${unit} by ${audienceName[tacticsAudience]}: runs, or puzzles for the checkmate trainer and Tactics Forger.`
+                        : `Runs or puzzles per ${unit} by ${audienceName[tacticsAudience]}.`
                 }
                 keys={keys}
                 grouping={grouping}
@@ -555,10 +555,10 @@ export function Results() {
                     const previous = before(t.values);
                     return {
                         key: t.tool,
-                        label: byTime ? t.label : `${t.label} ${t.unit}`,
+                        label: t.label,
                         color: t.color,
                         data: perPeriod(t.values, buckets).map(amount),
-                        headline: formatTactics(amount(inRange(t.values))),
+                        headline: `${formatTactics(amount(inRange(t.values)))}${byTime ? '' : ` ${t.unit}`}`,
                         note: (
                             <Change
                                 current={amount(inRange(t.values))}
