@@ -4785,5 +4785,21 @@
         "playAsWhite": "Als Weiß spielen",
         "playAsBlack": "Als Schwarz spielen",
         "randomColor": "Zufällige Farbe"
+    },
+    "whatsNew": {
+        "title": "Neuigkeiten",
+        "empty": "Gerade keine Neuigkeiten – ab ins Training!",
+        "error": "Neuigkeiten konnten nicht geladen werden.",
+        "seeAll": "Alle anzeigen",
+        "open": "Öffnen",
+        "new": "NEU",
+        "manage": "Karten verwalten",
+        "markRead": "Als gelesen markieren"
+    },
+    "starterPlanSwitch": {
+        "title": "Zum Starter-Plan wechseln?",
+        "description": "Der Starter-Plan ist ein kurzer, geführter Plan, der dir zeigt, wie das Training im Dojo funktioniert. Dein Fortschritt bleibt erhalten: Alles, was du schon erledigt hast, bleibt abgeschlossen.",
+        "confirm": "Ja, wechseln",
+        "cancel": "Nicht jetzt"
     }
 }

@@ -1,0 +1,96 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import messages from '~/messages/en.json';
+import { WhatsNewButton } from './WhatsNewButton';
+
+const mocks = vi.hoisted(() => ({
+    isAdmin: false,
+    cards: [] as unknown[],
+    unreadCount: 0,
+    markAllSeen: vi.fn(),
+}));
+
+vi.mock('@/auth/Auth', () => ({ useAuth: () => ({ user: { isAdmin: mocks.isAdmin } }) }));
+vi.mock('@/components/navigation/Link', () => ({
+    Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
+        <a href={href}>{children}</a>
+    ),
+}));
+vi.mock('@/hooks/useRouter', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('./useWhatsNew', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('./useWhatsNew')>()),
+    useWhatsNew: () => ({
+        cards: mocks.cards,
+        loading: false,
+        error: false,
+        lastSeen: '',
+        unreadCount: mocks.unreadCount,
+        markAllSeen: mocks.markAllSeen,
+        retry: vi.fn(),
+    }),
+}));
+
+afterEach(() => {
+    cleanup();
+    mocks.isAdmin = false;
+    mocks.cards = [];
+    mocks.unreadCount = 0;
+    mocks.markAllSeen.mockClear();
+});
+
+function renderOpen() {
+    render(
+        <NextIntlClientProvider locale='en' messages={{ whatsNew: messages.whatsNew }}>
+            <WhatsNewButton />
+        </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByTestId('whats-new'));
+}
+
+describe('WhatsNewButton', () => {
+    it('tells members to go train when there is nothing new', () => {
+        mocks.isAdmin = false;
+        renderOpen();
+        expect(screen.getByText('No updates for now, go train!')).toBeInTheDocument();
+        expect(screen.queryByTestId('whats-new-manage')).toBeNull();
+    });
+
+    it('keeps new cards unread until the member presses Mark as read', () => {
+        mocks.cards = [
+            {
+                type: 'WHATS_NEW',
+                id: '1',
+                title: 'New: Dojo Rush trainer',
+                description: 'Race the clock',
+                link: '/puzzles/rush',
+                active: true,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+            },
+        ];
+        mocks.unreadCount = 1;
+        renderOpen();
+
+        expect(screen.getByText('New: Dojo Rush trainer')).toBeInTheDocument();
+        expect(screen.getByText('NEW')).toBeInTheDocument();
+        expect(mocks.markAllSeen).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByTestId('whats-new-mark-read'));
+        expect(mocks.markAllSeen).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides Mark as read when nothing is unread', () => {
+        renderOpen();
+        expect(screen.queryByTestId('whats-new-mark-read')).toBeNull();
+    });
+
+    it('gives admins a link to manage the cards', () => {
+        mocks.isAdmin = true;
+        renderOpen();
+        expect(screen.getByText('Manage cards').closest('a')).toHaveAttribute(
+            'href',
+            '/admin/whats-new',
+        );
+    });
+});

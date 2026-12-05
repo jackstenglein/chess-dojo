@@ -4785,5 +4785,21 @@
         "playAsWhite": "Jogue como Branco",
         "playAsBlack": "Jogue como Preto",
         "randomColor": "Cor aleatória"
+    },
+    "whatsNew": {
+        "title": "Novidades",
+        "empty": "Sem novidades por enquanto, vá treinar!",
+        "error": "Não foi possível carregar as novidades.",
+        "seeAll": "Ver tudo",
+        "open": "Abrir",
+        "new": "NOVO",
+        "manage": "Gerenciar cartões",
+        "markRead": "Marcar como lido"
+    },
+    "starterPlanSwitch": {
+        "title": "Mudar para o Plano Inicial?",
+        "description": "O Plano Inicial é um plano guiado e curto que mostra como funciona o treino no Dojo. Seu progresso é mantido: tudo o que você já fez continua concluído.",
+        "confirm": "Sim, mudar",
+        "cancel": "Agora não"
     }
 }

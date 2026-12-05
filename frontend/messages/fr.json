@@ -4785,5 +4785,21 @@
         "playAsWhite": "Jouer les Blancs",
         "playAsBlack": "Jouer les Noirs",
         "randomColor": "Couleur aléatoire"
+    },
+    "whatsNew": {
+        "title": "Nouveautés",
+        "empty": "Pas de nouveautés pour le moment, allez vous entraîner !",
+        "error": "Impossible de charger les nouveautés.",
+        "seeAll": "Tout voir",
+        "open": "Ouvrir",
+        "new": "NOUVEAU",
+        "manage": "Gérer les cartes",
+        "markRead": "Marquer comme lu"
+    },
+    "starterPlanSwitch": {
+        "title": "Passer au plan de démarrage ?",
+        "description": "Le plan de démarrage est un court plan guidé qui vous montre comment fonctionne l'entraînement au Dojo. Votre progression est conservée : tout ce que vous avez déjà fait reste terminé.",
+        "confirm": "Oui, passer",
+        "cancel": "Pas maintenant"
     }
 }
