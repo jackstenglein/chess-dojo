@@ -239,6 +239,7 @@ export function AdminBannersPage() {
                                     />
                                     <Typography variant='body2' color='text.secondary'>
                                         {audienceLabel(banner)}
+                                        {banner.showToVisitors && ` + ${t('visitors')}`}
                                         {' · '}
                                         {t('dates', {
                                             start: new Date(banner.startsAt),
