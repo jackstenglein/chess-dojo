@@ -7,6 +7,21 @@ export const SALE_BANNER_MESSAGE_MAX = 160;
 /** The max length of the banner's discount code. */
 export const SALE_BANNER_CODE_MAX = 40;
 
+/** The max length of the banner's link button text. */
+export const SALE_BANNER_LINK_LABEL_MAX = 30;
+
+/**
+ * A link is empty (no button), a site-relative path (e.g. /prices) or an absolute
+ * http(s) URL.
+ */
+const linkSchema = z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || v.startsWith('/') || /^https?:\/\//.test(v), {
+        message: 'Link must be empty or start with / or http(s)://',
+    });
+
 /** Who sees the banner: every member, only free members or only paid members. */
 export const SaleBannerAudienceSchema = z.enum(['all', 'free', 'paid']);
 
@@ -20,7 +35,10 @@ export const SALE_BANNER_PAID_TIERS = [
     SubscriptionTier.GameReview,
 ] as const;
 
-/** The fields an admin sets on the sale banner. */
+/**
+ * The fields an admin sets on the banner. Despite the name, it need not be a sale:
+ * the code and the link are optional, so it can be a plain message.
+ */
 export const saleBannerFieldsSchema = z
     .object({
         /** Whether the banner is shown at all. It still shows only between startsAt and endsAt. */
@@ -29,10 +47,16 @@ export const saleBannerFieldsSchema = z
         audience: SaleBannerAudienceSchema,
         /** When audience is paid, the paid tiers that see it. Empty means every paid tier. */
         paidTiers: z.array(z.enum(SALE_BANNER_PAID_TIERS)),
-        /** The sentence shown before the code, e.g. "Any membership is 25% off with code". */
+        /** The message, e.g. "Any membership is 25% off with code". */
         message: z.string().trim().min(1).max(SALE_BANNER_MESSAGE_MAX),
-        /** The discount code members copy. Empty shows no code. */
+        /** A discount code shown after the message, which members copy. Empty shows none. */
         code: z.string().trim().max(SALE_BANNER_CODE_MAX),
+        /** Where the banner's button goes. Empty shows no button. */
+        linkUrl: linkSchema,
+        /** The button's text, e.g. "View prices". */
+        linkLabel: z.string().trim().max(SALE_BANNER_LINK_LABEL_MAX),
+        /** Whether members can close the banner. */
+        dismissible: z.boolean(),
         /** When the banner starts showing, as an ISO 8601 timestamp. */
         startsAt: z.iso.datetime({ offset: true }),
         /** When the banner stops showing, as an ISO 8601 timestamp. */
@@ -41,6 +65,10 @@ export const saleBannerFieldsSchema = z
     .refine((b) => Date.parse(b.startsAt) < Date.parse(b.endsAt), {
         message: 'startsAt must be before endsAt',
         path: ['endsAt'],
+    })
+    .refine((b) => !b.linkUrl || b.linkLabel, {
+        message: 'A link needs button text',
+        path: ['linkLabel'],
     });
 
 /** The fields an admin sets on the sale banner. */

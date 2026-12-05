@@ -636,11 +636,11 @@
                     "ended": "Beendet"
                 },
                 "editor": {
-                    "title": "Aktionsbanner bearbeiten",
+                    "title": "Banner bearbeiten",
                     "message": "Nachricht",
-                    "messageHelp": "Wird vor dem Code angezeigt. Wird so gespeichert, wie eingegeben, ohne Übersetzungen.",
+                    "messageHelp": "Text vor einem Doppelpunkt wird fett angezeigt. Wird so gespeichert, wie eingegeben, ohne Übersetzungen.",
                     "code": "Rabattcode",
-                    "codeHelp": "Leer lassen, um keinen Code anzuzeigen.",
+                    "codeHelp": "Mitglieder klicken darauf, um ihn zu kopieren.",
                     "startsAt": "Beginn",
                     "endsAt": "Ende",
                     "datesError": "Das Ende muss nach dem Beginn liegen.",
@@ -650,7 +650,15 @@
                     "visibility": "Wer sieht es",
                     "hidden": "Ausgeblendet (nur Admins)",
                     "hiddenHelp": "Gespeichert, aber Mitgliedern nicht angezeigt.",
-                    "noTiers": "Wähle mindestens eine bezahlte Stufe."
+                    "noTiers": "Wähle mindestens eine bezahlte Stufe.",
+                    "hasCode": "Rabattcode anzeigen",
+                    "hasLink": "Link-Button anzeigen",
+                    "linkUrl": "Link",
+                    "linkUrlHelp": "Eine vollständige URL oder ein Seitenpfad wie /prices.",
+                    "linkUrlError": "Mit https:// oder / beginnen.",
+                    "linkLabel": "Button-Text",
+                    "linkLabelPlaceholder": "Preise ansehen",
+                    "dismissible": "Mitglieder können es schließen"
                 },
                 "audience": {
                     "all": "Alle Mitglieder",

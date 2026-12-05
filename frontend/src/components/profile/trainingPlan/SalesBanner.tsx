@@ -16,25 +16,25 @@ import { SalesBannerEditor } from './SalesBannerEditor';
  * The banner shown until an admin saves one: the World Championship sale. Game 1
  * of the match was on November 24, 2026 and the tiebreaks, if needed, are on
  * December 12, so it runs through the end of December 12 (US Pacific). Its message
- * comes from the translations (defaultMessage).
+ * and button text come from the translations (defaultMessage, viewPrices).
  */
-export const DEFAULT_SALE_BANNER: Omit<SaleBannerFields, 'message'> = {
+export const DEFAULT_SALE_BANNER: Omit<SaleBannerFields, 'message' | 'linkLabel'> = {
     enabled: true,
     audience: 'free',
     paidTiers: [],
     code: 'WCC2026',
+    linkUrl: 'https://www.chessdojo.club/prices',
+    dismissible: true,
     startsAt: '2026-11-24T00:00:00.000Z',
     endsAt: '2026-12-13T08:00:00.000Z',
 };
 
-/** The upgrade page. */
-export const PRICES_URL = 'https://www.chessdojo.club/prices';
-
 const COPIED_MS = 2000;
 
 /**
- * A one-line sale banner. Members in its audience see it while the sale runs, until
- * they dismiss it. Admins always see it, with a button to edit it and a note when
+ * A one-line banner: a message, with an optional discount code and link button.
+ * Members in its audience see it between its start and end, until they close it
+ * (if it lets them). Admins always see it, with a button to edit it and a note when
  * members don't see it.
  */
 export function SalesBanner({
@@ -63,16 +63,18 @@ export function SalesBanner({
     const banner: SaleBannerFields = saved ?? {
         ...DEFAULT_SALE_BANNER,
         message: t('defaultMessage'),
+        linkLabel: t('viewPrices'),
     };
     const live = isSaleBannerLive(banner);
     const [dismissed, setDismissed] = useLocalStorage(
-        `sale-banner-dismissed-${banner.code}-${banner.startsAt}`,
+        // A new message, code or start date shows the banner again to those who closed it.
+        `sale-banner-dismissed-${hashString(banner.message + banner.code + banner.startsAt)}`,
         false,
     );
 
     const forViewer = live && isSaleBannerForTier(banner, tier);
 
-    if (saved === undefined || (!isAdmin && (!forViewer || dismissed))) {
+    if (saved === undefined || (!isAdmin && (!forViewer || (banner.dismissible && dismissed)))) {
         return null;
     }
 
@@ -115,24 +117,26 @@ export function SalesBanner({
                     >
                         <BannerMessage message={banner.message} />
                         {banner.code && <CopyCode code={banner.code} />}
-                        <Button
-                            href={PRICES_URL}
-                            variant='contained'
-                            size='small'
-                            disableElevation
-                            sx={{
-                                whiteSpace: 'nowrap',
-                                bgcolor: 'grey.900',
-                                color: 'common.white',
-                                fontWeight: 700,
-                                letterSpacing: '0.04em',
-                                px: 1.5,
-                                py: 0.25,
-                                '&:hover': { bgcolor: 'common.black' },
-                            }}
-                        >
-                            {t('viewPrices')}
-                        </Button>
+                        {banner.linkUrl && (
+                            <Button
+                                href={banner.linkUrl}
+                                variant='contained'
+                                size='small'
+                                disableElevation
+                                sx={{
+                                    whiteSpace: 'nowrap',
+                                    bgcolor: 'grey.900',
+                                    color: 'common.white',
+                                    fontWeight: 700,
+                                    letterSpacing: '0.04em',
+                                    px: 1.5,
+                                    py: 0.25,
+                                    '&:hover': { bgcolor: 'common.black' },
+                                }}
+                            >
+                                {banner.linkLabel}
+                            </Button>
+                        )}
                     </Box>
                     <Box
                         sx={{
@@ -173,14 +177,16 @@ export function SalesBanner({
                                 </IconButton>
                             </Tooltip>
                         ) : (
-                            <IconButton
-                                aria-label={t('dismiss')}
-                                color='inherit'
-                                size='small'
-                                onClick={() => setDismissed(true)}
-                            >
-                                <Close fontSize='small' />
-                            </IconButton>
+                            banner.dismissible && (
+                                <IconButton
+                                    aria-label={t('dismiss')}
+                                    color='inherit'
+                                    size='small'
+                                    onClick={() => setDismissed(true)}
+                                >
+                                    <Close fontSize='small' />
+                                </IconButton>
+                            )
                         )}
                     </Box>
                 </Box>
@@ -198,6 +204,15 @@ export function SalesBanner({
             )}
         </>
     );
+}
+
+/** A short, stable hash of a string, for storage keys. */
+function hashString(value: string): string {
+    let hash = 0;
+    for (let i = 0; i < value.length; i++) {
+        hash = (Math.imul(31, hash) + value.charCodeAt(i)) | 0;
+    }
+    return (hash >>> 0).toString(36);
 }
 
 /**

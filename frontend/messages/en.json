@@ -636,11 +636,11 @@
                     "ended": "Ended"
                 },
                 "editor": {
-                    "title": "Edit sale banner",
+                    "title": "Edit banner",
                     "message": "Message",
-                    "messageHelp": "Shown before the code. Saved as typed, without translations.",
+                    "messageHelp": "Text before a colon is shown in bold. Saved as typed, without translations.",
                     "code": "Discount code",
-                    "codeHelp": "Leave empty to show no code.",
+                    "codeHelp": "Members click it to copy it.",
                     "startsAt": "Starts",
                     "endsAt": "Ends",
                     "datesError": "The end must be after the start.",
@@ -650,7 +650,15 @@
                     "visibility": "Who sees it",
                     "hidden": "Hidden (admins only)",
                     "hiddenHelp": "Saved but not shown to members.",
-                    "noTiers": "Pick at least one paid tier."
+                    "noTiers": "Pick at least one paid tier.",
+                    "hasCode": "Show a discount code",
+                    "hasLink": "Show a link button",
+                    "linkUrl": "Link",
+                    "linkUrlHelp": "A full URL, or a site path like /prices.",
+                    "linkUrlError": "Start with https:// or /.",
+                    "linkLabel": "Button text",
+                    "linkLabelPlaceholder": "View prices",
+                    "dismissible": "Members can close it"
                 },
                 "audience": {
                     "all": "All members",

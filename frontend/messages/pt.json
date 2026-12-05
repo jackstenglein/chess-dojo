@@ -636,11 +636,11 @@
                     "ended": "Encerrado"
                 },
                 "editor": {
-                    "title": "Editar banner de promoção",
+                    "title": "Editar banner",
                     "message": "Mensagem",
-                    "messageHelp": "Exibida antes do código. Salva como digitada, sem traduções.",
+                    "messageHelp": "O texto antes de dois-pontos aparece em negrito. Salvo como digitado, sem traduções.",
                     "code": "Código de desconto",
-                    "codeHelp": "Deixe vazio para não mostrar código.",
+                    "codeHelp": "Os membros clicam para copiá-lo.",
                     "startsAt": "Início",
                     "endsAt": "Fim",
                     "datesError": "O fim deve ser depois do início.",
@@ -650,7 +650,15 @@
                     "visibility": "Quem vê",
                     "hidden": "Oculto (só admins)",
                     "hiddenHelp": "Salvo, mas não exibido aos membros.",
-                    "noTiers": "Escolha pelo menos um nível pago."
+                    "noTiers": "Escolha pelo menos um nível pago.",
+                    "hasCode": "Mostrar um código de desconto",
+                    "hasLink": "Mostrar um botão com link",
+                    "linkUrl": "Link",
+                    "linkUrlHelp": "Uma URL completa ou um caminho do site como /prices.",
+                    "linkUrlError": "Comece com https:// ou /.",
+                    "linkLabel": "Texto do botão",
+                    "linkLabelPlaceholder": "Ver preços",
+                    "dismissible": "Os membros podem fechá-lo"
                 },
                 "audience": {
                     "all": "Todos os membros",

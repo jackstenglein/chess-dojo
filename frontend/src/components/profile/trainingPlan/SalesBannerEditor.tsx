@@ -1,6 +1,7 @@
 import { setSaleBanner } from '@/api/saleBannerApi';
 import {
     SALE_BANNER_CODE_MAX,
+    SALE_BANNER_LINK_LABEL_MAX,
     SALE_BANNER_MESSAGE_MAX,
     SALE_BANNER_PAID_TIERS,
     SaleBannerAudience,
@@ -19,6 +20,7 @@ import {
     FormHelperText,
     MenuItem,
     Stack,
+    Switch,
     TextField,
 } from '@mui/material';
 import { DateTimePicker } from '@mui/x-date-pickers-pro';
@@ -54,7 +56,12 @@ export function SalesBannerEditor({
         banner.paidTiers.length ? banner.paidTiers : [...SALE_BANNER_PAID_TIERS],
     );
     const [message, setMessage] = useState(banner.message);
+    const [hasCode, setHasCode] = useState(!!banner.code);
     const [code, setCode] = useState(banner.code);
+    const [hasLink, setHasLink] = useState(!!banner.linkUrl);
+    const [linkUrl, setLinkUrl] = useState(banner.linkUrl);
+    const [linkLabel, setLinkLabel] = useState(banner.linkLabel);
+    const [dismissible, setDismissible] = useState(banner.dismissible);
     const [startsAt, setStartsAt] = useState<DateTime | null>(DateTime.fromISO(banner.startsAt));
     const [endsAt, setEndsAt] = useState<DateTime | null>(DateTime.fromISO(banner.endsAt));
     const [saving, setSaving] = useState(false);
@@ -62,7 +69,16 @@ export function SalesBannerEditor({
 
     const datesValid = !!startsAt?.isValid && !!endsAt?.isValid && startsAt < endsAt;
     const noTiers = visibility === 'paid' && paidTiers.length === 0;
-    const valid = message.trim().length > 0 && datesValid && !noTiers;
+    const codeMissing = hasCode && !code.trim();
+    const urlInvalid = hasLink && !/^(\/|https?:\/\/)/.test(linkUrl.trim());
+    const labelMissing = hasLink && !linkLabel.trim();
+    const valid =
+        message.trim().length > 0 &&
+        datesValid &&
+        !noTiers &&
+        !codeMissing &&
+        !urlInvalid &&
+        !labelMissing;
 
     const save = async () => {
         if (!valid || !startsAt || !endsAt) {
@@ -80,7 +96,10 @@ export function SalesBannerEditor({
                         ? SALE_BANNER_PAID_TIERS.filter((tr) => paidTiers.includes(tr))
                         : [],
                 message: message.trim(),
-                code: code.trim(),
+                code: hasCode ? code.trim() : '',
+                linkUrl: hasLink ? linkUrl.trim() : '',
+                linkLabel: hasLink ? linkLabel.trim() : '',
+                dismissible,
                 startsAt: startsAt.toUTC().toISO() ?? '',
                 endsAt: endsAt.toUTC().toISO() ?? '',
             });
@@ -150,13 +169,71 @@ export function SalesBannerEditor({
                         slotProps={{ htmlInput: { maxLength: SALE_BANNER_MESSAGE_MAX } }}
                         fullWidth
                     />
-                    <TextField
-                        label={t('code')}
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        helperText={t('codeHelp')}
-                        slotProps={{ htmlInput: { maxLength: SALE_BANNER_CODE_MAX } }}
-                        fullWidth
+                    <Stack spacing={1}>
+                        <FormControlLabel
+                            control={
+                                <Switch
+                                    checked={hasCode}
+                                    onChange={(e) => setHasCode(e.target.checked)}
+                                />
+                            }
+                            label={t('hasCode')}
+                        />
+                        {hasCode && (
+                            <TextField
+                                label={t('code')}
+                                value={code}
+                                onChange={(e) => setCode(e.target.value)}
+                                helperText={t('codeHelp')}
+                                error={codeMissing}
+                                slotProps={{ htmlInput: { maxLength: SALE_BANNER_CODE_MAX } }}
+                                fullWidth
+                            />
+                        )}
+                    </Stack>
+                    <Stack spacing={1}>
+                        <FormControlLabel
+                            control={
+                                <Switch
+                                    checked={hasLink}
+                                    onChange={(e) => setHasLink(e.target.checked)}
+                                />
+                            }
+                            label={t('hasLink')}
+                        />
+                        {hasLink && (
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                                <TextField
+                                    label={t('linkUrl')}
+                                    value={linkUrl}
+                                    onChange={(e) => setLinkUrl(e.target.value)}
+                                    helperText={urlInvalid ? t('linkUrlError') : t('linkUrlHelp')}
+                                    error={urlInvalid}
+                                    placeholder='https://www.chessdojo.club/prices'
+                                    sx={{ flex: 2 }}
+                                />
+                                <TextField
+                                    label={t('linkLabel')}
+                                    value={linkLabel}
+                                    onChange={(e) => setLinkLabel(e.target.value)}
+                                    error={labelMissing}
+                                    placeholder={t('linkLabelPlaceholder')}
+                                    slotProps={{
+                                        htmlInput: { maxLength: SALE_BANNER_LINK_LABEL_MAX },
+                                    }}
+                                    sx={{ flex: 1 }}
+                                />
+                            </Stack>
+                        )}
+                    </Stack>
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                checked={dismissible}
+                                onChange={(e) => setDismissible(e.target.checked)}
+                            />
+                        }
+                        label={t('dismissible')}
                     />
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                         <DateTimePicker

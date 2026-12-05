@@ -636,11 +636,11 @@
                     "ended": "Terminé"
                 },
                 "editor": {
-                    "title": "Modifier la bannière de promotion",
+                    "title": "Modifier la bannière",
                     "message": "Message",
-                    "messageHelp": "Affiché avant le code. Enregistré tel quel, sans traductions.",
+                    "messageHelp": "Le texte avant deux-points s'affiche en gras. Enregistré tel quel, sans traductions.",
                     "code": "Code de réduction",
-                    "codeHelp": "Laisser vide pour n'afficher aucun code.",
+                    "codeHelp": "Les membres cliquent dessus pour le copier.",
                     "startsAt": "Début",
                     "endsAt": "Fin",
                     "datesError": "La fin doit être après le début.",
@@ -650,7 +650,15 @@
                     "visibility": "Qui la voit",
                     "hidden": "Masquée (admins uniquement)",
                     "hiddenHelp": "Enregistrée mais pas affichée aux membres.",
-                    "noTiers": "Choisissez au moins un niveau payant."
+                    "noTiers": "Choisissez au moins un niveau payant.",
+                    "hasCode": "Afficher un code de réduction",
+                    "hasLink": "Afficher un bouton avec lien",
+                    "linkUrl": "Lien",
+                    "linkUrlHelp": "Une URL complète ou un chemin du site comme /prices.",
+                    "linkUrlError": "Commencez par https:// ou /.",
+                    "linkLabel": "Texte du bouton",
+                    "linkLabelPlaceholder": "Voir les prix",
+                    "dismissible": "Les membres peuvent la fermer"
                 },
                 "audience": {
                     "all": "Tous les membres",

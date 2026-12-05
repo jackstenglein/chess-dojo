@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../../messages/en.json';
-import { DEFAULT_SALE_BANNER, PRICES_URL, SalesBanner } from './SalesBanner';
+import { DEFAULT_SALE_BANNER, SalesBanner } from './SalesBanner';
 
 const api = vi.hoisted(() => ({
     getSaleBanner: vi.fn(),
@@ -28,6 +28,9 @@ const saved: SaleBanner = {
     paidTiers: [],
     message: 'Holiday sale: 30% off with code',
     code: 'HOLIDAY30',
+    linkUrl: '/prices',
+    linkLabel: 'See plans',
+    dismissible: true,
     startsAt: '2026-12-01T00:00:00.000Z',
     endsAt: '2026-12-31T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
@@ -89,7 +92,9 @@ describe('SalesBanner', () => {
         const banner = await screen.findByTestId('sale-banner');
         expect(banner.textContent).toContain('25% off');
         expect(banner.textContent).toContain('WCC2026');
-        expect(screen.getByRole('link').getAttribute('href')).toBe(PRICES_URL);
+        expect(screen.getByRole('link').getAttribute('href')).toBe(
+            'https://www.chessdojo.club/prices',
+        );
     });
 
     it('shows the saved banner', async () => {
@@ -99,6 +104,24 @@ describe('SalesBanner', () => {
         const banner = await screen.findByTestId('sale-banner');
         expect(banner.textContent).toContain('Holiday sale');
         expect(banner.textContent).toContain('HOLIDAY30');
+        expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe(
+            '/prices',
+        );
+    });
+
+    it('can be a plain message that members cannot close', async () => {
+        vi.useFakeTimers({ now: DURING_SALE, toFake: ['Date'] });
+        api.getSaleBanner.mockResolvedValue({
+            data: {
+                banner: { ...saved, code: '', linkUrl: '', linkLabel: '', dismissible: false },
+            },
+        });
+        renderBanner();
+        const banner = await screen.findByTestId('sale-banner');
+        expect(banner.textContent).toContain('Holiday sale');
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(screen.queryByText('HOLIDAY30')).toBeNull();
+        expect(screen.queryByLabelText('Dismiss')).toBeNull();
     });
 
     it('stays hidden once dismissed', async () => {
