@@ -1,3 +1,4 @@
+import useGame from '@/context/useGame';
 import { useWindowSizeEffect } from '@/style/useWindowSizeEffect';
 import { Color } from '@lichess-org/chessground/types';
 import { Stack } from '@mui/material';
@@ -6,10 +7,18 @@ import 'react-resizable/css/styles.css';
 import { onInitializeFunc } from '../Board';
 import KeyboardHandler from './KeyboardHandler';
 import ResizableBoardArea from './ResizableBoardArea';
+import NagControls, { NAG_CONTROLS_HEIGHT } from './boardTools/underboard/NagControls';
 import Underboard, { UnderboardApi } from './boardTools/underboard/Underboard';
 import { DefaultUnderboardTab, UnderboardTab } from './boardTools/underboard/underboardTabs';
 import { PgnTextBanners, ResizablePgnText } from './pgnText/PgnText';
-import { AreaSizes, getFittedSizes, getNewSizes, getSizes } from './resize';
+import {
+    AreaSizes,
+    getBarsHiddenSizes,
+    getBoardAreaHeight,
+    getNewSizes,
+    getSizes,
+    resizeSidePanel,
+} from './resize';
 
 export const CONTAINER_ID = 'resize-container';
 
@@ -60,6 +69,13 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     onInitialize,
     largeBoard,
 }) => {
+    const { isOwner } = useGame();
+    const showNagControls =
+        isOwner &&
+        [...underboardTabs, ...(rightTabs ?? [])].some(
+            (tab) => tab === DefaultUnderboardTab.Tags || tab === DefaultUnderboardTab.Editor,
+        );
+
     const underboardRef = useRef<UnderboardApi>(null);
     const hasLeftPanel = underboardTabs.length > 0;
     const hasRightPanel = rightTabs === undefined || rightTabs.length > 0;
@@ -67,22 +83,33 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     const [rightVisible, setRightVisible] = useState(true);
     const showUnderboard = hasLeftPanel && (!allowPanelHiding || leftVisible);
     const showPgn = hasRightPanel && (!allowPanelHiding || rightVisible);
+    const extraControlsHeight = showNagControls && !hasRightPanel ? NAG_CONTROLS_HEIGHT : 0;
     const showPanelControls = allowPanelHiding && (hasLeftPanel || hasRightPanel);
 
+    const [boardAreaHeight, setBoardAreaHeight] = useState<number>();
     const [sizes, setSizes] = useState<AreaSizes | null>(null);
-    const [fittedBase, setFittedBase] = useState<AreaSizes | null>(null);
-    const barsHidden = allowPanelHiding && fittedBase !== null;
+    const [barsHiddenState, setBarsHidden] = useState(false);
+    const barsHidden = allowPanelHiding && barsHiddenState;
+    /** A board size the user chose while the bars are hidden; null means as big as fits. */
+    const [hiddenBoardSize, setHiddenBoardSize] = useState<number | null>(null);
 
     const calcSizes = useCallback(() => {
         const parentWidth = getParentWidth();
 
         // Visibility only changes which panels occupy the layout, not their saved dimensions.
-        return getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, {
+        const options = {
             hideBoardButtons,
+            extraControlsHeight,
             showPgn: hasRightPanel,
             showPanelControls,
             largeBoard,
-        });
+        };
+        // getNewSizes sets how far the board can be dragged, which includes the side panels' room.
+        return getNewSizes(
+            getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, options),
+            !showPlayerHeaders,
+            options,
+        );
     }, [
         hasLeftPanel,
         showPlayerHeaders,
@@ -90,12 +117,11 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
         showPanelControls,
         largeBoard,
         hideBoardButtons,
+        extraControlsHeight,
     ]);
 
     const onWindowResize = useCallback(() => {
-        const nextSizes = calcSizes();
-        setSizes(nextSizes);
-        setFittedBase((current) => (current ? nextSizes : null));
+        setSizes(calcSizes());
     }, [setSizes, calcSizes]);
 
     useEffect(() => {
@@ -106,18 +132,38 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
 
     const onResize = useCallback(
         (area: 'board' | 'underboard' | 'pgn') => (width: number, height: number) => {
-            const updateSizes = barsHidden ? setFittedBase : setSizes;
-            updateSizes((sizes) => {
+            if (barsHidden && area === 'board') {
+                setHiddenBoardSize(width);
+                return;
+            }
+            setSizes((sizes) => {
                 if (!sizes) {
                     sizes = calcSizes();
+                }
+                if (area !== 'board') {
+                    return resizeSidePanel(sizes, area, width, !showPlayerHeaders, {
+                        showPgn: hasRightPanel,
+                        showPanelControls,
+                        hideBoardButtons,
+                        extraControlsHeight,
+                    });
                 }
                 return getNewSizes(
                     {
                         ...sizes,
-                        [area]: { ...sizes[area], width, height },
+                        [area]: {
+                            ...sizes[area],
+                            width,
+                            height,
+                        },
                     },
                     !showPlayerHeaders,
-                    { showPgn: hasRightPanel, showPanelControls, hideBoardButtons },
+                    {
+                        showPgn: hasRightPanel,
+                        showPanelControls,
+                        hideBoardButtons,
+                        extraControlsHeight,
+                    },
                 );
             });
         },
@@ -127,8 +173,9 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
             showPlayerHeaders,
             hasRightPanel,
             showPanelControls,
-            barsHidden,
             hideBoardButtons,
+            extraControlsHeight,
+            barsHidden,
         ],
     );
 
@@ -137,8 +184,32 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     }
 
     const displayedSizes = barsHidden
-        ? getFittedSizes(fittedBase, getParentWidth(), showUnderboard, showPgn)
+        ? getBarsHiddenSizes(
+              sizes,
+              { underboard: showUnderboard, pgn: showPgn },
+              { showPanelControls, extraControlsHeight },
+              hiddenBoardSize,
+          )
         : sizes;
+
+    const showRightSymbols = showNagControls && hasRightPanel && showPgn;
+    const notationSize = {
+        ...displayedSizes.pgn,
+        height: Math.max(
+            100,
+            Math.min(
+                displayedSizes.pgn.height,
+                barsHidden
+                    ? displayedSizes.board.height
+                    : (boardAreaHeight ??
+                          getBoardAreaHeight(
+                              displayedSizes.board.height,
+                              !showPlayerHeaders,
+                              hideBoardButtons,
+                          )),
+            ) - (showRightSymbols ? NAG_CONTROLS_HEIGHT : 0),
+        ),
+    };
 
     return (
         <Stack
@@ -148,6 +219,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                 width: 1,
                 maxWidth: 1,
                 justifyContent: 'center',
+                alignItems: 'flex-start',
                 px: { xs: 0, sm: 0 },
                 flexWrap: 'wrap',
                 rowGap: 0.5,
@@ -173,12 +245,17 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
 
             <ResizableBoardArea
                 {...{
+                    showNagControls: showNagControls && !hasRightPanel,
+                    onHeightChange: setBoardAreaHeight,
                     resizeData: displayedSizes.board,
                     onResize: onResize('board'),
-                    hideResize: barsHidden || sizes.breakpoint === 'xs',
+                    hideResize: sizes.breakpoint === 'xs',
                     barsHidden,
                     onToggleBars: allowPanelHiding
-                        ? () => setFittedBase((current) => (current ? null : sizes))
+                        ? () => {
+                              setBarsHidden((hidden) => !hidden);
+                              setHiddenBoardSize(null);
+                          }
                         : undefined,
                     showPlayerHeaders,
                     hideBoardButtons,
@@ -206,27 +283,40 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                 }}
             />
 
-            {rightTabs ? (
-                <Underboard
-                    hidden={!showPgn}
-                    onReveal={() => setRightVisible(true)}
-                    tabs={rightTabs}
-                    initialTab={initialRightTab}
-                    resizeData={displayedSizes.pgn}
-                    onResize={onResize('pgn')}
-                    storageKey={getPanelStorageKey(tabStorageKeyPrefix, 'right')}
-                    explorerStorageKey={getExplorerStorageKey(tabStorageKeyPrefix, 'right')}
-                    buttonTestIdPrefix='right-'
-                    header={<PgnTextBanners />}
-                    sidePanelTabs={sidePanelTabs}
-                />
-            ) : (
-                <ResizablePgnText
-                    hidden={!showPgn}
-                    resizeData={displayedSizes.pgn}
-                    onResize={onResize('pgn')}
-                />
-            )}
+            <Stack
+                data-notation-pane
+                sx={{
+                    width: showPgn ? displayedSizes.pgn.width : undefined,
+                    display: showPgn ? 'flex' : 'contents',
+                    height: showPgn ? boardAreaHeight : undefined,
+                    minHeight: 0,
+                    boxSizing: 'border-box',
+                    '& > [data-testid="board-nag-controls"]': { mt: 'auto', flexShrink: 0 },
+                }}
+            >
+                {rightTabs ? (
+                    <Underboard
+                        hidden={!showPgn}
+                        onReveal={() => setRightVisible(true)}
+                        tabs={rightTabs}
+                        initialTab={initialRightTab}
+                        resizeData={notationSize}
+                        onResize={onResize('pgn')}
+                        storageKey={getPanelStorageKey(tabStorageKeyPrefix, 'right')}
+                        explorerStorageKey={getExplorerStorageKey(tabStorageKeyPrefix, 'right')}
+                        buttonTestIdPrefix='right-'
+                        header={<PgnTextBanners />}
+                        sidePanelTabs={sidePanelTabs}
+                    />
+                ) : (
+                    <ResizablePgnText
+                        hidden={!showPgn}
+                        resizeData={notationSize}
+                        onResize={onResize('pgn')}
+                    />
+                )}
+                {showRightSymbols && <NagControls underboardRef={underboardRef} />}
+            </Stack>
         </Stack>
     );
 };
