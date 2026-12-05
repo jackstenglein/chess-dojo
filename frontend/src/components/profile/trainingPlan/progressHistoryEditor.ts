@@ -13,7 +13,6 @@ import deepEqual from 'deep-equal';
 import { DateTime } from 'luxon';
 import { v4 as uuidv4 } from 'uuid';
 
-const NUMBER_REGEX = /^[0-9]*$/;
 const NEGATIVE_NUMBER_REGEX = /^-?[0-9]*$/;
 
 export interface HistoryItem {
@@ -124,12 +123,17 @@ export function validateItems(
         ) {
             itemErrors.count = tc('mustBeInteger');
         }
-        if (item.hours !== '' && (!NUMBER_REGEX.test(item.hours) || isNaN(parseInt(item.hours)))) {
+        // Time can be negative: entries that took time away load that way, and they
+        // must not block saving an edit to another entry of the task.
+        if (
+            item.hours !== '' &&
+            (!NEGATIVE_NUMBER_REGEX.test(item.hours) || isNaN(parseInt(item.hours)))
+        ) {
             itemErrors.hours = tc('mustBeInteger');
         }
         if (
             item.minutes !== '' &&
-            (!NUMBER_REGEX.test(item.minutes) || isNaN(parseInt(item.minutes)))
+            (!NEGATIVE_NUMBER_REGEX.test(item.minutes) || isNaN(parseInt(item.minutes)))
         ) {
             itemErrors.minutes = tc('mustBeInteger');
         }
@@ -312,7 +316,8 @@ export function getHistoryItems(
         .map((t, idx) => ({
             date: DateTime.fromISO(t.date || t.createdAt),
             count: `${t.newCount - Math.max(t.previousCount, requirement?.startCount || 0)}`,
-            hours: `${Math.floor(t.minutesSpent / 60)}`,
+            // Truncated, so negative time splits into parts that add back up to it.
+            hours: `${Math.trunc(t.minutesSpent / 60)}`,
             minutes: `${t.minutesSpent % 60}`,
             notes: t.notes,
             cohort: t.cohort,
