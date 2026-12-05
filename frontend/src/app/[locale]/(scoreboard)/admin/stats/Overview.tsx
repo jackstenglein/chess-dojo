@@ -295,6 +295,7 @@ export function LineCard({
                         data: line.data,
                         curve: 'linear' as const,
                         showMark: keys.length <= 62,
+                        shape: 'circle' as const,
                         valueFormatter: (value: number | null) => format(value ?? 0),
                     }))}
                     hideLegend
