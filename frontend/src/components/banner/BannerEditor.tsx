@@ -64,6 +64,7 @@ export function newBannerFields(color: BannerColor = 'orange'): BannerFields {
         linkLabel: '',
         dismissible: true,
         reappearsDaily: false,
+        showToVisitors: false,
         color,
         startsAt: now.toUTC().toISO() ?? '',
         endsAt: now.plus({ weeks: 1 }).toUTC().toISO() ?? '',
@@ -101,6 +102,8 @@ export function BannerEditor({
     const [linkUrl, setLinkUrl] = useState(banner.linkUrl);
     const [linkLabel, setLinkLabel] = useState(banner.linkLabel);
     const [closing, setClosing] = useState<Closing>(closingOf(banner));
+    // Banners saved before this option lack it.
+    const [showToVisitors, setShowToVisitors] = useState(banner.showToVisitors ?? false);
     const [color, setColor] = useState<BannerColor>(banner.color);
     const [startsAt, setStartsAt] = useState<DateTime | null>(DateTime.fromISO(banner.startsAt));
     const [endsAt, setEndsAt] = useState<DateTime | null>(DateTime.fromISO(banner.endsAt));
@@ -141,6 +144,7 @@ export function BannerEditor({
                 linkLabel: hasLink ? linkLabel.trim() : '',
                 dismissible: closing !== 'never',
                 reappearsDaily: closing === 'daily',
+                showToVisitors: visibility !== 'hidden' && showToVisitors,
                 color,
                 startsAt: startsAt.toUTC().toISO() ?? '',
                 endsAt: endsAt.toUTC().toISO() ?? '',
@@ -212,6 +216,22 @@ export function BannerEditor({
                                 ))}
                             </FormGroup>
                             {noTiers && <FormHelperText error>{t('noTiers')}</FormHelperText>}
+                        </Stack>
+                    )}
+                    {visibility !== 'hidden' && (
+                        <Stack sx={{ mt: '8px !important' }}>
+                            <FormControlLabel
+                                label={t('showToVisitors')}
+                                control={
+                                    <Switch
+                                        checked={showToVisitors}
+                                        onChange={(e) => setShowToVisitors(e.target.checked)}
+                                    />
+                                }
+                            />
+                            <FormHelperText sx={{ mt: 0 }}>
+                                {t('showToVisitorsHelp')}
+                            </FormHelperText>
                         </Stack>
                     )}
                     <TextField

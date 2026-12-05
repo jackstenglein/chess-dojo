@@ -2,6 +2,7 @@ import {
     Banner,
     BANNER_TYPE,
     bannersForMember,
+    bannersForVisitors,
     isBannerForTier,
     isBannerLive,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
@@ -14,6 +15,7 @@ import { DEFAULT_BANNER, SiteBanners } from './SiteBanners';
 
 const api = vi.hoisted(() => ({
     listBanners: vi.fn(),
+    listPublicBanners: vi.fn(),
     createBanner: vi.fn(),
     updateBanner: vi.fn(),
     deleteBanner: vi.fn(),
@@ -39,6 +41,7 @@ function banner(fields: Partial<Banner>): Banner {
         linkLabel: 'See plans',
         dismissible: true,
         reappearsDaily: false,
+        showToVisitors: false,
         color: 'orange',
         startsAt: '2026-12-01T00:00:00.000Z',
         endsAt: '2026-12-31T00:00:00.000Z',
@@ -95,6 +98,21 @@ describe('banner rules', () => {
         const shown = bannersForMember([older, newer, forCore], SubscriptionTier.Free, NOW);
         expect(shown.map((b) => b.id)).toEqual(['newer', 'older']);
         expect(shown.map((b) => b.color)).toEqual(['orange', 'blue']);
+    });
+});
+
+describe('banners for visitors', () => {
+    it('shows signed-out visitors only the live banners marked for them', () => {
+        const forVisitors = banner({ id: 'visitors', showToVisitors: true });
+        const membersOnly = banner({ id: 'members' });
+        const ended = banner({
+            id: 'ended',
+            showToVisitors: true,
+            endsAt: '2026-12-02T00:00:00.000Z',
+        });
+        expect(bannersForVisitors([forVisitors, membersOnly, ended], NOW).map((b) => b.id)).toEqual(
+            ['visitors'],
+        );
     });
 });
 
@@ -187,6 +205,35 @@ describe('SiteBanners', () => {
         const strip = await screen.findByTestId('banner');
         expect(within(strip).queryByRole('link')).toBeNull();
         expect(screen.queryByLabelText('Dismiss')).toBeNull();
+    });
+
+    it('shows visitors the public banners, which they can close', async () => {
+        vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+        api.listPublicBanners.mockResolvedValue({
+            data: { banners: [banner({ showToVisitors: true })] },
+        });
+        render(
+            <NextIntlClientProvider locale='en' messages={messages}>
+                <SiteBanners visitor />
+            </NextIntlClientProvider>,
+        );
+        const strip = await screen.findByTestId('banner');
+        expect(strip.textContent).toContain('HOLIDAY30');
+        expect(api.listBanners).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('banner-edit')).toBeNull();
+        fireEvent.click(screen.getByLabelText('Dismiss'));
+        expect(screen.queryByTestId('banner')).toBeNull();
+    });
+
+    it('shows visitors nothing when the public banners cannot be loaded', async () => {
+        api.listPublicBanners.mockRejectedValue(new Error('offline'));
+        render(
+            <NextIntlClientProvider locale='en' messages={messages}>
+                <SiteBanners visitor />
+            </NextIntlClientProvider>,
+        );
+        await vi.waitFor(() => expect(api.listPublicBanners).toHaveBeenCalled());
+        expect(screen.queryByTestId('banners')).toBeNull();
     });
 
     it('gives admins a pencil to edit the banner they see', async () => {

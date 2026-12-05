@@ -4696,6 +4696,8 @@
             "hidden": "Oculto (só admins)",
             "hiddenHelp": "Salvo, mas não exibido aos membros.",
             "noTiers": "Escolha pelo menos um nível pago.",
+            "showToVisitors": "Mostrar também a visitantes sem sessão iniciada",
+            "showToVisitorsHelp": "Na página inicial, no topo.",
             "hasCode": "Mostrar um código de desconto",
             "hasLink": "Mostrar um botão com link",
             "linkUrl": "Link",
@@ -4737,7 +4739,8 @@
                 "scheduled": "Agendado",
                 "ended": "Encerrado",
                 "hidden": "Oculto"
-            }
+            },
+            "visitors": "visitantes sem sessão"
         }
     },
     "material": {
