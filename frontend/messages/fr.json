@@ -4736,5 +4736,85 @@
         "description": "Le plan de démarrage est un court plan guidé qui vous montre comment fonctionne l'entraînement au Dojo. Votre progression est conservée : tout ce que vous avez déjà fait reste terminé.",
         "confirm": "Oui, passer",
         "cancel": "Pas maintenant"
+    },
+    "banner": {
+        "label": "Annonce",
+        "defaultMessage": "Offre Championnat du monde : 25 % de réduction sur tout abonnement avec le code",
+        "viewPrices": "Voir les prix",
+        "copy": "Copier le code",
+        "copied": "Copié !",
+        "dismiss": "Fermer",
+        "edit": "Modifier",
+        "audience": {
+            "all": "Tous les membres",
+            "free": "Membres gratuits",
+            "paid": "Membres payants",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "Tous les membres payants",
+            "somePaid": "Payants : {tiers}"
+        },
+        "colors": {
+            "orange": "Orange",
+            "blue": "Bleu",
+            "green": "Vert",
+            "purple": "Violet"
+        },
+        "editor": {
+            "title": "Modifier la bannière",
+            "message": "Message",
+            "messageHelp": "Le texte avant deux-points s'affiche en gras. Enregistré tel quel, sans traductions.",
+            "code": "Code de réduction",
+            "codeHelp": "Les membres cliquent dessus pour le copier.",
+            "startsAt": "Début",
+            "endsAt": "Fin",
+            "datesError": "La fin doit être après le début.",
+            "cancel": "Annuler",
+            "save": "Enregistrer",
+            "saveError": "La bannière n'a pas pu être enregistrée. Réessayez.",
+            "visibility": "Qui la voit",
+            "hidden": "Masquée (admins uniquement)",
+            "hiddenHelp": "Enregistrée mais pas affichée aux membres.",
+            "noTiers": "Choisissez au moins un niveau payant.",
+            "hasCode": "Afficher un code de réduction",
+            "hasLink": "Afficher un bouton avec lien",
+            "linkUrl": "Lien",
+            "linkUrlHelp": "Une URL complète ou un chemin du site comme /prices.",
+            "linkUrlError": "Commencez par https:// ou /.",
+            "linkLabel": "Texte du bouton",
+            "linkLabelPlaceholder": "Voir les prix",
+            "dismissible": "Les membres peuvent la fermer",
+            "newTitle": "Nouvelle bannière",
+            "messagePlaceholder": "Votre message",
+            "color": "Couleur",
+            "colorHelp": "Les bannières affichées ensemble ont des couleurs différentes."
+        },
+        "admin": {
+            "title": "Bannières",
+            "back": "Retour aux outils d'administration",
+            "description": "Les bannières s'affichent sous les onglets du profil dans le plan d'entraînement des membres. Chacune a son public, ses dates et sa couleur. Un membre voit toutes les bannières actives qui lui sont destinées, la plus récente en premier, chacune d'une couleur différente.",
+            "newBanner": "Nouvelle bannière",
+            "blankBanner": "Bannière vide",
+            "wccTemplate": "Promo du Championnat du monde",
+            "empty": "Aucune bannière pour l'instant.",
+            "edit": "Modifier",
+            "delete": "Supprimer",
+            "deleteTitle": "Supprimer cette bannière ?",
+            "deleteBody": "Elle sera retirée pour tout le monde. Pour la masquer seulement pour l'instant, réglez Qui la voit sur Masquée.",
+            "deleteError": "La bannière n'a pas pu être supprimée. Réessayez.",
+            "cancel": "Annuler",
+            "closable": "Les membres peuvent la fermer",
+            "notClosable": "Les membres ne peuvent pas la fermer",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Active",
+                "scheduled": "Programmée",
+                "ended": "Terminée",
+                "hidden": "Masquée"
+            }
+        }
     }
 }

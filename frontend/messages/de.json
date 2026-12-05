@@ -4736,5 +4736,85 @@
         "description": "Der Starter-Plan ist ein kurzer, geführter Plan, der dir zeigt, wie das Training im Dojo funktioniert. Dein Fortschritt bleibt erhalten: Alles, was du schon erledigt hast, bleibt abgeschlossen.",
         "confirm": "Ja, wechseln",
         "cancel": "Nicht jetzt"
+    },
+    "banner": {
+        "label": "Ankündigung",
+        "defaultMessage": "WM-Aktion: Jede Mitgliedschaft 25 % günstiger mit dem Code",
+        "viewPrices": "Preise ansehen",
+        "copy": "Code kopieren",
+        "copied": "Kopiert!",
+        "dismiss": "Ausblenden",
+        "edit": "Bearbeiten",
+        "audience": {
+            "all": "Alle Mitglieder",
+            "free": "Kostenlose Mitglieder",
+            "paid": "Zahlende Mitglieder",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "Alle zahlenden Mitglieder",
+            "somePaid": "Zahlend: {tiers}"
+        },
+        "colors": {
+            "orange": "Orange",
+            "blue": "Blau",
+            "green": "Grün",
+            "purple": "Lila"
+        },
+        "editor": {
+            "title": "Banner bearbeiten",
+            "message": "Nachricht",
+            "messageHelp": "Text vor einem Doppelpunkt wird fett angezeigt. Wird so gespeichert, wie eingegeben, ohne Übersetzungen.",
+            "code": "Rabattcode",
+            "codeHelp": "Mitglieder klicken darauf, um ihn zu kopieren.",
+            "startsAt": "Beginn",
+            "endsAt": "Ende",
+            "datesError": "Das Ende muss nach dem Beginn liegen.",
+            "cancel": "Abbrechen",
+            "save": "Speichern",
+            "saveError": "Das Banner konnte nicht gespeichert werden. Versuche es erneut.",
+            "visibility": "Wer sieht es",
+            "hidden": "Ausgeblendet (nur Admins)",
+            "hiddenHelp": "Gespeichert, aber Mitgliedern nicht angezeigt.",
+            "noTiers": "Wähle mindestens eine bezahlte Stufe.",
+            "hasCode": "Rabattcode anzeigen",
+            "hasLink": "Link-Button anzeigen",
+            "linkUrl": "Link",
+            "linkUrlHelp": "Eine vollständige URL oder ein Seitenpfad wie /prices.",
+            "linkUrlError": "Mit https:// oder / beginnen.",
+            "linkLabel": "Button-Text",
+            "linkLabelPlaceholder": "Preise ansehen",
+            "dismissible": "Mitglieder können es schließen",
+            "newTitle": "Neues Banner",
+            "messagePlaceholder": "Deine Nachricht",
+            "color": "Farbe",
+            "colorHelp": "Gleichzeitig angezeigte Banner bekommen verschiedene Farben."
+        },
+        "admin": {
+            "title": "Banner",
+            "back": "Zurück zu den Admin-Tools",
+            "description": "Banner erscheinen unter den Profil-Tabs im Trainingsplan der Mitglieder. Jedes hat eigene Zielgruppe, Daten und Farbe. Mitglieder sehen jedes aktive Banner für sie, das neueste zuerst, jedes in einer anderen Farbe.",
+            "newBanner": "Neues Banner",
+            "blankBanner": "Leeres Banner",
+            "wccTemplate": "WM-Rabattaktion",
+            "empty": "Noch keine Banner.",
+            "edit": "Bearbeiten",
+            "delete": "Löschen",
+            "deleteTitle": "Dieses Banner löschen?",
+            "deleteBody": "Es wird für alle entfernt. Um es nur vorerst auszublenden, stelle „Wer sieht es“ auf Ausgeblendet.",
+            "deleteError": "Das Banner konnte nicht gelöscht werden. Versuche es erneut.",
+            "cancel": "Abbrechen",
+            "closable": "Mitglieder können es schließen",
+            "notClosable": "Mitglieder können es nicht schließen",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Aktiv",
+                "scheduled": "Geplant",
+                "ended": "Beendet",
+                "hidden": "Ausgeblendet"
+            }
+        }
     }
 }

@@ -4736,5 +4736,85 @@
         "description": "O Plano Inicial é um plano guiado e curto que mostra como funciona o treino no Dojo. Seu progresso é mantido: tudo o que você já fez continua concluído.",
         "confirm": "Sim, mudar",
         "cancel": "Agora não"
+    },
+    "banner": {
+        "label": "Anúncio",
+        "defaultMessage": "Promoção do Campeonato Mundial: 25% de desconto em qualquer assinatura com o código",
+        "viewPrices": "Ver preços",
+        "copy": "Copiar código",
+        "copied": "Copiado!",
+        "dismiss": "Fechar",
+        "edit": "Editar",
+        "audience": {
+            "all": "Todos os membros",
+            "free": "Membros gratuitos",
+            "paid": "Membros pagantes",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "Todos os membros pagantes",
+            "somePaid": "Pagantes: {tiers}"
+        },
+        "colors": {
+            "orange": "Laranja",
+            "blue": "Azul",
+            "green": "Verde",
+            "purple": "Roxo"
+        },
+        "editor": {
+            "title": "Editar banner",
+            "message": "Mensagem",
+            "messageHelp": "O texto antes de dois-pontos aparece em negrito. Salvo como digitado, sem traduções.",
+            "code": "Código de desconto",
+            "codeHelp": "Os membros clicam para copiá-lo.",
+            "startsAt": "Início",
+            "endsAt": "Fim",
+            "datesError": "O fim deve ser depois do início.",
+            "cancel": "Cancelar",
+            "save": "Salvar",
+            "saveError": "Não foi possível salvar o banner. Tente novamente.",
+            "visibility": "Quem vê",
+            "hidden": "Oculto (só admins)",
+            "hiddenHelp": "Salvo, mas não exibido aos membros.",
+            "noTiers": "Escolha pelo menos um nível pago.",
+            "hasCode": "Mostrar um código de desconto",
+            "hasLink": "Mostrar um botão com link",
+            "linkUrl": "Link",
+            "linkUrlHelp": "Uma URL completa ou um caminho do site como /prices.",
+            "linkUrlError": "Comece com https:// ou /.",
+            "linkLabel": "Texto do botão",
+            "linkLabelPlaceholder": "Ver preços",
+            "dismissible": "Os membros podem fechá-lo",
+            "newTitle": "Novo banner",
+            "messagePlaceholder": "Sua mensagem",
+            "color": "Cor",
+            "colorHelp": "Banners exibidos juntos têm cores diferentes."
+        },
+        "admin": {
+            "title": "Banners",
+            "back": "Voltar às ferramentas de administração",
+            "description": "Os banners aparecem abaixo das abas do perfil no plano de treino dos membros. Cada um tem seu público, datas e cor. Cada membro vê todos os banners ativos para ele, o mais recente primeiro, cada um de uma cor.",
+            "newBanner": "Novo banner",
+            "blankBanner": "Banner em branco",
+            "wccTemplate": "Promoção do Mundial",
+            "empty": "Ainda não há banners.",
+            "edit": "Editar",
+            "delete": "Excluir",
+            "deleteTitle": "Excluir este banner?",
+            "deleteBody": "Ele será removido para todos. Para ocultá-lo só por enquanto, defina Quem vê como Oculto.",
+            "deleteError": "Não foi possível excluir o banner. Tente novamente.",
+            "cancel": "Cancelar",
+            "closable": "Os membros podem fechá-lo",
+            "notClosable": "Os membros não podem fechá-lo",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Ativo",
+                "scheduled": "Agendado",
+                "ended": "Encerrado",
+                "hidden": "Oculto"
+            }
+        }
     }
 }
