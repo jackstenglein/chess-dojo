@@ -285,6 +285,9 @@ export function LineCard({
                     yAxis={[
                         {
                             min: negative ? undefined : 0,
+                            // No axis line: the first points sit on it and would overlap it.
+                            disableLine: true,
+                            disableTicks: true,
                             tickMinStep: whole ? 1 : undefined,
                             valueFormatter: (value: number) => format(value),
                         },
@@ -298,6 +301,8 @@ export function LineCard({
                         shape: 'circle' as const,
                         valueFormatter: (value: number | null) => format(value ?? 0),
                     }))}
+                    grid={{ horizontal: true }}
+                    sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
                     hideLegend
                 />
             </CardContent>

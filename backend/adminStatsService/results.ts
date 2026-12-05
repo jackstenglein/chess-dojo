@@ -19,6 +19,8 @@ const CATEGORIES = new Set<string>(ADMIN_RESULT_CATEGORIES);
 const OTHER_CATEGORY = 'Other';
 /** No single entry counts for more than a day; a few are logged with impossible times. */
 const MAX_ENTRY_MINUTES = 24 * 60;
+/** The most time counted for one attempt in a tactics trainer: a longer one was left open. */
+const MAX_ATTEMPT_SECONDS = 2 * 60 * 60;
 /**
  * How many times over a member's progress on one task can count: members do
  * repeat books, but a few log far more than any number of passes.
@@ -53,6 +55,9 @@ export class ResultsBuilder {
     private readonly tactics = Object.fromEntries(
         ADMIN_TACTICS_TOOLS.map((tool) => [tool, { paid: new Map(), free: new Map() }]),
     ) as Record<AdminTacticsTool, Record<'paid' | 'free', Daily>>;
+    private readonly tacticsSeconds = Object.fromEntries(
+        ADMIN_TACTICS_TOOLS.map((tool) => [tool, { paid: new Map(), free: new Map() }]),
+    ) as Record<AdminTacticsTool, Record<'paid' | 'free', Daily>>;
     /** Progress on the Dojo's own tasks, by member and task, until it is capped and added up. */
     private readonly progress = new Map<string, { day: number; gained: number; size: number }[]>();
     private ratingMembers = 0;
@@ -77,12 +82,24 @@ export class ResultsBuilder {
             ?.find((period) => day >= period.start && day <= period.end);
     }
 
-    /** Adds one attempt in a tactics trainer, made at the given ISO time. */
-    addTactic(tool: AdminTacticsTool, username: string | undefined, createdAt: string | undefined) {
+    /**
+     * Adds one attempt in a tactics trainer.
+     * @param createdAt When it was made, in ISO 8601.
+     * @param seconds How long it took; no more than MAX_ATTEMPT_SECONDS is counted.
+     */
+    addTactic(
+        tool: AdminTacticsTool,
+        username: string | undefined,
+        createdAt: string | undefined,
+        seconds = 0,
+    ) {
         const day = createdAt ? toDay(Date.parse(createdAt)) : NaN;
         if (Number.isNaN(day) || day < EARLIEST_DAY || day > toDay(this.now.getTime())) return;
-        const paid = !!username && !!this.periodOn(username, day);
-        bump(this.tactics[tool][paid ? 'paid' : 'free'], day, 1);
+        const tier = !!username && !!this.periodOn(username, day) ? 'paid' : 'free';
+        bump(this.tactics[tool][tier], day, 1);
+        if (seconds > 0) {
+            bump(this.tacticsSeconds[tool][tier], day, Math.min(seconds, MAX_ATTEMPT_SECONDS));
+        }
     }
 
     /** Adds a timeline entry. */
@@ -220,6 +237,14 @@ export class ResultsBuilder {
             }
             return values;
         };
+        /** A daily count of seconds, in minutes to one decimal. */
+        const minutes = (daily: Daily) => {
+            const values = new Array<number>(length).fill(0);
+            for (const [day, value] of daily) {
+                if (day >= first && day <= today) values[day - first] = Math.round(value / 6) / 10;
+            }
+            return values;
+        };
         const arrays = (dailies: Map<string, Daily>) =>
             Object.fromEntries([...dailies].map(([name, daily]) => [name, array(daily)]));
         const tiers = (dailies: Record<AdminPaidTier, Daily>) =>
@@ -247,6 +272,15 @@ export class ResultsBuilder {
                 ADMIN_TACTICS_TOOLS.map((tool) => [
                     tool,
                     { paid: array(this.tactics[tool].paid), free: array(this.tactics[tool].free) },
+                ]),
+            ) as AdminResults['tactics'],
+            tacticsMinutes: Object.fromEntries(
+                ADMIN_TACTICS_TOOLS.map((tool) => [
+                    tool,
+                    {
+                        paid: minutes(this.tacticsSeconds[tool].paid),
+                        free: minutes(this.tacticsSeconds[tool].free),
+                    },
                 ]),
             ) as AdminResults['tactics'],
             sources: this.history.sources,
