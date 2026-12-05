@@ -4654,6 +4654,92 @@
             "CUSTOM_3": "Custom"
         }
     },
+    "banner": {
+        "label": "Anuncio",
+        "defaultMessage": "Oferta del Campeonato del Mundo: 25 % de descuento en cualquier membresía con el código",
+        "viewPrices": "Ver precios",
+        "copy": "Copiar código",
+        "copied": "¡Copiado!",
+        "dismiss": "Cerrar",
+        "edit": "Editar",
+        "audience": {
+            "all": "Todos los miembros",
+            "free": "Miembros gratuitos",
+            "paid": "Miembros de pago",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "Todos los miembros de pago",
+            "somePaid": "De pago: {tiers}"
+        },
+        "colors": {
+            "orange": "Naranja",
+            "blue": "Azul",
+            "green": "Verde",
+            "purple": "Morado"
+        },
+        "editor": {
+            "title": "Editar banner",
+            "message": "Mensaje",
+            "messageHelp": "El texto antes de dos puntos se muestra en negrita. Se guarda tal cual, sin traducciones.",
+            "code": "Código de descuento",
+            "codeHelp": "Los miembros hacen clic para copiarlo.",
+            "startsAt": "Inicio",
+            "endsAt": "Fin",
+            "datesError": "El fin debe ser posterior al inicio.",
+            "cancel": "Cancelar",
+            "save": "Guardar",
+            "saveError": "No se pudo guardar el banner. Inténtalo de nuevo.",
+            "visibility": "Quién lo ve",
+            "hidden": "Oculto (solo administradores)",
+            "hiddenHelp": "Guardado, pero no se muestra a los miembros.",
+            "noTiers": "Elige al menos un nivel de pago.",
+            "hasCode": "Mostrar un código de descuento",
+            "hasLink": "Mostrar un botón con enlace",
+            "linkUrl": "Enlace",
+            "linkUrlHelp": "Una URL completa o una ruta del sitio como /prices.",
+            "linkUrlError": "Empieza con https:// o /.",
+            "linkLabel": "Texto del botón",
+            "linkLabelPlaceholder": "Ver precios",
+            "closing": "¿Pueden los miembros cerrarlo?",
+            "closings": {
+                "never": "No, siempre se muestra",
+                "forever": "Sí, y se queda cerrado",
+                "daily": "Sí, durante 24 horas, luego vuelve"
+            },
+            "newTitle": "Nuevo banner",
+            "messagePlaceholder": "Tu mensaje",
+            "color": "Color",
+            "colorHelp": "Los banners que se muestran juntos tienen colores distintos."
+        },
+        "admin": {
+            "title": "Banners",
+            "back": "Volver a las herramientas de administración",
+            "description": "Los banners aparecen bajo las pestañas del perfil en el plan de entrenamiento de los miembros. Cada uno tiene su público, fechas y color. Cada miembro ve todos los banners activos para él, el más reciente primero, cada uno de un color.",
+            "newBanner": "Nuevo banner",
+            "blankBanner": "Banner en blanco",
+            "wccTemplate": "Oferta del Mundial",
+            "empty": "Aún no hay banners.",
+            "edit": "Editar",
+            "delete": "Eliminar",
+            "deleteTitle": "¿Eliminar este banner?",
+            "deleteBody": "Se quitará para todos. Para ocultarlo solo por ahora, pon Quién lo ve en Oculto.",
+            "deleteError": "No se pudo eliminar el banner. Inténtalo de nuevo.",
+            "cancel": "Cancelar",
+            "closable": "Los miembros pueden cerrarlo",
+            "closableDaily": "Los miembros lo cierran durante 24 horas",
+            "notClosable": "Los miembros no pueden cerrarlo",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Activo",
+                "scheduled": "Programado",
+                "ended": "Terminado",
+                "hidden": "Oculto"
+            }
+        }
+    },
     "material": {
         "memorizeGames": {
             "afterPgnText": {
