@@ -4654,6 +4654,92 @@
             "CUSTOM_3": "Personalizzato"
         }
     },
+    "banner": {
+        "label": "Annuncio",
+        "defaultMessage": "Offerta Campionato del Mondo: 25% di sconto su qualsiasi abbonamento con il codice",
+        "viewPrices": "Vedi i prezzi",
+        "copy": "Copia codice",
+        "copied": "Copiato!",
+        "dismiss": "Chiudi",
+        "edit": "Modifica",
+        "audience": {
+            "all": "Tutti i membri",
+            "free": "Membri gratuiti",
+            "paid": "Membri a pagamento",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "Tutti i membri a pagamento",
+            "somePaid": "A pagamento: {tiers}"
+        },
+        "colors": {
+            "orange": "Arancione",
+            "blue": "Blu",
+            "green": "Verde",
+            "purple": "Viola"
+        },
+        "editor": {
+            "title": "Modifica banner",
+            "message": "Messaggio",
+            "messageHelp": "Il testo prima dei due punti è in grassetto. Salvato così com'è, senza traduzioni.",
+            "code": "Codice sconto",
+            "codeHelp": "I membri ci cliccano per copiarlo.",
+            "startsAt": "Inizio",
+            "endsAt": "Fine",
+            "datesError": "La fine deve essere dopo l'inizio.",
+            "cancel": "Annulla",
+            "save": "Salva",
+            "saveError": "Impossibile salvare il banner. Riprova.",
+            "visibility": "Chi lo vede",
+            "hidden": "Nascosto (solo admin)",
+            "hiddenHelp": "Salvato ma non mostrato ai membri.",
+            "noTiers": "Scegli almeno un livello a pagamento.",
+            "hasCode": "Mostra un codice sconto",
+            "hasLink": "Mostra un pulsante con link",
+            "linkUrl": "Link",
+            "linkUrlHelp": "Un URL completo o un percorso del sito come /prices.",
+            "linkUrlError": "Inizia con https:// o /.",
+            "linkLabel": "Testo del pulsante",
+            "linkLabelPlaceholder": "Vedi i prezzi",
+            "closing": "I membri possono chiuderlo?",
+            "closings": {
+                "never": "No, è sempre visibile",
+                "forever": "Sì, e resta chiuso",
+                "daily": "Sì, per 24 ore, poi ricompare"
+            },
+            "newTitle": "Nuovo banner",
+            "messagePlaceholder": "Il tuo messaggio",
+            "color": "Colore",
+            "colorHelp": "I banner mostrati insieme hanno colori diversi."
+        },
+        "admin": {
+            "title": "Banner",
+            "back": "Torna agli strumenti di amministrazione",
+            "description": "I banner compaiono sotto le schede del profilo nel piano di allenamento dei membri. Ognuno ha il suo pubblico, le sue date e il suo colore. Un membro vede tutti i banner attivi per lui, il più recente prima, ognuno di un colore diverso.",
+            "newBanner": "Nuovo banner",
+            "blankBanner": "Banner vuoto",
+            "wccTemplate": "Offerta del Mondiale",
+            "empty": "Ancora nessun banner.",
+            "edit": "Modifica",
+            "delete": "Elimina",
+            "deleteTitle": "Eliminare questo banner?",
+            "deleteBody": "Verrà rimosso per tutti. Per nasconderlo solo per ora, imposta Chi lo vede su Nascosto.",
+            "deleteError": "Impossibile eliminare il banner. Riprova.",
+            "cancel": "Annulla",
+            "closable": "I membri possono chiuderlo",
+            "closableDaily": "I membri lo chiudono per 24 ore",
+            "notClosable": "I membri non possono chiuderlo",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Attivo",
+                "scheduled": "Programmato",
+                "ended": "Terminato",
+                "hidden": "Nascosto"
+            }
+        }
+    },
     "material": {
         "memorizeGames": {
             "afterPgnText": {

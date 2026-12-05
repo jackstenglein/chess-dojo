@@ -4654,6 +4654,92 @@
             "CUSTOM_3": "Custom"
         }
     },
+    "banner": {
+        "label": "Announcement",
+        "defaultMessage": "World Championship sale: any membership is 25% off with code",
+        "viewPrices": "View prices",
+        "copy": "Copy code",
+        "copied": "Copied!",
+        "dismiss": "Dismiss",
+        "edit": "Edit",
+        "audience": {
+            "all": "All members",
+            "free": "Free members",
+            "paid": "Paid members",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "All paid members",
+            "somePaid": "Paid: {tiers}"
+        },
+        "colors": {
+            "orange": "Orange",
+            "blue": "Blue",
+            "green": "Green",
+            "purple": "Purple"
+        },
+        "editor": {
+            "title": "Edit banner",
+            "message": "Message",
+            "messageHelp": "Text before a colon is shown in bold. Saved as typed, without translations.",
+            "code": "Discount code",
+            "codeHelp": "Members click it to copy it.",
+            "startsAt": "Starts",
+            "endsAt": "Ends",
+            "datesError": "The end must be after the start.",
+            "cancel": "Cancel",
+            "save": "Save",
+            "saveError": "The banner could not be saved. Try again.",
+            "visibility": "Who sees it",
+            "hidden": "Hidden (admins only)",
+            "hiddenHelp": "Saved but not shown to members.",
+            "noTiers": "Pick at least one paid tier.",
+            "hasCode": "Show a discount code",
+            "hasLink": "Show a link button",
+            "linkUrl": "Link",
+            "linkUrlHelp": "A full URL, or a site path like /prices.",
+            "linkUrlError": "Start with https:// or /.",
+            "linkLabel": "Button text",
+            "linkLabelPlaceholder": "View prices",
+            "closing": "Can members close it?",
+            "closings": {
+                "never": "No, it always shows",
+                "forever": "Yes, and it stays closed",
+                "daily": "Yes, for 24 hours, then it comes back"
+            },
+            "newTitle": "New banner",
+            "messagePlaceholder": "Your message",
+            "color": "Color",
+            "colorHelp": "Banners shown together get different colors."
+        },
+        "admin": {
+            "title": "Banners",
+            "back": "Back to admin tools",
+            "description": "Banners show under the profile tabs on members' training plans. Each has its own audience, dates and color. A member sees every live banner meant for them, newest first, each in a different color.",
+            "newBanner": "New banner",
+            "blankBanner": "Blank banner",
+            "wccTemplate": "World Championship sale",
+            "empty": "No banners yet.",
+            "edit": "Edit",
+            "delete": "Delete",
+            "deleteTitle": "Delete this banner?",
+            "deleteBody": "It will be removed for everyone. To take it down only for now, set Who sees it to Hidden instead.",
+            "deleteError": "The banner could not be deleted. Try again.",
+            "cancel": "Cancel",
+            "closable": "Members can close it",
+            "closableDaily": "Members close it for 24 hours",
+            "notClosable": "Members can't close it",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Live",
+                "scheduled": "Scheduled",
+                "ended": "Ended",
+                "hidden": "Hidden"
+            }
+        }
+    },
     "material": {
         "memorizeGames": {
             "afterPgnText": {
