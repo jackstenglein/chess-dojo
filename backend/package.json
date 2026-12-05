@@ -45,7 +45,7 @@
         "glicko2": "^1.2.2",
         "happy-dom": "catalog:",
         "moment": "catalog:",
-        "mongodb": "^6.20.0",
+        "mongodb": "^7.9.1",
         "qrcode": "^1.5.3",
         "rrule": "catalog:",
         "serverless": "^3.39.0",
