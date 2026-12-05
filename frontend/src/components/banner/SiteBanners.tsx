@@ -47,8 +47,8 @@ export const DEFAULT_BANNER: Omit<Banner, 'message' | 'linkLabel'> = {
 export type BannerViewer = { tier: SubscriptionTier; isAdmin: boolean } | { visitor: true };
 
 /**
- * The banners live now for the viewer, stacked in different colors: under the profile
- * tabs for members, at the top of the home page for visitors who are not signed in.
+ * The banners live now for the viewer, stacked in different colors, for TopBanners to
+ * show under the navbar on every page: a member's, or those for visitors not signed in.
  * Members and visitors can close those that allow it. Admins can't close them but get a
  * pencil to edit each one; they make new banners at /admin/banners.
  */
@@ -113,12 +113,12 @@ export function SiteBanners(props: BannerViewer) {
     return (
         <>
             <Stack data-testid='banners'>
-                {shown.map((banner, i) => (
+                {shown.map((banner) => (
                     <BannerStrip
                         key={banner.id}
                         banner={banner}
-                        // A visitor's banners span the page under the navbar, so they stay square.
-                        corners={!visitor && i === shown.length - 1 ? 'bottom' : 'none'}
+                        // They span the page under the navbar, so they stay square.
+                        corners='none'
                         actions={
                             isAdmin
                                 ? banner.id !== DEFAULT_BANNER_ID && (
