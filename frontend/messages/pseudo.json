@@ -622,54 +622,6 @@
                 "overbookedDay": "[T] {day} is overbooked: pinned tasks take {allocated}, but you planned {goal}.",
                 "raiseGoal": "[T] Plan {time} for {day}",
                 "trimTasks": "[T] Trim tasks to {time}"
-            },
-            "saleBanner": {
-                "defaultMessage": "[T] World Championship sale: any membership is 25% off with code",
-                "viewPrices": "[T] View prices",
-                "copy": "[T] Copy code",
-                "copied": "[T] Copied!",
-                "dismiss": "[T] Dismiss",
-                "edit": "[T] Edit",
-                "status": {
-                    "off": "[T] Hidden",
-                    "scheduled": "[T] Not started yet",
-                    "ended": "[T] Ended"
-                },
-                "editor": {
-                    "title": "[T] Edit banner",
-                    "message": "[T] Message",
-                    "messageHelp": "[T] Text before a colon is shown in bold. Saved as typed, without translations.",
-                    "code": "[T] Discount code",
-                    "codeHelp": "[T] Members click it to copy it.",
-                    "startsAt": "[T] Starts",
-                    "endsAt": "[T] Ends",
-                    "datesError": "[T] The end must be after the start.",
-                    "cancel": "[T] Cancel",
-                    "save": "[T] Save",
-                    "saveError": "[T] The banner could not be saved. Try again.",
-                    "visibility": "[T] Who sees it",
-                    "hidden": "[T] Hidden (admins only)",
-                    "hiddenHelp": "[T] Saved but not shown to members.",
-                    "noTiers": "[T] Pick at least one paid tier.",
-                    "hasCode": "[T] Show a discount code",
-                    "hasLink": "[T] Show a link button",
-                    "linkUrl": "[T] Link",
-                    "linkUrlHelp": "[T] A full URL, or a site path like /prices.",
-                    "linkUrlError": "[T] Start with https:// or /.",
-                    "linkLabel": "[T] Button text",
-                    "linkLabelPlaceholder": "[T] View prices",
-                    "dismissible": "[T] Members can close it"
-                },
-                "audience": {
-                    "all": "[T] All members",
-                    "free": "[T] Free members",
-                    "paid": "[T] Paid members",
-                    "tiers": {
-                        "BASIC": "[T] Core",
-                        "LECTURE": "[T] Workshop",
-                        "GAME_REVIEW": "[T] Sensei Review"
-                    }
-                }
             }
         },
         "activity": {
@@ -4784,5 +4736,84 @@
         "description": "[T] The Starter Plan is a short guided plan that shows you how Dojo training works. Your progress is kept: anything you have already done stays completed.",
         "confirm": "[T] Yes, switch",
         "cancel": "[T] Not now"
+    },
+    "banner": {
+        "label": "[T] Announcement",
+        "defaultMessage": "[T] World Championship sale: any membership is 25% off with code",
+        "viewPrices": "[T] View prices",
+        "copy": "[T] Copy code",
+        "copied": "[T] Copied!",
+        "dismiss": "[T] Dismiss",
+        "edit": "[T] Edit",
+        "audience": {
+            "all": "[T] All members",
+            "free": "[T] Free members",
+            "paid": "[T] Paid members",
+            "tiers": {
+                "BASIC": "[T] Core",
+                "LECTURE": "[T] Workshop",
+                "GAME_REVIEW": "[T] Sensei Review"
+            },
+            "allPaid": "[T] All paid members",
+            "somePaid": "[T] Paid: {tiers}"
+        },
+        "colors": {
+            "orange": "[T] Orange",
+            "blue": "[T] Blue",
+            "green": "[T] Green",
+            "purple": "[T] Purple"
+        },
+        "editor": {
+            "title": "[T] Edit banner",
+            "message": "[T] Message",
+            "messageHelp": "[T] Text before a colon is shown in bold. Saved as typed, without translations.",
+            "code": "[T] Discount code",
+            "codeHelp": "[T] Members click it to copy it.",
+            "startsAt": "[T] Starts",
+            "endsAt": "[T] Ends",
+            "datesError": "[T] The end must be after the start.",
+            "cancel": "[T] Cancel",
+            "save": "[T] Save",
+            "saveError": "[T] The banner could not be saved. Try again.",
+            "visibility": "[T] Who sees it",
+            "hidden": "[T] Hidden (admins only)",
+            "hiddenHelp": "[T] Saved but not shown to members.",
+            "noTiers": "[T] Pick at least one paid tier.",
+            "hasCode": "[T] Show a discount code",
+            "hasLink": "[T] Show a link button",
+            "linkUrl": "[T] Link",
+            "linkUrlHelp": "[T] A full URL, or a site path like /prices.",
+            "linkUrlError": "[T] Start with https:// or /.",
+            "linkLabel": "[T] Button text",
+            "linkLabelPlaceholder": "[T] View prices",
+            "dismissible": "[T] Members can close it",
+            "newTitle": "[T] New banner",
+            "messagePlaceholder": "[T] Your message",
+            "color": "[T] Color",
+            "colorHelp": "[T] Banners shown together get different colors."
+        },
+        "admin": {
+            "title": "[T] Banners",
+            "back": "[T] Back to admin tools",
+            "description": "[T] Banners show under the profile tabs on members' training plans. Each has its own audience, dates and color. A member sees every live banner meant for them, newest first, each in a different color.",
+            "newBanner": "[T] New banner",
+            "empty": "[T] No banners yet.",
+            "loadError": "[T] The banners could not be loaded.",
+            "edit": "[T] Edit",
+            "delete": "[T] Delete",
+            "deleteTitle": "[T] Delete this banner?",
+            "deleteBody": "[T] It will be removed for everyone. To take it down only for now, set Who sees it to Hidden instead.",
+            "deleteError": "[T] The banner could not be deleted. Try again.",
+            "cancel": "[T] Cancel",
+            "closable": "[T] Members can close it",
+            "notClosable": "[T] Members can't close it",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "[T] Live",
+                "scheduled": "[T] Scheduled",
+                "ended": "[T] Ended",
+                "hidden": "[T] Hidden"
+            }
+        }
     }
 }

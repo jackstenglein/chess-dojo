@@ -1,12 +1,15 @@
-import { setSaleBanner } from '@/api/saleBannerApi';
+import { createBanner, updateBanner } from '@/api/bannerApi';
 import {
-    SALE_BANNER_CODE_MAX,
-    SALE_BANNER_LINK_LABEL_MAX,
-    SALE_BANNER_MESSAGE_MAX,
-    SALE_BANNER_PAID_TIERS,
-    SaleBannerAudience,
-    SaleBannerFields,
-} from '@jackstenglein/chess-dojo-common/src/saleBanner/api';
+    Banner,
+    BANNER_CODE_MAX,
+    BANNER_COLORS,
+    BANNER_LINK_LABEL_MAX,
+    BANNER_MESSAGE_MAX,
+    BANNER_PAID_TIERS,
+    BannerAudience,
+    BannerColor,
+    BannerFields,
+} from '@jackstenglein/chess-dojo-common/src/banner/api';
 import {
     Alert,
     Button,
@@ -18,42 +21,66 @@ import {
     FormControlLabel,
     FormGroup,
     FormHelperText,
+    FormLabel,
     MenuItem,
     Stack,
     Switch,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
 } from '@mui/material';
 import { DateTimePicker } from '@mui/x-date-pickers-pro';
 import { DateTime } from 'luxon';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { BANNER_PALETTE, BannerStrip } from './BannerStrip';
 
 /** The "Who sees it" choices. Hidden saves the banner turned off. */
-type Visibility = SaleBannerAudience | 'hidden';
+type Visibility = BannerAudience | 'hidden';
 
 const VISIBILITIES: Visibility[] = ['free', 'paid', 'all', 'hidden'];
 
-/** The admin's dialog for editing the sale banner. */
-export function SalesBannerEditor({
+/** Returns the fields of a new banner: shown to free members for a week from now. */
+export function newBannerFields(color: BannerColor = 'orange'): BannerFields {
+    const now = DateTime.now().startOf('minute');
+    return {
+        enabled: true,
+        audience: 'free',
+        paidTiers: [],
+        message: '',
+        code: '',
+        linkUrl: '',
+        linkLabel: '',
+        dismissible: true,
+        color,
+        startsAt: now.toUTC().toISO() ?? '',
+        endsAt: now.plus({ weeks: 1 }).toUTC().toISO() ?? '',
+    };
+}
+
+/** The admin's dialog for making a new banner or editing one. */
+export function BannerEditor({
     banner,
     onClose,
     onSaved,
 }: {
-    /** The banner as currently shown. */
-    banner: SaleBannerFields;
+    /** The banner to edit, or the starting fields of a new one. */
+    banner: Banner | BannerFields;
     onClose: () => void;
     /** Called with the banner once it is saved. */
-    onSaved: (banner: SaleBannerFields) => void;
+    onSaved: (banner: Banner) => void;
 }) {
-    const t = useTranslations('profile.trainingPlan.saleBanner.editor');
-    const tAudience = useTranslations('profile.trainingPlan.saleBanner.audience');
+    const t = useTranslations('banner.editor');
+    const tAudience = useTranslations('banner.audience');
+    const tColors = useTranslations('banner.colors');
+    const id = 'id' in banner ? banner.id : undefined;
     const [visibility, setVisibility] = useState<Visibility>(
         banner.enabled ? banner.audience : 'hidden',
     );
     // The audience kept while hidden, so hiding and showing again keeps it.
-    const [audience, setAudience] = useState<SaleBannerAudience>(banner.audience);
+    const [audience, setAudience] = useState<BannerAudience>(banner.audience);
     const [paidTiers, setPaidTiers] = useState<string[]>(
-        banner.paidTiers.length ? banner.paidTiers : [...SALE_BANNER_PAID_TIERS],
+        banner.paidTiers.length ? banner.paidTiers : [...BANNER_PAID_TIERS],
     );
     const [message, setMessage] = useState(banner.message);
     const [hasCode, setHasCode] = useState(!!banner.code);
@@ -62,6 +89,7 @@ export function SalesBannerEditor({
     const [linkUrl, setLinkUrl] = useState(banner.linkUrl);
     const [linkLabel, setLinkLabel] = useState(banner.linkLabel);
     const [dismissible, setDismissible] = useState(banner.dismissible);
+    const [color, setColor] = useState<BannerColor>(banner.color);
     const [startsAt, setStartsAt] = useState<DateTime | null>(DateTime.fromISO(banner.startsAt));
     const [endsAt, setEndsAt] = useState<DateTime | null>(DateTime.fromISO(banner.endsAt));
     const [saving, setSaving] = useState(false);
@@ -87,22 +115,24 @@ export function SalesBannerEditor({
         setSaving(true);
         setError('');
         try {
-            const resp = await setSaleBanner({
+            const fields: BannerFields = {
                 enabled: visibility !== 'hidden',
                 audience,
                 // Every paid tier is saved as none, so new tiers are included.
                 paidTiers:
-                    audience === 'paid' && paidTiers.length < SALE_BANNER_PAID_TIERS.length
-                        ? SALE_BANNER_PAID_TIERS.filter((tr) => paidTiers.includes(tr))
+                    audience === 'paid' && paidTiers.length < BANNER_PAID_TIERS.length
+                        ? BANNER_PAID_TIERS.filter((tr) => paidTiers.includes(tr))
                         : [],
                 message: message.trim(),
                 code: hasCode ? code.trim() : '',
                 linkUrl: hasLink ? linkUrl.trim() : '',
                 linkLabel: hasLink ? linkLabel.trim() : '',
                 dismissible,
+                color,
                 startsAt: startsAt.toUTC().toISO() ?? '',
                 endsAt: endsAt.toUTC().toISO() ?? '',
-            });
+            };
+            const resp = id ? await updateBanner({ id, ...fields }) : await createBanner(fields);
             onSaved(resp.data);
         } catch {
             setError(t('saveError'));
@@ -112,9 +142,20 @@ export function SalesBannerEditor({
 
     return (
         <Dialog open onClose={saving ? undefined : onClose} fullWidth maxWidth='sm'>
-            <DialogTitle>{t('title')}</DialogTitle>
+            <DialogTitle>{id ? t('title') : t('newTitle')}</DialogTitle>
             <DialogContent>
                 <Stack spacing={2.5} sx={{ pt: 1 }}>
+                    <BannerStrip
+                        data-testid='banner-preview'
+                        corners='all'
+                        banner={{
+                            message: message.trim() || t('messagePlaceholder'),
+                            code: hasCode ? code.trim() : '',
+                            linkUrl: hasLink ? linkUrl.trim() || '#' : '',
+                            linkLabel: linkLabel.trim() || t('linkLabelPlaceholder'),
+                            color,
+                        }}
+                    />
                     <TextField
                         select
                         label={t('visibility')}
@@ -138,7 +179,7 @@ export function SalesBannerEditor({
                     {visibility === 'paid' && (
                         <Stack sx={{ mt: '8px !important' }}>
                             <FormGroup row>
-                                {SALE_BANNER_PAID_TIERS.map((tier) => (
+                                {BANNER_PAID_TIERS.map((tier) => (
                                     <FormControlLabel
                                         key={tier}
                                         label={tAudience(`tiers.${tier}`)}
@@ -165,10 +206,41 @@ export function SalesBannerEditor({
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                         helperText={t('messageHelp')}
-                        error={message.trim().length === 0}
-                        slotProps={{ htmlInput: { maxLength: SALE_BANNER_MESSAGE_MAX } }}
+                        placeholder={t('messagePlaceholder')}
+                        slotProps={{ htmlInput: { maxLength: BANNER_MESSAGE_MAX } }}
                         fullWidth
                     />
+                    <Stack spacing={0.5}>
+                        <FormLabel>{t('color')}</FormLabel>
+                        <ToggleButtonGroup
+                            exclusive
+                            size='small'
+                            value={color}
+                            onChange={(_, value: BannerColor | null) => value && setColor(value)}
+                        >
+                            {BANNER_COLORS.map((c) => (
+                                <ToggleButton key={c} value={c} aria-label={tColors(c)}>
+                                    <Stack
+                                        direction='row'
+                                        spacing={1}
+                                        sx={{ alignItems: 'center' }}
+                                    >
+                                        <Stack
+                                            component='span'
+                                            sx={{
+                                                width: 16,
+                                                height: 16,
+                                                borderRadius: '50%',
+                                                bgcolor: BANNER_PALETTE[c].bg,
+                                            }}
+                                        />
+                                        <span>{tColors(c)}</span>
+                                    </Stack>
+                                </ToggleButton>
+                            ))}
+                        </ToggleButtonGroup>
+                        <FormHelperText>{t('colorHelp')}</FormHelperText>
+                    </Stack>
                     <Stack spacing={1}>
                         <FormControlLabel
                             control={
@@ -186,7 +258,7 @@ export function SalesBannerEditor({
                                 onChange={(e) => setCode(e.target.value)}
                                 helperText={t('codeHelp')}
                                 error={codeMissing}
-                                slotProps={{ htmlInput: { maxLength: SALE_BANNER_CODE_MAX } }}
+                                slotProps={{ htmlInput: { maxLength: BANNER_CODE_MAX } }}
                                 fullWidth
                             />
                         )}
@@ -219,7 +291,7 @@ export function SalesBannerEditor({
                                     error={labelMissing}
                                     placeholder={t('linkLabelPlaceholder')}
                                     slotProps={{
-                                        htmlInput: { maxLength: SALE_BANNER_LINK_LABEL_MAX },
+                                        htmlInput: { maxLength: BANNER_LINK_LABEL_MAX },
                                     }}
                                     sx={{ flex: 1 }}
                                 />

@@ -1,4 +1,5 @@
 import { RequestSnackbar } from '@/api/Request';
+import { SiteBanners } from '@/components/banner/SiteBanners';
 import { isFree, User } from '@/database/user';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { Box, Stack } from '@mui/material';
@@ -13,7 +14,6 @@ import { FullTrainingPlan } from './full/FullTrainingPlan';
 import { MiniScoreboard } from './MiniScoreboard';
 import { PinTaskDialog } from './PinTaskDialog';
 import { PlanMenu, useTrainingPlanSections } from './PlanMenu';
-import { SalesBanner } from './SalesBanner';
 import { isStarterPlanActive } from './starter/starterPlan';
 import { StarterPlanSuggestion } from './starter/StarterPlanSuggestion';
 import { StarterPreviewMode, useStarterPlanPreview } from './starter/starterPreview';
@@ -64,9 +64,8 @@ export function TrainingPlanTab({ user }: { user: User }) {
     // plan page and the join page go without them.
     const showPlan = !showStarterPlan && !showCreatePlan && !showJoinPrompt;
     const anySection = showPlan && (sections.showToday || sections.showWeek);
-    // The current sale, if any, shows right under the profile tabs to the members it
-    // is for (SalesBanner decides). Admins always see it, to edit it.
-    const showSale = trainingPlan.isCurrentUser;
+    // Live banners show right under the profile tabs to the members they are for.
+    const showBanners = trainingPlan.isCurrentUser;
     const tier = isFree(user)
         ? SubscriptionTier.Free
         : user.subscriptionTier || SubscriptionTier.Basic;
@@ -86,10 +85,11 @@ export function TrainingPlanTab({ user }: { user: User }) {
 
     return (
         <Box sx={{ mb: 6 }}>
-            {showSale && (
+            {showBanners && (
                 // Pulled up through the tab panel's top padding, so it hangs from the tabs.
+                // With no banner, the two margins cancel out.
                 <Box sx={{ mt: -3, mb: 3 }}>
-                    <SalesBanner tier={tier} isAdmin={user.isAdmin} />
+                    <SiteBanners tier={tier} isAdmin={user.isAdmin} />
                 </Box>
             )}
 
