@@ -586,7 +586,13 @@ export const ADMIN_RESULT_CATEGORIES = [
 ] as const;
 
 /** The tactics trainers whose attempts are counted. */
-export const ADMIN_TACTICS_TOOLS = ['rush', 'checkmate', 'mateInOne', 'squareColors'] as const;
+export const ADMIN_TACTICS_TOOLS = [
+    'rush',
+    'checkmate',
+    'mateInOne',
+    'squareColors',
+    'forger',
+] as const;
 export type AdminTacticsTool = (typeof ADMIN_TACTICS_TOOLS)[number];
 
 /**
@@ -627,10 +633,13 @@ export interface AdminResults {
     categoryMinutes: Record<'paid' | 'free', Record<string, number[]>>;
     /**
      * Attempts each day in each tactics trainer: Dojo Rush runs, checkmate
-     * trainer puzzles, mate-in-one runs and square colour runs; by members who
-     * were subscribed that day (paid) and by everyone else (free).
+     * trainer puzzles, mate-in-one runs, square colour runs and Tactics Forger
+     * puzzles; by members who were subscribed that day (paid) and by everyone
+     * else (free).
      */
     tactics: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
+    /** The minutes spent on those attempts. Missing from numbers built before it was added. */
+    tacticsMinutes?: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
     /** Where the subscription dates came from, in members. */
     sources: AdminLifetime['sources'];
 }
