@@ -33,7 +33,7 @@
         "@googleapis/youtube": "^39.0.1",
         "@jackstenglein/chess": "catalog:",
         "@jackstenglein/chess-dojo-common": "workspace:*",
-        "@opensearch-project/opensearch": "^3.9.0",
+        "@opensearch-project/opensearch": "^3.10.0",
         "@savi2w/chess-tcn": "catalog:",
         "adm-zip": "^0.6.1",
         "aws-lambda": "^1.0.7",
