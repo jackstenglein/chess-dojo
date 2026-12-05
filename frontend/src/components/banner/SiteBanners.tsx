@@ -1,9 +1,10 @@
-import { listBanners } from '@/api/bannerApi';
+import { listBanners, listPublicBanners } from '@/api/bannerApi';
 import {
     Banner,
     BANNER_REAPPEAR_MS,
     BANNER_TYPE,
     bannersForMember,
+    bannersForVisitors,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { Close, Edit } from '@mui/icons-material';
@@ -33,6 +34,7 @@ export const DEFAULT_BANNER: Omit<Banner, 'message' | 'linkLabel'> = {
     linkUrl: 'https://www.chessdojo.club/prices',
     dismissible: true,
     reappearsDaily: false,
+    showToVisitors: false,
     color: 'orange',
     startsAt: '2026-11-24T00:00:00.000Z',
     endsAt: '2026-12-13T08:00:00.000Z',
@@ -41,12 +43,19 @@ export const DEFAULT_BANNER: Omit<Banner, 'message' | 'linkLabel'> = {
     updatedBy: '',
 };
 
+/** Who is looking: a member on a tier (maybe an admin), or a visitor not signed in. */
+export type BannerViewer = { tier: SubscriptionTier; isAdmin: boolean } | { visitor: true };
+
 /**
- * The banners for the viewer's tier that are live now, stacked under the profile tabs
- * in different colors. Members can close those that allow it. Admins can't close them
- * but get a pencil to edit each one; they make new banners at /admin/banners.
+ * The banners live now for the viewer, stacked in different colors: under the profile
+ * tabs for members, at the top of the home page for visitors who are not signed in.
+ * Members and visitors can close those that allow it. Admins can't close them but get a
+ * pencil to edit each one; they make new banners at /admin/banners.
  */
-export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin: boolean }) {
+export function SiteBanners(props: BannerViewer) {
+    const visitor = 'visitor' in props;
+    const isAdmin = !visitor && props.isAdmin;
+    const tier = visitor ? undefined : props.tier;
     const t = useTranslations('banner');
     // undefined while loading.
     const [banners, setBanners] = useState<Banner[]>();
@@ -64,6 +73,14 @@ export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin
                 setBanners(list);
             }
         };
+        if (visitor) {
+            listPublicBanners()
+                .then((resp) => show(resp.data.banners))
+                .catch(() => show([]));
+            return () => {
+                cancelled = true;
+            };
+        }
         listBanners()
             .then((resp) => show(resp.data.banners))
             .catch(() =>
@@ -78,15 +95,17 @@ export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin
         return () => {
             cancelled = true;
         };
-    }, [t]);
+    }, [t, visitor]);
 
     if (!banners) {
         return null;
     }
 
-    const shown = bannersForMember(banners, tier, new Date(loadedAt)).filter(
-        (b) => isAdmin || !isClosed(b, closed[dismissKey(b)], loadedAt),
-    );
+    const live =
+        tier === undefined
+            ? bannersForVisitors(banners, new Date(loadedAt))
+            : bannersForMember(banners, tier, new Date(loadedAt));
+    const shown = live.filter((b) => isAdmin || !isClosed(b, closed[dismissKey(b)], loadedAt));
     if (shown.length === 0) {
         return null;
     }
@@ -98,7 +117,8 @@ export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin
                     <BannerStrip
                         key={banner.id}
                         banner={banner}
-                        corners={i === shown.length - 1 ? 'bottom' : 'none'}
+                        // A visitor's banners span the page under the navbar, so they stay square.
+                        corners={!visitor && i === shown.length - 1 ? 'bottom' : 'none'}
                         actions={
                             isAdmin
                                 ? banner.id !== DEFAULT_BANNER_ID && (

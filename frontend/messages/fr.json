@@ -4696,6 +4696,8 @@
             "hidden": "Masquée (admins uniquement)",
             "hiddenHelp": "Enregistrée mais pas affichée aux membres.",
             "noTiers": "Choisissez au moins un niveau payant.",
+            "showToVisitors": "Montrer aussi aux visiteurs non connectés",
+            "showToVisitorsHelp": "Sur la page d’accueil, tout en haut.",
             "hasCode": "Afficher un code de réduction",
             "hasLink": "Afficher un bouton avec lien",
             "linkUrl": "Lien",
@@ -4737,7 +4739,8 @@
                 "scheduled": "Programmée",
                 "ended": "Terminée",
                 "hidden": "Masquée"
-            }
+            },
+            "visitors": "visiteurs non connectés"
         }
     },
     "material": {

@@ -41,6 +41,18 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
+  listPublic:
+    handler: listPublic.handler
+    events:
+      - httpApi:
+          path: /public/banners
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt BannersTable.Arn
+
   create:
     handler: create.handler
     events:
