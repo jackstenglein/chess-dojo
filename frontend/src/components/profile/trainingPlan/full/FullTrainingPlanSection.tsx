@@ -9,7 +9,7 @@ import {
 } from '@/database/requirement';
 import { User } from '@/database/user';
 import { ProgressText } from '@/scoreboard/ScoreboardProgress';
-import { Add, Checklist } from '@mui/icons-material';
+import { Add } from '@mui/icons-material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {
     Accordion,
@@ -17,7 +17,6 @@ import {
     AccordionSummary,
     Box,
     Button,
-    Divider,
     Grid,
     LinearProgress,
     Stack,
@@ -28,7 +27,6 @@ import { useMemo, useState } from 'react';
 import { CategoryLabel } from '../CategoryLabel';
 import CustomTaskEditor from '../CustomTaskEditor';
 import { ScheduleClassicalGame } from '../ScheduleClassicalGame';
-import { SectionLabel } from '../SectionLabel';
 import { SCHEDULE_CLASSICAL_GAME_TASK_ID } from '../suggestedTasks';
 import { FullTrainingPlanItem } from './FullTrainingPlanItem';
 
@@ -36,10 +34,10 @@ import { FullTrainingPlanItem } from './FullTrainingPlanItem';
 export interface Section {
     /** The category of the section. */
     category: RequirementCategory;
-    /** The uncompleted tasks to display in the section. */
-    uncompletedTasks: (Requirement | CustomTask)[];
-    /** The completed tasks in the section. */
-    completedTasks: (Requirement | CustomTask)[];
+    /** The section's tasks in plan order, finished ones included. */
+    tasks: (Requirement | CustomTask)[];
+    /** How many of the tasks are complete. */
+    completedCount: number;
     /** The color of the icon in the section header and the progress bar. */
     color?: string;
     /** The value of the progress bar for the section. */
@@ -63,10 +61,6 @@ interface TrainingPlanSectionProps {
     onPinClick: (req: Requirement | CustomTask) => void;
     /** The set of pinned tasks. */
     pinnedTasks: (Requirement | CustomTask)[];
-    /** Whether to show completed tasks */
-    showCompleted: boolean;
-    /** Callback to set whether to show completed tasks. */
-    setShowCompleted: (v: boolean) => void;
 }
 
 export function FullTrainingPlanSection({
@@ -78,11 +72,8 @@ export function FullTrainingPlanSection({
     cohort,
     onPinClick,
     pinnedTasks,
-    showCompleted,
-    setShowCompleted,
 }: TrainingPlanSectionProps) {
     const t = useTranslations('profile.trainingPlan.full');
-    const tCommon = useTranslations('profile.trainingPlan.common');
     const isFreeTier = useFreeTier();
     const [showCustomTaskEditor, setShowCustomTaskEditor] = useState(false);
     const preventCategoryTranslation =
@@ -95,8 +86,8 @@ export function FullTrainingPlanSection({
         if (!isFreeTier) {
             return 0;
         }
-        return section.uncompletedTasks.filter((r) => isRequirement(r) && !r.isFree).length;
-    }, [section.uncompletedTasks, isFreeTier]);
+        return section.tasks.filter((r) => isRequirement(r) && !r.isFree).length;
+    }, [section.tasks, isFreeTier]);
 
     return (
         <Accordion
@@ -184,8 +175,8 @@ export function FullTrainingPlanSection({
                         sx={{ display: { xs: 'initial', sm: 'none' } }}
                     >
                         <ProgressText
-                            value={section.completedTasks.length}
-                            max={section.completedTasks.length + section.uncompletedTasks.length}
+                            value={section.completedCount}
+                            max={section.tasks.length}
                             min={0}
                         />
                     </Grid>
@@ -195,8 +186,9 @@ export function FullTrainingPlanSection({
                 data-testid={`progress-category-${section.category}`}
                 sx={{ pt: 0, borderTop: 1, borderColor: 'divider' }}
             >
+                {/* Finished tasks stay in their place, showing how far past the goal they went. */}
                 <TaskList
-                    tasks={section.uncompletedTasks}
+                    tasks={section.tasks}
                     user={user}
                     cohort={cohort}
                     isFreeTier={isFreeTier}
@@ -204,54 +196,6 @@ export function FullTrainingPlanSection({
                     onPinClick={onPinClick}
                     pinnedTasks={pinnedTasks}
                 />
-
-                {section.completedTasks.length > 0 &&
-                    (showCompleted ? (
-                        <>
-                            <Stack
-                                direction='row'
-                                sx={{
-                                    alignItems: 'center',
-                                    mt: 4,
-                                    mb: 1,
-                                }}
-                            >
-                                <Checklist sx={{ fontSize: '1rem', color: 'text.secondary' }} />
-                                <Box sx={{ ml: 0.75, flexGrow: 1 }}>
-                                    <SectionLabel>{t('completedTasks')}</SectionLabel>
-                                </Box>
-                                <Button
-                                    color='inherit'
-                                    sx={{ color: 'text.secondary', textTransform: 'none' }}
-                                    onClick={() => setShowCompleted(false)}
-                                >
-                                    {tCommon('hide')}
-                                </Button>
-                            </Stack>
-
-                            <Divider sx={{ mb: 2 }} />
-                            <TaskList
-                                tasks={section.completedTasks}
-                                user={user}
-                                cohort={cohort}
-                                isFreeTier={isFreeTier}
-                                isCurrentUser={isCurrentUser}
-                                onPinClick={onPinClick}
-                                pinnedTasks={pinnedTasks}
-                            />
-                        </>
-                    ) : (
-                        <>
-                            <Button
-                                color='inherit'
-                                sx={{ my: 1.5, color: 'text.secondary', textTransform: 'none' }}
-                                onClick={() => setShowCompleted(true)}
-                            >
-                                {t('showCompleted', { count: section.completedTasks.length })}
-                            </Button>
-                            <Divider />
-                        </>
-                    ))}
 
                 {!isFreeTier && isCustomTaskCategory(section.category) && isCurrentUser && (
                     <Button
