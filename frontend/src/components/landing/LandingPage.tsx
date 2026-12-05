@@ -1,6 +1,7 @@
 'use client';
 
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { SiteBanners } from '@/components/banner/SiteBanners';
 import { Community } from '@/components/landing/Community';
 import { Features } from '@/components/landing/Features';
 import { barlowCondensed } from '@/components/landing/fonts';
@@ -49,6 +50,8 @@ export const LandingPage = () => {
 
     return (
         <Box sx={{ '--stats-height': '100px' }}>
+            {/* Banners marked for signed-out visitors, such as a sale, above everything else. */}
+            {auth.status === AuthStatus.Unauthenticated && <SiteBanners visitor />}
             <MainLanding />
             <Features />
             <LiveClasses />

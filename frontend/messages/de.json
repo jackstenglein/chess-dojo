@@ -4696,6 +4696,8 @@
             "hidden": "Ausgeblendet (nur Admins)",
             "hiddenHelp": "Gespeichert, aber Mitgliedern nicht angezeigt.",
             "noTiers": "Wähle mindestens eine bezahlte Stufe.",
+            "showToVisitors": "Auch nicht angemeldeten Besuchern zeigen",
+            "showToVisitorsHelp": "Auf der Startseite, ganz oben.",
             "hasCode": "Rabattcode anzeigen",
             "hasLink": "Link-Button anzeigen",
             "linkUrl": "Link",
@@ -4737,7 +4739,8 @@
                 "scheduled": "Geplant",
                 "ended": "Beendet",
                 "hidden": "Ausgeblendet"
-            }
+            },
+            "visitors": "nicht angemeldete Besucher"
         }
     },
     "material": {

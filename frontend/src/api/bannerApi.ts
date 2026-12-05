@@ -18,6 +18,13 @@ export function listBanners(all = false): Promise<AxiosResponse<ListBannersRespo
     });
 }
 
+/** Lists the banners for visitors who are not signed in. Needs no sign-in. */
+export function listPublicBanners(): Promise<AxiosResponse<ListBannersResponse>> {
+    return axiosService.get<ListBannersResponse>('/public/banners', {
+        functionName: 'listPublicBanners',
+    });
+}
+
 /** Creates a banner. Admins only. */
 export function createBanner(request: CreateBannerRequest): Promise<AxiosResponse<Banner>> {
     return axiosService.post<Banner>('/banners', request, {
