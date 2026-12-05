@@ -34,40 +34,35 @@ const largeBoardPanelWidth = 200;
 
 export const RESTORE_GUTTER_WIDTH = 36;
 
-/** Fit the board without changing the normal layout or the visible panels' widths. */
-export function getFittedSizes(
-    sizes: AreaSizes,
-    parentWidth: number,
-    showUnderboard: boolean,
-    showPgn: boolean,
-): AreaSizes {
-    const leftInRow = showUnderboard && sizes.breakpoint === 'md';
-    const rightInRow = showPgn && sizes.breakpoint !== 'xs';
-    const panelCount = Number(leftInRow) + Number(rightInRow);
-    const availableWidth = parentWidth - sizes.padding;
-    const boardSize = Math.max(
-        1,
-        Math.min(
-            availableWidth -
-                RESTORE_GUTTER_WIDTH -
-                panelCount * sizes.spacing -
-                (leftInRow ? sizes.underboard.width : 0) -
-                (rightInRow ? sizes.pgn.width : 0),
-            getMaxBoardAreaHeight(),
-        ),
-    );
-    return {
+/**
+ * Sizes for when the board's bars are hidden: the board keeps its size and can still be resized,
+ * now into the height the player headers and board buttons freed. The restore buttons' gutter
+ * comes out of a side panel's width, so the board doesn't shrink to make room for it.
+ */
+export function getBarsHiddenSizes(sizes: AreaSizes, options: BoardLayoutOptions = {}): AreaSizes {
+    if (sizes.breakpoint === 'xs') {
+        // The side panels sit below the board, so the gutter can only come from the board.
+        const boardSize = Math.max(
+            1,
+            Math.min(sizes.board.width, sizes.availableWidth - RESTORE_GUTTER_WIDTH),
+        );
+        return { ...sizes, board: { ...sizes.board, width: boardSize, height: boardSize } };
+    }
+    const room: AreaSizes = {
         ...sizes,
-        availableWidth,
-        board: {
-            ...sizes.board,
-            width: boardSize,
-            height: boardSize,
-            minWidth: boardSize,
-            maxWidth: boardSize,
-            minHeight: boardSize,
-            maxHeight: boardSize,
-        },
+        availableWidth: sizes.availableWidth - RESTORE_GUTTER_WIDTH,
+    };
+    const panel = sizes.pgn.width > 0 ? 'pgn' : sizes.underboard.width > 0 ? 'underboard' : null;
+    if (panel) {
+        const shrink = Math.max(0, Math.min(RESTORE_GUTTER_WIDTH, sizes[panel].width - 100));
+        room[panel] = { ...sizes[panel], width: sizes[panel].width - shrink };
+    }
+    const next = getNewSizes(room, true, { ...options, hideBoardButtons: true });
+    const boardSize = Math.min(next.board.width, next.board.maxWidth, next.board.maxHeight);
+    return {
+        ...next,
+        availableWidth: sizes.availableWidth,
+        board: { ...next.board, width: boardSize, height: boardSize },
     };
 }
 

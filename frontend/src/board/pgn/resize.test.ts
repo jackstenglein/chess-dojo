@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-    getFittedSizes,
+    getBarsHiddenSizes,
     getNewSizes,
     getSizes,
     resizeSidePanel,
@@ -90,55 +90,30 @@ describe('collapsible panel sizing', () => {
     });
 });
 
-describe('board fitting with hidden bars', () => {
-    it.each([390, 599, 600, 899, 900, 1400])(
-        'fits viewport and visible panels at %ipx',
-        (width) => {
-            for (const height of [400, 1000]) {
-                window.innerHeight = height;
-                const normal = getSizes(width, true, false, { showPanelControls: true });
-                for (const left of [false, true]) {
-                    for (const right of [false, true]) {
-                        const fitted = getFittedSizes(normal, width, left, right);
-                        const rowPanels =
-                            (width >= 900 && left ? normal.underboard.width + normal.spacing : 0) +
-                            (width >= 600 && right ? normal.pgn.width + normal.spacing : 0);
-                        expect(fitted.board.width).toBe(fitted.board.height);
-                        expect(
-                            fitted.board.width + rowPanels + RESTORE_GUTTER_WIDTH + normal.padding,
-                        ).toBeLessThanOrEqual(width + 0.001);
-                        expect(fitted.board.height).toBeLessThanOrEqual(height - 80 - 64);
-                        expect(fitted.pgn.width).toBe(normal.pgn.width);
-                        expect(fitted.underboard.width).toBe(normal.underboard.width);
-                    }
-                }
-            }
-        },
-    );
-
-    it('reclaims header and control height without mutating the normal layout', () => {
+describe('board sizing with hidden bars', () => {
+    it('keeps the board size and lets it grow into the freed height', () => {
         window.innerHeight = 800;
         const normal = getSizes(1800, true, false, { showPanelControls: true });
         const saved = structuredClone(normal);
-        const fitted = getFittedSizes(normal, 1800, false, false);
-        expect(fitted.board.width - normal.board.width).toBeCloseTo(2 * 27.9833 + 48);
+        const hidden = getBarsHiddenSizes(normal, { showPanelControls: true });
+        expect(hidden.board.width).toBe(normal.board.width);
+        expect(hidden.board.height).toBe(normal.board.height);
+        expect(hidden.pgn.width).toBe(normal.pgn.width - RESTORE_GUTTER_WIDTH);
+        expect(hidden.board.maxHeight).toBeGreaterThan(normal.board.maxHeight);
         expect(normal).toEqual(saved);
     });
 
-    it('shrinks when a panel is revealed and expands when a visible panel is resized smaller', () => {
+    it('leaves room for the restore buttons', () => {
         window.innerHeight = 2000;
-        const initial = getSizes(1200, true, false, { showPanelControls: true });
-        const normal = { ...initial, underboard: { ...initial.underboard, width: 300 } };
-        const hidden = getFittedSizes(normal, 1200, false, false);
-        const revealed = getFittedSizes(normal, 1200, true, false);
-        expect(revealed.board.width).toBeLessThan(hidden.board.width);
-        const resized = getFittedSizes(
-            { ...normal, underboard: { ...normal.underboard, width: 200 } },
-            1200,
-            true,
-            false,
-        );
-        expect(resized.board.width).toBeGreaterThan(revealed.board.width);
+        const normal = getSizes(1400, true, false, { showPanelControls: true });
+        const hidden = getBarsHiddenSizes(normal, { showPanelControls: true });
+        expect(
+            hidden.board.maxWidth +
+                hidden.underboard.width +
+                hidden.pgn.width +
+                RESTORE_GUTTER_WIDTH,
+        ).toBeLessThanOrEqual(normal.availableWidth + 0.001);
+        expect(hidden.board.width).toBeLessThanOrEqual(hidden.board.maxWidth);
     });
 });
 
