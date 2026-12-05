@@ -35,34 +35,67 @@ const largeBoardPanelWidth = 200;
 export const RESTORE_GUTTER_WIDTH = 36;
 
 /**
- * Sizes for when the board's bars are hidden: the board keeps its size and can still be resized,
- * now into the height the player headers and board buttons freed. The restore buttons' gutter
- * comes out of a side panel's width, so the board doesn't shrink to make room for it.
+ * Sizes for when the board's bars are hidden. The board grows to fill the room the bars and any
+ * hidden panels freed, narrowing visible side panels (down to the large-board panel width) if it
+ * needs their width. `boardSize` is a size the user chose in this mode; it is kept if it fits.
+ * Side panels get back any width the board doesn't use. The normal layout is not changed.
  */
-export function getBarsHiddenSizes(sizes: AreaSizes, options: BoardLayoutOptions = {}): AreaSizes {
+export function getBarsHiddenSizes(
+    sizes: AreaSizes,
+    visible: { underboard: boolean; pgn: boolean },
+    options: BoardLayoutOptions = {},
+    boardSize?: number | null,
+): AreaSizes {
     if (sizes.breakpoint === 'xs') {
         // The side panels sit below the board, so the gutter can only come from the board.
-        const boardSize = Math.max(
+        const size = Math.max(
             1,
-            Math.min(sizes.board.width, sizes.availableWidth - RESTORE_GUTTER_WIDTH),
+            Math.min(boardSize ?? sizes.board.width, sizes.availableWidth - RESTORE_GUTTER_WIDTH),
         );
-        return { ...sizes, board: { ...sizes.board, width: boardSize, height: boardSize } };
+        return { ...sizes, board: { ...sizes.board, width: size, height: size } };
     }
-    const room: AreaSizes = {
-        ...sizes,
-        availableWidth: sizes.availableWidth - RESTORE_GUTTER_WIDTH,
-    };
-    const panel = sizes.pgn.width > 0 ? 'pgn' : sizes.underboard.width > 0 ? 'underboard' : null;
-    if (panel) {
-        const shrink = Math.max(0, Math.min(RESTORE_GUTTER_WIDTH, sizes[panel].width - 100));
-        room[panel] = { ...sizes[panel], width: sizes[panel].width - shrink };
+
+    const maxHeight = getMaxBoardHeight(
+        true,
+        options.showPanelControls,
+        true,
+        options.extraControlsHeight,
+    );
+    const leftInRow = visible.underboard && sizes.breakpoint === 'md';
+    const rightInRow = visible.pgn;
+    let leftWidth = leftInRow ? sizes.underboard.width : 0;
+    let rightWidth = rightInRow ? sizes.pgn.width : 0;
+    const room = sizes.availableWidth - RESTORE_GUTTER_WIDTH;
+    const target = Math.min(maxHeight, boardSize ?? Infinity);
+
+    let needed = target - (room - leftWidth - rightWidth);
+    for (const side of ['right', 'left'] as const) {
+        if (needed <= 0) break;
+        const width = side === 'right' ? rightWidth : leftWidth;
+        const give = Math.max(0, Math.min(needed, width - largeBoardPanelWidth));
+        if (side === 'right') rightWidth -= give;
+        else leftWidth -= give;
+        needed -= give;
     }
-    const next = getNewSizes(room, true, { ...options, hideBoardButtons: true });
-    const boardSize = Math.min(next.board.width, next.board.maxWidth, next.board.maxHeight);
+
+    const maxBoard = Math.max(1, Math.min(maxHeight, room - leftWidth - rightWidth));
+    const size = Math.min(target, maxBoard);
+    // Give the visible panels back whatever width the board leaves unused.
+    const spare = room - leftWidth - rightWidth - size;
+    if (spare > 0 && rightInRow) {
+        rightWidth = Math.min(sizes.pgn.width, rightWidth + spare);
+    }
     return {
-        ...next,
-        availableWidth: sizes.availableWidth,
-        board: { ...next.board, width: boardSize, height: boardSize },
+        ...sizes,
+        board: {
+            ...sizes.board,
+            width: size,
+            height: size,
+            maxWidth: maxBoard,
+            maxHeight: maxBoard,
+        },
+        underboard: leftInRow ? { ...sizes.underboard, width: leftWidth } : sizes.underboard,
+        pgn: rightInRow ? { ...sizes.pgn, width: rightWidth } : sizes.pgn,
     };
 }
 

@@ -90,6 +90,8 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     const [sizes, setSizes] = useState<AreaSizes | null>(null);
     const [barsHiddenState, setBarsHidden] = useState(false);
     const barsHidden = allowPanelHiding && barsHiddenState;
+    /** A board size the user chose while the bars are hidden; null means as big as fits. */
+    const [hiddenBoardSize, setHiddenBoardSize] = useState<number | null>(null);
 
     const calcSizes = useCallback(() => {
         const parentWidth = getParentWidth();
@@ -124,6 +126,10 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
 
     const onResize = useCallback(
         (area: 'board' | 'underboard' | 'pgn') => (width: number, height: number) => {
+            if (barsHidden && area === 'board') {
+                setHiddenBoardSize(width);
+                return;
+            }
             setSizes((sizes) => {
                 if (!sizes) {
                     sizes = calcSizes();
@@ -163,6 +169,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
             showPanelControls,
             hideBoardButtons,
             extraControlsHeight,
+            barsHidden,
         ],
     );
 
@@ -171,11 +178,12 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     }
 
     const displayedSizes = barsHidden
-        ? getBarsHiddenSizes(sizes, {
-              showPgn: hasRightPanel,
-              showPanelControls,
-              extraControlsHeight,
-          })
+        ? getBarsHiddenSizes(
+              sizes,
+              { underboard: showUnderboard, pgn: showPgn },
+              { showPanelControls, extraControlsHeight },
+              hiddenBoardSize,
+          )
         : sizes;
 
     const showRightSymbols = showNagControls && hasRightPanel && showPgn;
@@ -238,7 +246,10 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                     hideResize: sizes.breakpoint === 'xs',
                     barsHidden,
                     onToggleBars: allowPanelHiding
-                        ? () => setBarsHidden((hidden) => !hidden)
+                        ? () => {
+                              setBarsHidden((hidden) => !hidden);
+                              setHiddenBoardSize(null);
+                          }
                         : undefined,
                     showPlayerHeaders,
                     hideBoardButtons,

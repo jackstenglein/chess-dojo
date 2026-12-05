@@ -91,29 +91,60 @@ describe('collapsible panel sizing', () => {
 });
 
 describe('board sizing with hidden bars', () => {
-    it('keeps the board size and lets it grow into the freed height', () => {
+    const both = { underboard: true, pgn: true };
+
+    it('fills the freed height without changing the normal layout', () => {
         window.innerHeight = 800;
         const normal = getSizes(1800, true, false, { showPanelControls: true });
         const saved = structuredClone(normal);
-        const hidden = getBarsHiddenSizes(normal, { showPanelControls: true });
-        expect(hidden.board.width).toBe(normal.board.width);
-        expect(hidden.board.height).toBe(normal.board.height);
-        expect(hidden.pgn.width).toBe(normal.pgn.width - RESTORE_GUTTER_WIDTH);
-        expect(hidden.board.maxHeight).toBeGreaterThan(normal.board.maxHeight);
+        const hidden = getBarsHiddenSizes(normal, both, { showPanelControls: true });
+        expect(hidden.board.width).toBeGreaterThan(normal.board.width);
+        expect(hidden.board.width).toBe(hidden.board.height);
+        expect(hidden.board.width).toBeLessThanOrEqual(800 - 80 - 64);
         expect(normal).toEqual(saved);
     });
 
-    it('leaves room for the restore buttons', () => {
+    it('fits the row, narrowing visible panels no further than the large-board width', () => {
+        for (const width of [600, 899, 900, 1100, 1400, 1800]) {
+            for (const height of [400, 1000, 2000]) {
+                window.innerHeight = height;
+                const normal = getSizes(width, true, false, { showPanelControls: true });
+                for (const underboard of [false, true]) {
+                    for (const pgn of [false, true]) {
+                        const hidden = getBarsHiddenSizes(
+                            normal,
+                            { underboard, pgn },
+                            { showPanelControls: true },
+                        );
+                        const left = underboard && width >= 900 ? hidden.underboard.width : 0;
+                        const right = pgn ? hidden.pgn.width : 0;
+                        expect(
+                            hidden.board.width + left + right + RESTORE_GUTTER_WIDTH,
+                        ).toBeLessThanOrEqual(normal.availableWidth + 0.001);
+                        if (pgn) {
+                            expect(hidden.pgn.width).toBeGreaterThanOrEqual(
+                                Math.min(200, normal.pgn.width),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    it('grows into hidden panels and keeps a size the user chose', () => {
         window.innerHeight = 2000;
         const normal = getSizes(1400, true, false, { showPanelControls: true });
-        const hidden = getBarsHiddenSizes(normal, { showPanelControls: true });
-        expect(
-            hidden.board.maxWidth +
-                hidden.underboard.width +
-                hidden.pgn.width +
-                RESTORE_GUTTER_WIDTH,
-        ).toBeLessThanOrEqual(normal.availableWidth + 0.001);
-        expect(hidden.board.width).toBeLessThanOrEqual(hidden.board.maxWidth);
+        const withPanels = getBarsHiddenSizes(normal, both, { showPanelControls: true });
+        const alone = getBarsHiddenSizes(
+            normal,
+            { underboard: false, pgn: false },
+            { showPanelControls: true },
+        );
+        expect(alone.board.width).toBeGreaterThan(withPanels.board.width);
+        const chosen = getBarsHiddenSizes(normal, both, { showPanelControls: true }, 300);
+        expect(chosen.board.width).toBe(300);
+        expect(chosen.pgn.width).toBe(normal.pgn.width);
     });
 });
 
