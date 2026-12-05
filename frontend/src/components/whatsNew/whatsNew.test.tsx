@@ -1,5 +1,7 @@
+import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
     createWhatsNewCardRequestSchema,
+    isWhatsNewCardForTier,
     WhatsNewCard,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
@@ -103,5 +105,45 @@ describe('WhatsNewCardItem', () => {
         expect(screen.getByText('Open')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button'));
         expect(onClick).toHaveBeenCalled();
+    });
+});
+
+describe('isWhatsNewCardForTier', () => {
+    const { Free, Basic, Lecture, GameReview } = SubscriptionTier;
+
+    it('shows cards without an audience to everyone', () => {
+        for (const tier of [Free, Basic, Lecture, GameReview]) {
+            expect(isWhatsNewCardForTier({}, tier)).toBe(true);
+            expect(isWhatsNewCardForTier({ audience: 'all' }, tier)).toBe(true);
+        }
+    });
+
+    it('shows free cards only to free members', () => {
+        expect(isWhatsNewCardForTier({ audience: 'free' }, Free)).toBe(true);
+        expect(isWhatsNewCardForTier({ audience: 'free' }, Basic)).toBe(false);
+    });
+
+    it('shows paid cards to every paid tier, or only the chosen ones', () => {
+        expect(isWhatsNewCardForTier({ audience: 'paid' }, Free)).toBe(false);
+        expect(isWhatsNewCardForTier({ audience: 'paid', paidTiers: [] }, Lecture)).toBe(true);
+        const workshopOnly: Pick<WhatsNewCard, 'audience' | 'paidTiers'> = {
+            audience: 'paid',
+            paidTiers: [Lecture],
+        };
+        expect(isWhatsNewCardForTier(workshopOnly, Lecture)).toBe(true);
+        expect(isWhatsNewCardForTier(workshopOnly, Basic)).toBe(false);
+        expect(isWhatsNewCardForTier(workshopOnly, GameReview)).toBe(false);
+    });
+
+    it('defaults new cards to all members and rejects Free as a paid tier', () => {
+        const base = { title: 'T', description: '', link: '/x' };
+        expect(createWhatsNewCardRequestSchema.parse(base).audience).toBe('all');
+        expect(
+            createWhatsNewCardRequestSchema.safeParse({
+                ...base,
+                audience: 'paid',
+                paidTiers: [Free],
+            }).success,
+        ).toBe(false);
     });
 });

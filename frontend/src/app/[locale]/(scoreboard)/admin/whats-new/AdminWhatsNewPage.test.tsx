@@ -95,4 +95,47 @@ describe('AdminWhatsNewPage', () => {
         );
         expect(api.createWhatsNewCard.mock.calls[0][0]).not.toHaveProperty('imageUrl');
     });
+
+    it('limits a card to chosen paid tiers', async () => {
+        renderPage();
+        await screen.findByText('No cards yet.');
+        fireEvent.click(screen.getByText('Dojo Rush'));
+
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: /Who sees it/ }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Paid members' }));
+        fireEvent.click(screen.getByLabelText('Core'));
+        fireEvent.click(screen.getByLabelText('Workshop'));
+        fireEvent.click(screen.getByLabelText('Sensei Review'));
+        expect(screen.getByText('Pick at least one paid tier')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Create card' })).toBeDisabled();
+
+        fireEvent.click(screen.getByLabelText('Sensei Review'));
+        fireEvent.click(screen.getByRole('button', { name: 'Create card' }));
+        await waitFor(() =>
+            expect(api.createWhatsNewCard).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    active: true,
+                    audience: 'paid',
+                    paidTiers: ['GAME_REVIEW'],
+                }),
+            ),
+        );
+        expect(await screen.findByTestId('whats-new-audience')).toHaveTextContent(
+            'Paid: Sensei Review',
+        );
+    });
+
+    it('saves a hidden card as inactive', async () => {
+        renderPage();
+        await screen.findByText('No cards yet.');
+        fireEvent.click(screen.getByText('Dojo Rush'));
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: /Who sees it/ }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Hidden (admins only)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create card' }));
+        await waitFor(() =>
+            expect(api.createWhatsNewCard).toHaveBeenCalledWith(
+                expect.objectContaining({ active: false, audience: 'all', paidTiers: [] }),
+            ),
+        );
+    });
 });

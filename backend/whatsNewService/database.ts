@@ -1,6 +1,6 @@
 'use strict';
 
-import { QueryCommand } from '@aws-sdk/client-dynamodb';
+import { QueryCommand, QueryCommandOutput } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { WHATS_NEW_TYPE, WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { ApiError } from '../directoryService/api';
@@ -33,7 +33,7 @@ export async function listAllCards(): Promise<WhatsNewCard[]> {
     const cards: WhatsNewCard[] = [];
     let startKey: Record<string, any> | undefined = undefined;
     do {
-        const output = await dynamo.send(
+        const output: QueryCommandOutput = await dynamo.send(
             new QueryCommand({
                 TableName: whatsNewTable,
                 KeyConditionExpression: '#type = :type',
