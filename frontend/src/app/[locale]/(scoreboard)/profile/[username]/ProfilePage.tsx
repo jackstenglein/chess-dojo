@@ -16,10 +16,17 @@ import { HeatmapCard } from '@/components/profile/info/HeatmapCard';
 import { NewsfeedCard } from '@/components/profile/info/NewsfeedCard';
 import { UserCard } from '@/components/profile/info/UserCard';
 import { LiveClassesTab } from '@/components/profile/liveClasses/LiveClassesTab';
+import ResultsTab from '@/components/profile/results/ResultsTab';
 import StatsTab from '@/components/profile/stats/StatsTab';
 import { TrainingPlanTab } from '@/components/profile/trainingPlan/TrainingPlanTab';
 import { PuzzleStatsTab } from '@/components/puzzles/stats/PuzzleStatsTab';
-import { hasCreatedProfile, User } from '@/database/user';
+import {
+    getRatingUsername,
+    hasCreatedProfile,
+    hideRatingUsername,
+    RatingSystem,
+    User,
+} from '@/database/user';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
 import ClubsTab from '@/profile/clubs/ClubsTab';
@@ -36,6 +43,7 @@ import {
     AdminPanelSettings,
     Extension,
     Groups,
+    Leaderboard,
     PieChart,
     RocketLaunch,
     Timeline,
@@ -110,6 +118,13 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
             followerCount: count,
         });
     };
+
+    const showResultsTab = [RatingSystem.Lichess, RatingSystem.Chesscom].some((rs) => {
+        if (!getRatingUsername(user, rs)) {
+            return false;
+        }
+        return currentUserProfile || !hideRatingUsername(user, rs);
+    });
 
     return (
         <Container
@@ -225,6 +240,13 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                     value='games'
                                     icon={<PawnIcon fontSize='small' />}
                                 />
+                                {showResultsTab && (
+                                    <ProfileTab
+                                        label={t('tabResults')}
+                                        value='results'
+                                        icon={<Leaderboard fontSize='small' />}
+                                    />
+                                )}
                                 {canSeePuzzleStats && (
                                     <ProfileTab
                                         label='Puzzle Stats'
@@ -271,6 +293,9 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                     }}
                                 />
                             </DirectoryCacheProvider>
+                        </TabPanel>
+                        <TabPanel value='results' sx={{ px: 0, pl: { lg: 1 } }}>
+                            {showResultsTab && <ResultsTab user={user} />}
                         </TabPanel>
                         {canSeePuzzleStats && (
                             <TabPanel value='puzzles' sx={{ px: 0, pl: { lg: 1 } }}>
