@@ -150,7 +150,7 @@ functions:
         Resource: ${param:UsersTableArn}
 
   reviews:
-    handler: reviews/main.go
+    handler: ./reviews
     events:
       - httpApi:
           path: /public/courses/{type}/{id}/reviews
