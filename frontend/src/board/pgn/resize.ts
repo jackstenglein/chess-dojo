@@ -78,8 +78,16 @@ export function getBarsHiddenSizes(
         needed -= give;
     }
 
-    const maxBoard = Math.max(1, Math.min(maxHeight, room - leftWidth - rightWidth));
-    const size = Math.min(target, maxBoard);
+    const fits = Math.max(1, Math.min(maxHeight, room - leftWidth - rightWidth));
+    const size = Math.min(target, fits);
+    // Dragging may go as far as the panels can give way.
+    const maxBoard = Math.max(
+        size,
+        Math.min(
+            maxHeight,
+            room - narrowestPanelWidth(leftWidth) - narrowestPanelWidth(rightWidth),
+        ),
+    );
     // Give the visible panels back whatever width the board leaves unused.
     const spare = room - leftWidth - rightWidth - size;
     if (spare > 0 && rightInRow) {
@@ -354,55 +362,53 @@ export function getNewSizes(
         options.hideBoardButtons,
         options.extraControlsHeight,
     );
-    let maxBoardWidth = currentSizes.availableWidth - currentSizes.pgn.width;
+    const { availableWidth, board } = currentSizes;
+    const leftInRow = currentSizes.breakpoint === 'md';
 
-    if (currentSizes.breakpoint === 'sm') {
-        const maxBoardSize = Math.min(maxBoardHeight, maxBoardWidth);
-        return {
-            ...currentSizes,
-            board: {
-                ...currentSizes.board,
-                maxWidth: maxBoardSize,
-                maxHeight: maxBoardSize,
-            },
-            pgn: {
-                ...currentSizes.pgn,
-                maxWidth:
-                    currentSizes.pgn.width === 0
-                        ? 0
-                        : currentSizes.availableWidth - currentSizes.board.width,
-            },
-        };
+    // The board may grow into the side panels, which give way down to their narrowest width:
+    // the right panel first, then the left.
+    let pgnWidth = currentSizes.pgn.width;
+    let underboardWidth = leftInRow ? currentSizes.underboard.width : 0;
+    const maxBoardSize = Math.min(
+        maxBoardHeight,
+        availableWidth - narrowestPanelWidth(pgnWidth) - narrowestPanelWidth(underboardWidth),
+    );
+    let overflow = board.width + pgnWidth + underboardWidth - availableWidth;
+    if (overflow > 0) {
+        const fromPgn = Math.min(overflow, pgnWidth - narrowestPanelWidth(pgnWidth));
+        pgnWidth -= fromPgn;
+        overflow -= fromPgn;
+        underboardWidth -= Math.max(
+            0,
+            Math.min(overflow, underboardWidth - narrowestPanelWidth(underboardWidth)),
+        );
     }
 
-    maxBoardWidth -= currentSizes.underboard.width;
-    const maxBoardSize = Math.min(maxBoardHeight, maxBoardWidth);
     return {
         ...currentSizes,
         board: {
-            ...currentSizes.board,
+            ...board,
             maxWidth: maxBoardSize,
             maxHeight: maxBoardSize,
         },
         pgn: {
             ...currentSizes.pgn,
-            maxWidth:
-                currentSizes.pgn.width === 0
-                    ? 0
-                    : currentSizes.availableWidth -
-                      currentSizes.board.width -
-                      currentSizes.underboard.width,
+            width: pgnWidth,
+            maxWidth: pgnWidth === 0 ? 0 : availableWidth - board.width - underboardWidth,
         },
-        underboard: {
-            ...currentSizes.underboard,
-            maxWidth:
-                currentSizes.underboard.width === 0
-                    ? 0
-                    : currentSizes.availableWidth -
-                      currentSizes.board.width -
-                      currentSizes.pgn.width,
-        },
+        underboard: leftInRow
+            ? {
+                  ...currentSizes.underboard,
+                  width: underboardWidth,
+                  maxWidth: underboardWidth === 0 ? 0 : availableWidth - board.width - pgnWidth,
+              }
+            : currentSizes.underboard,
     };
+}
+
+/** How narrow a side panel may get when the board grows into it. */
+function narrowestPanelWidth(width: number): number {
+    return Math.min(width, largeBoardPanelWidth);
 }
 
 export function getBoardAreaHeight(

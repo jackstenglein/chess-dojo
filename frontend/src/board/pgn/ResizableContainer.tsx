@@ -97,13 +97,19 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
         const parentWidth = getParentWidth();
 
         // Visibility only changes which panels occupy the layout, not their saved dimensions.
-        return getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, {
+        const options = {
             hideBoardButtons,
             extraControlsHeight,
             showPgn: hasRightPanel,
             showPanelControls,
             largeBoard,
-        });
+        };
+        // getNewSizes sets how far the board can be dragged, which includes the side panels' room.
+        return getNewSizes(
+            getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, options),
+            !showPlayerHeaders,
+            options,
+        );
     }, [
         hasLeftPanel,
         showPlayerHeaders,

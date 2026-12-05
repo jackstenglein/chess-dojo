@@ -90,6 +90,35 @@ describe('collapsible panel sizing', () => {
     });
 });
 
+describe('growing the board into side panels', () => {
+    it('narrows the right panel, then the left, down to 200px', () => {
+        window.innerHeight = 2000;
+        const base = getSizes(1800, true, false, { showPanelControls: true });
+        const sizes = {
+            ...base,
+            board: { ...base.board, width: 800, height: 800 },
+            pgn: { ...base.pgn, width: 400 },
+            underboard: { ...base.underboard, width: base.availableWidth - 1200 },
+        };
+        const limits = getNewSizes(sizes, false, { showPanelControls: true });
+        expect(limits.board.maxWidth).toBe(sizes.availableWidth - 400);
+        const grown = getNewSizes(
+            { ...sizes, board: { ...sizes.board, width: limits.board.maxWidth } },
+            false,
+            { showPanelControls: true },
+        );
+        expect(grown.pgn.width).toBe(200);
+        expect(grown.underboard.width).toBe(200);
+        const nudged = getNewSizes(
+            { ...sizes, board: { ...sizes.board, width: sizes.board.width + 50 } },
+            false,
+            { showPanelControls: true },
+        );
+        expect(nudged.pgn.width).toBe(sizes.pgn.width - 50);
+        expect(nudged.underboard.width).toBe(sizes.underboard.width);
+    });
+});
+
 describe('board sizing with hidden bars', () => {
     const both = { underboard: true, pgn: true };
 
