@@ -1,10 +1,12 @@
 import {
     ADMIN_PAID_TIERS,
+    ADMIN_STATS_CUSTOM_PLAN_LAUNCH,
     ADMIN_STATS_STARTER_LAUNCH,
     AdminDashboard,
     AdminDashboardActivity,
     AdminEngagementPeriod,
     AdminPaidTier,
+    AdminPlanAdoption,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import { periodName, periodNumber } from './engagement';
 import { SubscribedPeriod, SubscriptionHistory, toPaidTier } from './lifetime';
@@ -121,6 +123,13 @@ export function buildDashboard(
     const freeChange = new Array<number>(length + 1).fill(0);
     const starterChange = new Array<number>(length + 1).fill(0);
     const customChange = new Array<number>(length + 1).fill(0);
+    // The same, for only the members who joined once each plan was live.
+    const starterLaunch = Date.parse(ADMIN_STATS_STARTER_LAUNCH);
+    const customLaunch = Date.parse(ADMIN_STATS_CUSTOM_PLAN_LAUNCH);
+    const newStarterFree = new Array<number>(length + 1).fill(0);
+    const newStarterChange = new Array<number>(length + 1).fill(0);
+    const newCustomFree = new Array<number>(length + 1).fill(0);
+    const newCustomChange = new Array<number>(length + 1).fill(0);
 
     /** Counts a member as free from a day on, except while they were subscribed. */
     const addFree = (change: number[], from: number, paid: SubscribedPeriod[]) => {
@@ -147,6 +156,18 @@ export function buildDashboard(
         const custom = customPlanDay(user);
         if (custom !== undefined) addFree(customChange, Math.max(custom, created), paid);
 
+        const createdAt = Date.parse(user.createdAt ?? '');
+        if (createdAt >= starterLaunch) {
+            addFree(newStarterFree, created, paid);
+            if (starter !== undefined) {
+                addFree(newStarterChange, Math.max(starter, created), paid);
+            }
+        }
+        if (createdAt >= customLaunch) {
+            addFree(newCustomFree, created, paid);
+            if (custom !== undefined) addFree(newCustomChange, Math.max(custom, created), paid);
+        }
+
         // A member who subscribed the day they joined never was a free sign-up.
         if (paid.some((period) => period.start <= created && period.end >= created)) continue;
         freeSignups[created - first]++;
@@ -161,6 +182,20 @@ export function buildDashboard(
     const total = (change: number[]) => {
         let running = 0;
         return change.slice(0, length).map((delta) => (running += delta));
+    };
+
+    /** The daily totals from the day a plan launched. */
+    const sinceLaunch = (
+        launchTime: number,
+        members: number[],
+        adopted: number[],
+    ): AdminPlanAdoption => {
+        const from = Math.min(Math.max(toDay(launchTime) - first, 0), length);
+        return {
+            firstDay: fromEpochDay(first + from),
+            members: total(members).slice(from),
+            adopted: total(adopted).slice(from),
+        };
     };
 
     const activity = Object.fromEntries(
@@ -183,6 +218,10 @@ export function buildDashboard(
         customMembers: total(customChange),
         activity,
         sources: history.sources,
+        planAdoption: {
+            starter: sinceLaunch(starterLaunch, newStarterFree, newStarterChange),
+            custom: sinceLaunch(customLaunch, newCustomFree, newCustomChange),
+        },
     };
 }
 
