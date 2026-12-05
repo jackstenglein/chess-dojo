@@ -119,9 +119,6 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 			return api.Failure(errors.New(400, "Invalid review", "")), nil
 		}
 		input.Review = strings.TrimSpace(input.Review)
-		if input.Review == "" {
-			return api.Failure(errors.New(400, "Please write a review along with your rating.", "")), nil
-		}
 		if input.Rating < 1 || input.Rating > 5 || utf8.RuneCountInString(input.Review) > 5000 {
 			return api.Failure(errors.New(400, "Choose 1–5 stars and limit the review to 5000 characters", "")), nil
 		}
@@ -131,7 +128,11 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 		if profanityDetector.IsProfane(input.Review) {
 			return api.Failure(errors.New(400, "Please remove profanity or explicit sexual language from your review.", "")), nil
 		}
+		// A rating on its own has nothing to moderate; written reviews wait for an admin.
 		status := "PENDING"
+		if input.Review == "" {
+			status = "APPROVED"
+		}
 		review := &database.CourseReview{ModerationStatus: status, CourseKey: key, Username: username, DisplayName: user.DisplayName, Rating: input.Rating, Review: input.Review, UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 		if err := repository.SaveCourseReview(review); err != nil {
 			return api.Failure(err), nil

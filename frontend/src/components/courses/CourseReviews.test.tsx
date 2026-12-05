@@ -43,27 +43,29 @@ beforeEach(() => {
 });
 
 describe('CourseReviews', () => {
-    it('requires stars and non-whitespace text before enabling submission', async () => {
+    it('requires stars before enabling submission; the written review is optional', async () => {
         render(<CourseReviews type='OPENING' id='course' />);
         const submit = await screen.findByRole('button', { name: 'Submit rating' });
         expect(submit).toBeDisabled();
         fireEvent.click(screen.getByLabelText('4 Stars'));
-        expect(submit).toBeDisabled();
-        fireEvent.change(screen.getByRole('textbox', { name: 'Review' }), {
-            target: { value: '   ' },
-        });
-        expect(submit).toBeDisabled();
-        expect(saveCourseReview).not.toHaveBeenCalled();
-        fireEvent.change(screen.getByRole('textbox', { name: 'Review' }), {
-            target: { value: 'Helpful explanations' },
-        });
         expect(submit).toBeEnabled();
+        fireEvent.click(submit);
+        await waitFor(() =>
+            expect(saveCourseReview).toHaveBeenCalledWith('token', 'OPENING', 'course', 4, ''),
+        );
     });
-    it('sends required text with the rating', async () => {
+    it('shows no reviews yet and the empty stars when reviews cannot be loaded', async () => {
+        vi.mocked(getCourseReviews).mockRejectedValue(new Error('offline'));
+        render(<CourseReviews type='OPENING' id='course' />);
+        expect(await screen.findByText('No reviews yet.')).toBeInTheDocument();
+        expect(screen.getByLabelText('4 Stars')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Submit rating' })).toBeInTheDocument();
+    });
+    it('sends the written review with the rating', async () => {
         render(<CourseReviews type='OPENING' id='course' />);
         await screen.findByRole('button', { name: 'Submit rating' });
         fireEvent.click(screen.getByLabelText('4 Stars'));
-        fireEvent.change(screen.getByRole('textbox', { name: 'Review' }), {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Review (optional)' }), {
             target: { value: 'Helpful explanations' },
         });
         fireEvent.click(screen.getByRole('button', { name: 'Submit rating' }));
@@ -88,15 +90,16 @@ describe('CourseReviews', () => {
         await waitFor(() =>
             expect(deleteCourseReview).toHaveBeenCalledWith('token', 'OPENING', 'course'),
         );
-        expect(await screen.findByText('No ratings yet.')).toBeInTheDocument();
-        expect(screen.queryByRole('textbox', { name: 'Review' })).not.toBeInTheDocument();
+        expect(await screen.findByText('No reviews yet.')).toBeInTheDocument();
+        expect(screen.getByText(/can leave a rating/)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Submit rating' })).not.toBeInTheDocument();
     });
     it('shows a failed save without discarding the form', async () => {
         vi.mocked(saveCourseReview).mockRejectedValue(new Error('offline'));
         render(<CourseReviews type='OPENING' id='course' />);
         await screen.findByRole('button', { name: 'Submit rating' });
         fireEvent.click(screen.getByLabelText('4 Stars'));
-        fireEvent.change(screen.getByRole('textbox', { name: 'Review' }), {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Review (optional)' }), {
             target: { value: 'Helpful explanations' },
         });
         fireEvent.click(screen.getByRole('button', { name: 'Submit rating' }));
@@ -139,7 +142,7 @@ it('lets admins approve and delete another author review', async () => {
     await waitFor(() =>
         expect(deleteCourseReview).toHaveBeenCalledWith('token', 'OPENING', 'course', 'bob'),
     );
-    expect(await screen.findByText('No ratings yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No reviews yet.')).toBeInTheDocument();
 });
 it('hides pending text and moderation from regular members', async () => {
     vi.mocked(getCourseReviews).mockResolvedValue({
@@ -159,7 +162,7 @@ it('explains the whitelist and prevents submitting an external link', async () =
     render(<CourseReviews type='OPENING' id='course' />);
     await screen.findByRole('button', { name: 'Submit rating' });
     fireEvent.click(screen.getByLabelText('4 Stars'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Review' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Review (optional)' }), {
         target: { value: 'See example.com' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit rating' }));
@@ -169,7 +172,9 @@ it('explains the whitelist and prevents submitting an external link', async () =
         ),
     ).toBeInTheDocument();
     expect(saveCourseReview).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'Review' })).toHaveValue('See example.com');
+    expect(screen.getByRole('textbox', { name: 'Review (optional)' })).toHaveValue(
+        'See example.com',
+    );
 });
 
 it('shows a saved review until the author chooses to edit, and supports cancel', async () => {
@@ -180,15 +185,17 @@ it('shows a saved review until the author chooses to edit, and supports cancel',
     });
     render(<CourseReviews type='OPENING' id='course' />);
     expect(await screen.findByText('Your review')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Review' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Review (optional)' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Helpful explanations')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Edit review' }));
-    expect(screen.getByRole('textbox', { name: 'Review' })).toHaveValue('Helpful explanations');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Review' }), {
+    expect(screen.getByRole('textbox', { name: 'Review (optional)' })).toHaveValue(
+        'Helpful explanations',
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Review (optional)' }), {
         target: { value: 'Unsaved edit' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('textbox', { name: 'Review' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Review (optional)' })).not.toBeInTheDocument();
     expect(screen.getByText('Helpful explanations')).toBeInTheDocument();
     expect(saveCourseReview).not.toHaveBeenCalled();
 });
