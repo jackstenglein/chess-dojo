@@ -76,8 +76,9 @@ export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
                     borderTopLeftRadius: 0,
                     borderTopRightRadius: 0,
                     alignItems: 'center',
+                    px: 2,
                     '& .MuiAlert-message': { py: 0.75, overflow: 'visible' },
-                    '& .MuiAlert-action': { pt: 0, mr: -0.5, alignItems: 'center', gap: 0.5 },
+                    '& .MuiAlert-action': { pt: 0, mr: -0.5, pl: 2, alignItems: 'center', gap: 1 },
                 }}
                 action={
                     <>
@@ -95,14 +96,6 @@ export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
                                 sx={{ color: 'inherit', borderColor: 'currentColor' }}
                             />
                         )}
-                        <Button
-                            href={PRICES_URL}
-                            color='inherit'
-                            size='small'
-                            sx={{ whiteSpace: 'nowrap' }}
-                        >
-                            {t('viewPrices')}
-                        </Button>
                         {isAdmin ? (
                             <Button
                                 data-testid='sale-banner-edit'
@@ -128,8 +121,34 @@ export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
                     </>
                 }
             >
-                {banner.message}
-                {banner.code && <CopyCode code={banner.code} />}
+                <Box
+                    sx={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        columnGap: 1.5,
+                        rowGap: 0.75,
+                    }}
+                >
+                    <span>{banner.message}</span>
+                    {banner.code && <CopyCode code={banner.code} />}
+                    <Button
+                        href={PRICES_URL}
+                        variant='contained'
+                        size='small'
+                        disableElevation
+                        sx={{
+                            whiteSpace: 'nowrap',
+                            bgcolor: 'common.white',
+                            color: 'warning.dark',
+                            fontWeight: 'bold',
+                            py: 0.25,
+                            '&:hover': { bgcolor: 'grey.100' },
+                        }}
+                    >
+                        {t('viewPrices')}
+                    </Button>
+                </Box>
             </Alert>
 
             {editing && (
@@ -176,7 +195,6 @@ function CopyCode({ code }: { code: string }) {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 0.5,
-                    ml: 0.75,
                     px: 0.75,
                     py: 0.125,
                     border: 1,
