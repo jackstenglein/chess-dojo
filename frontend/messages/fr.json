@@ -4797,6 +4797,7 @@
             "back": "Retour aux outils d'administration",
             "description": "Les bannières s'affichent sous les onglets du profil dans le plan d'entraînement des membres. Chacune a son public, ses dates et sa couleur. Un membre voit toutes les bannières actives qui lui sont destinées, la plus récente en premier, chacune d'une couleur différente.",
             "newBanner": "Nouvelle bannière",
+            "blankBanner": "Bannière vide",
             "wccTemplate": "Promo du Championnat du monde",
             "empty": "Aucune bannière pour l'instant.",
             "edit": "Modifier",

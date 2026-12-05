@@ -13,7 +13,7 @@ import {
     BannerFields,
     isBannerLive,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
-import { Add, ArrowBack, Delete, Edit } from '@mui/icons-material';
+import { Add, ArrowBack, Delete, Edit, EmojiEvents, NoteAdd } from '@mui/icons-material';
 import {
     Alert,
     Box,
@@ -26,6 +26,10 @@ import {
     DialogContentText,
     DialogTitle,
     IconButton,
+    ListItemIcon,
+    ListItemText,
+    Menu,
+    MenuItem,
     Stack,
     Tooltip,
     Typography,
@@ -63,6 +67,7 @@ export function AdminBannersPage() {
     const tAudience = useTranslations('banner.audience');
     const [banners, setBanners] = useState<Banner[]>();
     const [editing, setEditing] = useState<Banner | BannerFields>();
+    const [newMenu, setNewMenu] = useState<HTMLElement | null>(null);
     const [toDelete, setToDelete] = useState<Banner>();
     const [deleteError, setDeleteError] = useState(false);
 
@@ -136,12 +141,43 @@ export function AdminBannersPage() {
                 <Typography variant='h5' sx={{ flex: 1 }}>
                     {t('title')}
                 </Typography>
-                <Button variant='outlined' onClick={onWccTemplate}>
-                    {t('wccTemplate')}
-                </Button>
-                <Button variant='contained' startIcon={<Add />} onClick={onNew}>
+                <Button
+                    variant='contained'
+                    startIcon={<Add />}
+                    onClick={(e) => setNewMenu(e.currentTarget)}
+                >
                     {t('newBanner')}
                 </Button>
+                <Menu
+                    anchorEl={newMenu}
+                    open={!!newMenu}
+                    onClose={() => setNewMenu(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                >
+                    <MenuItem
+                        onClick={() => {
+                            setNewMenu(null);
+                            onNew();
+                        }}
+                    >
+                        <ListItemIcon>
+                            <NoteAdd fontSize='small' />
+                        </ListItemIcon>
+                        <ListItemText>{t('blankBanner')}</ListItemText>
+                    </MenuItem>
+                    <MenuItem
+                        onClick={() => {
+                            setNewMenu(null);
+                            onWccTemplate();
+                        }}
+                    >
+                        <ListItemIcon>
+                            <EmojiEvents fontSize='small' />
+                        </ListItemIcon>
+                        <ListItemText>{t('wccTemplate')}</ListItemText>
+                    </MenuItem>
+                </Menu>
             </Stack>
             <Typography color='text.secondary' sx={{ mb: 3 }}>
                 {t('description')}

@@ -4797,6 +4797,7 @@
             "back": "Volver a las herramientas de administración",
             "description": "Los banners aparecen bajo las pestañas del perfil en el plan de entrenamiento de los miembros. Cada uno tiene su público, fechas y color. Cada miembro ve todos los banners activos para él, el más reciente primero, cada uno de un color.",
             "newBanner": "Nuevo banner",
+            "blankBanner": "Banner en blanco",
             "wccTemplate": "Oferta del Mundial",
             "empty": "Aún no hay banners.",
             "edit": "Editar",

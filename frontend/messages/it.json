@@ -4797,6 +4797,7 @@
             "back": "Torna agli strumenti di amministrazione",
             "description": "I banner compaiono sotto le schede del profilo nel piano di allenamento dei membri. Ognuno ha il suo pubblico, le sue date e il suo colore. Un membro vede tutti i banner attivi per lui, il più recente prima, ognuno di un colore diverso.",
             "newBanner": "Nuovo banner",
+            "blankBanner": "Banner vuoto",
             "wccTemplate": "Offerta del Mondiale",
             "empty": "Ancora nessun banner.",
             "edit": "Modifica",
