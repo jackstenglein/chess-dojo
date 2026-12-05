@@ -31,7 +31,7 @@ import {
     useScrollTrigger,
 } from '@mui/material';
 import { LineChart } from '@mui/x-charts';
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { Fragment, ReactNode, useEffect, useMemo, useState } from 'react';
 import {
     formatPercent,
     formatPeriod,
@@ -132,34 +132,27 @@ export interface Line {
     data: (number | null)[];
     /** The number shown on the line's legend button. */
     headline: string;
+    /** Shown beside the legend button; with one, the buttons are stacked, one line per row. */
+    note?: ReactNode;
 }
 
 /** A total against the same stretch of time before it. */
-export function Change({
-    current,
-    previous,
-    label,
-}: {
-    current: number;
-    previous?: number;
-    /** What is compared, when a card shows more than one change. */
-    label?: string;
-}) {
+export function Change({ current, previous }: { current: number; previous?: number }) {
     if (previous === undefined) return null;
     const change = current - previous;
     const relative = previous > 0 ? ` (${oneDecimal(Math.abs((change / previous) * 100))}%)` : '';
     return (
-        <Typography
-            variant='body2'
-            sx={{
-                fontWeight: 'bold',
-                color: change > 0 ? 'success.main' : change < 0 ? 'error.main' : 'text.secondary',
-            }}
-        >
-            {label ? `${label}: ` : ''}
-            {change === 0
-                ? `${label ? 'same' : 'Same'} as the period before`
-                : `${change > 0 ? '+' : '−'}${number(Math.abs(change))}${relative} vs the period before (${number(previous)})`}
+        <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+            {change !== 0 && (
+                <Box
+                    component='span'
+                    sx={{ fontWeight: 'bold', color: change > 0 ? 'success.main' : 'error.main' }}
+                >
+                    {change > 0 ? '▲' : '▼'} {number(Math.abs(change))}
+                    {relative}
+                </Box>
+            )}
+            {change === 0 ? 'No change' : ` vs ${number(previous)} before`}
         </Typography>
     );
 }
@@ -200,6 +193,39 @@ export function LineCard({
             return h.length + 1 < lines.length ? [...h, key] : h;
         });
     const step = Math.max(1, Math.ceil(keys.length / 12));
+    const stacked = lines.some((line) => line.note !== undefined);
+    /** The button that shows or hides a line. */
+    const legend = (line: Line) => {
+        const on = !hidden.includes(line.key);
+        return (
+            <Chip
+                key={line.key}
+                clickable={lines.length > 1}
+                onClick={lines.length > 1 ? () => toggle(line.key) : undefined}
+                variant={on ? 'filled' : 'outlined'}
+                aria-pressed={on}
+                icon={
+                    <Box
+                        sx={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: '50%',
+                            bgcolor: on ? line.color : 'transparent',
+                            border: `2px solid ${line.color}`,
+                            ml: '8px !important',
+                        }}
+                    />
+                }
+                label={
+                    <>
+                        {line.label} <b>{line.headline}</b>
+                    </>
+                }
+                sx={{ opacity: on ? 1 : 0.6, fontSize: '0.875rem' }}
+                data-testid={`${testId}-${line.key}`}
+            />
+        );
+    };
 
     return (
         <Card variant='outlined' data-testid={testId}>
@@ -215,43 +241,34 @@ export function LineCard({
                     </Box>
                     {action}
                 </Stack>
-                <Stack
-                    direction='row'
-                    sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 2 }}
-                >
-                    {headline}
-                    {lines.map((line) => {
-                        const on = !hidden.includes(line.key);
-                        return (
-                            <Chip
-                                key={line.key}
-                                clickable={lines.length > 1}
-                                onClick={lines.length > 1 ? () => toggle(line.key) : undefined}
-                                variant={on ? 'filled' : 'outlined'}
-                                aria-pressed={on}
-                                icon={
-                                    <Box
-                                        sx={{
-                                            width: 10,
-                                            height: 10,
-                                            borderRadius: '50%',
-                                            bgcolor: on ? line.color : 'transparent',
-                                            border: `2px solid ${line.color}`,
-                                            ml: '8px !important',
-                                        }}
-                                    />
-                                }
-                                label={
-                                    <>
-                                        {line.label} <b>{line.headline}</b>
-                                    </>
-                                }
-                                sx={{ opacity: on ? 1 : 0.6, fontSize: '0.875rem' }}
-                                data-testid={`${testId}-${line.key}`}
-                            />
-                        );
-                    })}
-                </Stack>
+                {stacked ? (
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gridTemplateColumns: 'max-content 1fr',
+                            alignItems: 'center',
+                            justifyItems: 'start',
+                            columnGap: 1.5,
+                            rowGap: 1,
+                            mt: 2,
+                        }}
+                    >
+                        {lines.map((line) => (
+                            <Fragment key={line.key}>
+                                {legend(line)}
+                                <Box>{line.note}</Box>
+                            </Fragment>
+                        ))}
+                    </Box>
+                ) : (
+                    <Stack
+                        direction='row'
+                        sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 2 }}
+                    >
+                        {headline}
+                        {lines.map(legend)}
+                    </Stack>
+                )}
                 <LineChart
                     height={300}
                     xAxis={[
@@ -436,13 +453,6 @@ export function Overview() {
     const last = length - 1;
 
     const free = totals(dashboard.freeSignups);
-    const paid = totals(
-        ADMIN_PAID_TIERS.map((tier) => dashboard.paidSignups[tier]).reduce(
-            (all, tier) => all.map((value, i) => value + tier[i]),
-            new Array<number>(length).fill(0),
-        ),
-    );
-
     // Paid member activity is counted per period, so it is read by period key.
     const activity = dashboard.activity[grouping];
     const activityIndex = new Map(activity.keys.map((key, i) => [key, i]));
@@ -478,7 +488,7 @@ export function Overview() {
 
             <LineCard
                 title='Free sign-ups'
-                subtitle={`New accounts per ${unit}, leaving out members who subscribed the day they joined, and how many of each ${unit}'s sign-ups have since started a paid subscription.`}
+                subtitle={`New free accounts per ${unit}, and how many of them later converted to paid.`}
                 keys={keys}
                 grouping={grouping}
                 format={number}
@@ -490,6 +500,7 @@ export function Overview() {
                         color: FREE_COLOR,
                         data: perPeriod(dashboard.freeSignups, buckets),
                         headline: number(free.current),
+                        note: <Change {...free} />,
                     },
                     {
                         key: 'converted',
@@ -497,20 +508,15 @@ export function Overview() {
                         color: CONVERTED_COLOR,
                         data: perPeriod(dashboard.freeConverted, buckets),
                         headline: `${number(cohort.converted)} (${formatPercent(share(cohort.converted, cohort.signups))})`,
+                        note: <Change {...totals(dashboard.freeConverted)} />,
                     },
                 ]}
-                headline={
-                    <Stack>
-                        <Change label='Sign-ups' {...free} />
-                        <Change label='Converted' {...totals(dashboard.freeConverted)} />
-                    </Stack>
-                }
                 testId='admin-overview-free-signups'
             />
 
             <LineCard
                 title='Paid sign-ups'
-                subtitle={`Paid subscriptions started per ${unit}, by tier. ${number(paid.current)} in ${range.name}.`}
+                subtitle={`New paid subscriptions per ${unit}, by tier.`}
                 keys={keys}
                 grouping={grouping}
                 format={number}
@@ -520,8 +526,8 @@ export function Overview() {
                     ...TIER_INFO[tier],
                     data: perPeriod(dashboard.paidSignups[tier], buckets),
                     headline: number(sum(dashboard.paidSignups[tier].slice(from))),
+                    note: <Change {...totals(dashboard.paidSignups[tier])} />,
                 }))}
-                headline={<Change {...paid} />}
                 testId='admin-overview-paid-signups'
             />
 
@@ -529,8 +535,8 @@ export function Overview() {
                 title='Paid member activity'
                 subtitle={
                     activityMetric === 'count'
-                        ? `Paid members who logged progress on at least one training task in the ${unit}, by tier.`
-                        : `The share of each tier's members who logged progress on at least one training task in the ${unit}.`
+                        ? `Paid members who logged training in the ${unit}, by tier.`
+                        : `Share of each tier's members who logged training in the ${unit}.`
                 }
                 keys={keys}
                 grouping={grouping}
@@ -767,13 +773,12 @@ function PlanAdoptionCard({
     if (length === 0) return null;
     const earliest = plans.find((plan) => plan.members.length === length) ?? plans[0];
     const fit = fitBuckets(earliest.firstDay, length, range.days, grouping);
-    const unit = PERIOD_UNITS[fit.grouping];
     const launched = (plan: AdminPlanAdoption) => formatPeriodLong(plan.firstDay, 'day');
 
     return (
         <LineCard
             title='Free member plan adoption'
-            subtitle={`The share of free members who had started each plan by the end of the ${unit}, counting only members who signed up since the plan went live for the free tier: ${launched(adoption.custom)} for custom plans, ${launched(adoption.starter)} for the Starter Plan. Starting a plan counts; logging training is not needed.${fit.grouping === grouping ? '' : ` Shown by ${unit} until there is more history.`}`}
+            subtitle={`Free members who started each plan, out of those who signed up since it went live (custom plans ${launched(adoption.custom)}, Starter Plan ${launched(adoption.starter)}).`}
             keys={fit.buckets.keys}
             grouping={fit.grouping}
             format={(value) => formatPercent(value)}
@@ -871,17 +876,12 @@ function StarterProgressCard({
         };
     });
 
-    const who = `free and paid members${inCohorts(group)}`;
     const subtitle = {
-        tasks: `Starter Plan tasks marked done per ${unit} by ${who}.`,
-        percent: `The average share of the Starter Plan done at the end of each ${unit}, over all ${who}. Members who have not begun count as 0%.`,
-        started: `The share of ${who} who had begun the Starter Plan by the end of each ${unit}. Beginning it counts; no task needs to be done.`,
+        tasks: `Starter Plan tasks completed per ${unit}${inCohorts(group)}.`,
+        percent: `Average share of the Starter Plan done${inCohorts(group)}. Members who have not started count as 0%.`,
+        started: `Share of members${inCohorts(group)} who started the Starter Plan.`,
     }[metric];
-    const notes = [
-        `Counts only members who joined since the launch, ${launch}; paid means subscribed that day.`,
-        fit.grouping === grouping ? '' : `Shown by ${unit} until there is more history.`,
-        'Cohort groups use the training cohort a member is in now.',
-    ].filter(Boolean);
+    const notes = [`Members who joined since the launch, ${launch}.`];
 
     return (
         <LineCard
@@ -961,7 +961,7 @@ function CustomPlanUsageCard({
             data: buckets.spans.map(([, b]) => share(picked.withPlan[b], picked.members[b])),
             headline: `${formatSmallPercent(share(picked.withPlan[last], members))} (${number(picked.withPlan[last])} of ${number(members)})`,
         };
-        subtitle = `The share of all ${who} who had made a custom plan by the end of each ${unit}.`;
+        subtitle = `Share of ${who} who have a custom plan.`;
     } else {
         const values = picked[metric];
         line = {
@@ -972,13 +972,9 @@ function CustomPlanUsageCard({
         subtitle =
             metric === 'plans'
                 ? `Custom plans made per ${unit} by ${who}.`
-                : `Members making their first custom plan per ${unit}, among ${who}.`;
+                : `Free members${inCohorts(group)} making their first custom plan, per ${unit}.`;
     }
-    const notes = [
-        `Only free members can make a custom plan. Starts with the first plan, ${first}.`,
-        fit.grouping === grouping ? '' : `Shown by ${unit} until there is more history.`,
-        'Deleted plans are not counted. Cohort groups use the training cohort a member is in now.',
-    ].filter(Boolean);
+    const notes = [`Since the first plan, ${first}.`, 'Deleted plans are not counted.'];
 
     return (
         <LineCard
