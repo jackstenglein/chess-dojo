@@ -13,6 +13,7 @@ import {
     getStarterSteps,
     isStarterPlanActive,
     isStarterPlanSuggested,
+    STARTER_PLAN_BACKFILL_DATE,
     STARTER_PLAN_LAUNCH_DATE,
     StarterStepId,
 } from './starterPlan';
@@ -169,6 +170,54 @@ describe('isStarterPlanActive', () => {
         });
         expect(isStarterPlanActive(user, undefined)).toBe(true);
         expect(isStarterPlanActive(user, launch)).toBe(true);
+    });
+
+    describe('backfill', () => {
+        const backfill = '2026-11-10T00:00:00.000Z';
+        const joinedBefore = { createdAt: '2026-11-15T00:00:00.000Z' };
+
+        it('is active for members who joined between the backfill and launch with no training', () => {
+            expect(isStarterPlanActive(createUser(joinedBefore), launch, backfill)).toBe(true);
+            expect(isStarterPlanActive(createUser({ createdAt: backfill }), launch, backfill)).toBe(
+                true,
+            );
+        });
+
+        it('is not active once they have logged training', () => {
+            const user = createUser({
+                ...joinedBefore,
+                progress: { [algorithm2.id]: progress(algorithm2.id, 1) },
+            });
+            expect(isStarterPlanActive(user, launch, backfill)).toBe(false);
+        });
+
+        it('ignores progress entries with nothing logged', () => {
+            const user = createUser({
+                ...joinedBefore,
+                progress: { [algorithm2.id]: progress(algorithm2.id, 0) },
+            });
+            expect(isStarterPlanActive(user, launch, backfill)).toBe(true);
+        });
+
+        it('stays active once they have done tasks on the starter plan', () => {
+            const user = createUser({
+                ...joinedBefore,
+                progress: { [algorithm2.id]: progress(algorithm2.id, 1) },
+                tutorials: markedDone(welcomeA.id),
+            });
+            expect(isStarterPlanActive(user, launch, backfill)).toBe(true);
+        });
+
+        it('is not active for members who joined before the backfill', () => {
+            const user = createUser({ createdAt: '2026-11-01T00:00:00.000Z' });
+            expect(isStarterPlanActive(user, launch, backfill)).toBe(false);
+        });
+
+        it('is not active while the backfill or launch date is unset', () => {
+            expect(isStarterPlanActive(createUser(joinedBefore), launch, undefined)).toBe(false);
+            expect(isStarterPlanActive(createUser(joinedBefore), undefined, backfill)).toBe(false);
+            expect(STARTER_PLAN_BACKFILL_DATE).toBeUndefined();
+        });
     });
 
     it('is not active for anyone while the launch date is unset', () => {

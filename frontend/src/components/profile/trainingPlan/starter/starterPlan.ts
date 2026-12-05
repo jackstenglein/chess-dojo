@@ -30,6 +30,15 @@ import {
 export const STARTER_PLAN_LAUNCH_DATE: string | undefined =
     process.env.NEXT_PUBLIC_STARTER_PLAN_LAUNCH_DATE || undefined;
 
+/**
+ * Accounts created from this date up to the launch date also get the starter plan, but
+ * only while they have logged no training, so members who joined shortly before the
+ * launch and haven't begun yet can start on it too. Set per environment with
+ * NEXT_PUBLIC_STARTER_PLAN_BACKFILL_DATE in ISO 8601; while it is unset, no one does.
+ */
+export const STARTER_PLAN_BACKFILL_DATE: string | undefined =
+    process.env.NEXT_PUBLIC_STARTER_PLAN_BACKFILL_DATE || undefined;
+
 /** The steps of the starter plan, in the order they are shown. */
 export enum StarterStepId {
     Welcome = 'welcome',
@@ -62,14 +71,17 @@ export interface StarterStep {
 
 /**
  * Returns whether the starter plan replaces the training plan for the user: a member
- * who joined after the launch and has not yet finished the starter plan. No one does
- * while the launch date is unset.
+ * who joined after the launch (or after the backfill date without having logged any
+ * training) and has not yet finished the starter plan. No one does while the launch
+ * date is unset.
  * @param user The user to check.
  * @param launchDate The launch date, in ISO 8601. Defaults to STARTER_PLAN_LAUNCH_DATE.
+ * @param backfillDate The backfill date, in ISO 8601. Defaults to STARTER_PLAN_BACKFILL_DATE.
  */
 export function isStarterPlanActive(
     user: User,
     launchDate: string | undefined = STARTER_PLAN_LAUNCH_DATE,
+    backfillDate: string | undefined = STARTER_PLAN_BACKFILL_DATE,
 ): boolean {
     if (isStarterPlanFinished(user.tutorials)) {
         return false;
@@ -83,7 +95,28 @@ export function isStarterPlanActive(
     }
     const launch = new Date(launchDate).getTime();
     const created = new Date(user.createdAt ?? '').getTime();
-    return !isNaN(launch) && !isNaN(created) && created >= launch;
+    if (isNaN(launch) || isNaN(created)) {
+        return false;
+    }
+    if (created >= launch) {
+        return true;
+    }
+    const backfill = new Date(backfillDate ?? '').getTime();
+    if (isNaN(backfill) || created < backfill) {
+        return false;
+    }
+    // Joined shortly before the launch: on the starter plan until they log training
+    // outside it. Tasks done on the starter plan are kept in tutorials, not progress.
+    return Object.keys(getStarterTasks(user.tutorials)).length > 0 || !hasLoggedTraining(user);
+}
+
+/** Returns whether the user has logged any count or time on any task. */
+function hasLoggedTraining(user: User): boolean {
+    return Object.values(user.progress ?? {}).some(
+        (progress) =>
+            Object.values(progress.counts ?? {}).some((count) => count > 0) ||
+            Object.values(progress.minutesSpent ?? {}).some((minutes) => minutes > 0),
+    );
 }
 
 /** How long a member must have logged no training to be offered the starter plan. */
