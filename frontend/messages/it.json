@@ -4699,5 +4699,21 @@
         "playAsWhite": "Gioca con il Bianco",
         "playAsBlack": "Gioca con il Nero",
         "randomColor": "Colore casuale"
+    },
+    "whatsNew": {
+        "title": "Novità",
+        "empty": "Nessuna novità per ora, vai ad allenarti!",
+        "error": "Impossibile caricare le novità.",
+        "seeAll": "Vedi tutto",
+        "open": "Apri",
+        "new": "NUOVO",
+        "manage": "Gestisci schede",
+        "markRead": "Segna come letto"
+    },
+    "starterPlanSwitch": {
+        "title": "Passare al Piano Starter?",
+        "description": "Il Piano Starter è un breve piano guidato che ti mostra come funziona l'allenamento nel Dojo. I tuoi progressi restano: tutto ciò che hai già fatto resta completato.",
+        "confirm": "Sì, passa",
+        "cancel": "Non ora"
     }
 }
