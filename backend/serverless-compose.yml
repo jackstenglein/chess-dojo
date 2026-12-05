@@ -35,6 +35,13 @@ services:
     params:
       httpApiId: ${chess-dojo-scheduler.HttpApiId}
 
+  wcLiveService:
+    path: wcLiveService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+
   discordAuthService:
     path: discordAuthService
     params:
@@ -252,6 +259,22 @@ services:
       apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
 
+  tacticsTrainerService:
+    path: tacticsTrainerService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+
+  adminStatsService:
+    path: adminStatsService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+      TimelineTableArn: ${chess-dojo-scheduler.TimelineTableArn}
+      RequirementsTableArn: ${chess-dojo-scheduler.RequirementsTableArn}
+
   liveClassService:
     path: liveClassService
     params:
@@ -277,6 +300,13 @@ services:
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
       NotificationEventQueueArn: ${notificationService.NotificationEventQueueArn}
       NotificationEventQueueUrl: ${notificationService.NotificationEventQueueUrl}
+
+  whatsNewService:
+    path: whatsNewService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
 
   puzzlebaseService:
     path: puzzlebaseService

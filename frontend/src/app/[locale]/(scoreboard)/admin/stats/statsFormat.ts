@@ -1,0 +1,291 @@
+import {
+    ADMIN_STATS_STARTER_LAUNCH,
+    AdminStatsDay,
+    AdminStatsMonth,
+    AdminStatsSnapshot,
+    AdminStatsStarterWeek,
+    AdminStatsWeek,
+    AdminStatsYear,
+} from '@jackstenglein/chess-dojo-common/src/adminStats/api';
+
+/** How the page groups signups, usage and history. */
+export type Period = 'day' | 'week' | 'month' | 'year';
+
+/** The word for one period, for titles like "New accounts by week". */
+export const PERIOD_UNITS: Record<Period, string> = {
+    day: 'day',
+    week: 'week',
+    month: 'month',
+    year: 'year',
+};
+
+/**
+ * The signup counts of one period, keyed by YYYY-MM-DD (a day, or the Monday of a
+ * week), YYYY-MM or YYYY.
+ */
+export type SignupRow = Required<Omit<AdminStatsMonth, 'month'>> & { key: string };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Accounts from a signup period that ever paid: paying now or canceled since. */
+export function convertedCount(row: Pick<AdminStatsMonth, 'paying' | 'churned'>): number {
+    return row.paying + row.churned;
+}
+
+/** Returns part / whole as a percentage, or null when whole is 0. */
+export function percent(part: number, whole: number): number | null {
+    return whole > 0 ? (100 * part) / whole : null;
+}
+
+/** Formats a percentage to one decimal, or a dash for null. */
+export function formatPercent(value: number | null): string {
+    return value === null ? '–' : `${value.toFixed(1)}%`;
+}
+
+/** Formats YYYY-MM as e.g. "Nov 2026". */
+export function formatMonth(month: string): string {
+    const [year, m] = month.split('-').map(Number);
+    return new Date(Date.UTC(year, m - 1, 1)).toLocaleDateString('en-US', {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+    });
+}
+
+/** Formats a week's Monday (YYYY-MM-DD) as e.g. "Nov 23", or "Nov 23, 2026" with the year. */
+export function formatWeek(week: string, withYear = false): string {
+    return new Date(`${week}T00:00:00Z`).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: withYear ? 'numeric' : undefined,
+        timeZone: 'UTC',
+    });
+}
+
+/** Formats a period key (a day, a week's Monday, a month or a year). */
+export function formatPeriod(key: string, period: Period, withYear = false): string {
+    if (period === 'year') return key;
+    return period === 'month' ? formatMonth(key) : formatWeek(key, withYear);
+}
+
+/** Formats a period key for a table row or a menu, e.g. "Week of Nov 23, 2026". */
+export function formatPeriodLong(key: string, period: Period): string {
+    return (period === 'week' ? 'Week of ' : '') + formatPeriod(key, period, true);
+}
+
+/** Returns the key of the period a date falls in. */
+export function periodOf(date: Date, period: Period): string {
+    const day = date.toISOString().slice(0, 10);
+    if (period === 'week') return weekOf(date);
+    if (period === 'month') return day.slice(0, 7);
+    if (period === 'year') return day.slice(0, 4);
+    return day;
+}
+
+/** Formats minutes as hours, e.g. "1,234.5". */
+export function formatHours(minutes: number): string {
+    return (minutes / 60).toLocaleString('en-US', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    });
+}
+
+/** Returns the Monday (UTC) starting the week of the given date, as YYYY-MM-DD. */
+export function weekOf(date: Date): string {
+    const day = (date.getUTCDay() + 6) % 7; // Monday = 0
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - day))
+        .toISOString()
+        .slice(0, 10);
+}
+
+/**
+ * Returns the keys of the last count periods up to and including the current one,
+ * oldest first. A count of 0 starts from first (or the current period without it).
+ */
+export function periodKeys(period: Period, count: number, now: Date, first?: string): string[] {
+    const keys: string[] = [];
+    if (period === 'week' || period === 'day') {
+        const step = (period === 'week' ? 7 : 1) * DAY_MS;
+        const end = Date.parse(`${periodOf(now, period)}T00:00:00Z`);
+        let start = end - (count - 1) * step;
+        if (count <= 0) start = first ? Date.parse(`${first}T00:00:00Z`) : end;
+        for (let t = start; t <= end; t += step) {
+            keys.push(new Date(t).toISOString().slice(0, 10));
+        }
+        return keys;
+    }
+    if (period === 'year') {
+        const end = now.getUTCFullYear();
+        const start = count <= 0 ? Number(first ?? end) : end - count + 1;
+        for (let year = start; year <= end; year++) {
+            keys.push(String(year));
+        }
+        return keys;
+    }
+
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    let start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - count + 1, 1));
+    if (count <= 0) {
+        const [year, m] = (first ?? end.toISOString().slice(0, 7)).split('-').map(Number);
+        start = new Date(Date.UTC(year, m - 1, 1));
+    }
+    for (
+        let d = start;
+        d <= end;
+        d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))
+    ) {
+        keys.push(d.toISOString().slice(0, 7));
+    }
+    return keys;
+}
+
+const emptyRow = (key: string): SignupRow => ({
+    key,
+    signups: 0,
+    free: 0,
+    paying: 0,
+    churned: 0,
+    complimentary: 0,
+    onboarded: 0,
+    active30: 0,
+    starterStarted: 0,
+    starterFinished: 0,
+    profileCreated: 0,
+    sources: {},
+});
+
+/** The signup periods the stats hold. Days only go back a few months. */
+export interface SignupPeriods {
+    months: AdminStatsMonth[];
+    weeks?: AdminStatsWeek[];
+    days?: AdminStatsDay[];
+    years?: AdminStatsYear[];
+}
+
+/**
+ * Returns the signup rows of the last count periods up to and including the current
+ * one, filling periods without signups with zeros, oldest first. A count of 0
+ * returns every period from the first signup.
+ */
+export function signupRows(
+    { months, weeks, days, years }: SignupPeriods,
+    period: Period,
+    count: number,
+    now: Date,
+): SignupRow[] {
+    let rows: SignupRow[];
+    if (period === 'week') {
+        rows = (weeks ?? []).map(({ week, ...row }) => ({ ...emptyRow(week), ...row }));
+    } else if (period === 'day') {
+        rows = (days ?? []).map(({ day, ...row }) => ({ ...emptyRow(day), ...row }));
+    } else if (period === 'year') {
+        rows = (years ?? []).map(({ year, ...row }) => ({ ...emptyRow(year), ...row }));
+    } else {
+        rows = months.map(({ month, ...row }) => ({ ...emptyRow(month), ...row }));
+    }
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    return periodKeys(period, count, now, rows[0]?.key).map(
+        (key) => byKey.get(key) ?? emptyRow(key),
+    );
+}
+
+/** The order sources are stacked in a chart; anything else follows by name. */
+const SOURCE_ORDER = [
+    'YouTube',
+    'Twitch',
+    'Google',
+    'Reddit',
+    'Discord',
+    'Twitter',
+    'Facebook',
+    'Friend/Word of Mouth',
+    'Other',
+    'Not answered',
+];
+
+/** Returns one chart series per signup source: its signups in each row. */
+export function sourceSeries(rows: SignupRow[]): { source: string; data: number[] }[] {
+    const sources = new Set(rows.flatMap((row) => Object.keys(row.sources)));
+    const rank = (source: string) => {
+        const index = SOURCE_ORDER.indexOf(source);
+        return index < 0 ? SOURCE_ORDER.length : index;
+    };
+    return [...sources]
+        .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+        .map((source) => ({ source, data: rows.map((row) => row.sources[source] ?? 0) }));
+}
+
+/**
+ * The day new sign-ups on the live site began starting on the Dojo Starter Plan.
+ * Starter Plan history starts here; anything earlier is testing.
+ */
+export const STARTER_PLAN_LAUNCH_DAY = ADMIN_STATS_STARTER_LAUNCH.slice(0, 10);
+
+/** Returns the starter task weeks of the last count weeks, filling empty weeks with zeros. */
+export function starterRows(
+    weeks: AdminStatsStarterWeek[],
+    count: number,
+    now: Date,
+    first: string | undefined = weeks[0]?.week,
+): AdminStatsStarterWeek[] {
+    const byWeek = new Map(weeks.map((w) => [w.week, w]));
+    return periodKeys('week', count, now, first).map(
+        (week) => byWeek.get(week) ?? { week, free: 0, paying: 0 },
+    );
+}
+
+/** Returns the last snapshot of each period, oldest first, keyed by its period. */
+export function historyByPeriod(
+    history: AdminStatsSnapshot[],
+    period: Period,
+): (AdminStatsSnapshot & { key: string })[] {
+    const byKey = new Map<string, AdminStatsSnapshot>();
+    for (const snapshot of history) {
+        const key = periodOf(new Date(`${snapshot.date}T00:00:00Z`), period);
+        byKey.set(key, snapshot); // history is oldest first, so the last one wins
+    }
+    return [...byKey.entries()].map(([key, snapshot]) => ({ ...snapshot, key }));
+}
+
+/**
+ * Returns the snapshot from a week before now: the latest one saved at least 7 days
+ * ago, as long as it is no older than 10 days. Undefined until there is one.
+ */
+export function snapshotWeekAgo(
+    history: AdminStatsSnapshot[],
+    now: Date,
+): AdminStatsSnapshot | undefined {
+    const today = Date.parse(now.toISOString().slice(0, 10) + 'T00:00:00Z');
+    let result: AdminStatsSnapshot | undefined;
+    for (const snapshot of history) {
+        const daysAgo = (today - Date.parse(`${snapshot.date}T00:00:00Z`)) / DAY_MS;
+        if (daysAgo >= 7 && daysAgo <= 10) result = snapshot;
+    }
+    return result;
+}
+
+/** Formats a change as e.g. "+12 vs last week", or undefined without one. */
+export function formatChange(now: number, before: number | undefined): string | undefined {
+    if (before === undefined) return undefined;
+    const change = now - before;
+    return `${change > 0 ? '+' : ''}${change.toLocaleString('en-US')} vs last week`;
+}
+
+/** Formats a task name for a table: Dojo task names hold a {{count}} placeholder. */
+export function formatTaskName(name: string): string {
+    return name
+        .replace(/\{\{count\}\}/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
+ * Formats a saved time zone. The calendar saves a fixed offset as Etc/GMT+5,
+ * whose sign is the reverse of the usual one: Etc/GMT+5 is UTC-5.
+ */
+export function formatTimezone(timezone: string): string {
+    const match = /^Etc\/GMT([+-])(\d+)$/.exec(timezone);
+    if (!match) return timezone === 'Etc/GMT' ? 'UTC' : timezone;
+    if (match[2] === '0') return 'UTC';
+    return `UTC${match[1] === '+' ? '-' : '+'}${match[2]}`;
+}
