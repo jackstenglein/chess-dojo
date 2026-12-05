@@ -17,7 +17,6 @@ import { UnfoldLess, UnfoldMore } from '@mui/icons-material';
 import { IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { ReactNode, use, useMemo, useState } from 'react';
-import { useLocalStorage } from 'usehooks-ts';
 import { categoryRank } from '../categoryOrder';
 import { FreeCustomPlanView } from '../custom/FreeCustomPlanView';
 import {
@@ -51,8 +50,6 @@ export function FullTrainingPlan({
     } = use(TrainingPlanContext);
 
     const t = useTranslations('profile.trainingPlan.full');
-    // Completed tasks are shown or hidden from each category's own link.
-    const [showCompleted, setShowCompleted] = useShowCompleted(isCurrentUser);
 
     const [expanded, setExpanded] = useState<Partial<Record<RequirementCategory, boolean>>>({
         [RequirementCategory.Pinned]: true,
@@ -94,15 +91,14 @@ export function FullTrainingPlan({
 
                 sections.push({
                     category: task.category,
-                    uncompletedTasks: complete ? [] : [task],
-                    completedTasks: complete ? [task] : [],
+                    tasks: [task],
+                    completedCount: complete ? 1 : 0,
                     progressBar: percent,
                     color: CategoryColors[task.category],
                 });
-            } else if (complete) {
-                s.completedTasks.push(task);
             } else {
-                s.uncompletedTasks.push(task);
+                s.tasks.push(task);
+                s.completedCount += complete ? 1 : 0;
             }
         }
 
@@ -244,22 +240,9 @@ export function FullTrainingPlan({
                         cohort={cohort}
                         onPinClick={onPinClick}
                         pinnedTasks={pinnedTasks}
-                        showCompleted={showCompleted}
-                        setShowCompleted={setShowCompleted}
                     />
                 ))}
             </Stack>
         </Stack>
     );
-}
-
-export function useShowCompleted(isCurrentUser: boolean) {
-    // Completed tasks are shown by default; each category can hide them.
-    const myProfile = useLocalStorage('showCompletedTasks', true);
-    const otherProfile = useState(true);
-
-    if (isCurrentUser) {
-        return myProfile;
-    }
-    return otherProfile;
 }
