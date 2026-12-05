@@ -1,4 +1,9 @@
-import { isSaleBannerLive, SaleBanner } from '@jackstenglein/chess-dojo-common/src/saleBanner/api';
+import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
+import {
+    isSaleBannerForTier,
+    isSaleBannerLive,
+    SaleBanner,
+} from '@jackstenglein/chess-dojo-common/src/saleBanner/api';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +24,8 @@ const DURING_SALE = new Date('2026-12-05T12:00:00Z');
 
 const saved: SaleBanner = {
     enabled: true,
+    audience: 'free',
+    paidTiers: [],
     message: 'Holiday sale: 30% off with code',
     code: 'HOLIDAY30',
     startsAt: '2026-12-01T00:00:00.000Z',
@@ -27,10 +34,10 @@ const saved: SaleBanner = {
     updatedBy: 'admin',
 };
 
-function renderBanner(isAdmin = false) {
+function renderBanner(isAdmin = false, tier = SubscriptionTier.Free) {
     return render(
         <NextIntlClientProvider locale='en' messages={messages}>
-            <SalesBanner isAdmin={isAdmin} />
+            <SalesBanner tier={tier} isAdmin={isAdmin} />
         </NextIntlClientProvider>,
     );
 }
@@ -47,6 +54,23 @@ describe('isSaleBannerLive', () => {
         expect(isSaleBannerLive(b, new Date(Date.parse(b.startsAt) - 1))).toBe(false);
         expect(isSaleBannerLive(b, new Date(b.endsAt))).toBe(false);
         expect(isSaleBannerLive({ ...b, enabled: false }, DURING_SALE)).toBe(false);
+    });
+});
+
+describe('isSaleBannerForTier', () => {
+    it('matches free, paid (by tier) and all members', () => {
+        const { Free, Basic, Lecture, GameReview } = SubscriptionTier;
+        expect(isSaleBannerForTier({ audience: 'free', paidTiers: [] }, Free)).toBe(true);
+        expect(isSaleBannerForTier({ audience: 'free', paidTiers: [] }, Basic)).toBe(false);
+        expect(isSaleBannerForTier({ audience: 'all', paidTiers: [] }, GameReview)).toBe(true);
+        expect(isSaleBannerForTier({ audience: 'paid', paidTiers: [] }, Free)).toBe(false);
+        expect(isSaleBannerForTier({ audience: 'paid', paidTiers: [] }, Lecture)).toBe(true);
+        const coreOnly = {
+            audience: 'paid' as const,
+            paidTiers: [SubscriptionTier.Basic as const],
+        };
+        expect(isSaleBannerForTier(coreOnly, Basic)).toBe(true);
+        expect(isSaleBannerForTier(coreOnly, GameReview)).toBe(false);
     });
 });
 
@@ -102,9 +126,31 @@ describe('SalesBanner', () => {
         api.getSaleBanner.mockResolvedValue({ data: { banner: { ...saved, enabled: false } } });
         renderBanner(true);
         const banner = await screen.findByTestId('sale-banner');
-        expect(banner.textContent).toContain('Off for members');
+        expect(banner.textContent).toContain('Hidden');
         expect(screen.queryByLabelText('Dismiss')).toBeNull();
         fireEvent.click(screen.getByTestId('sale-banner-edit'));
         expect(screen.getByTestId('sale-banner-editor')).toBeTruthy();
+    });
+
+    it('shows the banner only to the tiers it is for', async () => {
+        vi.useFakeTimers({ now: DURING_SALE, toFake: ['Date'] });
+        api.getSaleBanner.mockResolvedValue({
+            data: { banner: { ...saved, audience: 'paid', paidTiers: [SubscriptionTier.Basic] } },
+        });
+        renderBanner(false, SubscriptionTier.Basic);
+        expect(await screen.findByTestId('sale-banner')).toBeTruthy();
+        cleanup();
+        renderBanner(false, SubscriptionTier.Free);
+        await vi.waitFor(() => expect(api.getSaleBanner).toHaveBeenCalledTimes(2));
+        expect(screen.queryByTestId('sale-banner')).toBeNull();
+    });
+
+    it('tells admins who sees a live banner', async () => {
+        vi.useFakeTimers({ now: DURING_SALE, toFake: ['Date'] });
+        api.getSaleBanner.mockResolvedValue({
+            data: { banner: { ...saved, audience: 'paid', paidTiers: [SubscriptionTier.Basic] } },
+        });
+        renderBanner(true, SubscriptionTier.GameReview);
+        expect((await screen.findByTestId('sale-banner-status')).textContent).toBe('Paid: Core');
     });
 });

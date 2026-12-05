@@ -631,13 +631,12 @@
                 "dismiss": "Dismiss",
                 "edit": "Edit",
                 "status": {
-                    "off": "Off for members",
+                    "off": "Hidden",
                     "scheduled": "Not started yet",
                     "ended": "Ended"
                 },
                 "editor": {
                     "title": "Edit sale banner",
-                    "enabled": "Show the banner to free members",
                     "message": "Message",
                     "messageHelp": "Shown before the code. Saved as typed, without translations.",
                     "code": "Discount code",
@@ -647,8 +646,25 @@
                     "datesError": "The end must be after the start.",
                     "cancel": "Cancel",
                     "save": "Save",
-                    "saveError": "The banner could not be saved. Try again."
-                }
+                    "saveError": "The banner could not be saved. Try again.",
+                    "visibility": "Who sees it",
+                    "hidden": "Hidden (admins only)",
+                    "hiddenHelp": "Saved but not shown to members.",
+                    "noTiers": "Pick at least one paid tier."
+                },
+                "audience": {
+                    "all": "All members",
+                    "free": "Free members",
+                    "paid": "Paid members",
+                    "allPaid": "All paid members",
+                    "somePaid": "Paid: {tiers}",
+                    "tiers": {
+                        "BASIC": "Core",
+                        "LECTURE": "Workshop",
+                        "GAME_REVIEW": "Sensei Review"
+                    }
+                },
+                "shownTo": "Shown to: {audience}"
             }
         },
         "activity": {

@@ -631,13 +631,12 @@
                 "dismiss": "Fechar",
                 "edit": "Editar",
                 "status": {
-                    "off": "Desativado para membros",
+                    "off": "Oculto",
                     "scheduled": "Ainda não começou",
                     "ended": "Encerrado"
                 },
                 "editor": {
                     "title": "Editar banner de promoção",
-                    "enabled": "Mostrar o banner aos membros gratuitos",
                     "message": "Mensagem",
                     "messageHelp": "Exibida antes do código. Salva como digitada, sem traduções.",
                     "code": "Código de desconto",
@@ -647,8 +646,25 @@
                     "datesError": "O fim deve ser depois do início.",
                     "cancel": "Cancelar",
                     "save": "Salvar",
-                    "saveError": "Não foi possível salvar o banner. Tente novamente."
-                }
+                    "saveError": "Não foi possível salvar o banner. Tente novamente.",
+                    "visibility": "Quem vê",
+                    "hidden": "Oculto (só admins)",
+                    "hiddenHelp": "Salvo, mas não exibido aos membros.",
+                    "noTiers": "Escolha pelo menos um nível pago."
+                },
+                "audience": {
+                    "all": "Todos os membros",
+                    "free": "Membros gratuitos",
+                    "paid": "Membros pagantes",
+                    "allPaid": "Todos os membros pagantes",
+                    "somePaid": "Pagantes: {tiers}",
+                    "tiers": {
+                        "BASIC": "Core",
+                        "LECTURE": "Workshop",
+                        "GAME_REVIEW": "Sensei Review"
+                    }
+                },
+                "shownTo": "Visível para: {audience}"
             }
         },
         "activity": {

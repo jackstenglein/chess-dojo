@@ -1,5 +1,6 @@
 import { RequestSnackbar } from '@/api/Request';
 import { isFree, User } from '@/database/user';
+import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { Box, Stack } from '@mui/material';
 import { createContext, useEffect, useMemo, useState } from 'react';
 import { CreateFreePlan } from './custom/CreateFreePlan';
@@ -63,9 +64,12 @@ export function TrainingPlanTab({ user }: { user: User }) {
     // plan page and the join page go without them.
     const showPlan = !showStarterPlan && !showCreatePlan && !showJoinPrompt;
     const anySection = showPlan && (sections.showToday || sections.showWeek);
-    // Free members see the current sale, if any, right under the profile tabs. Admins
-    // always see it, to edit it.
-    const showSale = trainingPlan.isCurrentUser && (isFree(user) || user.isAdmin);
+    // The current sale, if any, shows right under the profile tabs to the members it
+    // is for (SalesBanner decides). Admins always see it, to edit it.
+    const showSale = trainingPlan.isCurrentUser;
+    const tier = isFree(user)
+        ? SubscriptionTier.Free
+        : user.subscriptionTier || SubscriptionTier.Basic;
     const planMenu = (
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
             {/* Free members switch between their custom plan and the Dojo plan here. */}
@@ -85,7 +89,7 @@ export function TrainingPlanTab({ user }: { user: User }) {
             {showSale && (
                 // Pulled up through the tab panel's top padding, so it hangs from the tabs.
                 <Box sx={{ mt: -3, mb: 3 }}>
-                    <SalesBanner isAdmin={user.isAdmin} />
+                    <SalesBanner tier={tier} isAdmin={user.isAdmin} />
                 </Box>
             )}
 

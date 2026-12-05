@@ -631,13 +631,12 @@
                 "dismiss": "[T] Dismiss",
                 "edit": "[T] Edit",
                 "status": {
-                    "off": "[T] Off for members",
+                    "off": "[T] Hidden",
                     "scheduled": "[T] Not started yet",
                     "ended": "[T] Ended"
                 },
                 "editor": {
                     "title": "[T] Edit sale banner",
-                    "enabled": "[T] Show the banner to free members",
                     "message": "[T] Message",
                     "messageHelp": "[T] Shown before the code. Saved as typed, without translations.",
                     "code": "[T] Discount code",
@@ -647,8 +646,25 @@
                     "datesError": "[T] The end must be after the start.",
                     "cancel": "[T] Cancel",
                     "save": "[T] Save",
-                    "saveError": "[T] The banner could not be saved. Try again."
-                }
+                    "saveError": "[T] The banner could not be saved. Try again.",
+                    "visibility": "[T] Who sees it",
+                    "hidden": "[T] Hidden (admins only)",
+                    "hiddenHelp": "[T] Saved but not shown to members.",
+                    "noTiers": "[T] Pick at least one paid tier."
+                },
+                "audience": {
+                    "all": "[T] All members",
+                    "free": "[T] Free members",
+                    "paid": "[T] Paid members",
+                    "allPaid": "[T] All paid members",
+                    "somePaid": "[T] Paid: {tiers}",
+                    "tiers": {
+                        "BASIC": "[T] Core",
+                        "LECTURE": "[T] Workshop",
+                        "GAME_REVIEW": "[T] Sensei Review"
+                    }
+                },
+                "shownTo": "[T] Shown to: {audience}"
             }
         },
         "activity": {

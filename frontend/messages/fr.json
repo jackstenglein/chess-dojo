@@ -631,13 +631,12 @@
                 "dismiss": "Fermer",
                 "edit": "Modifier",
                 "status": {
-                    "off": "Désactivé pour les membres",
+                    "off": "Masquée",
                     "scheduled": "Pas encore commencé",
                     "ended": "Terminé"
                 },
                 "editor": {
                     "title": "Modifier la bannière de promotion",
-                    "enabled": "Afficher la bannière aux membres gratuits",
                     "message": "Message",
                     "messageHelp": "Affiché avant le code. Enregistré tel quel, sans traductions.",
                     "code": "Code de réduction",
@@ -647,8 +646,25 @@
                     "datesError": "La fin doit être après le début.",
                     "cancel": "Annuler",
                     "save": "Enregistrer",
-                    "saveError": "La bannière n'a pas pu être enregistrée. Réessayez."
-                }
+                    "saveError": "La bannière n'a pas pu être enregistrée. Réessayez.",
+                    "visibility": "Qui la voit",
+                    "hidden": "Masquée (admins uniquement)",
+                    "hiddenHelp": "Enregistrée mais pas affichée aux membres.",
+                    "noTiers": "Choisissez au moins un niveau payant."
+                },
+                "audience": {
+                    "all": "Tous les membres",
+                    "free": "Membres gratuits",
+                    "paid": "Membres payants",
+                    "allPaid": "Tous les membres payants",
+                    "somePaid": "Payants : {tiers}",
+                    "tiers": {
+                        "BASIC": "Core",
+                        "LECTURE": "Workshop",
+                        "GAME_REVIEW": "Sensei Review"
+                    }
+                },
+                "shownTo": "Visible pour : {audience}"
             }
         },
         "activity": {

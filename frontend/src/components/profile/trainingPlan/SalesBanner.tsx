@@ -1,6 +1,9 @@
 import { getSaleBanner } from '@/api/saleBannerApi';
+import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
+    isSaleBannerForTier,
     isSaleBannerLive,
+    SALE_BANNER_PAID_TIERS,
     SaleBannerFields,
 } from '@jackstenglein/chess-dojo-common/src/saleBanner/api';
 import { Check, Close, ContentCopy, Edit } from '@mui/icons-material';
@@ -18,6 +21,8 @@ import { SalesBannerEditor } from './SalesBannerEditor';
  */
 export const DEFAULT_SALE_BANNER: Omit<SaleBannerFields, 'message'> = {
     enabled: true,
+    audience: 'free',
+    paidTiers: [],
     code: 'WCC2026',
     startsAt: '2026-11-24T00:00:00.000Z',
     endsAt: '2026-12-13T08:00:00.000Z',
@@ -29,12 +34,20 @@ export const PRICES_URL = 'https://www.chessdojo.club/prices';
 const COPIED_MS = 2000;
 
 /**
- * A one-line sale banner. Free members see it while the sale runs, until they
- * dismiss it. Admins always see it, with a button to edit it and a note when
- * members don't see it.
+ * A one-line sale banner. Members in its audience see it while the sale runs, until
+ * they dismiss it. Admins always see it, with a button to edit it and a note on who
+ * sees it.
  */
-export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
+export function SalesBanner({
+    tier,
+    isAdmin,
+}: {
+    /** The viewer's subscription tier. */
+    tier: SubscriptionTier;
+    isAdmin: boolean;
+}) {
     const t = useTranslations('profile.trainingPlan.saleBanner');
+    const audienceLabel = useAudienceLabel();
     // undefined while loading. If the banner can't be loaded, the default is shown.
     const [saved, setSaved] = useState<SaleBannerFields | null>();
     const [editing, setEditing] = useState(false);
@@ -59,7 +72,9 @@ export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
         false,
     );
 
-    if (saved === undefined || (!isAdmin && (!live || dismissed))) {
+    const forViewer = live && isSaleBannerForTier(banner, tier);
+
+    if (saved === undefined || (!isAdmin && (!forViewer || dismissed))) {
         return null;
     }
 
@@ -82,8 +97,9 @@ export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
                 }}
                 action={
                     <>
-                        {isAdmin && !live && (
+                        {isAdmin && (
                             <Chip
+                                data-testid='sale-banner-status'
                                 size='small'
                                 variant='outlined'
                                 label={
@@ -91,23 +107,36 @@ export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
                                         ? t('status.off')
                                         : Date.now() < Date.parse(banner.startsAt)
                                           ? t('status.scheduled')
-                                          : t('status.ended')
+                                          : !live
+                                            ? t('status.ended')
+                                            : audienceLabel(banner)
                                 }
-                                sx={{ color: 'inherit', borderColor: 'currentColor' }}
+                                sx={{
+                                    color: 'inherit',
+                                    borderColor: 'currentColor',
+                                    // Who sees a live banner is also in the Edit tooltip, so on
+                                    // narrower screens it gives way to keep the banner on one line.
+                                    display: live ? { xs: 'none', lg: 'inline-flex' } : undefined,
+                                }}
                             />
                         )}
                         {isAdmin ? (
-                            <Button
-                                data-testid='sale-banner-edit'
-                                color='inherit'
-                                size='small'
-                                variant='outlined'
-                                startIcon={<Edit fontSize='small' />}
-                                onClick={() => setEditing(true)}
-                                sx={{ whiteSpace: 'nowrap' }}
+                            <Tooltip
+                                describeChild
+                                title={t('shownTo', { audience: audienceLabel(banner) })}
                             >
-                                {t('edit')}
-                            </Button>
+                                <Button
+                                    data-testid='sale-banner-edit'
+                                    color='inherit'
+                                    size='small'
+                                    variant='outlined'
+                                    startIcon={<Edit fontSize='small' />}
+                                    onClick={() => setEditing(true)}
+                                    sx={{ whiteSpace: 'nowrap' }}
+                                >
+                                    {t('edit')}
+                                </Button>
+                            </Tooltip>
                         ) : (
                             <IconButton
                                 aria-label={t('dismiss')}
@@ -163,6 +192,21 @@ export function SalesBanner({ isAdmin }: { isAdmin: boolean }) {
             )}
         </>
     );
+}
+
+/** Returns a function giving a short label for who sees a banner, e.g. "Paid: Core". */
+export function useAudienceLabel() {
+    const t = useTranslations('profile.trainingPlan.saleBanner.audience');
+    return (banner: Pick<SaleBannerFields, 'audience' | 'paidTiers'>) => {
+        if (banner.audience !== 'paid') {
+            return t(banner.audience);
+        }
+        const tiers = SALE_BANNER_PAID_TIERS.filter((tr) => banner.paidTiers.includes(tr));
+        if (tiers.length === 0 || tiers.length === SALE_BANNER_PAID_TIERS.length) {
+            return t('allPaid');
+        }
+        return t('somePaid', { tiers: tiers.map((tr) => t(`tiers.${tr}`)).join(', ') });
+    };
 }
 
 /** The discount code, which copies itself when clicked. */
