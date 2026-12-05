@@ -20,7 +20,7 @@ import { Box } from '@mui/material';
 import { AxiosError } from 'axios';
 import { DateTime } from 'luxon';
 import { useEffect, useRef, useState } from 'react';
-import { ForgerAnalysis, ForgerAnalysisDialog } from './ForgerAnalysisDialog';
+import { ForgerAnalysis, ForgerAnalysisDialog, forgerAnalysisUrl } from './ForgerAnalysisDialog';
 
 /** Messages the embedded app sends. Each one gets a reply with the same id. */
 type ForgerRequest =
@@ -299,8 +299,11 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                         reply({ ok: true });
                         break;
                     case 'analyze':
-                        // Open the puzzle on the analysis board (Stockfish) over the frame.
-                        setAnalysis(msg.body);
+                        // Open the puzzle on the analysis board (Stockfish) in a new tab; if the
+                        // browser blocks the tab, show it over the frame instead.
+                        if (!window.open(forgerAnalysisUrl(msg.body), '_blank')) {
+                            setAnalysis(msg.body);
+                        }
                         reply({ ok: true });
                         break;
                     case 'leaderboard': {

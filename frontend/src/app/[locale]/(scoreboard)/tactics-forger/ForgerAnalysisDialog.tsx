@@ -28,9 +28,49 @@ function puzzlePgn({ fen, moves }: ForgerAnalysis): string {
     return chess.renderPgn();
 }
 
+/** Where the puzzle opens in its own tab: the analysis page, with the puzzle in the query. */
+export function forgerAnalysisUrl(a: ForgerAnalysis): string {
+    const q = new URLSearchParams({ fen: a.fen, moves: a.moves.join(' ') });
+    if (a.orientation) q.set('orientation', a.orientation);
+    if (a.title) q.set('title', a.title);
+    return `/tactics-forger/analysis?${q.toString()}`;
+}
+
+/** The puzzle from the analysis page's query, or null if it has no position. */
+export function parseForgerAnalysis(q: URLSearchParams): ForgerAnalysis | null {
+    const fen = q.get('fen');
+    if (!fen) return null;
+    const o = q.get('orientation');
+    return {
+        fen,
+        moves: (q.get('moves') ?? '').split(' ').filter(Boolean),
+        orientation: o === 'black' ? 'black' : 'white',
+        title: q.get('title') ?? undefined,
+    };
+}
+
+/** The site's analysis board (with Stockfish) for one puzzle and its solution. */
+export function ForgerAnalysisBoard({ analysis }: { analysis: ForgerAnalysis }) {
+    const pgn = useMemo(() => puzzlePgn(analysis), [analysis]);
+    return (
+        <GameContext.Provider value={{ isOwner: true }}>
+            <PgnBoard
+                pgn={pgn}
+                showPlayerHeaders={false}
+                startOrientation={analysis.orientation ?? 'white'}
+                underboardTabs={[DefaultUnderboardTab.Explorer, DefaultUnderboardTab.Settings]}
+                rightTabs={[DefaultUnderboardTab.PgnText]}
+                initialRightTab={DefaultUnderboardTab.PgnText}
+                tabStorageKeyPrefix='tactics-forger-analysis'
+                allowMoveDeletion
+                disableNullMoves={false}
+            />
+        </GameContext.Provider>
+    );
+}
+
 /**
- * The site's analysis board (with Stockfish) over the Tactics Forger, for one puzzle and its
- * solution. The frame stays mounted underneath, so closing it returns the player to their set.
+ * The analysis board over the Tactics Forger, used when the browser blocks the new tab. The frame stays mounted underneath, so closing it returns the player to their set.
  */
 export function ForgerAnalysisDialog({
     analysis,
@@ -39,7 +79,6 @@ export function ForgerAnalysisDialog({
     analysis: ForgerAnalysis;
     onClose: () => void;
 }) {
-    const pgn = useMemo(() => puzzlePgn(analysis), [analysis]);
     return (
         <Dialog open fullScreen onClose={onClose}>
             <AppBar
@@ -65,22 +104,7 @@ export function ForgerAnalysisDialog({
                 </Toolbar>
             </AppBar>
             <Stack sx={{ p: 2, flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
-                <GameContext.Provider value={{ isOwner: true }}>
-                    <PgnBoard
-                        pgn={pgn}
-                        showPlayerHeaders={false}
-                        startOrientation={analysis.orientation ?? 'white'}
-                        underboardTabs={[
-                            DefaultUnderboardTab.Explorer,
-                            DefaultUnderboardTab.Settings,
-                        ]}
-                        rightTabs={[DefaultUnderboardTab.PgnText]}
-                        initialRightTab={DefaultUnderboardTab.PgnText}
-                        tabStorageKeyPrefix='tactics-forger-analysis'
-                        allowMoveDeletion
-                        disableNullMoves={false}
-                    />
-                </GameContext.Provider>
+                <ForgerAnalysisBoard analysis={analysis} />
             </Stack>
         </Dialog>
     );
