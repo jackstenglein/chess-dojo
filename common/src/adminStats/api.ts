@@ -89,6 +89,12 @@ export interface AdminStatsWeek extends Omit<AdminStatsMonth, 'month'> {
  */
 export const ADMIN_STATS_STARTER_LAUNCH = '2026-12-02T00:00:00.000-05:00';
 
+/**
+ * When custom plans opened to free members on the live site: the day the
+ * free-tier plans release was merged and the first plans were made.
+ */
+export const ADMIN_STATS_CUSTOM_PLAN_LAUNCH = '2026-11-26T00:00:00.000Z';
+
 /** Members who marked at least one Dojo Starter Plan task done in one week (UTC, from Monday). */
 export interface AdminStatsStarterWeek {
     /** The Monday the week starts, as YYYY-MM-DD. */
@@ -488,10 +494,25 @@ export interface AdminDashboard {
     activity: Record<AdminEngagementPeriod, AdminDashboardActivity>;
     /** Where the subscription dates came from, in members. */
     sources: AdminLifetime['sources'];
+    /**
+     * Plan take-up among the free members who signed up once each plan was
+     * live. Missing from numbers built before it was added.
+     */
+    planAdoption?: { starter: AdminPlanAdoption; custom: AdminPlanAdoption };
     /** Starter Plan progress since its launch. Missing from numbers built before it was added. */
     starterProgress?: AdminStarterProgress;
     /** Custom plan usage since the first plan was made. Missing from numbers built before it was added. */
     customPlanUsage?: AdminCustomPlanUsage;
+}
+
+/** How many of the members who joined since a plan launched took it up, one value per day (UTC). */
+export interface AdminPlanAdoption {
+    /** The first day of the daily arrays, as YYYY-MM-DD: the day the plan launched. */
+    firstDay: string;
+    /** Members who joined since the launch and had no paid subscription at the end of the day. */
+    members: number[];
+    /** Of those, the members who had begun the plan by then. */
+    adopted: number[];
 }
 
 /** The training cohorts in groups of 500 points, by the cohort's lower bound. */
