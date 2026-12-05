@@ -1,5 +1,7 @@
 import {
+    ADMIN_SCORE_WINDOWS,
     ADMIN_USAGE_OVERALL,
+    AdminScorecard,
     AdminUsageGroupRow,
     AdminUsageMetrics,
     AdminUsagePeriod,
@@ -9,6 +11,7 @@ import {
     AdminUsageTier,
     GetAdminUsageResponse,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
+import { ScorecardBuilder } from './scorecard';
 import { AccountKind } from './stats';
 
 /**
@@ -66,6 +69,7 @@ export interface UsageEntry {
     newCount?: number;
     dojoPoints?: number;
     minutesSpent?: number;
+    progressBarSuffix?: string;
     date?: string;
     createdAt?: string;
 }
@@ -73,9 +77,13 @@ export interface UsageEntry {
 /** The fields of a requirement the facts need. */
 export interface UsageRequirement {
     id: string;
+    /** The largest count the task asks of any cohort; 0 or missing when it has none. */
+    size?: number;
     name?: string;
     category?: string;
     counts?: Record<string, number>;
+    /** What the task counts, e.g. Pages. */
+    unit?: string;
 }
 
 /** Every timeline entry as columns, sorted by day. */
@@ -88,6 +96,10 @@ export interface UsageFacts {
     tasks: UsageTask[];
     /** The kind of each member, as an index into USAGE_KINDS. */
     userKinds: Uint8Array;
+    /** The day each member signed up, in days since 1970-01-01 (UTC), or -1 if unknown. */
+    userCreated: Int32Array;
+    /** Accounts created in each month (YYYY-MM), logged training or not: [free, paid]. */
+    signups: Record<string, [number, number]>;
     rows: number;
     day: Uint16Array;
     user: Uint32Array;
@@ -165,6 +177,7 @@ export class UsageFactsBuilder {
     private readonly taskIndex = new Map<string, number>();
     private readonly userIndex = new Map<string, number>();
     private readonly userKinds: number[] = [];
+    private readonly userCreated: number[] = [];
     private readonly dayCache = new Map<string, number>();
     private readonly maxDay: number;
 
@@ -184,12 +197,14 @@ export class UsageFactsBuilder {
      * @param cohorts The cohorts, in order.
      * @param requirements The current Dojo tasks.
      * @param now The time the facts are built.
+     * @param created The day each account was created (days since 1970-01-01 UTC), by username.
      */
     constructor(
         private readonly kinds: Map<string, AccountKind>,
         cohorts: readonly string[],
         requirements: UsageRequirement[],
         private readonly now: Date,
+        private readonly created = new Map<string, number>(),
     ) {
         this.cohorts = [...cohorts];
         this.cohorts.forEach((cohort, i) => this.cohortIndex.set(cohort, i));
@@ -260,6 +275,7 @@ export class UsageFactsBuilder {
             index = this.userKinds.length;
             this.userIndex.set(owner, index);
             this.userKinds.push(USAGE_KINDS.indexOf(kind));
+            this.userCreated.push(this.created.get(owner) ?? -1);
         }
         return index;
     }
@@ -321,12 +337,22 @@ export class UsageFactsBuilder {
             day[position] = d;
         }
 
+        const signups: Record<string, [number, number]> = {};
+        for (const [username, createdDay] of this.created) {
+            const kind = this.kinds.get(username);
+            if (!kind || createdDay < 0) continue;
+            const month = (signups[fromEpochDay(createdDay).slice(0, 7)] ??= [0, 0]);
+            month[kind === 'paying' ? 1 : 0]++;
+        }
+
         return {
             builtAt: this.now.toISOString(),
             startDay,
             cohorts: this.cohorts,
             tasks: this.tasks,
             userKinds: Uint8Array.from(this.userKinds),
+            userCreated: Int32Array.from(this.userCreated),
+            signups,
             rows,
             day,
             user: this.user.reorder(order),
@@ -362,6 +388,8 @@ export function encodeFacts(facts: UsageFacts): Buffer {
             tasks: facts.tasks,
             rows: facts.rows,
             users: facts.userKinds.length,
+            version: 2,
+            signups: facts.signups,
         }),
     );
     const prefix = Buffer.alloc(8);
@@ -374,6 +402,11 @@ export function encodeFacts(facts: UsageFacts): Buffer {
             const data = facts[name];
             return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
         }),
+        Buffer.from(
+            facts.userCreated.buffer,
+            facts.userCreated.byteOffset,
+            facts.userCreated.byteLength,
+        ),
     ]);
 }
 
@@ -386,7 +419,7 @@ export function decodeFacts(bytes: Buffer): UsageFacts {
     const header = JSON.parse(bytes.subarray(8, 8 + headerLength).toString()) as Pick<
         UsageFacts,
         'builtAt' | 'startDay' | 'cohorts' | 'tasks' | 'rows'
-    > & { users: number };
+    > & { users: number; version?: number; signups?: Record<string, [number, number]> };
 
     let offset = 8 + headerLength;
     /** Copies the next column out, so it is aligned whatever the header's length. */
@@ -397,9 +430,10 @@ export function decodeFacts(bytes: Buffer): UsageFacts {
         return copy;
     };
 
-    const { rows, users, ...rest } = header;
+    const { rows, users, version, signups, ...rest } = header;
     return {
         ...rest,
+        signups: signups ?? {},
         rows,
         user: new Uint32Array(read(rows * 4)),
         task: new Uint32Array(read(rows * 4)),
@@ -409,6 +443,9 @@ export function decodeFacts(bytes: Buffer): UsageFacts {
         cohort: new Uint8Array(read(rows)),
         flags: new Uint8Array(read(rows)),
         userKinds: new Uint8Array(read(users)),
+        // Files from before sign-up dates were saved end here.
+        userCreated:
+            (version ?? 1) >= 2 ? new Int32Array(read(users * 4)) : new Int32Array(users).fill(-1),
     };
 }
 
@@ -697,6 +734,41 @@ export function queryUsage(
             dojoTasksUsed: openRows.filter((row) => row.updates > 0).length,
         },
     };
+}
+
+/**
+ * The training side of the scorecard: members who logged training (all, free,
+ * paying), tasks completed and minutes logged. Ends on the last full day
+ * before the facts were built.
+ */
+export function usageScorecard(facts: UsageFacts): AdminScorecard {
+    const endDay = ScorecardBuilder.lastFullDay(new Date(facts.builtAt));
+    const card = new ScorecardBuilder(endDay);
+    const memberKeys = ['activeMembers', 'activeFree', 'activePaying'];
+    card.declare(...memberKeys, 'tasksCompleted', 'minutes');
+
+    const free = USAGE_KINDS.indexOf('free');
+    const paying = USAGE_KINDS.indexOf('paying');
+    const firstDay = endDay - 2 * Math.max(...ADMIN_SCORE_WINDOWS) + 1;
+    const days = new Map<number, Set<number>>();
+    for (let row = facts.rows - 1; row >= 0; row--) {
+        const day = facts.startDay + facts.day[row];
+        if (day < firstDay) break; // rows are sorted by day
+        if (day > endDay) continue;
+        if (facts.flags[row] & FLAG_COMPLETED) card.add('tasksCompleted', day);
+        card.add('minutes', day, facts.minutes[row]);
+        const user = facts.user[row];
+        let seen = days.get(user);
+        if (!seen) days.set(user, (seen = new Set()));
+        seen.add(day);
+    }
+    for (const [user, seen] of days) {
+        card.addMember('activeMembers', seen);
+        const kind = facts.userKinds[user];
+        if (kind === free) card.addMember('activeFree', seen);
+        if (kind === paying) card.addMember('activePaying', seen);
+    }
+    return card.build();
 }
 
 /** Returns the usage response when the facts have never been built. */

@@ -21,9 +21,17 @@ export interface StatsUser {
     createdAt?: string;
     updatedAt?: string;
     subscriptionStatus?: string;
-    paymentInfo?: { customerId?: string };
+    /** Only read when asked for: FREE, BASIC, LECTURE or GAME_REVIEW. */
+    subscriptionTier?: string;
+    paymentInfo?: { customerId?: string; updatedAt?: string };
+    /** The emails a subscription bought on the old Wix site is matched by. */
+    email?: string;
+    wixEmail?: string;
+    /** Only read when asked for: the member's rating over time, by rating system. */
+    ratingHistories?: Record<string, { date?: string; rating?: number }[]>;
     tutorials?: Record<string, boolean>;
-    customPlans?: unknown[];
+    customPlans?: StatsCustomPlan[];
+    activePlanId?: string;
     referralSource?: string;
     hasCreatedProfile?: boolean;
     language?: string;
@@ -33,7 +41,14 @@ export interface StatsUser {
     progress?: Record<string, { counts?: Record<string, number> }>;
 }
 
-/** The attributes to read for a StatsUser. customPlans is checked by size, not loaded whole. */
+/** A custom training plan, as saved on the account. */
+export interface StatsCustomPlan {
+    id?: string;
+    createdAt?: string;
+    buckets?: { name?: string; category?: string; taskIds?: string[] }[];
+}
+
+/** The attributes to read for a StatsUser. */
 export const STATS_USER_ATTRIBUTES = [
     'username',
     'dojoCohort',
@@ -42,7 +57,8 @@ export const STATS_USER_ATTRIBUTES = [
     'subscriptionStatus',
     'paymentInfo.customerId',
     'tutorials',
-    'customPlans[0].id',
+    'customPlans',
+    'activePlanId',
     'referralSource',
     'hasCreatedProfile',
     'language',
@@ -69,7 +85,7 @@ export function hasStartedStarterPlan(tutorials: Record<string, boolean> | undef
 }
 
 /** Returns the days (as ms timestamps) the member marked Starter Plan tasks done. */
-function starterTaskTimes(tutorials: Record<string, boolean> | undefined): number[] {
+export function starterTaskTimes(tutorials: Record<string, boolean> | undefined): number[] {
     const times: number[] = [];
     for (const [key, value] of Object.entries(tutorials ?? {})) {
         if (!value || !key.startsWith(STARTER_TASK_PREFIX)) continue;

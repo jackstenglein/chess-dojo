@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { periodCategories } from './UsageCharts';
 import {
+    customPlanRows,
     formatChange,
     formatHours,
     formatMonth,
@@ -14,6 +15,7 @@ import {
     percent,
     periodKeys,
     periodOf,
+    scoreChange,
     signupRows,
     snapshotWeekAgo,
     sourceSeries,
@@ -263,5 +265,49 @@ describe('starterRows from the launch', () => {
             { week: '2026-11-23', free: 0, paying: 0 },
             { week: '2026-11-30', free: 1, paying: 2 },
         ]);
+    });
+});
+
+describe('customPlanRows', () => {
+    const days = [
+        { day: '2026-11-20', plans: 1, members: 1 },
+        { day: '2026-11-25', plans: 2, members: 1 },
+        { day: '2026-12-01', plans: 1, members: 0 },
+    ];
+    const now = new Date('2026-12-02T12:00:00Z');
+
+    it('adds days up into weeks from the first plan, with empty weeks', () => {
+        expect(customPlanRows(days, 'week', now)).toEqual([
+            { key: '2026-11-16', plans: 1, members: 1 },
+            { key: '2026-11-23', plans: 2, members: 1 },
+            { key: '2026-11-30', plans: 1, members: 0 },
+        ]);
+    });
+
+    it('adds days up into months', () => {
+        expect(customPlanRows(days, 'month', now)).toEqual([
+            { key: '2026-11', plans: 3, members: 2 },
+            { key: '2026-12', plans: 1, members: 0 },
+        ]);
+    });
+
+    it('is empty without plans', () => {
+        expect(customPlanRows([], 'week', now)).toEqual([]);
+    });
+});
+
+describe('scoreChange', () => {
+    it('gives the change and its share of the period before', () => {
+        expect(scoreChange(112, 100)).toEqual({ text: '+12 (+12.0%)', direction: 'up' });
+        expect(scoreChange(90, 100)).toEqual({ text: '−10 (−10.0%)', direction: 'down' });
+    });
+
+    it('leaves out the share when the period before was zero', () => {
+        expect(scoreChange(3, 0)).toEqual({ text: '+3', direction: 'up' });
+    });
+
+    it('handles no change and unknown values', () => {
+        expect(scoreChange(5, 5).direction).toBe('same');
+        expect(scoreChange(5, null)).toEqual({ text: '–', direction: 'unknown' });
     });
 });
