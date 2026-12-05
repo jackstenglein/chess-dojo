@@ -94,7 +94,11 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
             }}
         >
             <Stack sx={{ width: `${resizeData.width}px` }}>
-                {showPlayerHeaders && !barsHidden && <PlayerHeader type='header' />}
+                {showPlayerHeaders && !barsHidden && (
+                    <Box sx={{ width: renderedBoardWidth }}>
+                        <PlayerHeader type='header' />
+                    </Box>
+                )}
 
                 <Board
                     config={{
@@ -109,7 +113,11 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
                     onMove={slotProps?.board?.onMove}
                 />
 
-                {showPlayerHeaders && !barsHidden && <PlayerHeader type='footer' />}
+                {showPlayerHeaders && !barsHidden && (
+                    <Box sx={{ width: renderedBoardWidth }}>
+                        <PlayerHeader type='footer' />
+                    </Box>
+                )}
 
                 {!hideBoardButtons && (
                     <Box
