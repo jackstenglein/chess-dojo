@@ -4699,5 +4699,21 @@
         "playAsWhite": "Juega como Blanco",
         "playAsBlack": "Juega como Negro",
         "randomColor": "Color aleatorio"
+    },
+    "whatsNew": {
+        "title": "Novedades",
+        "empty": "No hay novedades por ahora, ¡a entrenar!",
+        "error": "No se pudieron cargar las novedades.",
+        "seeAll": "Ver todo",
+        "open": "Abrir",
+        "new": "NUEVO",
+        "manage": "Gestionar tarjetas",
+        "markRead": "Marcar como leído"
+    },
+    "starterPlanSwitch": {
+        "title": "¿Cambiar al Plan de Inicio?",
+        "description": "El Plan de Inicio es un plan guiado y breve que te muestra cómo funciona el entrenamiento en el Dojo. Tu progreso se conserva: todo lo que ya hiciste sigue completado.",
+        "confirm": "Sí, cambiar",
+        "cancel": "Ahora no"
     }
 }

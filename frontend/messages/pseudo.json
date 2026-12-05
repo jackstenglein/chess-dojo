@@ -4699,5 +4699,21 @@
         "playAsWhite": "[PlayMaia.playAsWhite]",
         "playAsBlack": "[PlayMaia.playAsBlack]",
         "randomColor": "[PlayMaia.randomColor]"
+    },
+    "whatsNew": {
+        "title": "[T] What's New",
+        "empty": "[T] No updates for now, go train!",
+        "error": "[T] Couldn't load what's new.",
+        "seeAll": "[T] See all",
+        "open": "[T] Open",
+        "new": "[T] NEW",
+        "manage": "[T] Manage cards",
+        "markRead": "[T] Mark as read"
+    },
+    "starterPlanSwitch": {
+        "title": "[T] Switch to the Starter Plan?",
+        "description": "[T] The Starter Plan is a short guided plan that shows you how Dojo training works. Your progress is kept: anything you have already done stays completed.",
+        "confirm": "[T] Yes, switch",
+        "cancel": "[T] Not now"
     }
 }
