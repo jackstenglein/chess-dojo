@@ -1,6 +1,7 @@
 'use client';
 
 import { Box, Stack, Typography } from '@mui/material';
+import { ClassPlayLocation } from '../classLead';
 import { ClassId, REVIEW_TEAMS } from '../content';
 import { Body, Condensed, HAIRLINE, Heading, MUTED, ORANGE, revealSx, Section } from './shared';
 import { VideoPlayer } from './VideoPlayer';
@@ -13,7 +14,7 @@ export function GameReview({
     onPlay,
 }: {
     playing: boolean;
-    onPlay: (classId: ClassId) => void;
+    onPlay: (classId: ClassId, location: ClassPlayLocation) => void;
 }) {
     return (
         <Box
@@ -59,7 +60,7 @@ export function GameReview({
                             title='Game & Profile Review with GM Jesse Kraai'
                             poster={REVIEW_POSTER}
                             playing={playing}
-                            onPlay={() => onPlay(ClassId.enum.GAME_REVIEW)}
+                            onPlay={() => onPlay(ClassId.enum.GAME_REVIEW, 'game_review')}
                         />
                         <Typography variant='body2' sx={{ mt: 1.25, color: MUTED }}>
                             Watch a real session: GM Jesse Kraai reviews a member’s first game in

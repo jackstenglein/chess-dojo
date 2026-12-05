@@ -7,6 +7,7 @@ import { fontFamily } from '@/style/font';
 import { Box, Stack, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import Image from 'next/image';
+import { ClassPlayLocation } from '../classLead';
 import { CLASS_COVERS, CLASS_FACTS, ClassId, LIBRARY } from '../content';
 import {
     Body,
@@ -148,7 +149,7 @@ export function LiveClasses({
     onPlay,
 }: {
     playing: boolean;
-    onPlay: (classId: ClassId) => void;
+    onPlay: (classId: ClassId, location: ClassPlayLocation) => void;
 }) {
     return (
         <Box>
@@ -178,7 +179,7 @@ export function LiveClasses({
                             posterNode={<CalculationCover />}
                             playAt={{ x: '24%', y: '74%' }}
                             playing={playing}
-                            onPlay={() => onPlay(ClassId.enum.CALCULATION)}
+                            onPlay={() => onPlay(ClassId.enum.CALCULATION, 'live_classes')}
                         />
                         <Typography variant='body2' sx={{ mt: 1.25, color: MUTED }}>
                             Free sample: IM Kostya Kavutskiy’s Saturday calculation class. 60 min.

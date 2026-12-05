@@ -18,6 +18,9 @@ const ATTRIBUTION_PARAMS = [
 
 export const classLeadSchema = registerLeadRequestSchema;
 
+/** Where on /class the visitor asked to watch. */
+export type ClassPlayLocation = 'hero' | 'footer' | 'live_classes' | 'game_review';
+
 export type ClassLead = RegisterLeadRequest;
 
 export interface PendingCheckout {

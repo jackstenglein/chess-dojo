@@ -4,6 +4,12 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/database/user';
 import ReactGA from 'react-ga4';
 import { User } from '../database/user';
+import { GA_MEASUREMENT_ID } from './gaSession';
+import {
+    INTERNAL_TRAFFIC_TYPE,
+    internalTrafficParam,
+    rememberInternalTraffic,
+} from './internalTraffic';
 
 export enum EventType {
     // API events
@@ -70,6 +76,11 @@ export enum EventType {
 
     // Class landing page
     ClassLead = 'class_lead',
+    VideoStart = 'video_start',
+    VideoProgress = 'video_progress',
+    VideoComplete = 'video_complete',
+    ViewItemList = 'view_item_list',
+    SelectItem = 'select_item',
 
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',
@@ -94,8 +105,23 @@ export function trackEvent(type: EventType, params?: unknown) {
     ReactGA.event(type, params);
 }
 
+/** Sets the GA user id. The value is the internal username, never an email address. */
+export function setAnalyticsUserId(userId: string) {
+    ReactGA.set({ userId });
+    // A second config would otherwise count another page view.
+    ReactGA.gtag('config', GA_MEASUREMENT_ID, {
+        user_id: userId,
+        send_page_view: false,
+        ...internalTrafficParam(),
+    });
+}
+
 export function setUserProperties(user: User) {
-    ReactGA.set({ userId: user.username });
+    rememberInternalTraffic(user.isAdmin);
+    setAnalyticsUserId(user.username);
+    if (user.isAdmin) {
+        ReactGA.gtag('set', 'traffic_type', INTERNAL_TRAFFIC_TYPE);
+    }
     ReactGA.gtag('set', 'user_properties', {
         username: user.username,
         dojo_cohort: user.dojoCohort,
