@@ -2660,6 +2660,8 @@ const HUB_COLS = [
 ];
 // The three category boxes (Openings, Middlegames, Endgames): a ring with calibration progress (or
 // the rating once it's done), each section's progress or rating, and what to do next.
+// Dashboard card titles.
+const CAT_TITLE = { openings: 'Opening Tactics', tactics: 'Middlegame Tactics', endgames: 'Endgame Tactics' };
 const CAT_LOOK = {
   openings: { color: '#ff453a', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5v13.5c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5z"/><path d="M12 6v13.5"/></svg>' },
   tactics: { color: '#0a84ff', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 2.5L4.5 13.5h6.5l-1 8 9-11h-6.5l1-8z"/></svg>' },
@@ -2674,15 +2676,17 @@ function catRing(frac) {
 }
 function catCard(tr, i, next) {
   const c = calibrationStatus(tr);
-  const L = TRACKS[tr].label;
   const look = CAT_LOOK[tr];
   const st = ratingEngine().state[tr];
   const rk = userRank(tr);
-  const rows = tr === 'openings' && c.missingRep
+  // Openings: one row per repertoire slot, in order (White, vs 1.e4, vs 1.d4), labelled by slot.
+  const SLOT_LABEL = { white: 'White', e4: 'vs 1.e4', d4: 'vs 1.d4' };
+  const rows = tr === 'openings'
     ? (catalogs.openings?.slots ?? []).map((s) => {
       const k = progress.specialty?.[s.key];
       const u = k ? st.units.find((x) => x.unit === unitOf('openings', k)) : null;
-      return [k ? unitName(unitOf('openings', k)) : s.name, u?.n ?? 0, k ? null : 'Not picked', u];
+      const pick = k ? unitName(unitOf('openings', k)).replace(/ \((White|Black)\)$/, '') : '';
+      return [pick, u?.n ?? 0, k ? null : 'Not picked', u, SLOT_LABEL[s.key] ?? s.name];
     })
     : st.units.map((x) => [unitName(x.unit), x.n, null, x]);
   // "Rook Endgames" -> "Rook", "Endgame Tricks" -> "Tricks": the box already says Endgames.
@@ -2692,19 +2696,19 @@ function catCard(tr, i, next) {
     const n = name.replace(/ Endgames?$/, '').replace(/^Endgame /, '').replace(/ & Promotion$/, '');
     return EG_SHORT[n] ?? n;
   };
-  const status = c.done ? '<em class="cc-status done">Rated</em>' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
+  const status = c.done ? '' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
   const href = c.done ? hrefHome(tr) : calHref(tr, c);
-  const label = c.done ? `Open ${L}` : c.missingRep ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
+  const label = c.done ? 'Keep training' : c.missingRep ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
-      <div class="cc-title"><h3>${L}</h3><small>${c.done ? `${rk[2]} · ${Math.round(tabXp(tr)).toLocaleString()} XP` : `Step ${i + 1} · ${c.total} puzzles`}</small>${status ? `<small>${status}</small>` : ''}</div></div>
+      <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3><small>${c.done ? `${rk[2]} · ${Math.round(tabXp(tr)).toLocaleString()} XP` : `Step ${i + 1} · ${c.total} puzzles`}</small>${status ? `<small>${status}</small>` : ''}</div></div>
     <div class="cc-ring">${catRing(c.done ? 1 : c.have / c.total)}
       <div class="cc-center">${c.done
         ? `<b>${trackRating(tr).rating}</b><small>provisional</small>`
         : `<b>${c.have}</b><small>of ${c.total}</small>`}</div></div>
-    <ul class="cc-units">${rows.map(([name, n, note, u]) => {
+    <ul class="cc-units">${rows.map(([name, n, note, u, slot]) => {
       const rated = n >= c.need;
-      return `<li class="${rated ? 'ok' : ''}"><span class="cu-name" title="${esc(name)}">${esc(short(name))}</span>
+      return `<li class="${rated ? 'ok' : ''}"><span class="cu-name" title="${esc(slot ? `${slot}: ${name || note}` : name)}">${slot ? `<em class="cu-slot">${esc(slot)}</em>` : ''}${esc(short(name))}</span>
         <span class="cu-val">${note ? note : rated ? Math.round(u.est) : `${n}/${c.need}`}</span>
         <span class="cu-bar"><i style="width:${Math.min(100, (n / c.need) * 100)}%"></i></span></li>`;
     }).join('')}</ul>

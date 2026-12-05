@@ -6,12 +6,12 @@
    ===================================================================== */
 
 :root {
-  --bg: #000;
-  --panel: #1c1c1e;          /* grouped surface (secondarySystemGroupedBackground) */
-  --panel-2: #2c2c2e;        /* fill inside a surface */
-  --panel-3: #3a3a3c;
-  --hover: #242426;
-  --line: #2c2c2e;           /* old borders: now quiet */
+  --bg: #010402;            /* a touch of Dojo tactics green throughout */
+  --panel: #1a1e1b;          /* grouped surface (secondarySystemGroupedBackground) */
+  --panel-2: #2a302c;        /* fill inside a surface */
+  --panel-3: #373f3a;
+  --hover: #222824;
+  --line: #2a302c;           /* old borders: now quiet */
   --sep: rgba(84, 84, 88, .45);
   --text: #f5f5f7;
   --muted: #98989f;          /* secondary label, 6.3:1 on --panel */
@@ -82,7 +82,7 @@ main { padding: 28px 32px 96px; }
 }
 
 /* Top bar (narrow screens only) */
-.topbar { background: #000; backdrop-filter: none; border-bottom: 1px solid var(--sep); }
+.topbar { background: var(--bg); backdrop-filter: none; border-bottom: 1px solid var(--sep); }
 .brand { font-weight: 700; letter-spacing: -.015em; }
 .rank-svg { filter: none; }
 
@@ -105,8 +105,8 @@ main { padding: 28px 32px 96px; }
     background: none; border: 0; border-radius: 0; box-shadow: none; text-align: left;
   }
 }
-/* App icon: the blue & silver gi mark with its glow. */
-.side-logo { display: grid; place-items: center; flex: none; width: 36px; height: 36px; filter: drop-shadow(0 4px 12px rgba(47,128,255,.4)); line-height: 0; }
+/* App icon: the metallic green gi mark with its glow. */
+.side-logo { display: grid; place-items: center; flex: none; width: 36px; height: 36px; filter: drop-shadow(0 4px 12px rgba(61,220,132,.35)); line-height: 0; }
 .side-logo svg { width: 36px; height: 36px; }
 .side-name { font-family: var(--font); line-height: 1.2; }
 .side-name b, .side-name span {
@@ -388,7 +388,7 @@ a.dash-tile { text-decoration: none; transition: background .15s; }
 }
 .overall-stat { color: var(--muted); }
 .side-stats .overall-stat { flex: 1 1 100%; padding: 0 0 4px; font-size: 13px; }
-.side-stats .overall-stat b { display: block; margin-top: 2px; font: 700 30px/1.1 var(--font-display); letter-spacing: -.025em; color: var(--text); }
+.side-stats .overall-stat b { display: block; margin-top: 2px; font: 700 30px/1.1 var(--font-display); letter-spacing: -.025em; color: var(--good); }
 .rank-stat:hover, .rank-stat.cur { background: var(--panel-2); }
 .side-stats .rank-stat:hover { background: var(--hover); }
 .side-stats .rank-stat.cur:hover { background: var(--panel-2); }
@@ -731,7 +731,7 @@ input, textarea { caret-color: var(--accent); }
 .hr-overall { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; }
 .hr-overall div { display: flex; flex-direction: column; }
 .hr-overall small { color: var(--muted); font-size: 12px; }
-.hr-overall b { font-size: 44px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; color: var(--accent); }
+.hr-overall b { font-size: 44px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; color: var(--good); }
 .hr-overall span { flex: 1; min-width: 200px; color: var(--muted); font-size: 13px; }
 .hb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .hb-head h2 { margin: 0; }
@@ -1071,3 +1071,11 @@ a.us-row:hover span { color: var(--cat); }
   .cal-box { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 4px; }
   .cal-box .cal-card { margin-bottom: 12px; }
 }
+
+/* Openings card rows: the slot (White / vs 1.e4 / vs 1.d4) as a small label before your pick. */
+.cu-slot { display: inline-block; min-width: 50px; margin-right: 6px; font-style: normal; font-size: 10.5px; font-weight: 600;
+  letter-spacing: .02em; color: var(--cat); opacity: .9; }
+/* Card titles: the phase word (Opening / Middlegame / Endgame) in its section colour. */
+.cc-kind { color: var(--cat); }
+/* Overall rating in green everywhere (dashboard, right column, phone header). */
+.overall-stat b { color: var(--good); }
