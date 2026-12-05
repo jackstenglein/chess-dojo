@@ -13,8 +13,8 @@ import { DefaultUnderboardTab, UnderboardTab } from './boardTools/underboard/und
 import { PgnTextBanners, ResizablePgnText } from './pgnText/PgnText';
 import {
     AreaSizes,
+    getBarsHiddenSizes,
     getBoardAreaHeight,
-    getFittedSizes,
     getNewSizes,
     getSizes,
     resizeSidePanel,
@@ -88,20 +88,28 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
 
     const [boardAreaHeight, setBoardAreaHeight] = useState<number>();
     const [sizes, setSizes] = useState<AreaSizes | null>(null);
-    const [fittedBase, setFittedBase] = useState<AreaSizes | null>(null);
-    const barsHidden = allowPanelHiding && fittedBase !== null;
+    const [barsHiddenState, setBarsHidden] = useState(false);
+    const barsHidden = allowPanelHiding && barsHiddenState;
+    /** A board size the user chose while the bars are hidden; null means as big as fits. */
+    const [hiddenBoardSize, setHiddenBoardSize] = useState<number | null>(null);
 
     const calcSizes = useCallback(() => {
         const parentWidth = getParentWidth();
 
         // Visibility only changes which panels occupy the layout, not their saved dimensions.
-        return getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, {
+        const options = {
             hideBoardButtons,
             extraControlsHeight,
             showPgn: hasRightPanel,
             showPanelControls,
             largeBoard,
-        });
+        };
+        // getNewSizes sets how far the board can be dragged, which includes the side panels' room.
+        return getNewSizes(
+            getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, options),
+            !showPlayerHeaders,
+            options,
+        );
     }, [
         hasLeftPanel,
         showPlayerHeaders,
@@ -113,9 +121,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     ]);
 
     const onWindowResize = useCallback(() => {
-        const nextSizes = calcSizes();
-        setSizes(nextSizes);
-        setFittedBase((current) => (current ? nextSizes : null));
+        setSizes(calcSizes());
     }, [setSizes, calcSizes]);
 
     useEffect(() => {
@@ -126,8 +132,11 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
 
     const onResize = useCallback(
         (area: 'board' | 'underboard' | 'pgn') => (width: number, height: number) => {
-            const updateSizes = barsHidden ? setFittedBase : setSizes;
-            updateSizes((sizes) => {
+            if (barsHidden && area === 'board') {
+                setHiddenBoardSize(width);
+                return;
+            }
+            setSizes((sizes) => {
                 if (!sizes) {
                     sizes = calcSizes();
                 }
@@ -164,9 +173,9 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
             showPlayerHeaders,
             hasRightPanel,
             showPanelControls,
-            barsHidden,
             hideBoardButtons,
             extraControlsHeight,
+            barsHidden,
         ],
     );
 
@@ -175,10 +184,15 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     }
 
     const displayedSizes = barsHidden
-        ? getFittedSizes(fittedBase, getParentWidth(), showUnderboard, showPgn)
+        ? getBarsHiddenSizes(
+              sizes,
+              { underboard: showUnderboard, pgn: showPgn },
+              { showPanelControls, extraControlsHeight },
+              hiddenBoardSize,
+          )
         : sizes;
 
-    const showRightSymbols = showNagControls && hasRightPanel && showPgn && !barsHidden;
+    const showRightSymbols = showNagControls && hasRightPanel && showPgn;
     const notationSize = {
         ...displayedSizes.pgn,
         height: Math.max(
@@ -235,10 +249,13 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                     onHeightChange: setBoardAreaHeight,
                     resizeData: displayedSizes.board,
                     onResize: onResize('board'),
-                    hideResize: barsHidden || sizes.breakpoint === 'xs',
+                    hideResize: sizes.breakpoint === 'xs',
                     barsHidden,
                     onToggleBars: allowPanelHiding
-                        ? () => setFittedBase((current) => (current ? null : sizes))
+                        ? () => {
+                              setBarsHidden((hidden) => !hidden);
+                              setHiddenBoardSize(null);
+                          }
                         : undefined,
                     showPlayerHeaders,
                     hideBoardButtons,
