@@ -4697,7 +4697,7 @@
             "hiddenHelp": "Salvo, mas não exibido aos membros.",
             "noTiers": "Escolha pelo menos um nível pago.",
             "showToVisitors": "Mostrar também a visitantes sem sessão iniciada",
-            "showToVisitorsHelp": "Na página inicial, no topo.",
+            "showToVisitorsHelp": "Mostrado sob a barra superior em todas as páginas.",
             "hasCode": "Mostrar um código de desconto",
             "hasLink": "Mostrar um botão com link",
             "linkUrl": "Link",
@@ -4719,7 +4719,7 @@
         "admin": {
             "title": "Banners",
             "back": "Voltar às ferramentas de administração",
-            "description": "Os banners aparecem abaixo das abas do perfil no plano de treino dos membros. Cada um tem seu público, datas e cor. Cada membro vê todos os banners ativos para ele, o mais recente primeiro, cada um de uma cor.",
+            "description": "Os banners aparecem sob a barra superior em todas as páginas. Cada um tem o seu público, datas e cor. Um membro vê todos os banners ativos para ele, o mais recente primeiro, cada um de uma cor diferente.",
             "newBanner": "Novo banner",
             "blankBanner": "Banner em branco",
             "wccTemplate": "Promoção do Mundial",
