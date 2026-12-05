@@ -47,8 +47,10 @@ const publicPaths = [
     /^\/profile\/.*\/postmortem\/.*$/,
     /^\/calendar.*$/,
     /^\/world-championship$/,
+    /^\/world-championship\/live$/,
     /^\/live-classes$/,
     /^\/class$/,
+    /^\/rush$/,
     /^\/privacy-policy$/,
 ];
 
