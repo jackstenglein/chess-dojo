@@ -59,7 +59,11 @@ const MAX_ARCHIVE_MONTHS = 60;
 /** Time controls the Dojo cares about. Blitz/bullet/daily/correspondence games are excluded entirely. */
 const TIME_CONTROLS = ['rapid', 'classical'] as const;
 type TimeControl = (typeof TIME_CONTROLS)[number];
-const MAX_GAMES_PER_PLATFORM = 300;
+/**
+ * Upper bound on Lichess games fetched. The request is already limited to
+ * rapid/classical via perfType, so the cap only counts games the tab can show.
+ */
+const MAX_LICHESS_GAMES = 1000;
 const MAX_RECENT_GAMES = 1000;
 const MAX_RECENT_SESSIONS = 60;
 const ONLINE_PLATFORMS = [RatingSystem.Chesscom, RatingSystem.Lichess] as const;
@@ -214,8 +218,10 @@ const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
                   .exportUserGames({
                       username: lichessUsername,
                       since,
-                      max: MAX_GAMES_PER_PLATFORM,
+                      max: MAX_LICHESS_GAMES,
+                      perfType: TIME_CONTROLS.join(','),
                       moves: false,
+                      pgnInJson: false,
                       opening: false,
                       clocks: false,
                       evals: false,
