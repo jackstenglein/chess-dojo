@@ -135,7 +135,16 @@ export interface Line {
 }
 
 /** A total against the same stretch of time before it. */
-export function Change({ current, previous }: { current: number; previous?: number }) {
+export function Change({
+    current,
+    previous,
+    label,
+}: {
+    current: number;
+    previous?: number;
+    /** What is compared, when a card shows more than one change. */
+    label?: string;
+}) {
     if (previous === undefined) return null;
     const change = current - previous;
     const relative = previous > 0 ? ` (${oneDecimal(Math.abs((change / previous) * 100))}%)` : '';
@@ -147,8 +156,9 @@ export function Change({ current, previous }: { current: number; previous?: numb
                 color: change > 0 ? 'success.main' : change < 0 ? 'error.main' : 'text.secondary',
             }}
         >
+            {label ? `${label}: ` : ''}
             {change === 0
-                ? 'Same as the period before'
+                ? `${label ? 'same' : 'Same'} as the period before`
                 : `${change > 0 ? '+' : '−'}${number(Math.abs(change))}${relative} vs the period before (${number(previous)})`}
         </Typography>
     );
@@ -483,13 +493,18 @@ export function Overview() {
                     },
                     {
                         key: 'converted',
-                        label: 'Of those, converted to paid',
+                        label: 'Converted to paid',
                         color: CONVERTED_COLOR,
                         data: perPeriod(dashboard.freeConverted, buckets),
                         headline: `${number(cohort.converted)} (${formatPercent(share(cohort.converted, cohort.signups))})`,
                     },
                 ]}
-                headline={<Change {...free} />}
+                headline={
+                    <Stack>
+                        <Change label='Sign-ups' {...free} />
+                        <Change label='Converted' {...totals(dashboard.freeConverted)} />
+                    </Stack>
+                }
                 testId='admin-overview-free-signups'
             />
 
