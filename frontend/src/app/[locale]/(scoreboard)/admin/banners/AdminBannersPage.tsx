@@ -245,7 +245,11 @@ export function AdminBannersPage() {
                                             end: new Date(banner.endsAt),
                                         })}
                                         {' · '}
-                                        {banner.dismissible ? t('closable') : t('notClosable')}
+                                        {!banner.dismissible
+                                            ? t('notClosable')
+                                            : banner.reappearsDaily
+                                              ? t('closableDaily')
+                                              : t('closable')}
                                     </Typography>
                                 </Stack>
                             </Box>

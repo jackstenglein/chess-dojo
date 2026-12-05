@@ -13,6 +13,9 @@ export const BANNER_CODE_MAX = 40;
 /** The max length of a banner's link button text. */
 export const BANNER_LINK_LABEL_MAX = 30;
 
+/** How long a banner closed by a member stays closed when it reappears daily. */
+export const BANNER_REAPPEAR_MS = 24 * 60 * 60 * 1000;
+
 /** The colors a banner can be. Banners shown together get different colors. */
 export const BANNER_COLORS = ['orange', 'blue', 'green', 'purple'] as const;
 
@@ -62,6 +65,12 @@ const bannerFieldsObject = z.object({
     linkLabel: z.string().trim().max(BANNER_LINK_LABEL_MAX),
     /** Whether members can close the banner. */
     dismissible: z.boolean(),
+    /**
+     * Whether a closed banner comes back after BANNER_REAPPEAR_MS, so members close it
+     * once a day. When false, a closed banner stays closed. Banners saved before this
+     * option lack it, which means false.
+     */
+    reappearsDaily: z.boolean().default(false),
     /** The banner's color. */
     color: z.enum(BANNER_COLORS),
     /** When the banner starts showing, as an ISO 8601 timestamp. */

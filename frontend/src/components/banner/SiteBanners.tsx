@@ -1,6 +1,7 @@
 import { listBanners } from '@/api/bannerApi';
 import {
     Banner,
+    BANNER_REAPPEAR_MS,
     BANNER_TYPE,
     bannersForMember,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
@@ -31,6 +32,7 @@ export const DEFAULT_BANNER: Omit<Banner, 'message' | 'linkLabel'> = {
     code: 'WCC2026',
     linkUrl: 'https://www.chessdojo.club/prices',
     dismissible: true,
+    reappearsDaily: false,
     color: 'orange',
     startsAt: '2026-11-24T00:00:00.000Z',
     endsAt: '2026-12-13T08:00:00.000Z',
@@ -49,22 +51,29 @@ export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin
     // undefined while loading.
     const [banners, setBanners] = useState<Banner[]>();
     const [editing, setEditing] = useState<Banner>();
-    const [dismissed, setDismissed] = useLocalStorage<string[]>('banners-dismissed', []);
+    // When the banners were loaded; closed banners that reappear daily are checked against it.
+    const [loadedAt, setLoadedAt] = useState(0);
+    // When each banner was closed (ms since the epoch), by dismissKey.
+    const [closed, setClosed] = useLocalStorage<Record<string, number>>('banners-closed', {});
 
     useEffect(() => {
         let cancelled = false;
+        const show = (list: Banner[]) => {
+            if (!cancelled) {
+                setLoadedAt(Date.now());
+                setBanners(list);
+            }
+        };
         listBanners()
-            .then((resp) => !cancelled && setBanners(resp.data.banners))
-            .catch(
-                () =>
-                    !cancelled &&
-                    setBanners([
-                        {
-                            ...DEFAULT_BANNER,
-                            message: t('defaultMessage'),
-                            linkLabel: t('viewPrices'),
-                        },
-                    ]),
+            .then((resp) => show(resp.data.banners))
+            .catch(() =>
+                show([
+                    {
+                        ...DEFAULT_BANNER,
+                        message: t('defaultMessage'),
+                        linkLabel: t('viewPrices'),
+                    },
+                ]),
             );
         return () => {
             cancelled = true;
@@ -75,8 +84,8 @@ export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin
         return null;
     }
 
-    const shown = bannersForMember(banners, tier).filter(
-        (b) => isAdmin || !b.dismissible || !dismissed.includes(dismissKey(b)),
+    const shown = bannersForMember(banners, tier, new Date(loadedAt)).filter(
+        (b) => isAdmin || !isClosed(b, closed[dismissKey(b)], loadedAt),
     );
     if (shown.length === 0) {
         return null;
@@ -115,7 +124,10 @@ export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin
                                           color='inherit'
                                           size='small'
                                           onClick={() =>
-                                              setDismissed([...dismissed, dismissKey(banner)])
+                                              setClosed({
+                                                  ...closed,
+                                                  [dismissKey(banner)]: Date.now(),
+                                              })
                                           }
                                       >
                                           <Close fontSize='small' />
@@ -138,6 +150,17 @@ export function SiteBanners({ tier, isAdmin }: { tier: SubscriptionTier; isAdmin
             )}
         </>
     );
+}
+
+/**
+ * Whether the member closed the banner and it should stay closed: for good, or for a
+ * day when the banner reappears daily.
+ */
+function isClosed(banner: Banner, closedAt: number | undefined, now: number): boolean {
+    if (!banner.dismissible || closedAt === undefined) {
+        return false;
+    }
+    return !banner.reappearsDaily || now - closedAt < BANNER_REAPPEAR_MS;
 }
 
 /**

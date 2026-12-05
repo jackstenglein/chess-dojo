@@ -38,6 +38,7 @@ function banner(fields: Partial<Banner>): Banner {
         linkUrl: '/prices',
         linkLabel: 'See plans',
         dismissible: true,
+        reappearsDaily: false,
         color: 'orange',
         startsAt: '2026-12-01T00:00:00.000Z',
         endsAt: '2026-12-31T00:00:00.000Z',
@@ -154,6 +155,27 @@ describe('SiteBanners', () => {
         renderBanners();
         await vi.waitFor(() => expect(api.listBanners).toHaveBeenCalledTimes(2));
         expect(screen.queryByTestId('banner')).toBeNull();
+    });
+
+    it('brings back a daily banner 24 hours after it was closed', async () => {
+        vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+        api.listBanners.mockResolvedValue({
+            data: { banners: [banner({ reappearsDaily: true })] },
+        });
+        renderBanners();
+        fireEvent.click(await screen.findByLabelText('Dismiss'));
+        expect(screen.queryByTestId('banner')).toBeNull();
+
+        cleanup();
+        vi.setSystemTime(NOW.getTime() + 23 * 60 * 60 * 1000);
+        renderBanners();
+        await vi.waitFor(() => expect(api.listBanners).toHaveBeenCalledTimes(2));
+        expect(screen.queryByTestId('banner')).toBeNull();
+
+        cleanup();
+        vi.setSystemTime(NOW.getTime() + 24 * 60 * 60 * 1000);
+        renderBanners();
+        expect(await screen.findByTestId('banner')).toBeTruthy();
     });
 
     it('has no close button when members cannot close it', async () => {

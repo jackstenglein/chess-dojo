@@ -4786,7 +4786,12 @@
             "linkUrlError": "Mit https:// oder / beginnen.",
             "linkLabel": "Button-Text",
             "linkLabelPlaceholder": "Preise ansehen",
-            "dismissible": "Mitglieder können es schließen",
+            "closing": "Können Mitglieder es schließen?",
+            "closings": {
+                "never": "Nein, es wird immer angezeigt",
+                "forever": "Ja, und es bleibt geschlossen",
+                "daily": "Ja, für 24 Stunden, dann kommt es wieder"
+            },
             "newTitle": "Neues Banner",
             "messagePlaceholder": "Deine Nachricht",
             "color": "Farbe",
@@ -4807,6 +4812,7 @@
             "deleteError": "Das Banner konnte nicht gelöscht werden. Versuche es erneut.",
             "cancel": "Abbrechen",
             "closable": "Mitglieder können es schließen",
+            "closableDaily": "Mitglieder schließen es für 24 Stunden",
             "notClosable": "Mitglieder können es nicht schließen",
             "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
             "status": {
