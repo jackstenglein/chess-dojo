@@ -1,0 +1,55 @@
+# Discord ticket interactions. The HTTP function only acknowledges Discord.
+# Channel posts and GitHub issues run in processTicket.
+
+service: chess-dojo-tickets
+
+plugins:
+  - serverless-plugin-custom-roles
+  - serverless-esbuild
+
+package:
+  individually: true
+
+provider:
+  name: aws
+  runtime: nodejs24.x
+  region: us-east-1
+  logRetentionInDays: 14
+  environment:
+    stage: ${sls:stage}
+  httpApi:
+    id: ${param:httpApiId}
+  deploymentMethod: direct
+
+functions:
+  interaction:
+    handler: interaction.handler
+    timeout: 5
+    events:
+      - httpApi:
+          path: /public/discord/interactions
+          method: post
+    environment:
+      discordPublicKey: ${file(../discord.yml):discordPublicKey}
+      ticketAdminIds: ${file(../config-${sls:stage}.yml):ticketAdminIds}
+      ticketSenseiChannelId: ${file(../config-${sls:stage}.yml):ticketSenseiChannelId}
+      ticketTrainingProgramChannelId: ${file(../config-${sls:stage}.yml):ticketTrainingProgramChannelId}
+      ticketTechChannelId: ${file(../config-${sls:stage}.yml):ticketTechChannelId}
+      ticketTechBugChannelId: ${file(../config-${sls:stage}.yml):ticketTechBugChannelId}
+      ticketModChannelId: ${file(../config-${sls:stage}.yml):ticketModChannelId}
+      ticketPublicTechChannelId: ${file(../config-${sls:stage}.yml):ticketPublicTechChannelId}
+      ticketWorkerName: ${self:service}-${sls:stage}-processTicket
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - lambda:InvokeFunction
+        Resource: arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:service}-${sls:stage}-processTicket
+
+  processTicket:
+    handler: processTicket.handler
+    timeout: 20
+    environment:
+      discordBotToken: ${file(../discord.yml):discordAuth}
+      githubToken: ${file(../discord.yml):githubToken}
+      githubOwner: ${file(../discord.yml):githubOwner}
+      githubRepo: ${file(../discord.yml):githubRepo}

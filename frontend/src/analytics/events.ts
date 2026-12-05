@@ -28,6 +28,9 @@ export enum EventType {
     CreateNondojoTask = 'create_nondojo_task',
     EditNondojoTask = 'edit_nondojo_task',
     DeleteNondojoTask = 'delete_nondojo_task',
+    CreateCustomPlan = 'create_custom_plan',
+    DeleteCustomPlan = 'delete_custom_plan',
+    SwitchTrainingPlan = 'switch_training_plan',
     ViewTaskDetails = 'view_task_details',
     OpenProgramTips = 'open_program_tips',
 
@@ -46,6 +49,27 @@ export enum EventType {
     // Material actions
     CreateSparringLink = 'create_sparring_link',
     CopyFen = 'copy_fen',
+
+    // World Championship prediction contest
+    WcPickStart = 'wc_pick_start',
+    WcPickStep = 'wc_pick_step',
+    WcPredictionSubmit = 'wc_prediction_submit',
+    WcShare = 'wc_share',
+    WcOfferClick = 'wc_offer_click',
+
+    // Dojo Rush landing page
+    RushDemoStart = 'rush_demo_start',
+    RushDemoFinish = 'rush_demo_finish',
+    RushDemoReview = 'rush_demo_review',
+    RushDemoUnlock = 'rush_demo_unlock',
+    RushDemoCodeCopy = 'rush_demo_code_copy',
+    RushDemoLeadStart = 'rush_demo_lead_start',
+    RushDemoLead = 'rush_demo_lead',
+    RushDemoOfferClick = 'rush_demo_offer_click',
+    RushDemoShare = 'rush_demo_share',
+
+    // Class landing page
+    ClassLead = 'class_lead',
 
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',

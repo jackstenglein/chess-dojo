@@ -42,6 +42,8 @@ interface ResizableContainerProps {
     initialRightTab?: string;
     tabStorageKeyPrefix?: string;
     sidePanelTabs?: DefaultUnderboardTab[];
+    /** Start with the board as big as the window allows. */
+    largeBoard?: boolean;
     pgn?: string;
     fen?: string;
     showPlayerHeaders?: boolean;
@@ -65,6 +67,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     fen,
     startOrientation,
     onInitialize,
+    largeBoard,
 }) => {
     const { isOwner } = useGame();
     const showNagControls =
@@ -97,12 +100,14 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
             extraControlsHeight,
             showPgn: hasRightPanel,
             showPanelControls,
+            largeBoard,
         });
     }, [
         hasLeftPanel,
         showPlayerHeaders,
         hasRightPanel,
         showPanelControls,
+        largeBoard,
         hideBoardButtons,
         extraControlsHeight,
     ]);

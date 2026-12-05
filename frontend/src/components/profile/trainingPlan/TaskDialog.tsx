@@ -1,6 +1,8 @@
 import { useRequirements } from '@/api/cache/requirements';
+import { RequestSnackbar } from '@/api/Request';
 import { useAuth, useFreeTier } from '@/auth/Auth';
 import { formatTime } from '@/board/pgn/boardTools/underboard/clock/ClockUsage';
+import { Link } from '@/components/navigation/Link';
 import { useTimelineContext } from '@/components/profile/activity/useTimeline';
 import DeleteCustomTaskModal from '@/components/profile/trainingPlan/DeleteCustomTaskModal';
 import Position from '@/components/profile/trainingPlan/Position';
@@ -23,9 +25,13 @@ import { AccessAlarm, Check, Lock, Loop, Pause, PlayArrow, Scoreboard } from '@m
 import { Box, Button, Chip, Dialog, DialogContent, Grid, Stack, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { use, useMemo, useState } from 'react';
+import { useDoneColor } from './barColor';
 import CustomTaskEditor from './CustomTaskEditor';
+import { completedButtonStyles } from './daily/DailyCard';
+import { isCheckOffTask, isTaskFinished } from './daily/todayCards';
 import { TaskDescription } from './TaskDescription';
 import { TaskDialogFooter, TaskDialogHeader, taskDialogPrimaryButtonSx } from './TaskDialogFrame';
+import { useMarkComplete } from './useMarkComplete';
 
 export enum TaskDialogView {
     Details = 'DETAILS',
@@ -42,6 +48,51 @@ interface TaskDialogProps {
     cohort: string;
     /** Time to prefill in the progress form, in minutes. */
     initialMinutes?: number;
+    /**
+     * Set when the dialog is opened from the starter plan, which keeps its own progress.
+     * The dialog then only shows the task's details: logging training, the history and
+     * the timer are hidden, and the main button runs onMarkComplete if it is given.
+     */
+    starterMode?: StarterModeProps;
+}
+
+/** How the task dialog behaves when opened from the starter plan. */
+export interface StarterModeProps {
+    /** The label of the main button. */
+    label: string;
+    /**
+     * The title to show instead of the task's name, which is written for the full plan
+     * ("Play 40 classical games per year") while the starter plan asks for one.
+     */
+    title?: string;
+    /**
+     * What the starter plan asks for, shown first in place of the description's
+     * sentences that give the full plan's count ("Annotate 30 classical games…").
+     */
+    description?: string;
+    /** A page where the member does the task, shown as a button beside the main one. */
+    link?: { href: string; label: string };
+    /** Marks the task complete on the starter plan. Omitted once it is complete. */
+    onMarkComplete?: () => void;
+}
+
+/**
+ * Returns the description without the sentences that give the task's count, such as
+ * "Annotate {{count}} classical games and submit them to the Dojo Database."
+ */
+function withoutCountSentences(description: string): string {
+    return description
+        .split('\n')
+        .map((line) =>
+            line.includes('{{count}}')
+                ? line
+                      .split(/(?<=[.!?])\s+/)
+                      .filter((sentence) => !sentence.includes('{{count}}'))
+                      .join(' ')
+                : line,
+        )
+        .join('\n')
+        .replace(/^\s+/, '');
 }
 
 function getRequirementName(task: Requirement | CustomTask, cohort: string) {
@@ -54,8 +105,13 @@ function getRequirementName(task: Requirement | CustomTask, cohort: string) {
 }
 
 export function TaskDialog({ open, initialView, task: rawTask, ...props }: TaskDialogProps) {
-    const [view, setView] = useState(initialView);
+    const { user } = useAuth();
+    const { owner } = useTimelineContext();
+    const isOwner = !!user && user.username === owner;
+    const [selectedView, setView] = useState(initialView);
+    const view = isOwner ? selectedView : TaskDialogView.Details;
     const task = useTranslatedRequirement(rawTask) ?? rawTask;
+
     return (
         <Dialog
             open={open}
@@ -69,7 +125,7 @@ export function TaskDialog({ open, initialView, task: rawTask, ...props }: TaskD
             fullWidth
         >
             {view === TaskDialogView.Details && (
-                <DetailsDialog {...props} task={task} setView={setView} />
+                <DetailsDialog {...props} task={task} setView={setView} isOwner={isOwner} />
             )}
             {(view === TaskDialogView.Progress || view === TaskDialogView.History) && (
                 <ProgressDialog {...props} task={task} view={view} setView={setView} />
@@ -134,11 +190,19 @@ function ProgressDialog({
     );
 }
 
-type DetailsDialogProps = Pick<TaskDialogProps, 'task' | 'onClose' | 'cohort'> & {
+type DetailsDialogProps = Pick<TaskDialogProps, 'task' | 'onClose' | 'cohort' | 'starterMode'> & {
     setView: (view: TaskDialogView) => void;
+    isOwner: boolean;
 };
 
-function DetailsDialog({ task, onClose, cohort, setView }: DetailsDialogProps) {
+function DetailsDialog({
+    task,
+    onClose,
+    cohort,
+    setView,
+    isOwner,
+    starterMode,
+}: DetailsDialogProps) {
     const t = useTranslations('profile.trainingPlan.taskDialog');
     const tCommon = useTranslations('profile.trainingPlan.common');
     const { user } = useAuth();
@@ -155,6 +219,9 @@ function DetailsDialog({ task, onClose, cohort, setView }: DetailsDialogProps) {
         getLabel: getTimerLabel,
     } = use(TimerContext);
     const timerIsOtherTask = timerTask && timerTask.id !== task.id;
+    const tDaily = useTranslations('profile.trainingPlan.daily');
+    const { markComplete, request: markCompleteRequest } = useMarkComplete(task);
+    const doneColor = useDoneColor();
 
     const selectedCohort = useMemo(() => {
         if (!task) {
@@ -172,6 +239,10 @@ function DetailsDialog({ task, onClose, cohort, setView }: DetailsDialogProps) {
 
         return cohortOptions.sort(compareCohorts)[0];
     }, [task, user?.dojoCohort, cohort]);
+
+    // Welcome to the Dojo tasks and single checkboxes are marked complete directly.
+    const checkOff = isCheckOffTask(task, selectedCohort ?? cohort);
+    const finished = !!user && isTaskFinished(user, task, timeline);
 
     const { requirements } = useRequirements(ALL_COHORTS, false);
 
@@ -218,13 +289,15 @@ function DetailsDialog({ task, onClose, cohort, setView }: DetailsDialogProps) {
     const currentCount = progress?.counts?.[selectedCohort] || progress?.counts?.[ALL_COHORTS] || 0;
     const isCompleted = currentCount >= totalCount;
 
-    const requirementName = getRequirementName(task, selectedCohort);
+    const requirementName = starterMode?.title ?? getRequirementName(task, selectedCohort);
 
     let description =
         isRequirement(task) && isFreeTier
             ? task.freeDescription || task.description
             : task.description;
-    description = description.replaceAll('{{count}}', `${totalCount}`);
+    description = starterMode?.description
+        ? `${starterMode.description}\n\n${withoutCountSentences(description)}`.trim()
+        : description.replaceAll('{{count}}', `${totalCount}`);
 
     return (
         <>
@@ -248,7 +321,7 @@ function DetailsDialog({ task, onClose, cohort, setView }: DetailsDialogProps) {
                             )
                         )}
 
-                        {!isRequirement(task) && task.owner === user?.username && (
+                        {isOwner && !isRequirement(task) && task.owner === user?.username && (
                             <>
                                 <Button variant='contained' onClick={() => setShowEditor(true)}>
                                     {t('editTask')}
@@ -288,7 +361,10 @@ function DetailsDialog({ task, onClose, cohort, setView }: DetailsDialogProps) {
                             }}
                         >
                             <DojoPointChip requirement={task} cohort={selectedCohort} />
-                            <ExpirationChip requirement={task} progress={progress} />
+                            {/* The starter plan asks for one, so the yearly window doesn't apply. */}
+                            {!starterMode && (
+                                <ExpirationChip requirement={task} progress={progress} />
+                            )}
                             <RepeatChip requirement={task} />
                             {task.blockers && (
                                 <BlockerChips requirement={task} cohort={selectedCohort} />
@@ -327,48 +403,98 @@ function DetailsDialog({ task, onClose, cohort, setView }: DetailsDialogProps) {
                         ))}
                 </Stack>
             </DialogContent>
-            <TaskDialogFooter
-                view={TaskDialogView.Details}
-                setView={setView}
-                extra={
-                    timerRunning ? (
+            <RequestSnackbar request={markCompleteRequest} />
+            {/* Only the profile owner can log progress; the starter plan is always theirs. */}
+            {isOwner && (
+                <TaskDialogFooter
+                    view={TaskDialogView.Details}
+                    setView={starterMode ? undefined : setView}
+                    extra={
+                        // Check-off tasks are just done or not, so there's no time to track.
+                        starterMode || checkOff ? undefined : timerRunning ? (
+                            <Button
+                                color='warning'
+                                size='small'
+                                startIcon={<Pause />}
+                                onClick={() => {
+                                    onPauseTimer();
+                                    setView(TaskDialogView.Progress);
+                                }}
+                                sx={{ textTransform: 'none', ml: 1 }}
+                            >
+                                {t('pauseTimer', { time: formatTime(timerSeconds) })}
+                            </Button>
+                        ) : (
+                            <Button
+                                color={timerIsOtherTask ? 'error' : 'warning'}
+                                size='small'
+                                startIcon={<PlayArrow />}
+                                onClick={() => onStartTimer(task.id)}
+                                sx={{ textTransform: 'none', ml: 1 }}
+                            >
+                                {getTimerLabel(task.id)}
+                            </Button>
+                        )
+                    }
+                >
+                    <Button color='inherit' onClick={onClose} sx={{ textTransform: 'none' }}>
+                        {tCommon('cancel')}
+                    </Button>
+                    {starterMode ? (
+                        <>
+                            {starterMode.link && (
+                                <Button
+                                    component={Link}
+                                    href={starterMode.link.href}
+                                    sx={{ textTransform: 'none' }}
+                                >
+                                    {starterMode.link.label}
+                                </Button>
+                            )}
+                            {starterMode.onMarkComplete && (
+                                <Button
+                                    variant='contained'
+                                    disableElevation
+                                    onClick={starterMode.onMarkComplete}
+                                    sx={taskDialogPrimaryButtonSx}
+                                >
+                                    {starterMode.label}
+                                </Button>
+                            )}
+                        </>
+                    ) : checkOff ? (
                         <Button
-                            color='warning'
-                            size='small'
-                            startIcon={<Pause />}
-                            onClick={() => {
-                                onPauseTimer();
-                                setView(TaskDialogView.Progress);
+                            variant='contained'
+                            color={finished ? 'success' : 'primary'}
+                            disableElevation
+                            startIcon={<Check />}
+                            disabled={finished}
+                            loading={markCompleteRequest.isLoading()}
+                            onClick={async () => {
+                                if (await markComplete()) {
+                                    onClose();
+                                }
                             }}
-                            sx={{ textTransform: 'none', ml: 1 }}
+                            sx={(theme) => ({
+                                ...taskDialogPrimaryButtonSx,
+                                ...(finished ? completedButtonStyles(theme, doneColor) : {}),
+                            })}
+                            data-testid='task-dialog-mark-complete'
                         >
-                            {t('pauseTimer', { time: formatTime(timerSeconds) })}
+                            {finished ? tDaily('completed') : tDaily('markComplete')}
                         </Button>
                     ) : (
                         <Button
-                            color={timerIsOtherTask ? 'error' : 'warning'}
-                            size='small'
-                            startIcon={<PlayArrow />}
-                            onClick={() => onStartTimer(task.id)}
-                            sx={{ textTransform: 'none', ml: 1 }}
+                            variant='contained'
+                            disableElevation
+                            onClick={() => setView(TaskDialogView.Progress)}
+                            sx={taskDialogPrimaryButtonSx}
                         >
-                            {getTimerLabel(task.id)}
+                            {tCommon('logTraining')}
                         </Button>
-                    )
-                }
-            >
-                <Button color='inherit' onClick={onClose} sx={{ textTransform: 'none' }}>
-                    {tCommon('cancel')}
-                </Button>
-                <Button
-                    variant='contained'
-                    disableElevation
-                    onClick={() => setView(TaskDialogView.Progress)}
-                    sx={taskDialogPrimaryButtonSx}
-                >
-                    {tCommon('updateProgress')}
-                </Button>
-            </TaskDialogFooter>
+                    )}
+                </TaskDialogFooter>
+            )}
         </>
     );
 }

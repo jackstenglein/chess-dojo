@@ -10,10 +10,14 @@ const testUrls = {
     lichessStudy: 'https://lichess.org/study/W67VW7nM',
     // Without an API token, Lichess only exports older games if their players average 2200+.
     lichessGame: 'https://lichess.org/tDGABnVf/black',
+    lichessGamePrefix: 'https://lichess.org/game/tDGABnVf/black',
+    lichessGamePrefixNoColor: 'https://lichess.org/game/tDGABnVf',
     lichessGameNoColor: 'https://lichess.org/tDGABnVf/',
     lichessChapterMissingData: 'https://lichess.org/study/W67VW7nM/lsJkNwwR',
     // Lichess only exports this one with an API token, so it tests that the token is sent.
     lichessGameFromPosition: 'https://lichess.org/XdWMCVrNX6No',
+    // The chess.com games are served by the stand-in (playwright/chesscomServer.mjs)
+    // from playwright/tests/fixtures/chesscom, not by chess.com.
     chesscomAnalysisA: 'https://www.chess.com/a/2eUTHynZc2Jtfx?tab=analysis',
     chesscomAnalysisB: 'https://www.chess.com/analysis/game/pgn/3PQmunBaE2?tab=analysis',
     chesscomAnalysisGame: 'https://www.chess.com/analysis/game/live/108036079387?tab=review',
@@ -69,6 +73,34 @@ test.describe('Import Games Page - Import Online Games', () => {
         });
     });
 
+    test('submits from Lichess game with prefixed URL', async ({ page }) => {
+        await importUrl(page, testUrls.lichessGamePrefix);
+        await verifyGame(page, {
+            white: 'lwierenga',
+            black: 'FinodoChess',
+            lastMove: 'R1f7#',
+            lastMoveClock: {
+                white: '0:05:06',
+                black: '0:06:37',
+            },
+            lastMoveEmt: '00:00',
+        });
+    });
+
+    test('submits from Lichess game with prefixed URL without color', async ({ page }) => {
+        await importUrl(page, testUrls.lichessGamePrefixNoColor);
+        await verifyGame(page, {
+            white: 'lwierenga',
+            black: 'FinodoChess',
+            lastMove: 'R1f7#',
+            lastMoveClock: {
+                white: '0:05:06',
+                black: '0:06:37',
+            },
+            lastMoveEmt: '00:00',
+        });
+    });
+
     test('submits from Lichess game URL without color', async ({ page }) => {
         await importUrl(page, testUrls.lichessGameNoColor);
         await verifyGame(page, {
@@ -96,35 +128,35 @@ test.describe('Import Games Page - Import Online Games', () => {
     test('submits from Chess.com game URL', async ({ page }) => {
         await importUrl(page, testUrls.chesscomGame);
         await verifyGame(page, {
-            white: 'bestieboots',
-            black: 'NVWV1',
-            lastMove: 'Kxh4',
+            white: 'DojoWhite',
+            black: 'DojoBlack',
+            lastMove: 'Kxf7',
             lastMoveClock: {
-                white: '0:04:14',
-                black: '0:02:54',
+                white: '0:04:44',
+                black: '0:04:45',
             },
-            lastMoveEmt: '00:00',
+            lastMoveEmt: '00:03',
         });
     });
 
     test('submits from Chess.com game alternate URL', async ({ page }) => {
         await importUrl(page, testUrls.chesscomGameAlt);
         await verifyGame(page, {
-            white: 'bestieboots',
-            black: 'NVWV1',
-            lastMove: 'Kxh4',
+            white: 'DojoWhite',
+            black: 'DojoBlack',
+            lastMove: 'Kxf7',
             lastMoveClock: {
-                white: '0:04:14',
-                black: '0:02:54',
+                white: '0:04:44',
+                black: '0:04:45',
             },
-            lastMoveEmt: '00:00',
+            lastMoveEmt: '00:03',
         });
     });
 
     test('submits from Chess.com annotations URL (type A)', async ({ page }) => {
         await importUrl(page, testUrls.chesscomAnalysisA);
         await verifyGame(page, {
-            lastMove: 'Nxb6',
+            lastMove: 'Nf6',
             lastMoveEmt: '0',
         });
     });
@@ -142,12 +174,12 @@ test.describe('Import Games Page - Import Online Games', () => {
     test('submits from Chess.com analysis URL', async ({ page }) => {
         await importUrl(page, testUrls.chesscomAnalysisGame);
         await verifyGame(page, {
-            white: 'bestieboots',
-            black: 'David71401',
+            white: 'DojoAnalysisWhite',
+            black: 'DojoAnalysisBlack',
             lastMove: 'Nf3',
             lastMoveClock: {
-                white: '0:08:14',
-                black: '0:09:05',
+                white: '0:08:57',
+                black: '0:09:48',
             },
             lastMoveEmt: '00:48',
         });
@@ -156,9 +188,11 @@ test.describe('Import Games Page - Import Online Games', () => {
     test('submits Chess.com daily game URL', async ({ page }) => {
         await importUrl(page, testUrls.chesscomDailyGame);
         await verifyGame(page, {
-            white: 'JackStenglein',
-            black: 'carson2626',
-            lastMove: 'Nc5',
+            white: 'DojoDailyWhite',
+            black: 'DojoDailyBlack',
+            // Played after both sides castle, which daily games write as the king
+            // moving onto the rook's square.
+            lastMove: 'Bg4',
         });
     });
 

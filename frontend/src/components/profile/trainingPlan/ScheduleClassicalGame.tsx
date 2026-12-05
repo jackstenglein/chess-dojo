@@ -5,7 +5,7 @@ import { Link } from '@/components/navigation/Link';
 import { RequirementCategory } from '@/database/requirement';
 import { dojoCohorts, GameScheduleEntry } from '@/database/user';
 import { CategoryColors } from '@/style/ThemeProvider';
-import { AddCircle, CalendarMonth, Delete, Help, NotInterested } from '@mui/icons-material';
+import { AddCircle, CalendarMonth, Close, Delete, Help, NotInterested } from '@mui/icons-material';
 import {
     Box,
     Button,
@@ -31,6 +31,7 @@ import { DatePicker } from '@mui/x-date-pickers-pro';
 import { DateTime } from 'luxon';
 import { useTranslations } from 'next-intl';
 import { use, useState } from 'react';
+import { useDoneColor } from './barColor';
 import { CategoryLabel } from './CategoryLabel';
 import {
     dailyCardActionsSx,
@@ -55,6 +56,7 @@ export function ScheduleClassicalGameDaily() {
         TaskDialogView.Details | TaskDialogView.Progress
     >();
     const upcomingGames = getUpcomingGameSchedule(user.gameSchedule);
+    const doneColor = useDoneColor();
 
     const menuActions: DailyTaskMenuAction[] = [
         {
@@ -74,8 +76,8 @@ export function ScheduleClassicalGameDaily() {
     }
 
     return (
-        <Grid size={{ xs: 12, md: 4 }}>
-            <Card variant='outlined' sx={dailyCardSx(upcomingGames.length > 0)}>
+        <Box sx={{ minWidth: 0 }}>
+            <Card variant='outlined' sx={dailyCardSx(upcomingGames.length > 0, doneColor)}>
                 <DailyTaskMenu actions={menuActions} />
 
                 <CardActionArea
@@ -86,13 +88,11 @@ export function ScheduleClassicalGameDaily() {
                     }}
                     onClick={() => setTaskDialogView(TaskDialogView.Details)}
                 >
-                    <CardContent sx={{ height: 1, p: 2.5, pb: 1.5 }}>
-                        <Stack spacing={1} sx={{ alignItems: 'start', pr: 3 }}>
+                    <CardContent sx={{ height: 1, p: 2, pb: 1 }}>
+                        <Stack spacing={0.75} sx={{ alignItems: 'start', pr: 3 }}>
                             <CategoryLabel category={RequirementCategory.Games} />
 
-                            <Typography
-                                sx={{ fontWeight: 700, fontSize: '1.1rem', lineHeight: 1.3 }}
-                            >
+                            <Typography sx={{ fontWeight: 700, fontSize: '1rem', lineHeight: 1.3 }}>
                                 {t('title')}
                             </Typography>
                         </Stack>
@@ -101,11 +101,11 @@ export function ScheduleClassicalGameDaily() {
                             sx={{
                                 color: 'text.secondary',
                                 fontSize: '0.875rem',
-                                lineHeight: 1.55,
-                                mt: 1,
-                                lineClamp: 2,
+                                lineHeight: 1.5,
+                                mt: 0.75,
+                                lineClamp: 1,
                                 display: '-webkit-box',
-                                WebkitLineClamp: 2,
+                                WebkitLineClamp: 1,
                                 WebkitBoxOrient: 'vertical',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -154,20 +154,21 @@ export function ScheduleClassicalGameDaily() {
                     open
                     onClose={() => setTaskDialogView(undefined)}
                     initialView={taskDialogView}
+                    isCurrentUser={isCurrentUser}
                 />
             )}
-        </Grid>
+        </Box>
     );
 }
 
 export const ScheduleClassicalGame = ({ hideChip }: { hideChip?: boolean }) => {
     const t = useTranslations('profile.trainingPlan.scheduleGame');
-    const { user } = useAuth();
+    const { user, isCurrentUser } = use(TrainingPlanContext);
     const [taskDialogView, setTaskDialogView] = useState<
         TaskDialogView.Details | TaskDialogView.Progress
     >();
 
-    const upcomingGames = getUpcomingGameSchedule(user?.gameSchedule);
+    const upcomingGames = getUpcomingGameSchedule(user.gameSchedule);
     return (
         <Stack
             spacing={2}
@@ -224,10 +225,11 @@ export const ScheduleClassicalGame = ({ hideChip }: { hideChip?: boolean }) => {
                             justifyContent: 'end',
                         }}
                     >
-                        <Tooltip title={t('updateTooltip')}>
+                        <Tooltip title={isCurrentUser ? t('updateTooltip') : ''}>
                             <Checkbox
                                 checked={upcomingGames.length > 0}
                                 onClick={() => setTaskDialogView(TaskDialogView.Progress)}
+                                disabled={!isCurrentUser}
                             />
                         </Tooltip>
                     </Stack>
@@ -240,6 +242,7 @@ export const ScheduleClassicalGame = ({ hideChip }: { hideChip?: boolean }) => {
                     open
                     onClose={() => setTaskDialogView(undefined)}
                     initialView={taskDialogView}
+                    isCurrentUser={isCurrentUser}
                 />
             )}
         </Stack>
@@ -250,17 +253,20 @@ interface ScheduleClassicalGameDialogProps {
     open: boolean;
     onClose: () => void;
     initialView: TaskDialogView.Details | TaskDialogView.Progress;
+    isCurrentUser: boolean;
 }
 
 function ScheduleClassicalGameDialog({
     open,
     onClose,
     initialView,
+    isCurrentUser,
 }: ScheduleClassicalGameDialogProps) {
     const t = useTranslations('profile.trainingPlan.scheduleGame');
     const tCommon = useTranslations('profile.trainingPlan.common');
     const { user } = useAuth();
-    const [view, setView] = useState(initialView);
+    const [selectedView, setView] = useState(initialView);
+    const view = isCurrentUser ? selectedView : TaskDialogView.Details;
     const [entries, setEntries] = useState<ScheduleFormEntry[]>(
         getScheduleFormEntries(user?.gameSchedule),
     );
@@ -270,6 +276,10 @@ function ScheduleClassicalGameDialog({
     const request = useRequest();
 
     const onSave = () => {
+        if (!isCurrentUser) {
+            return;
+        }
+
         const errors: Record<number, { date?: string; count?: string }> = {};
         const parsed: { date: string; count: number }[] = [];
 
@@ -318,7 +328,17 @@ function ScheduleClassicalGameDialog({
             maxWidth='md'
             fullWidth
         >
-            <DialogTitle>{t('title')}</DialogTitle>
+            <DialogTitle sx={{ pr: 7 }}>
+                {t('title')}
+                <IconButton
+                    aria-label={tCommon('close')}
+                    disabled={request.isLoading()}
+                    onClick={onClose}
+                    sx={{ position: 'absolute', top: 12, right: 12, color: 'text.secondary' }}
+                >
+                    <Close fontSize='small' />
+                </IconButton>
+            </DialogTitle>
 
             <DialogContent>
                 {view === TaskDialogView.Details && <ScheduleClassicalGameDialogDetails />}
@@ -331,28 +351,30 @@ function ScheduleClassicalGameDialog({
                 )}
             </DialogContent>
 
-            <DialogActions>
-                <Button disabled={request.isLoading()} onClick={onClose}>
-                    {tCommon('cancel')}
-                </Button>
-                {view === TaskDialogView.Details ? (
-                    <Button onClick={() => setView(TaskDialogView.Progress)}>
-                        {t('updateSchedule')}
+            {isCurrentUser && (
+                <DialogActions>
+                    <Button disabled={request.isLoading()} onClick={onClose}>
+                        {tCommon('cancel')}
                     </Button>
-                ) : (
-                    <>
-                        <Button
-                            disabled={request.isLoading()}
-                            onClick={() => setView(TaskDialogView.Details)}
-                        >
-                            {tCommon('taskDetails')}
+                    {view === TaskDialogView.Details ? (
+                        <Button onClick={() => setView(TaskDialogView.Progress)}>
+                            {t('updateSchedule')}
                         </Button>
-                        <Button loading={request.isLoading()} onClick={onSave}>
-                            {tCommon('save')}
-                        </Button>
-                    </>
-                )}
-            </DialogActions>
+                    ) : (
+                        <>
+                            <Button
+                                disabled={request.isLoading()}
+                                onClick={() => setView(TaskDialogView.Details)}
+                            >
+                                {tCommon('taskDetails')}
+                            </Button>
+                            <Button loading={request.isLoading()} onClick={onSave}>
+                                {tCommon('save')}
+                            </Button>
+                        </>
+                    )}
+                </DialogActions>
+            )}
         </Dialog>
     );
 }

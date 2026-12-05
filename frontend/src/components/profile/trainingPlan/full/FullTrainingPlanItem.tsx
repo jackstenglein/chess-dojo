@@ -16,7 +16,14 @@ import { ALL_COHORTS, User } from '@/database/user';
 import ScoreboardProgress, { ProgressText } from '@/scoreboard/ScoreboardProgress';
 import { CategoryColors } from '@/style/ThemeProvider';
 import { useTranslatedRequirement } from '@/translation/useTranslatedRequirement';
-import { AddCircle, Lock, PushPin, PushPinOutlined } from '@mui/icons-material';
+import {
+    AddCircle,
+    DeleteOutlined,
+    EditOutlined,
+    Lock,
+    PushPin,
+    PushPinOutlined,
+} from '@mui/icons-material';
 import {
     Box,
     Checkbox,
@@ -41,8 +48,14 @@ interface FullTrainingPlanItemProps {
     requirement: Requirement | CustomTask;
     cohort: string;
     isCurrentUser: boolean;
-    togglePin: (req: Requirement | CustomTask) => void;
+    onPinClick: (req: Requirement | CustomTask) => void;
     isPinned: boolean;
+    /** If provided, renders a button to remove the task from the custom plan. */
+    onRemove?: () => void;
+    /** If provided, renders a button to edit the task. */
+    onEdit?: () => void;
+    /** The label of the remove button. Defaults to removing the task from the plan. */
+    removeLabel?: string;
 }
 
 export const FullTrainingPlanItem = ({
@@ -51,12 +64,16 @@ export const FullTrainingPlanItem = ({
     requirement: rawRequirement,
     cohort,
     isCurrentUser,
-    togglePin,
+    onPinClick,
     isPinned,
+    onRemove,
+    onEdit,
+    removeLabel,
 }: FullTrainingPlanItemProps) => {
     const requirement = useTranslatedRequirement(rawRequirement) ?? rawRequirement;
     const t = useTranslations('profile.trainingPlan.full');
     const tCommon = useTranslations('profile.trainingPlan.common');
+    const tPlan = useTranslations('profile.trainingPlan.customPlan');
     const tTime = useTranslations('common');
     const [taskDialogView, setTaskDialogView] = useState<TaskDialogView>();
     const { requirements } = useRequirements(ALL_COHORTS, false);
@@ -69,10 +86,6 @@ export const FullTrainingPlanItem = ({
     const totalCount = getTotalCount(cohort, requirement, true);
     const currentCount = getCurrentCount({ cohort, requirement, progress, timeline: entries });
     const time = formatTime(getTotalTime(cohort, progress), tTime);
-    // Counts start at the task's start (Polgar at #306), so progress means going past
-    // it, or having logged time on the task.
-    const hasProgress =
-        currentCount > (requirement.startCount || 0) || getTotalTime(cohort, progress) > 0;
     const expired = isExpired(requirement, progress);
     const isMinimumTask = MINIMUM_TASKS.has(requirement.id);
     const minimumReached = isMinimumTask && currentCount >= totalCount;
@@ -83,7 +96,7 @@ export const FullTrainingPlanItem = ({
         case ScoreboardDisplay.Hidden:
         case ScoreboardDisplay.Checkbox:
             UpdateElement = (
-                <Tooltip title={tCommon('updateProgress')}>
+                <Tooltip title={isCurrentUser ? tCommon('logTraining') : ''}>
                     <Checkbox
                         aria-label={t('checkboxAriaLabel', { name: requirement.name })}
                         checked={currentCount >= totalCount}
@@ -100,7 +113,7 @@ export const FullTrainingPlanItem = ({
         case ScoreboardDisplay.Yearly:
             UpdateElement =
                 currentCount >= totalCount && !isMinimumTask ? (
-                    <Tooltip title={tCommon('updateProgress')}>
+                    <Tooltip title={isCurrentUser ? tCommon('logTraining') : ''}>
                         <Checkbox
                             checked
                             onClick={() => setTaskDialogView(TaskDialogView.Progress)}
@@ -108,7 +121,7 @@ export const FullTrainingPlanItem = ({
                         />
                     </Tooltip>
                 ) : !isCurrentUser ? null : (
-                    <Tooltip title={tCommon('updateProgress')}>
+                    <Tooltip title={tCommon('logTraining')}>
                         <IconButton
                             aria-label={t('updateAriaLabel', { name: requirement.name })}
                             onClick={() => setTaskDialogView(TaskDialogView.Progress)}
@@ -121,8 +134,8 @@ export const FullTrainingPlanItem = ({
             break;
 
         case ScoreboardDisplay.NonDojo:
-            UpdateElement = (
-                <Tooltip title={tCommon('updateProgress')}>
+            UpdateElement = !isCurrentUser ? null : (
+                <Tooltip title={tCommon('logTraining')}>
                     <IconButton
                         aria-label={`Update ${requirement.name}`}
                         onClick={() => setTaskDialogView(TaskDialogView.Progress)}
@@ -163,13 +176,8 @@ export const FullTrainingPlanItem = ({
                 >
                     <Grid
                         size={{ xs: 'grow', md: 9 }}
-                        onClick={() =>
-                            setTaskDialogView(
-                                isCurrentUser && hasProgress
-                                    ? TaskDialogView.Progress
-                                    : TaskDialogView.Details,
-                            )
-                        }
+                        // Clicking a task shows its details; only its log controls open logging.
+                        onClick={() => setTaskDialogView(TaskDialogView.Details)}
                         id='task-details'
                         sx={{
                             display: 'flex',
@@ -292,11 +300,9 @@ export const FullTrainingPlanItem = ({
 
                             {isCurrentUser && isPinnable(requirement) && (
                                 <Tooltip
-                                    title={
-                                        isPinned ? tCommon('unpinFromDaily') : tCommon('pinToDaily')
-                                    }
+                                    title={isPinned ? tCommon('editPin') : tCommon('pinToDaily')}
                                 >
-                                    <IconButton onClick={() => togglePin(requirement)}>
+                                    <IconButton onClick={() => onPinClick(requirement)}>
                                         {isPinned ? (
                                             <PushPin color='dojoOrange' />
                                         ) : (
@@ -310,6 +316,30 @@ export const FullTrainingPlanItem = ({
                                 <Box sx={{ display: { xs: 'none', sm: 'unset' } }}>
                                     <TaskTimerIconButton taskId={requirement.id} />
                                 </Box>
+                            )}
+
+                            {onEdit && (
+                                <Tooltip title={tPlan('editTask')}>
+                                    <IconButton
+                                        onClick={onEdit}
+                                        aria-label={tPlan('editTask')}
+                                        data-testid='edit-plan-task-button'
+                                    >
+                                        <EditOutlined sx={{ color: 'text.secondary' }} />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+
+                            {onRemove && (
+                                <Tooltip title={removeLabel ?? tPlan('removeTask')}>
+                                    <IconButton
+                                        onClick={onRemove}
+                                        aria-label={removeLabel ?? tPlan('removeTask')}
+                                        data-testid='remove-task-from-plan-button'
+                                    >
+                                        <DeleteOutlined sx={{ color: 'text.secondary' }} />
+                                    </IconButton>
+                                </Tooltip>
                             )}
                         </Stack>
                     </Grid>
