@@ -4786,7 +4786,12 @@
             "linkUrlError": "[T] Start with https:// or /.",
             "linkLabel": "[T] Button text",
             "linkLabelPlaceholder": "[T] View prices",
-            "dismissible": "[T] Members can close it",
+            "closing": "[T] Can members close it?",
+            "closings": {
+                "never": "[T] No, it always shows",
+                "forever": "[T] Yes, and it stays closed",
+                "daily": "[T] Yes, for 24 hours, then it comes back"
+            },
             "newTitle": "[T] New banner",
             "messagePlaceholder": "[T] Your message",
             "color": "[T] Color",
@@ -4807,6 +4812,7 @@
             "deleteError": "[T] The banner could not be deleted. Try again.",
             "cancel": "[T] Cancel",
             "closable": "[T] Members can close it",
+            "closableDaily": "[T] Members close it for 24 hours",
             "notClosable": "[T] Members can't close it",
             "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
             "status": {

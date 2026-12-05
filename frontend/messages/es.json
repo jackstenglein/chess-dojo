@@ -4786,7 +4786,12 @@
             "linkUrlError": "Empieza con https:// o /.",
             "linkLabel": "Texto del botón",
             "linkLabelPlaceholder": "Ver precios",
-            "dismissible": "Los miembros pueden cerrarlo",
+            "closing": "¿Pueden los miembros cerrarlo?",
+            "closings": {
+                "never": "No, siempre se muestra",
+                "forever": "Sí, y se queda cerrado",
+                "daily": "Sí, durante 24 horas, luego vuelve"
+            },
             "newTitle": "Nuevo banner",
             "messagePlaceholder": "Tu mensaje",
             "color": "Color",
@@ -4807,6 +4812,7 @@
             "deleteError": "No se pudo eliminar el banner. Inténtalo de nuevo.",
             "cancel": "Cancelar",
             "closable": "Los miembros pueden cerrarlo",
+            "closableDaily": "Los miembros lo cierran durante 24 horas",
             "notClosable": "Los miembros no pueden cerrarlo",
             "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
             "status": {

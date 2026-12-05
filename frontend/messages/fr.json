@@ -4786,7 +4786,12 @@
             "linkUrlError": "Commencez par https:// ou /.",
             "linkLabel": "Texte du bouton",
             "linkLabelPlaceholder": "Voir les prix",
-            "dismissible": "Les membres peuvent la fermer",
+            "closing": "Les membres peuvent-ils la fermer ?",
+            "closings": {
+                "never": "Non, elle s’affiche toujours",
+                "forever": "Oui, et elle reste fermée",
+                "daily": "Oui, pendant 24 heures, puis elle revient"
+            },
             "newTitle": "Nouvelle bannière",
             "messagePlaceholder": "Votre message",
             "color": "Couleur",
@@ -4807,6 +4812,7 @@
             "deleteError": "La bannière n'a pas pu être supprimée. Réessayez.",
             "cancel": "Annuler",
             "closable": "Les membres peuvent la fermer",
+            "closableDaily": "Les membres la ferment pendant 24 heures",
             "notClosable": "Les membres ne peuvent pas la fermer",
             "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
             "status": {

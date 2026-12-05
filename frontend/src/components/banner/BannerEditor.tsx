@@ -35,6 +35,17 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BANNER_PALETTE, BannerStrip } from './BannerStrip';
 
+/** Whether members can close a banner: not at all, for good, or for a day at a time. */
+type Closing = 'never' | 'forever' | 'daily';
+const CLOSINGS: Closing[] = ['never', 'forever', 'daily'];
+
+function closingOf(banner: Pick<BannerFields, 'dismissible' | 'reappearsDaily'>): Closing {
+    if (!banner.dismissible) {
+        return 'never';
+    }
+    return banner.reappearsDaily ? 'daily' : 'forever';
+}
+
 /** The "Who sees it" choices. Hidden saves the banner turned off. */
 type Visibility = BannerAudience | 'hidden';
 
@@ -52,6 +63,7 @@ export function newBannerFields(color: BannerColor = 'orange'): BannerFields {
         linkUrl: '',
         linkLabel: '',
         dismissible: true,
+        reappearsDaily: false,
         color,
         startsAt: now.toUTC().toISO() ?? '',
         endsAt: now.plus({ weeks: 1 }).toUTC().toISO() ?? '',
@@ -88,7 +100,7 @@ export function BannerEditor({
     const [hasLink, setHasLink] = useState(!!banner.linkUrl);
     const [linkUrl, setLinkUrl] = useState(banner.linkUrl);
     const [linkLabel, setLinkLabel] = useState(banner.linkLabel);
-    const [dismissible, setDismissible] = useState(banner.dismissible);
+    const [closing, setClosing] = useState<Closing>(closingOf(banner));
     const [color, setColor] = useState<BannerColor>(banner.color);
     const [startsAt, setStartsAt] = useState<DateTime | null>(DateTime.fromISO(banner.startsAt));
     const [endsAt, setEndsAt] = useState<DateTime | null>(DateTime.fromISO(banner.endsAt));
@@ -127,7 +139,8 @@ export function BannerEditor({
                 code: hasCode ? code.trim() : '',
                 linkUrl: hasLink ? linkUrl.trim() : '',
                 linkLabel: hasLink ? linkLabel.trim() : '',
-                dismissible,
+                dismissible: closing !== 'never',
+                reappearsDaily: closing === 'daily',
                 color,
                 startsAt: startsAt.toUTC().toISO() ?? '',
                 endsAt: endsAt.toUTC().toISO() ?? '',
@@ -298,15 +311,19 @@ export function BannerEditor({
                             </Stack>
                         )}
                     </Stack>
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                checked={dismissible}
-                                onChange={(e) => setDismissible(e.target.checked)}
-                            />
-                        }
-                        label={t('dismissible')}
-                    />
+                    <TextField
+                        select
+                        label={t('closing')}
+                        value={closing}
+                        onChange={(e) => setClosing(e.target.value as Closing)}
+                        fullWidth
+                    >
+                        {CLOSINGS.map((c) => (
+                            <MenuItem key={c} value={c}>
+                                {t(`closings.${c}`)}
+                            </MenuItem>
+                        ))}
+                    </TextField>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                         <DateTimePicker
                             label={t('startsAt')}
