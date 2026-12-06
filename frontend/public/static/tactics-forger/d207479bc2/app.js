@@ -1064,12 +1064,12 @@ function renderToday() {
   </div>${totalsCard(attempts)}`;
 }
 // Rating calibration beside every page: the Dojo-wide and your cohort's progress toward accurate
-// ratings (RATING_TIERS). Everyone else comes from the twice-a-day snapshot; your own puzzles are
-// live, so each one you play moves both bars.
+// ratings (RATING_TIERS). Everyone else comes from their latest saves (refetched every 2 minutes and
+// after each set you finish); your own puzzles are live, so each one you play moves both bars.
 const calPeople = { list: null, loading: false, last: null, fetchedAt: 0 };
 const CAL_POLL_MS = 2 * 60e3;
 // Pinned at the top of the right column (#calBox). live: fetch everyone's latest numbers first
-// (each player's save lands a few seconds after their puzzles), not the twice-a-day snapshot.
+// (each player's save lands a few seconds after their puzzles).
 function refreshCalCard({ live = false } = {}) {
   if (live) return void loadCalPeople(true);
   const box = document.getElementById('calBox');
@@ -1081,9 +1081,24 @@ function loadCalPeople(live) {
   calPeople.loading = true;
   calPeople.triedAt = Date.now();
   COHORT_SOURCES[COHORT_SOURCE].load({ live })
-    .then((ps) => { calPeople.list = ps; calPeople.fetchedAt = Date.now(); })
+    .then((ps) => {
+      const fresh = calPeople.list != null;
+      calPeople.list = ps; calPeople.fetchedAt = Date.now();
+      if (fresh && live) rerenderCommunityViews();
+    })
     .catch(() => {})
     .finally(() => { calPeople.loading = false; refreshCalCard(); });
+}
+// The dashboard and Leaderboard redraw with the new numbers (from the shared fetch, no extra request),
+// keeping your scroll position. Never while a board is on screen.
+function rerenderCommunityViews() {
+  const h = location.hash.replace(/^#\/?/, '');
+  if (document.querySelector('.board-frame') || !(h === '' || h === 'leaderboard')) return;
+  if (document.activeElement?.matches?.('input, select, textarea')) return;
+  const y = scrollY;
+  route();
+  requestAnimationFrame(() => scrollTo(0, y));
+  setTimeout(() => scrollTo(0, y), 300);
 }
 // Others' sets show up every couple of minutes, but not while you're mid-set on the board.
 setInterval(() => {
@@ -2978,7 +2993,7 @@ const COHORT_SOURCES = {
     label: 'ChessDojo members',
     async load({ live = false } = {}) {
       const [me] = await COHORT_SOURCES.local.load();
-      const res = live ? await liveLeaderboard() : await leaderboardSnapshot();
+      const res = await liveLeaderboard({ force: live });
       if (!res) return [me];
       const rows = res.players;
       const mine = rows.find((p) => p.username === res.username);
@@ -3022,40 +3037,18 @@ const COHORT_SOURCE = new URLSearchParams(location.search).has('demo-cohort') ? 
 const DEMO_COHORTS = ['0-400', '400-600', '600-700', '800-900', '1000-1100', '1200-1300', '1400-1500', '1600-1700', '1800-1900', '2000-2100'];
 
 // ---- Community stats -----------------------------------------------------------------------------
-// Everyone's numbers come from a snapshot taken twice a day (8 AM and 8 PM, your time), so they
-// don't jump around while you play; your own row is always live.
-const SNAPSHOT_KEY = 'tacticsLadder.lbSnapshot';
-function snapshotSlot(now = new Date()) {
-  const d = new Date(now);
-  d.setMinutes(0, 0, 0);
-  const h = now.getHours();
-  if (h >= 20) d.setHours(20);
-  else if (h >= 8) d.setHours(8);
-  else {
-    d.setDate(d.getDate() - 1);
-    d.setHours(20);
-  }
-  return d.getTime();
-}
-// Everyone's latest saved numbers, for the calibration bars (the leaderboard keeps the snapshot).
-async function liveLeaderboard() {
-  const res = await askHost('leaderboard').catch(() => null);
-  return res?.ok ? { username: res.username, players: res.data.players } : null;
-}
-async function leaderboardSnapshot() {
-  const slot = snapshotSlot();
-  try {
-    const c = JSON.parse(localStorage.getItem(SNAPSHOT_KEY));
-    if (c?.slot === slot && c.username === cloud.username) return (leaderboardSnapshot.at = slot, c);
-  } catch {}
-  const res = await askHost('leaderboard').catch(() => null);
-  if (!res?.ok) return null;
-  const snap = { slot, username: res.username, players: res.data.players };
-  try {
-    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snap));
-  } catch {}
-  leaderboardSnapshot.at = slot;
-  return snap;
+// Everyone's latest saved numbers. One fetch is shared by the calibration card, the leaderboard and
+// Community, and reused for up to 2 minutes (force: fetch now, e.g. right after you finish a set).
+async function liveLeaderboard({ force = false } = {}) {
+  const c = liveLeaderboard.cache;
+  if (c?.pending) return c.pending;
+  if (!force && c?.res && Date.now() - c.at < CAL_POLL_MS) return c.res;
+  const pending = askHost('leaderboard').catch(() => null)
+    .then((res) => (res?.ok ? { username: res.username, players: res.data.players } : null));
+  liveLeaderboard.cache = { ...c, pending };
+  const res = await pending;
+  liveLeaderboard.cache = res ? { res, at: Date.now() } : { ...c, pending: null };
+  return res ?? c?.res ?? null;
 }
 // How sure cohort ratings can be. A rating estimate gets tighter with the puzzles each person
 // plays (about +-60 points after 30, +-35 after 100, +-20 after 300), and a cohort ranking
@@ -3107,7 +3100,7 @@ function communitySection(players, myCohort) {
   const mine = st.cohorts.find((c) => c.cohort === myCohort);
   const bar = (v, goal) => `<div class="cm-bar"><div style="width:${goal ? Math.min(100, (v / goal) * 100) : 0}%"></div></div>`;
   const inCohort = (c) => players.filter((p) => p.cohort === c);
-  const when = leaderboardSnapshot.at ? new Date(leaderboardSnapshot.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null;
+  const when = liveLeaderboard.cache?.at ? new Date(liveLeaderboard.cache.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null;
   // Dojo-wide: one bar per tier, from every Dojo cohort (empty ones count as 0).
   const tiers = RATING_TIERS.map((t) => {
     const goal = DOJO_COHORTS.length * READY_PLAYERS * t.per;
@@ -3117,7 +3110,7 @@ function communitySection(players, myCohort) {
   const myReady = mine ? cohortReady(inCohort(myCohort)) : 0;
   const myTier = mine ? [...RATING_TIERS].reverse().find((t) => inCohort(myCohort).filter((p) => (p.attempts || 0) >= t.per).length >= READY_PLAYERS) : null;
   return `<section class="panel community">
-    <h2>Community <span class="h2-meta">${when ? `updated ${when} · next update at 8 AM / 8 PM` : 'everyone in the Tactics Forger'}</span></h2>
+    <h2>Community <span class="h2-meta">${when ? `updated ${when} · refreshes every 2 min` : 'everyone in the Tactics Forger'}</span></h2>
     <div class="cm-totals">
       <div><b>${st.all.players.toLocaleString()}</b><small>Dojoer${st.all.players === 1 ? '' : 's'}</small></div>
       <div><b>${st.all.solved.toLocaleString()}</b><small>puzzles solved</small></div>
