@@ -4780,7 +4780,7 @@
             "hiddenHelp": "[T] Saved but not shown to members.",
             "noTiers": "[T] Pick at least one paid tier.",
             "showToVisitors": "[T] Also show to visitors who aren't signed in",
-            "showToVisitorsHelp": "[T] On the home page, at the top.",
+            "showToVisitorsHelp": "[T] Shown under the top bar on every page.",
             "hasCode": "[T] Show a discount code",
             "hasLink": "[T] Show a link button",
             "linkUrl": "[T] Link",
@@ -4802,7 +4802,7 @@
         "admin": {
             "title": "[T] Banners",
             "back": "[T] Back to admin tools",
-            "description": "[T] Banners show under the profile tabs on members' training plans. Each has its own audience, dates and color. A member sees every live banner meant for them, newest first, each in a different color.",
+            "description": "[T] Banners show under the top bar on every page. Each has its own audience, dates and color. A member sees every live banner meant for them, newest first, each in a different color.",
             "newBanner": "[T] New banner",
             "blankBanner": "[T] Blank banner",
             "wccTemplate": "[T] World Championship sale",

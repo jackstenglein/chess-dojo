@@ -32,7 +32,7 @@ export const UnauthenticatedNavbar = () => {
             <AppBar
                 data-testid='navbar'
                 position='sticky'
-                sx={{ zIndex: 1300, height: 'var(--navbar-height)' }}
+                sx={{ zIndex: 1300, height: 'var(--navbar-bar-height)' }}
             >
                 <Container maxWidth={false} sx={{ height: 1 }}>
                     <Toolbar disableGutters sx={{ height: 1 }}>
