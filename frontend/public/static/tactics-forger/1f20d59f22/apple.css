@@ -1171,3 +1171,11 @@ a.us-row:hover span { color: var(--cat); }
 /* No empty slot between the puzzle info and Settings while there's no button to show. */
 .play-side .controls:empty { display: none; }
 .play-side .puzzle-meta:empty { display: none; }
+.cal-card .cp-intro b { color: var(--text); font-weight: 600; }
+.cal-card .cp-sub { margin: 4px 0 -4px; padding-top: 10px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.cm-tname { display: inline-block; min-width: 4.6em; }
+.cm-placed { margin: 14px 0 0; padding: 0 2px; }
+button.cp-row.cp-switch { display: flex; flex-direction: column; width: 100%; margin: 0; padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.cp-row.cp-switch:hover { background: rgba(255,255,255,.04); }
+.cal-card .cp-next { display: inline-block; margin-left: 6px; font-size: 16px; line-height: 1; font-weight: 700; color: var(--muted); transition: transform .15s; }
+button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translateX(2px); }

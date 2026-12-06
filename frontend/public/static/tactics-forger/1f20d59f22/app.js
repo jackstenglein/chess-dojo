@@ -1064,12 +1064,18 @@ function renderToday() {
   </div>${totalsCard(attempts)}`;
 }
 // Rating calibration beside every page: the Dojo-wide and your cohort's progress toward accurate
-// ratings (RATING_TIERS). Everyone else comes from their latest saves (refetched every 2 minutes and
+// ratings (ACCURACY_TIERS: rated players per cohort). Everyone else comes from their latest saves (refetched every 2 minutes and
 // after each set you finish); your own puzzles are live, so each one you play moves both bars.
 const calPeople = { list: null, loading: false, last: null, fetchedAt: 0 };
 const CAL_POLL_MS = 2 * 60e3;
 // Pinned at the top of the right column (#calBox). live: fetch everyone's latest numbers first
 // (each player's save lands a few seconds after their puzzles).
+const DOJO_VIEWS = ['cohorts', 'players', 'puzzles'];
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('.cal-card .cp-switch')) return;
+  calPeople.dojoView = ((calPeople.dojoView ?? 0) + 1) % DOJO_VIEWS.length;
+  refreshCalCard();
+});
 function refreshCalCard({ live = false } = {}) {
   if (live) return void loadCalPeople(true);
   const box = document.getElementById('calBox');
@@ -1113,13 +1119,9 @@ function calibrationProgressCard() {
   const me = { ...calPeople.list.find((p) => p.me), ...myProfile() };
   const players = calPeople.list.map((p) => (p.me ? me : p));
   const inCohort = (c) => players.filter((p) => p.cohort === c);
-  const dojoHave = (t) => sum(DOJO_COHORTS.map((c) => cohortTierProgress(inCohort(c), t.per)));
-  const dojoGoal = (t) => DOJO_COHORTS.length * READY_PLAYERS * t.per;
-  const dt = RATING_TIERS.find((t) => dojoHave(t) < dojoGoal(t)) ?? RATING_TIERS.at(-1);
-  const dHave = dojoHave(dt), dGoal = dojoGoal(dt);
-  const mine = me.cohort ? inCohort(me.cohort) : null;
-  const ct = mine && (RATING_TIERS.find((t) => cohortTierProgress(mine, t.per) < READY_PLAYERS * t.per) ?? RATING_TIERS.at(-1));
-  const cHave = ct ? cohortTierProgress(mine, ct.per) : 0, cGoal = ct ? READY_PLAYERS * ct.per : 0;
+  const cl = me.cohort ? cohortLevel(players, me.cohort) : null;
+  const cal0 = Object.keys(TRACKS).map((tr) => calibrationStatus(tr));
+  const dl = dojoLevel(players, sum(cal0.map((c) => c.total)) || 200);
   const n = me.attempts || 0;
   // Bars pulse when your last puzzle moved them.
   if (calPeople.last != null && n > calPeople.last) calPeople.bumpAt = Date.now();
@@ -1127,23 +1129,55 @@ function calibrationProgressCard() {
   const bump = Date.now() - (calPeople.bumpAt ?? 0) < 600;
   const pct = (v, g) => (g ? Math.min(100, (v / g) * 100) : 0);
   const fmtPct = (v, g) => { const x = pct(v, g); return x >= 10 || x === 0 ? `${Math.round(x)}%` : `${x.toFixed(1)}%`; };
-  const row = (label, tier, have, goal) => `<div class="cp-row">
-      <div class="cp-top"><span>${label}</span><b>${fmtPct(have, goal)}</b></div>
-      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(have, goal)}%"></div></div>
-      <small><b>${tier.name}</b> · ±${tier.pm} · ${have.toLocaleString()} / ${goal.toLocaleString()} puzzles</small></div>`;
+  // You're rated (and count toward your cohort) once placement is done in all three tabs.
+  const cal = Object.keys(TRACKS).map((tr) => calibrationStatus(tr));
+  const left = Math.max(0, sum(cal.map((c) => c.total)) - sum(cal.map((c) => c.have)));
+  const rated = isCalibrated(me);
+  const intro = rated ? `<b>✓ You're rated</b> and count toward your cohort's rating.`
+    : left ? `Solve <b>${left} more puzzle${left === 1 ? '' : 's'}</b> to get rated and help your cohort.`
+    : 'Finish placement to get rated and help your cohort.';
+  const cGoal = cl ? (cl.next ?? cl.level).per : 0;
+  const cohortRow = cl ? `<div class="cp-row">
+      <div class="cp-top"><span>Cohort calibration · ${esc(cl.group)}</span><b>${cl.next ? `${cl.rated} / ${cl.next.per}` : cl.rated}</b></div>
+      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(cl.rated, cGoal)}%"></div></div>
+      <small>${cl.next ? `<b>${cl.next.per - cl.rated}</b> players to go · next level: <b>${cl.next.name}</b>` : `Top level reached: <b>${cl.level.name}</b>`}</small></div>`
+    : `<div class="cp-row">
+      <div class="cp-top"><span>Cohort calibration</span><b>–</b></div>
+      <div class="cp-bar"><div style="width:0"></div></div>
+      <small>Your cohort isn't set yet, so it can't be shown.</small></div>`;
+  // Dojo-wide progress three ways; the arrows cycle cohorts -> players -> puzzles.
+  const dv = DOJO_VIEWS[calPeople.dojoView ?? 0];
+  const [dHave, dGoal, dText] = dv === 'players'
+    ? [dl.players, dl.playersGoal, dl.players < dl.playersGoal ? `<b>${(dl.playersGoal - dl.players).toLocaleString()}</b> players to go · next level: <b>${dl.tier.name}</b>` : `All rated players in for ${dl.tier.name}`]
+    : dv === 'puzzles'
+      ? [dl.puzzlesGoal - dl.puzzlesLeft, dl.puzzlesGoal, dl.puzzlesLeft ? `About <b>${dl.puzzlesLeft.toLocaleString()}</b> puzzles to go · next level: <b>${dl.tier.name}</b>` : `All puzzles done for ${dl.tier.name}`]
+      : [dl.done, dl.total, dl.done < dl.total ? `<b>${dl.total - dl.done}</b> cohorts to go · next level: <b>${dl.tier.name}</b>` : `All cohorts at ${dl.tier.name}`];
+  const nextView = DOJO_VIEWS[((calPeople.dojoView ?? 0) + 1) % DOJO_VIEWS.length];
+  const dojoRow = `<button type="button" class="cp-row cp-switch" title="Click to show ${nextView}" aria-label="Dojo-wide calibration by ${dv}. Click to show ${nextView}.">
+      <div class="cp-top"><span>Dojo-wide calibration <span class="cp-next" aria-hidden="true">›</span></span><b>${dHave.toLocaleString()} / ${dGoal.toLocaleString()}</b></div>
+      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(dHave, dGoal)}%"></div></div>
+      <small>${dText}</small></button>`;
   // Phones: the right column is hidden, so a slim strip under the header shows the same two bars.
   const strip = document.getElementById('calStrip');
   if (strip) {
     const mini = (label, have, goal) => `<span class="cs-item"><span class="cs-label">${label}</span><span class="cp-bar ${bump ? 'bump' : ''}"><span style="width:${pct(have, goal)}%"></span></span><b>${fmtPct(have, goal)}</b></span>`;
-    strip.innerHTML = `<span class="cs-title">Calibration</span>${mini('Dojo', dHave, dGoal)}${ct ? mini('Cohort', cHave, cGoal) : ''}`;
-    strip.title = `Rating calibration: Dojo-wide ${dt.name} ${fmtPct(dHave, dGoal)}${ct ? `, your cohort ${ct.name} ${fmtPct(cHave, cGoal)}` : ''}. ${n.toLocaleString()} puzzles from you.`;
+    strip.innerHTML = `<span class="cs-title">Calibration</span>${cl ? mini('Cohort', cl.rated, cGoal) : ''}${mini('Dojo', dl.done, dl.total)}`;
+    strip.title = `Rating calibration${cl ? `: your cohort ${cl.level?.name ?? 'Unrated'}` : ''}, Dojo-wide ${dl.done} / ${dl.total} cohorts at ${dl.tier.name}. ${rated ? "You're rated." : left ? `Solve ${left} more puzzles to get rated.` : ''}`;
     strip.hidden = false;
   }
   return `<div class="tp-card cal-card">
-    <div class="tp-head"><b>Rating calibration</b><span>${n.toLocaleString()} from you</span></div>
-    <p class="cp-intro">Every puzzle you play makes everyone's ratings more accurate.</p>
-    ${row('Dojo-wide', dt, dHave, dGoal)}
-    ${ct ? row(`Your cohort · ${esc(me.cohort)}`, ct, cHave, cGoal) : ''}
+    <div class="tp-head"><b>Rating calibration</b></div>
+    <p class="cp-intro">${intro}</p>
+    ${cohortRow}
+    ${dojoRow}
+    <div class="cp-sub">Dojo totals</div>
+    ${[['Sets cleared', sum(players.map((p) => p.setsCleared || 0))], ['Puzzles solved', sum(players.map((p) => p.solved || 0))]].map(([label, v]) => {
+      const goal = nextMilestone(v);
+      return `<div class="cp-row">
+      <div class="cp-top"><span>${label}</span><b>${v.toLocaleString()}</b></div>
+      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(v, goal)}%"></div></div>
+      <small>Next milestone <b>${goal.toLocaleString()}</b> · ${(goal - v).toLocaleString()} to go</small></div>`;
+    }).join('')}
     <a class="tp-link" href="#/leaderboard">Community ${ICON.chevron}</a>
   </div>`;
 }
@@ -2858,33 +2892,71 @@ const ACCURACY_TIERS = [
   { name: 'Precise', per: 50, pm: 35 },
 ];
 const isCalibrated = (p) => p.overallRating != null;
+// Thin top cohorts count as one group ("2100+") for a level until each of them has enough rated
+// players on its own; then they split back into separate cohorts for that level.
+const MERGE_FROM = '2100-2200';
+function calGroups(players, per) {
+  const rated = (c) => players.filter((p) => p.cohort === c && isCalibrated(p)).length;
+  const i = DOJO_COHORTS.indexOf(MERGE_FROM);
+  const top = DOJO_COHORTS.slice(i);
+  const one = (c) => ({ name: c, cohorts: [c] });
+  const groups = [...DOJO_COHORTS.slice(0, i).map(one), ...(top.every((c) => rated(c) >= per) ? top.map(one) : [{ name: `${MERGE_FROM.split('-')[0]}+ combined`, cohorts: top }])];
+  return groups.map((g) => ({ ...g, rated: sum(g.cohorts.map(rated)) }));
+}
+// Your cohort's level (null = Unrated), the next one, and its rated players (its group's, if merged).
+function cohortLevel(players, cohort) {
+  const at = (t) => calGroups(players, t.per).find((g) => g.cohorts.includes(cohort)) ?? { name: cohort, rated: 0 };
+  const level = [...ACCURACY_TIERS].reverse().find((t) => at(t).rated >= t.per) ?? null;
+  const next = ACCURACY_TIERS.find((t) => at(t).rated < t.per) ?? null;
+  const g = at(next ?? ACCURACY_TIERS.at(-1));
+  return { level, next, rated: g.rated, group: g.name };
+}
+// Dojo-wide: per level, how many cohorts (groups) have reached it; tier = the one being worked on.
+// Also in players (rated players that count, up to t.per per group) and in puzzles: for each short
+// group, its closest unrated players finish placement (placement puzzles minus what they've played),
+// and any slots still empty need new players doing the full placement.
+function dojoLevel(players, place = 200) {
+  const rows = ACCURACY_TIERS.map((t) => {
+    const gs = calGroups(players, t.per);
+    let puzzlesLeft = 0;
+    for (const g of gs) {
+      const short = t.per - g.rated;
+      if (short <= 0) continue;
+      const near = players.filter((p) => g.cohorts.includes(p.cohort) && !isCalibrated(p))
+        .map((p) => Math.max(0, place - (p.attempts || 0))).sort((a, b) => a - b).slice(0, short);
+      puzzlesLeft += sum(near) + (short - near.length) * place;
+    }
+    const playersGoal = gs.length * t.per;
+    return {
+      tier: t, done: gs.filter((g) => g.rated >= t.per).length, total: gs.length,
+      players: sum(gs.map((g) => Math.min(g.rated, t.per))), playersGoal,
+      puzzlesLeft, puzzlesGoal: playersGoal * place,
+    };
+  });
+  return { rows, ...(rows.find((r) => r.done < r.total) ?? rows.at(-1)) };
+}
 function ratingAccuracySection(players, myCohort) {
   const bar = (v, goal) => `<div class="cm-bar"><div style="width:${goal ? Math.min(100, (v / goal) * 100) : 0}%"></div></div>`;
-  const calIn = (c) => players.filter((p) => p.cohort === c && isCalibrated(p)).length;
-  const tiers = ACCURACY_TIERS.map((t) => {
-    const goal = DOJO_COHORTS.length;
-    const have = DOJO_COHORTS.filter((c) => calIn(c) >= t.per).length;
-    return { ...t, goal, have, done: have >= goal };
-  });
-  const mine = myCohort ? calIn(myCohort) : 0;
-  const myTier = myCohort ? [...ACCURACY_TIERS].reverse().find((t) => mine >= t.per) : null;
-  const nextTier = ACCURACY_TIERS.find((t) => mine < t.per);
+  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: r.done, goal: r.total, done: r.done >= r.total }));
+  const cl = myCohort ? cohortLevel(players, myCohort) : null;
+  const mine = cl?.rated ?? 0, myTier = cl?.level, nextTier = cl?.next;
   const calibrated = players.filter(isCalibrated).length;
   return `<section class="panel community">
-    <h2>Rating accuracy <span class="h2-meta">${calibrated.toLocaleString()} of ${players.length.toLocaleString()} members rated</span></h2>
-    <p class="cm-intro">Members who finish placement show what a typical rating in their cohort is. The more of them, the more exactly we know it, and the better we can tell how you compare with your cohort.</p>
+    <h2>Rating Accuracy</h2>
+    <p class="cm-intro">Ratings get more accurate as more Dojoers in each cohort finish placement.</p>
     ${myCohort ? `<div class="cm-goal ${myTier ? 'done' : ''}">
-      <div class="cm-goal-top"><b>Your cohort (${esc(myCohort)})</b><span>${mine.toLocaleString()} rated</span></div>
+      <div class="cm-goal-top"><b>Your cohort (${esc(cl.group)})</b><span>${mine.toLocaleString()} rated</span></div>
       ${bar(mine, nextTier?.per ?? mine)}
-      <p>${myTier ? `<b>${myTier.name}</b>: your cohort's typical rating is known to within about ±${myTier.pm} points.` : "Not enough members yet to know your cohort's typical rating."}
-        ${nextTier ? `${(nextTier.per - mine).toLocaleString()} more to reach <b>${nextTier.name}</b> (±${nextTier.pm}).` : ''}</p>
+      <p>Accuracy: <b>${myTier ? myTier.name : 'Unrated'}</b>.${nextTier ? ` When ${(nextTier.per - mine).toLocaleString()} more Dojoer${nextTier.per - mine === 1 ? '' : 's'} in your cohort finish placement, it becomes <b>${nextTier.name}</b>.` : ''}</p>
     </div>` : ''}
     <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Dojo-wide</b><span>cohorts that have reached each level</span></div>
+      <div class="cm-goal-top"><b>All cohorts</b><span>cohorts at each level</span></div>
       ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b>${t.name}</b> · ${t.per} rated members · typical rating known to ±${t.pm}</span><span>${t.done ? '✓ ' : ''}${t.have} of ${t.goal} cohorts</span></div>
+        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} rated players per cohort</span><span>${t.done ? '✓ ' : ''}${t.have} / ${t.goal} cohorts</span></div>
         ${bar(t.have, t.goal)}</div>`).join('')}
     </div>
+    <div class="cm-placed"><div class="cm-goal-top"><b>Total Dojoers placed</b><span>${calibrated.toLocaleString()} / ${players.length.toLocaleString()}</span></div>
+      ${bar(calibrated, players.length)}</div>
   </section>`;
 }
 
@@ -3050,24 +3122,14 @@ async function liveLeaderboard({ force = false } = {}) {
   liveLeaderboard.cache = res ? { res, at: Date.now() } : { ...c, pending: null };
   return res ?? c?.res ?? null;
 }
-// How sure cohort ratings can be. A rating estimate gets tighter with the puzzles each person
-// plays (about +-60 points after 30, +-35 after 100, +-20 after 300), and a cohort ranking
-// needs enough people in it (READY_PLAYERS). Each tier asks every Dojo cohort for READY_PLAYERS
-// players with tier.per puzzles; progress counts only puzzles that help: each player's up to
-// tier.per, from a cohort's READY_PLAYERS most active players.
+// The Dojo cohorts. How sure cohort ratings can be is in ACCURACY_TIERS (rated players per cohort).
 const DOJO_COHORTS = ['0-300', '300-400', '400-500', '500-600', '600-700', '700-800', '800-900', '900-1000',
   '1000-1100', '1100-1200', '1200-1300', '1300-1400', '1400-1500', '1500-1600', '1600-1700', '1700-1800',
   '1800-1900', '1900-2000', '2000-2100', '2100-2200', '2200-2300', '2300-2400', '2400+'];
-const READY_PLAYERS = 30;
-const RATING_TIERS = [
-  { name: 'Rough', per: 30, pm: 60 },
-  { name: 'Solid', per: 100, pm: 35 },
-  { name: 'Precise', per: 300, pm: 20 },
-];
-const READY_PER = RATING_TIERS[1].per; // a player counts as "ready" at this many puzzles
-const cohortTierProgress = (list, per) =>
-  sum(list.map((p) => p.attempts || 0).sort((x, y) => y - x).slice(0, READY_PLAYERS).map((n) => Math.min(n, per)));
-const cohortReady = (list) => list.filter((p) => (p.attempts || 0) >= READY_PER).length;
+// Next Dojo-wide milestone above v: 1, 2, 5, 10, 20, 50, ... (so a bar always has a target).
+function nextMilestone(v) {
+  for (let m = 1; ; m *= 10) for (const k of [1, 2, 5]) if (k * m > v) return k * m;
+}
 const cohortOrder = (c) => Number(String(c).match(/\d+/)?.[0] ?? 9999);
 function communityStats(players) {
   const tot = (list) => {
@@ -3075,6 +3137,7 @@ function communityStats(players) {
     return {
       players: list.length,
       solved: sum(list.map((p) => p.solved || 0)),
+      sets: sum(list.map((p) => p.setsCleared || 0)),
       attempts,
       ms: sum(list.map((p) => (p.attempts || 0) * (p.avgMs || 0))),
       accuracy: attempts ? sum(list.map((p) => (p.accuracy || 0) * (p.attempts || 0))) / attempts : null,
@@ -3101,14 +3164,11 @@ function communitySection(players, myCohort) {
   const bar = (v, goal) => `<div class="cm-bar"><div style="width:${goal ? Math.min(100, (v / goal) * 100) : 0}%"></div></div>`;
   const inCohort = (c) => players.filter((p) => p.cohort === c);
   const when = liveLeaderboard.cache?.at ? new Date(liveLeaderboard.cache.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null;
-  // Dojo-wide: one bar per tier, from every Dojo cohort (empty ones count as 0).
-  const tiers = RATING_TIERS.map((t) => {
-    const goal = DOJO_COHORTS.length * READY_PLAYERS * t.per;
-    const have = sum(DOJO_COHORTS.map((c) => cohortTierProgress(inCohort(c), t.per)));
-    return { ...t, goal, have, done: have >= goal };
-  });
-  const myReady = mine ? cohortReady(inCohort(myCohort)) : 0;
-  const myTier = mine ? [...RATING_TIERS].reverse().find((t) => inCohort(myCohort).filter((p) => (p.attempts || 0) >= t.per).length >= READY_PLAYERS) : null;
+  // Same levels as Rating Accuracy: rated (placed) players per cohort, 2000+ combined while thin.
+  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: r.done, goal: r.total, done: r.done >= r.total }));
+  const cl = mine ? cohortLevel(players, myCohort) : null;
+  const ratedIn = (c) => inCohort(c).filter(isCalibrated).length;
+  const TOP = ACCURACY_TIERS.at(-1).per;
   return `<section class="panel community">
     <h2>Community <span class="h2-meta">${when ? `updated ${when} · refreshes every 2 min` : 'everyone in the Tactics Forger'}</span></h2>
     <div class="cm-totals">
@@ -3118,24 +3178,30 @@ function communitySection(players, myCohort) {
       <div><b>${st.all.accuracy == null ? '–' : `${Math.round(st.all.accuracy * 100)}%`}</b><small>first-try accuracy</small></div>
     </div>
     <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Dojo-wide rating accuracy</b><span>puzzles played that count</span></div>
-      <p>The more puzzles everyone plays, the more accurate everyone's cohort rating gets. Each tier needs ${READY_PLAYERS} players in every one of the ${DOJO_COHORTS.length} cohorts with enough puzzles.</p>
+      <div class="cm-goal-top"><b>Rating accuracy</b><span>cohorts at each level</span></div>
+      <p>A Dojoer is rated after finishing placement. The more rated players in a cohort, the more accurate its ratings.</p>
       ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b>${t.name}</b> · ratings within ±${t.pm} · ${t.per} puzzles each</span><span>${t.done ? '✓ ' : ''}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
+        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} rated players per cohort</span><span>${t.done ? '✓ ' : ''}${t.have} / ${t.goal} cohorts</span></div>
         ${bar(t.have, t.goal)}</div>`).join('')}
     </div>
-    ${mine ? `<div class="cm-goal ${myReady >= READY_PLAYERS ? 'done' : ''}">
-      <div class="cm-goal-top"><b>${esc(myCohort)}</b><span>${myReady.toLocaleString()} / ${READY_PLAYERS} players ready</span></div>
-      ${bar(myReady, READY_PLAYERS)}
-      <p>${myTier
-        ? `Your cohort is at the <b>${myTier.name}</b> tier: cohort ratings are within about ±${myTier.pm} points.`
-        : `A player is ready at ${READY_PER} puzzles played. Once ${READY_PLAYERS} players in ${esc(myCohort)} are ready, cohort standings stop being provisional.`}</p>
+    <div class="cm-goal all">
+      <div class="cm-goal-top"><b>Dojo milestones</b><span>everyone together</span></div>
+      ${[['Sets cleared', st.all.sets], ['Puzzles solved', st.all.solved]].map(([label, v]) => {
+        const goal = nextMilestone(v);
+        return `<div class="cm-tier"><div class="cm-goal-top"><span><b>${label}</b> · next milestone ${goal.toLocaleString()}</span><span>${(goal - v).toLocaleString()} to go · ${v.toLocaleString()} / ${goal.toLocaleString()}</span></div>
+        ${bar(v, goal)}</div>`;
+      }).join('')}
+    </div>
+    ${cl ? `<div class="cm-goal ${cl.next ? '' : 'done'}">
+      <div class="cm-goal-top"><b>${esc(cl.group)}</b><span>${cl.next ? `${cl.rated} / ${cl.next.per} rated players for ${cl.next.name}` : `${cl.rated} rated players`}</span></div>
+      ${bar(cl.rated, (cl.next ?? cl.level).per)}
+      <p>Accuracy: <b>${cl.level?.name ?? 'Unrated'}</b>.</p>
     </div>` : ''}
-    ${st.cohorts.length ? `<div class="cm-cohorts ${mine ? '' : 'all'}"><table class="theme-table cm-table"><thead><tr><th>Cohort</th><th>Dojoers</th><th>Players ready</th><th>Avg solved</th><th>Avg tactics</th><th>Accuracy</th><th>Time</th></tr></thead><tbody>
+    ${st.cohorts.length ? `<div class="cm-cohorts ${mine ? '' : 'all'}"><table class="theme-table cm-table"><thead><tr><th>Cohort</th><th>Dojoers</th><th>Rated</th><th>Avg solved</th><th>Avg tactics</th><th>Accuracy</th><th>Time</th></tr></thead><tbody>
       ${st.cohorts.map((c) => {
-        const ready = cohortReady(inCohort(c.cohort));
+        const ready = ratedIn(c.cohort);
         return `<tr class="${c.cohort === myCohort ? 'me' : ''}"><td>${esc(c.cohort)}</td><td>${c.players.toLocaleString()}</td>
-        <td class="cm-cell">${bar(ready, READY_PLAYERS)}<small>${ready}/${READY_PLAYERS}</small></td>
+        <td class="cm-cell">${bar(ready, TOP)}<small>${ready}/${TOP}</small></td>
         <td>${Math.round(c.solved / Math.max(1, c.players)).toLocaleString()}</td><td>${c.rating ?? '–'}</td>
         <td>${c.accuracy == null ? '–' : `${Math.round(c.accuracy * 100)}%`}</td><td>${fmtHours(c.ms)}</td></tr>`;
       }).join('')}
@@ -3223,7 +3289,7 @@ async function showStanding() {
       <div class="sh-rank"><small>Puzzles solved</small><b>#${main.rank}</b><span>of ${main.n.toLocaleString()} Dojoer${main.n === 1 ? '' : 's'}</span></div>
       <div class="sh-text">
         ${others
-          ? `<h2>You've solved more puzzles than <b>${Math.round(main.pctAhead * 100)}%</b> of ${cohortOnly ? `your cohort${(me.attempts || 0) < READY_PER || cohortReady(cohort) < READY_PLAYERS ? ' <small class="prov-tag" title="Until you and ${READY_PLAYERS} players in your cohort have played ${READY_PER} puzzles">provisional</small>' : ''}` : 'Dojoers'}</h2>
+          ? `<h2>You've solved more puzzles than <b>${Math.round(main.pctAhead * 100)}%</b> of ${cohortOnly ? `your cohort${!isCalibrated(me) || cohort.filter(isCalibrated).length < ACCURACY_TIERS[0].per ? ` <small class="prov-tag" title="Until you're rated and ${ACCURACY_TIERS[0].per} players in your cohort are rated">provisional</small>` : ''}` : 'Dojoers'}</h2>
              <p>${topLabel(main)} — ahead of ${main.behind.toLocaleString()} of ${others.toLocaleString()} others.</p>`
           : HOSTED
             ? `<h2>You're out in front — no other Dojoer${cohortOnly ? ' in your cohort' : ''} has saved Tactics Forger progress yet.</h2>
