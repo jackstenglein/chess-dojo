@@ -1160,7 +1160,9 @@
             "performanceWhite": "Leistung mit Weiß",
             "performanceBlack": "Leistung mit Schwarz",
             "sessionSummary": "{count, plural, one {# Partie} other {# Partien}} · Punkte: {score}/{count}",
-            "sessionPerformance": "Leistung {rating}"
+            "sessionPerformance": "Leistung {rating}",
+            "importing": "Partien von {platform} werden importiert… bisher {count, plural, one {# Partie} other {# Partien}}. Das dauert nur beim ersten Mal etwas länger.",
+            "importError": "Die Partien von {platform} konnten gerade nicht vollständig importiert werden. Angezeigt wird, was bisher vorliegt; wir versuchen es später erneut."
         },
         "graduationShare": {
             "title": "Teile deinen Fortschritt!",

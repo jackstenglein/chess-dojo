@@ -1160,7 +1160,9 @@
             "performanceWhite": "[T] Performance White",
             "performanceBlack": "[T] Performance Black",
             "sessionSummary": "[T] {count, plural, one {# game} other {# games}} · Score: {score}/{count}",
-            "sessionPerformance": "[T] Performance {rating}"
+            "sessionPerformance": "[T] Performance {rating}",
+            "importing": "[T] Importing games from {platform}… {count, plural, one {# game} other {# games}} so far. This only takes a while the first time.",
+            "importError": "[T] Couldn't import all games from {platform} right now. Showing what we have so far; we'll try again later."
         },
         "graduationShare": {
             "title": "[T] Share your progress!",
