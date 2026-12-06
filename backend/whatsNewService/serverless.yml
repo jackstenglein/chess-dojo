@@ -59,6 +59,23 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
+  track:
+    handler: track.handler
+    events:
+      - httpApi:
+          path: /whats-new/events
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource: !GetAtt WhatsNewTable.Arn
+
   update:
     handler: update.handler
     events:
