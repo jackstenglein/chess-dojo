@@ -18,6 +18,10 @@ applications:
             # Server-side code only sees the Amplify variables written to .env.production.
             - if [ -n "$LICHESS_API_TOKEN" ]; then printf '\nLICHESS_API_TOKEN=%s\n' "$LICHESS_API_TOKEN" >> .env.production; fi
             - pnpm build:$AMPLIFY_ENV
+            # Beta ships browser source maps (ENABLE_SOURCE_MAPS), which puts it near
+            # Amplify's 220 MiB build output limit. Server-side maps are not needed to
+            # serve pages, so drop them on beta to stay under the limit.
+            - if [ "$AMPLIFY_ENV" = "beta" ]; then find .next/server -name '*.map' -delete; fi
       artifacts:
         baseDirectory: .next
         files:
