@@ -1,2 +1,2 @@
 // Written by tactics-ladder/scripts/export_to_site.sh. Do not edit by hand.
-export const TACTICS_FORGER_VERSION = 'f8eceb9a3c';
+export const TACTICS_FORGER_VERSION = '2fc6ee14ef';
