@@ -1136,11 +1136,11 @@ function calibrationProgressCard() {
   if (strip) {
     const mini = (label, have, goal) => `<span class="cs-item"><span class="cs-label">${label}</span><span class="cp-bar ${bump ? 'bump' : ''}"><span style="width:${pct(have, goal)}%"></span></span><b>${fmtPct(have, goal)}</b></span>`;
     strip.innerHTML = `<span class="cs-title">Calibration</span>${mini('Dojo', dHave, dGoal)}${ct ? mini('Cohort', cHave, cGoal) : ''}`;
-    strip.title = `Rating calibration: Dojo-wide ${dt.name} ${fmtPct(dHave, dGoal)}${ct ? `, your cohort ${ct.name} ${fmtPct(cHave, cGoal)}` : ''}. ${n.toLocaleString()} puzzles from you.`;
+    strip.title = `Rating calibration: Dojo-wide ${dt.name} ${fmtPct(dHave, dGoal)}${ct ? `, your cohort ${ct.name} ${fmtPct(cHave, cGoal)}` : ''}. ${n.toLocaleString()} puzzles played by you (misses and repeats count too).`;
     strip.hidden = false;
   }
   return `<div class="tp-card cal-card">
-    <div class="tp-head"><b>Rating calibration</b><span>${n.toLocaleString()} from you</span></div>
+    <div class="tp-head"><b>Rating calibration</b><span title="Every puzzle you have played counts, misses and repeats too">${n.toLocaleString()} played by you</span></div>
     <p class="cp-intro">Every puzzle you play makes everyone's ratings more accurate.</p>
     ${row('Dojo-wide', dt, dHave, dGoal)}
     ${ct ? row(`Your cohort · ${esc(me.cohort)}`, ct, cHave, cGoal) : ''}
