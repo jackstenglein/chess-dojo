@@ -4697,7 +4697,7 @@
             "hiddenHelp": "Gespeichert, aber Mitgliedern nicht angezeigt.",
             "noTiers": "Wähle mindestens eine bezahlte Stufe.",
             "showToVisitors": "Auch nicht angemeldeten Besuchern zeigen",
-            "showToVisitorsHelp": "Auf der Startseite, ganz oben.",
+            "showToVisitorsHelp": "Wird auf jeder Seite unter der oberen Leiste angezeigt.",
             "hasCode": "Rabattcode anzeigen",
             "hasLink": "Link-Button anzeigen",
             "linkUrl": "Link",
@@ -4719,7 +4719,7 @@
         "admin": {
             "title": "Banner",
             "back": "Zurück zu den Admin-Tools",
-            "description": "Banner erscheinen unter den Profil-Tabs im Trainingsplan der Mitglieder. Jedes hat eigene Zielgruppe, Daten und Farbe. Mitglieder sehen jedes aktive Banner für sie, das neueste zuerst, jedes in einer anderen Farbe.",
+            "description": "Banner erscheinen auf jeder Seite unter der oberen Leiste. Jedes hat eigene Zielgruppe, Daten und Farbe. Ein Mitglied sieht jedes aktive Banner für sich, das neueste zuerst, jedes in einer anderen Farbe.",
             "newBanner": "Neues Banner",
             "blankBanner": "Leeres Banner",
             "wccTemplate": "WM-Rabattaktion",

@@ -451,7 +451,18 @@ const ThemeProvider = ({ children }: { children: ReactNode }) => {
         <MuiThemeProvider theme={theme}>
             <CssBaseline enableColorScheme />
             <DefaultDarkModeSetter>
-                <Box sx={{ '--navbar-height': { xs: '60px', md: '75px' } }}>{children}</Box>
+                <Box
+                    sx={{
+                        // The navbar's menu row.
+                        '--navbar-bar-height': { xs: '60px', md: '75px' },
+                        // The whole navbar: its menu row and any banners under it, whose
+                        // height TopBanners sets.
+                        '--navbar-height':
+                            'calc(var(--navbar-bar-height) + var(--site-banners-height, 0px))',
+                    }}
+                >
+                    {children}
+                </Box>
             </DefaultDarkModeSetter>
         </MuiThemeProvider>
     );
