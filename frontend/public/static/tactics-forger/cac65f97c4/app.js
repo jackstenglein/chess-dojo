@@ -29,7 +29,9 @@ const PERFECT_XP = 100;
 
 // ---- Storage (per-viewer, best effort) ---------------------------------
 // ?sandbox keeps a separate copy of your progress for trying things out (local testing only).
-const STORE_KEY = new URLSearchParams(location.search).has('sandbox') ? 'tacticsLadder.sandbox' : 'tacticsLadder.v1';
+// ?sandbox=name keeps another separate copy (e.g. ?sandbox=weekly for a made-up weekly history).
+const SANDBOX = new URLSearchParams(location.search).get('sandbox');
+const STORE_KEY = SANDBOX == null ? 'tacticsLadder.v1' : SANDBOX ? `tacticsLadder.sandbox.${SANDBOX}` : 'tacticsLadder.sandbox';
 // Inside chessdojo.club (/tactics-forger) the app runs in a frame and saves to the player's Dojo
 // account through the page around it; on its own it only uses this browser's storage.
 if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed'); // for scripts/host-test.html
@@ -51,7 +53,58 @@ function loadProgress() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
+  if (SANDBOX === 'weekly') return demoWeeklyProgress();
   return { xp: 0, themes: {}, streak: 0, lastDay: null, solved: 0 };
+}
+// ?sandbox=weekly (local testing only): a made-up player who finished placement before weekly
+// updates began, then trained for five weeks: some components improving, some slipping, and two
+// endgame sections left alone (so inactivity decay shows). Open with &weeks=5 to see the report.
+function demoWeeklyProgress() {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const D = 864e5, W = 7 * D, start = Date.UTC(2026, 11, 11, 13) - 5 * D; // Sun before the first update
+  const plan = { // true skill: week 0 -> week 4
+    fork: [1600, 1780], sacrifice: [1600, 1780], attraction: [1600, 1760], clearance: [1550, 1720],
+    mateIn2: [1780, 1820], mateIn3: [1780, 1840], arabianMate: [1750, 1800],
+    'op:w_e4': [1460, 1590], 'op:b_e5': [1400, 1410], 'op:b_qgd': [1470, 1360],
+    'eg:pawnEndgame': [1150, 1280], 'eg:rookEndgame': [1350, 1420], 'eg:bishopEndgame': [1420, 1400],
+    'eg:knightEndgame': [1560, 1560], 'eg:queenRookEndgame': [1350, 1450], 'eg:passedPawns': [1300, 1380], 'eg:endgameMates': [1250, 1330],
+  };
+  const placement = { ...plan, 'eg:queenEndgame': [1650, 1650], 'eg:endgameTactics': [1600, 1600] };
+  let id = 0;
+  const attempt = (k, skill, at, cal) => {
+    const pr = Math.round(skill - 250 + rnd() * 500);
+    const ok = rnd() < 1 / (1 + 10 ** ((pr - skill) / 400));
+    const first = Math.round(3000 + rnd() * 20000), total = first + Math.round(rnd() * 15000);
+    return [k, pr, ok ? 1 : 0, total, `demo${id++}`, { at, run: at, moves: [['a1a2', first, ok ? 1 : 0]], first, total, solved: ok ? 1 : 0, sol: 0, seen: 0, wrong: ok ? 0 : 1, idle: 0, ...(cal ? { cal: 1 } : {}) }];
+  };
+  const sessions = [];
+  // Placement, two weeks before: enough rating puzzles in every component.
+  const p0 = start - 14 * D;
+  const ps = { id: p0, start: p0, end: p0, xp: 0, attempts: [], sets: [] };
+  const need = (k) => (k.startsWith('op:') ? 20 : k.startsWith('eg:') ? 10 : 25);
+  const groups = [['fork', 'sacrifice', 'attraction', 'clearance'], ['mateIn2', 'mateIn3', 'arabianMate'], ...Object.keys(placement).filter((k) => k.includes(':')).map((k) => [k])];
+  let t = p0;
+  for (const g of groups) for (let i = 0; i < need(g[0]); i++) { const k = g[i % g.length]; t += 30e3; ps.attempts.push(attempt(k, placement[k][0], t, true)); }
+  ps.end = t;
+  sessions.push(ps);
+  const perWeek = [55, 90, 40, 120, 85];
+  for (let w = 0; w < 5; w++) {
+    for (let d = 0; d < 4; d++) {
+      const t0 = start + w * W + d * 1.6 * D;
+      const s = { id: t0, start: t0, end: t0, xp: 0, attempts: [], sets: [] };
+      let at = t0;
+      for (let i = 0; i < Math.round(perWeek[w] / 4); i++) {
+        const ks = Object.keys(plan), k = ks[Math.floor(rnd() * ks.length)], [a, b] = plan[k];
+        at += 25e3;
+        s.attempts.push(attempt(k, a + (b - a) * (w / 4), at, false));
+      }
+      s.end = at;
+      sessions.push(s);
+    }
+  }
+  return { xp: 0, themes: {}, streak: 0, lastDay: null, solved: 0, ratingV2: p0 - D, specialty: { white: 'w_e4', e4: 'b_e5', d4: 'b_qgd' },
+    seed: { cohort: '1200-1300' }, sessions, puzzles: {} };
 }
 function saveProgress() {
   progress.savedAt = Date.now();
@@ -166,7 +219,16 @@ function currentSession(create = true) {
 }
 // attempt: [themeKey, rating, firstTryOk 0/1, ms, puzzleId]
 // attempt detail (index 5): { run, moves: [[uci, thinkMs, correct 0/1], ...], first: ms to first move,
-//   total: ms from your first turn to the end, solved: finished the line, sol: viewed solution, at: epoch ms }
+//   total: ms from your first turn to the end, solved: finished the line, sol: viewed solution, at: epoch ms,
+//   seen: times you'd played this puzzle before, wrong: wrong moves, idle: ms the tab was hidden mid-puzzle }
+// Time the page is hidden (switched tab, locked phone) so timing-based scores can leave it out.
+const idleClock = { since: document.visibilityState === 'hidden' ? performance.now() : null, ms: 0 };
+document.addEventListener('visibilitychange', () => {
+  const now = performance.now();
+  if (document.visibilityState === 'hidden') idleClock.since ??= now;
+  else if (idleClock.since != null) { idleClock.ms += now - idleClock.since; idleClock.since = null; }
+});
+const idleSince = (mark) => Math.round(idleClock.ms - mark + (idleClock.since != null ? performance.now() - idleClock.since : 0));
 function recordAttempt(theme, rating, ok, ms, id, detail = null) {
   const s = currentSession();
   s.attempts.push([theme, rating, ok ? 1 : 0, Math.round(ms), id, detail]);
@@ -596,8 +658,10 @@ function ratingChanges(before) {
 // Your rating measures how well you solve, against the puzzles' Lichess ratings. It comes only from
 // rating puzzles: your calibration puzzles, plus everything you played before ratings worked this
 // way (progress.ratingV2 = when this version first ran), so players with a history don't start
-// over. Only the first time you played a puzzle counts. Training after that earns XP but doesn't
-// move the rating (weekly assessments will).
+// over. Only the first time you played a puzzle counts.
+// Weekly updates: placement puzzles count right away (that's your starting rating). Every other
+// puzzle you play for the first time counts too, but only from the next weekly update, when
+// everyone's ratings are recalculated together (WEEKLY). In between, ratings stay frozen.
 // Ratings are estimated per unit: Tactics has two (tactical themes and checkmates), Openings one
 // per repertoire, Endgames one per section. A unit's rating is the one that best explains its first-try results (Elo curve,
 // maximum likelihood), pulled toward your cohort's midpoint by a weak prior, with recent puzzles
@@ -617,12 +681,12 @@ function cohortMid(cohort) {
 function ratingPrior() {
   return cohortMid(progress.seed?.cohort ?? cloud.cohort) ?? 1000;
 }
-// games: [[puzzle rating, solved 0/1], ...] oldest first.
+// games: [[puzzle rating, solved 0/1, weight (default 1)], ...] oldest first.
 function estimateRating(games, prior) {
   const k = Math.LN10 / 400;
   const s2 = CAL.priorSd ** 2;
   const n = games.length;
-  const w = games.map((_, i) => 0.5 ** ((n - 1 - i) / CAL.halfLife));
+  const w = games.map((x, i) => 0.5 ** ((n - 1 - i) / CAL.halfLife) * (x[2] ?? 1));
   let t = prior;
   for (let it = 0; it < 50; it++) {
     let g = -(t - prior) / s2;
@@ -654,18 +718,70 @@ function tabUnits(tr) {
   if (tr === 'openings') return (catalogs.openings?.slots ?? []).map((s) => (progress.specialty?.[s.key] ? unitOf('openings', progress.specialty[s.key]) : null));
   return (catalog('endgames')?.themes.map((t) => t.key) ?? ENDGAME_SECTIONS).map((k) => unitOf('endgames', k));
 }
+// ---- Weekly rating updates ----------------------------------------------------------------
+// One fixed time for everyone: Fridays 13:00 UTC (8am New York in winter, 9am in summer), the first on WEEKLY.start. Before that, only
+// placement puzzles count (as before). ?sandbox&weeks=N moves the sandbox clock N weeks ahead.
+const WEEKLY = { start: Date.UTC(2026, 11, 11, 13), every: 7 * 864e5 };
+// A puzzle you've played before still counts at the weekly update, at a quarter of a new one, and
+// only once per puzzle per week (so replaying a puzzle you know can't pile up).
+const REPEAT_WEIGHT = 0.25;
+const clockNow = () => Date.now() + (SANDBOX != null ? (Number(new URLSearchParams(location.search).get('weeks')) || 0) * WEEKLY.every : 0);
+// The latest update that has happened (null before the first), and the next one.
+const lastUpdate = (now = clockNow()) => (now < WEEKLY.start ? null : WEEKLY.start + Math.floor((now - WEEKLY.start) / WEEKLY.every) * WEEKLY.every);
+const nextUpdate = (now = clockNow()) => (lastUpdate(now) ?? WEEKLY.start - WEEKLY.every) + WEEKLY.every;
+// The update before `upd` (null = the placement-only ratings from before weekly updates began).
+const prevUpdate = (upd) => (upd == null || upd - WEEKLY.every < WEEKLY.start ? null : upd - WEEKLY.every);
+// Inactivity decay: a component (unit) you haven't played for two full weeks starts drifting back
+// toward its tab's rating at the third week's update, and keeps going each week until you play it
+// again. Coming back doesn't undo it at once: it fades out over your next DECAY.fadePuzzles puzzles
+// in that component. Only ratings above the tab's rating move (below-average ones aren't raised),
+// and ones with fewer rating puzzles behind them move faster. A first guess (1% of the gap a week, up to 3% for
+// thin ones); the exact numbers still need testing.
+const DECAY = { graceWeeks: 2, rate: 0.01, maxRate: 0.03, solidGames: 30, fadePuzzles: 10 };
+function decaySteps(lastPlayed, upd) {
+  if (upd == null || lastPlayed == null) return 0;
+  // Updates after your last play, up to and including upd (the first is the week you played in).
+  const first = Math.max(WEEKLY.start, WEEKLY.start + Math.ceil((lastPlayed - WEEKLY.start) / WEEKLY.every) * WEEKLY.every);
+  if (first > upd) return 0;
+  const n = Math.floor((upd - first) / WEEKLY.every) + 1;
+  return Math.max(0, n - 1 - DECAY.graceWeeks);
+}
+function decayed(est, base, games, steps) {
+  if (!steps || est <= base) return est;
+  const rate = DECAY.rate * Math.min(DECAY.maxRate / DECAY.rate, Math.max(1, DECAY.solidGames / Math.max(1, games)));
+  return base + (est - base) * (1 - rate) ** steps;
+}
+// How much decay a unit carries at upd, given when you played it (times, oldest first, before upd):
+// { steps, fade } = weeks of decay and how much of it is left (1 = all, while you're still away).
+function unitDecay(times, upd) {
+  if (upd == null || !times?.length) return { steps: 0, fade: 0 };
+  const now = decaySteps(times.at(-1), upd);
+  if (now) return { steps: now, fade: 1 };
+  for (let i = times.length - 2; i >= 0; i--) {
+    const steps = decaySteps(times[i], lastUpdate(times[i + 1]));
+    if (steps) return { steps, fade: Math.max(0, 1 - (times.length - 1 - i) / DECAY.fadePuzzles) };
+    if (times.length - 1 - i >= DECAY.fadePuzzles) break;
+  }
+  return { steps: 0, fade: 0 };
+}
 // Replays every puzzle in order. Returns per-track { xp, exact, calibrated, games, units },
 // per attempt (in session order) [track, your rating then, same, 1], and estOf(unit).
+// upd: the weekly update the ratings are as of (regular puzzles before it count). pending: first-time
+// puzzles waiting for the next update.
 let engineCache = { n: -1 };
-function ratingEngine() {
+function ratingEngine(upd = lastUpdate()) {
   const sessions = progress.sessions;
   let count = 0;
   for (const s of sessions) count += s.attempts.length + s.sets.length;
   const prior = ratingPrior();
-  const spec = JSON.stringify([progress.ratingV2 ?? null, prior, progress.specialty || {}, !!catalogs.openings, !!catalog('endgames')]);
-  if (engineCache.n === count && engineCache.spec === spec) return engineCache.value;
+  const spec = JSON.stringify([progress.ratingV2 ?? null, prior, progress.specialty || {}, !!catalogs.openings, !!catalog('endgames'), upd]);
+  const live = upd === lastUpdate();
+  if (live && engineCache.n === count && engineCache.spec === spec) return engineCache.value;
+  let pending = 0;
+  const played = {};
   const cut = progress.ratingV2 ?? Infinity;
   const seen = new Set();
+  const repeatWeeks = new Set();
   const rows = [];
   const legacy = {};
   for (const [si, s] of sessions.entries()) {
@@ -677,8 +793,16 @@ function ratingEngine() {
       if (a[4]) seen.add(a[4]);
       const old = at < cut;
       const unit = unitOf(tr, key);
-      const counts = first && (old || !!d?.cal);
-      rows.push({ a, tr, unit, counts, old, si });
+      if (upd != null && at < upd) (played[unit] ??= []).push(at);
+      const regular = first && !old && !d?.cal;
+      // A repeat (after ratings switched to calibration): once per puzzle per weekly window.
+      const weekKey = `${a[4]}@${Math.floor((at - WEEKLY.start) / WEEKLY.every)}`;
+      const repeat = !first && !old && !d?.cal && !!a[4] && !repeatWeeks.has(weekKey);
+      if (repeat) repeatWeeks.add(weekKey);
+      const due = upd != null && at < upd;
+      const counts = (first && (old || !!d?.cal || due)) || (repeat && due);
+      if ((regular || repeat) && !counts) pending++;
+      rows.push({ a, tr, unit, counts, old, si, wt: first ? 1 : REPEAT_WEIGHT });
       if (counts && old) (legacy[unit] ??= []).push([a[1], a[2] ? 1 : 0]);
     }
   }
@@ -697,13 +821,13 @@ function ratingEngine() {
   const state = Object.fromEntries(Object.keys(TRACKS).map((tr) => [tr, { xp: 0 }]));
   const per = [];
   const solvedIds = new Set();
-  for (const { a, tr, unit, counts, old } of rows) {
+  for (const { a, tr, unit, counts, old, wt } of rows) {
     const level = old ? legacyEst[unit] ?? prior : estOf(unit);
     if (a[2] && state[tr]) state[tr].xp += xpForSolve(a[1], level, !!a[4] && solvedIds.has(a[4]));
     if (a[2] && a[4]) solvedIds.add(a[4]);
     if (counts) {
       const us = (units[unit] ??= { games: [], est: prior, dirty: false });
-      us.games.push([a[1], a[2] ? 1 : 0]);
+      us.games.push(wt === 1 ? [a[1], a[2] ? 1 : 0] : [a[1], a[2] ? 1 : 0, wt]);
       us.dirty = true;
     }
     per.push([tr, level, level, 1]);
@@ -723,16 +847,23 @@ function ratingEngine() {
     const list = tabUnits(tr);
     const need = CAL.need[tr];
     const have = (u) => (u && units[u]?.games.length) || 0;
-    const info = list.map((u) => ({ unit: u, n: Math.min(need, have(u)), est: u ? estOf(u) : prior }));
+    const raw = list.map((u) => (u ? estOf(u) : prior));
+    const base = raw.length ? sum(raw) / raw.length : prior;
+    const info = list.map((u, i) => {
+      const { steps, fade } = u && have(u) >= need ? unitDecay(played[u]?.sort((a, b) => a - b), upd) : { steps: 0, fade: 0 };
+      const est = steps && fade ? raw[i] + (decayed(raw[i], base, have(u), steps) - raw[i]) * fade : raw[i];
+      return { unit: u, n: Math.min(need, have(u)), est, ...(est !== raw[i] ? { raw: raw[i], decay: est - raw[i], idleWeeks: steps + DECAY.graceWeeks } : {}) };
+    });
     const calibrated = list.length > 0 && list.every((u) => u && have(u) >= need);
     const exact = info.length ? sum(info.map((x) => x.est)) / info.length : prior;
     Object.assign(state[tr], { units: info, need, calibrated, exact, games: sum(list.map(have)) });
   }
-  engineCache = { n: count, spec, value: { state, per, units, estOf, rows, prior } };
-  return engineCache.value;
+  const value = { state, per, units, estOf, rows, prior, pending, upd };
+  if (live) engineCache = { n: count, spec, value };
+  return value;
 }
-function trackRating(tr = track) {
-  const st = ratingEngine().state[tr];
+function trackRating(tr = track, eng = ratingEngine()) {
+  const st = eng.state[tr];
   return { rating: Math.round(st.exact), exact: st.exact, games: st.games, calibrated: st.calibrated, provisional: true };
 }
 const ratingText = (tr = track) => (trackRating(tr).calibrated ? `${trackRating(tr).rating}` : '–');
@@ -1070,7 +1201,7 @@ const calPeople = { list: null, loading: false, last: null, fetchedAt: 0 };
 const CAL_POLL_MS = 2 * 60e3;
 // Pinned at the top of the right column (#calBox). live: fetch everyone's latest numbers first
 // (each player's save lands a few seconds after their puzzles).
-const DOJO_VIEWS = ['cohorts', 'players', 'puzzles'];
+const DOJO_VIEWS = ['players', 'puzzles'];
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('.cal-card .cp-switch')) return;
   calPeople.dojoView = ((calPeople.dojoView ?? 0) + 1) % DOJO_VIEWS.length;
@@ -1145,13 +1276,11 @@ function calibrationProgressCard() {
       <div class="cp-top"><span>Cohort calibration</span><b>–</b></div>
       <div class="cp-bar"><div style="width:0"></div></div>
       <small>Your cohort isn't set yet, so it can't be shown.</small></div>`;
-  // Dojo-wide progress three ways; the arrows cycle cohorts -> players -> puzzles.
+  // Dojo-wide progress two ways; clicking switches players <-> puzzles.
   const dv = DOJO_VIEWS[calPeople.dojoView ?? 0];
-  const [dHave, dGoal, dText] = dv === 'players'
-    ? [dl.players, dl.playersGoal, dl.players < dl.playersGoal ? `<b>${(dl.playersGoal - dl.players).toLocaleString()}</b> players to go · next level: <b>${dl.tier.name}</b>` : `All rated players in for ${dl.tier.name}`]
-    : dv === 'puzzles'
-      ? [dl.puzzlesGoal - dl.puzzlesLeft, dl.puzzlesGoal, dl.puzzlesLeft ? `About <b>${dl.puzzlesLeft.toLocaleString()}</b> puzzles to go · next level: <b>${dl.tier.name}</b>` : `All puzzles done for ${dl.tier.name}`]
-      : [dl.done, dl.total, dl.done < dl.total ? `<b>${dl.total - dl.done}</b> cohorts to go · next level: <b>${dl.tier.name}</b>` : `All cohorts at ${dl.tier.name}`];
+  const [dHave, dGoal, dText] = dv === 'puzzles'
+    ? [dl.puzzlesGoal - dl.puzzlesLeft, dl.puzzlesGoal, dl.puzzlesLeft ? `About <b>${dl.puzzlesLeft.toLocaleString()}</b> puzzles to go · next level: <b>${dl.tier.name}</b>` : `Top level reached: <b>${dl.tier.name}</b>`]
+    : [Math.min(dl.players, dl.playersGoal), dl.playersGoal, dl.done ? `Top level reached: <b>${dl.tier.name}</b>` : `<b>${(dl.playersGoal - dl.players).toLocaleString()}</b> players to go · next level: <b>${dl.tier.name}</b>`];
   const nextView = DOJO_VIEWS[((calPeople.dojoView ?? 0) + 1) % DOJO_VIEWS.length];
   const dojoRow = `<button type="button" class="cp-row cp-switch" title="Click to show ${nextView}" aria-label="Dojo-wide calibration by ${dv}. Click to show ${nextView}.">
       <div class="cp-top"><span>Dojo-wide calibration <span class="cp-next" aria-hidden="true">›</span></span><b>${dHave.toLocaleString()} / ${dGoal.toLocaleString()}</b></div>
@@ -1161,8 +1290,8 @@ function calibrationProgressCard() {
   const strip = document.getElementById('calStrip');
   if (strip) {
     const mini = (label, have, goal) => `<span class="cs-item"><span class="cs-label">${label}</span><span class="cp-bar ${bump ? 'bump' : ''}"><span style="width:${pct(have, goal)}%"></span></span><b>${fmtPct(have, goal)}</b></span>`;
-    strip.innerHTML = `<span class="cs-title">Calibration</span>${cl ? mini('Cohort', cl.rated, cGoal) : ''}${mini('Dojo', dl.done, dl.total)}`;
-    strip.title = `Rating calibration${cl ? `: your cohort ${cl.level?.name ?? 'Unrated'}` : ''}, Dojo-wide ${dl.done} / ${dl.total} cohorts at ${dl.tier.name}. ${rated ? "You're rated." : left ? `Solve ${left} more puzzles to get rated.` : ''}`;
+    strip.innerHTML = `<span class="cs-title">Calibration</span>${cl ? mini('Cohort', cl.rated, cGoal) : ''}${mini('Dojo', dl.players, dl.playersGoal)}`;
+    strip.title = `Rating calibration${cl ? `: your cohort ${cl.level?.name ?? 'Unrated'}` : ''}, Dojo-wide ${dl.players} / ${dl.playersGoal} rated players for ${dl.tier.name}. ${rated ? "You're rated." : left ? `Solve ${left} more puzzles to get rated.` : ''}`;
     strip.hidden = false;
   }
   return `<div class="tp-card cal-card">
@@ -1250,7 +1379,7 @@ function route() {
   cleanupBoard();
   if (view === 'standing') return (location.hash = '#/leaderboard'); // old name
   if (view === 'practice') return (location.hash = '#/custom'); // old name
-  const nav = isHub ? 'home' : ['sessions', 'leaderboard', 'custom', 'review', 'stats'].includes(view) ? view : tr;
+  const nav = isHub ? 'home' : view === 'weekly' ? 'stats' : ['sessions', 'leaderboard', 'custom', 'review', 'stats'].includes(view) ? view : tr;
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
   revealActiveTab();
   if (isHub) {
@@ -1259,7 +1388,9 @@ function route() {
   }
   if (view === 'sessions') return showSessions();
   if (view === 'leaderboard') return showStanding();
+  if (view === 'stats' && key === 'weekly') return showWeekly(flat ? Number(flat) : null);
   if (view === 'stats') return showStats();
+  if (view === 'weekly') return (location.hash = '#/stats/weekly'); // old address
   if (view === 'custom') return showPractice();
   if (view === 'review') return showReview();
   if (view === 'placement' || view === 'calibrate') return showCalibration(key || 'tactics');
@@ -2807,10 +2938,60 @@ function overallBadge() {
     <span class="ht-tip" id="htTip" role="tooltip">The average of your three ratings:<br>Openings <b>${rs[0]}</b> · Middlegames <b>${rs[1]}</b> · Endgames <b>${rs[2]}</b></span>
     <span class="ht-label">Overall</span><b>${ov ?? '–'}</b></div>`;
 }
+// "Ratings update every Friday morning · next in 3 days · 42 puzzles count then".
+function weeklyNote() {
+  const now = clockNow(), next = nextUpdate(now), h = (next - now) / 36e5;
+  const when = h < 1 ? 'within the hour' : h < 24 ? `in ${Math.floor(h)} hour${Math.floor(h) === 1 ? '' : 's'}` : `in ${Math.ceil(h / 24)} day${Math.ceil(h / 24) === 1 ? '' : 's'}`;
+  const n = ratingEngine().pending;
+  const first = lastUpdate(now) == null ? `Weekly rating updates start ${new Date(WEEKLY.start).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}` : 'Ratings update every Friday morning';
+  return `<p class="hr-next" title="Your puzzles count at the update: new ones in full, repeats at 25% (once per puzzle per week). Ratings stay the same between updates.">${first} · next ${when}${n ? ` · <b>${n.toLocaleString()}</b> puzzle${n === 1 ? '' : 's'} count then` : ''} · <a href="#/stats/weekly">Weekly report</a></p>`;
+}
+// After each weekly update: what changed since the one before, and why (the components that
+// moved most and how many puzzles counted). Shown once; closing it remembers the update.
+function weeklyUpdateCard() {
+  const upd = lastUpdate();
+  if (upd == null || (progress.seenUpdate ?? 0) >= upd) return '';
+  const now = ratingEngine(), before = ratingEngine(prevUpdate(upd));
+  const trs = Object.keys(TRACKS);
+  const shown = trs.filter((tr) => trackRating(tr, now).calibrated);
+  if (!shown.length) { progress.seenUpdate = upd; return ''; }
+  const delta = (d) => (d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : '<small>no change</small>');
+  const avg = (e) => (trs.every((tr) => trackRating(tr, e).calibrated) ? Math.round(sum(trs.map((tr) => trackRating(tr, e).exact)) / trs.length) : null);
+  const ov = avg(now), ovB = avg(before);
+  const tabs = shown.map((tr) => {
+    const a = trackRating(tr, now), b = trackRating(tr, before);
+    return `<li><span>${TRACKS[tr].label}</span><b>${a.rating}</b>${b.calibrated ? delta(a.rating - b.rating) : '<small>new</small>'}</li>`;
+  });
+  const moves = Object.entries(now.units).map(([u, us]) => ({ u, n: us.games.length - (before.units[u]?.games.length ?? 0), d: Math.round(now.estOf(u) - before.estOf(u)) }))
+    .filter((x) => x.n > 0);
+  const counted = sum(moves.map((x) => x.n));
+  const top = moves.filter((x) => x.d).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+  // Inactivity decay that changed this week (new, deeper, or fading after you came back).
+  const decayOf = (e) => Object.fromEntries(trs.flatMap((tr) => e.state[tr].units.filter((x) => x.unit).map((x) => [x.unit, x])));
+  const dNow = decayOf(now), dBefore = decayOf(before);
+  const idle = Object.entries(dNow).map(([u, x]) => ({ u, d: Math.round((x.decay ?? 0) - (dBefore[u]?.decay ?? 0)), weeks: x.idleWeeks }))
+    .filter((x) => x.d).sort((a, b) => a.d - b.d);
+  return `<section class="weekly-update" data-upd="${upd}">
+    <div class="wu-head"><b>Weekly rating update</b><a class="wu-link" href="#/stats/weekly">Full report ›</a><button type="button" class="wu-close" aria-label="Close">×</button></div>
+    ${ov != null ? `<p class="wu-overall">Overall <b>${ov}</b> ${ovB != null ? delta(ov - ovB) : ''}</p>` : ''}
+    <ul class="wu-tabs">${tabs.join('')}</ul>
+    <p class="wu-why">${counted ? `<b>${counted.toLocaleString()}</b> puzzle${counted === 1 ? '' : 's'} counted this week.` : 'No puzzles counted this week.'}
+    ${top.length ? ` Biggest moves: ${top.map((x) => `${esc(unitName(x.u))} ${delta(x.d)} <small>(${x.n} puzzle${x.n === 1 ? '' : 's'})</small>`).join(', ')}.` : ''}</p>
+    ${idle.length ? `<p class="wu-why" title="A component you haven't played for 2 weeks slowly moves toward its tab's rating. Playing it again stops this.">Not played lately: ${idle.map((x) => `${esc(unitName(x.u))} ${delta(x.d)}${x.weeks ? ` <small>(${x.weeks} weeks)</small>` : ' <small>(coming back)</small>'}`).join(', ')}.</p>` : ''}
+  </section>`;
+}
+document.addEventListener('click', (e) => {
+  const box = e.target.closest?.('.weekly-update .wu-close')?.closest('.weekly-update');
+  if (!box) return;
+  progress.seenUpdate = Math.max(progress.seenUpdate ?? 0, Number(box.dataset.upd));
+  saveProgress();
+  box.remove();
+});
 function ratingsPanel() {
-  return `<section class="hub-ratings">
+  return `${weeklyUpdateCard()}<section class="hub-ratings">
     <div class="hb-head hr-head">
       <h2>Ratings</h2>${overallBadge()}</div>
+    ${weeklyNote()}
     <div class="cat-cards">${Object.keys(TRACKS).map((tr, i) => catCard(tr, i, null)).join('')}</div>
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
@@ -2878,18 +3059,181 @@ async function showHub() {
   page.querySelector('.hub-community').innerHTML = ratingAccuracySection(everyone, me.cohort);
 }
 
+// ---- Weekly reports (Stats › Weekly reports, #/stats/weekly[/update time]) ------------------------------------------------------------
+// The week that ended at the latest Friday update: your ratings and how they moved over the last
+// four weeks (overall, each tab, each component), what moved most, inactivity decay, and how you
+// trained. Effort (puzzles, time) is kept apart from demonstrated skill (results against the
+// puzzles' difficulty), and both are compared with your cohort.
+const REPORT_WEEKS = 4;
+const UNIT_COLORS = ['#ff9f0a', '#64d2ff', '#ff375f', '#ffd60a', '#5e5ce6', '#30d158', '#ac8e68', '#bf5af2', '#0a84ff'];
+const reportView = { hidden: {} };
+// A small SVG line chart. series: [{ name, color, values: [number|null] }], labels: x labels.
+function weekChart(series, labels, { height = 190 } = {}) {
+  const W = 640, H = height, L = 44, R = 12, T = 12, B = 26;
+  const vals = series.flatMap((s) => s.values).filter((v) => v != null);
+  if (!vals.length) return '<p class="muted wr-empty">No ratings to chart yet.</p>';
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max(15, (hi - lo) * 0.15);
+  lo = Math.floor((lo - pad) / 10) * 10; hi = Math.ceil((hi + pad) / 10) * 10;
+  const x = (i) => L + (labels.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (labels.length - 1));
+  const y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo);
+  const ticks = [0, 1, 2, 3].map((k) => Math.round(lo + ((hi - lo) * k) / 3));
+  const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="wr-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="wr-ax" text-anchor="end">${v}</text>`).join('');
+  const xs = labels.map((l, i) => `<text x="${x(i)}" y="${H - 6}" class="wr-ax" text-anchor="${labels.length > 1 && i === labels.length - 1 ? 'end' : 'middle'}">${esc(l)}</text>`).join('');
+  const lines = series.map((s) => {
+    const pts = s.values.map((v, i) => (v == null ? null : [x(i), y(v)]));
+    const d = pts.reduce((acc, p, i) => (p ? `${acc}${acc && pts[i - 1] ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}` : acc), '');
+    return `<g style="color:${s.color}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${s.bold ? 3 : 2}" stroke-linejoin="round" stroke-linecap="round"/>
+      ${pts.map((p, i) => (p ? `<circle cx="${p[0]}" cy="${p[1]}" r="${s.bold ? 4 : 3}" fill="currentColor"><title>${esc(s.name)} · ${esc(labels[i])}: ${Math.round(s.values[i])}</title></circle>` : '')).join('')}</g>`;
+  }).join('');
+  return `<svg class="wr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(series.map((s) => s.name).join(', '))} over the last ${labels.length} weeks">${grid}${xs}${lines}</svg>`;
+}
+// Your training in [from, to): effort and results. exp: expected first-try solves at those puzzles'
+// ratings for the component ratings you had going in (eng).
+function weekTraining(from, to, eng) {
+  const atts = progress.sessions.flatMap((s) => s.attempts.map((a) => ({ a, at: a[5]?.at ?? s.start }))).filter((x) => x.at >= from && x.at < to);
+  const n = atts.length;
+  const ok = atts.filter((x) => x.a[2]).length;
+  const ms = sum(atts.map((x) => x.a[5]?.total ?? x.a[3]));
+  const solveMs = atts.filter((x) => x.a[2]).map((x) => x.a[3]).sort((p, q) => p - q);
+  const med = solveMs.length ? solveMs[Math.floor(solveMs.length / 2)] : null;
+  let exp = 0;
+  for (const { a } of atts) {
+    const [tr, key] = splitKey(a[0]);
+    exp += eloExpected(eng.estOf(unitOf(tr, key)), a[1]);
+  }
+  const avgRating = n ? Math.round(sum(atts.map((x) => x.a[1])) / n) : null;
+  return { n, ok, ms, med, acc: n ? ok / n : null, expAcc: n ? exp / n : null, avgRating, fresh: atts.filter((x) => !x.a[5]?.seen).length };
+}
+// The Stats page's two tabs.
+const statsTabs = (on) => `<div class="seg-tabs stats-tabs"><a href="#/stats" class="${on === 'overview' ? 'on' : ''}">Overview</a><a href="#/stats/weekly" class="${on === 'weekly' ? 'on' : ''}">Weekly reports</a></div>`;
+// Every weekly update so far, newest first.
+const pastUpdates = () => { const out = []; for (let u = lastUpdate(); u != null && u >= WEEKLY.start; u -= WEEKLY.every) out.push(u); return out; };
+async function showWeekly(pick = null) {
+  const all = pastUpdates();
+  const upd = all.includes(pick) ? pick : all[0] ?? null;
+  const W = WEEKLY.every;
+  const trs = Object.keys(TRACKS);
+  const fmtDay = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const i = all.indexOf(upd);
+  const older = all[i + 1], newer = i > 0 ? all[i - 1] : null;
+  const picker = all.length ? `<div class="wr-pick">
+      <a class="wr-arrow ${older ? '' : 'off'}" ${older ? `href="#/stats/weekly/${older}"` : 'aria-disabled="true"'} aria-label="Older report">‹</a>
+      <select aria-label="Pick a week">${all.map((u, k) => `<option value="${u}" ${u === upd ? 'selected' : ''}>Week ending ${fmtDay(u)}${k === 0 ? ' (latest)' : ''}</option>`).join('')}</select>
+      <a class="wr-arrow ${newer ? '' : 'off'}" ${newer ? `href="#/stats/weekly/${newer}"` : 'aria-disabled="true"'} aria-label="Newer report">›</a></div>` : '';
+  const page = el(`<div class="sessions-page stats-page weekly-page"><div class="sessions-head"><h1>Stats</h1>${statsTabs('weekly')}</div>${picker}</div>`);
+  page.querySelector('.wr-pick select')?.addEventListener('change', (e) => (location.hash = `#/stats/weekly/${e.target.value}`));
+  $app.replaceChildren(page);
+  if (upd == null) {
+    page.append(el(`<section class="panel"><p>Your first weekly report comes with the first rating update, <b>${new Date(WEEKLY.start).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</b> morning. Until then, here's how this week is going.</p></section>`));
+  }
+  // Rating history: the ratings as of each of the last REPORT_WEEKS updates, plus the one before.
+  const points = Array.from({ length: REPORT_WEEKS + 1 }, (_, i) => (upd ?? WEEKLY.start - W) - (REPORT_WEEKS - i) * W);
+  const engs = points.map((u) => ratingEngine(u >= WEEKLY.start ? u : null));
+  const labels = points.map((u) => (u >= WEEKLY.start ? fmtDay(u) : u === points.at(-1) ? 'Now' : fmtDay(u)));
+  const tabVal = (e, tr) => (trackRating(tr, e).calibrated ? trackRating(tr, e).exact : null);
+  const ovVal = (e) => (trs.every((tr) => tabVal(e, tr) != null) ? sum(trs.map((tr) => tabVal(e, tr))) / trs.length : null);
+  const cur = engs.at(-1), prev = engs.at(-2);
+  const delta = (d) => (d == null ? '' : Math.round(d) ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${Math.round(d)}</span>` : '<small>no change</small>');
+  const ov = ovVal(cur), ovP = ovVal(prev);
+  const dd = (a, b) => delta(Math.round(a) - Math.round(b));
+  // Component moves (evidence and decay together), biggest first.
+  const unitRows = (e) => Object.fromEntries(trs.flatMap((tr) => e.state[tr].units.filter((x) => x.unit && x.n >= e.state[tr].need).map((x) => [x.unit, { ...x, tr }])));
+  const uNow = unitRows(cur), uPrev = unitRows(prev);
+  const moves = Object.entries(uNow).filter(([u]) => uPrev[u]).map(([u, x]) => ({ u, tr: x.tr, d: Math.round(x.est) - Math.round(uPrev[u].est) })).filter((m) => m.d);
+  const ups = moves.filter((m) => m.d > 0).sort((a, b) => b.d - a.d).slice(0, 3);
+  const downs = moves.filter((m) => m.d < 0).sort((a, b) => a.d - b.d).slice(0, 3);
+  const decays = Object.entries(uNow).filter(([, x]) => Math.round(x.decay ?? 0)).map(([u, x]) => ({ u, d: x.decay, weeks: x.idleWeeks, step: x.decay - (uPrev[u]?.decay ?? 0) }));
+  const moveList = (list) => (list.length ? `<ul class="wr-moves">${list.map((m) => `<li><span>${esc(unitName(m.u))}</span>${delta(m.d)}</li>`).join('')}</ul>` : '<p class="muted">None this week.</p>');
+  page.append(el(`<section class="panel wr-overview">
+    <div class="wr-top"><div><small>Overall rating</small><b class="wr-big">${ov == null ? '–' : Math.round(ov)}</b> ${ov != null && ovP != null ? dd(ov, ovP) : ''}</div>
+      <div class="wr-tabs">${trs.map((tr) => `<div><small>${TRACKS[tr].label}</small><b>${tabVal(cur, tr) == null ? '–' : Math.round(tabVal(cur, tr))}</b> ${tabVal(cur, tr) != null && tabVal(prev, tr) != null ? dd(tabVal(cur, tr), tabVal(prev, tr)) : ''}</div>`).join('')}</div></div>
+    <p class="muted wr-sub">${upd == null ? 'Ratings so far · ' : ''}Last ${REPORT_WEEKS} weeks</p>
+    ${weekChart([{ name: 'Overall', color: 'var(--good)', bold: true, values: engs.map(ovVal) }, ...trs.map((tr) => ({ name: TRACKS[tr].label, color: CAT_LOOK[tr].color, values: engs.map((e) => tabVal(e, tr)) }))], labels)}
+    <div class="wr-legend"><span style="color:var(--good)">● Overall</span>${trs.map((tr) => `<span style="color:${CAT_LOOK[tr].color}">● ${TRACKS[tr].label}</span>`).join('')}</div>
+    <div class="wr-cols"><div><h3>Biggest increases</h3>${moveList(ups)}</div><div><h3>Biggest decreases</h3>${moveList(downs)}</div></div>
+    ${decays.length ? `<div class="wr-decay"><h3>Inactivity adjustments</h3><p class="muted">Components you haven't played for 2+ weeks drift toward their tab's rating until you play them again.</p>
+      <ul class="wr-moves">${decays.map((x) => `<li><span>${esc(unitName(x.u))} <small>(${x.weeks} weeks)</small></span>${Math.round(x.step) ? `${delta(x.step)} <small>this week · ${Math.round(x.d)} in all</small>` : `<small>${Math.round(x.d)} in all</small>`}</li>`).join('')}</ul></div>` : ''}
+  </section>`));
+  // Category breakdowns: previous, current, change and a four-week chart per component.
+  const cats = el(`<div class="wr-cats">${trs.map((tr) => {
+    const units = cur.state[tr].units.filter((x) => x.unit);
+    const series = units.map((x, i) => ({ unit: x.unit, name: unitName(x.unit), color: UNIT_COLORS[i % UNIT_COLORS.length],
+      values: engs.map((e) => { const y = e.state[tr].units.find((z) => z.unit === x.unit); return y && y.n >= e.state[tr].need ? y.est : null; }) }));
+    const hid = (reportView.hidden[tr] ??= new Set());
+    return `<details class="panel wr-cat" data-tr="${tr}"><summary><span class="wr-cat-name" style="color:${CAT_LOOK[tr].color}">${CAT_TITLE[tr]}</span>
+        <span>${tabVal(prev, tr) == null ? '–' : Math.round(tabVal(prev, tr))} → <b>${tabVal(cur, tr) == null ? '–' : Math.round(tabVal(cur, tr))}</b> ${tabVal(cur, tr) != null && tabVal(prev, tr) != null ? dd(tabVal(cur, tr), tabVal(prev, tr)) : ''}</span></summary>
+      <div class="wr-chips">${series.map((s) => `<button type="button" class="wr-chip ${hid.has(s.unit) ? 'off' : ''}" data-u="${s.unit}" style="--c:${s.color}">${esc(s.name)}</button>`).join('')}</div>
+      <div class="wr-cat-chart">${weekChart(series.filter((s) => !hid.has(s.unit)), labels, { height: 170 })}</div>
+      <table class="theme-table wr-table"><thead><tr><th>Component</th><th>Last week</th><th>Now</th><th>Change</th></tr></thead><tbody>
+      ${series.map((s) => { const a = s.values.at(-1), b = s.values.at(-2); return `<tr><td><i class="wr-dot" style="background:${s.color}"></i>${esc(s.name)}</td><td>${b == null ? '–' : Math.round(b)}</td><td><b>${a == null ? '–' : Math.round(a)}</b></td><td>${a != null && b != null ? dd(a, b) : ''}</td></tr>`; }).join('')}
+      </tbody></table></details>`;
+  }).join('')}</div>`);
+  cats.addEventListener('click', (e) => {
+    const chip = e.target.closest('.wr-chip');
+    if (!chip) return;
+    const det = chip.closest('.wr-cat');
+    const hid = reportView.hidden[det.dataset.tr];
+    hid.has(chip.dataset.u) ? hid.delete(chip.dataset.u) : hid.add(chip.dataset.u);
+    const open = [...cats.querySelectorAll('.wr-cat')].map((d) => d.open);
+    showWeekly(upd).then(() => document.querySelectorAll('.wr-cat').forEach((d, i) => (d.open = open[i])));
+  });
+  page.append(cats);
+  // Training: this week and the three before, effort apart from skill.
+  const end = upd ?? clockNow() + 1;
+  const weeks = Array.from({ length: REPORT_WEEKS }, (_, i) => {
+    const to = end - (REPORT_WEEKS - 1 - i) * W, from = to - W;
+    return { from, to, ...weekTraining(from, to, ratingEngine(from >= WEEKLY.start ? lastUpdate(from) : null)) };
+  });
+  const wk = weeks.at(-1);
+  const pct = (v) => (v == null ? '–' : `${Math.round(v * 100)}%`);
+  const trend = (key, fmt) => `<span class="wr-trend">${weeks.map((w, i) => `<i title="${fmtDay(w.from)}–${fmtDay(w.to - 1)}: ${w[key] == null ? '–' : fmt(w[key])}" style="height:${(() => { const mx = Math.max(...weeks.map((x) => x[key] ?? 0)) || 1; return Math.max(6, ((w[key] ?? 0) / mx) * 100); })()}%" class="${i === weeks.length - 1 ? 'now' : ''}"></i>`).join('')}</span>`;
+  const perf = wk.acc != null && wk.expAcc != null ? wk.acc - wk.expAcc : null;
+  page.append(el(`<section class="panel wr-training">
+    <h2>Training this week</h2>
+    <div class="wr-split">
+      <div><h3>Effort</h3>
+        <div class="wr-stat"><small>Puzzles attempted</small><b>${wk.n.toLocaleString()}</b>${trend('n', (v) => v.toLocaleString())}</div>
+        <div class="wr-stat"><small>Time training</small><b>${fmtDur(wk.ms)}</b>${trend('ms', fmtDur)}</div>
+        <div class="wr-stat"><small>New puzzles</small><b>${wk.fresh.toLocaleString()}</b><span class="muted">${wk.n > wk.fresh ? `${(wk.n - wk.fresh).toLocaleString()} repeat${wk.n - wk.fresh === 1 ? '' : 's'}` : 'no repeats'}</span></div></div>
+      <div><h3>Skill shown</h3>
+        <div class="wr-stat"><small>First-try accuracy</small><b>${pct(wk.acc)}</b>${trend('acc', pct)}</div>
+        <div class="wr-stat"><small>Vs. puzzle difficulty</small><b>${perf == null ? '–' : `${perf >= 0 ? '+' : ''}${Math.round(perf * 100)}%`}</b><span class="muted">${wk.expAcc == null ? '' : `expected ${pct(wk.expAcc)} at avg puzzle rating ${wk.avgRating}`}</span></div>
+        <div class="wr-stat"><small>Typical solve time</small><b>${wk.med == null ? '–' : fmtSec(wk.med)}</b>${trend('med', fmtSec)}</div></div>
+    </div>
+    <div class="wr-cohort"><div class="loading">Comparing with your cohort…</div></div>
+  </section>`));
+  // Cohort comparison: everyone's saved (all-time) numbers, so it's a rough guide.
+  const everyone = await COHORT_SOURCES[COHORT_SOURCE].load().catch(() => null);
+  const box = page.querySelector('.wr-cohort');
+  if (!box) return;
+  const me = everyone?.find((p) => p.me);
+  const mates = everyone?.filter((p) => !p.me && me?.cohort && p.cohort === me.cohort && p.attempts) ?? [];
+  if (!mates.length || wk.acc == null) { box.innerHTML = '<p class="muted">Your cohort comparison shows once you and others in your cohort have played.</p>'; return; }
+  const accs = mates.map((p) => p.accuracy).filter((v) => v != null);
+  const times = mates.map((p) => p.avgMs).filter((v) => v != null);
+  const avg = (xs) => (xs.length ? sum(xs) / xs.length : null);
+  const below = (xs, v) => Math.round((xs.filter((x) => x < v).length / Math.max(1, xs.length)) * 100);
+  box.innerHTML = `<h3>Vs. your cohort (${esc(me.cohort)})</h3>
+    <div class="wr-split">
+      <div class="wr-stat"><small>First-try accuracy</small><b>${pct(wk.acc)}</b><span class="muted">cohort ${pct(avg(accs))} · better than ${below(accs, wk.acc)}%</span></div>
+      <div class="wr-stat"><small>Typical solve time</small><b>${wk.med == null ? '–' : fmtSec(wk.med)}</b><span class="muted">${times.length && wk.med != null ? `cohort ${fmtSec(avg(times))} · faster than ${100 - below(times, wk.med)}%` : ''}</span></div>
+    </div>`;
+}
+
 // ---- Rating accuracy (the community's buckets) -------------------------------------------------
 // How sure everyone's ratings can be depends on how many members have finished calibrating:
 // - per cohort, calibrated members anchor the scale to Dojo cohorts. The spread of ratings inside a
 //   cohort is about 250 points, so its average is known to about 250 / sqrt(members):
 //   10 members +-80, 30 +-45, 50 +-35. Those are the tiers (ACCURACY_TIERS).
-// - Dojo-wide: how many of the Dojo cohorts have reached each tier (small cohorts may never get
-//   there, so it's a count rather than a bar that needs every cohort).
+// - Dojo-wide: rated players in the whole Dojo (dojo). The two milestones are separate.
+// These count participation behind the ratings, not a promise of statistical confidence.
 // A member counts once all three tab ratings are calibrated (they have an Overall rating).
 const ACCURACY_TIERS = [
-  { name: 'Rough', per: 10, pm: 80 },
-  { name: 'Solid', per: 30, pm: 45 },
-  { name: 'Precise', per: 50, pm: 35 },
+  { name: 'Rough', per: 10, dojo: 100 },
+  { name: 'Solid', per: 25, dojo: 250 },
+  { name: 'Fine', per: 50, dojo: 500 },
+  { name: 'Precise', per: 100, dojo: 1000 },
 ];
 const isCalibrated = (p) => p.overallRating != null;
 // Thin top cohorts count as one group ("2100+") for a level until each of them has enough rated
@@ -2911,52 +3255,39 @@ function cohortLevel(players, cohort) {
   const g = at(next ?? ACCURACY_TIERS.at(-1));
   return { level, next, rated: g.rated, group: g.name };
 }
-// Dojo-wide: per level, how many cohorts (groups) have reached it; tier = the one being worked on.
-// Also in players (rated players that count, up to t.per per group) and in puzzles: for each short
-// group, its closest unrated players finish placement (placement puzzles minus what they've played),
-// and any slots still empty need new players doing the full placement.
+// Dojo-wide: per level, rated players in the whole Dojo against its goal; tier = the one being
+// worked on. In puzzles: the closest unrated players finish placement (placement puzzles minus
+// what they've played), and any slots still empty need new players doing the full placement.
 function dojoLevel(players, place = 200) {
+  const rated = players.filter(isCalibrated).length;
+  const waiting = players.filter((p) => !isCalibrated(p)).map((p) => Math.max(0, place - (p.attempts || 0))).sort((a, b) => a - b);
   const rows = ACCURACY_TIERS.map((t) => {
-    const gs = calGroups(players, t.per);
-    let puzzlesLeft = 0;
-    for (const g of gs) {
-      const short = t.per - g.rated;
-      if (short <= 0) continue;
-      const near = players.filter((p) => g.cohorts.includes(p.cohort) && !isCalibrated(p))
-        .map((p) => Math.max(0, place - (p.attempts || 0))).sort((a, b) => a - b).slice(0, short);
-      puzzlesLeft += sum(near) + (short - near.length) * place;
-    }
-    const playersGoal = gs.length * t.per;
-    return {
-      tier: t, done: gs.filter((g) => g.rated >= t.per).length, total: gs.length,
-      players: sum(gs.map((g) => Math.min(g.rated, t.per))), playersGoal,
-      puzzlesLeft, puzzlesGoal: playersGoal * place,
-    };
+    const short = Math.max(0, t.dojo - rated);
+    const near = waiting.slice(0, short);
+    const puzzlesLeft = sum(near) + (short - near.length) * place;
+    return { tier: t, players: rated, playersGoal: t.dojo, done: rated >= t.dojo, puzzlesLeft, puzzlesGoal: t.dojo * place };
   });
-  return { rows, ...(rows.find((r) => r.done < r.total) ?? rows.at(-1)) };
+  return { rows, ...(rows.find((r) => !r.done) ?? rows.at(-1)) };
 }
 function ratingAccuracySection(players, myCohort) {
   const bar = (v, goal) => `<div class="cm-bar"><div style="width:${goal ? Math.min(100, (v / goal) * 100) : 0}%"></div></div>`;
-  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: r.done, goal: r.total, done: r.done >= r.total }));
+  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: Math.min(r.players, r.playersGoal), goal: r.playersGoal, done: r.done }));
   const cl = myCohort ? cohortLevel(players, myCohort) : null;
   const mine = cl?.rated ?? 0, myTier = cl?.level, nextTier = cl?.next;
-  const calibrated = players.filter(isCalibrated).length;
   return `<section class="panel community">
     <h2>Rating Accuracy</h2>
-    <p class="cm-intro">Ratings get more accurate as more Dojoers in each cohort finish placement.</p>
+    <p class="cm-intro">Ratings get more accurate as more Dojoers finish placement, in your cohort and across the Dojo.</p>
     ${myCohort ? `<div class="cm-goal ${myTier ? 'done' : ''}">
       <div class="cm-goal-top"><b>Your cohort (${esc(cl.group)})</b><span>${mine.toLocaleString()} rated</span></div>
       ${bar(mine, nextTier?.per ?? mine)}
       <p>Accuracy: <b>${myTier ? myTier.name : 'Unrated'}</b>.${nextTier ? ` When ${(nextTier.per - mine).toLocaleString()} more Dojoer${nextTier.per - mine === 1 ? '' : 's'} in your cohort finish placement, it becomes <b>${nextTier.name}</b>.` : ''}</p>
     </div>` : ''}
     <div class="cm-goal all">
-      <div class="cm-goal-top"><b>All cohorts</b><span>cohorts at each level</span></div>
+      <div class="cm-goal-top"><b>Dojo-wide</b><span>rated players at each level</span></div>
       ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} rated players per cohort</span><span>${t.done ? '✓ ' : ''}${t.have} / ${t.goal} cohorts</span></div>
+        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.dojo.toLocaleString()} rated players</span><span>${t.done ? '✓ ' : ''}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
         ${bar(t.have, t.goal)}</div>`).join('')}
     </div>
-    <div class="cm-placed"><div class="cm-goal-top"><b>Total Dojoers placed</b><span>${calibrated.toLocaleString()} / ${players.length.toLocaleString()}</span></div>
-      ${bar(calibrated, players.length)}</div>
   </section>`;
 }
 
@@ -3165,7 +3496,7 @@ function communitySection(players, myCohort) {
   const inCohort = (c) => players.filter((p) => p.cohort === c);
   const when = liveLeaderboard.cache?.at ? new Date(liveLeaderboard.cache.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null;
   // Same levels as Rating Accuracy: rated (placed) players per cohort, 2000+ combined while thin.
-  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: r.done, goal: r.total, done: r.done >= r.total }));
+  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: Math.min(r.players, r.playersGoal), goal: r.playersGoal, done: r.done }));
   const cl = mine ? cohortLevel(players, myCohort) : null;
   const ratedIn = (c) => inCohort(c).filter(isCalibrated).length;
   const TOP = ACCURACY_TIERS.at(-1).per;
@@ -3178,10 +3509,10 @@ function communitySection(players, myCohort) {
       <div><b>${st.all.accuracy == null ? '–' : `${Math.round(st.all.accuracy * 100)}%`}</b><small>first-try accuracy</small></div>
     </div>
     <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Rating accuracy</b><span>cohorts at each level</span></div>
-      <p>A Dojoer is rated after finishing placement. The more rated players in a cohort, the more accurate its ratings.</p>
+      <div class="cm-goal-top"><b>Rating accuracy</b><span>rated players at each level</span></div>
+      <p>A Dojoer is rated after finishing placement. Each level needs rated players in your cohort and in the whole Dojo.</p>
       ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} rated players per cohort</span><span>${t.done ? '✓ ' : ''}${t.have} / ${t.goal} cohorts</span></div>
+        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} per cohort · ${t.dojo.toLocaleString()} Dojo-wide</span><span>${t.done ? '✓ ' : ''}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
         ${bar(t.have, t.goal)}</div>`).join('')}
     </div>
     <div class="cm-goal all">
@@ -3526,7 +3857,7 @@ function sessionHistory() {
       const r = rows[ri];
       if (!r.counts) continue;
       const us = (units[r.unit] ??= { games: [], est: eng.prior, dirty: false });
-      us.games.push([r.a[1], r.a[2] ? 1 : 0]);
+      us.games.push(r.wt === 1 ? [r.a[1], r.a[2] ? 1 : 0] : [r.a[1], r.a[2] ? 1 : 0, r.wt]);
       us.dirty = true;
       touched = true;
     }
@@ -3635,7 +3966,7 @@ function showStats() {
   const tr = statsView.tr;
   const trs = tr === 'all' ? Object.keys(TRACKS) : [tr];
   const page = el(`<div class="sessions-page stats-page">
-    <div class="sessions-head"><h1>Stats</h1>
+    <div class="sessions-head"><h1>Stats</h1>${statsTabs('overview')}
       <div class="seg-tabs" id="trf">${STATS_FILTERS.map(([k, l]) => `<button type="button" data-k="${k}" class="${k === tr ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   </div>`);
   page.querySelectorAll('#trf button').forEach((b) => (b.onclick = () => { statsView.tr = b.dataset.k; statsView.open = null; showStats(); }));
@@ -4462,6 +4793,7 @@ function playRun(run) {
   const puzzleMs = [];
   let tTurn = 0; // when it last became your turn
   let moveLog = [];
+  let idleMark = 0;
   let sawSolution = false;
   let newlySolved = 0;
   let newBests = 0;
@@ -4509,6 +4841,7 @@ function playRun(run) {
     done = false;
     recorded = false;
     tStart = performance.now();
+    idleMark = idleClock.ms + (idleClock.since != null ? performance.now() - idleClock.since : 0);
     tDecided = null;
     tEnd = null;
     moveLog = [];
@@ -4695,12 +5028,14 @@ function playRun(run) {
       const total = Math.round(end - tStart);
       puzzleMs.push(total);
       const sk = sessionKey(p.key, p.track);
+      const seen = progress.puzzles[p.id]?.n ?? 0;
       const change = recordPuzzle(p, sk, results[idx], total);
       if (change.firstSolve) newlySolved++;
       if (change.newBest) newBests++;
       recordAttempt(sk, p.rating, results[idx], (tDecided ?? end) - tStart, p.id, {
         run: runId, moves: moveLog, first: moveLog[0]?.[1] ?? null, total,
         solved: solvedLine ? 1 : 0, sol: sawSolution ? 1 : 0, at: Date.now(),
+        seen, wrong: moveLog.filter((m) => !m[2]).length, idle: Math.max(0, idleSince(idleMark)),
         ...(run.mode === 'placement' ? { pl: 1 } : {}),
         ...(run.mode === 'calibration' ? { cal: 1 } : {}),
       });
@@ -4812,6 +5147,9 @@ function mergeProgress(a, b) {
   // When ratings switched to calibration: the earliest either copy saw.
   const v2 = [a.ratingV2, b.ratingV2].filter((x) => x != null);
   if (v2.length) out.ratingV2 = Math.min(...v2);
+  // The latest weekly rating update either copy has seen.
+  const seenUpd = Math.max(a.seenUpdate ?? 0, b.seenUpdate ?? 0);
+  if (seenUpd) out.seenUpdate = seenUpd;
   // Past sessions already added to the training plan: the furthest either copy got.
   const reach = (v) => (v === -1 ? Infinity : v ?? 0); // -1 = all done
   const bf = Math.max(reach(a.trainingBackfill), reach(b.trainingBackfill));
