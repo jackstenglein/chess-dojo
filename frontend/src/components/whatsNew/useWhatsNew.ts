@@ -1,12 +1,17 @@
 'use client';
 
-import { listWhatsNewCards } from '@/api/whatsNewApi';
+import { listWhatsNewCards, trackWhatsNew } from '@/api/whatsNewApi';
 import { useAuth } from '@/auth/Auth';
-import { WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
+import {
+    WHATS_NEW_TRACK_MAX,
+    WhatsNewCard,
+    whatsNewCardDate,
+    WhatsNewEvent,
+} from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 
-/** Local storage key holding the createdAt of the newest card the member has seen. */
+/** Local storage key holding when the newest card the member has seen went live. */
 export const WHATS_NEW_LAST_SEEN_KEY = 'whatsNewLastSeen';
 
 /** Cards older than this never count as unread, so new members don't get a big badge. */
@@ -20,6 +25,7 @@ const listeners = new Set<(cards: WhatsNewCard[]) => void>();
 function fetchCards(): Promise<WhatsNewCard[]> {
     pending ??= listWhatsNewCards()
         .then((res) => {
+            res.data.viewedIds?.forEach((id) => tracked.view.add(id));
             cache = res.data.cards;
             listeners.forEach((l) => l(res.data.cards));
             return res.data.cards;
@@ -29,6 +35,24 @@ function fetchCards(): Promise<WhatsNewCard[]> {
             throw err;
         });
     return pending;
+}
+
+/** The cards already recorded as viewed or clicked, so each is sent at most once. */
+const tracked: Record<WhatsNewEvent, Set<string>> = { view: new Set(), click: new Set() };
+
+/**
+ * Records that the member viewed or clicked the cards, skipping ones already recorded.
+ * Failures are ignored: the counts are for admins and never block the member.
+ */
+export function trackWhatsNewCards(event: WhatsNewEvent, cardIds: string[]) {
+    const ids = cardIds.filter((id) => !tracked[event].has(id)).slice(0, WHATS_NEW_TRACK_MAX);
+    if (ids.length === 0) {
+        return;
+    }
+    ids.forEach((id) => tracked[event].add(id));
+    trackWhatsNew({ event, cardIds: ids }).catch(() => {
+        ids.forEach((id) => tracked[event].delete(id));
+    });
 }
 
 /** Drops the cached cards, so the next render fetches them again (e.g. after an admin edit). */
@@ -41,10 +65,13 @@ export function invalidateWhatsNew() {
 }
 
 /** Returns whether the card counts as unread given the last seen timestamp. */
-export function isWhatsNewUnread(card: WhatsNewCard, lastSeen: string, now = Date.now()) {
-    return (
-        card.createdAt > lastSeen && now - new Date(card.createdAt).getTime() < UNREAD_MAX_AGE_MS
-    );
+export function isWhatsNewUnread(
+    card: Pick<WhatsNewCard, 'publishAt' | 'createdAt'>,
+    lastSeen: string,
+    now = Date.now(),
+) {
+    const date = whatsNewCardDate(card);
+    return date > lastSeen && now - new Date(date).getTime() < UNREAD_MAX_AGE_MS;
 }
 
 /**
@@ -79,7 +106,8 @@ export function useWhatsNew() {
     const unreadCount = (cards ?? []).filter((c) => isWhatsNewUnread(c, lastSeen)).length;
 
     const markAllSeen = useCallback(() => {
-        const newest = cards?.[0]?.createdAt;
+        // Pinned cards come first, so the newest card is not always the first one.
+        const newest = (cards ?? []).map(whatsNewCardDate).sort().at(-1);
         if (newest && newest > lastSeen) {
             setLastSeen(newest);
         }

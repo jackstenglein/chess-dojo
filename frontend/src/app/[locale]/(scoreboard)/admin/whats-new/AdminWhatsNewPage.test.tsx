@@ -54,6 +54,8 @@ describe('AdminWhatsNewPage', () => {
                     link: '/starter-plan',
                     active: true,
                     icon: 'rocket',
+                    newMemberDays: 30,
+                    hideAfterClick: true,
                 }),
             ),
         );
@@ -135,6 +137,81 @@ describe('AdminWhatsNewPage', () => {
         await waitFor(() =>
             expect(api.createWhatsNewCard).toHaveBeenCalledWith(
                 expect.objectContaining({ active: false, audience: 'all', paidTiers: [] }),
+            ),
+        );
+    });
+
+    it('schedules a pinned card for a cohort range', async () => {
+        renderPage();
+        await screen.findByText('No cards yet.');
+        fireEvent.click(screen.getByText('Dojo Rush'));
+
+        const publish = screen.getByLabelText('Goes live');
+        const expires = screen.getByLabelText('Hide after');
+        fireEvent.change(publish, { target: { value: '2027-01-10T09:00' } });
+        fireEvent.change(expires, { target: { value: '2027-01-09T09:00' } });
+        expect(screen.getByText('Must be after it goes live')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Create card' })).toBeDisabled();
+        fireEvent.change(expires, { target: { value: '2027-01-20T09:00' } });
+
+        fireEvent.click(screen.getByLabelText('Pin to top'));
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: /Lowest cohort/ }));
+        fireEvent.click(await screen.findByRole('option', { name: '1000-1100' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Create card' }));
+        await waitFor(() =>
+            expect(api.createWhatsNewCard).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    pinned: true,
+                    publishAt: new Date('2027-01-10T09:00').toISOString(),
+                    expiresAt: new Date('2027-01-20T09:00').toISOString(),
+                    minCohort: '1000-1100',
+                    maxCohort: undefined,
+                }),
+            ),
+        );
+        expect(await screen.findByTestId('whats-new-status')).toHaveTextContent(/^Goes live/);
+        expect(screen.getByTestId('whats-new-pinned')).toBeInTheDocument();
+        expect(screen.getByTestId('whats-new-targeting')).toHaveTextContent(
+            'Cohorts 1000-1100 and up',
+        );
+    });
+
+    it('clears the schedule with null when editing', async () => {
+        api.listWhatsNewCards.mockResolvedValueOnce({
+            data: {
+                cards: [
+                    {
+                        type: 'WHATS_NEW',
+                        id: 'c1',
+                        title: 'Old',
+                        description: '',
+                        link: '/a',
+                        active: true,
+                        expiresAt: '2027-01-01T00:00:00.000Z',
+                        createdAt: '2026-12-01T00:00:00.000Z',
+                        updatedAt: '2026-12-01T00:00:00.000Z',
+                    },
+                ],
+                stats: { c1: { views: 1240, clicks: 312 } },
+            } as never,
+        });
+        api.updateWhatsNewCard.mockImplementation((req: Record<string, unknown>) =>
+            Promise.resolve({
+                data: { ...req, type: 'WHATS_NEW', createdAt: 'x', updatedAt: 'x' },
+            }),
+        );
+        renderPage();
+        expect(await screen.findByTestId('whats-new-stats')).toHaveTextContent(
+            'Seen by 1,240 · 312 clicked (25%)',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+        fireEvent.change(screen.getByLabelText('Hide after'), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+        await waitFor(() =>
+            expect(api.updateWhatsNewCard).toHaveBeenCalledWith(
+                expect.objectContaining({ id: 'c1', expiresAt: null, publishAt: null }),
             ),
         );
     });

@@ -4,6 +4,7 @@ import { DeleteItemCommand } from '@aws-sdk/client-dynamodb';
 import { marshall } from '@aws-sdk/util-dynamodb';
 import {
     deleteWhatsNewCardRequestSchema,
+    WHATS_NEW_STATS_TYPE,
     WHATS_NEW_TYPE,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
@@ -26,6 +27,12 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             new DeleteItemCommand({
                 TableName: whatsNewTable,
                 Key: marshall({ type: WHATS_NEW_TYPE, id }),
+            }),
+        );
+        await dynamo.send(
+            new DeleteItemCommand({
+                TableName: whatsNewTable,
+                Key: marshall({ type: WHATS_NEW_STATS_TYPE, id }),
             }),
         );
         return success({ id });
