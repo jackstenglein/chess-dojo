@@ -1142,7 +1142,7 @@ function calibrationProgressCard() {
   }
   return `<div class="tp-card cal-card">
     <div class="tp-head"><b>Rating calibration</b><span>${n >= dt.per ? `You ✓ calibrated` : `You: ${n} / ${dt.per}`}</span></div>
-    <p class="cp-intro">Next tier: <b>${dt.name}</b> (ratings within ±${dt.pm}). A Dojoer is calibrated after <b>${dt.per}</b> puzzles; each cohort needs ${READY_PLAYERS}.</p>
+    <p class="cp-intro">Next tier: <b>${dt.name}</b>. A Dojoer is calibrated after <b>${dt.per}</b> puzzles; each cohort needs ${READY_PLAYERS}.</p>
     ${row('Dojo-wide', dt, dHave, dGoal)}
     ${ct ? row(`Your cohort · ${esc(me.cohort)}`, ct, cHave, cGoal) : ''}
     <div class="cp-sub">Dojo totals</div>
@@ -2880,20 +2880,21 @@ function ratingAccuracySection(players, myCohort) {
   const nextTier = ACCURACY_TIERS.find((t) => mine < t.per);
   const calibrated = players.filter(isCalibrated).length;
   return `<section class="panel community">
-    <h2>Rating accuracy <span class="h2-meta">${calibrated.toLocaleString()} of ${players.length.toLocaleString()} members rated</span></h2>
-    <p class="cm-intro">Members who finish placement show what a typical rating in their cohort is. The more of them, the more exactly we know it, and the better we can tell how you compare with your cohort.</p>
+    <h2>Rating Accuracy</h2>
+    <p class="cm-intro">Ratings get more accurate as more Dojoers in each cohort finish placement.</p>
     ${myCohort ? `<div class="cm-goal ${myTier ? 'done' : ''}">
-      <div class="cm-goal-top"><b>Your cohort (${esc(myCohort)})</b><span>${mine.toLocaleString()} rated</span></div>
+      <div class="cm-goal-top"><b>Your cohort (${esc(myCohort)})</b><span>${mine.toLocaleString()} placed</span></div>
       ${bar(mine, nextTier?.per ?? mine)}
-      <p>${myTier ? `<b>${myTier.name}</b>: your cohort's typical rating is known to within about ±${myTier.pm} points.` : "Not enough members yet to know your cohort's typical rating."}
-        ${nextTier ? `${(nextTier.per - mine).toLocaleString()} more to reach <b>${nextTier.name}</b> (±${nextTier.pm}).` : ''}</p>
+      <p>Accuracy: <b>${myTier ? myTier.name : 'not enough data yet'}</b>.${nextTier ? ` When ${(nextTier.per - mine).toLocaleString()} more Dojoer${nextTier.per - mine === 1 ? '' : 's'} in your cohort finish placement, it becomes <b>${nextTier.name}</b>.` : ''}</p>
     </div>` : ''}
     <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Dojo-wide</b><span>cohorts that have reached each level</span></div>
+      <div class="cm-goal-top"><b>All cohorts</b><span>cohorts at each level</span></div>
       ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b>${t.name}</b> · ${t.per} rated members · typical rating known to ±${t.pm}</span><span>${t.done ? '✓ ' : ''}${t.have} of ${t.goal} cohorts</span></div>
+        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} rated players per cohort</span><span>${t.done ? '✓ ' : ''}${t.have} / ${t.goal} cohorts</span></div>
         ${bar(t.have, t.goal)}</div>`).join('')}
     </div>
+    <div class="cm-placed"><div class="cm-goal-top"><b>Total Dojoers placed</b><span>${calibrated.toLocaleString()} / ${players.length.toLocaleString()}</span></div>
+      ${bar(calibrated, players.length)}</div>
   </section>`;
 }
 
@@ -3135,7 +3136,7 @@ function communitySection(players, myCohort) {
       <div class="cm-goal-top"><b>Dojo-wide rating accuracy</b><span>Dojoers calibrated</span></div>
       <p>The more puzzles everyone plays, the more accurate everyone's cohort rating gets. Each tier needs ${READY_PLAYERS} Dojoers in every one of the ${DOJO_COHORTS.length} cohorts (${(DOJO_COHORTS.length * READY_PLAYERS).toLocaleString()} in all) to play enough puzzles.</p>
       ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b>${t.name}</b> · ratings within ±${t.pm} · ${t.per} puzzles each</span><span>${t.done ? '✓ ' : `${(t.goal - t.have).toLocaleString()} more needed · `}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
+        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} puzzles each</span><span>${t.done ? '✓ ' : `${(t.goal - t.have).toLocaleString()} more needed · `}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
         ${bar(t.have, t.goal)}</div>`).join('')}
     </div>
     <div class="cm-goal all">
@@ -3150,7 +3151,7 @@ function communitySection(players, myCohort) {
       <div class="cm-goal-top"><b>${esc(myCohort)}</b><span>${myReady.toLocaleString()} / ${READY_PLAYERS} players ready</span></div>
       ${bar(myReady, READY_PLAYERS)}
       <p>${myTier
-        ? `Your cohort is at the <b>${myTier.name}</b> tier: cohort ratings are within about ±${myTier.pm} points.`
+        ? `Accuracy: <b>${myTier.name}</b>.`
         : `A player is ready at ${READY_PER} puzzles played. Once ${READY_PLAYERS} players in ${esc(myCohort)} are ready, cohort standings stop being provisional.`}</p>
     </div>` : ''}
     ${st.cohorts.length ? `<div class="cm-cohorts ${mine ? '' : 'all'}"><table class="theme-table cm-table"><thead><tr><th>Cohort</th><th>Dojoers</th><th>Players ready</th><th>Avg solved</th><th>Avg tactics</th><th>Accuracy</th><th>Time</th></tr></thead><tbody>
