@@ -1179,3 +1179,72 @@ button.cp-row.cp-switch { display: flex; flex-direction: column; width: 100%; ma
 button.cp-row.cp-switch:hover { background: rgba(255,255,255,.04); }
 .cal-card .cp-next { display: inline-block; margin-left: 6px; font-size: 16px; line-height: 1; font-weight: 700; color: var(--muted); transition: transform .15s; }
 button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translateX(2px); }
+
+/* Weekly rating updates: the note under the Ratings heading and the once-a-week recap card. */
+.hr-next { margin: -20px 0 0; font-size: 12.5px; color: var(--muted); }
+.hr-next b { color: var(--text); }
+.weekly-update { margin-bottom: 16px; background: var(--panel); border-radius: var(--r-xl); padding: 16px 22px; border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
+.wu-head { display: flex; justify-content: space-between; align-items: center; }
+.wu-head b { font-size: 15px; }
+.wu-close { background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 8px; }
+.wu-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.wu-overall { margin: 8px 0 4px; font-size: 14px; }
+.wu-overall b { font-size: 22px; font-weight: 800; color: var(--good); margin: 0 4px; }
+.wu-tabs { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; }
+.wu-tabs li { display: flex; gap: 6px; align-items: baseline; }
+.wu-tabs li span:first-child { color: var(--muted); }
+.wu-why { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.weekly-update .up { color: var(--good); font-weight: 700; }
+.weekly-update .down { color: var(--bad); font-weight: 700; }
+
+/* Weekly report (#/weekly). */
+.wu-link { margin-left: auto; margin-right: 6px; font-size: 12.5px; color: var(--good); text-decoration: none; }
+.hr-next a, .h1-link { color: var(--good); text-decoration: none; }
+.h1-link { font-size: 14px; font-weight: 600; margin-left: 10px; vertical-align: middle; }
+.weekly-page .panel { margin-bottom: 16px; }
+.weekly-page h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
+.wr-top { display: flex; flex-wrap: wrap; gap: 18px 36px; align-items: flex-end; }
+.wr-top small { display: block; color: var(--muted); font-size: 12px; }
+.wr-big { font-size: 40px; font-weight: 800; color: var(--good); letter-spacing: -.02em; line-height: 1.1; }
+.wr-tabs { display: flex; gap: 28px; }
+.wr-tabs b { font-size: 22px; font-weight: 700; }
+.wr-sub { margin: 8px 0 4px; font-size: 12.5px; }
+.wr-chart { width: 100%; height: auto; display: block; margin-top: 6px; }
+.wr-grid { stroke: color-mix(in srgb, var(--text) 10%, transparent); }
+.wr-ax { fill: var(--muted); font-size: 11px; }
+.wr-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; margin-top: 4px; }
+.wr-cols, .wr-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 28px; }
+@media (max-width: 640px) { .wr-cols, .wr-split { grid-template-columns: 1fr; } }
+.wr-moves { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+.wr-moves li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+.wr-moves li > span:first-child { flex: 1; }
+.weekly-page .up, .wu-tabs .up { color: var(--good); font-weight: 700; }
+.weekly-page .down { color: var(--bad); font-weight: 700; }
+.wr-cat summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 15px; list-style: none; }
+.wr-cat summary::-webkit-details-marker { display: none; }
+.wr-cat summary::after { content: '›'; margin-left: 10px; color: var(--muted); transition: transform .15s; }
+.wr-cat[open] summary::after { transform: rotate(90deg); }
+.wr-cat-name { font-weight: 700; flex: 1; }
+.wr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.wr-chip { border: 1px solid var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.wr-chip.off { opacity: .4; background: none; text-decoration: line-through; }
+.wr-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+.wr-table { margin-top: 8px; }
+.wr-stat { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+.wr-stat small { color: var(--muted); font-size: 12.5px; grid-column: 1 / -1; }
+.wr-stat b { font-size: 20px; font-weight: 700; }
+.wr-stat .muted { font-size: 12px; text-align: right; }
+.wr-trend { display: inline-flex; align-items: flex-end; gap: 3px; height: 26px; }
+.wr-trend i { width: 7px; border-radius: 2px; background: color-mix(in srgb, var(--text) 22%, transparent); }
+.wr-trend i.now { background: var(--good); }
+.wr-cohort { margin-top: 8px; }
+
+/* Stats tabs (Overview / Weekly reports) and the past-week picker. */
+.stats-tabs a { display: inline-flex; align-items: center; min-height: 30px; padding: 5px 14px; border-radius: 7px; color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none; transition: background .15s; }
+.stats-tabs a:hover { background: rgba(255, 255, 255, .04); }
+.stats-tabs a.on { background: var(--thumb); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.stats-page .sessions-head h1 { margin-right: auto; }
+.wr-pick { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; }
+.wr-pick select { background: var(--panel-2); color: var(--text); border: 0; border-radius: var(--r-s); padding: 8px 12px; font: inherit; font-weight: 600; }
+.wr-arrow { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--panel-2); color: var(--text); text-decoration: none; font-size: 20px; }
+.wr-arrow.off { opacity: .3; pointer-events: none; }
