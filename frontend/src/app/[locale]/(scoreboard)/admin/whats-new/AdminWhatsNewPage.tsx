@@ -13,19 +13,26 @@ import { invalidateWhatsNew } from '@/components/whatsNew/useWhatsNew';
 import { WhatsNewCardItem } from '@/components/whatsNew/WhatsNewCardItem';
 import { WHATS_NEW_ICON_OPTIONS } from '@/components/whatsNew/whatsNewIcons';
 import LoadingPage from '@/loading/LoadingPage';
+import { dojoCohorts } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
+    getWhatsNewCardStatus,
+    sortWhatsNewCards,
     WHATS_NEW_DESCRIPTION_MAX,
     WHATS_NEW_ICONS,
+    WHATS_NEW_NEW_MEMBER_DAYS_MAX,
     WHATS_NEW_PAID_TIERS,
     WHATS_NEW_TITLE_MAX,
     WhatsNewAudience,
     WhatsNewCard,
+    WhatsNewCardStats,
+    WhatsNewCardStatus,
     WhatsNewIcon,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import PushPinIcon from '@mui/icons-material/PushPin';
 import {
     Box,
     Button,
@@ -63,6 +70,101 @@ interface Draft {
     audience: WhatsNewAudience;
     /** The paid tiers that see the card, when audience is paid. */
     paidTiers: SubscriptionTier[];
+    pinned: boolean;
+    /** When the card goes live, as a datetime-local value. Empty means right away. */
+    publishAt: string;
+    /** When the card stops showing, as a datetime-local value. Empty means never. */
+    expiresAt: string;
+    /** The lowest cohort that sees the card. Empty means no lower limit. */
+    minCohort: string;
+    /** The highest cohort that sees the card. Empty means no upper limit. */
+    maxCohort: string;
+    /** Only members who joined this many days ago or less see the card. Empty means everyone. */
+    newMemberDays: string;
+    hideAfterClick: boolean;
+}
+
+/** Converts an ISO time to the local time a datetime-local input shows. */
+function toLocalInput(iso?: string): string {
+    if (!iso) {
+        return '';
+    }
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Converts a datetime-local value to an ISO time, or null if it is empty or invalid. */
+function fromLocalInput(value: string): string | null {
+    if (!value) {
+        return null;
+    }
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** Formats an ISO time briefly, e.g. Dec 10, 9:00 AM. */
+function formatTime(iso: string): string {
+    return new Date(iso).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
+
+/** A short label for where a card is in its schedule, shown in the card list. */
+function statusLabel(card: WhatsNewCard, status: WhatsNewCardStatus): string {
+    switch (status) {
+        case 'hidden':
+            return 'Hidden';
+        case 'scheduled':
+            return `Goes live ${formatTime(card.publishAt ?? card.createdAt)}`;
+        case 'expired':
+            return `Expired ${formatTime(card.expiresAt ?? card.createdAt)}`;
+        case 'live':
+            return card.expiresAt ? `Live until ${formatTime(card.expiresAt)}` : 'Live';
+    }
+}
+
+const STATUS_COLORS: Record<WhatsNewCardStatus, 'default' | 'info' | 'success' | 'warning'> = {
+    hidden: 'default',
+    scheduled: 'info',
+    live: 'success',
+    expired: 'warning',
+};
+
+/** A short label for the targeting beyond tier, e.g. "Cohorts 1200-1300 to 2400+ · Joined in last 30 days". */
+function targetingLabel(card: WhatsNewCard): string {
+    const parts: string[] = [];
+    if (card.minCohort || card.maxCohort) {
+        if (card.minCohort && card.maxCohort) {
+            parts.push(
+                card.minCohort === card.maxCohort
+                    ? `Cohort ${card.minCohort}`
+                    : `Cohorts ${card.minCohort} to ${card.maxCohort}`,
+            );
+        } else if (card.minCohort) {
+            parts.push(`Cohorts ${card.minCohort} and up`);
+        } else {
+            parts.push(`Cohorts up to ${card.maxCohort}`);
+        }
+    }
+    if (card.newMemberDays) {
+        parts.push(`Joined in last ${card.newMemberDays} days`);
+    }
+    if (card.hideAfterClick) {
+        parts.push('Hides after click');
+    }
+    return parts.join(' · ');
+}
+
+/** A short label for a card's view and click counts, e.g. "Seen by 1,240 · 312 clicked (25%)". */
+function statsLabel(stats?: WhatsNewCardStats): string {
+    const views = stats?.views ?? 0;
+    const clicks = stats?.clicks ?? 0;
+    const rate = views > 0 ? ` (${Math.round((clicks / views) * 100)}%)` : '';
+    return `Seen by ${views.toLocaleString()} · ${clicks.toLocaleString()} clicked${rate}`;
 }
 
 /** What admins call each paid tier. */
@@ -108,6 +210,13 @@ const EMPTY_DRAFT: Draft = {
     active: true,
     audience: 'all',
     paidTiers: [...WHATS_NEW_PAID_TIERS],
+    pinned: false,
+    publishAt: '',
+    expiresAt: '',
+    minCohort: '',
+    maxCohort: '',
+    newMemberDays: '',
+    hideAfterClick: false,
 };
 
 /** Ready-made cards for features worth announcing. Admins can edit them before saving. */
@@ -132,6 +241,8 @@ const TEMPLATES: { label: string; draft: Draft }[] = [
                 'A short guided plan that shows how Dojo training works. Everything you have already done stays completed.',
             link: STARTER_PLAN_SWITCH_PATH,
             icon: 'rocket',
+            newMemberDays: '30',
+            hideAfterClick: true,
         },
     },
 ];
@@ -149,6 +260,13 @@ function toDraft(card: WhatsNewCard): Draft {
         active: card.active,
         audience: card.audience ?? 'all',
         paidTiers: card.paidTiers?.length ? card.paidTiers : [...WHATS_NEW_PAID_TIERS],
+        pinned: Boolean(card.pinned),
+        publishAt: toLocalInput(card.publishAt),
+        expiresAt: toLocalInput(card.expiresAt),
+        minCohort: card.minCohort ?? '',
+        maxCohort: card.maxCohort ?? '',
+        newMemberDays: card.newMemberDays ? String(card.newMemberDays) : '',
+        hideAfterClick: Boolean(card.hideAfterClick),
     };
 }
 
@@ -157,6 +275,7 @@ export function AdminWhatsNewPage() {
     const listRequest = useRequest();
     const saveRequest = useRequest<string>();
     const [cards, setCards] = useState<WhatsNewCard[]>();
+    const [stats, setStats] = useState<Record<string, WhatsNewCardStats>>({});
     const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
     const [editingId, setEditingId] = useState<string>();
     const [toDelete, setToDelete] = useState<WhatsNewCard>();
@@ -166,6 +285,7 @@ export function AdminWhatsNewPage() {
         listWhatsNewCards(true)
             .then((res) => {
                 setCards(res.data.cards);
+                setStats(res.data.stats ?? {});
                 listRequest.onSuccess();
             })
             .catch((err) => listRequest.onFailure(err));
@@ -181,6 +301,19 @@ export function AdminWhatsNewPage() {
     const descriptionError = draft.description.trim().length > WHATS_NEW_DESCRIPTION_MAX;
     const linkError = draft.link.trim() !== '' && !isValidLink(draft.link.trim());
     const noTiers = draft.audience === 'paid' && draft.paidTiers.length === 0;
+    const publishAt = fromLocalInput(draft.publishAt);
+    const expiresAt = fromLocalInput(draft.expiresAt);
+    const expiresError = Boolean(publishAt && expiresAt && expiresAt <= publishAt);
+    const cohortError =
+        draft.minCohort !== '' &&
+        draft.maxCohort !== '' &&
+        dojoCohorts.indexOf(draft.maxCohort) < dojoCohorts.indexOf(draft.minCohort);
+    const newMemberDays = draft.newMemberDays.trim() === '' ? null : Number(draft.newMemberDays);
+    const newMemberDaysError =
+        newMemberDays !== null &&
+        (!Number.isInteger(newMemberDays) ||
+            newMemberDays < 1 ||
+            newMemberDays > WHATS_NEW_NEW_MEMBER_DAYS_MAX);
     const visibility: Visibility = draft.active ? draft.audience : 'hidden';
     const canSave =
         draft.title.trim() !== '' &&
@@ -188,7 +321,10 @@ export function AdminWhatsNewPage() {
         !titleError &&
         !descriptionError &&
         !linkError &&
-        !noTiers;
+        !noTiers &&
+        !expiresError &&
+        !cohortError &&
+        !newMemberDaysError;
 
     const update = (fields: Partial<Draft>) => setDraft((d) => ({ ...d, ...fields }));
 
@@ -200,7 +336,7 @@ export function AdminWhatsNewPage() {
     const replaceCard = (card: WhatsNewCard) =>
         setCards((prev) => {
             const rest = (prev ?? []).filter((c) => c.id !== card.id);
-            return [...rest, card].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return sortWhatsNewCards([...rest, card]);
         });
 
     const onSave = async () => {
@@ -216,16 +352,33 @@ export function AdminWhatsNewPage() {
                 draft.audience === 'paid' && draft.paidTiers.length < WHATS_NEW_PAID_TIERS.length
                     ? WHATS_NEW_PAID_TIERS.filter((t) => draft.paidTiers.includes(t))
                     : [],
+            pinned: draft.pinned,
+            hideAfterClick: draft.hideAfterClick,
+        };
+        // Empty optional fields are sent as null on update, which clears them.
+        const optional = {
+            publishAt,
+            expiresAt,
+            minCohort: draft.minCohort || null,
+            maxCohort: draft.maxCohort || null,
+            newMemberDays,
         };
 
         saveRequest.onStart();
         try {
             if (editingId) {
-                const res = await updateWhatsNewCard({ id: editingId, ...fields });
+                const res = await updateWhatsNewCard({ id: editingId, ...fields, ...optional });
                 replaceCard(res.data);
                 saveRequest.onSuccess('Card updated');
             } else {
-                const res = await createWhatsNewCard(fields);
+                const res = await createWhatsNewCard({
+                    ...fields,
+                    publishAt: optional.publishAt ?? undefined,
+                    expiresAt: optional.expiresAt ?? undefined,
+                    minCohort: optional.minCohort ?? undefined,
+                    maxCohort: optional.maxCohort ?? undefined,
+                    newMemberDays: optional.newMemberDays ?? undefined,
+                });
                 replaceCard(res.data);
                 saveRequest.onSuccess('Card created');
             }
@@ -258,6 +411,7 @@ export function AdminWhatsNewPage() {
         try {
             await deleteWhatsNewCard(card.id);
             setCards((prev) => prev?.filter((c) => c.id !== card.id));
+            setStats(({ [card.id]: _, ...rest }) => rest);
             if (editingId === card.id) {
                 resetForm();
             }
@@ -422,6 +576,107 @@ export function AdminWhatsNewPage() {
                                     )}
                                 </Stack>
                             )}
+                            <Typography variant='subtitle2' sx={{ pt: 1 }}>
+                                Schedule
+                            </Typography>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 2 }}>
+                                <TextField
+                                    label='Goes live'
+                                    type='datetime-local'
+                                    value={draft.publishAt}
+                                    onChange={(e) => update({ publishAt: e.target.value })}
+                                    slotProps={{ inputLabel: { shrink: true } }}
+                                    helperText='Empty: right away'
+                                    sx={{ flex: 1 }}
+                                    data-testid='whats-new-publish-at'
+                                />
+                                <TextField
+                                    label='Hide after'
+                                    type='datetime-local'
+                                    value={draft.expiresAt}
+                                    onChange={(e) => update({ expiresAt: e.target.value })}
+                                    slotProps={{ inputLabel: { shrink: true } }}
+                                    error={expiresError}
+                                    helperText={
+                                        expiresError ? 'Must be after it goes live' : 'Empty: never'
+                                    }
+                                    sx={{ flex: 1 }}
+                                    data-testid='whats-new-expires-at'
+                                />
+                            </Stack>
+                            <FormControlLabel
+                                label='Pin to top'
+                                control={
+                                    <Switch
+                                        checked={draft.pinned}
+                                        onChange={(e) => update({ pinned: e.target.checked })}
+                                    />
+                                }
+                            />
+
+                            <Typography variant='subtitle2' sx={{ pt: 1 }}>
+                                Targeting
+                            </Typography>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 2 }}>
+                                <TextField
+                                    select
+                                    label='Lowest cohort'
+                                    value={draft.minCohort}
+                                    onChange={(e) => update({ minCohort: e.target.value })}
+                                    sx={{ flex: 1 }}
+                                >
+                                    <MenuItem value=''>Any</MenuItem>
+                                    {dojoCohorts.map((c) => (
+                                        <MenuItem key={c} value={c}>
+                                            {c}
+                                        </MenuItem>
+                                    ))}
+                                </TextField>
+                                <TextField
+                                    select
+                                    label='Highest cohort'
+                                    value={draft.maxCohort}
+                                    onChange={(e) => update({ maxCohort: e.target.value })}
+                                    error={cohortError}
+                                    helperText={cohortError ? 'Below the lowest cohort' : undefined}
+                                    sx={{ flex: 1 }}
+                                >
+                                    <MenuItem value=''>Any</MenuItem>
+                                    {dojoCohorts.map((c) => (
+                                        <MenuItem key={c} value={c}>
+                                            {c}
+                                        </MenuItem>
+                                    ))}
+                                </TextField>
+                            </Stack>
+                            <TextField
+                                label='Only members who joined in the last … days'
+                                type='number'
+                                value={draft.newMemberDays}
+                                onChange={(e) => update({ newMemberDays: e.target.value })}
+                                error={newMemberDaysError}
+                                helperText={
+                                    newMemberDaysError
+                                        ? `A whole number from 1 to ${WHATS_NEW_NEW_MEMBER_DAYS_MAX}`
+                                        : 'Empty: every member'
+                                }
+                                slotProps={{
+                                    htmlInput: { min: 1, max: WHATS_NEW_NEW_MEMBER_DAYS_MAX },
+                                }}
+                                data-testid='whats-new-new-member-days'
+                            />
+                            <FormControlLabel
+                                label="Hide from a member once they've clicked it"
+                                control={
+                                    <Checkbox
+                                        checked={draft.hideAfterClick}
+                                        onChange={(e) =>
+                                            update({ hideAfterClick: e.target.checked })
+                                        }
+                                    />
+                                }
+                            />
+
                             <Stack direction='row' spacing={1}>
                                 <Button
                                     variant='contained'
@@ -468,56 +723,102 @@ export function AdminWhatsNewPage() {
                 <Typography color='text.secondary'>No cards yet.</Typography>
             ) : (
                 <Stack spacing={1.5}>
-                    {cards.map((card) => (
-                        <Stack
-                            key={card.id}
-                            direction={{ xs: 'column', sm: 'row' }}
-                            sx={{ gap: 1.5, alignItems: { sm: 'center' } }}
-                        >
-                            <Box sx={{ flex: 1, maxWidth: 480, opacity: card.active ? 1 : 0.5 }}>
-                                <WhatsNewCardItem card={card} />
-                            </Box>
-                            <Stack direction='row' sx={{ alignItems: 'center', gap: 0.5 }}>
-                                <Stack sx={{ alignItems: 'flex-end', mr: 0.5 }}>
-                                    <Typography variant='caption' color='text.secondary'>
-                                        {new Date(card.createdAt).toLocaleDateString()}
-                                    </Typography>
-                                    <Typography
-                                        variant='caption'
-                                        color='text.secondary'
-                                        data-testid='whats-new-audience'
-                                    >
-                                        {audienceLabel(card)}
-                                    </Typography>
-                                </Stack>
-                                <Tooltip
-                                    title={card.active ? 'Hide from members' : 'Show to members'}
+                    {cards.map((card) => {
+                        const status = getWhatsNewCardStatus(card);
+                        const targeting = targetingLabel(card);
+                        return (
+                            <Stack
+                                key={card.id}
+                                direction={{ xs: 'column', sm: 'row' }}
+                                sx={{ gap: 1.5, alignItems: { sm: 'center' } }}
+                            >
+                                <Box
+                                    sx={{
+                                        flex: 1,
+                                        maxWidth: 480,
+                                        opacity: status === 'live' ? 1 : 0.5,
+                                    }}
                                 >
-                                    <Switch
-                                        checked={card.active}
-                                        onChange={() => void onToggleActive(card)}
-                                        disabled={saveRequest.isLoading()}
-                                    />
-                                </Tooltip>
-                                <Tooltip title='Edit'>
-                                    <IconButton
-                                        onClick={() => {
-                                            setEditingId(card.id);
-                                            setDraft(toDraft(card));
-                                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                                        }}
+                                    <WhatsNewCardItem card={card} />
+                                </Box>
+                                <Stack direction='row' sx={{ alignItems: 'center', gap: 0.5 }}>
+                                    <Stack sx={{ alignItems: 'flex-end', mr: 0.5, gap: 0.25 }}>
+                                        <Stack
+                                            direction='row'
+                                            sx={{ alignItems: 'center', gap: 0.5 }}
+                                        >
+                                            {card.pinned && (
+                                                <Tooltip title='Pinned to top'>
+                                                    <PushPinIcon
+                                                        fontSize='small'
+                                                        color='action'
+                                                        data-testid='whats-new-pinned'
+                                                    />
+                                                </Tooltip>
+                                            )}
+                                            <Chip
+                                                size='small'
+                                                label={statusLabel(card, status)}
+                                                color={STATUS_COLORS[status]}
+                                                variant='outlined'
+                                                data-testid='whats-new-status'
+                                            />
+                                        </Stack>
+                                        <Typography
+                                            variant='caption'
+                                            color='text.secondary'
+                                            data-testid='whats-new-audience'
+                                        >
+                                            {audienceLabel(card)}
+                                        </Typography>
+                                        {targeting && (
+                                            <Typography
+                                                variant='caption'
+                                                color='text.secondary'
+                                                data-testid='whats-new-targeting'
+                                            >
+                                                {targeting}
+                                            </Typography>
+                                        )}
+                                        <Typography
+                                            variant='caption'
+                                            color='text.secondary'
+                                            data-testid='whats-new-stats'
+                                        >
+                                            {statsLabel(stats[card.id])}
+                                        </Typography>
+                                    </Stack>
+                                    <Tooltip
+                                        title={
+                                            card.active ? 'Hide from members' : 'Show to members'
+                                        }
                                     >
-                                        <EditIcon />
-                                    </IconButton>
-                                </Tooltip>
-                                <Tooltip title='Delete'>
-                                    <IconButton color='error' onClick={() => setToDelete(card)}>
-                                        <DeleteIcon />
-                                    </IconButton>
-                                </Tooltip>
+                                        <Switch
+                                            checked={card.active}
+                                            onChange={() => void onToggleActive(card)}
+                                            disabled={saveRequest.isLoading()}
+                                        />
+                                    </Tooltip>
+                                    <Tooltip title='Edit'>
+                                        <IconButton
+                                            onClick={() => {
+                                                setEditingId(card.id);
+                                                setDraft(toDraft(card));
+                                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                            }}
+                                        >
+                                            <EditIcon />
+                                        </IconButton>
+                                    </Tooltip>
+                                    <Tooltip title='Delete'>
+                                        <IconButton color='error' onClick={() => setToDelete(card)}>
+                                            <DeleteIcon />
+                                        </IconButton>
+                                    </Tooltip>
+                                </Stack>
                             </Stack>
-                        </Stack>
-                    ))}
+                        );
+                    })}
                 </Stack>
             )}
 

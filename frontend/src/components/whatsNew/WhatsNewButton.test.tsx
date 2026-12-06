@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
     cards: [] as unknown[],
     unreadCount: 0,
     markAllSeen: vi.fn(),
+    track: vi.fn((_: unknown) => Promise.resolve({ data: {} })),
 }));
 
+vi.mock('@/api/whatsNewApi', () => ({ listWhatsNewCards: vi.fn(), trackWhatsNew: mocks.track }));
 vi.mock('@/auth/Auth', () => ({ useAuth: () => ({ user: { isAdmin: mocks.isAdmin } }) }));
 vi.mock('@/components/navigation/Link', () => ({
     Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -37,6 +39,7 @@ afterEach(() => {
     mocks.cards = [];
     mocks.unreadCount = 0;
     mocks.markAllSeen.mockClear();
+    mocks.track.mockClear();
 });
 
 function renderOpen() {
@@ -78,6 +81,23 @@ describe('WhatsNewButton', () => {
 
         fireEvent.click(screen.getByTestId('whats-new-mark-read'));
         expect(mocks.markAllSeen).toHaveBeenCalledTimes(1);
+    });
+
+    it('records the shown cards as viewed', () => {
+        mocks.cards = [
+            {
+                type: 'WHATS_NEW',
+                id: 'viewed-card',
+                title: 'Seen',
+                description: '',
+                link: '/a',
+                active: true,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+            },
+        ];
+        renderOpen();
+        expect(mocks.track).toHaveBeenCalledWith({ event: 'view', cardIds: ['viewed-card'] });
     });
 
     it('hides Mark as read when nothing is unread', () => {
