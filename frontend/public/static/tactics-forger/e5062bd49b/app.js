@@ -1113,13 +1113,14 @@ function calibrationProgressCard() {
   const me = { ...calPeople.list.find((p) => p.me), ...myProfile() };
   const players = calPeople.list.map((p) => (p.me ? me : p));
   const inCohort = (c) => players.filter((p) => p.cohort === c);
-  const dojoHave = (t) => sum(DOJO_COHORTS.map((c) => cohortTierProgress(inCohort(c), t.per)));
-  const dojoGoal = (t) => DOJO_COHORTS.length * READY_PLAYERS * t.per;
-  const dt = RATING_TIERS.find((t) => dojoHave(t) < dojoGoal(t)) ?? RATING_TIERS.at(-1);
-  const dHave = dojoHave(dt), dGoal = dojoGoal(dt);
+  // Counted in Dojoers: each tier needs READY_PLAYERS Dojoers per cohort with t.per puzzles played.
+  const dojoHave = (t) => sum(DOJO_COHORTS.map((c) => cohortTierDone(inCohort(c), t.per)));
+  const dojoGoal = DOJO_COHORTS.length * READY_PLAYERS;
+  const dt = RATING_TIERS.find((t) => dojoHave(t) < dojoGoal) ?? RATING_TIERS.at(-1);
+  const dHave = dojoHave(dt), dGoal = dojoGoal;
   const mine = me.cohort ? inCohort(me.cohort) : null;
-  const ct = mine && (RATING_TIERS.find((t) => cohortTierProgress(mine, t.per) < READY_PLAYERS * t.per) ?? RATING_TIERS.at(-1));
-  const cHave = ct ? cohortTierProgress(mine, ct.per) : 0, cGoal = ct ? READY_PLAYERS * ct.per : 0;
+  const ct = mine && (RATING_TIERS.find((t) => cohortTierDone(mine, t.per) < READY_PLAYERS) ?? RATING_TIERS.at(-1));
+  const cHave = ct ? cohortTierDone(mine, ct.per) : 0, cGoal = READY_PLAYERS;
   const n = me.attempts || 0;
   // Bars pulse when your last puzzle moved them.
   if (calPeople.last != null && n > calPeople.last) calPeople.bumpAt = Date.now();
@@ -1130,20 +1131,28 @@ function calibrationProgressCard() {
   const row = (label, tier, have, goal) => `<div class="cp-row">
       <div class="cp-top"><span>${label}</span><b>${fmtPct(have, goal)}</b></div>
       <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(have, goal)}%"></div></div>
-      <small><b>${tier.name}</b> · ±${tier.pm} · ${have.toLocaleString()} / ${goal.toLocaleString()} puzzles</small></div>`;
+      <small><b>${have.toLocaleString()} / ${goal.toLocaleString()}</b> Dojoers calibrated${have < goal ? ` · <b>${(goal - have).toLocaleString()}</b> more needed` : ''}</small></div>`;
   // Phones: the right column is hidden, so a slim strip under the header shows the same two bars.
   const strip = document.getElementById('calStrip');
   if (strip) {
     const mini = (label, have, goal) => `<span class="cs-item"><span class="cs-label">${label}</span><span class="cp-bar ${bump ? 'bump' : ''}"><span style="width:${pct(have, goal)}%"></span></span><b>${fmtPct(have, goal)}</b></span>`;
     strip.innerHTML = `<span class="cs-title">Calibration</span>${mini('Dojo', dHave, dGoal)}${ct ? mini('Cohort', cHave, cGoal) : ''}`;
-    strip.title = `Rating calibration: Dojo-wide ${dt.name} ${fmtPct(dHave, dGoal)}${ct ? `, your cohort ${ct.name} ${fmtPct(cHave, cGoal)}` : ''}. ${n.toLocaleString()} puzzles played by you (misses and repeats count too).`;
+    strip.title = `Rating calibration: Dojo-wide ${dt.name} ${fmtPct(dHave, dGoal)}${ct ? `, your cohort ${ct.name} ${fmtPct(cHave, cGoal)}` : ''}. ${n >= dt.per ? 'You are calibrated.' : `You: ${n} / ${dt.per} puzzles to calibrate.`}`;
     strip.hidden = false;
   }
   return `<div class="tp-card cal-card">
-    <div class="tp-head"><b>Rating calibration</b><span title="Every puzzle you have played counts, misses and repeats too">${n.toLocaleString()} played by you</span></div>
-    <p class="cp-intro">Every puzzle you play makes everyone's ratings more accurate.</p>
+    <div class="tp-head"><b>Rating calibration</b><span>${n >= dt.per ? `You ✓ calibrated` : `You: ${n} / ${dt.per}`}</span></div>
+    <p class="cp-intro">Next tier: <b>${dt.name}</b> (ratings within ±${dt.pm}). A Dojoer is calibrated after <b>${dt.per}</b> puzzles; each cohort needs ${READY_PLAYERS}.</p>
     ${row('Dojo-wide', dt, dHave, dGoal)}
     ${ct ? row(`Your cohort · ${esc(me.cohort)}`, ct, cHave, cGoal) : ''}
+    <div class="cp-sub">Dojo totals</div>
+    ${[['Puzzles solved', sum(players.map((p) => p.solved || 0))], ['Sets cleared', sum(players.map((p) => p.setsCleared || 0))]].map(([label, v]) => {
+      const goal = nextMilestone(v);
+      return `<div class="cp-row">
+      <div class="cp-top"><span>${label}</span><b>${v.toLocaleString()}</b></div>
+      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(v, goal)}%"></div></div>
+      <small>Next milestone <b>${goal.toLocaleString()}</b> · ${(goal - v).toLocaleString()} to go</small></div>`;
+    }).join('')}
     <a class="tp-link" href="#/leaderboard">Community ${ICON.chevron}</a>
   </div>`;
 }
@@ -3065,8 +3074,12 @@ const RATING_TIERS = [
   { name: 'Precise', per: 300, pm: 20 },
 ];
 const READY_PER = RATING_TIERS[1].per; // a player counts as "ready" at this many puzzles
-const cohortTierProgress = (list, per) =>
-  sum(list.map((p) => p.attempts || 0).sort((x, y) => y - x).slice(0, READY_PLAYERS).map((n) => Math.min(n, per)));
+// Next Dojo-wide milestone above v: 1, 2, 5, 10, 20, 50, ... (so a bar always has a target).
+function nextMilestone(v) {
+  for (let m = 1; ; m *= 10) for (const k of [1, 2, 5]) if (k * m > v) return k * m;
+}
+// Dojoers in a cohort who count toward a tier (played per+ puzzles), capped at READY_PLAYERS.
+const cohortTierDone = (list, per) => Math.min(READY_PLAYERS, list.filter((p) => (p.attempts || 0) >= per).length);
 const cohortReady = (list) => list.filter((p) => (p.attempts || 0) >= READY_PER).length;
 const cohortOrder = (c) => Number(String(c).match(/\d+/)?.[0] ?? 9999);
 function communityStats(players) {
@@ -3075,6 +3088,7 @@ function communityStats(players) {
     return {
       players: list.length,
       solved: sum(list.map((p) => p.solved || 0)),
+      sets: sum(list.map((p) => p.setsCleared || 0)),
       attempts,
       ms: sum(list.map((p) => (p.attempts || 0) * (p.avgMs || 0))),
       accuracy: attempts ? sum(list.map((p) => (p.accuracy || 0) * (p.attempts || 0))) / attempts : null,
@@ -3103,8 +3117,8 @@ function communitySection(players, myCohort) {
   const when = liveLeaderboard.cache?.at ? new Date(liveLeaderboard.cache.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null;
   // Dojo-wide: one bar per tier, from every Dojo cohort (empty ones count as 0).
   const tiers = RATING_TIERS.map((t) => {
-    const goal = DOJO_COHORTS.length * READY_PLAYERS * t.per;
-    const have = sum(DOJO_COHORTS.map((c) => cohortTierProgress(inCohort(c), t.per)));
+    const goal = DOJO_COHORTS.length * READY_PLAYERS;
+    const have = sum(DOJO_COHORTS.map((c) => cohortTierDone(inCohort(c), t.per)));
     return { ...t, goal, have, done: have >= goal };
   });
   const myReady = mine ? cohortReady(inCohort(myCohort)) : 0;
@@ -3118,11 +3132,19 @@ function communitySection(players, myCohort) {
       <div><b>${st.all.accuracy == null ? '–' : `${Math.round(st.all.accuracy * 100)}%`}</b><small>first-try accuracy</small></div>
     </div>
     <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Dojo-wide rating accuracy</b><span>puzzles played that count</span></div>
-      <p>The more puzzles everyone plays, the more accurate everyone's cohort rating gets. Each tier needs ${READY_PLAYERS} players in every one of the ${DOJO_COHORTS.length} cohorts with enough puzzles.</p>
+      <div class="cm-goal-top"><b>Dojo-wide rating accuracy</b><span>Dojoers calibrated</span></div>
+      <p>The more puzzles everyone plays, the more accurate everyone's cohort rating gets. Each tier needs ${READY_PLAYERS} Dojoers in every one of the ${DOJO_COHORTS.length} cohorts (${(DOJO_COHORTS.length * READY_PLAYERS).toLocaleString()} in all) to play enough puzzles.</p>
       ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b>${t.name}</b> · ratings within ±${t.pm} · ${t.per} puzzles each</span><span>${t.done ? '✓ ' : ''}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
+        <div class="cm-goal-top"><span><b>${t.name}</b> · ratings within ±${t.pm} · ${t.per} puzzles each</span><span>${t.done ? '✓ ' : `${(t.goal - t.have).toLocaleString()} more needed · `}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
         ${bar(t.have, t.goal)}</div>`).join('')}
+    </div>
+    <div class="cm-goal all">
+      <div class="cm-goal-top"><b>Dojo milestones</b><span>everyone together</span></div>
+      ${[['Puzzles solved', st.all.solved], ['Sets cleared', st.all.sets]].map(([label, v]) => {
+        const goal = nextMilestone(v);
+        return `<div class="cm-tier"><div class="cm-goal-top"><span><b>${label}</b> · next milestone ${goal.toLocaleString()}</span><span>${(goal - v).toLocaleString()} to go · ${v.toLocaleString()} / ${goal.toLocaleString()}</span></div>
+        ${bar(v, goal)}</div>`;
+      }).join('')}
     </div>
     ${mine ? `<div class="cm-goal ${myReady >= READY_PLAYERS ? 'done' : ''}">
       <div class="cm-goal-top"><b>${esc(myCohort)}</b><span>${myReady.toLocaleString()} / ${READY_PLAYERS} players ready</span></div>

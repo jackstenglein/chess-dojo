@@ -1171,3 +1171,5 @@ a.us-row:hover span { color: var(--cat); }
 /* No empty slot between the puzzle info and Settings while there's no button to show. */
 .play-side .controls:empty { display: none; }
 .play-side .puzzle-meta:empty { display: none; }
+.cal-card .cp-intro b { color: var(--text); font-weight: 600; }
+.cal-card .cp-sub { margin: 4px 0 -4px; padding-top: 10px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
