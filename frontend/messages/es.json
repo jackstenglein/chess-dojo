@@ -1160,7 +1160,9 @@
             "performanceWhite": "Rendimiento con blancas",
             "performanceBlack": "Rendimiento con negras",
             "sessionSummary": "{count, plural, one {# partida} other {# partidas}} · Puntuación: {score}/{count}",
-            "sessionPerformance": "Rendimiento {rating}"
+            "sessionPerformance": "Rendimiento {rating}",
+            "importing": "Importando partidas de {platform}… {count, plural, one {# partida} other {# partidas}} hasta ahora. Solo tarda un poco la primera vez.",
+            "importError": "No se pudieron importar todas las partidas de {platform} en este momento. Mostramos lo que tenemos hasta ahora; lo intentaremos de nuevo más tarde."
         },
         "graduationShare": {
             "title": "¡Comparte tu progreso!",
