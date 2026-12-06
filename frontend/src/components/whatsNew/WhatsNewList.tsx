@@ -2,11 +2,12 @@
 
 import { WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { Stack } from '@mui/material';
-import { isWhatsNewUnread } from './useWhatsNew';
+import { useEffect } from 'react';
+import { isWhatsNewUnread, trackWhatsNewCards } from './useWhatsNew';
 import { useWhatsNewCardClick } from './useWhatsNewCardClick';
 import { WhatsNewCardItem } from './WhatsNewCardItem';
 
-/** A list of clickable What's New cards. */
+/** A list of clickable What's New cards. Showing it records the cards as viewed. */
 export function WhatsNewList({
     cards,
     lastSeen,
@@ -19,6 +20,13 @@ export function WhatsNewList({
     onDone?: () => void;
 }) {
     const onClick = useWhatsNewCardClick(onDone);
+
+    const ids = cards.map((c) => c.id).join(',');
+    useEffect(() => {
+        if (ids) {
+            trackWhatsNewCards('view', ids.split(','));
+        }
+    }, [ids]);
 
     return (
         <Stack spacing={1}>
