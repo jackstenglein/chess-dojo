@@ -4697,7 +4697,7 @@
             "hiddenHelp": "Enregistrée mais pas affichée aux membres.",
             "noTiers": "Choisissez au moins un niveau payant.",
             "showToVisitors": "Montrer aussi aux visiteurs non connectés",
-            "showToVisitorsHelp": "Sur la page d’accueil, tout en haut.",
+            "showToVisitorsHelp": "Affichée sous la barre du haut sur toutes les pages.",
             "hasCode": "Afficher un code de réduction",
             "hasLink": "Afficher un bouton avec lien",
             "linkUrl": "Lien",
@@ -4719,7 +4719,7 @@
         "admin": {
             "title": "Bannières",
             "back": "Retour aux outils d'administration",
-            "description": "Les bannières s'affichent sous les onglets du profil dans le plan d'entraînement des membres. Chacune a son public, ses dates et sa couleur. Un membre voit toutes les bannières actives qui lui sont destinées, la plus récente en premier, chacune d'une couleur différente.",
+            "description": "Les bannières s’affichent sous la barre du haut sur toutes les pages. Chacune a son public, ses dates et sa couleur. Un membre voit toutes les bannières actives qui lui sont destinées, la plus récente d’abord, chacune d’une couleur différente.",
             "newBanner": "Nouvelle bannière",
             "blankBanner": "Bannière vide",
             "wccTemplate": "Promo du Championnat du monde",
