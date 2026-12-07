@@ -874,6 +874,7 @@ input, textarea { caret-color: var(--accent); }
 .uc-units div { display: flex; flex-direction: column; align-items: center; }
 .uc-units small { color: var(--muted); font-size: 12px; }
 .uc-units b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.uc-units em { margin-top: 2px; font-style: normal; font-size: 11px; color: var(--cat); }
 .unlock-card .placed-note { margin-top: 14px; }
 .unlock-card .controls { margin-top: 18px; }
 .unlock-card .btn.primary { background: var(--cat); border-color: var(--cat); color: #000; }
@@ -1111,8 +1112,7 @@ a.us-row:hover span { color: var(--cat); }
 @media (max-width: 760px) { .cat-ranks { grid-template-columns: 1fr; gap: 8px; } }
 
 /* Dashboard top section: "Ratings" header (like Leaderboard) with the overall rating on the right. */
-.hr-head { margin-bottom: 14px; display: grid; grid-template-columns: 1fr auto 1fr; }
-.hr-head h2 { justify-self: start; }
+.hr-head { margin-bottom: 0; display: flex; align-items: center; justify-content: flex-start; gap: 18px; }
 .hr-total { display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: 12px; row-gap: 6px;
   padding: 8px 16px; border-radius: var(--r-m); background: linear-gradient(180deg, rgba(48,209,88,.14), rgba(48,209,88,.04));
   box-shadow: inset 0 0 0 1px rgba(48,209,88,.22); }
@@ -1194,7 +1194,7 @@ button.cp-row.cp-switch:hover { background: rgba(255,255,255,.04); }
 button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translateX(2px); }
 
 /* Weekly rating updates: the note under the Ratings heading and the once-a-week recap card. */
-.hr-next { margin: -20px 0 0; font-size: 12.5px; color: var(--muted); }
+.hr-next { margin: 0 0 0 auto; font-size: 12.5px; color: var(--muted); text-align: right; }
 .hr-next b { color: var(--text); }
 .weekly-update { margin-bottom: 16px; background: var(--panel); border-radius: var(--r-xl); padding: 16px 22px; border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
 .wu-head { display: flex; justify-content: space-between; align-items: center; }
@@ -1261,3 +1261,16 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .wr-pick select { background: var(--panel-2); color: var(--text); border: 0; border-radius: var(--r-s); padding: 8px 12px; font: inherit; font-weight: 600; }
 .wr-arrow { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--panel-2); color: var(--text); text-decoration: none; font-size: 20px; }
 .wr-arrow.off { opacity: .3; pointer-events: none; }
+
+/* Rated boxes: the rating sits in the header (no full ring), rows start right under it. */
+.cat-card.done { gap: 12px; padding: 16px; }
+.cc-rating { display: block; padding: 2px 0 12px; border-bottom: 1px solid var(--sep); font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -.02em; color: var(--cat); font-variant-numeric: tabular-nums; }
+.cat-card.done .cc-units li { font-size: 13px; }
+.cat-card.done .cc-units li:last-child { border-bottom: 0; }
+.cat-card.done .cc-btn { margin-top: auto; }
+@media (max-width: 760px) {
+  .cat-card.done { display: flex; align-items: stretch; text-align: left; }
+  .cat-card.done .cc-head { justify-content: flex-start; align-self: stretch; }
+  .cat-card.done .cc-units, .cat-card.done .cc-btn { align-self: stretch; width: auto; }
+  .cc-rating { font-size: 32px; }
+}

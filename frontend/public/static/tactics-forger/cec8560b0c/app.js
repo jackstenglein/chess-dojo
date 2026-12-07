@@ -51,7 +51,8 @@ const offline = {
 function loadProgress() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return JSON.parse(raw);
+    const saved = raw && JSON.parse(raw);
+    if (saved && !(SANDBOX === 'weekly' && !saved.sessions?.length)) return saved; // an empty demo save gets the demo
   } catch {}
   if (SANDBOX === 'weekly') return demoWeeklyProgress();
   return { xp: 0, themes: {}, streak: 0, lastDay: null, solved: 0 };
@@ -618,6 +619,7 @@ function placeStart(tr, rating, auto) {
 // below you: Middlegames jumps to the tier for it, and each Openings/Endgames section moves its
 // ladder to just under that section's rating. It only ever moves you up (your progress is kept),
 // and the easier stages stay open.
+const placedStarts = {}; // unit -> where its ladder now starts (shown on the placement-done screen)
 function placeFromPlacement(tr) {
   const r = trackRating(tr).rating;
   if (r == null) return;
@@ -640,13 +642,19 @@ function placeFromPlacement(tr) {
       for (const [min, n] of meta.bandSets) if (min < from) flat += n;
       if (flat >= meta.sets) flat = Math.max(0, meta.sets - meta.bandSets.at(-1)[1]); // keep the top rung
       const tp = (store(tr)[meta.key] ??= { frontier: 0, stars: {}, start: 0 });
-      if ((tp.at ?? 0) < flat) { tp.at = flat; moved = `Your ${TRACKS[tr].label} sections now start near your rating.`; }
+      if ((tp.at ?? 0) < flat) { tp.at = flat; placedStarts[u] = bandOfFlat(meta, flat).min; moved = `Your ${TRACKS[tr].label} sections now start near your rating.`; }
     }
   }
+  (progress.placedFrom ??= {})[tr] = true;
   ringView[tr] = undefined;
   engineCache = { n: -1 };
   saveProgress();
   return moved ? `${moved} Easier stages stay open.` : '';
+}
+// Tabs placed before this ran when placement finished (or rated by earlier play): move them up once.
+function catchUpPlacement(tr) {
+  if (progress.placedFrom?.[tr] || !catalog(tr) || !trackRating(tr).calibrated) return;
+  placeFromPlacement(tr);
 }
 document.addEventListener('click', (e) => {
   const pick = e.target.closest('[data-start-pick]');
@@ -1448,7 +1456,7 @@ function route() {
   if (view === 'practice') return (location.hash = '#/custom'); // old name
   const nav = isHub ? 'home' : view === 'weekly' ? 'stats'
     : ['sessions', 'leaderboard', 'custom', 'review', 'stats'].includes(view) ? view
-    : (view === 'placement' || view === 'calibrate') && TRACKS[key] ? key : tr; // placement: light up the tab being placed
+    : ['placement', 'calibrate', 'placed'].includes(view) && TRACKS[key] ? key : tr; // placement: light up the tab being placed
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
   revealActiveTab();
   if (isHub) {
@@ -1464,9 +1472,12 @@ function route() {
   if (view === 'review') return showReview();
   if (view === 'placement' || view === 'calibrate') return showCalibration(key || 'tactics');
   if (view === 'placement-history') return showPlacementHistory();
+  // Sandbox only: preview the placement-done screen (#/placed/<tab>).
+  if (view === 'placed' && SANDBOX != null && TRACKS[key]) return unlockResult(key, placeFromPlacement(key));
   if (!indexes[tr]) tr = 'tactics';
   setTrack(tr);
   ensureStart(tr); // first visit: start the ladder at your rating start
+  catchUpPlacement(tr);
   renderStats(); // header highlights this tab's rank
   if (tr === 'openings') {
     // You start with just a White opening; Black ladders ask for your Black pick first.
@@ -2902,7 +2913,7 @@ function unlockResult(tr, moved) {
     <span class="cc-icon">${CAT_LOOK[tr].icon}</span>
     <small class="uc-kicker">Your ${L} rating</small>
     <div class="uc-rating">${trackRating(tr).rating}</div>
-    ${units.length > 1 ? `<div class="uc-units">${units.map((x) => `<div><small>${esc(unitName(x.unit))}</small><b>${Math.round(x.est)}</b></div>`).join('')}</div>` : ''}
+    ${units.length > 1 ? `<div class="uc-units">${units.map((x) => `<div><small>${esc(unitName(x.unit))}</small><b>${Math.round(x.est)}</b>${placedStarts[x.unit] ? `<em>Starts at ${placedStarts[x.unit]}</em>` : ''}</div>`).join('')}</div>` : ''}
     ${moved ? `<p class="placed-note">${moved.replace(' Easier stages stay open.', '')}</p>` : ''}
     <div class="controls center"><a class="btn primary" href="${hrefHome(tr)}">Start training</a><a class="btn ghost" href="#">Dashboard</a></div>
   </div></div>`);
@@ -2964,10 +2975,9 @@ function catCard(tr, i, next) {
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
       <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3>${c.done ? '' : `<small>Step ${i + 1} · ${c.total} puzzles</small>`}${status ? `<small>${status}</small>` : ''}</div></div>
-    <div class="cc-ring">${catRing(c.done ? 1 : c.have / c.total)}
-      <div class="cc-center">${c.done
-        ? `<b>${trackRating(tr).rating}</b>`
-        : `<b>${c.have}</b><small>of ${c.total}</small>`}</div></div>
+    ${c.done ? `<b class="cc-rating">${trackRating(tr).rating}</b>` : ''}
+    ${c.done ? '' : `<div class="cc-ring">${catRing(c.have / c.total)}
+      <div class="cc-center"><b>${c.have}</b><small>of ${c.total}</small></div></div>`}
     <ul class="cc-units">${rows.map(([name, n, note, u, slot]) => {
       const rated = n >= c.need;
       return `<li class="${rated ? 'ok' : ''}"><span class="cu-name${name ? ' has-tip' : ''}" data-tip="${esc(name)}">${slot ? `<em class="cu-slot">${esc(slot)}</em>` : ''}${esc(short(name))}</span>
@@ -3016,8 +3026,8 @@ function weeklyNote() {
   const now = clockNow(), next = nextUpdate(now), h = (next - now) / 36e5;
   const when = h < 1 ? 'within the hour' : h < 24 ? `in ${Math.floor(h)} hour${Math.floor(h) === 1 ? '' : 's'}` : `in ${Math.ceil(h / 24)} day${Math.ceil(h / 24) === 1 ? '' : 's'}`;
   const n = ratingEngine().pending;
-  const first = lastUpdate(now) == null ? `Weekly rating updates start ${new Date(WEEKLY.start).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}` : 'Ratings update every Friday morning';
-  return `<p class="hr-next" title="Your puzzles count at the update: new ones in full, repeats at 25% (once per puzzle per week). Ratings stay the same between updates.">${first} · next ${when}${n ? ` · <b>${n.toLocaleString()}</b> puzzle${n === 1 ? '' : 's'} count then` : ''} · <a href="#/stats/weekly">Weekly report</a></p>`;
+  const first = lastUpdate(now) == null ? `Weekly updates start ${new Date(WEEKLY.start).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}.` : 'Ratings update every Friday morning.';
+  return `<p class="hr-next" title="${first} Your puzzles count at the update: new ones in full, repeats at 25% (once per puzzle per week). Ratings stay the same between updates.">Next update ${when}${n ? ` · <b>${n.toLocaleString()}</b> puzzle${n === 1 ? '' : 's'}` : ''} · <a href="#/stats/weekly">Weekly report</a></p>`;
 }
 // After each weekly update: what changed since the one before, and why (the components that
 // moved most and how many puzzles counted). Shown once; closing it remembers the update.
@@ -3063,8 +3073,7 @@ document.addEventListener('click', (e) => {
 function ratingsPanel() {
   return `${weeklyUpdateCard()}<section class="hub-ratings">
     <div class="hb-head hr-head">
-      <h2>Ratings</h2>${overallBadge()}</div>
-    ${weeklyNote()}
+      <h2>Ratings</h2>${overallBadge()}${weeklyNote()}</div>
     <div class="cat-cards">${Object.keys(TRACKS).map((tr, i) => catCard(tr, i, null)).join('')}</div>
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
@@ -5293,6 +5302,7 @@ function mergeProgress(a, b) {
   if (bf) out.trainingBackfill = bf === Infinity ? -1 : bf;
   // The first cohort kept stays; the latest placement test counts.
   out.seed = older.seed ?? newer.seed;
+  if (a.placedFrom || b.placedFrom) out.placedFrom = { ...a.placedFrom, ...b.placedFrom };
   out.placement = [a.placement, b.placement].filter(Boolean).sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0];
   // Placement history: every test from either copy, once each, oldest first, minus deleted ones.
   const gone = new Set([...(a.placementsDeleted ?? []), ...(b.placementsDeleted ?? [])]);
