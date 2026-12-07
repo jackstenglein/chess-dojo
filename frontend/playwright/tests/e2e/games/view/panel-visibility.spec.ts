@@ -17,6 +17,8 @@ async function boardBounds(board: Locator) {
 
 test.beforeEach(async ({ page }) => {
     await page.route('**/user', (route) => route.fulfill({ json: user }));
+    // A banner loading after the board would push it down mid-test, so show none.
+    await page.route(/\/banners(\?|$)/, (route) => route.fulfill({ json: { banners: [] } }));
     await page.route('**/public/game/*/*', (route) =>
         route.fulfill({
             json: {
