@@ -221,26 +221,73 @@ function currentSession(create = true) {
 // attempt detail (index 5): { run, moves: [[uci, thinkMs, correct 0/1], ...], first: ms to first move,
 //   total: ms from your first turn to the end, solved: finished the line, sol: viewed solution, at: epoch ms,
 //   seen: times you'd played this puzzle before, wrong: wrong moves, idle: ms the tab was hidden mid-puzzle,
-//   acc: puzzleAccuracy 0-1 (rounded to 0.001) }
-// Puzzle accuracy (rating notes §7A), 0-1: each of your moves counts only if it was right on the first
-// try (a retry can't win it back). The first move is worth FIRST_MOVE_WEIGHT; the other moves share the
-// rest equally. A one-move puzzle is scored on that move alone. Moves never reached (you gave up or
-// viewed the solution) score 0. moveLog: [[uci, thinkMs, correct 0/1], ...] in the order played.
-const FIRST_MOVE_WEIGHT = 0.6; // candidates to test: 0.5, 0.6, 0.7
-function puzzleAccuracy(moveLog, nMoves, w = FIRST_MOVE_WEIGHT) {
+//   n: your moves in the puzzle, acc / spd / tb: scoreAttempt accuracy, speed and Thinking Bonus (0-1, rounded to 0.001) }
+// ---- Puzzle scoring (rating notes §7) -- begin --------------------------------------------------
+// Everything between the begin/end markers is pure (no app state), so scripts/test_scoring.mjs can
+// load it and re-score saved attempts with other weights. Scores are recorded with each attempt and
+// shown after placement puzzles; ratings don't use them yet (they still use solved first try / missed).
+const SCORING = {
+  firstMove: 0.6, // §7A: share of accuracy for the first move (candidates to test: 0.5, 0.6, 0.7)
+  // §7B: typical time per move of yours at puzzle rating 1500, doubling every 400 points up.
+  moveMs: 12000, doubleEvery: 400,
+  speedCurve: 1.5, // how sharply speed falls off: at the typical time you score 50%
+  // §7C: Thinking Bonus, up to +maxBonus of your speed score (so it can make up a small speed gap but
+  // not a large one). You qualify with the first move right on the first try and more than frontFrom
+  // of your time spent before it; the rest must then go faster than typical.
+  maxBonus: 0.25, frontFrom: 0.5, frontFull: 0.9,
+};
+// §7A accuracy, 0-1: each of your moves counts only if it was right on the first try (a retry can't
+// win it back). The first move is worth cfg.firstMove; the other moves share the rest equally. A
+// one-move puzzle is scored on that move alone. Moves never reached (gave up, viewed the solution)
+// score 0. moveLog: [[uci, thinkMs, correct 0/1], ...] in the order played.
+function puzzleAccuracy(moveLog, nMoves, cfg = SCORING) {
   if (!nMoves) return 0;
-  const firstTry = [];
-  let k = 0;
-  for (const [, , ok] of moveLog) {
-    if (k >= nMoves) break;
-    firstTry[k] ??= !!ok;
-    if (ok) k++;
-  }
-  if (nMoves === 1) return firstTry[0] ? 1 : 0;
-  let a = firstTry[0] ? w : 0;
-  for (let i = 1; i < nMoves; i++) if (firstTry[i]) a += (1 - w) / (nMoves - 1);
+  const ft = firstTries(moveLog, nMoves);
+  if (nMoves === 1) return ft[0] ? 1 : 0;
+  let a = ft[0] ? cfg.firstMove : 0;
+  for (let i = 1; i < nMoves; i++) if (ft[i]) a += (1 - cfg.firstMove) / (nMoves - 1);
   return Math.min(1, a);
 }
+// For each of your moves: was it right on the first try? (undefined: never reached)
+function firstTries(moveLog, nMoves) {
+  const out = [];
+  let k = 0;
+  for (const [, , ok] of moveLog || []) {
+    if (k >= nMoves) break;
+    out[k] ??= !!ok;
+    if (ok) k++;
+  }
+  return out;
+}
+const typicalMs = (rating, nMoves, cfg = SCORING) => cfg.moveMs * Math.max(1, nMoves) * 2 ** (((rating || 1500) - 1500) / cfg.doubleEvery);
+// One attempt's scores, all 0-1 (bonus 0-cfg.maxBonus, a share added to speed: speed × (1 + bonus)):
+//  acc   §7A accuracy;
+//  speed §7B: your time against the typical time for the puzzle's rating and length (50% at typical,
+//        more when faster), times your accuracy, so fast wrong guesses earn little;
+//  bonus §7C Thinking Bonus: first move right on the first try, a large share of your time spent before
+//        it, then the rest played faster than typical for those moves (and right). One-move puzzles get
+//        none. Notes' example (5 moves, rated 2000): A 10:00 + 0:05 gets speed 10% +24% = 12%, still
+//        below B 1:00 + 7:00 at 14%, as B was over two minutes faster.
+// a: { moves: moveLog, n: your moves in the puzzle, rating, total: ms from your first turn to the end,
+//      first: ms before your first move, idle: ms the tab was hidden (left out of the times) }
+function scoreAttempt(a, cfg = SCORING) {
+  const acc = puzzleAccuracy(a.moves, a.n, cfg);
+  const idle = Math.max(0, a.idle || 0);
+  const total = Math.max(1, (a.total || 0) - idle);
+  const first = Math.max(0, Math.min(total, (a.first ?? total) - idle)); // a pause most likely came before move one
+  const typ = typicalMs(a.rating, a.n, cfg);
+  const speed = acc / (1 + (total / typ) ** cfg.speedCurve);
+  let bonus = 0;
+  const ft = firstTries(a.moves, a.n);
+  if (a.n > 1 && ft[0]) {
+    const front = Math.min(1, Math.max(0, (first / total - cfg.frontFrom) / (cfg.frontFull - cfg.frontFrom)));
+    const restTyp = (typ * (a.n - 1)) / a.n;
+    const quick = Math.min(1, Math.max(0, 1 - (total - first) / restTyp));
+    bonus = cfg.maxBonus * front * quick * acc;
+  }
+  return { acc, speed, bonus };
+}
+// ---- Puzzle scoring -- end ----------------------------------------------------------------------
 // Time the page is hidden (switched tab, locked phone) so timing-based scores can leave it out.
 const idleClock = { since: document.visibilityState === 'hidden' ? performance.now() : null, ms: 0 };
 document.addEventListener('visibilitychange', () => {
@@ -4099,6 +4146,9 @@ function exportData() {
       run: d.run, at: d.at, msToFirstMove: d.first, msTotal: d.total,
       finishedLine: !!d.solved, viewedSolution: !!d.sol,
       moves: (d.moves || []).map(([uci, thinkMs, correct]) => ({ uci, thinkMs, correct: !!correct })),
+      ...(d.idle != null ? { idleMs: d.idle, timesSeenBefore: d.seen, wrongMoves: d.wrong } : {}),
+      ...(d.acc != null ? { yourMoves: d.n, accuracy: d.acc, speed: d.spd, thinkingBonus: d.tb } : {}),
+      ...(d.pl ? { placement: true } : {}), ...(d.cal ? { calibration: true } : {}),
     } : {}),
   });
   const setRow = ([theme, flat, min, score, stars, tm]) => ({
@@ -5006,6 +5056,14 @@ function playRun(run) {
     }, 380);
   }
 
+  // This puzzle's §7 scores so far (see scoreAttempt).
+  function scoreNow(end) {
+    const p = run.puzzles[idx];
+    return scoreAttempt({
+      moves: moveLog, n: Math.floor(p.moves.length / 2), rating: p.rating,
+      total: end - tStart, first: moveLog[0]?.[1], idle: Math.max(0, idleSince(idleMark)),
+    });
+  }
   function solved(lastMove) {
     done = true;
     solvedLine = true;
@@ -5016,8 +5074,10 @@ function playRun(run) {
       results[idx] = !failed;
       combo = failed ? combo : combo + 1;
       if (!failed) addSessionXp(xpPreview(run.puzzles[idx]));
-      const cur = puzzleAccuracy(moveLog, Math.floor(moves.length / 2));
-      status('', `<b>This puzzle ${Math.round(cur * 100)}%</b> <small>· ${accText([cur])} · ${results.filter((r) => r != null).length} of ${N} done</small>`);
+      const sc = scoreNow(tEnd);
+      const pct = (x) => `${Math.round(x * 100)}%`;
+      status('', `<b>Accuracy ${pct(sc.acc)} · Speed ${pct(sc.speed)}${sc.bonus >= 0.005 ? ` · <span title="Rewards calculating the solution before making your first move, when that preparation leads to accurate and efficient play.">Thinking Bonus +${Math.round(sc.bonus * 100)}%</span>` : ''}</b>
+        <small>${accText([sc.acc]).replace('Accuracy', 'Placement accuracy')} · ${results.filter((r) => r != null).length} of ${N} done</small>`);
     } else if (!failed) {
       results[idx] = true;
       combo++;
@@ -5100,9 +5160,10 @@ function playRun(run) {
       const sk = sessionKey(p.key, p.track);
       const seen = progress.puzzles[p.id]?.n ?? 0;
       const change = recordPuzzle(p, sk, results[idx], total);
-      const acc = puzzleAccuracy(moveLog, Math.floor(p.moves.length / 2));
+      const sc = scoreNow(end);
+      const r3 = (x) => Math.round(x * 1000) / 1000;
       if (placing) {
-        accs.push(acc);
+        accs.push(sc.acc);
         renderCombo();
       }
       if (change.firstSolve) newlySolved++;
@@ -5110,7 +5171,8 @@ function playRun(run) {
       recordAttempt(sk, p.rating, results[idx], (tDecided ?? end) - tStart, p.id, {
         run: runId, moves: moveLog, first: moveLog[0]?.[1] ?? null, total,
         solved: solvedLine ? 1 : 0, sol: sawSolution ? 1 : 0, at: Date.now(),
-        seen, wrong: moveLog.filter((m) => !m[2]).length, idle: Math.max(0, idleSince(idleMark)), acc: Math.round(acc * 1000) / 1000,
+        seen, wrong: moveLog.filter((m) => !m[2]).length, idle: Math.max(0, idleSince(idleMark)),
+        n: Math.floor(p.moves.length / 2), acc: r3(sc.acc), spd: r3(sc.speed), tb: r3(sc.bonus),
         ...(run.mode === 'placement' ? { pl: 1 } : {}),
         ...(run.mode === 'calibration' ? { cal: 1 } : {}),
       });
