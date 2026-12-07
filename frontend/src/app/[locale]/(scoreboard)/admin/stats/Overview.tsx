@@ -351,7 +351,11 @@ const CONVERSION_WINDOWS: {
         color: ['#f08a5d', '#b08bf0', '#3dbad7'][i],
         count: (row: AdminFirstPaymentMetrics) => row.withinMonths?.[months],
     })),
-    { label: 'Lifetime', color: FREE_COLOR, count: (row) => row.count },
+    {
+        label: '2+ years',
+        color: FREE_COLOR,
+        count: (row) => row.withinMonths && row.count - row.withinMonths[24],
+    },
 ];
 type PaymentMetric = 'averageDays' | 'medianDays' | 'percentage';
 
@@ -421,7 +425,7 @@ export function FirstPaymentChart({
         <LineCard
             key={metric}
             title='Time to first paid subscription'
-            subtitle='Time from account creation to first successful Stripe subscription payment, by payment month (UTC). Lifetime includes every first-time paying subscriber in the selected cohort.'
+            subtitle='Time from account creation to first successful Stripe subscription payment, by payment month (UTC). The 2+ years series shows payments made after the two-year anniversary.'
             action={
                 <Stack sx={{ gap: 1.5 }}>
                     <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
