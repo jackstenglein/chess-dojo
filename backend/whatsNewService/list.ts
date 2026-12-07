@@ -3,10 +3,12 @@
 import {
     getSubscriptionTier,
     SubscriptionTier,
+    User,
 } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
-    isWhatsNewCardForTier,
+    isWhatsNewCardForViewer,
     listWhatsNewCardsRequestSchema,
+    ListWhatsNewCardsResponse,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
@@ -16,44 +18,59 @@ import {
     success,
 } from '../directoryService/api';
 import { getUser } from '../directoryService/database';
-import { listAllCards, requireAdmin } from './database';
+import { listAllCards, listAllStats, listViewerEvents, requireAdmin } from './database';
 
 /** The max number of active cards returned to members. */
 const MEMBER_LIMIT = 20;
 
 /**
- * Lists What's New cards, newest first. Members get only the active cards meant for their
- * subscription tier (all, free or paid, and which paid tiers). Admins
- * passing includeInactive=true get every card.
+ * Lists What's New cards, pinned first and then newest first. Members get only the live
+ * cards meant for them (tier, cohort, account age, and not hidden after a click), plus
+ * which of those they have already viewed. Admins passing includeInactive=true get every
+ * card and its view and click counts.
  */
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         console.log('Event: %j', event);
         const request = parseEvent(event, listWhatsNewCardsRequestSchema);
+        const username = getUserInfo(event).username;
 
         if (request.includeInactive) {
-            await requireAdmin(getUserInfo(event).username);
-            return success({ cards: await listAllCards() });
+            await requireAdmin(username);
+            const [cards, stats] = await Promise.all([listAllCards(), listAllStats()]);
+            return success({ cards, stats } satisfies ListWhatsNewCardsResponse);
         }
 
-        const tier = await getCallerTier(getUserInfo(event).username);
-        const cards = (await listAllCards())
-            .filter((c) => c.active && isWhatsNewCardForTier(c, tier))
+        const [user, cards, events] = await Promise.all([
+            getCaller(username),
+            listAllCards(),
+            username ? listViewerEvents(username).catch(() => undefined) : undefined,
+        ]);
+        const viewer = {
+            tier: user ? getSubscriptionTier(user) : SubscriptionTier.Free,
+            cohort: user?.dojoCohort,
+            createdAt: user?.createdAt,
+            clickedIds: events?.click ?? new Set<string>(),
+        };
+        const now = new Date().toISOString();
+        const visible = cards
+            .filter((c) => isWhatsNewCardForViewer(c, viewer, now))
             .slice(0, MEMBER_LIMIT);
-        return success({ cards });
+        const viewedIds = visible.filter((c) => events?.view.has(c.id)).map((c) => c.id);
+        return success({ cards: visible, viewedIds } satisfies ListWhatsNewCardsResponse);
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }
 };
 
-/** Returns the caller's subscription tier, treating unknown callers as free. */
-async function getCallerTier(username: string): Promise<SubscriptionTier> {
+/** Returns the caller, or undefined if they are unknown. Unknown callers are treated as free. */
+async function getCaller(username: string): Promise<User | undefined> {
     if (!username) {
-        return SubscriptionTier.Free;
+        return undefined;
     }
     try {
-        return getSubscriptionTier(await getUser(username));
+        return await getUser(username);
     } catch {
-        return SubscriptionTier.Free;
+        return undefined;
     }
 }

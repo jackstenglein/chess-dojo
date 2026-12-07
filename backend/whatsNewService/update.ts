@@ -2,8 +2,10 @@
 
 import { GetItemCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
+import { dojoCohorts } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import {
     updateWhatsNewCardRequestSchema,
+    WHATS_NEW_CLEARABLE_FIELDS,
     WHATS_NEW_TYPE,
     WhatsNewCard,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
@@ -38,13 +40,40 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const definedFields = Object.fromEntries(
             Object.entries(fields).filter(([, v]) => v !== undefined),
         );
-        const card: WhatsNewCard = {
+        const card = {
             ...existing,
             ...definedFields,
             updatedAt: new Date().toISOString(),
-        };
+        } as WhatsNewCard & Record<(typeof WHATS_NEW_CLEARABLE_FIELDS)[number], unknown>;
+        for (const key of WHATS_NEW_CLEARABLE_FIELDS) {
+            if (card[key] === null) {
+                delete card[key];
+            }
+        }
         if (card.audience !== 'paid') {
             delete card.paidTiers;
+        }
+        if (card.publishAt && card.expiresAt && card.expiresAt <= card.publishAt) {
+            throw new ApiError({
+                statusCode: 400,
+                publicMessage: 'The card must expire after it goes live',
+            });
+        }
+        if (
+            card.minCohort &&
+            card.maxCohort &&
+            dojoCohorts.indexOf(card.maxCohort) < dojoCohorts.indexOf(card.minCohort)
+        ) {
+            throw new ApiError({
+                statusCode: 400,
+                publicMessage: 'The highest cohort must not be below the lowest',
+            });
+        }
+        if (!card.pinned) {
+            delete card.pinned;
+        }
+        if (!card.hideAfterClick) {
+            delete card.hideAfterClick;
         }
 
         await dynamo.send(
