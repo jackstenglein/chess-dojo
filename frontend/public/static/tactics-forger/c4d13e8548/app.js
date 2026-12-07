@@ -220,7 +220,27 @@ function currentSession(create = true) {
 // attempt: [themeKey, rating, firstTryOk 0/1, ms, puzzleId]
 // attempt detail (index 5): { run, moves: [[uci, thinkMs, correct 0/1], ...], first: ms to first move,
 //   total: ms from your first turn to the end, solved: finished the line, sol: viewed solution, at: epoch ms,
-//   seen: times you'd played this puzzle before, wrong: wrong moves, idle: ms the tab was hidden mid-puzzle }
+//   seen: times you'd played this puzzle before, wrong: wrong moves, idle: ms the tab was hidden mid-puzzle,
+//   acc: puzzleAccuracy 0-1 (rounded to 0.001) }
+// Puzzle accuracy (rating notes §7A), 0-1: each of your moves counts only if it was right on the first
+// try (a retry can't win it back). The first move is worth FIRST_MOVE_WEIGHT; the other moves share the
+// rest equally. A one-move puzzle is scored on that move alone. Moves never reached (you gave up or
+// viewed the solution) score 0. moveLog: [[uci, thinkMs, correct 0/1], ...] in the order played.
+const FIRST_MOVE_WEIGHT = 0.6; // candidates to test: 0.5, 0.6, 0.7
+function puzzleAccuracy(moveLog, nMoves, w = FIRST_MOVE_WEIGHT) {
+  if (!nMoves) return 0;
+  const firstTry = [];
+  let k = 0;
+  for (const [, , ok] of moveLog) {
+    if (k >= nMoves) break;
+    firstTry[k] ??= !!ok;
+    if (ok) k++;
+  }
+  if (nMoves === 1) return firstTry[0] ? 1 : 0;
+  let a = firstTry[0] ? w : 0;
+  for (let i = 1; i < nMoves; i++) if (firstTry[i]) a += (1 - w) / (nMoves - 1);
+  return Math.min(1, a);
+}
 // Time the page is hidden (switched tab, locked phone) so timing-based scores can leave it out.
 const idleClock = { since: document.visibilityState === 'hidden' ? performance.now() : null, ms: 0 };
 document.addEventListener('visibilitychange', () => {
@@ -1379,7 +1399,9 @@ function route() {
   cleanupBoard();
   if (view === 'standing') return (location.hash = '#/leaderboard'); // old name
   if (view === 'practice') return (location.hash = '#/custom'); // old name
-  const nav = isHub ? 'home' : view === 'weekly' ? 'stats' : ['sessions', 'leaderboard', 'custom', 'review', 'stats'].includes(view) ? view : tr;
+  const nav = isHub ? 'home' : view === 'weekly' ? 'stats'
+    : ['sessions', 'leaderboard', 'custom', 'review', 'stats'].includes(view) ? view
+    : (view === 'placement' || view === 'calibrate') && TRACKS[key] ? key : tr; // placement: light up the tab being placed
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
   revealActiveTab();
   if (isHub) {
@@ -2753,6 +2775,8 @@ function unitSummary(tr) {
     </details>
   </div>`;
 }
+// Pieces on the board other than kings and pawns, both sides together.
+const endgamePieces = (fen) => (fen.split(' ')[0].match(/[qrbnQRBN]/g) || []).length;
 async function showCalibration(tr) {
   if (!TRACKS[tr] || !indexes[tr] && !catalog(tr)) return (location.hash = '#');
   setTrack(tr);
@@ -2767,7 +2791,9 @@ async function showCalibration(tr) {
   const pools = {};
   for (const t of loaded.filter(Boolean)) {
     const u = unitOf(tr, t.key);
-    (pools[u] ??= []).push(...t.sets.flatMap((st) => st.puzzles.map((p) => ({ ...p, key: t.key, track: tr }))));
+    let ps = t.sets.flatMap((st) => st.puzzles.map((p) => ({ ...p, key: t.key, track: tr })));
+    if (tr === 'endgames') ps = ps.filter((p) => endgamePieces(p.fen) <= 4); // at most 4 pieces in all: Lichess's endgame tag lets in busy boards
+    (pools[u] ??= []).push(...ps);
   }
   const used = new Set();
   const pickNext = () => {
@@ -4575,17 +4601,46 @@ function savedBoardSize() {
     return 0;
   }
 }
+// Wide screens: in the right column, "White/Black to play" sits level with the middle of the board;
+// the Settings button sits level with the board's bottom edge.
+// Re-checked whenever the board or panel resizes.
+let statusObs = null;
+function alignStatus(page) {
+  statusObs?.disconnect();
+  const frame = page.querySelector('.board-frame');
+  const side = page.querySelector('.play-side');
+  const status = page.querySelector('#status');
+  if (!frame || !side || !status || typeof ResizeObserver === 'undefined') return;
+  const gear = page.querySelector('.play-settings');
+  const place = () => {
+    if (!status.isConnected) return statusObs?.disconnect();
+    if (innerWidth <= 700) return (status.style.marginTop = gear ? (gear.style.marginTop = '') : '');
+    status.style.marginTop = '0px';
+    if (gear) gear.style.marginTop = '0px';
+    const fr = frame.getBoundingClientRect(), st = status.getBoundingClientRect();
+    const mid = (fr.top + fr.bottom) / 2 - (st.top + st.bottom) / 2;
+    status.style.marginTop = mid > 0 ? `${Math.round(mid)}px` : '';
+    // The Settings button's bottom sits level with the board's bottom; opened, it grows downward.
+    if (gear) {
+      const drop = fr.bottom - gear.querySelector('summary').getBoundingClientRect().bottom;
+      gear.style.marginTop = drop > 0 ? `${Math.round(drop)}px` : '';
+    }
+  };
+  statusObs = new ResizeObserver(() => requestAnimationFrame(place));
+  statusObs.observe(frame);
+  gear?.addEventListener('toggle', place);
+  for (const c of side.children) if (c !== gear) statusObs.observe(c);
+  place();
+}
 let boardFit = null; // the open puzzle page's layout check, re-run when the window resizes
 window.addEventListener('resize', () => boardFit?.());
 function setupBoardResize(page) {
   const frame = page.querySelector('.board-frame');
   const handle = page.querySelector('.board-resize');
   const SIDE = 284; // the side panel's 260px plus the gap
-  // Side by side while both fit; a bigger board puts the puzzle panel underneath it.
-  const fit = () => {
-    const w = savedBoardSize();
-    page.classList.toggle('stacked', !!w && w > page.clientWidth - SIDE && page.clientWidth > 820);
-  };
+  // The puzzle panel always stays beside the board (phones stack them in CSS): a board bigger than
+  // the room left shrinks to fit (its grid column is minmax(0, --board-w)).
+  const fit = () => page.classList.remove('stacked');
   applyBoardSize(savedBoardSize());
   fit();
   boardFit = fit;
@@ -4593,12 +4648,11 @@ function setupBoardResize(page) {
     e.preventDefault();
     handle.setPointerCapture(e.pointerId);
     const x0 = e.clientX, y0 = e.clientY, w0 = frame.getBoundingClientRect().width;
-    const max = Math.max(BOARD_MIN, page.clientWidth);
+    const max = Math.max(BOARD_MIN, page.clientWidth > 700 ? page.clientWidth - SIDE : page.clientWidth);
     let w = w0;
     const move = (ev) => {
       w = Math.min(max, Math.max(BOARD_MIN, w0 + ((ev.clientX - x0) + (ev.clientY - y0)) / 2));
       applyBoardSize(w);
-      page.classList.toggle('stacked', w > page.clientWidth - SIDE && page.clientWidth > 820);
     };
     const up = () => {
       handle.removeEventListener('pointermove', move);
@@ -4678,13 +4732,13 @@ function playRun(run) {
       <div class="controls" id="controls"></div>
       ${run.rule ? `<p class="rule">${run.rule}</p>` : ''}
       <div class="live-session" id="liveSession"></div>
-      <section class="play-settings" aria-label="Settings">
-        <h3>Settings</h3>
+      <details class="play-settings">
+        <summary>Settings</summary>
         <label class="ps-row"><span>Board</span><select id="setBoard">${Object.entries(BOARDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <label class="ps-row"><span>Pieces</span><select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <div class="ps-row"><span id="lblSound">Sound</span><button class="ps-switch" id="setSound" type="button" role="switch" aria-labelledby="lblSound"></button></div>
         <div class="ps-row" title="Stop after each puzzle so you can review it before the next one"><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
-      </section>
+      </details>
     </aside>
   </div>`);
   $app.replaceChildren(page);
@@ -4696,6 +4750,7 @@ function playRun(run) {
   const $board = page.querySelector('#board');
   applyBoardLook($board);
   setupBoardResize(page);
+  alignStatus(page);
   const $setBoard = page.querySelector('#setBoard');
   const $setPieces = page.querySelector('#setPieces');
   const $setSound = page.querySelector('#setSound');
@@ -4733,7 +4788,16 @@ function playRun(run) {
 
   const $combo = page.querySelector('#combo');
   let combo = 0;
+  const placing = run.mode === 'placement' || run.mode === 'calibration'; // placement just shows accuracy
+  // Placement shows your average puzzle accuracy (puzzleAccuracy) over the puzzles finished so far.
+  // (Ratings still score each puzzle as solved first try or missed.)
+  const accs = [];
+  const accText = (more = []) => {
+    const all = [...accs, ...more];
+    return all.length ? `Accuracy ${Math.round((sum(all) / all.length) * 100)}%` : 'Accuracy –';
+  };
   const renderCombo = () => {
+    if (placing) return ($combo.innerHTML = `<span class="combo-streak">&nbsp;</span><span class="combo-safe">${accText()}</span>`);
     const score = results.filter(Boolean).length;
     const misses = results.filter((r) => r === false).length;
     const safe = run.passScore ? N - run.passScore - misses : null;
@@ -4852,8 +4916,8 @@ function playRun(run) {
     // You can pick up a piece before the opponent's first move too.
     cg.set({ orientation: player, fen: p.fen, turnColor: colorName(chess.turn()), lastMove: undefined, check: false, movable: { color: player, dests: new Map(), events: { after: onUserMove } } });
     renderPips();
-    // Only the theme name, where the run mixes themes (placement, custom, review).
-    $meta.innerHTML = run.mode !== 'set' ? esc(themeName(sessionKey(p.key, p.track))) : '';
+    // Only the theme name, where the run mixes themes (custom, review). Placement gives no hints.
+    $meta.innerHTML = ['practice', 'review'].includes(run.mode) ? esc(themeName(sessionKey(p.key, p.track))) : '';
     status('', `<span class="dot ${player}"></span> <b>${player === 'white' ? 'White' : 'Black'} to play</b>`);
     controls([]);
     later(playComputer, 550);
@@ -4948,7 +5012,13 @@ function playRun(run) {
     tDecided ??= performance.now();
     tEnd = performance.now();
     sync(lastMove);
-    if (!failed) {
+    if (placing) {
+      results[idx] = !failed;
+      combo = failed ? combo : combo + 1;
+      if (!failed) addSessionXp(xpPreview(run.puzzles[idx]));
+      const cur = puzzleAccuracy(moveLog, Math.floor(moves.length / 2));
+      status('', `<b>This puzzle ${Math.round(cur * 100)}%</b> <small>· ${accText([cur])} · ${results.filter((r) => r != null).length} of ${N} done</small>`);
+    } else if (!failed) {
       results[idx] = true;
       combo++;
       const p = run.puzzles[idx];
@@ -5030,12 +5100,17 @@ function playRun(run) {
       const sk = sessionKey(p.key, p.track);
       const seen = progress.puzzles[p.id]?.n ?? 0;
       const change = recordPuzzle(p, sk, results[idx], total);
+      const acc = puzzleAccuracy(moveLog, Math.floor(p.moves.length / 2));
+      if (placing) {
+        accs.push(acc);
+        renderCombo();
+      }
       if (change.firstSolve) newlySolved++;
       if (change.newBest) newBests++;
       recordAttempt(sk, p.rating, results[idx], (tDecided ?? end) - tStart, p.id, {
         run: runId, moves: moveLog, first: moveLog[0]?.[1] ?? null, total,
         solved: solvedLine ? 1 : 0, sol: sawSolution ? 1 : 0, at: Date.now(),
-        seen, wrong: moveLog.filter((m) => !m[2]).length, idle: Math.max(0, idleSince(idleMark)),
+        seen, wrong: moveLog.filter((m) => !m[2]).length, idle: Math.max(0, idleSince(idleMark)), acc: Math.round(acc * 1000) / 1000,
         ...(run.mode === 'placement' ? { pl: 1 } : {}),
         ...(run.mode === 'calibration' ? { cal: 1 } : {}),
       });
