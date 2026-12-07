@@ -2,6 +2,8 @@ import {
     Banner,
     CreateBannerRequest,
     ListBannersResponse,
+    TrackBannersRequest,
+    TrackPublicBannersRequest,
     UpdateBannerRequest,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
 import { AxiosResponse } from 'axios';
@@ -9,7 +11,8 @@ import { axiosService } from './axiosService';
 
 /**
  * Lists banners, newest start first.
- * @param all If true, every banner, including hidden and ended ones. Admins only.
+ * @param all If true, every banner, including hidden and ended ones, and its view, click
+ * and close counts. Admins only.
  */
 export function listBanners(all = false): Promise<AxiosResponse<ListBannersResponse>> {
     return axiosService.get<ListBannersResponse>('/banners', {
@@ -46,5 +49,24 @@ export function updateBanner({
 export function deleteBanner(id: string): Promise<AxiosResponse<{ id: string }>> {
     return axiosService.delete<{ id: string }>(`/banners/${encodeURIComponent(id)}`, {
         functionName: 'deleteBanner',
+    });
+}
+
+/** Records that the member saw, clicked or closed banners. Each member counts once. */
+export function trackBanners(request: TrackBannersRequest): Promise<AxiosResponse<unknown>> {
+    return axiosService.post('/banners/events', request, {
+        functionName: 'trackBanners',
+    });
+}
+
+/**
+ * Records that a visitor who is not signed in saw, clicked or closed banners. Needs no
+ * sign-in. Each visitor id counts once.
+ */
+export function trackPublicBanners(
+    request: TrackPublicBannersRequest,
+): Promise<AxiosResponse<unknown>> {
+    return axiosService.post('/public/banners/events', request, {
+        functionName: 'trackPublicBanners',
     });
 }

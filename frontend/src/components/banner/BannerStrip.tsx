@@ -2,7 +2,7 @@ import { BannerColor, BannerFields } from '@jackstenglein/chess-dojo-common/src/
 import { Check, ContentCopy } from '@mui/icons-material';
 import { Box, Button, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { MouseEvent, ReactNode, useEffect, useRef, useState } from 'react';
 
 /** Each banner color's background and text. */
 export const BANNER_PALETTE: Record<BannerColor, { bg: string; text: string }> = {
@@ -23,6 +23,7 @@ export function BannerStrip({
     banner,
     corners = 'bottom',
     actions,
+    onLinkClick,
     'data-testid': testId = 'banner',
 }: {
     banner: Pick<BannerFields, 'message' | 'code' | 'linkUrl' | 'linkLabel' | 'color'>;
@@ -33,6 +34,8 @@ export function BannerStrip({
     corners?: 'bottom' | 'none' | 'all';
     /** Controls shown at the right, such as close or edit. */
     actions?: ReactNode;
+    /** Called when the link button is clicked. It may hold off the navigation. */
+    onLinkClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
     'data-testid'?: string;
 }) {
     const t = useTranslations('banner');
@@ -79,6 +82,7 @@ export function BannerStrip({
                     {banner.linkUrl && (
                         <Button
                             href={banner.linkUrl}
+                            onClick={onLinkClick}
                             variant='contained'
                             size='small'
                             disableElevation

@@ -4825,7 +4825,12 @@
                 "ended": "[T] Ended",
                 "hidden": "[T] Hidden"
             },
-            "visitors": "[T] signed-out visitors"
+            "visitors": "[T] signed-out visitors",
+            "statsMembers": "[T] Members: seen by {views, number}",
+            "statsVisitors": "[T] Signed-out visitors: seen by {views, number}",
+            "statsClicked": "[T] {clicks, number} clicked",
+            "statsClickedRate": "[T] {clicks, number} clicked ({rate, number, percent})",
+            "statsClosed": "[T] {closes, number} closed"
         }
     }
 }

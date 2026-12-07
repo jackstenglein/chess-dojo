@@ -1,5 +1,5 @@
-# Deploys the banner service: the banners shown to members under the profile tabs,
-# which admins manage at /admin/banners.
+# Deploys the banner service: the banners shown under the navbar, which admins manage
+# at /admin/banners, and how many members and visitors saw, clicked and closed each one.
 
 service: chess-dojo-banners
 
@@ -51,6 +51,37 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:Query
+        Resource: !GetAtt BannersTable.Arn
+
+  track:
+    handler: track.handler
+    events:
+      - httpApi:
+          path: /banners/events
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource: !GetAtt BannersTable.Arn
+
+  trackPublic:
+    handler: trackPublic.handler
+    events:
+      - httpApi:
+          path: /public/banners/events
+          method: post
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
         Resource: !GetAtt BannersTable.Arn
 
   create:
