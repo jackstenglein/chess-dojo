@@ -4740,7 +4740,12 @@
                 "ended": "Terminato",
                 "hidden": "Nascosto"
             },
-            "visitors": "visitatori non connessi"
+            "visitors": "visitatori non connessi",
+            "statsMembers": "Membri: visto da {views, number}",
+            "statsVisitors": "Visitatori non connessi: visto da {views, number}",
+            "statsClicked": "{clicks, number} clic",
+            "statsClickedRate": "{clicks, number} clic ({rate, number, percent})",
+            "statsClosed": "{closes, number} chiuso"
         }
     },
     "material": {

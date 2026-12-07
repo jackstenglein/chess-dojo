@@ -11,6 +11,8 @@ import {
     BANNER_COLORS,
     BANNER_PAID_TIERS,
     BannerFields,
+    BannerStats,
+    EMPTY_BANNER_STATS,
     isBannerLive,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
 import { Add, ArrowBack, Delete, Edit, EmojiEvents, NoteAdd } from '@mui/icons-material';
@@ -66,6 +68,7 @@ export function AdminBannersPage() {
     const tBanner = useTranslations('banner');
     const tAudience = useTranslations('banner.audience');
     const [banners, setBanners] = useState<Banner[]>();
+    const [stats, setStats] = useState<Record<string, BannerStats>>({});
     const [editing, setEditing] = useState<Banner | BannerFields>();
     const [newMenu, setNewMenu] = useState<HTMLElement | null>(null);
     const [toDelete, setToDelete] = useState<Banner>();
@@ -73,7 +76,10 @@ export function AdminBannersPage() {
 
     useEffect(() => {
         listBanners(true)
-            .then((resp) => setBanners(resp.data.banners))
+            .then((resp) => {
+                setBanners(resp.data.banners);
+                setStats(resp.data.stats ?? {});
+            })
             // Before the banner service is deployed there is nothing to list.
             .catch(() => setBanners([]));
     }, []);
@@ -90,6 +96,22 @@ export function AdminBannersPage() {
             tiers: tiers.map((tr) => tAudience(`tiers.${tr}`)).join(', '),
         });
     };
+
+    // One line of counts, e.g. "Members: seen by 1,240 · 312 clicked (25%) · 80 closed".
+    const statsLine = (
+        label: 'statsMembers' | 'statsVisitors',
+        views: number,
+        clicks: number,
+        closes: number,
+        dismissible: boolean,
+    ) =>
+        [
+            t(label, { views }),
+            views > 0
+                ? t('statsClickedRate', { clicks, rate: clicks / views })
+                : t('statsClicked', { clicks }),
+            ...(dismissible || closes > 0 ? [t('statsClosed', { closes })] : []),
+        ].join(' · ');
 
     const onNew = () => {
         // A color no live banner uses yet, so a new banner stands apart from them.
@@ -126,6 +148,7 @@ export function AdminBannersPage() {
         try {
             await deleteBanner(toDelete.id);
             setBanners((prev) => prev?.filter((b) => b.id !== toDelete.id));
+            setStats(({ [toDelete.id]: _, ...rest }) => rest);
             setToDelete(undefined);
         } catch {
             setDeleteError(true);
@@ -191,6 +214,7 @@ export function AdminBannersPage() {
                 <Stack spacing={3}>
                     {banners.map((banner) => {
                         const status = bannerStatus(banner);
+                        const counts = stats[banner.id] ?? EMPTY_BANNER_STATS;
                         return (
                             <Box key={banner.id} data-testid='admin-banner'>
                                 <Box sx={{ opacity: status === 'live' ? 1 : 0.6 }}>
@@ -253,6 +277,32 @@ export function AdminBannersPage() {
                                               : t('closable')}
                                     </Typography>
                                 </Stack>
+                                <Typography
+                                    variant='body2'
+                                    color='text.secondary'
+                                    data-testid='admin-banner-stats'
+                                    sx={{ mt: 0.5 }}
+                                >
+                                    {statsLine(
+                                        'statsMembers',
+                                        counts.views,
+                                        counts.clicks,
+                                        counts.closes,
+                                        banner.dismissible,
+                                    )}
+                                    {(banner.showToVisitors || counts.visitorViews > 0) && (
+                                        <>
+                                            <br />
+                                            {statsLine(
+                                                'statsVisitors',
+                                                counts.visitorViews,
+                                                counts.visitorClicks,
+                                                counts.visitorCloses,
+                                                banner.dismissible,
+                                            )}
+                                        </>
+                                    )}
+                                </Typography>
                             </Box>
                         );
                     })}

@@ -12,6 +12,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
 import { DEFAULT_BANNER, SiteBanners } from './SiteBanners';
+import { resetBannerTracking } from './trackBanners';
 
 const api = vi.hoisted(() => ({
     listBanners: vi.fn(),
@@ -19,6 +20,8 @@ const api = vi.hoisted(() => ({
     createBanner: vi.fn(),
     updateBanner: vi.fn(),
     deleteBanner: vi.fn(),
+    trackBanners: vi.fn(() => Promise.resolve({})),
+    trackPublicBanners: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock('@/api/bannerApi', () => api);
 // The editor's date pickers need a localization provider; the dialog is not under test.
@@ -122,6 +125,7 @@ describe('SiteBanners', () => {
         vi.useRealTimers();
         vi.clearAllMocks();
         localStorage.clear();
+        resetBannerTracking();
     });
 
     it('shows the World Championship sale when banners cannot be loaded', async () => {
@@ -169,6 +173,8 @@ describe('SiteBanners', () => {
         renderBanners();
         fireEvent.click(await screen.findByLabelText('Dismiss'));
         expect(screen.queryByTestId('banner')).toBeNull();
+        expect(api.trackBanners).toHaveBeenCalledWith({ event: 'view', bannerIds: ['b1'] });
+        expect(api.trackBanners).toHaveBeenCalledWith({ event: 'close', bannerIds: ['b1'] });
         cleanup();
         renderBanners();
         await vi.waitFor(() => expect(api.listBanners).toHaveBeenCalledTimes(2));
@@ -223,6 +229,21 @@ describe('SiteBanners', () => {
         expect(screen.queryByTestId('banner-edit')).toBeNull();
         fireEvent.click(screen.getByLabelText('Dismiss'));
         expect(screen.queryByTestId('banner')).toBeNull();
+
+        // Each browser counts once, under a random id it keeps.
+        const visitorId = localStorage.getItem('banner-visitor-id');
+        expect(visitorId).toMatch(/^[0-9a-f-]{36}$/);
+        expect(api.trackPublicBanners).toHaveBeenCalledWith({
+            event: 'view',
+            bannerIds: ['b1'],
+            visitorId,
+        });
+        expect(api.trackPublicBanners).toHaveBeenCalledWith({
+            event: 'close',
+            bannerIds: ['b1'],
+            visitorId,
+        });
+        expect(api.trackBanners).not.toHaveBeenCalled();
     });
 
     it('shows visitors nothing when the public banners cannot be loaded', async () => {
@@ -243,5 +264,33 @@ describe('SiteBanners', () => {
         fireEvent.click(await screen.findByTestId('banner-edit'));
         expect(screen.getByTestId('banner-editor')).toBeTruthy();
         expect(screen.queryByLabelText('Dismiss')).toBeNull();
+        // Admins' own looks are not counted.
+        expect(api.trackBanners).not.toHaveBeenCalled();
+    });
+
+    it('records a click on the button, then follows the link', async () => {
+        vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+        api.listBanners.mockResolvedValue({ data: { banners: [banner({})] } });
+        const assign = vi.fn();
+        vi.stubGlobal('location', { assign });
+        try {
+            renderBanners();
+            const strip = await screen.findByTestId('banner');
+            fireEvent.click(within(strip).getByRole('link'));
+            expect(api.trackBanners).toHaveBeenCalledWith({ event: 'click', bannerIds: ['b1'] });
+            await vi.waitFor(() =>
+                expect(assign).toHaveBeenCalledWith(expect.stringMatching(/\/prices$/)),
+            );
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('does not count the built-in sale banner', async () => {
+        vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+        api.listBanners.mockRejectedValue(new Error('not deployed'));
+        renderBanners();
+        await screen.findByTestId('banner');
+        expect(api.trackBanners).not.toHaveBeenCalled();
     });
 });
