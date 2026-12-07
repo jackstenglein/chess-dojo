@@ -51,6 +51,7 @@ const publicPaths = [
     /^\/live-classes$/,
     /^\/class$/,
     /^\/rush$/,
+    /^\/sensei-review$/,
     /^\/privacy-policy$/,
 ];
 

@@ -1,6 +1,8 @@
 'use client';
 
+import { signupCta } from '@/app/[locale]/sensei-review/navCta';
 import { barlowCondensed } from '@/components/landing/fonts';
+import { usePathname } from '@/i18n/navigation';
 import { DonateIcon } from '@/style/DonateIcon';
 import { fontFamily } from '@/style/font';
 import { PresenterIcon } from '@/style/PresenterIcon';
@@ -157,6 +159,7 @@ function useNavbarItems(handleClose: () => void) {
 export const LargeMenuUnauthenticated = () => {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const t = useTranslations('navbar');
+    const signup = signupCta(usePathname(), t('signUp'));
 
     const handleOpen = (event: React.MouseEvent<HTMLElement>) => {
         setAnchorEl(event.currentTarget);
@@ -214,8 +217,8 @@ export const LargeMenuUnauthenticated = () => {
                 <Button href='/signin' color='dojoOrange' sx={{ fontWeight: 'bold' }}>
                     {t('signIn')}
                 </Button>
-                <Button href='/signup' color='dojoOrange' sx={{ fontWeight: 'bold' }}>
-                    {t('signUp')}
+                <Button href={signup.href} color='dojoOrange' sx={{ fontWeight: 'bold' }}>
+                    {signup.label}
                 </Button>
             </Stack>
         </>
@@ -226,6 +229,7 @@ export const ExtraSmallMenuUnauthenticated = () => {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
     const t = useTranslations('navbar');
+    const signup = signupCta(usePathname(), t('signUp'));
 
     const startItems = unauthenticatedStartItems(
         (item: string) => setOpenItems((v) => ({ ...v, [item]: !(v[item] || false) })),
@@ -302,7 +306,7 @@ export const ExtraSmallMenuUnauthenticated = () => {
                         {t('signIn')}
                     </Typography>
                 </MenuItem>
-                <MenuItem component='a' href='/signup'>
+                <MenuItem component='a' href={signup.href}>
                     <ListItemIcon>
                         <SensorOccupiedIcon />
                     </ListItemIcon>
@@ -311,7 +315,7 @@ export const ExtraSmallMenuUnauthenticated = () => {
                             textAlign: 'center',
                         }}
                     >
-                        {t('signUp')}
+                        {signup.label}
                     </Typography>
                 </MenuItem>
 

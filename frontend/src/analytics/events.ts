@@ -70,6 +70,9 @@ export enum EventType {
 
     // Class landing page
     ClassLead = 'class_lead',
+    SenseiReviewJoin = 'sensei_review_join',
+    SenseiReviewView = 'sensei_review_view',
+    SenseiReviewSample = 'sensei_review_sample',
 
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',
