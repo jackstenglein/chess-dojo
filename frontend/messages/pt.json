@@ -4825,7 +4825,12 @@
                 "ended": "Encerrado",
                 "hidden": "Oculto"
             },
-            "visitors": "visitantes sem sessão"
+            "visitors": "visitantes sem sessão",
+            "statsMembers": "Membros: visto por {views, number}",
+            "statsVisitors": "Visitantes sem login: visto por {views, number}",
+            "statsClicked": "{clicks, number} cliques",
+            "statsClickedRate": "{clicks, number} cliques ({rate, number, percent})",
+            "statsClosed": "{closes, number} fechado"
         }
     }
 }

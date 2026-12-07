@@ -3,6 +3,7 @@
 import { DeleteItemCommand } from '@aws-sdk/client-dynamodb';
 import { marshall } from '@aws-sdk/util-dynamodb';
 import {
+    BANNER_STATS_TYPE,
     BANNER_TYPE,
     deleteBannerRequestSchema,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
@@ -26,6 +27,12 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             new DeleteItemCommand({
                 TableName: bannersTable,
                 Key: marshall({ type: BANNER_TYPE, id }),
+            }),
+        );
+        await dynamo.send(
+            new DeleteItemCommand({
+                TableName: bannersTable,
+                Key: marshall({ type: BANNER_STATS_TYPE, id }),
             }),
         );
         return success({ id });
