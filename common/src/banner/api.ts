@@ -143,9 +143,79 @@ export const listBannersRequestSchema = z.object({
         .transform((v) => v === 'true'),
 });
 
+/** The partition key of the per-banner view, click and close counts. */
+export const BANNER_STATS_TYPE = 'BANNER_STATS';
+
+/** The prefix of the partition key holding one member's (or visitor's) banner events. */
+export const BANNER_EVENT_TYPE_PREFIX = 'BANNER_EVENT#';
+
+/** The most banners one tracking request can name. */
+export const BANNER_TRACK_MAX = 10;
+
+/** What a member or visitor did with a banner: saw it, clicked its button or closed it. */
+export const BannerEventSchema = z.enum(['view', 'click', 'close']);
+
+/** What a member or visitor did with a banner. */
+export type BannerEvent = z.infer<typeof BannerEventSchema>;
+
+/** Verifies a request recording that the caller saw, clicked or closed banners. */
+export const trackBannersRequestSchema = z.object({
+    event: BannerEventSchema,
+    bannerIds: z.array(z.string().min(1)).min(1).max(BANNER_TRACK_MAX),
+});
+
+/** A request recording that the caller saw, clicked or closed banners. */
+export type TrackBannersRequest = z.infer<typeof trackBannersRequestSchema>;
+
+/**
+ * Verifies a request from a visitor who is not signed in. The visitor id is a random id
+ * the browser keeps, so each visitor counts once per banner.
+ */
+export const trackPublicBannersRequestSchema = trackBannersRequestSchema.extend({
+    visitorId: z.uuid(),
+});
+
+/** A request from a visitor who is not signed in. */
+export type TrackPublicBannersRequest = z.infer<typeof trackPublicBannersRequestSchema>;
+
+/**
+ * How many members, and visitors who are not signed in, saw, clicked and closed a
+ * banner. Each one counts once per banner and event.
+ */
+export interface BannerStats {
+    views: number;
+    clicks: number;
+    closes: number;
+    visitorViews: number;
+    visitorClicks: number;
+    visitorCloses: number;
+}
+
+/** The counts field of BannerStats for an event, for members or visitors. */
+export function bannerStatsField(event: BannerEvent, visitor: boolean): keyof BannerStats {
+    return BANNER_STATS_FIELDS[visitor ? 'visitor' : 'member'][event];
+}
+
+const BANNER_STATS_FIELDS: Record<'member' | 'visitor', Record<BannerEvent, keyof BannerStats>> = {
+    member: { view: 'views', click: 'clicks', close: 'closes' },
+    visitor: { view: 'visitorViews', click: 'visitorClicks', close: 'visitorCloses' },
+};
+
+/** Counts that are all zero, for a banner nobody has seen yet. */
+export const EMPTY_BANNER_STATS: BannerStats = {
+    views: 0,
+    clicks: 0,
+    closes: 0,
+    visitorViews: 0,
+    visitorClicks: 0,
+    visitorCloses: 0,
+};
+
 /** The response to listing banners. */
 export interface ListBannersResponse {
     banners: Banner[];
+    /** Admins listing every banner: the view, click and close counts, by banner id. */
+    stats?: Record<string, BannerStats>;
 }
 
 /** Returns whether the banner is shown to members at the given moment. */
