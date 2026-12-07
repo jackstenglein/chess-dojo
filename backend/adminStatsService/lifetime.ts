@@ -56,7 +56,7 @@ export interface WixExport {
 }
 
 /** Returns the day of a M/D/YYYY date, or NaN. */
-function wixDay(date: string): number {
+export function wixDay(date: string): number {
     const [month, day, year] = date.split('/').map(Number);
     return year && month && day ? toDay(Date.UTC(year, month - 1, day)) : NaN;
 }

@@ -1,9 +1,13 @@
 import { getAdminUsage } from '@/api/userApi';
 import {
+    ADMIN_CONVERSION_DAYS,
+    ADMIN_CONVERSION_MONTHS,
     ADMIN_PAID_TIERS,
     ADMIN_STARTER_GROUPS,
     AdminCustomPlanUsage,
     AdminDashboard,
+    AdminFirstPaymentMetrics,
+    AdminFirstPaymentMonth,
     AdminPaidTier,
     AdminPlanAdoption,
     AdminStarterGroup,
@@ -16,6 +20,7 @@ import {
     CardContent,
     Chip,
     LinearProgress,
+    MenuItem,
     Stack,
     Table,
     TableBody,
@@ -23,6 +28,7 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    TextField,
     Theme,
     ToggleButton,
     ToggleButtonGroup,
@@ -131,7 +137,8 @@ export interface Line {
     /** One value per period; null leaves a gap. */
     data: (number | null)[];
     /** The number shown on the line's legend button. */
-    headline: string;
+    headline?: string;
+    tooltip?: (value: number, index: number) => string;
     /** Shown beside the legend button; with one, the buttons are stacked, one line per row. */
     note?: ReactNode;
 }
@@ -167,9 +174,11 @@ export function LineCard({
     format,
     whole,
     negative,
+    maximum,
     headline,
     action,
     testId,
+    emptyMessage,
 }: {
     title: string;
     subtitle: string;
@@ -181,9 +190,11 @@ export function LineCard({
     whole?: boolean;
     /** Whether the values can fall below zero. */
     negative?: boolean;
+    maximum?: number;
     headline?: ReactNode;
     action?: ReactNode;
     testId: string;
+    emptyMessage?: string;
 }) {
     const [hidden, setHidden] = useState<string[]>([]);
     const shown = lines.filter((line) => !hidden.includes(line.key));
@@ -241,72 +252,247 @@ export function LineCard({
                     </Box>
                     {action}
                 </Stack>
-                {stacked ? (
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: 'max-content 1fr',
-                            alignItems: 'center',
-                            justifyItems: 'start',
-                            columnGap: 1.5,
-                            rowGap: 1,
-                            mt: 2,
-                        }}
-                    >
-                        {lines.map((line) => (
-                            <Fragment key={line.key}>
-                                {legend(line)}
-                                <Box>{line.note}</Box>
-                            </Fragment>
-                        ))}
-                    </Box>
-                ) : (
-                    <Stack
-                        direction='row'
-                        sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 2 }}
-                    >
-                        {headline}
-                        {lines.map(legend)}
-                    </Stack>
+                {emptyMessage && <Typography sx={{ mt: 2 }}>{emptyMessage}</Typography>}
+                {!emptyMessage &&
+                    (stacked ? (
+                        <Box
+                            sx={{
+                                display: 'grid',
+                                gridTemplateColumns: 'max-content 1fr',
+                                alignItems: 'center',
+                                justifyItems: 'start',
+                                columnGap: 1.5,
+                                rowGap: 1,
+                                mt: 2,
+                            }}
+                        >
+                            {lines.map((line) => (
+                                <Fragment key={line.key}>
+                                    {legend(line)}
+                                    <Box>{line.note}</Box>
+                                </Fragment>
+                            ))}
+                        </Box>
+                    ) : (
+                        <Stack
+                            direction='row'
+                            sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 2 }}
+                        >
+                            {headline}
+                            {lines.map(legend)}
+                        </Stack>
+                    ))}
+                {!emptyMessage && (
+                    <LineChart
+                        height={300}
+                        xAxis={[
+                            {
+                                data: keys,
+                                scaleType: 'point',
+                                tickInterval: (_: unknown, index: number) => index % step === 0,
+                                valueFormatter: (key: string, context) =>
+                                    context.location === 'tick'
+                                        ? formatPeriod(key, grouping)
+                                        : formatPeriodLong(key, grouping),
+                            },
+                        ]}
+                        yAxis={[
+                            {
+                                min: negative ? undefined : 0,
+                                max: maximum,
+                                // No axis line: the first points sit on it and would overlap it.
+                                disableLine: true,
+                                disableTicks: true,
+                                tickMinStep: whole ? 1 : undefined,
+                                valueFormatter: (value: number) => format(value),
+                            },
+                        ]}
+                        series={shown.map((line) => ({
+                            label: line.label,
+                            color: line.color,
+                            data: line.data,
+                            curve: 'linear' as const,
+                            showMark: keys.length <= 62,
+                            shape: 'circle' as const,
+                            valueFormatter: (value, { dataIndex }) =>
+                                line.tooltip
+                                    ? value === null
+                                        ? null
+                                        : line.tooltip(value, dataIndex)
+                                    : format(value ?? 0),
+                        }))}
+                        grid={{ horizontal: true }}
+                        sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
+                        hideLegend
+                    />
                 )}
-                <LineChart
-                    height={300}
-                    xAxis={[
-                        {
-                            data: keys,
-                            scaleType: 'point',
-                            tickInterval: (_: unknown, index: number) => index % step === 0,
-                            valueFormatter: (key: string, context) =>
-                                context.location === 'tick'
-                                    ? formatPeriod(key, grouping)
-                                    : formatPeriodLong(key, grouping),
-                        },
-                    ]}
-                    yAxis={[
-                        {
-                            min: negative ? undefined : 0,
-                            // No axis line: the first points sit on it and would overlap it.
-                            disableLine: true,
-                            disableTicks: true,
-                            tickMinStep: whole ? 1 : undefined,
-                            valueFormatter: (value: number) => format(value),
-                        },
-                    ]}
-                    series={shown.map((line) => ({
-                        label: line.label,
-                        color: line.color,
-                        data: line.data,
-                        curve: 'linear' as const,
-                        showMark: keys.length <= 62,
-                        shape: 'circle' as const,
-                        valueFormatter: (value: number | null) => format(value ?? 0),
-                    }))}
-                    grid={{ horizontal: true }}
-                    sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
-                    hideLegend
-                />
             </CardContent>
         </Card>
+    );
+}
+
+const PAYMENT_TIERS: Record<AdminPaidTier, string> = {
+    BASIC: 'Basic',
+    LECTURE: 'Lectures',
+    GAME_REVIEW: 'Game Review',
+};
+const CONVERSION_WINDOWS: {
+    label: string;
+    color: string;
+    count: (row: AdminFirstPaymentMetrics) => number | undefined;
+}[] = [
+    ...ADMIN_CONVERSION_DAYS.map((days, i) => ({
+        label: `Within ${days} ${days === 1 ? 'day' : 'days'}`,
+        color: ['#5b7cfa', '#4fc3a1', '#f5c451', '#ec6fa8'][i],
+        count: (row: AdminFirstPaymentMetrics) => row.withinDays[days],
+    })),
+    ...ADMIN_CONVERSION_MONTHS.map((months, i) => ({
+        label: months === 24 ? 'Within 2 years' : `Within ${months} months`,
+        color: ['#f08a5d', '#b08bf0', '#3dbad7'][i],
+        count: (row: AdminFirstPaymentMetrics) => row.withinMonths?.[months],
+    })),
+    { label: 'Lifetime', color: FREE_COLOR, count: (row) => row.count },
+];
+type PaymentMetric = 'averageDays' | 'medianDays' | 'percentage';
+
+export function FirstPaymentChart({
+    months,
+    builtAt,
+}: {
+    months?: AdminFirstPaymentMonth[];
+    builtAt: string;
+}) {
+    const end = builtAt.slice(0, 7);
+    const initialStart = new Date(`${end}-01T00:00:00Z`);
+    initialStart.setUTCMonth(initialStart.getUTCMonth() - 11);
+    const [from, setFrom] = useState(initialStart.toISOString().slice(0, 7));
+    const [through, setThrough] = useState(end);
+    const [tier, setTier] = useState<AdminPaidTier | 'all'>('all');
+    const [metric, setMetric] = useState<PaymentMetric>('averageDays');
+    const keys: string[] = [];
+    const lower = months?.[0]?.month;
+    const validRange = Boolean(from && through && from <= through && through <= end);
+    if (lower && validRange) {
+        const start = from < lower ? lower : from;
+        const cursor = new Date(`${start}-01T00:00:00Z`);
+        for (let month = start; month <= through; month = cursor.toISOString().slice(0, 7)) {
+            keys.push(month);
+            cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+        }
+    }
+    const byMonth = new Map(months?.map((month) => [month.month, month]));
+    const rows = keys.map((key) => {
+        const month = byMonth.get(key);
+        return tier === 'all' ? month?.all : month?.tiers[tier];
+    });
+    const format = (value: number) =>
+        metric === 'percentage' ? formatPercent(value) : `${oneDecimal(value)} days`;
+    const precise = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 6 });
+    const lines: Line[] =
+        metric === 'percentage'
+            ? CONVERSION_WINDOWS.map(({ label, color, count }) => ({
+                  key: label,
+                  label,
+                  color,
+                  data: rows.map((row) => {
+                      const converted = row && count(row);
+                      return row && converted !== undefined ? share(converted, row.count) : null;
+                  }),
+                  tooltip: (value, index) => {
+                      const row = rows[index];
+                      const converted = row && count(row);
+                      return row && converted !== undefined
+                          ? `${precise(value)}% (${number(converted)} of ${number(row.count)} subscribers)`
+                          : '';
+                  },
+              }))
+            : [
+                  {
+                      key: metric,
+                      label: metric === 'averageDays' ? 'Average' : 'Median',
+                      color: tier === 'all' ? CONVERTED_COLOR : TIER_INFO[tier].color,
+                      data: rows.map((row) => row?.[metric] ?? null),
+                      tooltip: (value, index) =>
+                          `${precise(value)} days (n = ${number(rows[index]?.count ?? 0)})`,
+                  },
+              ];
+
+    return (
+        <LineCard
+            key={metric}
+            title='Time to first paid subscription'
+            subtitle='Time from account creation to first successful Stripe subscription payment, by payment month (UTC). Lifetime includes every first-time paying subscriber in the selected cohort.'
+            action={
+                <Stack sx={{ gap: 1.5 }}>
+                    <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
+                        <TextField
+                            select
+                            label='Subscription tier'
+                            size='small'
+                            value={tier}
+                            onChange={(event) => setTier(event.target.value as typeof tier)}
+                            sx={{ minWidth: 145 }}
+                        >
+                            <MenuItem value='all'>All tiers</MenuItem>
+                            {ADMIN_PAID_TIERS.map((value) => (
+                                <MenuItem key={value} value={value}>
+                                    {PAYMENT_TIERS[value]}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                        <TextField
+                            label='From month'
+                            size='small'
+                            type='month'
+                            value={from}
+                            onChange={(event) => setFrom(event.target.value)}
+                            slotProps={{
+                                inputLabel: { shrink: true },
+                                htmlInput: { max: through || end },
+                            }}
+                        />
+                        <TextField
+                            label='Through month'
+                            size='small'
+                            type='month'
+                            value={through}
+                            onChange={(event) => setThrough(event.target.value)}
+                            slotProps={{
+                                inputLabel: { shrink: true },
+                                htmlInput: { min: from, max: end },
+                            }}
+                        />
+                    </Stack>
+                    <ToggleButtonGroup
+                        size='small'
+                        exclusive
+                        aria-label='First payment metric'
+                        value={metric}
+                        onChange={(_, value: PaymentMetric | null) => value && setMetric(value)}
+                        sx={{ flexWrap: 'wrap' }}
+                    >
+                        <ToggleButton value='averageDays'>Average</ToggleButton>
+                        <ToggleButton value='medianDays'>Median</ToggleButton>
+                        <ToggleButton value='percentage'>Conversion percentages</ToggleButton>
+                    </ToggleButtonGroup>
+                </Stack>
+            }
+            emptyMessage={
+                !months
+                    ? 'First-payment data is unavailable for this snapshot.'
+                    : !validRange
+                      ? 'Select a valid month range.'
+                      : !rows.some(Boolean)
+                        ? 'No first payments match these filters.'
+                        : undefined
+            }
+            keys={keys}
+            grouping='month'
+            format={format}
+            maximum={metric === 'percentage' ? 100 : undefined}
+            lines={lines}
+            testId='admin-overview-first-payments'
+        />
     );
 }
 
@@ -536,6 +722,8 @@ export function Overview() {
                 }))}
                 testId='admin-overview-paid-signups'
             />
+
+            <FirstPaymentChart months={dashboard.firstPayments} builtAt={dashboard.builtAt} />
 
             <LineCard
                 title='Paid member activity'

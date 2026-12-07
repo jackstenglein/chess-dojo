@@ -26,6 +26,7 @@ import { dynamo, getUser } from '../directoryService/database';
 import { getSecret } from '../roundRobinService/secret';
 import { ActiveDays, buildDashboard } from './dashboard';
 import { usageEngagement } from './engagement';
+import { readFirstPayments } from './firstPayments';
 import { listStarterRequirements, listStatsUsers } from './handlers';
 import {
     LifetimeBuilder,
@@ -209,11 +210,13 @@ export const buildUsageHandler = async () => {
     const users = await listStatsUsers(starterTaskIds(starterRequirements), [
         'ratingHistories',
         'paymentInfo.updatedAt',
+        'paymentInfo.preservedCustomerId',
         'subscriptionTier',
         'email',
         'wixEmail',
     ]);
-    const history = await loadSubscriptionHistory(users, now);
+    const wix = loadJson<WixExport>(WIX_KEY);
+    const history = await loadSubscriptionHistory(users, now, wix);
     const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
     const lifetime = history && new LifetimeBuilder(history, taskUnits, now);
     const taskSizes = new Map(requirements.map((r) => [r.id, r.size ?? 0]));
@@ -229,15 +232,16 @@ export const buildUsageHandler = async () => {
     }
     const builder = new UsageFactsBuilder(kinds, dojoCohorts, requirements, now, created);
 
-    await Promise.all(
-        Array.from({ length: SCAN_SEGMENTS }, (_, segment) =>
+    const [firstPayments] = await Promise.all([
+        history && loadFirstPayments(users, now, wix),
+        ...Array.from({ length: SCAN_SEGMENTS }, (_, segment) =>
             scanTimeline(segment, builder, (entry) => {
                 lifetime?.add(entry);
                 results?.add(entry);
                 activeDays?.add(entry);
             }),
         ),
-    );
+    ]);
 
     const facts = builder.build();
     const body = gzipSync(encodeFacts(facts));
@@ -292,6 +296,7 @@ export const buildUsageHandler = async () => {
         );
         dashboard.starterProgress = buildStarterProgress(users, history, starterPlans, now);
         dashboard.customPlanUsage = buildCustomPlanUsage(users, history, now);
+        dashboard.firstPayments = firstPayments;
         await saveJson(DASHBOARD_KEY, dashboard);
         console.log('Saved dashboard', {
             firstDay: dashboard.firstDay,
@@ -321,12 +326,10 @@ function saveJson(key: string, value: unknown) {
 async function loadSubscriptionHistory(
     users: StatsUser[],
     now: Date,
+    wixExport: Promise<WixExport | undefined>,
 ): Promise<SubscriptionHistory | undefined> {
     try {
-        const [subscriptions, wix] = await Promise.all([
-            listStripeSubscriptions(),
-            loadJson<WixExport>(WIX_KEY),
-        ]);
+        const [subscriptions, wix] = await Promise.all([listStripeSubscriptions(), wixExport]);
         return subscriptionHistory(users, subscriptions, now, wix);
     } catch (err) {
         console.error('Failed to read subscriptions from Stripe; skipping the totals', err);
@@ -336,9 +339,7 @@ async function loadSubscriptionHistory(
 
 /** Returns every subscription in Stripe, whatever its status. Read-only. */
 async function listStripeSubscriptions(): Promise<StripeSubscription[]> {
-    const key = await getSecret(`chess-dojo-${process.env.stage}-stripeKey`);
-    if (!key) throw new Error('No Stripe key');
-    const stripe = new Stripe(key);
+    const stripe = await getStripe();
     const subscriptions: StripeSubscription[] = [];
     for await (const subscription of stripe.subscriptions.list({ status: 'all', limit: 100 })) {
         subscriptions.push({
@@ -354,6 +355,25 @@ async function listStripeSubscriptions(): Promise<StripeSubscription[]> {
         });
     }
     return subscriptions;
+}
+
+async function getStripe() {
+    const key = await getSecret(`chess-dojo-${process.env.stage}-stripeKey`);
+    if (!key) throw new Error('No Stripe key');
+    return new Stripe(key);
+}
+
+async function loadFirstPayments(
+    users: StatsUser[],
+    now: Date,
+    wix: Promise<WixExport | undefined>,
+) {
+    try {
+        return await readFirstPayments(await getStripe(), users, await wix, now);
+    } catch (err) {
+        console.error('Failed to read first subscription payments from Stripe', err);
+        return undefined;
+    }
 }
 
 /** Returns a saved JSON file, or undefined if it was never built. */

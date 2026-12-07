@@ -454,6 +454,26 @@ export interface AdminLifetime {
 export const ADMIN_PAID_TIERS = ['BASIC', 'LECTURE', 'GAME_REVIEW'] as const;
 export type AdminPaidTier = (typeof ADMIN_PAID_TIERS)[number];
 
+export const ADMIN_CONVERSION_DAYS = [1, 7, 30, 90] as const;
+export const ADMIN_CONVERSION_MONTHS = [6, 12, 24] as const;
+
+export interface AdminFirstPaymentMetrics {
+    count: number;
+    averageDays: number;
+    medianDays: number;
+    /** Number of first payments within each threshold. */
+    withinDays: Record<(typeof ADMIN_CONVERSION_DAYS)[number], number>;
+    /** Counts at calendar-month thresholds. Older snapshots omit these. */
+    withinMonths?: Record<(typeof ADMIN_CONVERSION_MONTHS)[number], number>;
+}
+
+export interface AdminFirstPaymentMonth {
+    /** First payment month in UTC (YYYY-MM). */
+    month: string;
+    all: AdminFirstPaymentMetrics;
+    tiers: Partial<Record<AdminPaidTier, AdminFirstPaymentMetrics>>;
+}
+
 /** Paid members and how many of them logged training, in each period of one grouping. */
 export interface AdminDashboardActivity {
     /** The periods, oldest first: days and week Mondays as YYYY-MM-DD, months as YYYY-MM, years as YYYY. */
@@ -503,6 +523,8 @@ export interface AdminDashboard {
     starterProgress?: AdminStarterProgress;
     /** Custom plan usage since the first plan was made. Missing from numbers built before it was added. */
     customPlanUsage?: AdminCustomPlanUsage;
+    /** First successful subscription payments, by payment month. */
+    firstPayments?: AdminFirstPaymentMonth[];
 }
 
 /** How many of the members who joined since a plan launched took it up, one value per day (UTC). */
