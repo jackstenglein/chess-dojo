@@ -1,16 +1,16 @@
 'use client';
 
-// "In the corner": the six senseis as halftone ink prints on orange poster stock, each with
+// "In the corner": the six senseis in their real colour photos on orange poster stock, each with
 // their title and the workshops they teach. Nothing here pairs a sensei with a team.
 
 import { motion } from 'motion/react';
 import Image from 'next/image';
-import david from '../assets/senseis/david-halftone.webp';
-import friedel from '../assets/senseis/friedel-halftone.webp';
-import jesse from '../assets/senseis/jesse-halftone.webp';
-import kostya from '../assets/senseis/kostya-halftone.webp';
-import perelshteyn from '../assets/senseis/perelshteyn-halftone.webp';
-import tatev from '../assets/senseis/tatev-halftone.webp';
+import friedel from '../../class/assets/friedel.webp';
+import perelshteyn from '../../class/assets/perelshteyn.webp';
+import tatev from '../../class/assets/tatev.webp';
+import david from '../assets/senseis/david-photo.webp';
+import jesse from '../assets/senseis/jesse-photo.webp';
+import kostya from '../assets/senseis/kostya-photo.webp';
 import { SenseiId, SENSEIS_SECTION } from '../content';
 import { CONDENSED, DISPLAY, INK, ORANGE, PUNCH, useStill } from './fightCard';
 
@@ -36,8 +36,8 @@ const css = `
 .fc-corner-list { list-style:none; margin:30px 0 0; padding:0; display:grid; grid-template-columns:1fr; border-top:3px solid ${INK}; }
 .fc-corner-list > li { border-bottom:1px solid rgba(23,17,12,.6); }
 .fc-sensei { display:grid; grid-template-columns:128px minmax(0,1fr); gap:16px; align-items:start; padding:16px 0; }
-.fc-sensei-print { margin:0; }
-.fc-sensei-print img { width:100%; height:auto; display:block; }
+.fc-sensei-print { margin:0; position:relative; aspect-ratio:4/5; overflow:hidden; background:#15110E; border:3px solid ${INK}; }
+.fc-sensei-print img { width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block; }
 .fc-sensei h3 { margin:0; display:flex; flex-direction:column; align-items:flex-start; gap:6px; font-weight:400; }
 .fc-sensei-title { display:inline-block; background:${INK}; color:${ORANGE}; font-family:${CONDENSED}; font-weight:600; font-size:15px; letter-spacing:.14em; padding:3px 8px 2px; }
 .fc-sensei-name { font-family:${DISPLAY}; text-transform:uppercase; font-size:32px; line-height:.92; letter-spacing:-0.005em; }

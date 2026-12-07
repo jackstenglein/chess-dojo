@@ -320,7 +320,7 @@ export const SENSEIS_SECTION = {
         return {
             ...sensei,
             fullName,
-            alt: `${fullName}, printed in halftone`,
+            alt: fullName,
             workshops: CLASS_COVERS.filter((cover) => cover.teacher === fullName).map(
                 (cover) => cover.name,
             ),

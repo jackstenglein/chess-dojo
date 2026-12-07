@@ -81,9 +81,9 @@ function Scoresheet() {
     return (
         <motion.div
             className='fc-score'
-            initial={reduce ? false : { opacity: 0, y: -40, rotate: 9 }}
+            initial={reduce ? false : { opacity: 0, y: 8, rotate: 3 }}
             animate={{ opacity: 1, y: 0, rotate: 3 }}
-            transition={{ type: 'spring', stiffness: 170, damping: 16, delay: 0.75 }}
+            transition={reduce ? { duration: 0 } : { duration: 0.4, ease: PUNCH, delay: 0.2 }}
         >
             <svg
                 viewBox='0 0 260 400'
@@ -159,17 +159,9 @@ function Scoresheet() {
                     strokeWidth='2.6'
                     transform={`rotate(-6 160 ${markY})`}
                     initial={{ pathLength: reduce ? 1 : 0 }}
-                    animate={reduce ? { pathLength: 1 } : { pathLength: [0, 1, 1, 0] }}
+                    animate={{ pathLength: 1 }}
                     transition={
-                        reduce
-                            ? {}
-                            : {
-                                  duration: 6,
-                                  times: [0, 0.18, 0.85, 1],
-                                  repeat: Infinity,
-                                  delay: 1.6,
-                                  ease: 'easeInOut',
-                              }
+                        reduce ? { duration: 0 } : { duration: 0.5, delay: 0.5, ease: 'easeOut' }
                     }
                 />
                 <motion.text
@@ -178,17 +170,8 @@ function Scoresheet() {
                     fill={INK}
                     style={{ font: `400 22px ${DISPLAY}` }}
                     initial={{ opacity: reduce ? 1 : 0 }}
-                    animate={reduce ? { opacity: 1 } : { opacity: [0, 0, 1, 1, 0] }}
-                    transition={
-                        reduce
-                            ? {}
-                            : {
-                                  duration: 6,
-                                  times: [0, 0.16, 0.22, 0.85, 1],
-                                  repeat: Infinity,
-                                  delay: 1.6,
-                              }
-                    }
+                    animate={{ opacity: 1 }}
+                    transition={reduce ? { duration: 0 } : { duration: 0.2, delay: 0.9 }}
                 >
                     ?!
                 </motion.text>
@@ -205,9 +188,9 @@ function Portrait({ priority }: { priority?: boolean }) {
     return (
         <motion.figure
             className='fc-portrait'
-            initial={reduce ? false : { clipPath: 'inset(100% 0 0 0)' }}
-            animate={{ clipPath: 'inset(0% 0 0 0)' }}
-            transition={{ duration: 1.1, ease: PUNCH, delay: 0.45 }}
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={reduce ? { duration: 0 } : { duration: 0.4 }}
         >
             <Image
                 src={jesse}
@@ -226,9 +209,9 @@ export function Hero() {
     // Always give an end state: the server renders the start state before the client knows
     // about reduced motion, and the end state is what brings the line in either way.
     const punch = (from: number, delay: number) => ({
-        initial: reduce ? false : { x: from, scale: 1.12, opacity: 0 },
-        animate: { x: 0, scale: 1, opacity: 1 },
-        transition: reduce ? { duration: 0 } : { duration: 0.55, ease: PUNCH, delay },
+        initial: reduce ? false : { x: from, opacity: 0 },
+        animate: { x: 0, opacity: 1 },
+        transition: reduce ? { duration: 0 } : { duration: 0.4, ease: PUNCH, delay },
     });
 
     return (
@@ -244,7 +227,7 @@ export function Hero() {
                 <div className='fc-grid'>
                     <Portrait priority />
                     <h1 id='fc-hero-title' className='fc-h1' aria-label={HERO.headline}>
-                        <motion.span className='fc-name l' aria-hidden {...punch(-90, 0.05)}>
+                        <motion.span className='fc-name l' aria-hidden {...punch(-16, 0)}>
                             {left.map((line) => (
                                 <span key={line}>{line}</span>
                             ))}
@@ -252,18 +235,13 @@ export function Hero() {
                         <motion.span
                             className='fc-vs'
                             aria-hidden
-                            initial={reduce ? false : { scale: 2.2, rotate: -25, opacity: 0 }}
-                            animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                            transition={{
-                                type: 'spring',
-                                stiffness: 380,
-                                damping: 14,
-                                delay: 0.38,
-                            }}
+                            initial={reduce ? false : { opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={reduce ? { duration: 0 } : { duration: 0.3, delay: 0.1 }}
                         >
                             {medallion}
                         </motion.span>
-                        <motion.span className='fc-name r' aria-hidden {...punch(90, 0.15)}>
+                        <motion.span className='fc-name r' aria-hidden {...punch(16, 0.05)}>
                             {right.map((line) => (
                                 <span key={line}>{line}</span>
                             ))}
@@ -286,7 +264,7 @@ export function Hero() {
                         aria-label='Sensei Review in one line'
                         initial={reduce ? false : { opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.5, delay: 0.6 }}
+                        transition={reduce ? { duration: 0 } : { duration: 0.3, delay: 0.2 }}
                     >
                         {HERO.billing.map((item) => (
                             <li key={item}>{item}</li>
