@@ -124,6 +124,8 @@ main { padding: 28px 32px 96px; }
   }
   .side-nav .nav a.active { background: var(--panel-2); color: var(--text); border: 0; }
   .nav a svg { display: none; }
+  .side-nav .nav a { gap: 6px; }
+  .nav-badge { margin-left: 0; padding: 2px 6px; border-radius: 999px; background: var(--hover); font-size: 11px; font-weight: 600; }
 }
 
 /* ---------- Surfaces ---------- */
@@ -1160,6 +1162,17 @@ a.us-row:hover span { color: var(--cat); }
 /* Board settings card in the right column: label on the left, control on the right. */
 .play-settings { margin-top: 0; padding: 6px 16px; background: var(--panel); border-radius: var(--r-m); }
 .play-settings h3 { margin: 8px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* Settings: a button that opens the board / pieces / sound options. */
+
+.play-settings > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; user-select: none;
+  font-size: 13px; font-weight: 600; color: var(--text);
+}
+.play-settings > summary::-webkit-details-marker { display: none; }
+.play-settings > summary::before { content: '⚙'; color: var(--muted); font-size: 15px; }
+.play-settings > summary::after { content: '›'; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.play-settings[open] > summary::after { transform: rotate(90deg); }
+.play-settings[open] > summary { margin-bottom: 2px; }
 .ps-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14px; color: var(--text); }
 .ps-row + .ps-row { border-top: 1px solid var(--line, rgba(255,255,255,.06)); }
 .ps-row select { width: 150px; }

@@ -156,8 +156,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; min-width: 0;
   background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 12px 18px; border-radius: 12px;
 }
 
+@media (max-width: 700px) { .play { grid-template-columns: 1fr; gap: 14px; } }
 @media (max-width: 820px) {
-  .play { grid-template-columns: 1fr; gap: 14px; }
   .rung { grid-template-columns: 52px 1fr; }
   .rung-count { display: none; }
   .rung-sets { gap: 3px; }
@@ -1090,7 +1090,7 @@ html.embed .nav { margin-left: 0; }
   background: linear-gradient(135deg, transparent 45%, var(--muted) 45% 52%, transparent 52% 64%, var(--muted) 64% 71%, transparent 71%);
 }
 .board-resize:hover, .board-resize:active { opacity: 1; }
-@media (max-width: 820px) { .play { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .play { grid-template-columns: 1fr; } }
 .play.stacked { grid-template-columns: minmax(0, var(--board-w)); justify-content: center; }
 .play.stacked .play-side { max-width: var(--board-w); width: 100%; margin: 0 auto; }
 @media (max-width: 820px) { .board-resize { right: 2px; bottom: 2px; width: 22px; height: 22px; opacity: .8; } }
