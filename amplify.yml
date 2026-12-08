@@ -11,7 +11,7 @@ applications:
             - node --version
             - pnpm --version
             - pnpm config set store-dir .pnpm-store
-            - pnpm install --frozen-lockfile
+            - pnpm install --frozen-lockfile --filter "...frontend"
         build:
           commands:
             - pwd

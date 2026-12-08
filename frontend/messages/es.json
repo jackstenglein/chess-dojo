@@ -3539,6 +3539,9 @@
             "tooltipSettings": "Ajustes",
             "prevWrong": "Rompecabezas anterior incorrecto",
             "nextWrong": "Siguiente rompecabezas equivocado",
+            "prevWrongShort": "Error anterior",
+            "nextWrongShort": "Siguiente error",
+            "close": "Cerrar",
             "leaderboardTitle": "Clasificación",
             "leaderboardAllTime": "Histórico",
             "leaderboardMonth": "Este mes",
@@ -3638,7 +3641,8 @@
             "endgameTests": "Pruebas de finales",
             "squareColorDrill": "Ejercicio de color de casillas",
             "tacticsForger": "Dojo Tactics Forger",
-            "tacticsForgerDescription": "Táctica, aperturas y finales, 400–2000",
+            "tacticsTrainers": "Entrenadores de táctica",
+            "drills": "Ejercicios",
             "allRatings": "Todos los ratings",
             "beta": "Beta"
         },
@@ -4651,6 +4655,100 @@
             "CUSTOM_3": "Custom"
         }
     },
+    "banner": {
+        "label": "Anuncio",
+        "defaultMessage": "Oferta del Campeonato del Mundo: 25 % de descuento en cualquier membresía con el código",
+        "viewPrices": "Ver precios",
+        "copy": "Copiar código",
+        "copied": "¡Copiado!",
+        "dismiss": "Cerrar",
+        "edit": "Editar",
+        "audience": {
+            "all": "Todos los miembros",
+            "free": "Miembros gratuitos",
+            "paid": "Miembros de pago",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "Todos los miembros de pago",
+            "somePaid": "De pago: {tiers}"
+        },
+        "colors": {
+            "orange": "Naranja",
+            "blue": "Azul",
+            "green": "Verde",
+            "purple": "Morado"
+        },
+        "editor": {
+            "title": "Editar banner",
+            "message": "Mensaje",
+            "messageHelp": "El texto antes de dos puntos se muestra en negrita. Se guarda tal cual, sin traducciones.",
+            "code": "Código de descuento",
+            "codeHelp": "Los miembros hacen clic para copiarlo.",
+            "startsAt": "Inicio",
+            "endsAt": "Fin",
+            "datesError": "El fin debe ser posterior al inicio.",
+            "cancel": "Cancelar",
+            "save": "Guardar",
+            "saveError": "No se pudo guardar el banner. Inténtalo de nuevo.",
+            "visibility": "Quién lo ve",
+            "hidden": "Oculto (solo administradores)",
+            "hiddenHelp": "Guardado, pero no se muestra a los miembros.",
+            "noTiers": "Elige al menos un nivel de pago.",
+            "showToVisitors": "Mostrar también a visitantes sin sesión iniciada",
+            "showToVisitorsHelp": "Se muestra bajo la barra superior en todas las páginas.",
+            "hasCode": "Mostrar un código de descuento",
+            "hasLink": "Mostrar un botón con enlace",
+            "linkUrl": "Enlace",
+            "linkUrlHelp": "Una URL completa o una ruta del sitio como /prices.",
+            "linkUrlError": "Empieza con https:// o /.",
+            "linkLabel": "Texto del botón",
+            "linkLabelPlaceholder": "Ver precios",
+            "closing": "¿Pueden los miembros cerrarlo?",
+            "closings": {
+                "never": "No, siempre se muestra",
+                "forever": "Sí, y se queda cerrado",
+                "daily": "Sí, durante 24 horas, luego vuelve"
+            },
+            "newTitle": "Nuevo banner",
+            "messagePlaceholder": "Tu mensaje",
+            "color": "Color",
+            "colorHelp": "Los banners que se muestran juntos tienen colores distintos."
+        },
+        "admin": {
+            "title": "Banners",
+            "back": "Volver a las herramientas de administración",
+            "description": "Los banners se muestran bajo la barra superior en todas las páginas. Cada uno tiene su público, fechas y color. Un miembro ve todos los banners activos para él, el más nuevo primero, cada uno de un color distinto.",
+            "newBanner": "Nuevo banner",
+            "blankBanner": "Banner en blanco",
+            "wccTemplate": "Oferta del Mundial",
+            "empty": "Aún no hay banners.",
+            "edit": "Editar",
+            "delete": "Eliminar",
+            "deleteTitle": "¿Eliminar este banner?",
+            "deleteBody": "Se quitará para todos. Para ocultarlo solo por ahora, pon Quién lo ve en Oculto.",
+            "deleteError": "No se pudo eliminar el banner. Inténtalo de nuevo.",
+            "cancel": "Cancelar",
+            "closable": "Los miembros pueden cerrarlo",
+            "closableDaily": "Los miembros lo cierran durante 24 horas",
+            "notClosable": "Los miembros no pueden cerrarlo",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Activo",
+                "scheduled": "Programado",
+                "ended": "Terminado",
+                "hidden": "Oculto"
+            },
+            "visitors": "visitantes sin sesión",
+            "statsMembers": "Miembros: visto por {views, number}",
+            "statsVisitors": "Visitantes sin sesión: visto por {views, number}",
+            "statsClicked": "{clicks, number} clics",
+            "statsClickedRate": "{clicks, number} clics ({rate, number, percent})",
+            "statsClosed": "{closes, number} cerrado"
+        }
+    },
     "material": {
         "memorizeGames": {
             "afterPgnText": {
@@ -4696,5 +4794,21 @@
         "playAsWhite": "Juega como Blanco",
         "playAsBlack": "Juega como Negro",
         "randomColor": "Color aleatorio"
+    },
+    "whatsNew": {
+        "title": "Novedades",
+        "empty": "No hay novedades por ahora, ¡a entrenar!",
+        "error": "No se pudieron cargar las novedades.",
+        "seeAll": "Ver todo",
+        "open": "Abrir",
+        "new": "NUEVO",
+        "manage": "Gestionar tarjetas",
+        "markRead": "Marcar como leído"
+    },
+    "starterPlanSwitch": {
+        "title": "¿Cambiar al Plan de Inicio?",
+        "description": "El Plan de Inicio es un plan guiado y breve que te muestra cómo funciona el entrenamiento en el Dojo. Tu progreso se conserva: todo lo que ya hiciste sigue completado.",
+        "confirm": "Sí, cambiar",
+        "cancel": "Ahora no"
     }
 }

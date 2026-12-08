@@ -8,6 +8,7 @@ import { TimelineEntry } from '@/database/timeline';
 import { DateTime } from 'luxon';
 import { describe, expect, it } from 'vitest';
 import {
+    getHistoryItems,
     getProgressSummary,
     getTimelineUpdate,
     HistoryItem,
@@ -127,5 +128,21 @@ describe('progressHistoryEditor', () => {
                 hours: 'mustBeInteger',
             },
         });
+    });
+
+    it('keeps an entry that took time away from blocking or changing a save', () => {
+        const negative = { ...makeEntry(1), previousCount: 1, newCount: 1, minutesSpent: -90 };
+        const entries = [makeEntry(0), negative, makeEntry(2)];
+        const items = getHistoryItems(requirement, entries);
+        expect(items[1]).toMatchObject({ hours: '-1', minutes: '-30' });
+        expect(validateItems(items, tc)).toEqual({});
+
+        const edited = [...items];
+        edited[2] = { ...edited[2], notes: 'edited' };
+        const update = getTimelineUpdate(requirement, edited, tc);
+        expect(update.errors).toEqual({});
+        const saved = update.updated.find((e) => e.id === negative.id) ?? negative;
+        expect(saved.minutesSpent).toBe(-90);
+        expect(update.updated.find((e) => e.id === entries[2].id)?.notes).toBe('edited');
     });
 });

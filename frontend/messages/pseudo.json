@@ -3539,6 +3539,9 @@
             "tooltipSettings": "[T] Settings",
             "prevWrong": "[T] Previous Wrong Puzzle",
             "nextWrong": "[T] Next Wrong Puzzle",
+            "prevWrongShort": "[T] Prev Wrong",
+            "nextWrongShort": "[T] Next Wrong",
+            "close": "[T] Close",
             "leaderboardTitle": "[T] Leaderboard",
             "leaderboardAllTime": "[T] All-time",
             "leaderboardMonth": "[T] This month",
@@ -3638,7 +3641,8 @@
             "endgameTests": "[T] Endgame Tests",
             "squareColorDrill": "[T] Square Color Drill",
             "tacticsForger": "[T] Dojo Tactics Forger",
-            "tacticsForgerDescription": "[T] Tactics, openings and endgames, 400–2000",
+            "tacticsTrainers": "[T] Tactics Trainers",
+            "drills": "[T] Drills",
             "allRatings": "[T] All Ratings",
             "beta": "[T] Beta"
         },
@@ -4651,6 +4655,100 @@
             "CUSTOM_3": "[T] Custom"
         }
     },
+    "banner": {
+        "label": "[T] Announcement",
+        "defaultMessage": "[T] World Championship sale: any membership is 25% off with code",
+        "viewPrices": "[T] View prices",
+        "copy": "[T] Copy code",
+        "copied": "[T] Copied!",
+        "dismiss": "[T] Dismiss",
+        "edit": "[T] Edit",
+        "audience": {
+            "all": "[T] All members",
+            "free": "[T] Free members",
+            "paid": "[T] Paid members",
+            "tiers": {
+                "BASIC": "[T] Core",
+                "LECTURE": "[T] Workshop",
+                "GAME_REVIEW": "[T] Sensei Review"
+            },
+            "allPaid": "[T] All paid members",
+            "somePaid": "[T] Paid: {tiers}"
+        },
+        "colors": {
+            "orange": "[T] Orange",
+            "blue": "[T] Blue",
+            "green": "[T] Green",
+            "purple": "[T] Purple"
+        },
+        "editor": {
+            "title": "[T] Edit banner",
+            "message": "[T] Message",
+            "messageHelp": "[T] Text before a colon is shown in bold. Saved as typed, without translations.",
+            "code": "[T] Discount code",
+            "codeHelp": "[T] Members click it to copy it.",
+            "startsAt": "[T] Starts",
+            "endsAt": "[T] Ends",
+            "datesError": "[T] The end must be after the start.",
+            "cancel": "[T] Cancel",
+            "save": "[T] Save",
+            "saveError": "[T] The banner could not be saved. Try again.",
+            "visibility": "[T] Who sees it",
+            "hidden": "[T] Hidden (admins only)",
+            "hiddenHelp": "[T] Saved but not shown to members.",
+            "noTiers": "[T] Pick at least one paid tier.",
+            "showToVisitors": "[T] Also show to visitors who aren't signed in",
+            "showToVisitorsHelp": "[T] Shown under the top bar on every page.",
+            "hasCode": "[T] Show a discount code",
+            "hasLink": "[T] Show a link button",
+            "linkUrl": "[T] Link",
+            "linkUrlHelp": "[T] A full URL, or a site path like /prices.",
+            "linkUrlError": "[T] Start with https:// or /.",
+            "linkLabel": "[T] Button text",
+            "linkLabelPlaceholder": "[T] View prices",
+            "closing": "[T] Can members close it?",
+            "closings": {
+                "never": "[T] No, it always shows",
+                "forever": "[T] Yes, and it stays closed",
+                "daily": "[T] Yes, for 24 hours, then it comes back"
+            },
+            "newTitle": "[T] New banner",
+            "messagePlaceholder": "[T] Your message",
+            "color": "[T] Color",
+            "colorHelp": "[T] Banners shown together get different colors."
+        },
+        "admin": {
+            "title": "[T] Banners",
+            "back": "[T] Back to admin tools",
+            "description": "[T] Banners show under the top bar on every page. Each has its own audience, dates and color. A member sees every live banner meant for them, newest first, each in a different color.",
+            "newBanner": "[T] New banner",
+            "blankBanner": "[T] Blank banner",
+            "wccTemplate": "[T] World Championship sale",
+            "empty": "[T] No banners yet.",
+            "edit": "[T] Edit",
+            "delete": "[T] Delete",
+            "deleteTitle": "[T] Delete this banner?",
+            "deleteBody": "[T] It will be removed for everyone. To take it down only for now, set Who sees it to Hidden instead.",
+            "deleteError": "[T] The banner could not be deleted. Try again.",
+            "cancel": "[T] Cancel",
+            "closable": "[T] Members can close it",
+            "closableDaily": "[T] Members close it for 24 hours",
+            "notClosable": "[T] Members can't close it",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "[T] Live",
+                "scheduled": "[T] Scheduled",
+                "ended": "[T] Ended",
+                "hidden": "[T] Hidden"
+            },
+            "visitors": "[T] signed-out visitors",
+            "statsMembers": "[T] Members: seen by {views, number}",
+            "statsVisitors": "[T] Signed-out visitors: seen by {views, number}",
+            "statsClicked": "[T] {clicks, number} clicked",
+            "statsClickedRate": "[T] {clicks, number} clicked ({rate, number, percent})",
+            "statsClosed": "[T] {closes, number} closed"
+        }
+    },
     "material": {
         "memorizeGames": {
             "afterPgnText": {
@@ -4696,5 +4794,21 @@
         "playAsWhite": "[PlayMaia.playAsWhite]",
         "playAsBlack": "[PlayMaia.playAsBlack]",
         "randomColor": "[PlayMaia.randomColor]"
+    },
+    "whatsNew": {
+        "title": "[T] What's New",
+        "empty": "[T] No updates for now, go train!",
+        "error": "[T] Couldn't load what's new.",
+        "seeAll": "[T] See all",
+        "open": "[T] Open",
+        "new": "[T] NEW",
+        "manage": "[T] Manage cards",
+        "markRead": "[T] Mark as read"
+    },
+    "starterPlanSwitch": {
+        "title": "[T] Switch to the Starter Plan?",
+        "description": "[T] The Starter Plan is a short guided plan that shows you how Dojo training works. Your progress is kept: anything you have already done stays completed.",
+        "confirm": "[T] Yes, switch",
+        "cancel": "[T] Not now"
     }
 }
