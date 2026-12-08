@@ -82,6 +82,7 @@ const FREE_COLOR = '#b8bcc4';
 const STARTER_COLOR = '#f08a5d';
 const CUSTOM_COLOR = '#b08bf0';
 const CONVERTED_COLOR = '#ec6fa8';
+const RATE_COLOR = '#4fd1c5';
 
 export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
@@ -134,6 +135,8 @@ export interface Line {
     headline: string;
     /** Shown beside the legend button; with one, the buttons are stacked, one line per row. */
     note?: ReactNode;
+    /** Set on a percentage drawn with other values: it gets its own scale, on the right. */
+    percent?: boolean;
 }
 
 /** A total against the same stretch of time before it. */
@@ -153,6 +156,25 @@ export function Change({ current, previous }: { current: number; previous?: numb
                 </Box>
             )}
             {change === 0 ? 'No change' : ` vs ${number(previous)} before`}
+        </Typography>
+    );
+}
+
+/** A percentage against the same stretch of time before it, in percentage points. */
+function RateChange({ current, previous }: { current: number; previous?: number }) {
+    if (previous === undefined) return null;
+    const change = Math.round((current - previous) * 10) / 10;
+    return (
+        <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+            {change !== 0 && (
+                <Box
+                    component='span'
+                    sx={{ fontWeight: 'bold', color: change > 0 ? 'success.main' : 'error.main' }}
+                >
+                    {change > 0 ? '▲' : '▼'} {oneDecimal(Math.abs(change))} pts
+                </Box>
+            )}
+            {change === 0 ? 'No change' : ` vs ${formatPercent(previous)} before`}
         </Typography>
     );
 }
@@ -284,6 +306,7 @@ export function LineCard({
                     ]}
                     yAxis={[
                         {
+                            id: 'values',
                             min: negative ? undefined : 0,
                             // No axis line: the first points sit on it and would overlap it.
                             disableLine: true,
@@ -291,6 +314,19 @@ export function LineCard({
                             tickMinStep: whole ? 1 : undefined,
                             valueFormatter: (value: number) => format(value),
                         },
+                        // Percentages drawn with other values get their own scale on the right.
+                        ...(shown.some((line) => line.percent)
+                            ? [
+                                  {
+                                      id: 'percent',
+                                      position: 'right' as const,
+                                      min: 0,
+                                      disableLine: true,
+                                      disableTicks: true,
+                                      valueFormatter: (value: number) => formatPercent(value),
+                                  },
+                              ]
+                            : []),
                     ]}
                     series={shown.map((line) => ({
                         label: line.label,
@@ -299,7 +335,9 @@ export function LineCard({
                         curve: 'linear' as const,
                         showMark: keys.length <= 62,
                         shape: 'circle' as const,
-                        valueFormatter: (value: number | null) => format(value ?? 0),
+                        yAxisId: line.percent ? 'percent' : 'values',
+                        valueFormatter: (value: number | null) =>
+                            line.percent ? formatPercent(value) : format(value ?? 0),
                     }))}
                     grid={{ horizontal: true }}
                     sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
@@ -479,6 +517,18 @@ export function Overview() {
         starterPercent: sum(dashboard.freeStarterPercent.slice(from)),
     };
 
+    /** The share of free sign-ups who converted, in the range and in the stretch before it. */
+    const conversionRate = {
+        current: share(cohort.converted, cohort.signups),
+        previous:
+            previousFrom >= 0
+                ? share(
+                      sum(dashboard.freeConverted.slice(previousFrom, from)),
+                      sum(dashboard.freeSignups.slice(previousFrom, from)),
+                  )
+                : undefined,
+    };
+
     return (
         <Stack spacing={3}>
             <RangeControls
@@ -494,7 +544,7 @@ export function Overview() {
 
             <LineCard
                 title='Free sign-ups'
-                subtitle={`New free accounts per ${unit}, and how many of them later converted to paid.`}
+                subtitle={`New free accounts per ${unit}, and how many of them later converted to paid. The conversion rate uses the scale on the right.`}
                 keys={keys}
                 grouping={grouping}
                 format={number}
@@ -513,8 +563,22 @@ export function Overview() {
                         label: 'Converted to paid',
                         color: CONVERTED_COLOR,
                         data: perPeriod(dashboard.freeConverted, buckets),
-                        headline: `${number(cohort.converted)} (${formatPercent(share(cohort.converted, cohort.signups))})`,
+                        headline: number(cohort.converted),
                         note: <Change {...totals(dashboard.freeConverted)} />,
+                    },
+                    {
+                        key: 'rate',
+                        label: 'Conversion rate',
+                        color: RATE_COLOR,
+                        percent: true,
+                        data: buckets.spans.map(([a, b]) =>
+                            share(
+                                sum(dashboard.freeConverted.slice(a, b + 1)),
+                                sum(dashboard.freeSignups.slice(a, b + 1)),
+                            ),
+                        ),
+                        headline: formatPercent(conversionRate.current),
+                        note: <RateChange {...conversionRate} />,
                     },
                 ]}
                 testId='admin-overview-free-signups'
