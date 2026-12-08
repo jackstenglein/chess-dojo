@@ -1,7 +1,7 @@
 import { ExamCard } from '@/components/exams/ExamCard';
 import { PuzzleBaseCard } from '@/components/puzzles/base/PuzzleBaseCard';
 import { getConfig } from '@/config';
-import { QueenIcon } from '@/style/ChessIcons';
+import { KingIcon } from '@/style/ChessIcons';
 import { Bolt, EmojiEvents, Hardware, Visibility } from '@mui/icons-material';
 import { Chip, Container, Grid, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
@@ -31,13 +31,14 @@ export default function ExamLandingPage() {
                     description={t('allRatings')}
                     href='/tactics-forger'
                     icon={Hardware}
+                    badge={<Chip label={t('beta')} color='success' />}
                 />
 
                 <ExamCard
-                    name={t('tacticsTests')}
+                    name={t('checkmatePuzzles')}
                     description={t('allRatings')}
-                    href='/tests/tactics'
-                    icon={QueenIcon}
+                    href='/puzzles/checkmate'
+                    icon={KingIcon}
                 />
 
                 {getConfig().isBeta && <PuzzleBaseCard />}
