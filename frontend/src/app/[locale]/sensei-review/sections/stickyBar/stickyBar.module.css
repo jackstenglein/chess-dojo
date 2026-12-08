@@ -1,0 +1,113 @@
+/*
+ * The sticky offer bar: one line and one button on a small raised bar that floats above the
+ * bottom edge of the window. It floats over the page, so its depth is real shadow.
+ */
+
+/* The strip the bar floats in. It takes no clicks itself: the page beside the bar stays live. */
+.bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    pointer-events: none;
+    /* Out of sight, and out of the tab order, until the visitor is past the hero. */
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(12px);
+    /* Leaving: quick, so it is out of the way before the next thing is read. */
+    transition:
+        transform 180ms var(--ease-out),
+        opacity 180ms var(--ease-out),
+        visibility 0s linear 180ms;
+}
+
+/* Arriving: a little slower than it leaves. */
+.bar[data-on='true'] {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+        transform 320ms var(--ease-out),
+        opacity 320ms var(--ease-out),
+        visibility 0s;
+}
+
+/*
+ * The bar. Its corner is the button's corner plus the padding between them, so the two curves
+ * are concentric.
+ */
+.inner {
+    --button-radius: 4px;
+    --pad: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 28px;
+    max-width: 100%;
+    padding: var(--pad) var(--pad) var(--pad) 20px;
+    border-radius: calc(var(--button-radius) + var(--pad));
+    background: var(--raised-2);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.09),
+        0 0 0 1px rgb(255 255 255 / 0.08),
+        0 2px 4px rgb(0 0 0 / 0.5),
+        0 12px 28px -6px rgb(0 0 0 / 0.7),
+        0 28px 64px -12px rgb(0 0 0 / 0.6);
+    pointer-events: auto;
+}
+
+.line {
+    margin: 0;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: var(--t-label);
+    line-height: 1.25;
+    text-wrap: balance;
+}
+
+.short {
+    display: none;
+}
+
+.arrow {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    transition: translate var(--d-fast) var(--ease-out);
+}
+
+/* Pointer only: the arrow leans towards where the button goes. */
+@media (hover: hover) and (pointer: fine) {
+    .cta:hover .arrow {
+        translate: 3px 0;
+    }
+}
+
+@media (max-width: 599px) {
+    .inner {
+        width: 100%;
+        padding-left: 16px;
+    }
+
+    .line {
+        font-size: 1.125rem;
+    }
+
+    /* Off screen, still read out: the button's name stays "Join Sensei Review". */
+    .full {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .short {
+        display: inline;
+    }
+}

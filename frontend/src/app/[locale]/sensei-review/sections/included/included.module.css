@@ -1,0 +1,433 @@
+/*
+ * Everything else your plan includes.
+ *
+ * From 1000px: one sticky picture on the left, the lines on the right and a rail between them.
+ * The pictures share one grid area, so they stand on top of each other and each uncovers the
+ * one before it. Below 1000px each line has its own picture under it and the rail runs down
+ * the left edge.
+ *
+ * States, set in Included.tsx:
+ * - `.item[data-active]`: the line at the middle of the screen.
+ * - `.item[data-lit]`: a line that has been read.
+ * - `.shot[data-on]`: a picture that is uncovered. `false` covers it again.
+ * - `.shot[data-frame]`: the view of the training plan picture (0 whole, 1 to 3 close-ups).
+ * - `.track[data-armed]`: motion is allowed, so a tick may wait undrawn for its line.
+ */
+
+.wrap {
+    /* Room on the left of the lines for the rail and its dots. */
+    --gutter: 28px;
+    /* Where the lines start, measured from the left edge of the section. */
+    --lines-x: 0px;
+    font-variant-numeric: tabular-nums;
+}
+
+.track {
+    position: relative;
+}
+
+/* ---------- The rail ---------- */
+
+.rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--lines-x);
+    width: 2px;
+    overflow: hidden;
+    border-radius: 1px;
+    background: var(--tint-strong);
+}
+
+/* The fill follows the scroll: Included.tsx writes its scale. */
+.rail i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #fff;
+    transform: scaleY(0);
+    transform-origin: top;
+}
+
+/* ---------- A plan and what it is worth ---------- */
+
+.group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 20px;
+    padding: 18px 0 14px var(--gutter);
+    border-bottom: 1px solid var(--hair);
+}
+
+.shot + .group {
+    margin-top: 28px;
+}
+
+.groupTitle {
+    margin: 0;
+    color: var(--accent);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: var(--t-label);
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+}
+
+.groupValue {
+    display: inline-block;
+    color: #fff;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: var(--t-label);
+    line-height: 1.3;
+    text-align: right;
+    transform-origin: right center;
+}
+
+/* ---------- A line ---------- */
+
+.item {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 10px;
+    padding: 26px 0 16px var(--gutter);
+}
+
+.title {
+    position: relative;
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: clamp(1.5rem, 2.1vw, 1.75rem);
+    line-height: 1.15;
+    text-wrap: balance;
+    transition: color var(--d-base) var(--ease-out);
+}
+
+/* The line's dot on the rail, level with the first line of its title. */
+.title::before {
+    content: '';
+    position: absolute;
+    top: calc(0.575em - 5px);
+    left: calc(-1 * var(--gutter) - 4px);
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+    background: var(--ink);
+    outline: 0 solid transparent;
+    transition:
+        background-color var(--d-fast) var(--ease-out),
+        border-color var(--d-fast) var(--ease-out),
+        outline-color var(--d-base) var(--ease-out),
+        outline-width var(--d-base) var(--ease-out);
+}
+
+.item[data-lit='true'] .title {
+    color: #fff;
+}
+
+.item[data-lit='true'] .title::before {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+.item[data-active='true'] .title::before {
+    outline: 5px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* More lines of the same offer. */
+.also {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.45;
+}
+
+.also li {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 10px;
+}
+
+.tick {
+    margin-top: 0.3em;
+    color: var(--accent);
+}
+
+.tick path {
+    transition: stroke-dashoffset var(--d-base) var(--ease-out) calc(160ms + var(--i) * 110ms);
+}
+
+/* A tick waits undrawn until its line is read. Only with motion on. */
+.track[data-armed='true'] .item:not([data-lit='true']) .tick path {
+    stroke-dashoffset: 1;
+    transition: none;
+}
+
+/* What the line is worth: the shared chip, a size up. The count is written from the right. */
+.value {
+    justify-content: flex-end;
+    padding: 3px 12px;
+    font-weight: 600;
+    font-size: 1.0625rem;
+}
+
+.footnote {
+    max-width: none;
+    margin: 20px 0 0 calc(var(--lines-x) + var(--gutter));
+    font-size: 1rem;
+}
+
+/* ---------- A picture ---------- */
+
+.shot {
+    aspect-ratio: 16 / 10;
+    margin: 4px 0 14px var(--gutter);
+}
+
+/* The figure holds the place (and is what the page watches); the frame is uncovered in it. */
+.frame {
+    position: relative;
+    box-sizing: border-box;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+    border-radius: 14px;
+    background: var(--raised);
+    /* Uncovered from its bottom edge up, the way the page scrolls. */
+    clip-path: inset(0 round 14px);
+    transition: clip-path var(--d-show) var(--ease-out);
+}
+
+.shot[data-on='false'] .frame {
+    clip-path: inset(100% 0 0 0 round 14px);
+}
+
+/* The covers set their own height on a phone; the whole plan picture gets a taller frame. */
+.shot[data-picture='classes'],
+.shot[data-picture='library'] {
+    aspect-ratio: auto;
+}
+
+.shot[data-picture='plan'] {
+    aspect-ratio: 6 / 5;
+}
+
+/* Class covers: the week's six with their names, and the library's sixteen as a wall. */
+.classes,
+.wall {
+    display: grid;
+    box-sizing: border-box;
+    height: 100%;
+    align-content: center;
+}
+
+.classes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+    padding: 16px;
+}
+
+.wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 14px;
+}
+
+/* The covers are dealt in one after another once the picture is uncovered. */
+.tile {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    transition:
+        opacity var(--d-base) var(--ease-out),
+        translate var(--d-base) var(--ease-out);
+    transition-delay: calc(180ms + var(--i) * 55ms);
+}
+
+.wall .tile {
+    transition-delay: calc(180ms + var(--i) * 26ms);
+}
+
+.shot[data-on='false'] .tile {
+    opacity: 0;
+    translate: 0 14px;
+    transition-duration: var(--d-fast);
+    transition-delay: 0s;
+}
+
+.tile img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 6px;
+    background: var(--raised-2);
+    object-fit: cover;
+}
+
+.wall .tile img {
+    border-radius: 4px;
+}
+
+.tileText {
+    display: grid;
+    font-family: var(--f-cond), sans-serif;
+    line-height: 1.2;
+}
+
+.tileText b {
+    color: #fff;
+    font-weight: 600;
+    font-size: 1.0625rem;
+    text-wrap: balance;
+}
+
+.tileText span {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/*
+ * The training plan picture. `--zoom`, `--x` and `--y` are the view: how close, and how far
+ * the picture is moved (in its own width and height) to bring a part of it to the middle.
+ */
+.mock {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: auto;
+    max-width: none;
+    height: 92%;
+    translate: -50% -50%;
+    transform: scale(var(--zoom, 1)) translate(var(--x, 0%), var(--y, 0%));
+    /* A view travels to the next one: the strong ease-in-out, at showpiece length. */
+    transition: transform var(--d-show) var(--ease-in-out);
+}
+
+/* The task list, with its opening task. */
+.shot[data-frame='1'] {
+    --zoom: 1.9;
+    --x: 25%;
+    --y: -15%;
+}
+
+/* The training heatmap. */
+.shot[data-frame='2'] {
+    --zoom: 1.85;
+    --x: -27%;
+    --y: 9%;
+}
+
+/* The profile: the cohort and the Graduate button. */
+.shot[data-frame='3'] {
+    --zoom: 1.9;
+    --x: 4%;
+    --y: 24%;
+}
+
+/* A picture still covered waits a little further out, and settles as it is uncovered. */
+.shot[data-on='false'] .mock {
+    transform: scale(calc(var(--zoom, 1) * 1.08)) translate(var(--x, 0%), var(--y, 0%));
+}
+
+/* ---------- From 1000px: the sticky stage ---------- */
+
+@media (min-width: 1000px) {
+    .wrap {
+        --gutter: 44px;
+        --gap: clamp(40px, 6vw, 88px);
+        --lines-x: calc((100% - var(--gap)) * 7 / 12 + var(--gap));
+        /* The screen between the navbar and the bar at the bottom of the page. */
+        --room: calc(100vh - var(--navbar-height, 75px) - 64px);
+        /* The stage measures itself against this box, so it can stand in the middle. */
+        container-type: inline-size;
+    }
+
+    .track {
+        /* As wide as its column, and never taller than the room it has. */
+        --stage-w: min((100cqw - var(--gap)) * 7 / 12, (var(--room) - 48px) * 1.6);
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        column-gap: var(--gap);
+        align-items: start;
+        /* Room for the last line to be read before the stage lets go. */
+        padding-bottom: clamp(48px, 12vh, 120px);
+    }
+
+    .group,
+    .item {
+        grid-column: 2;
+    }
+
+    /* Each line is tall enough for its picture to be looked at. */
+    .item {
+        align-content: center;
+        gap: 12px;
+        min-height: clamp(210px, 32vh, 320px);
+        padding-block: 28px;
+    }
+
+    .title {
+        font-size: clamp(1.75rem, 2.3vw, 2.125rem);
+    }
+
+    /* Only the line being read is white; the ones before it step back. */
+    .item[data-lit='true']:not([data-active='true']) .title {
+        color: var(--muted);
+    }
+
+    /* Every picture takes the same place: the left column, for the whole height of the track. */
+    .shot,
+    .shot[data-picture] {
+        position: sticky;
+        /* In the middle of the room, level with the line being read. */
+        top: calc(var(--navbar-height, 75px) + (var(--room) - var(--stage-w) * 0.625) / 2);
+        grid-row: 1 / span 24;
+        grid-column: 1;
+        align-self: start;
+        justify-self: center;
+        width: var(--stage-w);
+        aspect-ratio: 16 / 10;
+        margin: 0;
+    }
+
+    /* The close-ups are views of the one picture here. */
+    .shot[data-closeup] {
+        display: none;
+    }
+
+    .classes {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 22px 14px;
+        padding: 26px;
+    }
+
+    .wall {
+        gap: 8px;
+        padding: 22px 26px;
+    }
+
+    .tile img {
+        border-radius: 8px;
+    }
+
+    .wall .tile img {
+        border-radius: 6px;
+    }
+}

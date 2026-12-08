@@ -1,10 +1,11 @@
 'use client';
 
 import { listEvents } from '@/api/eventApi';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { buildWeek, type CalendarEventInput, type Week } from './buildWeek';
 
-const subscribe = () => () => undefined;
+/** How long the calendar request may take before the typical week is shown instead. */
+export const CALENDAR_TIMEOUT_MS = 8000;
 
 function browserZone(): string {
     try {
@@ -15,31 +16,31 @@ function browserZone(): string {
 }
 
 /**
- * The week on the page: the production calendar (GET /public/calendar, no login) laid out in
- * the visitor's own time zone. Null until mounted and the request settles, so the server and
- * hydration markup match.
- * A failed request gives the static week; the section never breaks.
+ * This week's workshops and review calls in the visitor's own time zone, from the public calendar
+ * (one GET of /public/calendar, no login; nothing is ever posted).
+ *
+ * Null on the server and until the request settles, so the server and hydration markup match.
+ * A failed, empty or slow request (CALENDAR_TIMEOUT_MS) gives the typical week with
+ * `isFallback: true`; the first outcome is kept, so the week never swaps after it is shown.
  */
 export function useWeek(): Week | null {
-    const mounted = useSyncExternalStore(
-        subscribe,
-        () => true,
-        () => false,
-    );
-    const [events, setEvents] = useState<CalendarEventInput[] | null>(null);
+    const [week, setWeek] = useState<Week | null>(null);
 
     useEffect(() => {
-        let live = true;
-        listEvents('')
-            .then((result) => live && setEvents(result as CalendarEventInput[]))
-            .catch(() => live && setEvents([]));
+        let settled = false;
+        const settle = (events: readonly CalendarEventInput[]) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            setWeek(buildWeek(events, browserZone(), new Date()));
+        };
+        const timer = setTimeout(() => settle([]), CALENDAR_TIMEOUT_MS);
+        listEvents('').then(settle, () => settle([]));
         return () => {
-            live = false;
+            settled = true;
+            clearTimeout(timer);
         };
     }, []);
 
-    return useMemo(
-        () => (mounted && events ? buildWeek(events, browserZone(), new Date()) : null),
-        [mounted, events],
-    );
+    return week;
 }

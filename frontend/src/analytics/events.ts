@@ -70,9 +70,13 @@ export enum EventType {
 
     // Class landing page
     ClassLead = 'class_lead',
-    SenseiReviewJoin = 'sensei_review_join',
+
+    // Sensei Review landing page
     SenseiReviewView = 'sensei_review_view',
-    SenseiReviewSample = 'sensei_review_sample',
+    SenseiReviewCtaClick = 'sensei_review_cta_click',
+    SenseiReviewGateSubmit = 'sensei_review_gate_submit',
+    SenseiReviewSamplePlay = 'sensei_review_sample_play',
+    SenseiReviewCheckoutStart = 'sensei_review_checkout_start',
 
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',

@@ -1,57 +1,89 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { anton, barlow, barlowCondensed } from '@/components/landing/fonts';
+import { Box } from '@mui/material';
+import { ComponentType, CSSProperties, useEffect } from 'react';
+import { HAIRLINE, MUTED, pageSx } from '../class/sections/shared';
+import { trackPageView } from './analytics';
+import { showTestimonials } from './content/testimonials';
 import { JoinProvider } from './join';
-import { SampleReviewGate } from './sampleGate';
-import { Comparison } from './sections/Comparison';
-import { Faq } from './sections/Faq';
-import { fightCardCss, StillContext } from './sections/fightCard';
-import { FinalCta } from './sections/FinalCta';
-import { Hero } from './sections/Hero';
-import { HowItWorks } from './sections/HowItWorks';
-import { Pricing } from './sections/Pricing';
-import { Schedule } from './sections/Schedule';
-import { Senseis } from './sections/Senseis';
-import { StickyOfferBar } from './sections/StickyOfferBar';
-import { Teams } from './sections/Teams';
-import { Testimonials } from './sections/Testimonials';
-
-const STILL_QUERY = '(prefers-reduced-motion: reduce)';
-const subscribeStill = (onChange: () => void) => {
-    const query = window.matchMedia(STILL_QUERY);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-};
-const readStill = () => window.matchMedia(STILL_QUERY).matches;
+import { motionVars } from './motion';
+import s from './page.module.css';
+import { GROUND, paletteVars } from './palette';
+import { Calendar } from './sections/calendar/Calendar';
+import { Comparison } from './sections/comparison/Comparison';
+import { Faq } from './sections/faq/Faq';
+import { FinalCta } from './sections/finalCta/FinalCta';
+import { Hero } from './sections/hero/Hero';
+import { HowItWorks } from './sections/howItWorks/HowItWorks';
+import { Included } from './sections/included/Included';
+import { Pricing } from './sections/pricing/Pricing';
+import { SampleGateProvider } from './sections/sampleReview/sampleGate';
+import { SampleReview } from './sections/sampleReview/SampleReview';
+import { Senseis } from './sections/senseis/Senseis';
+import { StickyBar } from './sections/stickyBar/StickyBar';
+import { Teams } from './sections/teams/Teams';
+import { Testimonials } from './sections/testimonials/Testimonials';
+import { Ground, SectionProps } from './ui';
 
 /**
- * The /sensei-review sales page. Sections follow the spec's order; each one reads the content
- * module and buys through the one checkout bridge (JoinProvider).
+ * The page's colours, faces and motion as CSS variables for the stylesheets. Faces, hairline
+ * and muted text are /class's; the ground and the meaning colours are in palette.ts.
+ */
+const tokens = {
+    ...paletteVars,
+    '--hair': HAIRLINE,
+    '--muted': MUTED,
+    '--f-anton': anton.style.fontFamily,
+    '--f-cond': barlowCondensed.style.fontFamily,
+    '--f-body': barlow.style.fontFamily,
+    ...motionVars,
+} as CSSProperties;
+
+/**
+ * The sections after the opening, in spec order. A section that is not shown is left out here.
+ */
+const SECTIONS: ComponentType<SectionProps>[] = [
+    Teams,
+    Comparison,
+    Senseis,
+    SampleReview,
+    Calendar,
+    ...(showTestimonials() ? [Testimonials] : []),
+    Included,
+    Pricing,
+    Faq,
+    FinalCta,
+];
+
+/**
+ * Every section sits on the one black ground. Sections are told apart by space, and by a
+ * hairline where one needs an edge, never by a lighter band.
+ */
+const groundAt = (): Ground => 'ink';
+
+/** The /class page styles, on this page's black. */
+const rootSx = { ...pageSx, bgcolor: GROUND.ink, scrollbarColor: `var(--muted) ${GROUND.ink}` };
+
+/**
+ * The /sensei-review sales page. Each section reads its own content file and buys through the
+ * one checkout bridge (JoinProvider).
  */
 export function SenseiReviewPage() {
-    // Reduced motion is read after hydration so the server and the first client render match.
-    // Then the page mounts once more with every entrance skipped, so nothing moves.
-    const still = useSyncExternalStore(subscribeStill, readStill, () => false);
+    useEffect(() => trackPageView(), []);
 
     return (
         <JoinProvider>
-            <StillContext.Provider value={still}>
-                <div className='fc' key={still ? 'still' : 'moving'}>
-                    <style>{fightCardCss}</style>
-                    <Hero />
-                    <HowItWorks />
-                    <Comparison />
-                    <Teams />
-                    <Schedule />
-                    <Senseis />
-                    <SampleReviewGate />
-                    <Testimonials />
-                    <Pricing />
-                    <Faq />
-                    <FinalCta />
-                    <StickyOfferBar />
-                </div>
-            </StillContext.Provider>
+            <SampleGateProvider>
+                <Box className={`dark ${s.root}`} sx={rootSx} style={tokens}>
+                    <Hero ground='ink' />
+                    <HowItWorks ground='ink' />
+                    {SECTIONS.map((SectionComponent, index) => (
+                        <SectionComponent key={index} ground={groundAt()} />
+                    ))}
+                    <StickyBar />
+                </Box>
+            </SampleGateProvider>
         </JoinProvider>
     );
 }

@@ -1,0 +1,430 @@
+/*
+ * Sample review: the player frame, the email gate inside it, and the chapter line.
+ *
+ * Colour: one, the sensei call's (`--accent`, set on the layout). It is the frame's edge, the
+ * chapter dots, the line that fills as the video plays and the current chapter's time.
+ *
+ * Motion: the frame and the chapters arrive through `useReveal` (see motion.ts). The chapter
+ * line is drawn here, off `data-reveal`, with each row's `--chunk-delay`.
+ */
+
+.layout {
+    display: grid;
+    gap: 32px;
+}
+
+@media (min-width: 900px) {
+    .layout {
+        grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr);
+        gap: clamp(40px, 5vw, 72px);
+        align-items: start;
+    }
+}
+
+.stage {
+    min-width: 0;
+}
+
+/* ---------- The frame: still, gate or video ---------- */
+
+.frame {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+    border-radius: 14px;
+    /* A screen, like the display's: ink on either ground. */
+    background: var(--ink);
+}
+
+/* At least 16:9. On a phone the gate needs more height than that, and the frame grows. */
+.frame::before {
+    content: '';
+    grid-area: 1 / 1;
+    padding-top: 56.25%;
+}
+
+.frame > * {
+    grid-area: 1 / 1;
+}
+
+/* The call is 16:10. The frame is 16:9 and cuts it off just above the control bar. */
+.still {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    pointer-events: none;
+}
+
+.still::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    opacity: 0.72;
+    transition: opacity var(--d-move) var(--ease-out);
+}
+
+.frame[data-phase='gate'] .still::after {
+    opacity: 0.93;
+}
+
+.video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.poster {
+    position: relative;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: clamp(10px, 1.4vw, 16px);
+    padding: 16px;
+    border: 0;
+    border-radius: 14px;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    /* The frame clips anything outside it, so the focus ring sits inside. */
+    outline-offset: -8px;
+}
+
+.poster i {
+    display: grid;
+    place-items: center;
+    width: clamp(56px, 7vw, 84px);
+    aspect-ratio: 1;
+    border: 1.5px solid #fff;
+    border-radius: 50%;
+    /* Keeps the call behind it from showing through the ring. */
+    background: color-mix(in srgb, var(--ink) 72%, transparent);
+    transition:
+        background-color 150ms var(--ease-out),
+        color 150ms var(--ease-out),
+        transform var(--d-press) var(--ease-out);
+}
+
+.poster svg {
+    width: 44%;
+    margin-left: 4%;
+}
+
+/* Under the pointer the call behind the button comes up a little, and the ring fills. */
+@media (hover: hover) and (pointer: fine) {
+    .poster:hover i {
+        background: #fff;
+        color: var(--ink);
+    }
+
+    .frame[data-phase='poster']:hover .still::after {
+        opacity: 0.56;
+    }
+}
+
+.poster:active i {
+    transform: scale(0.96);
+}
+
+.posterLabel {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 1.2rem;
+    line-height: 1.3;
+}
+
+/* On a phone the length is in the chapters heading right below, so the poster drops it. */
+@media (max-width: 599px) {
+    .posterLabel .length {
+        display: none;
+    }
+}
+
+.length {
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 1.2rem;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The email gate ---------- */
+
+.gate {
+    position: relative;
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+    max-width: 35rem;
+    padding: clamp(22px, 4vw, 40px);
+}
+
+.gateTitle {
+    margin: 0;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: var(--t-h3);
+    line-height: 1.08;
+}
+
+.gateHelper {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+
+/* Label, input, error, button. From 600px the button sits beside the input. */
+.gateRow {
+    display: grid;
+    gap: 8px 12px;
+    margin-top: 22px;
+}
+
+.gateRow button {
+    margin-top: 4px;
+}
+
+@media (min-width: 600px) {
+    .gateRow {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .gateRow label,
+    .gateError {
+        grid-column: 1 / -1;
+    }
+
+    .gateRow button {
+        grid-area: 2 / 2;
+        margin-top: 0;
+    }
+}
+
+.field {
+    display: contents;
+}
+
+.field label {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: var(--t-body);
+    line-height: 1.3;
+}
+
+.field input {
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    padding: 0 14px;
+    border: 1px solid var(--tint-strong);
+    border-radius: 8px;
+    background: var(--raised);
+    color: #fff;
+    color-scheme: dark;
+    caret-color: var(--orange);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    transition: border-color 150ms var(--ease-out);
+}
+
+.field input::placeholder {
+    color: var(--muted);
+    opacity: 0.75;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .field input:hover {
+        border-color: var(--muted);
+    }
+}
+
+.field input[aria-invalid='true'] {
+    border-color: var(--orange);
+}
+
+.gateError {
+    margin: 0;
+    color: var(--orange);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: var(--t-body);
+    line-height: 1.3;
+}
+
+.gateFine {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.gateFine a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    transition: color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .gateFine a:hover {
+        color: #fff;
+    }
+}
+
+/* ---------- Chapters on a line that fills as the video plays ---------- */
+
+.chapters {
+    min-width: 0;
+}
+
+.chaptersHead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 6px;
+}
+
+.chaptersHead h3 {
+    margin: 0;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: var(--t-label);
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+}
+
+.chapters ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chapters li {
+    /* Where the centre of the row's dot sits, from the top of the row. */
+    --dot-y: 26px;
+    position: relative;
+}
+
+.chapters button {
+    display: grid;
+    grid-template-columns: 26px 62px minmax(0, 1fr);
+    align-items: start;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    /* Pressed, the row gives way from its dot, which stays on the line. */
+    transform-origin: 4px 50%;
+    transition: transform var(--d-press) var(--ease-out);
+}
+
+.chapters button:active {
+    transform: scale(0.96);
+}
+
+/* The dot: a ring in the call's colour, filled once the video reaches the chapter. */
+.chapters button::before {
+    content: '';
+    box-sizing: border-box;
+    width: 9px;
+    height: 9px;
+    margin-top: 9.5px;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 62%, transparent);
+    border-radius: 50%;
+    transition:
+        background-color 150ms var(--ease-out),
+        border-color 150ms var(--ease-out);
+}
+
+.chapters li[data-reached='true'] button::before {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+/* The line from this dot to the next: a hairline, and a fill in the call's colour that
+   follows playback. */
+.chapters li::before,
+.chapters li::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--dot-y) + 10px);
+    bottom: calc(10px - var(--dot-y));
+    left: 4px;
+    width: 1px;
+    transform-origin: 50% 0;
+    pointer-events: none;
+}
+
+.chapters li:last-child::before,
+.chapters li:last-child::after {
+    bottom: 4px;
+}
+
+.chapters li::before {
+    background: var(--hair);
+}
+
+.chapters li::after {
+    background: var(--accent);
+    transform: scaleY(var(--fill, 0));
+    transition: transform var(--d-base) var(--ease-out);
+}
+
+.chapterAt {
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: var(--t-label);
+    line-height: 28px;
+    font-variant-numeric: tabular-nums;
+    transition: color 150ms var(--ease-out);
+}
+
+.chapterLabel {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: 1.4rem;
+    line-height: 28px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .chapters button:hover .chapterAt {
+        color: #fff;
+    }
+
+    .chapters button:hover::before {
+        border-color: var(--accent);
+    }
+}
+
+.chapters button[aria-current='true'] .chapterAt {
+    color: var(--accent);
+}
+
+/* Before the list scrolls into view the line is not drawn. It follows each row in. */
+.chapters[data-reveal='armed'] li::before {
+    transform: scaleY(0);
+}
+
+.chapters[data-reveal='on'] li::before {
+    transition: transform var(--d-base) var(--ease-out) calc(var(--chunk-delay, 0ms) + 160ms);
+}

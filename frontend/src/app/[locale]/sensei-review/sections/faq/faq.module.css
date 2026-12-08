@@ -1,0 +1,191 @@
+/* FAQ: the headline on the left, the questions in a hairline list on the right. */
+
+.layout {
+    display: grid;
+    row-gap: var(--gap-heading);
+}
+
+/* Each row is ruled off by a hairline above it, and the last one by one below as well. */
+.item {
+    position: relative;
+}
+
+.item::before,
+.item:last-child::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: var(--hair);
+    transform-origin: 0 50%;
+    pointer-events: none;
+}
+
+.item::before {
+    top: 0;
+}
+
+.item:last-child::after {
+    bottom: 0;
+}
+
+/* The whole row is the button. It takes its type from the heading around it. */
+.question {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px;
+    width: 100%;
+    min-height: 72px;
+    padding: 20px 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    text-wrap: balance;
+}
+
+.question > span {
+    transition: opacity 150ms var(--ease-out);
+}
+
+/* Pressed: the question dims. A row this wide does not shrink. */
+.question:active > span {
+    opacity: 0.72;
+}
+
+/* A plus drawn from two lines. Open, the upright one lies down and the plus becomes a minus. */
+.mark {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+    transition: color 150ms var(--ease-out);
+}
+
+.mark::before,
+.mark::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 1px);
+    left: 0;
+    width: 100%;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transition: transform var(--d-move) var(--ease-in-out);
+}
+
+/* Both lines turn the same way, the upright one a quarter turn further, so they meet flat. */
+.mark::after {
+    transform: rotate(90deg);
+}
+
+.item[data-open='true'] .mark::before {
+    transform: rotate(180deg);
+}
+
+.item[data-open='true'] .mark::after {
+    transform: rotate(180deg);
+}
+
+.item[data-open='true'] .mark {
+    color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .question:hover .mark {
+        color: #fff;
+    }
+}
+
+/*
+ * The answer opens by growing its grid row, so the height never has to be measured. Closed,
+ * it is also taken out of view for good once the row has shut. It shuts faster than it opens.
+ */
+.answer {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+        grid-template-rows 220ms var(--ease-drawer),
+        visibility 0s linear 220ms;
+}
+
+.item[data-open='true'] .answer {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition:
+        grid-template-rows 280ms var(--ease-drawer),
+        visibility 0s;
+}
+
+.answer > div {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.answer p {
+    padding-bottom: 28px;
+    opacity: 0;
+    transition: opacity 120ms linear;
+}
+
+.item[data-open='true'] .answer p {
+    opacity: 1;
+    transition: opacity 200ms var(--ease-out) 60ms;
+}
+
+/* Opened or closed from the keyboard: at once, with no motion. */
+.list[data-instant] .answer,
+.list[data-instant] .answer p,
+.list[data-instant] .mark,
+.list[data-instant] .mark::before,
+.list[data-instant] .mark::after {
+    transition: none;
+}
+
+/* ---------- The entrance: the list is ruled in, line by line ---------- */
+
+/* `data-reveal` is set by `useReveal` only for a list still below the screen, with motion on.
+   The questions themselves arrive as its chunks. */
+.list[data-reveal='armed'] .item::before,
+.list[data-reveal='armed'] .item::after {
+    transform: scaleX(0);
+}
+
+.list[data-reveal='on'] .item::before {
+    transition: transform var(--d-show) var(--ease-out) var(--at);
+}
+
+.list[data-reveal='on'] .item::after {
+    transition: transform var(--d-show) var(--ease-out) calc(var(--at) + 60ms);
+}
+
+@media (min-width: 900px) {
+    .layout {
+        grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+        column-gap: clamp(40px, 6vw, 96px);
+        align-items: start;
+    }
+
+    /* The headline stays beside the list while the questions scroll past. */
+    .head {
+        position: sticky;
+        top: calc(var(--navbar-height, 75px) + 40px);
+    }
+}
+
+@media print {
+    .answer {
+        grid-template-rows: 1fr;
+        visibility: visible;
+    }
+
+    .answer p {
+        opacity: 1;
+    }
+}

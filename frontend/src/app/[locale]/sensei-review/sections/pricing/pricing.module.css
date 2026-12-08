@@ -1,0 +1,487 @@
+/*
+ * Pricing: the heading with the billing toggle, two plan cards, and the terms under them.
+ * Sensei Review leads: its card is raised, taller, lit along its edge in the sensei colour, and
+ * a soft light follows the pointer across it. Workshops is the quieter card beside it.
+ * Depth comes from layered shadows on each card's surface layer, not from a border.
+ */
+
+/* Where the leading card's light is. It rests above the card and glides back there. */
+@property --sr-light-x {
+    syntax: '<length-percentage>';
+    inherits: true;
+    initial-value: 50%;
+}
+
+@property --sr-light-y {
+    syntax: '<length-percentage>';
+    inherits: true;
+    initial-value: 0%;
+}
+
+/* The heading sits in its own box, so this row owns the space under it. */
+.top {
+    display: grid;
+    gap: 28px;
+    justify-items: start;
+    margin-bottom: var(--gap-heading);
+}
+
+@media (min-width: 900px) {
+    .top {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 40px;
+    }
+}
+
+/* ---------- Monthly / yearly ---------- */
+
+/* A well with a thumb in it. Both are pills, so the two curves stay concentric. */
+.toggle {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--raised);
+    box-shadow:
+        inset 0 1px 2px rgb(0 0 0 / 0.6),
+        0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.toggle button {
+    position: relative;
+    min-width: 116px;
+    min-height: 44px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 1.15rem;
+    transition: color var(--d-move) var(--ease-out);
+}
+
+.toggle button span {
+    display: inline-block;
+    transition: transform var(--d-press) var(--ease-out);
+}
+
+.toggle button:active span {
+    transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .toggle button:hover {
+        color: #fff;
+    }
+}
+
+.toggle button[aria-pressed='true'] {
+    color: var(--ink);
+}
+
+/*
+ * The thumb covers the picked half and slides to the other. A CSS transition, so a second
+ * click turns it round from wherever it is.
+ */
+.thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc(50% - 4px);
+    border-radius: 999px;
+    background: #fff;
+    box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.5),
+        0 6px 16px -4px rgb(0 0 0 / 0.5);
+    transition: transform var(--d-move) var(--ease-out);
+}
+
+.toggle[data-interval='year'] .thumb {
+    transform: translateX(100%);
+}
+
+/* ---------- Cards ---------- */
+
+/*
+ * Each card lays its six parts on the rows of this grid, so the prices, the buttons and the
+ * lists of the two cards line up whatever the length of a tagline.
+ */
+.cards {
+    display: grid;
+    column-gap: 24px;
+    row-gap: 24px;
+}
+
+@media (min-width: 900px) {
+    .cards {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        /* Room for the leading card, which stands 20px taller at each end. */
+        margin-block: 20px;
+    }
+}
+
+.card {
+    --radius: 20px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    align-content: start;
+    padding: clamp(24px, 3.2vw, 44px);
+    transition:
+        --sr-light-x 600ms var(--ease-out),
+        --sr-light-y 600ms var(--ease-out);
+}
+
+/*
+ * The card's surface, as a layer under its content. The quiet card: a faint lift off the
+ * ground, a top highlight and a ring.
+ */
+.surface {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--raised) 45%, var(--ink));
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.06),
+        0 0 0 1px rgb(255 255 255 / 0.07);
+}
+
+/*
+ * The leading card: a raised surface, lit from above in its colour, with light of the same
+ * colour falling under it.
+ */
+.card[data-lead='true'] .surface {
+    background:
+        radial-gradient(
+            90% 55% at 50% 0%,
+            color-mix(in srgb, var(--accent) 11%, transparent),
+            transparent 72%
+        ),
+        var(--raised);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.07),
+        0 2px 4px rgb(0 0 0 / 0.5),
+        0 16px 32px -8px rgb(0 0 0 / 0.6),
+        0 40px 80px -48px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+@media (min-width: 900px) {
+    .card[data-lead='true'] .surface {
+        inset: -20px 0;
+    }
+}
+
+/*
+ * The lit edge: a 1px ring all the way round, brightest where the light is. At rest the light
+ * is above the card, so the top edge is the bright one.
+ */
+.card[data-lead='true'] .surface::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background:
+        radial-gradient(
+            420px circle at var(--sr-light-x) var(--sr-light-y),
+            var(--accent),
+            transparent 70%
+        ),
+        linear-gradient(
+            color-mix(in srgb, var(--accent) 46%, transparent),
+            color-mix(in srgb, var(--accent) 18%, transparent)
+        );
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+}
+
+/* The light itself, on the surface. Only a mouse or a pen brings it out. */
+.card[data-lead='true'] .surface::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        520px circle at var(--sr-light-x) var(--sr-light-y),
+        color-mix(in srgb, var(--accent) 16%, transparent),
+        transparent 68%
+    );
+    opacity: 0;
+    transition: opacity 320ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    /* Under the pointer the light keeps up, a touch behind, which is what makes it soft. */
+    .card[data-lead='true']:hover {
+        transition-duration: 140ms;
+    }
+
+    .card[data-lead='true']:hover .surface::after {
+        opacity: 1;
+    }
+}
+
+.name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.tagline {
+    margin-top: 12px;
+}
+
+.price {
+    position: relative;
+    align-self: end;
+    margin: 32px 0 0;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-sub);
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.price b {
+    margin-right: 0.04em;
+    color: #fff;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: clamp(3.25rem, 5.8vw, 4.75rem);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+}
+
+.card[data-lead='true'] .price b {
+    font-size: clamp(4rem, 7.2vw, 6rem);
+}
+
+/*
+ * The number roll. A digit that changed arrives from one side while the digit it replaces
+ * (drawn from data-was) leaves by the other. Tabular figures: no digit changes the width.
+ */
+.amount {
+    display: inline-flex;
+}
+
+.amount[data-roll='down'] {
+    --roll-from: -0.3em;
+    --roll-to: 0.3em;
+}
+
+.amount[data-roll='up'] {
+    --roll-from: 0.3em;
+    --roll-to: -0.3em;
+}
+
+.digit {
+    position: relative;
+    display: inline-block;
+}
+
+.digit[data-was] i {
+    animation: roll-in 420ms var(--ease-out) calc(var(--i) * 45ms) backwards;
+}
+
+.digit i {
+    display: inline-block;
+    font-style: normal;
+}
+
+.digit[data-was]::before {
+    content: attr(data-was);
+    position: absolute;
+    inset: 0;
+    animation: roll-out 260ms var(--ease-out) calc(var(--i) * 45ms) forwards;
+}
+
+@keyframes roll-in {
+    from {
+        opacity: 0;
+        translate: 0 var(--roll-from);
+        filter: blur(6px);
+    }
+}
+
+@keyframes roll-out {
+    to {
+        opacity: 0;
+        translate: 0 var(--roll-to);
+        filter: blur(6px);
+    }
+}
+
+/* How the plan is billed and, on yearly, what it saves. One row is always kept for it. */
+.note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    min-height: 1.5em;
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.5;
+}
+
+.note > span {
+    animation: note var(--d-move) var(--ease-out);
+}
+
+/* The saving, in the plan's colour. */
+.saving {
+    font-style: normal;
+    transform-origin: 0 50%;
+    animation: saving 320ms var(--ease-out) 100ms backwards;
+}
+
+@keyframes note {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes saving {
+    from {
+        opacity: 0;
+        scale: 0.94;
+    }
+}
+
+/*
+ * Stacked, a card can be too narrow for both on one line, so the saving has a line of its own
+ * there. The room for it is always kept, so nothing jumps when yearly is picked.
+ */
+@media (max-width: 899px) {
+    .note {
+        flex-direction: column;
+        align-items: start;
+        min-height: calc(1.5em + 6px + 1.5rem);
+    }
+}
+
+.action {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    align-content: start;
+    margin-top: 28px;
+}
+
+@media (max-width: 599px) {
+    .action {
+        justify-items: stretch;
+    }
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    margin: 0;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: var(--t-label);
+    line-height: 1.3;
+}
+
+/* With the member note under it, the status line needs no button height. */
+.status:not(:only-child) {
+    min-height: 0;
+}
+
+.list {
+    display: grid;
+    align-content: start;
+    margin: 36px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.list li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px 0;
+    border-top: 1px solid var(--hair);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.45;
+    text-wrap: pretty;
+}
+
+/* A tick with no kind of its own is muted. One that has a kind takes that colour. */
+.tick {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 0.22em;
+    color: var(--muted);
+}
+
+.status .tick {
+    margin-top: 0;
+    color: #fff;
+}
+
+/*
+ * The list's own entrance (useReveal arms it, then turns it on): each line rises in turn and
+ * its tick draws in just behind it. A list that is never armed is simply there.
+ */
+.list[data-reveal='armed'] li {
+    opacity: 0;
+    translate: 0 12px;
+}
+
+.list[data-reveal='armed'] .tick path {
+    stroke-dashoffset: 1;
+}
+
+.list[data-reveal='on'] li {
+    transition:
+        opacity var(--d-base) var(--ease-out) calc(var(--i) * 65ms),
+        translate var(--d-base) var(--ease-out) calc(var(--i) * 65ms);
+}
+
+.list[data-reveal='on'] .tick path {
+    transition: stroke-dashoffset 480ms var(--ease-out) calc(180ms + var(--i) * 65ms);
+}
+
+/* ---------- Terms ---------- */
+
+.foot {
+    display: grid;
+    gap: 6px;
+    margin-top: clamp(28px, 4vw, 40px);
+}
+
+.cancel,
+.small {
+    max-width: 46rem;
+    margin: 0;
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+
+.small {
+    color: var(--muted);
+}

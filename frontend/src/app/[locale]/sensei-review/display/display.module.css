@@ -1,0 +1,779 @@
+/* The display, the call on it, the board and the phone crop. Ported from prototype A. */
+
+/* ---------- Fit, display, window ---------- */
+
+.fit {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    container-type: inline-size;
+}
+
+.fitInner {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    /* Shown once <Fit> has measured, so the design size never flashes unscaled. */
+    visibility: hidden;
+}
+
+/*
+ * Where the browser can divide two lengths, CSS scales the picture itself: it is in the first
+ * paint at the right size and never waits for a script. tan(atan2(a, b)) is a / b.
+ */
+@supports (transform: scale(tan(atan2(1px, 1px)))) {
+    .fitInner {
+        transform: scale(tan(atan2(100cqw, var(--fit-width))));
+        /* Not `visible`: a parent that is hidden for its entrance must still hide it. */
+        visibility: inherit;
+    }
+}
+
+.srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.display {
+    position: relative;
+    width: 100%;
+    margin: 0;
+}
+
+.bezel {
+    position: relative;
+    padding: clamp(4px, 0.5vw, 8px);
+    border: 1px solid var(--hair);
+    border-radius: clamp(8px, 1.1vw, 16px);
+    background: var(--raised);
+}
+
+.screen {
+    position: relative;
+    display: grid;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: clamp(4px, 0.6vw, 9px);
+    background: var(--ink);
+}
+
+.screen > * {
+    grid-area: 1 / 1;
+}
+
+/*
+ * The screen arrives dimmed, with the picture already on it, and then turns on. The resting
+ * state is the lit screen, so it is lit wherever the animation does not run.
+ */
+.screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+    animation: screen-on var(--hero-screen, 1500ms) var(--ease-out) var(--hero-screen-at, 1400ms)
+        backwards;
+}
+
+@keyframes screen-on {
+    from {
+        opacity: 0.74;
+    }
+}
+
+.screenOverlay {
+    position: absolute;
+    inset: clamp(4px, 0.5vw, 8px);
+    pointer-events: none;
+}
+
+.stand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.stand i {
+    width: 13%;
+    height: clamp(20px, 3.2vw, 46px);
+    border: 1px solid var(--hair);
+    border-top: 0;
+    border-bottom: 0;
+    background: var(--raised);
+}
+
+.stand b {
+    width: 27%;
+    height: clamp(5px, 0.55vw, 8px);
+    border: 1px solid var(--hair);
+    border-radius: 3px 3px 2px 2px;
+    background: var(--raised);
+}
+
+.window {
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    border-radius: 14px;
+    background: var(--ink);
+}
+
+/* ---------- Board ---------- */
+
+.board {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 4px;
+    background: url('/static/board/backgrounds/standard.png') center / cover;
+    container-type: inline-size;
+}
+
+.piece,
+.squareTint {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 12.5%;
+    height: 12.5%;
+}
+
+.piece {
+    background-size: cover;
+    transition:
+        transform var(--d-move) var(--ease),
+        opacity var(--d-fast) linear;
+}
+
+.piece[data-gone='true'] {
+    opacity: 0;
+}
+
+.squareTint {
+    background: rgba(247, 148, 31, 0.34);
+}
+
+.boardArrow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.boardArrow line {
+    stroke: var(--orange);
+    stroke-width: 0.17;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+}
+
+.boardArrow path {
+    fill: var(--orange);
+    opacity: 0;
+}
+
+.blunder {
+    position: absolute;
+    left: 25%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 6%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--orange);
+    color: var(--ink);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 3.7cqw;
+    line-height: 1;
+    opacity: 0;
+    transform: translate(-58%, -42%) scale(0.5);
+}
+
+.board[data-mark='true'] .boardArrow line {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 380ms var(--ease) 260ms;
+}
+
+.board[data-mark='true'] .boardArrow path {
+    opacity: 1;
+    transition: opacity 140ms linear 560ms;
+}
+
+.board[data-mark='true'] .blunder {
+    opacity: 1;
+    transform: translate(-58%, -42%) scale(1);
+    transition:
+        opacity 200ms linear 700ms,
+        transform 420ms var(--ease) 700ms;
+}
+
+/* ---------- The call (1280 x 800 design) ---------- */
+
+.call {
+    position: relative;
+    width: 1280px;
+    height: 800px;
+    background: var(--ink);
+    color: #fff;
+    font-family: var(--f-body), sans-serif;
+    font-size: 15px;
+    line-height: 1.3;
+}
+
+.browserBar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    height: 40px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--hair);
+    background: var(--raised);
+}
+
+.browserDots {
+    display: flex;
+    gap: 7px;
+}
+
+.browserDots i {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--tint-strong);
+}
+
+.browserTab {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 28px;
+    padding: 0 14px;
+    border-radius: 7px;
+    background: var(--ink);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+}
+
+.recDot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--call-red);
+}
+
+.stage {
+    position: absolute;
+    left: 16px;
+    top: 56px;
+    width: 896px;
+    height: 596px;
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--raised);
+}
+
+.side {
+    position: absolute;
+    left: 928px;
+    top: 56px;
+    width: 336px;
+}
+
+.gamePage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.appBar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 36px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--hair);
+    background: var(--ink);
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 13.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.appBar svg {
+    color: #fff;
+}
+
+.appBar [data-active] {
+    color: #fff;
+}
+
+.gameBoard {
+    position: absolute;
+    left: 16px;
+    top: 52px;
+    width: 528px;
+    height: 528px;
+    border-radius: 4px;
+}
+
+.gameSide {
+    position: absolute;
+    left: 560px;
+    top: 52px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 320px;
+    height: 528px;
+}
+
+.moves {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 0;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    background: var(--ink);
+}
+
+/* The list follows the game: it is moved, never laid out again. Keep in step with MoveList. */
+.moves > div {
+    transition: transform 120ms linear;
+}
+
+.moveRow {
+    display: grid;
+    grid-template-columns: 46px 1fr 1fr;
+    align-items: center;
+    gap: 0 6px;
+    height: 26px;
+    padding-right: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.moveNumber {
+    padding-right: 10px;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: right;
+}
+
+.moveCell {
+    justify-self: start;
+    padding: 1px 8px;
+    border-radius: 4px;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 17px;
+    letter-spacing: 0.01em;
+}
+
+.moveCell[data-current='true'] {
+    background: var(--tint-strong);
+}
+
+.moveCell[data-mistake='true'] {
+    background: var(--orange);
+    color: var(--ink);
+}
+
+.clock {
+    height: 164px;
+    padding: 10px 14px;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    background: var(--ink);
+}
+
+.panelTitle {
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.clock svg {
+    display: block;
+    width: 100%;
+    height: 96px;
+    margin-top: 6px;
+}
+
+.clockAxis {
+    stroke: var(--hair);
+    stroke-width: 1;
+}
+
+.clockWhite,
+.clockBlack {
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+}
+
+.clockWhite {
+    stroke: var(--muted);
+    stroke-dasharray: 3 3;
+}
+
+.clockBlack {
+    stroke: #fff;
+}
+
+.clockDot {
+    fill: var(--orange);
+}
+
+.clockLegend {
+    display: flex;
+    gap: 16px;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.clockLegend [data-side]::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    margin-right: 6px;
+    border-top: 2px solid #fff;
+    vertical-align: middle;
+}
+
+.clockLegend [data-side='white']::before {
+    border-top: 2px dashed var(--muted);
+}
+
+.clockScale {
+    margin-left: auto;
+}
+
+.tile {
+    position: relative;
+    width: 336px;
+    height: 528px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--raised);
+}
+
+.tile video,
+.tile img,
+.cropTile video,
+.cropTile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* The tall tile crops the camera to a portrait, centred on Jesse. */
+.tile video,
+.tile img {
+    object-position: 42% 50%;
+}
+
+.tileName {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(8, 8, 15, 0.78);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+}
+
+.speaking {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--call-blue);
+}
+
+.speaking i {
+    width: 3px;
+    height: 10px;
+    border-radius: 2px;
+    background: #fff;
+}
+
+/* Jesse speaks once his clip plays. */
+.call[data-on='true'] .speaking i {
+    animation: speak 900ms ease-in-out infinite alternate;
+}
+
+.speaking i:nth-child(2) {
+    height: 14px;
+    animation-delay: -300ms;
+}
+
+.speaking i:nth-child(3) {
+    animation-delay: -600ms;
+}
+
+@keyframes speak {
+    from {
+        transform: scaleY(0.45);
+    }
+    to {
+        transform: scaleY(1);
+    }
+}
+
+.people {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    margin-top: 12px;
+    padding: 0 16px;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--raised);
+    font-size: 16px;
+}
+
+.people svg {
+    width: 22px;
+    height: 22px;
+}
+
+.captions {
+    position: absolute;
+    left: 16px;
+    top: 664px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 1248px;
+    height: 52px;
+    padding: 0 8px;
+    /* Jesse's name and his line come in together when he starts the line, like a call's captions. */
+    opacity: 0;
+    transition: opacity var(--d-fast) var(--ease-out);
+}
+
+.captions[data-on='true'] {
+    opacity: 1;
+}
+
+.captionName {
+    flex: none;
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.captions p {
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.controls {
+    position: absolute;
+    left: 0;
+    top: 728px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    width: 1280px;
+    height: 72px;
+    padding: 0 22px;
+    border-top: 1px solid var(--hair);
+}
+
+.controlsLeft {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: 0.02em;
+}
+
+.controlsMid,
+.controlsRight {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.controlsRight {
+    justify-content: flex-end;
+}
+
+.controlsMid i,
+.controlsRight i {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--tint-strong);
+}
+
+.controlsRight i {
+    background: none;
+}
+
+.controlsMid svg,
+.controlsRight svg {
+    width: 21px;
+    height: 21px;
+}
+
+.controlsMid i[data-active] {
+    background: #fff;
+    color: var(--ink);
+}
+
+.controlsMid i[data-leave] {
+    width: 66px;
+    border-radius: 22px;
+    background: var(--call-red);
+}
+
+/* ---------- Phone crop of the call ---------- */
+
+.crop {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+}
+
+.cropCall {
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--raised);
+}
+
+.cropBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+    padding: 0 12px;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.03em;
+}
+
+.cropBar span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cropBar span:last-child {
+    color: var(--muted);
+}
+
+.cropBar svg {
+    width: 18px;
+    height: 18px;
+}
+
+.cropBoard {
+    overflow: hidden;
+}
+
+/* The tile is small on a phone, so the camera is framed tighter on Jesse. */
+.cropTile video,
+.cropTile img {
+    transform: scale(1.45);
+    transform-origin: 45% 74%;
+}
+
+.cropRow {
+    display: grid;
+    grid-template-columns: 44% 1fr;
+    gap: 14px;
+    align-items: center;
+}
+
+.cropTile {
+    position: relative;
+    aspect-ratio: 1.4;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--raised);
+}
+
+.cropTile .tileName {
+    left: 6px;
+    bottom: 6px;
+    padding: 2px 7px;
+    font-size: 13px;
+}
+
+.cropCaption {
+    display: grid;
+    gap: 6px;
+    align-content: center;
+}
+
+.cropMeta {
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.cropCaption p {
+    min-height: 4.05em;
+    margin: 0;
+    font-family: var(--f-body), sans-serif;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.cropCaption p {
+    transition: opacity var(--d-fast) var(--ease-out);
+}
+
+.cropCaption p[data-on='false'] {
+    opacity: 0;
+}
