@@ -138,7 +138,12 @@ const nextSet = (tp, total) => {
   if (!tp) return 0;
   let f = Math.max(0, Math.min(tp.at ?? tp.frontier ?? 0, total));
   while (f < total && (tp.stars[f] > 0 || waitLeft(tp, f) > 0)) f++; // skip sets you're waiting on
-  return f < total ? f : lowestUncleared(tp, total);
+  if (f < total) return f;
+  // Top done: back to the lowest uncleared set at or above where your rating put you (tp.floor),
+  // then anything below it.
+  const floor = Math.min(tp.floor ?? 0, total);
+  for (let g = floor; g < total; g++) if (!(tp.stars[g] > 0) && !waitLeft(tp, g)) return g;
+  return lowestUncleared(tp, total);
 };
 const nextFlat = (tp, total) => Math.min(nextSet(tp, total), total - 1);
 const themeProgress = (key) =>
@@ -646,18 +651,22 @@ function placeFromPlacement(tr) {
       for (const [min, n] of meta.bandSets) if (min < from) flat += n;
       if (flat >= meta.sets) flat = Math.max(0, meta.sets - meta.bandSets.at(-1)[1]); // keep the top rung
       const tp = (store(tr)[meta.key] ??= { frontier: 0, stars: {}, start: 0 });
+      if ((tp.floor ?? 0) < flat) tp.floor = flat;
       if ((tp.at ?? 0) < flat) { tp.at = flat; placedStarts[u] = bandOfFlat(meta, flat).min; moved = `Your ${TRACKS[tr].label} sections now start near your rating.`; }
     }
   }
-  (progress.placedFrom ??= {})[tr] = true;
+  (progress.placedFrom ??= {})[tr] = placementStart(r); // the rating step this placed you at
   ringView[tr] = undefined;
   engineCache = { n: -1 };
   saveProgress();
   return moved ? `${moved} Easier stages stay open.` : '';
 }
-// Tabs placed before this ran when placement finished (or rated by earlier play): move them up once.
+// Moves ladders up to your rating once placement is done, and again each time your rating climbs
+// to a new 100 (only ever up), so a rising rating doesn't leave you on sets far below you.
 function catchUpPlacement(tr) {
-  if (progress.placedFrom?.[tr] || !catalog(tr) || !trackRating(tr).calibrated) return;
+  if (!catalog(tr) || !trackRating(tr).calibrated) return;
+  const done = progress.placedFrom?.[tr];
+  if (typeof done === 'number' && placementStart(trackRating(tr).rating ?? 0) <= done) return;
   placeFromPlacement(tr);
 }
 document.addEventListener('click', (e) => {
@@ -1910,10 +1919,6 @@ function showOpeningsHome() {
   const cat = catalogs.openings;
   const sp = progress.specialty || {};
   const mine = cat.slots.map((sl) => sp[sl.key] && cat.themes.find((t) => t.key === sp[sl.key])).filter(Boolean);
-  const allSets = sum(mine.map((t) => t.sets));
-  const cleared = sum(mine.map((t) => openingSets(t.key)));
-  const stars = sum(mine.map((t) => sum(Object.values(store('openings')[t.key]?.stars || {}))));
-  const r = trackRating('openings');
   const page = el(`<div class="home openings-home">
     <section class="rep-hero">
       <div class="rep-head">
@@ -1925,12 +1930,6 @@ function showOpeningsHome() {
         const t = sp[slot.key] && cat.themes.find((x) => x.key === sp[slot.key]);
         return t ? repCard(t, slot) : emptyRepCard(slot);
       }).join('')}</div>
-      <div class="dash rep-dash">
-        <div class="dash-tile"><small>Openings rating</small><b>${ratingText('openings')}</b><span>${r.calibrated ? 'provisional' : 'in placement'}</span></div>
-        <div class="dash-tile"><small>Sets cleared</small><b>${cleared.toLocaleString()}</b><span>of ${allSets.toLocaleString()} in your repertoire</span></div>
-        <div class="dash-tile"><small>Stars</small><b>★ ${stars.toLocaleString()}</b><span>of ${(allSets * 3).toLocaleString()}</span></div>
-        <div class="dash-tile"><small>Openings solved</small><b>${solvedCount('openings').toLocaleString()}</b><span>of ${tabPuzzles('openings').toLocaleString()} in your repertoire</span></div>
-      </div>
     </section>
     ${startCard('openings')}
     ${calibrationCard('openings')}
@@ -2012,7 +2011,7 @@ const STEP_TEXT = [
   ['Choose your starter', 'Every Dojoer starts with one opening as White. Pick the one you play.'],
   ['Your answer to 1.e4', 'As Black, how do you meet 1.e4? Pick by style: aggressive, strategic or universal.'],
   ['Your answer to 1.d4', 'As Black, how do you meet 1.d4? Pick by style: aggressive, strategic or universal.'],
-  ['Your repertoire', 'These three openings are your repertoire and your Openings tab. You can swap any of them later.'],
+  ['Your repertoire', ''],
 ];
 const optColor = (t) => STARTER_COLORS[styleOf(t.key)?.color ?? SLOT_COLOR[t.slot] ?? 'green'];
 // A small static board of an opening's defining moves (e.g. 1.e4 c5), from the side you play,
@@ -2183,8 +2182,8 @@ function showSpecialtyPicker(opts = {}) {
       <div class="starter-top">
         <div class="stepper">${stepper}<i class="st-line"></i><button type="button" class="st-dot ${step === slots.length ? 'cur' : ''} ${firstOpen() === slots.length ? 'done' : ''}" data-step="${slots.length}" style="--c:var(--accent)"><span>🎯</span><small>Your repertoire</small></button></div>
         <h1 class="starter-title">${title}</h1>
-        <p class="starter-sub">${sub}</p>
-        <button type="button" class="btn ghost small" id="dojoPick">Let the Dojo decide</button>
+        ${sub ? `<p class="starter-sub">${sub}</p>` : ''}
+        ${step < slots.length ? '<button type="button" class="btn ghost small" id="dojoPick">Let the Dojo decide</button>' : ''}
       </div>
       <div class="starter-body" style="--c:${step === 0 ? 'var(--accent)' : step < slots.length ? STARTER_COLORS[SLOT_COLOR[slots[step]]] : 'var(--accent)'}">${body}</div>
       ${pending ? (() => {
@@ -2245,7 +2244,8 @@ function showSpecialtyPicker(opts = {}) {
       page.querySelector('#no').onclick = () => { pending = null; render(); };
       page.querySelector('.starter-confirm').onclick = (e) => { if (e.target.classList.contains('starter-confirm')) { pending = null; render(); } };
     }
-    page.querySelector('#dojoPick').onclick = () => {
+    const dojo = page.querySelector('#dojoPick');
+    if (dojo) dojo.onclick = () => {
       let ticks = 0;
       const timer = setInterval(() => {
         for (const k of slots) { const o = optsFor(k); pick[k] = o[Math.floor(Math.random() * o.length)].key; }
@@ -5497,6 +5497,7 @@ function mergeProgress(a, b) {
         m.start = Math.min(m.start ?? 0, tp.start ?? 0);
         m.frontier = Math.min(m.frontier ?? 0, tp.frontier ?? 0);
         if (tp.at != null) m.at = tp.at; // newer copy's place wins
+        if (tp.floor != null) m.floor = Math.max(m.floor ?? 0, tp.floor);
         for (const [f, t] of Object.entries(tp.failed ?? {})) (m.failed ??= {})[f] = Math.max(m.failed?.[f] ?? 0, t);
       }
     }
