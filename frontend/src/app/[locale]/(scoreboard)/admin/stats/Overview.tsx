@@ -136,11 +136,40 @@ export interface Line {
     note?: ReactNode;
 }
 
-/** A total against the same stretch of time before it. */
-export function Change({ current, previous }: { current: number; previous?: number }) {
+/** A total against the same stretch of time before it. With lowerIsBetter, a drop is the good news. */
+export function Change({
+    current,
+    previous,
+    lowerIsBetter,
+}: {
+    current: number;
+    previous?: number;
+    lowerIsBetter?: boolean;
+}) {
     if (previous === undefined) return null;
     const change = current - previous;
+    const good = lowerIsBetter ? change < 0 : change > 0;
     const relative = previous > 0 ? ` (${oneDecimal(Math.abs((change / previous) * 100))}%)` : '';
+    return (
+        <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+            {change !== 0 && (
+                <Box
+                    component='span'
+                    sx={{ fontWeight: 'bold', color: good ? 'success.main' : 'error.main' }}
+                >
+                    {change > 0 ? '▲' : '▼'} {number(Math.abs(change))}
+                    {relative}
+                </Box>
+            )}
+            {change === 0 ? 'No change' : ` vs ${number(previous)} before`}
+        </Typography>
+    );
+}
+
+/** A percentage against the same stretch of time before it, in percentage points. */
+function RateChange({ current, previous }: { current: number; previous?: number }) {
+    if (previous === undefined) return null;
+    const change = Math.round((current - previous) * 10) / 10;
     return (
         <Typography variant='body2' sx={{ color: 'text.secondary' }}>
             {change !== 0 && (
@@ -148,11 +177,10 @@ export function Change({ current, previous }: { current: number; previous?: numb
                     component='span'
                     sx={{ fontWeight: 'bold', color: change > 0 ? 'success.main' : 'error.main' }}
                 >
-                    {change > 0 ? '▲' : '▼'} {number(Math.abs(change))}
-                    {relative}
+                    {change > 0 ? '▲' : '▼'} {oneDecimal(Math.abs(change))} pts
                 </Box>
             )}
-            {change === 0 ? 'No change' : ` vs ${number(previous)} before`}
+            {change === 0 ? 'No change' : ` vs ${formatPercent(previous)} before`}
         </Typography>
     );
 }
@@ -412,6 +440,7 @@ export function Overview() {
     const [rangeIndex, setRangeIndex] = useState(5);
     const [grouping, setGrouping] = useState<Period>(RANGES[5].grouping);
     const [activityMetric, setActivityMetric] = useState<'percent' | 'count'>('percent');
+    const [signupMetric, setSignupMetric] = useState<'count' | 'rate'>('count');
     const [dashboard, setDashboard] = useState<AdminDashboard>();
     const [failed, setFailed] = useState(false);
     const range = RANGES[rangeIndex];
@@ -450,6 +479,7 @@ export function Overview() {
     if (!dashboard || !buckets) return <LinearProgress />;
 
     const { keys, from, previousFrom } = buckets;
+    const cancellations = dashboard.paidCancellations;
     /** A daily count added up over the range, and over the same stretch before it. */
     const totals = (values: number[]) => ({
         current: sum(values.slice(from)),
@@ -479,6 +509,18 @@ export function Overview() {
         starterPercent: sum(dashboard.freeStarterPercent.slice(from)),
     };
 
+    /** The share of free sign-ups who converted, in the range and in the stretch before it. */
+    const conversionRate = {
+        current: share(cohort.converted, cohort.signups),
+        previous:
+            previousFrom >= 0
+                ? share(
+                      sum(dashboard.freeConverted.slice(previousFrom, from)),
+                      sum(dashboard.freeSignups.slice(previousFrom, from)),
+                  )
+                : undefined,
+    };
+
     return (
         <Stack spacing={3}>
             <RangeControls
@@ -494,29 +536,65 @@ export function Overview() {
 
             <LineCard
                 title='Free sign-ups'
-                subtitle={`New free accounts per ${unit}, and how many of them later converted to paid.`}
+                subtitle={
+                    signupMetric === 'count'
+                        ? `New free accounts per ${unit}, and how many of them later converted to paid.`
+                        : `The share of each ${unit}'s free sign-ups who later converted to paid.`
+                }
                 keys={keys}
                 grouping={grouping}
-                format={number}
-                whole
-                lines={[
-                    {
-                        key: 'free',
-                        label: `Free sign-ups in ${range.name}`,
-                        color: FREE_COLOR,
-                        data: perPeriod(dashboard.freeSignups, buckets),
-                        headline: number(free.current),
-                        note: <Change {...free} />,
-                    },
-                    {
-                        key: 'converted',
-                        label: 'Converted to paid',
-                        color: CONVERTED_COLOR,
-                        data: perPeriod(dashboard.freeConverted, buckets),
-                        headline: `${number(cohort.converted)} (${formatPercent(share(cohort.converted, cohort.signups))})`,
-                        note: <Change {...totals(dashboard.freeConverted)} />,
-                    },
-                ]}
+                format={signupMetric === 'count' ? number : (value) => formatPercent(value)}
+                whole={signupMetric === 'count'}
+                lines={
+                    signupMetric === 'count'
+                        ? [
+                              {
+                                  key: 'free',
+                                  label: `Free sign-ups in ${range.name}`,
+                                  color: FREE_COLOR,
+                                  data: perPeriod(dashboard.freeSignups, buckets),
+                                  headline: number(free.current),
+                                  note: <Change {...free} />,
+                              },
+                              {
+                                  key: 'converted',
+                                  label: 'Converted to paid',
+                                  color: CONVERTED_COLOR,
+                                  data: perPeriod(dashboard.freeConverted, buckets),
+                                  headline: number(cohort.converted),
+                                  note: <Change {...totals(dashboard.freeConverted)} />,
+                              },
+                          ]
+                        : [
+                              {
+                                  key: 'rate',
+                                  label: `Conversion rate in ${range.name}`,
+                                  color: CONVERTED_COLOR,
+                                  data: buckets.spans.map(([a, b]) =>
+                                      share(
+                                          sum(dashboard.freeConverted.slice(a, b + 1)),
+                                          sum(dashboard.freeSignups.slice(a, b + 1)),
+                                      ),
+                                  ),
+                                  headline: `${formatPercent(conversionRate.current)} (${number(cohort.converted)} of ${number(cohort.signups)})`,
+                                  note: <RateChange {...conversionRate} />,
+                              },
+                          ]
+                }
+                action={
+                    <ToggleButtonGroup
+                        size='small'
+                        exclusive
+                        value={signupMetric}
+                        onChange={(_, value: 'count' | 'rate' | null) =>
+                            value && setSignupMetric(value)
+                        }
+                        data-testid='admin-overview-signup-metric'
+                    >
+                        <ToggleButton value='count'>Numbers</ToggleButton>
+                        <ToggleButton value='rate'>Conversion %</ToggleButton>
+                    </ToggleButtonGroup>
+                }
                 testId='admin-overview-free-signups'
             />
 
@@ -536,6 +614,25 @@ export function Overview() {
                 }))}
                 testId='admin-overview-paid-signups'
             />
+
+            {cancellations && (
+                <LineCard
+                    title='Cancellations'
+                    subtitle={`Paid subscriptions that ended per ${unit}, by tier.`}
+                    keys={keys}
+                    grouping={grouping}
+                    format={number}
+                    whole
+                    lines={ADMIN_PAID_TIERS.map((tier) => ({
+                        key: tier,
+                        ...TIER_INFO[tier],
+                        data: perPeriod(cancellations[tier], buckets),
+                        headline: number(sum(cancellations[tier].slice(from))),
+                        note: <Change {...totals(cancellations[tier])} lowerIsBetter />,
+                    }))}
+                    testId='admin-overview-cancellations'
+                />
+            )}
 
             <LineCard
                 title='Paid member activity'
