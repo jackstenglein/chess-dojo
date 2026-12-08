@@ -36,6 +36,23 @@ const STORE_KEY = SANDBOX == null ? 'tacticsLadder.v1' : SANDBOX ? `tacticsLadde
 // account through the page around it; on its own it only uses this browser's storage.
 if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed'); // for scripts/host-test.html
 const HOSTED = window.parent !== window && document.documentElement.classList.contains('embed');
+// On the site the app runs in a same-origin frame, whose own #/page is lost on a refresh. So the page
+// is mirrored into the site's address bar (/tactics-forger#/leaderboard) and read back at start.
+function siteLocation() {
+  try {
+    return HOSTED ? window.parent.location : null;
+  } catch {
+    return null;
+  }
+}
+function mirrorPageToSite() {
+  const loc = siteLocation();
+  const hash = location.hash.length > 2 ? location.hash : '';
+  if (!loc || loc.hash === hash) return;
+  try {
+    window.parent.history.replaceState(window.parent.history.state, '', `${loc.pathname}${loc.search}${hash}`);
+  } catch {}
+}
 const cloud = { ready: false, version: 0, username: null, cohort: null, free: false, timer: 0, saving: false, again: false };
 // Offline play (see the Offline section).
 const UNSYNCED_KEY = 'tacticsLadder.unsynced';
@@ -1474,6 +1491,8 @@ function route() {
   }
   const [view, key, flat] = h.split('/');
   cleanupBoard();
+  mirrorPageToSite();
+  document.documentElement.classList.remove('panel-off');
   if (view === 'standing') return (location.hash = '#/leaderboard'); // old name
   if (view === 'practice') return (location.hash = '#/custom'); // old name
   const nav = isHub ? 'home' : view === 'weekly' ? 'stats'
@@ -2130,7 +2149,7 @@ function showSpecialtyPicker(opts = {}) {
     if (starterReady) {
       const t = meta(starterReady);
       page.innerHTML = `<div class="starter-top"><h1 class="starter-title">${esc(t.opening)} is your starter!</h1>
-          <p class="starter-sub">Jump straight into its puzzles, or look around first. You'll pick your Black openings when you get to Black puzzles.</p></div>
+          <p class="starter-sub">Jump straight into its puzzles (your first ones set your Openings rating), or look around first. You'll pick your Black openings when you get to Black puzzles.</p></div>
         <div class="starter-ready" style="--c:${optColor(t)}">${card(t, true)}
           <div class="ready-actions">
             <button type="button" class="btn primary big-go" id="startTraining">▶ Start training</button>
@@ -2146,6 +2165,8 @@ function showSpecialtyPicker(opts = {}) {
       };
       page.querySelector('#startTraining').onclick = () => {
         saveWhite();
+        // Before the Openings rating is placed, its puzzles are the placement ones (ladder puzzles don't count toward it).
+        if (!calibrationStatus('openings').done) return (location.hash = '#/placement/openings');
         const f = nextFlat(store('openings')[t.key], t.sets);
         location.hash = hrefPlay(t.key, f, 'openings');
       };
@@ -2789,7 +2810,9 @@ function calibrationStatus(tr) {
   const units = st.units.filter((x) => x.unit);
   const missingRep = tr === 'openings' && (st.units.length === 0 || st.units.some((x) => !x.unit));
   const total = st.need * (st.units.length || 1);
-  return { done: st.calibrated, have: sum(units.map((x) => x.n)), total, missingRep, units, need: st.need };
+  // Placement puzzles playable now: Openings placement can start with just a White pick.
+  const open = st.calibrated ? 0 : sum(units.map((x) => Math.max(0, st.need - x.n)));
+  return { done: st.calibrated, have: sum(units.map((x) => x.n)), total, missingRep, open, units, need: st.need };
 }
 // A section's name without the tab's own word ("Rook Endgames" -> "Rook").
 function unitShort(tr, name) {
@@ -2803,12 +2826,13 @@ function calibrationCard(tr) {
   const L = TRACKS[tr].label;
   const left = c.total - c.have;
   const units = c.units.filter((x) => x.unit);
-  const cta = c.missingRep ? '<a class="btn primary" href="#/o/choose">Pick openings</a>'
-    : `<a class="btn primary" href="#/placement/${tr}">${c.have ? 'Continue solving' : 'Start solving'}</a>`;
+  const pickBtn = (cls) => `<a class="btn ${cls}" href="#/o/choose">Pick openings</a>`;
+  const cta = c.missingRep && !c.open ? pickBtn('primary')
+    : `<a class="btn primary" href="#/placement/${tr}">${c.have ? 'Continue solving' : 'Start solving'}</a>${c.missingRep ? pickBtn('ghost') : ''}`;
   return `<section class="placement-card calibration-card" style="--cat:${CAT_LOOK[tr].color}">
     <div class="pl-head">
       <div><h2>Rating Placement</h2>
-        <p>${c.missingRep ? 'Pick your three openings, then solve ' : ''}${left} puzzle${left === 1 ? '' : 's'} to get your ${L} rating.</p></div>
+        <p>${c.missingRep && !c.open ? 'Pick your three openings, then solve ' : ''}${left} puzzle${left === 1 ? '' : 's'} to get your ${L} rating.</p></div>
       <div class="pl-count"><b>${c.have}</b><small>/ ${c.total}</small></div>
     </div>
     <div class="pl-bar"><i style="width:${c.have ? Math.max(1.5, (c.have / c.total) * 100) : 0}%"></i></div>
@@ -2856,7 +2880,7 @@ async function showCalibration(tr) {
   setTrack(tr);
   renderStats();
   const c = calibrationStatus(tr);
-  if (c.done || c.missingRep) return (location.hash = hrefHome(tr));
+  if (c.done || !c.open) return (location.hash = c.missingRep && !c.done ? '#/o/choose' : hrefHome(tr));
   const L = TRACKS[tr].label;
   const open = c.units.filter((x) => x.n < c.need).map((x) => x.unit);
   $app.replaceChildren(el('<div class="loading">Loading placement puzzles…</div>'));
@@ -2886,7 +2910,7 @@ async function showCalibration(tr) {
     }
     return null;
   };
-  const n = Math.min(CAL.batch, c.total - c.have);
+  const n = Math.min(CAL.batch, c.open);
   const first = pickNext();
   if (!first) {
     $app.replaceChildren(el(`<div class="result"><div class="result-card"><h1>No placement puzzles left</h1>
@@ -2911,7 +2935,8 @@ async function showCalibration(tr) {
       runResult(r, puzzles, {
         title: `Placement ${after.have}/${after.total}`,
         extra: unitChips(tr),
-        again: ['Continue solving', () => showCalibration(tr)],
+        again: after.open || !after.missingRep ? ['Continue solving', () => showCalibration(tr)]
+          : ['Pick your Black openings', () => (location.hash = '#/o/choose')],
         back: [`Back to ${L}`, () => (location.hash = hrefHome(tr))],
       });
     },
@@ -2941,7 +2966,23 @@ function unlockResult(tr, moved) {
 // leaderboard (tabs: your cohort / all Dojoers), ranked by Overall rating (members who haven't
 // finished calibrating have no Overall yet and aren't ranked), and the community's progress toward
 // accurate ratings for everyone (Rating accuracy below).
-const boardView = { cohortOnly: true, sort: 'overall', asc: false };
+// All Dojoers or My cohort: the last one picked (on the Dashboard or the Leaderboard), kept per browser.
+const COHORT_ONLY_KEY = 'tacticsLadder.cohortOnly';
+function savedCohortOnly() {
+  try {
+    const v = localStorage.getItem(COHORT_ONLY_KEY);
+    return v == null ? null : v === '1';
+  } catch {
+    return null;
+  }
+}
+function pickCohortOnly(on) {
+  boardView.cohortOnly = standingView.cohortOnly = on;
+  try {
+    localStorage.setItem(COHORT_ONLY_KEY, on ? '1' : '0');
+  } catch {}
+}
+const boardView = { cohortOnly: savedCohortOnly() ?? true, sort: 'overall', asc: false };
 // Each rating (updates weekly) is followed by its accuracy (last 100 puzzles, updates as you play).
 const accCol = (key, val, title) => ({ key, label: 'Acc.', title: `${title} accuracy, last ${RECENT_N} puzzles (updates as you play)`, val, acc: true });
 const HUB_COLS = [
@@ -2997,7 +3038,7 @@ function catCard(tr, i, next) {
   };
   const status = c.done ? '' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
   const href = c.done ? hrefHome(tr) : calHref(tr, c);
-  const label = c.done ? 'Keep training' : c.missingRep ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
+  const label = c.done ? 'Keep training' : c.missingRep && !c.open ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
       <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3>${c.done ? '' : `<small>Step ${i + 1} · ${c.total} puzzles</small>`}${status ? `<small>${status}</small>` : ''}</div></div>
@@ -3028,7 +3069,7 @@ function catCard(tr, i, next) {
     <a class="btn ${c.done ? 'ghost' : tr === next ? 'primary' : ''} cc-btn" href="${href}">${label}</a>
   </div>`;
 }
-const calHref = (tr, c) => (c.missingRep ? '#/o/choose' : `#/placement/${tr}`);
+const calHref = (tr, c) => (c.missingRep && !c.open ? '#/o/choose' : `#/placement/${tr}`);
 function welcomePanel(cal) {
   const tabs = Object.keys(TRACKS);
   const have = sum(tabs.map((t) => cal[t].have));
@@ -3177,7 +3218,7 @@ async function showHub() {
     const tabs = sec.querySelector('.hb-tabs');
     tabs.innerHTML = `${me.cohort ? `<button type="button" data-c="1" class="${cohortOnly ? 'on' : ''}">My cohort</button>` : ''}<button type="button" data-c="0" class="${cohortOnly ? '' : 'on'}">All Dojoers</button>`;
     tabs.querySelectorAll('button').forEach((b) => {
-      b.onclick = () => { boardView.cohortOnly = b.dataset.c === '1'; show(); };
+      b.onclick = () => { pickCohortOnly(b.dataset.c === '1'); show(); };
     });
     fillBoard(sec, cohortOnly ? everyone.filter((p) => p.me || p.cohort === me.cohort) : everyone, boardView);
   };
@@ -3756,7 +3797,7 @@ function topLabel(st) {
   const top = Math.max(0.1, (1 - st.pctAhead) * 100);
   return `#${st.rank} of ${st.n.toLocaleString()} · top ${top < 1 ? top.toFixed(1) : Math.round(top)}%`;
 }
-const standingView = { cohortOnly: null, sort: 'solved', asc: false }; // cohortOnly null: your cohort when you have one
+const standingView = { cohortOnly: savedCohortOnly(), sort: 'solved', asc: false }; // cohortOnly null: your cohort when you have one
 // Leaderboard columns you can sort by. `low` means lower is better, so it sorts that way first.
 const LB_COLS = [
   { key: 'name', label: 'Dojoer', val: (p) => p.name?.toLowerCase() ?? '', low: true },
@@ -3924,7 +3965,7 @@ async function showStanding() {
     };
   }
   page.querySelectorAll('#cohortTabs button').forEach((b) => {
-    b.onclick = () => { standingView.cohortOnly = b.dataset.c === '1'; showStanding(); };
+    b.onclick = () => { pickCohortOnly(b.dataset.c === '1'); showStanding(); };
   });
   $app.replaceChildren(page);
   fillTable();
@@ -4838,6 +4879,34 @@ function alignStatus(page) {
   for (const c of side.children) if (c !== gear) statusObs.observe(c);
   place();
 }
+// Wide screens: the arrow at the top of the puzzle panel hides the right column (ranks, Today) so
+// the board can grow into its room. Kept per browser; only the puzzle page uses it.
+const PANEL_OFF_KEY = 'tacticsLadder.panelOff';
+const panelOff = () => {
+  try {
+    return localStorage.getItem(PANEL_OFF_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+function setupPanelToggle(page) {
+  const btn = page.querySelector('#panelToggle');
+  const show = (off) => {
+    document.documentElement.classList.toggle('panel-off', off);
+    btn.innerHTML = off ? ICON.back : ICON.chevron;
+    btn.title = off ? 'Show the side panel' : 'Hide the side panel for a bigger board';
+    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-pressed', String(off));
+  };
+  show(panelOff());
+  btn.onclick = () => {
+    const off = !document.documentElement.classList.contains('panel-off');
+    try {
+      localStorage.setItem(PANEL_OFF_KEY, off ? '1' : '0');
+    } catch {}
+    show(off);
+  };
+}
 let boardFit = null; // the open puzzle page's layout check, re-run when the window resizes
 window.addEventListener('resize', () => boardFit?.());
 function setupBoardResize(page) {
@@ -4927,7 +4996,10 @@ function playRun(run) {
       <div class="controls board-next" id="boardNext" hidden></div>
     </div>
     <aside class="play-side">
-      ${run.backLabel ? `<a class="back" href="${run.backHref}">← ${esc(run.backLabel)}</a>` : ''}
+      <div class="play-top">
+        ${run.backLabel ? `<a class="back" href="${run.backHref}">← ${esc(run.backLabel)}</a>` : ''}
+        <button class="panel-toggle" id="panelToggle" type="button"></button>
+      </div>
       <div class="set-title">${run.head}</div>
       ${run.progress || ''}
       <div class="pips"></div>
@@ -4956,6 +5028,7 @@ function playRun(run) {
   const $board = page.querySelector('#board');
   applyBoardLook($board);
   setupBoardResize(page);
+  setupPanelToggle(page);
   alignStatus(page);
   const $setBoard = page.querySelector('#setBoard');
   const $setPieces = page.querySelector('#setPieces');
@@ -5807,6 +5880,8 @@ function setupOffline() {
   }
   saveProgress();
   renderStats();
+  const siteHash = siteLocation()?.hash;
+  if (!location.hash && siteHash?.startsWith('#/')) history.replaceState(null, '', siteHash); // back to the page before a refresh
   route();
   setupOffline();
   // Pinned rows (the ladder's Continue bar) sit just under the top bar, whose height changes as it wraps.
