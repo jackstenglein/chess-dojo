@@ -124,3 +124,43 @@ describe('buildDashboard', () => {
         expect(days.active.BASIC[index('2026-11-20')]).toBe(1);
     });
 });
+
+describe('buildDashboard cancellations', () => {
+    // Paid for Core, moved straight to Workshop, then canceled.
+    const leaver: StatsUser = {
+        username: 'leaver',
+        createdAt: '2026-10-05T00:00:00Z',
+        subscriptionStatus: 'CANCELED',
+        paymentInfo: { customerId: 'cus_3' },
+    };
+    const ended = (start: string, end: string, tier: string): StripeSubscription => ({
+        customer: 'cus_3',
+        status: 'canceled',
+        start: seconds(start),
+        end: seconds(end),
+        tier,
+    });
+    const all = [...users, leaver];
+    const history = subscriptionHistory(
+        all,
+        [
+            ...subscriptions,
+            ended('2026-10-05', '2026-10-20', 'BASIC'),
+            ended('2026-10-20', '2026-11-15', 'LECTURE'),
+        ],
+        now,
+    );
+    const dashboard = buildDashboard(all, history, new Map(), new Map(), now);
+    const index = (date: string) => toEpochDay(date) - toEpochDay(dashboard.firstDay);
+    const total = (values?: number[]) => values?.reduce((a, b) => a + b);
+
+    it('counts one on the day the last subscription ended, by its tier', () => {
+        expect(dashboard.paidCancellations?.LECTURE[index('2026-11-15')]).toBe(1);
+        expect(total(dashboard.paidCancellations?.LECTURE)).toBe(1);
+    });
+
+    it('leaves out a change of tier and subscriptions still running', () => {
+        expect(total(dashboard.paidCancellations?.BASIC)).toBe(0);
+        expect(total(dashboard.paidCancellations?.GAME_REVIEW)).toBe(0);
+    });
+});
