@@ -489,6 +489,11 @@ export interface AdminDashboard {
      * moving straight to another one. Missing in numbers built before this was added.
      */
     paidCancellations?: Record<AdminPaidTier, number[]>;
+    /**
+     * US dollars paid on Stripe invoices made each day, before refunds and fees.
+     * Missing in numbers built before this was added, or if Stripe could not be read.
+     */
+    revenue?: number[];
     /** Members without a paid subscription at the end of each day. */
     freeMembers: number[];
     /** Of those, the members who had begun the Starter Plan by then. */

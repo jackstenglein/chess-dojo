@@ -35,6 +35,7 @@ import {
     WixExport,
 } from './lifetime';
 import { ResultsBuilder } from './results';
+import { dailyRevenue, mergeRevenue, PaidInvoice, revenueReadFrom, SavedRevenue } from './revenue';
 import { computeStarterStats, StarterMemberPlan, starterTaskIds } from './starter';
 import { buildCustomPlanUsage, buildStarterProgress } from './starterProgress';
 import { AccountKind, getAccountKind, StatsUser } from './stats';
@@ -57,6 +58,10 @@ const FACTS_KEY = 'usage/facts.bin.gz';
 const LIFETIME_KEY = 'usage/lifetime.json';
 const DASHBOARD_KEY = 'usage/dashboard.json';
 const RESULTS_KEY = 'usage/results.json';
+/** Revenue per day, kept so that each build only reads the recent invoices again. */
+const REVENUE_KEY = 'usage/revenue.json';
+/** How long reading invoices may take before the build goes on without the revenue. */
+const REVENUE_BUDGET_MS = 10 * 60 * 1000;
 /** An export of the subscriptions sold on the old Wix site, uploaded by hand. Holds emails. */
 const WIX_KEY = 'private/wix-subscriptions.json';
 const TIMELINE_TABLE = `${process.env.stage}-timeline`;
@@ -214,6 +219,8 @@ export const buildUsageHandler = async () => {
         'wixEmail',
     ]);
     const history = await loadSubscriptionHistory(users, now);
+    // Reads Stripe while the rest is built; awaited once the dashboard needs it.
+    const revenue = loadRevenue(now);
     const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
     const lifetime = history && new LifetimeBuilder(history, taskUnits, now);
     const taskSizes = new Map(requirements.map((r) => [r.id, r.size ?? 0]));
@@ -292,6 +299,14 @@ export const buildUsageHandler = async () => {
         );
         dashboard.starterProgress = buildStarterProgress(users, history, starterPlans, now);
         dashboard.customPlanUsage = buildCustomPlanUsage(users, history, now);
+        const saved = await revenue;
+        if (saved) {
+            dashboard.revenue = dailyRevenue(
+                saved,
+                dashboard.firstDay,
+                dashboard.freeSignups.length,
+            );
+        }
         await saveJson(DASHBOARD_KEY, dashboard);
         console.log('Saved dashboard', {
             firstDay: dashboard.firstDay,
@@ -330,6 +345,42 @@ async function loadSubscriptionHistory(
         return subscriptionHistory(users, subscriptions, now, wix);
     } catch (err) {
         console.error('Failed to read subscriptions from Stripe; skipping the totals', err);
+        return undefined;
+    }
+}
+
+/**
+ * Returns the revenue per day from the paid invoices in Stripe, reading only
+ * the recent ones once the older days are saved. Read-only in Stripe. Returns
+ * undefined, and logs why, if it fails or takes too long.
+ */
+async function loadRevenue(now: Date): Promise<SavedRevenue | undefined> {
+    const deadline = Date.now() + REVENUE_BUDGET_MS;
+    try {
+        const saved = await loadJson<SavedRevenue>(REVENUE_KEY);
+        const from = revenueReadFrom(saved, now);
+        const key = await getSecret(`chess-dojo-${process.env.stage}-stripeKey`);
+        if (!key) throw new Error('No Stripe key');
+        const stripe = new Stripe(key);
+        const invoices: PaidInvoice[] = [];
+        for await (const invoice of stripe.invoices.list({
+            status: 'paid',
+            created: { gte: from },
+            limit: 100,
+        })) {
+            if (Date.now() > deadline) throw new Error('Reading invoices took too long');
+            invoices.push({
+                created: invoice.created,
+                amountPaid: invoice.amount_paid,
+                currency: invoice.currency,
+            });
+        }
+        const merged = mergeRevenue(saved, invoices, from, now);
+        await saveJson(REVENUE_KEY, merged);
+        console.log('Saved revenue', { invoices: invoices.length, from });
+        return merged;
+    } catch (err) {
+        console.error('Failed to read invoices from Stripe; skipping the revenue', err);
         return undefined;
     }
 }
