@@ -11,6 +11,8 @@ const trackSummarySchema = z.object({
     rating: z.number().nullable(),
     /** The tab's rank name (e.g. "Grasshopper"). */
     rank: z.string().max(40),
+    /** Average puzzle score (0-1) over the last 100 puzzles in this tab, or null before any. */
+    accuracy: z.number().min(0).max(1).nullable().optional(),
 });
 
 /**
