@@ -136,17 +136,26 @@ export interface Line {
     note?: ReactNode;
 }
 
-/** A total against the same stretch of time before it. */
-export function Change({ current, previous }: { current: number; previous?: number }) {
+/** A total against the same stretch of time before it. With lowerIsBetter, a drop is the good news. */
+export function Change({
+    current,
+    previous,
+    lowerIsBetter,
+}: {
+    current: number;
+    previous?: number;
+    lowerIsBetter?: boolean;
+}) {
     if (previous === undefined) return null;
     const change = current - previous;
+    const good = lowerIsBetter ? change < 0 : change > 0;
     const relative = previous > 0 ? ` (${oneDecimal(Math.abs((change / previous) * 100))}%)` : '';
     return (
         <Typography variant='body2' sx={{ color: 'text.secondary' }}>
             {change !== 0 && (
                 <Box
                     component='span'
-                    sx={{ fontWeight: 'bold', color: change > 0 ? 'success.main' : 'error.main' }}
+                    sx={{ fontWeight: 'bold', color: good ? 'success.main' : 'error.main' }}
                 >
                     {change > 0 ? '▲' : '▼'} {number(Math.abs(change))}
                     {relative}
@@ -470,6 +479,7 @@ export function Overview() {
     if (!dashboard || !buckets) return <LinearProgress />;
 
     const { keys, from, previousFrom } = buckets;
+    const cancellations = dashboard.paidCancellations;
     /** A daily count added up over the range, and over the same stretch before it. */
     const totals = (values: number[]) => ({
         current: sum(values.slice(from)),
@@ -604,6 +614,25 @@ export function Overview() {
                 }))}
                 testId='admin-overview-paid-signups'
             />
+
+            {cancellations && (
+                <LineCard
+                    title='Cancellations'
+                    subtitle={`Paid subscriptions that ended per ${unit}, by tier.`}
+                    keys={keys}
+                    grouping={grouping}
+                    format={number}
+                    whole
+                    lines={ADMIN_PAID_TIERS.map((tier) => ({
+                        key: tier,
+                        ...TIER_INFO[tier],
+                        data: perPeriod(cancellations[tier], buckets),
+                        headline: number(sum(cancellations[tier].slice(from))),
+                        note: <Change {...totals(cancellations[tier])} lowerIsBetter />,
+                    }))}
+                    testId='admin-overview-cancellations'
+                />
+            )}
 
             <LineCard
                 title='Paid member activity'
