@@ -161,18 +161,16 @@ export const CLIP = {
 };
 
 /**
- * Jesse's words, verbatim, as three caption lines. Each line shows in full from the moment he
- * starts it until the next one starts, like a call's captions, so no line is ever half
- * written. The times are clip seconds (source time minus 3052.5 s), placed by a forced aligner
- * (Montreal Forced Aligner) on the sample review's own audio, and checked against Whisper and
- * the YouTube transcript. He breaks off the first sentence and starts again.
+ * The one line the call captions, verbatim: it shows from the moment Jesse starts saying it
+ * until the clip loops, and the caption is empty before that. The time is clip seconds (source
+ * time minus 3052.5 s), placed by a forced aligner (Montreal Forced Aligner) on the sample
+ * review's own audio.
  */
-export const CAPTION_LINES: { at: number; text: string }[] = [
-    { at: 0, text: 'And then now I still like your position, but now it becomes…' },
-    { at: 3.45, text: 'But this is fine. That’s still okay.' },
-    { at: 6.63, text: 'And then here I think you started losing your mind.' },
-];
+export const CAPTION = {
+    at: 6.63,
+    text: 'And then here I think you started losing your mind.',
+};
 /** The moment Jesse says "And then here": 19...Bg5 goes on the board. */
 export const MISTAKE_AT = 6.6;
 export const CLIP_LENGTH = 9.5;
-export const FINAL_CAPTION = CAPTION_LINES[CAPTION_LINES.length - 1].text;
+export const FINAL_CAPTION = CAPTION.text;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HERO_PACE } from '../motion';
 import {
-    CAPTION_LINES,
+    CAPTION,
     CLIP_LENGTH,
     FINAL_CAPTION,
     MISTAKE_AT,
@@ -39,15 +39,9 @@ export const CALL_END: CallState = {
     caption: FINAL_CAPTION,
 };
 
-/** The caption line Jesse is on at this clip time. */
+/** The caption at this clip time: Jesse's line once he starts it, empty before. */
 export function captionAt(time: number) {
-    let text = '';
-    for (const line of CAPTION_LINES) {
-        if (time >= line.at) {
-            text = line.text;
-        }
-    }
-    return text;
+    return time >= CAPTION.at ? CAPTION.text : '';
 }
 
 /**

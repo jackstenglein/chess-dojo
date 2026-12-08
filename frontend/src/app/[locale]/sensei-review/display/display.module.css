@@ -580,6 +580,13 @@
     width: 1248px;
     height: 52px;
     padding: 0 8px;
+    /* Jesse's name and his line come in together when he starts the line, like a call's captions. */
+    opacity: 0;
+    transition: opacity var(--d-fast) var(--ease-out);
+}
+
+.captions[data-on='true'] {
+    opacity: 1;
 }
 
 .captionName {
@@ -761,4 +768,12 @@
     font-family: var(--f-body), sans-serif;
     font-size: 1rem;
     line-height: 1.35;
+}
+
+.cropCaption p {
+    transition: opacity var(--d-fast) var(--ease-out);
+}
+
+.cropCaption p[data-on='false'] {
+    opacity: 0;
 }

@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { savePendingCheckout } from '../../class/classLead';
 import { REVIEW_TEAMS as CLASS_TEAMS } from '../../class/content';
 import { HERO } from '../content/hero';
-import { CAPTION_LINES, CLIP_LENGTH } from '../display/game';
-import { captionAt } from '../display/useHeroSequence';
 import { PAGE_META } from '../content/metadata';
 import { ANCHORS, REVIEW_TEAMS, SENSEI_REVIEW, WORKSHOPS } from '../content/shared';
+import { CAPTION, CLIP_LENGTH } from '../display/game';
+import { captionAt } from '../display/useHeroSequence';
 import { signupCta } from '../navCta';
 
 function hero() {
@@ -120,17 +120,12 @@ describe('hero', () => {
         ).toBeGreaterThan(0);
     });
 
-    it('captions Jesse in whole lines, each from the moment he starts it', () => {
-        const [first, second, last] = CAPTION_LINES.map((line) => line.text);
-
-        expect(captionAt(0)).toBe(first);
-        expect(captionAt(3.4)).toBe(first);
-        expect(captionAt(3.5)).toBe(second);
-        expect(second).toBe('But this is fine. That’s still okay.');
-        expect(captionAt(6.6)).toBe(second);
-        expect(captionAt(6.7)).toBe(last);
-        expect(captionAt(CLIP_LENGTH - 0.01)).toBe(last);
-        expect(last).toBe('And then here I think you started losing your mind.');
+    it('captions only the last line Jesse says, from the moment he starts it', () => {
+        expect(CAPTION.text).toBe('And then here I think you started losing your mind.');
+        expect(captionAt(0)).toBe('');
+        expect(captionAt(CAPTION.at - 0.05)).toBe('');
+        expect(captionAt(CAPTION.at)).toBe(CAPTION.text);
+        expect(captionAt(CLIP_LENGTH - 0.01)).toBe(CAPTION.text);
     });
 
     it('shows the text and both actions before the display has played anything', () => {

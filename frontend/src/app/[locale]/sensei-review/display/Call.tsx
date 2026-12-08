@@ -181,7 +181,7 @@ export function CallScreen({
                     <span>{DISPLAY.chip}</span>
                 </div>
             </div>
-            <div className={s.captions}>
+            <div className={s.captions} data-on={state.caption !== ''}>
                 <span className={s.captionName}>{DISPLAY.captionSpeaker}</span>
                 <p>{state.caption}</p>
             </div>
@@ -265,7 +265,7 @@ export function CallCrop({
                 </div>
                 <div className={s.cropCaption}>
                     <span className={s.cropMeta}>{DISPLAY.sensei}</span>
-                    <p>{state.caption || ' '}</p>
+                    <p data-on={state.caption !== ''}>{state.caption || ' '}</p>
                 </div>
             </div>
         </figure>

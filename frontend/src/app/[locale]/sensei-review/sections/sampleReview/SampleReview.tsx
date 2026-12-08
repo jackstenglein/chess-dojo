@@ -7,7 +7,7 @@ import { SAMPLE_REVIEW } from '../../content/sampleReview';
 import { ANCHORS, WATCH_CTA } from '../../content/shared';
 import { CallScreen } from '../../display/Call';
 import { Fit } from '../../display/Display';
-import { CAPTION_LINES, PLY_BEFORE_MISTAKE } from '../../display/game';
+import { FINAL_CAPTION, PLY_BEFORE_MISTAKE } from '../../display/game';
 import { IconPlay } from '../../display/icons';
 import { CallState } from '../../display/useHeroSequence';
 import { clamp, DUR, useReveal } from '../../motion';
@@ -32,7 +32,7 @@ const CHAPTERS = SAMPLE_REVIEW.chapters.map((chapter, index, all) => ({
 
 /**
  * The call a moment before the hero's ends: 19.Nh5 is on the board, the mistake is still to
- * come, and the caption is Jesse's line just before it: a whole sentence, not a broken one.
+ * come, and the caption is Jesse's line about it.
  */
 const STILL: CallState = {
     power: true,
@@ -40,7 +40,7 @@ const STILL: CallState = {
     ply: PLY_BEFORE_MISTAKE,
     mark: false,
     lines: 0,
-    caption: CAPTION_LINES[1].text,
+    caption: FINAL_CAPTION,
 };
 
 /**
