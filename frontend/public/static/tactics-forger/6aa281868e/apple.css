@@ -1369,3 +1369,18 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .starter-grid.team .team-slot .starter { flex: 1; } /* equal-height cards, Change buttons in a row */
 .starter-grid.team + .team-total { margin-top: 24px; }
 .starter-grid.team ~ .team-actions { margin-top: 16px; }
+
+/* Puzzle page: the arrow at the top of the puzzle panel hides the right column (wide screens only),
+   and the default board then fills the window's height. A board size set by dragging still wins. */
+.play-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.play-top:not(:has(.back))::before { content: ''; }
+.panel-toggle { display: none; place-items: center; flex: none; width: 28px; height: 28px; margin-left: auto; padding: 0;
+  border: 1px solid var(--sep, var(--line)); border-radius: 8px; background: var(--panel); color: var(--muted); cursor: pointer; }
+.panel-toggle:hover { background: var(--hover); color: var(--text); }
+.panel-toggle .ic { width: 16px; height: 16px; }
+@media (min-width: 1100px) {
+  .panel-toggle { display: grid; }
+  html.panel-off .layout { grid-template-columns: 236px minmax(0, 1fr); }
+  html.panel-off .today-panel { display: none; }
+  html.panel-off .play { grid-template-columns: minmax(0, var(--board-w, min(calc(100vh - 96px), 960px))) minmax(260px, 1fr); }
+}
