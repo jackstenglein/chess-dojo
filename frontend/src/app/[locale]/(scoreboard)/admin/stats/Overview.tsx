@@ -83,6 +83,10 @@ const STARTER_COLOR = '#f08a5d';
 const CUSTOM_COLOR = '#b08bf0';
 const CONVERTED_COLOR = '#ec6fa8';
 const RATE_COLOR = '#4fd1c5';
+const REVENUE_COLOR = '#ec6fa8';
+
+/** Whole US dollars. */
+const dollars = (value: number) => `$${number(Math.round(value))}`;
 
 export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
@@ -135,8 +139,11 @@ export interface Line {
     headline: string;
     /** Shown beside the legend button; with one, the buttons are stacked, one line per row. */
     note?: ReactNode;
-    /** Set on a percentage drawn with other values: it gets its own scale, on the right. */
-    percent?: boolean;
+    /**
+     * Set on a line in another unit than the rest (a percentage, dollars): it
+     * gets its own scale, on the right, written with this.
+     */
+    right?: (value: number) => string;
 }
 
 /** A total against the same stretch of time before it. With lowerIsBetter, a drop is the good news. */
@@ -144,10 +151,13 @@ export function Change({
     current,
     previous,
     lowerIsBetter,
+    format = number,
 }: {
     current: number;
     previous?: number;
     lowerIsBetter?: boolean;
+    /** How the totals are written; plain numbers unless given. */
+    format?: (value: number) => string;
 }) {
     if (previous === undefined) return null;
     const change = current - previous;
@@ -160,11 +170,11 @@ export function Change({
                     component='span'
                     sx={{ fontWeight: 'bold', color: good ? 'success.main' : 'error.main' }}
                 >
-                    {change > 0 ? '▲' : '▼'} {number(Math.abs(change))}
+                    {change > 0 ? '▲' : '▼'} {format(Math.abs(change))}
                     {relative}
                 </Box>
             )}
-            {change === 0 ? 'No change' : ` vs ${number(previous)} before`}
+            {change === 0 ? 'No change' : ` vs ${format(previous)} before`}
         </Typography>
     );
 }
@@ -218,6 +228,7 @@ export function LineCard({
 }) {
     const [hidden, setHidden] = useState<string[]>([]);
     const shown = lines.filter((line) => !hidden.includes(line.key));
+    const rightFormat = shown.find((line) => line.right)?.right;
     const toggle = (key: string) =>
         setHidden((h) => {
             if (h.includes(key)) return h.filter((k) => k !== key);
@@ -323,16 +334,16 @@ export function LineCard({
                             tickMinStep: whole ? 1 : undefined,
                             valueFormatter: (value: number) => format(value),
                         },
-                        // Percentages drawn with other values get their own scale on the right.
-                        ...(shown.some((line) => line.percent)
+                        // A line in another unit gets its own scale on the right.
+                        ...(rightFormat
                             ? [
                                   {
-                                      id: 'percent',
+                                      id: 'right',
                                       position: 'right' as const,
                                       min: 0,
                                       disableLine: true,
                                       disableTicks: true,
-                                      valueFormatter: (value: number) => formatPercent(value),
+                                      valueFormatter: (value: number) => rightFormat(value),
                                   },
                               ]
                             : []),
@@ -344,9 +355,9 @@ export function LineCard({
                         curve: 'linear' as const,
                         showMark: keys.length <= 62,
                         shape: 'circle' as const,
-                        yAxisId: line.percent ? 'percent' : 'values',
+                        yAxisId: line.right ? 'right' : 'values',
                         valueFormatter: (value: number | null) =>
-                            line.percent ? formatPercent(value) : format(value ?? 0),
+                            (line.right ?? format)(value ?? 0),
                     }))}
                     grid={{ horizontal: true }}
                     sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
@@ -498,6 +509,7 @@ export function Overview() {
 
     const { keys, from, previousFrom } = buckets;
     const cancellations = dashboard.paidCancellations;
+    const revenue = dashboard.revenue;
     /** A daily count added up over the range, and over the same stretch before it. */
     const totals = (values: number[]) => ({
         current: sum(values.slice(from)),
@@ -580,7 +592,7 @@ export function Overview() {
                         key: 'rate',
                         label: 'Conversion rate',
                         color: RATE_COLOR,
-                        percent: true,
+                        right: formatPercent,
                         data: buckets.spans.map(([a, b]) =>
                             share(
                                 sum(dashboard.freeConverted.slice(a, b + 1)),
@@ -596,18 +608,37 @@ export function Overview() {
 
             <LineCard
                 title='Paid sign-ups'
-                subtitle={`New paid subscriptions per ${unit}, by tier.`}
+                subtitle={
+                    revenue
+                        ? `New paid subscriptions per ${unit}, by tier. Revenue is all Stripe revenue in the ${unit}, on the right-hand scale.`
+                        : `New paid subscriptions per ${unit}, by tier.`
+                }
                 keys={keys}
                 grouping={grouping}
                 format={number}
                 whole
-                lines={ADMIN_PAID_TIERS.map((tier) => ({
-                    key: tier,
-                    ...TIER_INFO[tier],
-                    data: perPeriod(dashboard.paidSignups[tier], buckets),
-                    headline: number(sum(dashboard.paidSignups[tier].slice(from))),
-                    note: <Change {...totals(dashboard.paidSignups[tier])} />,
-                }))}
+                lines={[
+                    ...ADMIN_PAID_TIERS.map((tier) => ({
+                        key: tier,
+                        ...TIER_INFO[tier],
+                        data: perPeriod(dashboard.paidSignups[tier], buckets),
+                        headline: number(sum(dashboard.paidSignups[tier].slice(from))),
+                        note: <Change {...totals(dashboard.paidSignups[tier])} />,
+                    })),
+                    ...(revenue
+                        ? [
+                              {
+                                  key: 'revenue',
+                                  label: 'Revenue',
+                                  color: REVENUE_COLOR,
+                                  right: dollars,
+                                  data: perPeriod(revenue, buckets),
+                                  headline: dollars(sum(revenue.slice(from))),
+                                  note: <Change {...totals(revenue)} format={dollars} />,
+                              },
+                          ]
+                        : []),
+                ]}
                 testId='admin-overview-paid-signups'
             />
 
