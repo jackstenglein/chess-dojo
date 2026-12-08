@@ -3669,7 +3669,8 @@
             "endgameTests": "Endspiel-Tests",
             "squareColorDrill": "Feldfarben-Übung",
             "tacticsForger": "Dojo Tactics Forger",
-            "tacticsForgerDescription": "Taktik, Eröffnungen und Endspiele, 400–2000",
+            "tacticsTrainers": "Taktiktrainer",
+            "drills": "Übungen",
             "allRatings": "Alle Bewertungen",
             "beta": "Beta"
         },
