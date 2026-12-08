@@ -82,6 +82,7 @@ const FREE_COLOR = '#b8bcc4';
 const STARTER_COLOR = '#f08a5d';
 const CUSTOM_COLOR = '#b08bf0';
 const CONVERTED_COLOR = '#ec6fa8';
+const RATE_COLOR = '#4fd1c5';
 
 export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
@@ -134,6 +135,8 @@ export interface Line {
     headline: string;
     /** Shown beside the legend button; with one, the buttons are stacked, one line per row. */
     note?: ReactNode;
+    /** Set on a percentage drawn with other values: it gets its own scale, on the right. */
+    percent?: boolean;
 }
 
 /** A total against the same stretch of time before it. With lowerIsBetter, a drop is the good news. */
@@ -312,6 +315,7 @@ export function LineCard({
                     ]}
                     yAxis={[
                         {
+                            id: 'values',
                             min: negative ? undefined : 0,
                             // No axis line: the first points sit on it and would overlap it.
                             disableLine: true,
@@ -319,6 +323,19 @@ export function LineCard({
                             tickMinStep: whole ? 1 : undefined,
                             valueFormatter: (value: number) => format(value),
                         },
+                        // Percentages drawn with other values get their own scale on the right.
+                        ...(shown.some((line) => line.percent)
+                            ? [
+                                  {
+                                      id: 'percent',
+                                      position: 'right' as const,
+                                      min: 0,
+                                      disableLine: true,
+                                      disableTicks: true,
+                                      valueFormatter: (value: number) => formatPercent(value),
+                                  },
+                              ]
+                            : []),
                     ]}
                     series={shown.map((line) => ({
                         label: line.label,
@@ -327,7 +344,9 @@ export function LineCard({
                         curve: 'linear' as const,
                         showMark: keys.length <= 62,
                         shape: 'circle' as const,
-                        valueFormatter: (value: number | null) => format(value ?? 0),
+                        yAxisId: line.percent ? 'percent' : 'values',
+                        valueFormatter: (value: number | null) =>
+                            line.percent ? formatPercent(value) : format(value ?? 0),
                     }))}
                     grid={{ horizontal: true }}
                     sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
@@ -440,7 +459,6 @@ export function Overview() {
     const [rangeIndex, setRangeIndex] = useState(5);
     const [grouping, setGrouping] = useState<Period>(RANGES[5].grouping);
     const [activityMetric, setActivityMetric] = useState<'percent' | 'count'>('percent');
-    const [signupMetric, setSignupMetric] = useState<'count' | 'rate'>('count');
     const [dashboard, setDashboard] = useState<AdminDashboard>();
     const [failed, setFailed] = useState(false);
     const range = RANGES[rangeIndex];
@@ -536,65 +554,43 @@ export function Overview() {
 
             <LineCard
                 title='Free sign-ups'
-                subtitle={
-                    signupMetric === 'count'
-                        ? `New free accounts per ${unit}, and how many of them later converted to paid.`
-                        : `The share of each ${unit}'s free sign-ups who later converted to paid.`
-                }
+                subtitle={`New free accounts per ${unit}, and how many of them later converted to paid. The conversion rate uses the scale on the right.`}
                 keys={keys}
                 grouping={grouping}
-                format={signupMetric === 'count' ? number : (value) => formatPercent(value)}
-                whole={signupMetric === 'count'}
-                lines={
-                    signupMetric === 'count'
-                        ? [
-                              {
-                                  key: 'free',
-                                  label: `Free sign-ups in ${range.name}`,
-                                  color: FREE_COLOR,
-                                  data: perPeriod(dashboard.freeSignups, buckets),
-                                  headline: number(free.current),
-                                  note: <Change {...free} />,
-                              },
-                              {
-                                  key: 'converted',
-                                  label: 'Converted to paid',
-                                  color: CONVERTED_COLOR,
-                                  data: perPeriod(dashboard.freeConverted, buckets),
-                                  headline: number(cohort.converted),
-                                  note: <Change {...totals(dashboard.freeConverted)} />,
-                              },
-                          ]
-                        : [
-                              {
-                                  key: 'rate',
-                                  label: `Conversion rate in ${range.name}`,
-                                  color: CONVERTED_COLOR,
-                                  data: buckets.spans.map(([a, b]) =>
-                                      share(
-                                          sum(dashboard.freeConverted.slice(a, b + 1)),
-                                          sum(dashboard.freeSignups.slice(a, b + 1)),
-                                      ),
-                                  ),
-                                  headline: `${formatPercent(conversionRate.current)} (${number(cohort.converted)} of ${number(cohort.signups)})`,
-                                  note: <RateChange {...conversionRate} />,
-                              },
-                          ]
-                }
-                action={
-                    <ToggleButtonGroup
-                        size='small'
-                        exclusive
-                        value={signupMetric}
-                        onChange={(_, value: 'count' | 'rate' | null) =>
-                            value && setSignupMetric(value)
-                        }
-                        data-testid='admin-overview-signup-metric'
-                    >
-                        <ToggleButton value='count'>Numbers</ToggleButton>
-                        <ToggleButton value='rate'>Conversion %</ToggleButton>
-                    </ToggleButtonGroup>
-                }
+                format={number}
+                whole
+                lines={[
+                    {
+                        key: 'free',
+                        label: `Free sign-ups in ${range.name}`,
+                        color: FREE_COLOR,
+                        data: perPeriod(dashboard.freeSignups, buckets),
+                        headline: number(free.current),
+                        note: <Change {...free} />,
+                    },
+                    {
+                        key: 'converted',
+                        label: 'Converted to paid',
+                        color: CONVERTED_COLOR,
+                        data: perPeriod(dashboard.freeConverted, buckets),
+                        headline: number(cohort.converted),
+                        note: <Change {...totals(dashboard.freeConverted)} />,
+                    },
+                    {
+                        key: 'rate',
+                        label: 'Conversion rate',
+                        color: RATE_COLOR,
+                        percent: true,
+                        data: buckets.spans.map(([a, b]) =>
+                            share(
+                                sum(dashboard.freeConverted.slice(a, b + 1)),
+                                sum(dashboard.freeSignups.slice(a, b + 1)),
+                            ),
+                        ),
+                        headline: formatPercent(conversionRate.current),
+                        note: <RateChange {...conversionRate} />,
+                    },
+                ]}
                 testId='admin-overview-free-signups'
             />
 
