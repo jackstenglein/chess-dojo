@@ -208,6 +208,8 @@ export function LineCard({
     format,
     whole,
     negative,
+    axisLabel,
+    rightLabel,
     headline,
     action,
     testId,
@@ -222,6 +224,10 @@ export function LineCard({
     whole?: boolean;
     /** Whether the values can fall below zero. */
     negative?: boolean;
+    /** What the scale on the left counts, written along it. */
+    axisLabel?: string;
+    /** The same for the scale on the right, when a line has one. */
+    rightLabel?: string;
     headline?: ReactNode;
     action?: ReactNode;
     testId: string;
@@ -327,6 +333,7 @@ export function LineCard({
                     yAxis={[
                         {
                             id: 'values',
+                            ...(axisLabel ? { label: axisLabel, width: 64 } : {}),
                             min: negative ? undefined : 0,
                             // No axis line: the first points sit on it and would overlap it.
                             disableLine: true,
@@ -339,6 +346,7 @@ export function LineCard({
                             ? [
                                   {
                                       id: 'right',
+                                      ...(rightLabel ? { label: rightLabel, width: 76 } : {}),
                                       position: 'right' as const,
                                       min: 0,
                                       disableLine: true,
@@ -566,6 +574,8 @@ export function Overview() {
 
             <LineCard
                 title='Free sign-ups'
+                axisLabel='Sign-ups'
+                rightLabel='Conversion rate'
                 subtitle={`New free accounts per ${unit}, and how many of them later converted to paid. The conversion rate uses the scale on the right.`}
                 keys={keys}
                 grouping={grouping}
@@ -608,6 +618,8 @@ export function Overview() {
 
             <LineCard
                 title='Paid sign-ups'
+                axisLabel='Sign-ups'
+                rightLabel='Revenue'
                 subtitle={
                     revenue
                         ? `New paid subscriptions per ${unit}, by tier. Revenue is all Stripe revenue in the ${unit}, on the right-hand scale.`
