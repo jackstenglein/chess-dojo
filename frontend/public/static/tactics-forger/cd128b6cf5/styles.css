@@ -965,7 +965,7 @@ html.embed .nav { margin-left: 0; }
   .topbar .stats { flex-wrap: wrap; white-space: normal; row-gap: 6px; gap: 6px 10px; min-width: 0; max-width: 100%; justify-content: flex-end; }
   .offline-card { left: 12px; right: 12px; width: auto; top: 56px; }
   .offline-chip { padding: 3px 8px; }
-  .offline-chip:not(.oc-off) b { display: none; } /* just the icon on phones, except when offline */
+  .offline-chip.oc-ready b { display: none; } /* just a check on phones once everything is downloaded */
 }
 /* Starting point: where a tab starts (asked once per tab, changeable) */
 .start-card { background: var(--panel); border: 1px solid var(--primary); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
