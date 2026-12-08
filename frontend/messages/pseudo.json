@@ -3641,6 +3641,8 @@
             "endgameTests": "[T] Endgame Tests",
             "squareColorDrill": "[T] Square Color Drill",
             "tacticsForger": "[T] Dojo Tactics Forger",
+            "tacticsTrainers": "[T] Tactics Trainers",
+            "drills": "[T] Drills",
             "tacticsForgerDescription": "[T] Tactics, openings and endgames, 400–2000",
             "allRatings": "[T] All Ratings",
             "beta": "[T] Beta"
