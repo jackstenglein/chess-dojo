@@ -30,6 +30,7 @@ export default function ExamLandingPage() {
                     description={t('allRatings')}
                     href='/tactics-forger'
                     icon={Hardware}
+                    badge={<Chip label={t('beta')} color='success' />}
                 />
 
                 <ExamCard
