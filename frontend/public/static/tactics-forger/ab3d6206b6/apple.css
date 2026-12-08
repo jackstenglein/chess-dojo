@@ -1355,3 +1355,17 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .ovh-parts i { font-style: normal; color: var(--faint, var(--muted)); }
 @media (max-width: 600px) { .ovh-num { font-size: 52px; } }
 .cat-card.done .cc-stats { margin-bottom: 6px; } /* a little air before the theme ratings */
+
+/* Openings picker, "Your repertoire" step: compact so the three cards and Lock in fit on one screen */
+.starter-body:has(.starter-grid.team) { margin-top: 4px; padding-top: 8px; padding-bottom: 8px; }
+.starter-grid.team .starter.big { padding: 18px 14px 14px; gap: 5px; }
+.starter-grid.team .starter:has(.style-match) { padding-top: 18px; }
+.starter-grid.team .style-match { display: none; } /* the style line under the cards says it */
+.starter-grid.team .starter-diagram { width: 140px; margin-bottom: 4px; }
+.starter-grid.team .starter-name { font-size: 20px; line-height: 1.15; text-wrap: balance; }
+.starter-grid.team .starter-title-row { min-height: 52px; }
+.starter-grid.team .starter-title-row .starter-emblem { width: 38px; height: 38px; font-size: 19px; }
+.starter-grid.team .team-slot { gap: 6px; }
+.starter-grid.team .team-slot .starter { flex: 1; } /* equal-height cards, Change buttons in a row */
+.starter-grid.team + .team-total { margin-top: 24px; }
+.starter-grid.team ~ .team-actions { margin-top: 16px; }
