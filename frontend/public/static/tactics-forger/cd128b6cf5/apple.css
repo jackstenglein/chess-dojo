@@ -88,7 +88,7 @@ main { padding: 28px 32px 96px; }
 
 /* ---------- Sidebar ---------- */
 .nav a svg { width: 20px; height: 20px; flex: none; }
-.nav-badge { margin-left: auto; min-width: 0; padding: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1; }
+.nav-badge { margin-left: 2px; min-width: 0; padding: 2px 7px; border-radius: 999px; background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 600; line-height: 1.3; } /* right after the label */
 @media (min-width: 861px) {
   .side-nav .nav { border-right: 0; gap: 2px; }
   .side-nav .nav a {
@@ -956,7 +956,9 @@ input, textarea { caret-color: var(--accent); }
 .rep-go { margin-top: auto; justify-content: center; width: 100%; }
 .rep-card .rep-go.btn.primary { background: #ff453a; border-color: #ff453a; color: #000; }
 .rep-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 860px) { .rep-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Three repertoire cards side by side until phone width; a lone card's board stays a sensible size. */
+@media (max-width: 600px) { .rep-grid { grid-template-columns: minmax(0, 1fr); } }
+.rep-card .rep-board { max-width: 380px; margin: 0 auto; }
 .rep-top .rep-slot { white-space: nowrap; }
 .rep-card .rep-swap { min-width: 0; max-width: 55%; }
 .rep-card .rep-swap select { max-width: 100%; text-overflow: ellipsis; }
@@ -1112,7 +1114,7 @@ a.us-row:hover span { color: var(--cat); }
 @media (max-width: 760px) { .cat-ranks { grid-template-columns: 1fr; gap: 8px; } }
 
 /* Dashboard top section: "Ratings" header (like Leaderboard) with the overall rating on the right. */
-.hr-head { margin-bottom: 0; display: flex; align-items: center; justify-content: flex-start; gap: 18px; }
+.hr-head { margin-bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 18px; }
 .hr-total { display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: 12px; row-gap: 6px;
   padding: 8px 16px; border-radius: var(--r-m); background: linear-gradient(180deg, rgba(48,209,88,.14), rgba(48,209,88,.04));
   box-shadow: inset 0 0 0 1px rgba(48,209,88,.22); }
@@ -1194,7 +1196,7 @@ button.cp-row.cp-switch:hover { background: rgba(255,255,255,.04); }
 button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translateX(2px); }
 
 /* Weekly rating updates: the note under the Ratings heading and the once-a-week recap card. */
-.hr-next { margin: 0 0 0 auto; font-size: 12.5px; color: var(--muted); text-align: right; }
+.hr-next { margin: 0 0 0 auto; font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
 .hr-next b { color: var(--text); }
 .weekly-update { margin-bottom: 16px; background: var(--panel); border-radius: var(--r-xl); padding: 16px 22px; border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
 .wu-head { display: flex; justify-content: space-between; align-items: center; }
@@ -1264,13 +1266,92 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 
 /* Rated boxes: the rating sits in the header (no full ring), rows start right under it. */
 .cat-card.done { gap: 12px; padding: 16px; }
-.cc-rating { display: block; padding: 2px 0 12px; border-bottom: 1px solid var(--sep); font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -.02em; color: var(--cat); font-variant-numeric: tabular-nums; }
+/* Rated cards: icon + title centered over the centered rating. */
+.cat-card.done .cc-head { justify-content: center; }
+.cat-card.done .cc-title { flex: 0 1 auto; }
+/* Digits sit low in their line box; nudge up so the rating looks centered between title and boxes. */
+.cat-card.done .cc-rating { margin: 2px 0 10px; }
+.cc-rating { display: block; text-align: center; font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -.02em; color: var(--cat); font-variant-numeric: tabular-nums; }
+/* Accuracy and performance since the last update: two small boxes under the rating. */
+.cat-card.done { container-type: inline-size; }
+.cc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cc-stats > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; min-width: 0; padding: 7px 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--cat) 8%, rgba(255,255,255,.03)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); cursor: help; }
+.cc-stats small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-stats b { font-size: 18px; line-height: 1.1; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cc-stats em { font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-stats .up, .cc-stats .down { margin-left: 4px; font-size: 11px; font-weight: 600; }
+.cc-stats .up { color: var(--good); }
+.cc-stats .down { color: var(--bad); }
+@container (max-width: 180px) {
+  .cc-stats { grid-template-columns: minmax(0, auto) minmax(0, 1fr); } /* tight: Performance gets the extra room */
+}
+@container (max-width: 202px) {
+  .cc-stats > div { padding: 6px 7px; }
+  .cc-stats small, .cc-stats em { font-size: 10px; }
+  .cc-stats b { font-size: 15px; }
+  .cc-stats .up, .cc-stats .down { margin-left: 3px; font-size: 10px; }
+}
+@container (max-width: 130px) {
+  .cc-stats { grid-template-columns: 1fr; } /* very narrow cards: boxes stack */
+}
 .cat-card.done .cc-units li { font-size: 13px; }
 .cat-card.done .cc-units li:last-child { border-bottom: 0; }
+/* Equal-height cards: rating lists start right under the boxes; buttons line up at the bottom. */
 .cat-card.done .cc-btn { margin-top: auto; }
 @media (max-width: 760px) {
   .cat-card.done { display: flex; align-items: stretch; text-align: left; }
-  .cat-card.done .cc-head { justify-content: flex-start; align-self: stretch; }
+  .cat-card.done .cc-head { align-self: stretch; }
   .cat-card.done .cc-units, .cat-card.done .cc-btn { align-self: stretch; width: auto; }
   .cc-rating { font-size: 32px; }
 }
+
+/* Accuracy beside the ratings: it moves after every puzzle, ratings move weekly. */
+.hub-board .lb td.lb-acc, .hub-board .lb th.lb-acc { color: var(--muted); font-size: .92em; }
+.hub-board .lb td.lb-acc { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .hr-total { column-gap: 8px; padding: 8px 12px; }
+  .hr-total b { font-size: 24px; }
+  .ht-label { letter-spacing: .06em; }
+}
+
+/* Since the last weekly update: puzzles that will count, and how you've performed on them. */
+
+/* Offline button: stands out until the puzzles are downloaded. */
+.offline-chip.oc-get { color: #000; background: var(--accent); font-weight: 600; }
+.offline-chip.oc-get:hover { color: #000; background: var(--accent); filter: brightness(1.1); }
+.offline-chip.oc-dl { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Tab ratings in the top bar and side panel use the tab's color (Openings red, Middlegames blue, Endgames purple). */
+.rank-stat .rs-txt b { color: var(--cat, var(--text)); }
+/* Dashboard card rows open their ladder: the link lays its spans out in the row's grid. */
+.cc-units .cu-link { display: contents; color: inherit; text-decoration: none; }
+.cc-units li.cu-go { cursor: pointer; border-radius: 6px; transition: background .12s; }
+.cc-units li.cu-go:hover { background: color-mix(in srgb, var(--cat) 12%, transparent); }
+.cc-units li.cu-go:hover .cu-name { color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--cat) 60%, transparent); text-underline-offset: 3px; }
+
+/* How it works page */
+.info-page { max-width: 760px; }
+.info-page h1 { margin: 6px 0 8px; }
+.info-lead { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 0 0 18px; }
+.info-sec { background: var(--fill); border-radius: 16px; padding: 16px 20px; margin-bottom: 12px; }
+.info-sec h2 { margin: 0 0 8px; font-size: 16px; }
+.info-sec ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--text); }
+.info-sec li::marker { color: var(--muted); }
+.info-sec ul.info-ranks { list-style: none; padding: 0; margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px 12px; }
+.info-ranks li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.info-ranks li span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Top bar: the "Overall" label is green like its number. */
+.topbar .overall-stat { color: var(--good); }
+
+/* Dashboard: the overall rating as a big centered headline above the three cards. */
+.ov-hero { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 4px 0 18px; padding: 18px 16px 16px; border-radius: 20px; text-align: center; cursor: default;
+  background: radial-gradient(60% 120% at 50% 0%, rgba(48,209,88,.16), transparent 70%), var(--fill); box-shadow: inset 0 0 0 1px rgba(48,209,88,.18); }
+.ov-hero small { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--good-ink); }
+.ovh-num { font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.03em; color: var(--good); font-variant-numeric: tabular-nums; }
+.ovh-parts { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.ovh-parts b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ovh-parts i { font-style: normal; color: var(--faint, var(--muted)); }
+@media (max-width: 600px) { .ovh-num { font-size: 52px; } }
+.cat-card.done .cc-stats { margin-bottom: 6px; } /* a little air before the theme ratings */
