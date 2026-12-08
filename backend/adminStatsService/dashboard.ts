@@ -119,6 +119,7 @@ export function buildDashboard(
     const freeStarters = zeros();
     const freeStarterPercent = zeros();
     const paidSignups = byTier(zeros);
+    const paidCancellations = byTier(zeros);
     // Changes from one day to the next; summed up into the totals at the end.
     const freeChange = new Array<number>(length + 1).fill(0);
     const starterChange = new Array<number>(length + 1).fill(0);
@@ -143,6 +144,15 @@ export function buildDashboard(
 
     for (const start of history.starts) {
         if (start.day >= first && start.day <= today) paidSignups[start.tier][start.day - first]++;
+    }
+
+    // A subscription that ended before today, with no other one carrying on from it.
+    for (const periods of history.periods.values()) {
+        for (const paid of unionPeriods(periods)) {
+            if (paid.end >= today || paid.end < first) continue;
+            const last = periods.find((period) => period.end === paid.end);
+            paidCancellations[last?.tier ?? 'BASIC'][paid.end - first]++;
+        }
     }
 
     for (const user of users) {
@@ -213,6 +223,7 @@ export function buildDashboard(
         freeStarters,
         freeStarterPercent: freeStarterPercent.map((sum) => Math.round(sum * 10) / 10),
         paidSignups,
+        paidCancellations,
         freeMembers: total(freeChange),
         starterMembers: total(starterChange),
         customMembers: total(customChange),
