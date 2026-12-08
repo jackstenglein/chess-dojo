@@ -26,15 +26,12 @@ export default function ExamLandingPage() {
                     badge={<Chip label={t('beta')} color='success' />}
                 />
 
-                {getConfig().isBeta && (
-                    <ExamCard
-                        name={t('tacticsForger')}
-                        description={t('tacticsForgerDescription')}
-                        href='/tactics-forger'
-                        icon={Hardware}
-                        badge={<Chip label={t('beta')} color='success' />}
-                    />
-                )}
+                <ExamCard
+                    name={t('tacticsForger')}
+                    description={t('allRatings')}
+                    href='/tactics-forger'
+                    icon={Hardware}
+                />
 
                 <ExamCard
                     name={t('checkmatePuzzles')}
