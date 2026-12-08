@@ -1,0 +1,364 @@
+/*
+ * Senseis: the page's one full-width photo section. Six real photos stand side by side, edge to
+ * edge. Each has a name and one line under it. The workshops a sensei teaches open over the
+ * photo (and under the line on a phone, where the photo is too small to hold the list).
+ */
+
+.section {
+    padding-block: var(--section-y);
+}
+
+.head {
+    max-width: var(--container);
+    margin: 0 auto var(--gap-heading);
+    padding-inline: var(--pad-x);
+}
+
+/* ---------- The line-up ---------- */
+
+.band {
+    --seam: 2px;
+    --inset: 16px;
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(36px, 8vw, 56px) var(--seam);
+    max-width: 2160px;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+}
+
+/* Photo, name, line and (on a phone) the list share the band's rows, so names and lines start
+   level across a row however a name wraps. */
+.card {
+    /* The card's turn in its row's entrance: two across here. */
+    --at: var(--at2);
+    position: relative;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    row-gap: 0;
+    min-width: 0;
+}
+
+/* The ground baked into each photo, so a photo's edge never shows while it loads or moves. */
+.tile {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--raised);
+    transition: scale var(--d-press) var(--ease-out);
+}
+
+/* The entrance moves `transform`; the push-in when the list opens moves `scale`. Keeping them
+   apart lets the push-in answer at once while the entrance keeps its stagger. */
+.photo {
+    object-fit: cover;
+    object-position: 50% 0;
+    transform-origin: 50% 18%;
+    transition: scale 280ms var(--ease-out);
+}
+
+.name {
+    margin: 18px var(--inset) 0;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: 1.75rem;
+    line-height: 1.08;
+    text-wrap: balance;
+}
+
+/* The title is a label, so it is muted: orange is kept for the main buttons. */
+.name span {
+    color: var(--muted);
+}
+
+.line {
+    margin: 8px var(--inset) 0;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.5;
+    text-wrap: pretty;
+}
+
+/* ---------- The entrance: each photo is uncovered from the top ---------- */
+
+/* `data-reveal='armed'` exists only for a visitor with motion on who has not reached the card
+   yet. Without it the card is the finished card. */
+.card[data-reveal='armed'] .tile {
+    clip-path: inset(0 0 100% 0);
+}
+
+.card[data-reveal='armed'] .photo {
+    transform: scale(1.12);
+}
+
+.card[data-reveal='armed'] .name,
+.card[data-reveal='armed'] .line {
+    opacity: 0;
+    translate: 0 10px;
+}
+
+.card[data-reveal='on'] .tile {
+    clip-path: inset(0);
+    transition:
+        clip-path var(--d-show) var(--ease-out) var(--at),
+        scale var(--d-press) var(--ease-out);
+}
+
+.card[data-reveal='on'] .photo {
+    transition:
+        transform 1100ms var(--ease-out) var(--at),
+        scale 280ms var(--ease-out);
+}
+
+.card[data-reveal='on'] .name,
+.card[data-reveal='on'] .line {
+    transition:
+        opacity var(--d-base) var(--ease-out) calc(var(--at) + 220ms),
+        translate var(--d-base) var(--ease-out) calc(var(--at) + 220ms);
+}
+
+.card[data-reveal='on'] .line {
+    transition-delay: calc(var(--at) + 280ms);
+}
+
+/* ---------- The control on the photo ---------- */
+
+.toggle {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-items: end;
+    width: 100%;
+    padding: 12px;
+    border: 0;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+}
+
+/* The page's focus ring, drawn inside the photo, which clips anything outside it. */
+.card .toggle:focus-visible {
+    outline-offset: -6px;
+}
+
+.toggle i {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1.5px solid #fff;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 55%, transparent);
+    transition:
+        background-color 150ms var(--ease-out),
+        color 150ms var(--ease-out),
+        rotate var(--d-move) var(--ease-in-out);
+}
+
+.toggle svg {
+    width: 18px;
+    height: 18px;
+}
+
+.card[data-open='true'] .toggle i {
+    background: #fff;
+    color: var(--ink);
+    rotate: 45deg;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .toggle:hover i {
+        background: #fff;
+        color: var(--ink);
+    }
+}
+
+/* Pressed: the photo gives way under the finger. */
+.card:has(.toggle:active) .tile {
+    scale: 0.96;
+}
+
+/* ---------- What the sensei teaches ---------- */
+
+/* Phone: the list opens in the flow, under the line. It closes faster than it opens. */
+.panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+        grid-template-rows 220ms var(--ease-drawer),
+        visibility 0s linear 220ms;
+}
+
+.card[data-open='true'] .panel {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition:
+        grid-template-rows 280ms var(--ease-drawer),
+        visibility 0s;
+}
+
+.panelBody {
+    min-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 120ms linear;
+}
+
+.card[data-open='true'] .panelBody {
+    opacity: 1;
+    transition: opacity 200ms var(--ease-out) 60ms;
+}
+
+/* The dot is the workshops' colour: what follows is a list of workshops. */
+.panelLabel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px var(--inset) 0;
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.panel ul {
+    margin: 8px var(--inset) 0;
+    padding: 0;
+    list-style: none;
+}
+
+.panel li {
+    padding: 7px 0;
+    border-top: 1px solid var(--hair);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: 1.2rem;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+/* ---------- Three across, the list over the photo ---------- */
+
+@media (min-width: 700px) {
+    .band {
+        --inset: clamp(16px, 2.4vw, 28px);
+
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        row-gap: clamp(48px, 6vw, 72px);
+    }
+
+    .card {
+        --at: var(--at3);
+        grid-row: span 3;
+    }
+
+    .name {
+        margin-top: 22px;
+        font-size: var(--t-h3);
+    }
+
+    .line {
+        margin-top: 10px;
+        max-width: 26em;
+    }
+
+    /* The same box as the photo: a flat ink veil with the list at its foot. Pointer events pass
+       through to the control underneath, which covers the whole photo. */
+    .panel {
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: 1;
+        display: flex;
+        align-items: flex-end;
+        aspect-ratio: 4 / 5;
+        background: color-mix(in srgb, var(--ink) 86%, transparent);
+        opacity: 0;
+        pointer-events: none;
+        transition:
+            opacity 150ms var(--ease-out),
+            visibility 0s linear 150ms,
+            scale var(--d-press) var(--ease-out);
+    }
+
+    .card[data-open='true'] .panel {
+        opacity: 1;
+        transition:
+            opacity 200ms var(--ease-out),
+            visibility 0s,
+            scale var(--d-press) var(--ease-out);
+    }
+
+    /* The veil is the photo's box, so it gives way with the photo. */
+    .card:has(.toggle:active) .panel {
+        scale: 0.96;
+    }
+
+    .panelBody {
+        width: 100%;
+        padding-bottom: 60px;
+        overflow: visible;
+        opacity: 1;
+        transform: translateY(12px);
+        transition: transform var(--d-move) var(--ease-out);
+    }
+
+    .card[data-open='true'] .panelBody {
+        opacity: 1;
+        transform: none;
+        transition: transform var(--d-move) var(--ease-out);
+    }
+
+    .panelLabel {
+        margin-top: 0;
+    }
+
+    .panel li {
+        font-size: 1.35rem;
+    }
+
+    .card[data-open='true'] .photo {
+        scale: 1.05;
+    }
+}
+
+/* ---------- Six across ---------- */
+
+@media (min-width: 1200px) {
+    .band {
+        --inset: clamp(14px, 1.25vw, 22px);
+
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .card {
+        --at: var(--at6);
+    }
+
+    .tile,
+    .panel {
+        aspect-ratio: 2 / 3;
+    }
+
+    .name {
+        margin-top: 20px;
+        font-size: 1.75rem;
+    }
+
+    .panelBody {
+        padding-bottom: 58px;
+    }
+
+    .panel li {
+        padding: 6px 0;
+        font-size: 1.125rem;
+    }
+}

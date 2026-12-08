@@ -1,0 +1,368 @@
+/*
+ * Comparison with private coaching: a table of three columns (row label, private coaching,
+ * Sensei Review). The Sensei Review column is a raised surface with an outline in its colour.
+ * Below 700px each row stacks its two answers under the row label and the outline goes
+ * round each Sensei Review answer.
+ *
+ * Colour: one, Sensei Review's (`--kind-sensei`, the blue /class gives the plan). It shows as
+ * the dot by the column's name, the winner's check and the outline. Private coaching's one
+ * winning check is white.
+ *
+ * Motion: `.scope` is the element `useReveal` plays: the whole table on a wide screen, each
+ * row on a phone. `data-reveal='armed'` is the start state and exists only for a visitor with
+ * motion on who has not reached the table yet. Everything else is the finished table.
+ * The entrance moves `opacity`, `translate`, `color` and `background-color` on the cells; the
+ * hover highlight is a layer of its own, so it never waits for the entrance's delays.
+ */
+
+.frame {
+    /* Width of the check ring and the space after it: answers hang their text on this line. */
+    --ring: 22px;
+    --hang: calc(var(--ring) + 14px);
+    --cell-y: 28px;
+    --cell-x: clamp(20px, 2.4vw, 32px);
+    --answer-size: var(--t-sub);
+    --answer-line: calc(var(--answer-size) * 1.5);
+
+    position: relative;
+}
+
+/* Sensei Review's colour, wherever a dot stands beside its name. */
+.kind {
+    --accent: var(--kind-sensei);
+}
+
+/* ---------- The table ---------- */
+
+.table {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    border-spacing: 0;
+}
+
+.table thead,
+.table tbody {
+    display: block;
+}
+
+.table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 26fr) minmax(0, 33fr) minmax(0, 41fr);
+}
+
+/* A reset with no weight of its own, so the cell classes below can set their padding. */
+.table :where(th, td) {
+    padding: 0;
+    text-align: start;
+}
+
+.columnName {
+    align-self: end;
+    padding: 30px var(--cell-x) 26px var(--hang);
+}
+
+/* The head of the raised column. Its dot stands where the checks stand in the rows below. */
+.columnName[data-side='senseiReview'] {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    padding-left: var(--cell-x);
+    border-radius: 14px 14px 0 0;
+    background: var(--raised);
+}
+
+.columnName .kind {
+    margin: 0 calc(var(--hang) - 15px) 0 7px;
+}
+
+.row {
+    /* The row's turn in the table's entrance, and when the light reaches it after that. */
+    --at: var(--at-table);
+    --light: calc(var(--at) * 2 + 380ms);
+    position: relative;
+    border-top: 1px solid var(--hair);
+}
+
+.rowLabel {
+    padding: var(--cell-y) var(--cell-x) var(--cell-y) 0;
+    color: #fff;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    /* The size of a step title in How it works: both are titles in a list split by hairlines. */
+    font-size: 1.65rem;
+    /* The same line box as the answers, so the label sits level with their first line. */
+    line-height: var(--answer-line);
+    text-wrap: balance;
+}
+
+.answer {
+    --accent: #fff;
+    display: grid;
+    grid-template-columns: var(--ring) minmax(0, 1fr);
+    column-gap: calc(var(--hang) - var(--ring));
+    align-content: start;
+    padding: var(--cell-y) var(--cell-x) var(--cell-y) 0;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--answer-size);
+    line-height: var(--answer-line);
+    text-wrap: pretty;
+}
+
+/* One stretch of the raised column. The stretches meet, so the column reads as one surface. */
+.answer[data-side='senseiReview'] {
+    padding-left: var(--cell-x);
+    background: var(--raised);
+}
+
+.row:last-child .answer[data-side='senseiReview'] {
+    border-radius: 0 0 14px 14px;
+}
+
+.answer[data-wins='true'] {
+    color: #fff;
+}
+
+.answerColumn {
+    display: none;
+}
+
+.answerText {
+    grid-column: 2;
+}
+
+/* The winner's check: a ring and a check in the winner's colour, on a light wash of it. */
+.check {
+    display: grid;
+    place-items: center;
+    grid-column: 1;
+    width: var(--ring);
+    height: var(--ring);
+    margin-top: calc((var(--answer-line) - var(--ring)) / 2);
+    border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.check svg {
+    width: 14px;
+    height: 14px;
+}
+
+.check path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+}
+
+/* ---------- Sensei Review's outline ---------- */
+
+/* Round the whole column, head and rows. The surface itself is in the cells. */
+.column {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 41%;
+    pointer-events: none;
+}
+
+.outline {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.outline rect {
+    fill: none;
+    stroke: var(--kind-sensei);
+    stroke-width: 1.5;
+}
+
+/* On wide screens the one outline is the column's. */
+.answer .outline {
+    display: none;
+}
+
+.footnote {
+    margin-top: 28px;
+}
+
+/* ---------- Under the pointer: the row is highlighted ---------- */
+
+.row::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 -16px;
+    z-index: 1;
+    border-radius: 8px 0 0 8px;
+    background: var(--tint);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms var(--ease-out);
+}
+
+.row:last-child::before {
+    border-bottom-right-radius: 14px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .row:hover::before {
+        opacity: 1;
+    }
+}
+
+/* ---------- Before the table is in view ---------- */
+
+.scope[data-reveal='armed'] .rowLabel,
+.scope[data-reveal='armed'] .answerColumn,
+.scope[data-reveal='armed'] .answerText,
+.scope[data-reveal='armed'] .check {
+    opacity: 0;
+    translate: 0 12px;
+}
+
+/* The column is dark below its head, and no answer has won yet. */
+.scope[data-reveal='armed'] .answer[data-side='senseiReview'] {
+    background-color: transparent;
+}
+
+.scope[data-reveal='armed'] .answer[data-wins='true'] {
+    color: var(--muted);
+}
+
+.scope[data-reveal='armed'] .check {
+    border-color: var(--tint-strong);
+    background-color: transparent;
+}
+
+.scope[data-reveal='armed'] .check path {
+    stroke-dashoffset: 1;
+}
+
+/* Not there until `drawOutlines` draws it. */
+.scope[data-reveal='armed'] .outline rect {
+    opacity: 0;
+}
+
+/* ---------- The entrance: the rows arrive, then the column lights up row by row ---------- */
+
+.scope[data-reveal='on'] .rowLabel,
+.scope[data-reveal='on'] .answerColumn,
+.scope[data-reveal='on'] .answerText,
+.scope[data-reveal='on'] .check {
+    transition:
+        opacity var(--d-base) var(--ease-out) var(--at),
+        translate var(--d-base) var(--ease-out) var(--at);
+}
+
+.scope[data-reveal='on'] .answer {
+    transition:
+        background-color var(--d-show) var(--ease-out) var(--light),
+        color var(--d-show) var(--ease-out) var(--light);
+}
+
+/* The check comes with the light: the ring takes its colour, then the check is drawn. */
+.scope[data-reveal='on'] .check {
+    transition:
+        opacity var(--d-base) var(--ease-out) var(--at),
+        translate var(--d-base) var(--ease-out) var(--at),
+        border-color var(--d-fast) var(--ease-out) calc(var(--light) + 80ms),
+        background-color var(--d-fast) var(--ease-out) calc(var(--light) + 80ms);
+}
+
+.scope[data-reveal='on'] .check path {
+    transition: stroke-dashoffset 280ms var(--ease-out) calc(var(--light) + 160ms);
+}
+
+/* ---------- Phones: each row stacks its two answers ---------- */
+
+@media (max-width: 699px) {
+    .frame {
+        --answer-size: var(--t-body);
+    }
+
+    .column {
+        display: none;
+    }
+
+    /* Off screen, still read out as the column headers. */
+    .table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding: 28px 0 32px;
+    }
+
+    /* A row plays alone, as it scrolls into view. */
+    .row {
+        --at: 0ms;
+        --light: 220ms;
+    }
+
+    .row::before {
+        display: none;
+    }
+
+    .rowLabel {
+        padding: 0;
+        font-size: var(--t-h3);
+        line-height: 1.08;
+    }
+
+    .answer,
+    .answer[data-side='senseiReview'] {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr) var(--ring);
+        column-gap: 12px;
+        row-gap: 2px;
+        padding: 0 18px;
+    }
+
+    .answer[data-side='senseiReview'],
+    .row:last-child .answer[data-side='senseiReview'] {
+        padding-block: 14px 16px;
+        border-radius: 14px;
+    }
+
+    .answer .outline {
+        display: block;
+    }
+
+    .answerColumn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        grid-column: 1;
+        font-family: var(--f-cond), sans-serif;
+        font-weight: 600;
+        font-size: var(--t-label);
+    }
+
+    .check {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .answerText {
+        grid-column: 1 / -1;
+    }
+}

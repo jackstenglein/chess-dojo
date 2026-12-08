@@ -1,0 +1,319 @@
+/* Hero: centred text on the black ground, then the display. */
+
+/*
+ * The entrance is one sequence in CSS. It starts with the first paint and waits for no
+ * script: the five text parts rise one after another (--i is their place), the H1 stroke
+ * draws, the display arrives and its screen turns on (display.module.css). The pace is
+ * HERO_PACE's (motion.ts, the --hero-* variables): calm, with the first parts on time.
+ * Every part rests in its finished state, so nothing is hidden where animation is off.
+ */
+
+.hero {
+    position: relative;
+}
+
+.text {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    max-width: var(--container);
+    margin: 0 auto;
+    padding: clamp(28px, 4.4vh, 56px) var(--pad-x) clamp(16px, 2.6vh, 30px);
+    text-align: center;
+}
+
+/*
+ * Until its turn a part is hidden, and its fade starts a hair above 0. The browser does not
+ * count a paint at opacity 0 as content, and would time the largest paint from the part's
+ * next repaint, long after the visitor saw it. This way the largest paint is timed when the
+ * part comes into view.
+ */
+.enter {
+    /* The eyebrow at once, the H1 a beat later, then a longer gap before each part after it. */
+    --at: calc(
+        min(var(--i, 0), 1) * var(--hero-lead, 70ms) + max(var(--i, 0) - 1, 0) *
+            var(--hero-gap, 120ms)
+    );
+    animation:
+        wait var(--at) step-end,
+        rise var(--hero-rise, 860ms) var(--ease-out) var(--at) backwards;
+}
+
+@keyframes wait {
+    from,
+    to {
+        visibility: hidden;
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0.01;
+        transform: translateY(14px);
+    }
+}
+
+.h1 {
+    margin-top: 12px;
+}
+
+@media (min-width: 1000px) {
+    .h1 {
+        white-space: nowrap;
+    }
+}
+
+.key {
+    position: relative;
+    color: var(--orange);
+    white-space: nowrap;
+}
+
+.key svg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.1em;
+    width: 100%;
+    height: 0.16em;
+    overflow: visible;
+}
+
+.key path {
+    fill: none;
+    stroke: var(--orange);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    animation: draw var(--hero-stroke, 1500ms) var(--ease-out) var(--hero-stroke-at, 650ms)
+        backwards;
+}
+
+@keyframes draw {
+    from {
+        stroke-dashoffset: 1;
+    }
+}
+
+/* Centred lines read best at even lengths, with no short last line. */
+.lede {
+    max-width: 40em;
+    margin-top: clamp(24px, 3.4vh, 34px);
+    text-wrap: balance;
+}
+
+.actions {
+    margin: clamp(20px, 2.8vh, 28px) 0 14px;
+}
+
+.proof {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.5;
+    text-wrap: balance;
+}
+
+/* ---------- The display where nothing is pinned ---------- */
+
+.stage {
+    --scale: 1;
+    max-width: var(--container);
+    margin: 0 auto;
+    padding: 8px var(--pad-x) 0;
+    /* The last part of the entrance: one finished object, after the text. */
+    animation:
+        wait var(--hero-display-at, 250ms) step-end,
+        arrive var(--hero-arrive, 1500ms) var(--ease-out) var(--hero-display-at, 250ms) backwards;
+}
+
+@keyframes arrive {
+    from {
+        opacity: 0.01;
+        transform: translateY(40px);
+    }
+}
+
+/*
+ * Which display shows. Keep these queries in step with useOpeningLayout: before the page
+ * knows the screen, both displays are in the page and these rules pick one.
+ */
+.phoneOnly {
+    display: none;
+}
+
+@media (max-width: 699px) {
+    .phoneOnly {
+        display: block;
+    }
+
+    .stackedOnly {
+        display: none;
+    }
+}
+
+/* Pinned: the display belongs to How it works. */
+@media (min-width: 1000px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .stackedOnly {
+        display: none;
+    }
+}
+
+.display {
+    width: min(940px, 100%);
+    margin: 0 auto;
+}
+
+/* ---------- Callouts around the display ---------- */
+
+.callouts {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    opacity: var(--lines, 1);
+}
+
+.callout {
+    --inv: calc(1 / var(--scale, 1));
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.callout[data-side='right'] {
+    left: calc(100% - 10px);
+    transform: translateY(-50%) scale(var(--inv));
+    transform-origin: left center;
+}
+
+.callout[data-side='left'] {
+    right: calc(100% - 10px);
+    flex-direction: row-reverse;
+    text-align: right;
+    transform: translateY(-50%) scale(var(--inv));
+    transform-origin: right center;
+}
+
+.callout i {
+    position: relative;
+    flex: none;
+    width: 52px;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.6);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--hero-line, 700ms) var(--ease-out);
+}
+
+.callout[data-side='left'] i {
+    transform-origin: right;
+}
+
+.callout i::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--orange);
+}
+
+.callout[data-side='left'] i::before {
+    left: auto;
+    right: -4px;
+}
+
+.callout span {
+    width: 168px;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: 1.3rem;
+    line-height: 1.2;
+    opacity: 0;
+    transition: opacity var(--hero-line, 700ms) var(--ease-out) 400ms;
+}
+
+.callout[data-show='true'] i {
+    transform: none;
+}
+
+.callout[data-show='true'] span {
+    opacity: 1;
+}
+
+/* Less room beside the display: shorter lines, narrower text. Keep in step with CALLOUT_ROOM. */
+@media (max-width: 1179px) {
+    .callout i {
+        width: 32px;
+    }
+
+    .callout span {
+        width: 128px;
+        font-size: 1.125rem;
+    }
+}
+
+/* ---------- The same lines as a list ---------- */
+
+.linesList {
+    display: grid;
+    gap: 12px;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.linesList li {
+    position: relative;
+    padding-left: 22px;
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.4;
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+        opacity var(--hero-rise, 860ms) var(--ease-out),
+        transform var(--hero-rise, 860ms) var(--ease-out);
+}
+
+.linesList li::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 0.5em;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--orange);
+}
+
+.linesList li[data-show='true'] {
+    opacity: 1;
+    transform: none;
+}
+
+/* Stacked: callouts beside the display where there is room, the list below it elsewhere. */
+.calloutsWide {
+    display: none;
+}
+
+.linesBelow {
+    max-width: 940px;
+    margin: 24px auto 0;
+}
+
+@media (min-width: 1360px) {
+    .calloutsWide {
+        display: block;
+    }
+
+    .linesBelow {
+        display: none;
+    }
+}

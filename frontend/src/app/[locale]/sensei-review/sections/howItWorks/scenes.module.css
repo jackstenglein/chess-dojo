@@ -1,0 +1,973 @@
+/* The five How it works scenes: 720 x 450 design, and 400 x 480 on phones. */
+
+/* ---------- Scenes (720 x 450 design) ---------- */
+
+.scene {
+    --lead: 250ms;
+    position: relative;
+    width: 720px;
+    height: 450px;
+    background: var(--ink);
+    color: #fff;
+    font-family: var(--f-body), sans-serif;
+    font-size: 17px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.sceneBar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--hair);
+    background: var(--raised);
+}
+
+.sceneBar span {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 17px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.sceneBar em {
+    margin-left: auto;
+    padding: 2px 10px;
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: 14px;
+    font-style: normal;
+    letter-spacing: 0.03em;
+}
+
+.sceneBody {
+    position: absolute;
+    inset: 44px 0 0 0;
+}
+
+.blockTitle {
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* 1. Team */
+
+.teamTop {
+    position: absolute;
+    left: 24px;
+    top: 16px;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+}
+
+.teamTop span {
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.teamTop b {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 46px;
+    line-height: 1;
+}
+
+.teamRows {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: 82px;
+}
+
+.teamRow {
+    display: grid;
+    grid-template-columns: 158px 112px 1fr;
+    align-items: center;
+    height: 42px;
+    border-top: 1px solid var(--hair);
+}
+
+.teamName {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 21px;
+    transition: color var(--d-base) var(--ease) calc(var(--lead) + 760ms);
+}
+
+.teamBand {
+    color: var(--muted);
+    font-size: 16px;
+}
+
+.teamTrack {
+    position: relative;
+    height: 10px;
+}
+
+.teamTrack i {
+    position: absolute;
+    top: 0;
+    height: 10px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.2);
+    transition: background-color var(--d-base) var(--ease) calc(var(--lead) + 760ms);
+}
+
+.scene[data-on='true'] .teamRow[data-yours='true'] .teamName {
+    color: var(--orange);
+}
+
+.scene[data-on='true'] .teamRow[data-yours='true'] .teamTrack i {
+    background: var(--orange);
+}
+
+.teamMarkerLane {
+    position: absolute;
+    left: 270px;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+}
+
+.teamMarkerLane i {
+    position: absolute;
+    top: -8px;
+    bottom: -8px;
+    width: 2px;
+    margin-left: -1px;
+    background: #fff;
+    opacity: 0;
+    transform: translateX(-250px);
+    transition:
+        transform 760ms var(--ease) var(--lead),
+        opacity 200ms linear var(--lead);
+}
+
+.scene[data-on='true'] .teamMarkerLane i {
+    opacity: 1;
+    transform: none;
+}
+
+.teamNote {
+    position: absolute;
+    left: 24px;
+    top: 352px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 17px;
+    opacity: 0;
+    transition: opacity var(--d-base) var(--ease) calc(var(--lead) + 1200ms);
+}
+
+.teamNote svg {
+    width: 22px;
+    height: 22px;
+    color: var(--orange);
+}
+
+.scene[data-on='true'] .teamNote {
+    opacity: 1;
+}
+
+/* 2. Train */
+
+.trainTasks {
+    position: absolute;
+    left: 24px;
+    top: 20px;
+    width: 392px;
+}
+
+.task,
+.gameRow {
+    display: grid;
+    align-items: center;
+    height: 52px;
+    border-top: 1px solid var(--hair);
+}
+
+.task {
+    grid-template-columns: 34px 1fr auto;
+    height: 62px;
+}
+
+.task > i,
+.gameRow > i {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    transition:
+        background-color var(--d-fast) linear calc(var(--lead) + var(--i) * 300ms + 200ms),
+        border-color var(--d-fast) linear calc(var(--lead) + var(--i) * 300ms + 200ms);
+}
+
+.task svg,
+.gameRow svg {
+    width: 14px;
+    height: 14px;
+}
+
+.task path,
+.gameRow path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 260ms var(--ease) calc(var(--lead) + var(--i) * 300ms + 260ms);
+}
+
+.scene[data-on='true'] .task[data-done='true'] > i,
+.scene[data-on='true'] .gameRow > i {
+    border-color: var(--orange);
+    background: var(--orange);
+}
+
+.scene[data-on='true'] .task[data-done='true'] path,
+.scene[data-on='true'] .gameRow path {
+    stroke-dashoffset: 0;
+}
+
+.task span {
+    font-size: 19px;
+}
+
+.task em,
+.gameRow em {
+    color: var(--muted);
+    font-size: 15px;
+    font-style: normal;
+}
+
+.trainBar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--hair);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 17px;
+    white-space: nowrap;
+}
+
+.trainBar span {
+    flex: 1;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.trainBar i {
+    display: block;
+    width: 75%;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--orange);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 700ms var(--ease) calc(var(--lead) + 1150ms);
+}
+
+.scene[data-on='true'] .trainBar i {
+    transform: none;
+}
+
+.sparCard {
+    position: absolute;
+    right: 24px;
+    top: 20px;
+    width: 248px;
+    opacity: 0;
+    transform: translateY(12px);
+    transition:
+        opacity var(--d-base) var(--ease) calc(var(--lead) + 1900ms),
+        transform var(--d-base) var(--ease) calc(var(--lead) + 1900ms);
+}
+
+.scene[data-on='true'] .sparCard {
+    opacity: 1;
+    transform: none;
+}
+
+.sparBoard {
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.sparMeta {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 16px;
+}
+
+/* 4. Your turn */
+
+.turnFlag {
+    position: absolute;
+    left: 24px;
+    top: 26px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--orange);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 17px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.turnFlag::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--orange);
+}
+
+.turnGames {
+    position: absolute;
+    left: 24px;
+    top: 74px;
+    width: 396px;
+}
+
+.gameRow {
+    grid-template-columns: 34px 1fr 64px 50px;
+    height: 58px;
+}
+
+.gameRow span {
+    font-size: 18px;
+}
+
+.gameRow b {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 17px;
+    text-align: right;
+}
+
+.turnGames::after {
+    content: '';
+    display: block;
+    border-top: 1px solid var(--hair);
+}
+
+.turnProfile {
+    position: absolute;
+    right: 24px;
+    top: 74px;
+    width: 252px;
+}
+
+.profileGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 111px;
+    gap: 10px;
+}
+
+.profileItem {
+    display: grid;
+    gap: 4px;
+    align-content: center;
+    padding: 12px 14px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--raised);
+    opacity: 0;
+    transition: opacity var(--d-base) var(--ease) calc(var(--lead) + 1200ms + var(--i) * 160ms);
+}
+
+.scene[data-on='true'] .profileItem {
+    opacity: 1;
+}
+
+.profileItem b {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 38px;
+    line-height: 1;
+}
+
+.profileItem span {
+    color: var(--muted);
+    font-size: 14.5px;
+}
+
+/* 5. Recordings: one recording open, every team's calls listed beside it */
+
+.recPlayer {
+    position: absolute;
+    left: 24px;
+    top: 34px;
+    width: 336px;
+    opacity: 0;
+    transition: opacity var(--d-base) var(--ease) var(--lead);
+}
+
+.scene[data-on='true'] .recPlayer {
+    opacity: 1;
+}
+
+.recScreen {
+    display: grid;
+    grid-template-columns: 208px 1fr;
+    gap: 8px;
+    height: 208px;
+}
+
+.recBoard {
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.recCam {
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--raised);
+}
+
+.recCam img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 42% 50%;
+}
+
+.recScrub {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+}
+
+.recScrub svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+.recScrub span {
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.recScrub i {
+    display: block;
+    width: 38%;
+    height: 100%;
+    background: var(--orange);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 1100ms var(--ease) calc(var(--lead) + 500ms);
+}
+
+.scene[data-on='true'] .recScrub i {
+    transform: none;
+}
+
+.recNow {
+    display: grid;
+    gap: 2px;
+}
+
+.recNow b {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 20px;
+}
+
+.recNow span {
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.recList {
+    position: absolute;
+    left: 392px;
+    right: 24px;
+    top: 34px;
+}
+
+.recRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    height: 46px;
+    padding-top: 11px;
+    border-top: 1px solid var(--hair);
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+        opacity var(--d-base) var(--ease) calc(var(--lead) + 300ms + var(--i) * 110ms),
+        transform var(--d-base) var(--ease) calc(var(--lead) + 300ms + var(--i) * 110ms);
+}
+
+.scene[data-on='true'] .recRow {
+    opacity: 1;
+    transform: none;
+}
+
+.recRow b {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 20px;
+}
+
+.recRow span {
+    color: var(--muted);
+    font-size: 15.5px;
+}
+
+/* 3. Calls: a week strip, then the two calls */
+
+.week {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: 26px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: 100px;
+    gap: 8px;
+}
+
+.weekDay {
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    background: var(--raised);
+    transition: border-color var(--d-base) var(--ease) var(--lead);
+}
+
+.weekDay span {
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: color var(--d-base) var(--ease) var(--lead);
+}
+
+.weekDay i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    transform: scale(0);
+    transition: transform var(--d-base) var(--ease) var(--lead);
+}
+
+.weekDay[data-call='sensei'],
+.weekDay[data-call='sensei'] span,
+.weekDay[data-call='sensei'] i {
+    transition-delay: calc(var(--lead) + 900ms);
+}
+
+.weekDay[data-call='sensei'] i {
+    background: var(--orange);
+}
+
+.scene[data-on='true'] .weekDay[data-call] span {
+    color: #fff;
+}
+
+.scene[data-on='true'] .weekDay[data-call] i {
+    transform: none;
+}
+
+.scene[data-on='true'] .weekDay[data-call='peer'] {
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+.scene[data-on='true'] .weekDay[data-call='sensei'] {
+    border-color: var(--orange);
+}
+
+/* The line from one call's dot to the other's, with "A few days later" on it. */
+.weekGap {
+    position: relative;
+    z-index: 1;
+    grid-row: 1;
+    align-self: end;
+    height: 1px;
+    margin: 0 -16px 16px -67px;
+}
+
+.weekGap i {
+    position: absolute;
+    inset: 0;
+    border-top: 1px dashed rgba(255, 255, 255, 0.5);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 600ms var(--ease) calc(var(--lead) + 300ms);
+}
+
+.weekGap span {
+    position: absolute;
+    left: 50%;
+    top: 24px;
+    color: #fff;
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: 16px;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-50%);
+    transition: opacity var(--d-base) var(--ease) calc(var(--lead) + 600ms);
+}
+
+.scene[data-on='true'] .weekGap i {
+    transform: none;
+}
+
+.scene[data-on='true'] .weekGap span {
+    opacity: 1;
+}
+
+.callRows {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: 168px;
+    display: grid;
+    gap: 12px;
+}
+
+.callRow {
+    display: grid;
+    grid-template-columns: 124px 1fr;
+    column-gap: 16px;
+    padding: 18px 20px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--raised);
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+        opacity var(--d-base) var(--ease) calc(var(--lead) + 100ms + var(--i) * 900ms),
+        transform var(--d-base) var(--ease) calc(var(--lead) + 100ms + var(--i) * 900ms);
+}
+
+.callRow > span {
+    grid-row: 1 / 3;
+    align-self: center;
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.callRow b {
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 600;
+    font-size: 27px;
+    line-height: 1.1;
+}
+
+.callRow em {
+    grid-column: 2;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 17px;
+    font-style: normal;
+}
+
+.callRow[data-call='sensei'] b {
+    color: var(--orange);
+}
+
+.scene[data-on='true'] .callRow {
+    opacity: 1;
+    transform: none;
+}
+
+/* ---------- Scenes on phones (400 x 480 design): the same content, laid out again ---------- */
+
+.scene[data-compact='true'] {
+    width: 400px;
+    height: 480px;
+}
+
+.scene[data-compact='true'] .sceneBar {
+    padding: 0 14px;
+}
+
+.scene[data-compact='true'] .teamTop {
+    left: 18px;
+    top: 14px;
+}
+
+.scene[data-compact='true'] .teamTop b {
+    font-size: 40px;
+}
+
+.scene[data-compact='true'] .teamRows {
+    left: 18px;
+    right: 18px;
+    top: 74px;
+}
+
+.scene[data-compact='true'] .teamRow {
+    grid-template-columns: 132px 98px 1fr;
+}
+
+.scene[data-compact='true'] .teamName {
+    font-size: 19px;
+}
+
+.scene[data-compact='true'] .teamBand {
+    font-size: 15px;
+}
+
+.scene[data-compact='true'] .teamMarkerLane {
+    left: 230px;
+}
+
+.scene[data-compact='true'] .teamMarkerLane i {
+    transform: translateX(-110px);
+}
+
+.scene[data-compact='true'][data-on='true'] .teamMarkerLane i {
+    transform: none;
+}
+
+.scene[data-compact='true'] .teamNote {
+    left: 18px;
+    right: 18px;
+    top: 346px;
+    align-items: flex-start;
+    font-size: 16px;
+}
+
+.scene[data-compact='true'] .teamNote svg {
+    flex: none;
+}
+
+.scene[data-compact='true'] .trainTasks {
+    left: 18px;
+    top: 16px;
+    width: 364px;
+}
+
+.scene[data-compact='true'] .task {
+    height: 48px;
+}
+
+.scene[data-compact='true'] .task span {
+    font-size: 18px;
+}
+
+.scene[data-compact='true'] .sparCard {
+    left: 18px;
+    right: 18px;
+    top: 316px;
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    grid-template-areas:
+        'board title'
+        'board meta';
+    gap: 0 14px;
+    width: auto;
+}
+
+.scene[data-compact='true'] .sparCard .blockTitle {
+    grid-area: title;
+    align-self: end;
+    margin-bottom: 4px;
+}
+
+.scene[data-compact='true'] .sparBoard {
+    grid-area: board;
+}
+
+.scene[data-compact='true'] .sparMeta {
+    grid-area: meta;
+    margin-top: 0;
+}
+
+.scene[data-compact='true'] .turnFlag {
+    left: 18px;
+    top: 18px;
+}
+
+.scene[data-compact='true'] .turnGames {
+    left: 18px;
+    top: 58px;
+    width: 364px;
+}
+
+.scene[data-compact='true'] .gameRow {
+    grid-template-columns: 34px 1fr 58px 44px;
+    height: 46px;
+}
+
+.scene[data-compact='true'] .gameRow span {
+    font-size: 17px;
+}
+
+.scene[data-compact='true'] .turnProfile {
+    left: 18px;
+    right: 18px;
+    top: 290px;
+    width: auto;
+}
+
+.scene[data-compact='true'] .profileGrid {
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: auto;
+    gap: 8px;
+}
+
+.scene[data-compact='true'] .profileItem {
+    align-content: start;
+    padding: 10px 8px;
+}
+
+.scene[data-compact='true'] .profileItem b {
+    font-size: 26px;
+}
+
+.scene[data-compact='true'] .profileItem span {
+    font-size: 14px;
+    line-height: 1.2;
+}
+
+.scene[data-compact='true'] .recPlayer {
+    left: 18px;
+    top: 16px;
+    width: 364px;
+}
+
+.scene[data-compact='true'] .recScreen {
+    grid-template-columns: 150px 1fr;
+    height: 150px;
+}
+
+.scene[data-compact='true'] .recCam img {
+    object-position: 45% 60%;
+}
+
+.scene[data-compact='true'] .recScrub {
+    height: 36px;
+}
+
+.scene[data-compact='true'] .recNow {
+    display: none;
+}
+
+.scene[data-compact='true'] .recList {
+    left: 18px;
+    right: 18px;
+    top: 210px;
+}
+
+.scene[data-compact='true'] .recRow {
+    height: 33px;
+    padding-top: 6px;
+}
+
+.scene[data-compact='true'] .recRow b {
+    font-size: 18px;
+}
+
+.scene[data-compact='true'] .recRow span {
+    font-size: 14.5px;
+}
+
+.scene[data-compact='true'] .week {
+    left: 16px;
+    right: 16px;
+    top: 18px;
+    grid-template-rows: 78px;
+    gap: 4px;
+}
+
+.scene[data-compact='true'] .weekDay {
+    padding: 8px 6px;
+}
+
+.scene[data-compact='true'] .weekDay span {
+    font-size: 15px;
+    letter-spacing: 0.02em;
+}
+
+.scene[data-compact='true'] .weekDay i {
+    width: 10px;
+    height: 10px;
+}
+
+.scene[data-compact='true'] .weekGap {
+    margin: 0 -8px 13px -33px;
+}
+
+.scene[data-compact='true'] .weekGap span {
+    top: 20px;
+    font-size: 15px;
+}
+
+.scene[data-compact='true'] .callRows {
+    left: 16px;
+    right: 16px;
+    top: 134px;
+    gap: 10px;
+}
+
+.scene[data-compact='true'] .callRow {
+    grid-template-columns: 1fr;
+    padding: 14px 16px;
+}
+
+.scene[data-compact='true'] .callRow > span {
+    grid-row: auto;
+    font-size: 15px;
+}
+
+.scene[data-compact='true'] .callRow b {
+    margin-top: 2px;
+    font-size: 25px;
+}
+
+.scene[data-compact='true'] .callRow em {
+    grid-column: 1;
+    font-size: 17px;
+}

@@ -1,8 +1,12 @@
-// The schedule module: the visible week of workshops and review calls, in the visitor's zone.
-// Pure. Calendar series keep their America/New_York wall-clock hour all year (the hour of their
-// DTSTART on its own date), so DST is handled by luxon in both zones.
+// The schedule module: the visible week of workshops and review calls, in the visitor's zone,
+// and each review team's two weekly calls. Pure. Calendar series keep their America/New_York
+// wall-clock hour all year (the hour of their DTSTART on its own date), so DST is handled by
+// luxon in both zones.
 
 import { DateTime } from 'luxon';
+import { REVIEW_TEAMS, type TeamName } from '../content/shared';
+import { classSessionFor, splitWorkshopName } from './classCalendar';
+import { PRODUCTION_CALENDAR } from './productionCalendar';
 
 /** The fields of a /public/calendar event this module reads. Everything else is ignored. */
 export interface CalendarEventInput {
@@ -13,22 +17,44 @@ export interface CalendarEventInput {
     rrule?: string;
 }
 
+export type WeekEntryKind = 'workshop' | 'peer-review' | 'sensei-review';
+
+export const KIND_LABELS = {
+    workshop: 'Workshop',
+    'peer-review': 'Peer review',
+    'sensei-review': 'Sensei review',
+} as const satisfies Record<WeekEntryKind, string>;
+
 export interface WeekEntry {
     id: string;
-    kind: 'review' | 'workshop';
-    /** 'Team Morphy review call' or the workshop topic. */
-    label: string;
-    /** The review team, for a review call. */
+    kind: WeekEntryKind;
+    /** 'Workshop', 'Peer review' or 'Sensei review'. */
+    label: (typeof KIND_LABELS)[WeekEntryKind];
+    /** 'Team Morphy peer review', or the workshop topic without its rating range. */
+    title: string;
+    /** The review team's name ('Morphy'), for a review call. */
     team?: string;
-    /** The workshop topic, for a workshop. */
-    topic?: string;
-    /** The workshop's rating level ('1200+', '0-1200'), when its title gives one. */
+    /** The workshop's sensei with title ('IM Kostya Kavutskiy'), when known. */
+    sensei?: string;
+    /** The workshop's rating range ('1200+', '0-1200'), when known. */
     level?: string;
     /** Visitor-zone start time, for example '1:00 PM'. */
     time: string;
     /** Visitor-zone weekday name, for example 'Monday'. */
     weekdayLong: string;
     startMs: number;
+}
+
+/** When a weekly call meets, in the visitor's zone. */
+export type CallTime = Pick<WeekEntry, 'time' | 'weekdayLong' | 'startMs'>;
+
+/** A review team and its two weekly calls. A call the calendar does not have is undefined. */
+export interface TeamWeek {
+    name: TeamName;
+    /** The team's rating range, for example '800-1300'. */
+    band: string;
+    peerReview?: CallTime;
+    senseiReview?: CallTime;
 }
 
 export interface WeekDay {
@@ -38,6 +64,7 @@ export interface WeekDay {
     weekday: string;
     dayOfMonth: number;
     isToday: boolean;
+    /** Sorted by start time. */
     entries: WeekEntry[];
 }
 
@@ -46,35 +73,20 @@ export interface Week {
     timeZone: string;
     /** Short offset label, for example 'GMT+1' or 'EST'. */
     zoneLabel: string;
-    /** 'static' when the calendar gave nothing usable and the fixed week is shown. */
-    source: 'live' | 'static';
+    /**
+     * True when the week shown is the recorded production week, not the calendar that was
+     * passed in: that one was empty, unusable, or a stage calendar without the six teams.
+     */
+    isFallback: boolean;
+    /** Monday to Sunday. */
     days: WeekDay[];
+    /** The six review teams, lowest rating first, each with this week's time of its calls. */
+    teams: TeamWeek[];
 }
 
 const HOME_ZONE = 'America/New_York';
 
-const weekly = (dtstart: string) => `DTSTART:${dtstart}
-RRULE:FREQ=WEEKLY`;
-
-/**
- * The fixed week shown when the live calendar fails or is empty: the review calls and workshops
- * of the production calendar (GET /public/calendar), read 2026-12-07.
- */
-export const STATIC_EVENTS: readonly CalendarEventInput[] = [
-    ['GAME_REVIEW_TIER', 'Team Morphy Sensei Review', '20261109T180000Z'],
-    ['GAME_REVIEW_TIER', 'Team Anderssen Sensei Review', '20261113T010000Z'],
-    ['GAME_REVIEW_TIER', 'Team Steinitz Sensei Review', '20261110T180500Z'],
-    ['GAME_REVIEW_TIER', 'Team Lasker Sensei Review', '20261112T190000Z'],
-    ['GAME_REVIEW_TIER', 'Team Capablanca Sensei Review', '20261112T170000Z'],
-    ['GAME_REVIEW_TIER', 'Team Alekhine Sensei Review', '20261110T170000Z'],
-    ['LECTURE_TIER', 'Attacking 101', '20261109T180000Z'],
-    ['LECTURE_TIER', 'Checkmate Patterns 0-1200', '20261028T170000Z'],
-    ['LECTURE_TIER', 'The London System 1200+', '20261111T170000Z'],
-    ['LECTURE_TIER', 'Tactics Bootcamp', '20261113T170000Z'],
-    ['LECTURE_TIER', 'Calculation 1000+', '20261114T180000Z'],
-    ['LECTURE_TIER', 'Typical Pawn Structures 1200+', '20261114T190500Z'],
-].map(([type, title, dtstart]) => ({ type, title, status: 'SCHEDULED', rrule: weekly(dtstart) }));
-const REVIEW_TITLE = /^Team (\w+) Sensei Review$/i;
+const REVIEW_TITLE = /^Team (\w+) (Peer|Sensei) Review$/i;
 
 interface Rule {
     /** DTSTART as an ET wall time: the hour it has on its own date, kept all year. */
@@ -132,53 +144,44 @@ function readRule(rrule: string | undefined): Rule | null {
 function toSeries(event: CalendarEventInput): Series | null {
     const rule = readRule(event.rrule);
     if (!rule || typeof event.title !== 'string' || event.status === 'CANCELED') return null;
-    const team = REVIEW_TITLE.exec(event.title.trim())?.[1];
-    if (event.type === 'GAME_REVIEW_TIER' && team) {
-        const name = team[0].toUpperCase() + team.slice(1).toLowerCase();
+    const review = REVIEW_TITLE.exec(event.title.trim());
+    if (event.type === 'GAME_REVIEW_TIER' && review) {
+        const team = review[1][0].toUpperCase() + review[1].slice(1).toLowerCase();
+        const kind = review[2].toLowerCase() === 'peer' ? 'peer-review' : 'sensei-review';
+        const title = `Team ${team} ${KIND_LABELS[kind].toLowerCase()}`;
         return {
             ...rule,
             entry: {
-                id: `review-${name}`,
-                kind: 'review',
-                label: `Team ${name} review call`,
-                team: name,
+                id: `${kind}-${team}`,
+                kind,
+                label: KIND_LABELS[kind],
+                title,
+                team,
             },
         };
     }
     if (event.type === 'LECTURE_TIER') {
-        const { topic, level } = parseWorkshopTitle(event.title);
+        // 'Calculation 1000+ with IM Kostya Kavutskiy' or 'Checkmate Patterns 0-1200 | GM Josh Friedel'.
+        const [name, sensei] = event.title.split(/\||\s+with\s+/i).map((part) => part.trim());
+        const { topic: title, level } = splitWorkshopName(name);
+        const session = classSessionFor(title);
         return {
             ...rule,
             entry: {
-                id: `workshop-${event.id ?? topic}`,
+                id: `workshop-${event.id ?? title}`,
                 kind: 'workshop',
-                label: topic,
-                topic,
-                level,
+                title,
+                label: KIND_LABELS.workshop,
+                sensei: sensei || session?.teacherName,
+                level: level ?? session?.audience,
             },
         };
     }
     return null;
 }
 
-/** 'Calculation 1000+ with IM Kostya Kavutskiy' or 'Name 0-1200 | GM X' → topic and level. */
-function parseWorkshopTitle(title: string): { topic: string; level?: string } {
-    const name = title
-        .split('|')[0]
-        .split(/\s+with\s+/i)[0]
-        .trim();
-    const level = /\b(\d{1,4}\s*-\s*\d{1,4}|\d{1,4}\+)/.exec(name)?.[1];
-    const topic = level
-        ? name
-              .replace(level, '')
-              .replace(/\s{2,}/g, ' ')
-              .trim()
-        : name;
-    return { topic: topic || name, level: level?.replace(/\s+/g, '') };
-}
-
-/** Whether the series meets at this ET moment: started, not ended, not cancelled that day. */
-function occurs(series: Series, et: DateTime): boolean {
+/** Whether the series runs at this ET moment: it has started and has not ended. */
+function runs(series: Series, et: DateTime): boolean {
     if (et < series.start) return false;
     if (series.until && et > series.until) return false;
     if (series.count !== null) {
@@ -187,12 +190,34 @@ function occurs(series: Series, et: DateTime): boolean {
         );
         if (weeks >= series.count) return false;
     }
-    return !series.exdates.includes(et.toFormat('yyyy-MM-dd'));
+    return true;
+}
+
+const toAllSeries = (events: readonly CalendarEventInput[]) =>
+    events.map(toSeries).filter((s): s is Series => s !== null);
+
+/**
+ * The series to show. The calendar that was passed in is the source when it knows all six
+ * review teams, as production's does. A calendar that lacks a team is a stage's own (the dev
+ * stage has one team, at made-up times), and an empty one is a failed request: both give the
+ * recorded production calendar instead, so every time on the page is a real one.
+ */
+function pickSeries(events: readonly CalendarEventInput[]) {
+    const live = toAllSeries(events);
+    const known = new Set(live.map((s) => s.entry.team));
+    return REVIEW_TEAMS.every((team) => known.has(team.name))
+        ? { series: live, isFallback: false }
+        : { series: toAllSeries(PRODUCTION_CALENDAR), isFallback: true };
 }
 
 /**
- * The visible week (Monday to Sunday of `now` in `timeZone`), grouped by day, with each team's
- * review call and each workshop at its local time.
+ * The visible week (Monday to Sunday of `now` in `timeZone`), grouped by day: every workshop and
+ * every review team's peer review and sensei review, each at its local time. `teams` lists the
+ * six review teams by rating with the same calls. A call that is off for this one week (EXDATE)
+ * leaves the days but keeps its weekly time in its team's row.
+ *
+ * The source is the calendar passed in, or the recorded production week with
+ * `isFallback: true` when that calendar is empty or lacks a team (see `pickSeries`).
  */
 export function buildWeek(
     events: readonly CalendarEventInput[],
@@ -205,12 +230,9 @@ export function buildWeek(
     const weekStart = nowLocal.startOf('week');
     const weekEnd = weekStart.plus({ days: 7 });
 
-    const live = events.map(toSeries).filter((s): s is Series => s !== null);
-    const source = live.length ? 'live' : 'static';
-    const series = live.length
-        ? live
-        : STATIC_EVENTS.map(toSeries).filter((s): s is Series => s !== null);
+    const { series, isFallback } = pickSeries(events);
     const entries: WeekEntry[] = [];
+    const teams: TeamWeek[] = REVIEW_TEAMS.map(({ name, band }) => ({ name, band }));
     for (const s of series) {
         // ET dates around the visitor's week that fall on the series weekday.
         for (let offset = -1; offset <= 7; offset++) {
@@ -219,14 +241,21 @@ export function buildWeek(
                 .plus({ days: offset })
                 .set({ hour: s.start.hour, minute: s.start.minute, second: 0, millisecond: 0 });
             if (et.weekday !== s.start.weekday || et < weekStart || et >= weekEnd) continue;
-            if (!occurs(s, et) || entries.some((e) => e.id === s.entry.id)) continue;
+            if (!runs(s, et)) continue;
             const local = et.setZone(zone).setLocale('en-US');
-            entries.push({
-                ...s.entry,
+            const when: CallTime = {
                 time: local.toFormat('h:mm a'),
                 weekdayLong: local.toFormat('cccc'),
                 startMs: et.toMillis(),
-            });
+            };
+            const team = teams.find((t) => t.name === s.entry.team);
+            if (team && s.entry.kind !== 'workshop') {
+                team[s.entry.kind === 'peer-review' ? 'peerReview' : 'senseiReview'] ??= when;
+            }
+            const off = s.exdates.includes(et.toFormat('yyyy-MM-dd'));
+            if (!off && !entries.some((e) => e.id === s.entry.id)) {
+                entries.push({ ...s.entry, ...when });
+            }
         }
     }
     entries.sort((a, b) => a.startMs - b.startMs);
@@ -249,7 +278,8 @@ export function buildWeek(
     return {
         timeZone: zone,
         zoneLabel: nowLocal.setLocale('en-US').toFormat('ZZZZ'),
-        source,
+        isFallback,
         days,
+        teams,
     };
 }

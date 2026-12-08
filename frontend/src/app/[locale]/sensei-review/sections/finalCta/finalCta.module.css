@@ -1,0 +1,89 @@
+/*
+ * Final CTA: one raised panel, lit from above in the sensei colour like the Sensei Review plan
+ * card, with one centred column on it. Depth comes from layered shadows, not from a border.
+ */
+
+.panel {
+    --radius: 24px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    justify-items: center;
+    gap: clamp(28px, 3.6vw, 40px);
+    padding: clamp(48px, 8vw, 104px) clamp(20px, 5vw, 72px);
+    border-radius: var(--radius);
+    background:
+        radial-gradient(
+            70% 60% at 50% 0%,
+            color-mix(in srgb, var(--accent) 12%, transparent),
+            transparent 72%
+        ),
+        var(--raised);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.07),
+        0 2px 4px rgb(0 0 0 / 0.5),
+        0 16px 32px -8px rgb(0 0 0 / 0.6),
+        0 40px 80px -48px color-mix(in srgb, var(--accent) 42%, transparent);
+    text-align: center;
+}
+
+/* The lit edge: a 1px ring all the way round, brightest at the top. */
+.panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    padding: 1px;
+    border-radius: inherit;
+    background:
+        radial-gradient(520px circle at 50% 0%, var(--accent), transparent 70%),
+        linear-gradient(
+            color-mix(in srgb, var(--accent) 46%, transparent),
+            color-mix(in srgb, var(--accent) 18%, transparent)
+        );
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+}
+
+/* ---------- The six senseis ---------- */
+
+.faces {
+    display: flex;
+    justify-content: center;
+    padding-left: 14px;
+}
+
+/*
+ * A round portrait. Each overlaps the one before it, and a ring in the panel's own colour
+ * keeps them apart.
+ */
+.face {
+    position: relative;
+    flex: none;
+    width: clamp(48px, 5.6vw, 72px);
+    aspect-ratio: 1;
+    margin-left: -14px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--raised-2);
+    box-shadow: 0 0 0 3px var(--raised);
+}
+
+.face img {
+    object-fit: cover;
+    /* The photos are 4:5 with the eyes at 40% of the height: frame the face, not the chest. */
+    object-position: 50% 18%;
+}
+
+/* ---------- The ask ---------- */
+
+.ask {
+    display: grid;
+    justify-items: center;
+    gap: 20px;
+}

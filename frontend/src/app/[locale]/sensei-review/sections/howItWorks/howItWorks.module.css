@@ -1,0 +1,277 @@
+/* How it works: the pinned stage from 1000 x 640 up, the stacked steps everywhere else. */
+
+/*
+ * Which layout shows. Keep these queries in step with useOpeningLayout: before the page knows
+ * the screen, both layouts are in the page and these rules pick one.
+ */
+.pinnedOnly {
+    display: none;
+}
+
+/* The stacked steps keep the padding of a plain section. */
+.stackedOnly {
+    padding: var(--section-y) var(--pad-x);
+}
+
+@media (min-width: 1000px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .pinnedOnly {
+        display: block;
+    }
+
+    .stackedOnly {
+        display: none;
+    }
+}
+
+/* ---------- Pinned stage ---------- */
+
+.track {
+    /* Room a callout needs beside the display. Keep in step with calloutRoom in HowItWorks. */
+    --room: 236px;
+    position: relative;
+    /* Under six viewports of scroll for five steps. */
+    height: 560vh;
+}
+
+@media (max-width: 1179px) {
+    .track {
+        --room: 176px;
+    }
+}
+
+.sticky {
+    --nav: var(--navbar-height, 75px);
+    /*
+     * The navbar with room for one promo banner, whether or not one is showing. The display is
+     * sized from this, so it keeps its size when a banner arrives after the page.
+     */
+    --nav-steady: calc(var(--navbar-bar-height, 75px) + max(var(--site-banners-height, 0px), 42px));
+    position: sticky;
+    top: var(--nav);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    height: calc(100vh - var(--nav));
+}
+
+/*
+ * Hangs from the top of the stage, so the hero shows as much of the screen as it can. The
+ * script writes --scale as the page scrolls. Until it runs, the display starts at 0.8.
+ */
+.scaler {
+    --width: min(var(--container), 100vw - 48px, (100vh - var(--nav-steady) - 96px) * 1.6);
+    width: var(--width);
+    margin-top: 10px;
+    transform: translate(var(--shift, 0px), var(--drop, 0px)) scale(var(--scale, 0.8));
+    transform-origin: 50% 0;
+    will-change: transform;
+}
+
+/*
+ * Where the browser can divide two lengths, the start scale is the script's own: 0.8, or less
+ * where the callouts need the room. The display is then the right size in the first paint.
+ * tan(atan2(a, b)) is a / b.
+ */
+@supports (transform: scale(tan(atan2(1px, 1px)))) {
+    .scaler {
+        transform: translate(var(--shift, 0px), var(--drop, 0px))
+            scale(var(--scale, min(0.8, tan(atan2(100vw - 2 * var(--room), var(--width))))));
+    }
+}
+
+/*
+ * The display's part in the hero's entrance: one finished object, after the text. It is
+ * hidden until its turn and its fade starts a hair above 0, so the browser times it when it
+ * comes into view (see `.enter` in hero.module.css).
+ */
+.arrive {
+    animation:
+        wait var(--hero-display-at, 250ms) step-end,
+        arrive var(--hero-arrive, 1500ms) var(--ease-out) var(--hero-display-at, 250ms) backwards;
+}
+
+@keyframes wait {
+    from,
+    to {
+        visibility: hidden;
+    }
+}
+
+@keyframes arrive {
+    from {
+        opacity: 0.01;
+        transform: translateY(48px);
+    }
+}
+
+/* The call and the five scenes share the screen; one shows at a time. */
+.layer {
+    opacity: 0;
+    transition: opacity 380ms var(--ease);
+}
+
+.layer[data-show='true'] {
+    opacity: 1;
+}
+
+.steps {
+    position: absolute;
+    left: max(24px, (100vw - var(--container)) / 2);
+    top: max(24px, 50% - 290px);
+    width: min(400px, 32vw);
+    opacity: var(--text, 0);
+}
+
+/* Not on screen yet: clicks pass through to the display. Keyboard focus still reaches it. */
+.steps[data-live='false'] {
+    pointer-events: none;
+}
+
+.h2 {
+    font-size: clamp(2rem, 3.4vw, 3rem);
+}
+
+.steps ol {
+    display: grid;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.steps li {
+    border-top: 1px solid var(--hair);
+}
+
+.steps li:last-child {
+    border-bottom: 1px solid var(--hair);
+}
+
+.steps button {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    width: 100%;
+    min-height: 56px;
+    padding: 13px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.steps button > span:first-child {
+    padding-top: 6px;
+    color: var(--muted);
+    transition: color var(--d-base) var(--ease);
+}
+
+.steps li[data-active='true'] button > span:first-child {
+    color: var(--orange);
+}
+
+.stepText {
+    display: block;
+}
+
+.stepTitle {
+    display: block;
+    color: var(--muted);
+    font-family: var(--f-cond), sans-serif;
+    font-weight: 500;
+    font-size: 1.65rem;
+    line-height: 1.15;
+    transition: color var(--d-base) var(--ease);
+}
+
+.steps button:hover .stepTitle,
+.steps li[data-active='true'] .stepTitle {
+    color: #fff;
+}
+
+.stepBody {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--d-base) var(--ease);
+}
+
+.steps li[data-active='true'] .stepBody {
+    grid-template-rows: 1fr;
+}
+
+.stepBody > span {
+    min-height: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-family: var(--f-body), sans-serif;
+    font-size: var(--t-body);
+    line-height: 1.5;
+}
+
+.stepBody > span::before {
+    content: '';
+    display: block;
+    height: 6px;
+}
+
+/* Short screens: the same list, tighter, so the open step never runs off the stage. */
+@media (max-height: 719px) {
+    .steps {
+        top: 20px;
+    }
+
+    .h2 {
+        font-size: 2rem;
+    }
+
+    .steps ol {
+        margin-top: 16px;
+    }
+
+    .steps button {
+        min-height: 46px;
+        padding: 9px 0;
+    }
+
+    .steps button > span:first-child {
+        padding-top: 4px;
+    }
+
+    .stepTitle {
+        font-size: 1.4rem;
+    }
+
+    .stepBody > span {
+        font-size: 1rem;
+        line-height: 1.45;
+    }
+}
+
+/* ---------- Stacked (phones, narrow or short screens, reduced motion) ---------- */
+
+.stackSteps {
+    display: grid;
+    gap: 56px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stackSteps li {
+    display: grid;
+    gap: 20px;
+}
+
+.stackText {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+}
+
+@media (min-width: 900px) {
+    .stackSteps li {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        gap: clamp(40px, 6vw, 96px);
+        align-items: center;
+    }
+}
