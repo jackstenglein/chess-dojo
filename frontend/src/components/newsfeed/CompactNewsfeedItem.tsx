@@ -1,5 +1,6 @@
 import { useRequirement } from '@/api/cache/requirements';
 import { useAuth } from '@/auth/Auth';
+import { TACTICS_FORGER_TASK_ID } from '@/components/profile/trainingPlan/ForgerGoalDialog';
 import { TaskName } from '@/components/profile/trainingPlan/TaskName';
 import { getTaskUnit, singularUnit } from '@/components/profile/trainingPlan/taskUnit';
 import { TrainingPlanIcon } from '@/components/profile/trainingPlan/TrainingPlanIcon';
@@ -166,11 +167,13 @@ export function CompactNewsfeedItem({
                         </Button>
                     )}
                     {!commentBox && <Box sx={{ flexGrow: 1 }} />}
-                    {/* Published games and graduations aren't logged activity, so they can't be edited. */}
+                    {/* Published games and graduations aren't logged activity, and the Tactics
+                        Forger logs its own time, so none of them can be edited here. */}
                     {onChangeActivity &&
                         entry.owner === user?.username &&
                         !isGame &&
-                        !isGraduation && (
+                        !isGraduation &&
+                        entry.requirementId !== TACTICS_FORGER_TASK_ID && (
                             <Tooltip title={t('editActivity')}>
                                 <IconButton
                                     size='small'
