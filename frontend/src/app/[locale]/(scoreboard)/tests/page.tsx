@@ -1,7 +1,7 @@
 import { ExamCard } from '@/components/exams/ExamCard';
 import { PuzzleBaseCard } from '@/components/puzzles/base/PuzzleBaseCard';
 import { getConfig } from '@/config';
-import { KingIcon, QueenIcon, RookIcon } from '@/style/ChessIcons';
+import { QueenIcon } from '@/style/ChessIcons';
 import { Bolt, EmojiEvents, Hardware, Visibility } from '@mui/icons-material';
 import { Chip, Container, Grid, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
@@ -34,24 +34,10 @@ export default function ExamLandingPage() {
                 />
 
                 <ExamCard
-                    name={t('checkmatePuzzles')}
-                    description={t('allRatings')}
-                    href='/puzzles/checkmate'
-                    icon={KingIcon}
-                />
-
-                <ExamCard
                     name={t('tacticsTests')}
                     description={t('allRatings')}
                     href='/tests/tactics'
                     icon={QueenIcon}
-                />
-
-                <ExamCard
-                    name={t('endgameTests')}
-                    description={t('allRatings')}
-                    href='/tests/endgame'
-                    icon={RookIcon}
                 />
 
                 {getConfig().isBeta && <PuzzleBaseCard />}
