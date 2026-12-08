@@ -4,7 +4,7 @@ import { hasClassAccess, savePendingCheckout } from '../classLead';
 import { GateDialog } from './GateDialog';
 import { OfferSection } from './OfferSection';
 
-const observers: Array<(entries: { isIntersecting: boolean }[]) => void> = [];
+const observers: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
 
 const mocks = vi.hoisted(() => ({
     auth: { status: 'Unauthenticated', user: undefined as object | undefined },
@@ -154,7 +154,7 @@ describe('OfferSection', () => {
                         item_variant: 'year',
                         price: 180,
                     }),
-                ]),
+                ]) as object[],
             }),
         );
     });

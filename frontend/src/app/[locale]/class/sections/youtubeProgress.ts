@@ -39,7 +39,7 @@ export function parseYoutubeMessage(data: unknown, playerId: string): YoutubeUpd
     if (record.channel !== undefined && record.channel !== 'widget') {
         return undefined;
     }
-    if (record.id !== undefined && String(record.id) !== playerId) {
+    if (record.id !== undefined && (typeof record.id !== 'string' || record.id !== playerId)) {
         return undefined;
     }
 
