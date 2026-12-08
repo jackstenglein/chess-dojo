@@ -35,6 +35,13 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             active: request.active,
             audience: request.audience,
             paidTiers: request.audience === 'paid' ? request.paidTiers : undefined,
+            pinned: request.pinned || undefined,
+            publishAt: request.publishAt,
+            expiresAt: request.expiresAt,
+            minCohort: request.minCohort,
+            maxCohort: request.maxCohort,
+            newMemberDays: request.newMemberDays,
+            hideAfterClick: request.hideAfterClick || undefined,
             createdAt: now,
             updatedAt: now,
         };

@@ -1,18 +1,18 @@
 import {
     CreateWhatsNewCardRequest,
+    ListWhatsNewCardsResponse,
+    TrackWhatsNewRequest,
     UpdateWhatsNewCardRequest,
     WhatsNewCard,
 } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { AxiosResponse } from 'axios';
 import { axiosService } from './axiosService';
 
-export interface ListWhatsNewCardsResponse {
-    cards: WhatsNewCard[];
-}
+export type { ListWhatsNewCardsResponse };
 
 /**
- * Lists What's New cards, newest first.
- * @param includeInactive If true, inactive cards are included. Admins only.
+ * Lists What's New cards, pinned first and then newest first.
+ * @param includeInactive If true, every card and its view and click counts are returned. Admins only.
  */
 export function listWhatsNewCards(
     includeInactive = false,
@@ -46,5 +46,12 @@ export function updateWhatsNewCard({
 export function deleteWhatsNewCard(id: string): Promise<AxiosResponse<{ id: string }>> {
     return axiosService.delete<{ id: string }>(`/whats-new/${encodeURIComponent(id)}`, {
         functionName: 'deleteWhatsNewCard',
+    });
+}
+
+/** Records that the caller viewed or clicked cards. Each member counts once per card. */
+export function trackWhatsNew(request: TrackWhatsNewRequest): Promise<AxiosResponse<unknown>> {
+    return axiosService.post('/whats-new/events', request, {
+        functionName: 'trackWhatsNew',
     });
 }
