@@ -44,7 +44,9 @@ describe('teams', () => {
         renderPage();
 
         expect(teams().getByText(/Staff place you on the team for your rating/)).toBeTruthy();
-        expect(teams().getByText(/about ten players and a private Discord channel/)).toBeTruthy();
+        expect(
+            teams().getByText(/four to eight players and a private Discord channel/),
+        ).toBeTruthy();
         expect(
             teams().getByText('Anderssen and Steinitz are two teams at the same level, 800-1300.'),
         ).toBeTruthy();

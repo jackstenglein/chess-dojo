@@ -66,9 +66,6 @@ export const HERO_PACE = {
     gap: 120,
     /** One text part rising. */
     rise: 860,
-    /** The H1 stroke: when it starts and how long it draws. */
-    strokeAt: 650,
-    stroke: 1500,
     /**
      * The display: when it starts and how long it takes to arrive. It started at
      * 350 ms before; 250 keeps the board, the largest paint, inside 800 ms on a
@@ -96,8 +93,6 @@ const heroPaceVars: Record<string, string> = {
     '--hero-lead': `${HERO_PACE.lead}ms`,
     '--hero-gap': `${HERO_PACE.gap}ms`,
     '--hero-rise': `${HERO_PACE.rise}ms`,
-    '--hero-stroke-at': `${HERO_PACE.strokeAt}ms`,
-    '--hero-stroke': `${HERO_PACE.stroke}ms`,
     '--hero-display-at': `${HERO_PACE.displayAt}ms`,
     '--hero-arrive': `${HERO_PACE.arrive}ms`,
     '--hero-screen-at': `${HERO_PACE.screenAt}ms`,

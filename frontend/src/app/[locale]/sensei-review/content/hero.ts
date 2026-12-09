@@ -8,7 +8,7 @@ export const HERO = {
     /** The H1 in three parts, so the orange phrase is one value. */
     h1: { before: 'A GM or IM reviews', key: 'your games', after: '.' },
     sentence:
-        'Join a team of about ten players at your rating, and on your turn a GM or IM goes through your games and how you train.',
+        'Join a team of four to eight players at your rating, and on your turn a GM or IM goes through your games and how you train.',
     primary: JOIN_CTA,
     secondary: WATCH_CTA,
     proof: 'Six teams by rating. Every review call is recorded.',

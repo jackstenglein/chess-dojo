@@ -31,7 +31,7 @@ export const COMPARISON = {
         {
             label: 'Players at your level',
             privateCoaching: 'Just you and the coach',
-            senseiReview: 'A team of about ten players at your rating, and sparring with them',
+            senseiReview: 'A team of four to eight players at your rating, and sparring with them',
             winner: 'senseiReview',
         },
         {

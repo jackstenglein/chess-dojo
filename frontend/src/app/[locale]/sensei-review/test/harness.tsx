@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
     /** Set before rendering: `mocks.auth = { status: 'Authenticated', user: member(...) }`. */
     auth: { status: 'Unauthenticated', user: undefined as object | undefined },
     push: vi.fn(),
+    /** router.replace: a move that leaves no step back to this page. */
+    replace: vi.fn(),
     /** The prices page's checkout: (tier, interval, { currency, value }). */
     onSubscribe: vi.fn(),
     trackEvent: vi.fn(),
@@ -66,7 +68,9 @@ vi.mock('@/auth/Auth', () => ({
     useAuth: () => mocks.auth,
 }));
 
-vi.mock('@/hooks/useRouter', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock('@/hooks/useRouter', () => ({
+    useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+}));
 
 vi.mock('@/api/Request', () => ({ RequestSnackbar: () => null }));
 

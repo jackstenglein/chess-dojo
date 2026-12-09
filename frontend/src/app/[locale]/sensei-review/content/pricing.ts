@@ -51,7 +51,10 @@ export const PRICING = {
         cta: JOIN_CTA,
         inclusions: [
             line('Everything in Workshops, live classes and library included', 'workshop'),
-            line('A review team of about ten players, with a private Discord channel', 'sensei'),
+            line(
+                'A review team of four to eight players, with a private Discord channel',
+                'sensei',
+            ),
             line('A weekly peer review with your team', 'peer'),
             line('A sensei review of your games and Dojo profile on your turn', 'sensei'),
             line('Sparring with your teammates'),

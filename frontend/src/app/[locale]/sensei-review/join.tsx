@@ -31,6 +31,7 @@ import { CtaLocation, trackCheckoutStart, trackCtaClick } from './analytics';
 import {
     Interval,
     MANAGE_SUBSCRIPTION_HREF,
+    MEMBER,
     PAGE_PATH,
     PageOffer,
     SENSEI_REVIEW,
@@ -46,7 +47,8 @@ const SIGNUP_HREF = `/signup?redirectUri=${encodeURIComponent(PAGE_PATH)}`;
  * - subscribe: useOnSubscribe, which opens Stripe checkout for a free account and the Stripe
  *   portal upgrade for a paying Core or Workshops member, never a second subscription;
  * - manage: a paying member billed outside Stripe goes to their subscription settings;
- * - current: already on Sensei Review, nothing to buy.
+ * - current: already on Sensei Review, nothing to buy. The member is sent on to their review
+ *   team (JoinProvider), and the page shows a link there while that loads.
  */
 export type JoinMode = 'loading' | 'signup' | 'subscribe' | 'manage' | 'current';
 
@@ -130,6 +132,7 @@ export function JoinProvider({ children }: { children: ReactNode }) {
     const [bridgeReady, setBridgeReady] = useState(false);
     const subscribeRef = useRef<Subscribe>(null);
     const resumed = useRef(false);
+    const sentToTeam = useRef(false);
     const mode = joinMode(status, user);
     const tier =
         status === AuthStatus.Authenticated && user ? getSubscriptionTier(user) : undefined;
@@ -162,6 +165,17 @@ export function JoinProvider({ children }: { children: ReactNode }) {
         },
         [start, interval],
     );
+
+    // A member already on Sensei Review has nothing to buy here, so they go to their review team,
+    // once (useRouter returns a new object on every render). replace leaves no step back to this
+    // page. /profile is a static video page like this one, so a client-side move keeps the
+    // document's headers right.
+    useEffect(() => {
+        if (mode === 'current' && !sentToTeam.current) {
+            sentToTeam.current = true;
+            router.replace(MEMBER.href);
+        }
+    }, [mode, router]);
 
     // Picks checkout back up once after a logged-out buyer signs up.
     useEffect(() => {

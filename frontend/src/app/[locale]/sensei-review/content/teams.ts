@@ -17,7 +17,7 @@ interface Namesake {
 
 export const TEAMS = {
     headline: 'Six review teams, by rating',
-    intro: 'Staff place you on the team for your rating. Each team has about ten players and a private Discord channel.',
+    intro: 'Staff place you on the team for your rating. Each team has four to eight players and a private Discord channel.',
     /** Anderssen and Steinitz share a band on purpose. */
     footnote: 'Anderssen and Steinitz are two teams at the same level, 800-1300.',
     /** Set to false to drop the namesake lines from the cards. */

@@ -2,7 +2,10 @@ import { copyProblems, member, mocks, renderPage, setViewport } from './harness'
 
 import { EventType } from '@/analytics/events';
 import { priceDataByCurrency } from '@/upsell/PriceMatrix';
-import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
+import {
+    SubscriptionStatus,
+    SubscriptionTier,
+} from '@jackstenglein/chess-dojo-common/src/database/user';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { savePendingCheckout } from '../../class/classLead';
@@ -106,7 +109,50 @@ describe('Join Sensei Review, from the hero', () => {
     });
 });
 
+describe('a visitor already on Sensei Review', () => {
+    it('goes straight to their review team, with no step back to this page', async () => {
+        mocks.auth = { status: 'Authenticated', user: member(SubscriptionTier.GameReview, true) };
+        renderPage();
+
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/profile?view=classes'));
+        expect(mocks.replace).toHaveBeenCalledTimes(1);
+        expect(mocks.push).not.toHaveBeenCalled();
+    });
+
+    it('stays on the page while the login state loads, logged out, or on another plan', async () => {
+        const cancelled = {
+            ...member(SubscriptionTier.GameReview, true),
+            subscriptionStatus: SubscriptionStatus.Canceled,
+        };
+        const visitors = [
+            { status: 'Loading', user: undefined },
+            { status: 'Unauthenticated', user: undefined },
+            { status: 'Authenticated', user: member(SubscriptionTier.Free) },
+            { status: 'Authenticated', user: member(SubscriptionTier.Basic, true) },
+            { status: 'Authenticated', user: member(SubscriptionTier.Lecture, true) },
+            { status: 'Authenticated', user: cancelled },
+        ];
+        for (const auth of visitors) {
+            mocks.auth = auth;
+            const { unmount } = renderPage();
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(hero().getByRole('heading', { level: 1 })).toBeInTheDocument();
+            unmount();
+        }
+
+        expect(mocks.replace).not.toHaveBeenCalled();
+    });
+});
+
 describe('hero', () => {
+    it('puts the key phrase in orange with no line drawn under it', () => {
+        renderPage();
+
+        const title = hero().getByRole('heading', { level: 1 });
+        expect(within(title).getByText(HERO.h1.key)).toBeInTheDocument();
+        expect(title.querySelector('svg')).toBeNull();
+    });
+
     it('shows the finished display under reduced motion: three lines and the marked mistake', () => {
         setViewport({ reducedMotion: true });
         renderPage();
