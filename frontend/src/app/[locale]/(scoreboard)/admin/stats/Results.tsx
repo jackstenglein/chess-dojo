@@ -58,7 +58,7 @@ const TACTICS_INFO: Record<AdminTacticsTool, { label: string; unit: string; colo
     checkmate: { label: 'Checkmate Trainer', unit: 'puzzles', color: '#5b7cfa' },
     mateInOne: { label: 'Mate in One', unit: 'runs', color: '#4fc3a1' },
     squareColors: { label: 'Square Colors', unit: 'runs', color: '#f5c451' },
-    forger: { label: 'Tactics Forger', unit: 'puzzles', color: '#b08bf0' },
+    forger: { label: 'Tactics Forger', unit: 'sets', color: '#b08bf0' },
 };
 
 const SYSTEM_NAMES: Record<string, string> = {
@@ -356,7 +356,11 @@ export function Results() {
     // Numbers built before a trainer or its time was added do not have them.
     const byTime = tacticsMetric === 'time' && !!results.tacticsMinutes;
     const tacticsSource = byTime ? results.tacticsMinutes : results.tactics;
-    const tactics = ADMIN_TACTICS_TOOLS.filter((tool) => tacticsSource?.[tool]).map((tool) => {
+    const tactics = ADMIN_TACTICS_TOOLS.filter(
+        (tool) =>
+            tacticsSource?.[tool] &&
+            (tool !== 'forger' || byTime || results.forgerCountUnit === 'sets'),
+    ).map((tool) => {
         const values = audienceOf(
             tacticsSource?.[tool] ?? { paid: [], free: [] },
             tacticsAudience,
@@ -544,7 +548,7 @@ export function Results() {
                 subtitle={
                     byTime
                         ? `Hours spent in each trainer per ${unit} by ${audienceName[tacticsAudience]}.`
-                        : `Runs or puzzles per ${unit} by ${audienceName[tacticsAudience]}.`
+                        : `Runs, puzzles, or completed sets per ${unit} by ${audienceName[tacticsAudience]}.`
                 }
                 keys={keys}
                 grouping={grouping}
