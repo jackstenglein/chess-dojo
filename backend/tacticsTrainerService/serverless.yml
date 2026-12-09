@@ -93,6 +93,26 @@ functions:
           - dynamodb:DeleteItem
         Resource: !GetAtt TacticsTrainerPuzzleVotesTable.Arn
 
+  removePuzzle:
+    handler: votes.removeHandler
+    events:
+      - httpApi:
+          path: /tactics-trainer/votes/removed
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:DeleteItem
+        Resource: !GetAtt TacticsTrainerPuzzleVotesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
   getPuzzleVotes:
     handler: votes.getHandler
     timeout: 15

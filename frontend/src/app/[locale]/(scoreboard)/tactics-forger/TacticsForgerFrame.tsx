@@ -5,6 +5,7 @@ import {
     getTacticsForgerLeaderboard,
     getTacticsForgerProgress,
     getTacticsForgerPuzzleVotes,
+    removeTacticsForgerPuzzle,
     saveTacticsForgerProgress,
     voteTacticsForgerPuzzle,
 } from '@/api/puzzleApi';
@@ -18,6 +19,7 @@ import { CustomTask, RequirementProgress, ScoreboardDisplay } from '@/database/r
 import { TimelineEntry } from '@/database/timeline';
 import { ALL_COHORTS, dojoCohorts, isFree, User } from '@/database/user';
 import {
+    RemoveTacticsForgerPuzzleRequest,
     SaveTacticsForgerProgressRequest,
     VoteTacticsForgerPuzzleRequest,
 } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
@@ -35,6 +37,12 @@ type ForgerRequest =
     | { source: 'tactics-forger'; id: number; type: 'leaderboard' }
     | { source: 'tactics-forger'; id: number; type: 'votes' }
     | { source: 'tactics-forger'; id: number; type: 'vote'; body: VoteTacticsForgerPuzzleRequest }
+    | {
+          source: 'tactics-forger';
+          id: number;
+          type: 'removePuzzle';
+          body: RemoveTacticsForgerPuzzleRequest;
+      }
     | { source: 'tactics-forger'; id: number; type: 'analyze'; body: ForgerAnalysis }
     | {
           source: 'tactics-forger';
@@ -269,12 +277,14 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                         // without a username for the whole visit (no owner, no training-plan time).
                         // The cohort lets it suggest where to start; free members get a daily
                         // time limit in the app.
+                        // Admins can remove puzzles on the Top Puzzles page.
                         if (!u) return;
                         reply({
                             ok: true,
                             username: u.username,
                             cohort: u.dojoCohort,
                             free: isFree(u),
+                            admin: u.isAdmin,
                         });
                         break;
                     case 'load': {
@@ -325,6 +335,10 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                     }
                     case 'vote':
                         await voteTacticsForgerPuzzle(msg.body);
+                        reply({ ok: true });
+                        break;
+                    case 'removePuzzle':
+                        await removeTacticsForgerPuzzle(msg.body);
                         reply({ ok: true });
                         break;
                 }

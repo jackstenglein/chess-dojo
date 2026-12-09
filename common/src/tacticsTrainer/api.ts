@@ -130,10 +130,41 @@ export interface TacticsForgerPuzzleVotes {
     down: number;
 }
 
+/** A puzzle an admin took out of the app. Players' saved progress on it is kept. */
+export interface TacticsForgerRemovedPuzzle {
+    /** The Lichess puzzle id. */
+    puzzleId: string;
+    /** Where the puzzle is in the app (tab prefix + theme key). */
+    key: string;
+    /** The puzzle's rating. */
+    rating: number;
+    /** When it was removed, as an ISO timestamp. */
+    removedAt: string;
+    /** The admin who removed it. */
+    removedBy: string;
+}
+
 /** The response to loading Tactics Forger puzzle votes. */
 export interface GetTacticsForgerPuzzleVotesResponse {
-    /** Every puzzle with at least one vote. */
+    /** Every puzzle with at least one vote, not counting removed puzzles. */
     puzzles: TacticsForgerPuzzleVotes[];
     /** The caller's own votes: puzzle id to 1 or -1. */
     mine: Record<string, 1 | -1>;
+    /** Puzzles an admin removed. The app skips them. */
+    removed: TacticsForgerRemovedPuzzle[];
 }
+
+/** Verifies an admin's request to remove a Tactics Forger puzzle from the app, or put it back. */
+export const removeTacticsForgerPuzzleSchema = z.object({
+    /** The Lichess puzzle id. */
+    puzzleId: z.string().regex(/^[A-Za-z0-9]{1,16}$/),
+    /** True to remove the puzzle, false to put it back. */
+    removed: z.boolean(),
+    /** Where the puzzle is in the app (tab prefix + theme key). */
+    key: z.string().max(60),
+    /** The puzzle's rating. */
+    rating: z.number().int().min(0).max(4000),
+});
+
+/** An admin's request to remove a Tactics Forger puzzle, or put it back. */
+export type RemoveTacticsForgerPuzzleRequest = z.infer<typeof removeTacticsForgerPuzzleSchema>;
