@@ -58,8 +58,11 @@ const FACTS_KEY = 'usage/facts.bin.gz';
 const LIFETIME_KEY = 'usage/lifetime.json';
 const DASHBOARD_KEY = 'usage/dashboard.json';
 const RESULTS_KEY = 'usage/results.json';
-/** Revenue per day, kept so that each build only reads the recent invoices again. */
-const REVENUE_KEY = 'usage/revenue.json';
+/**
+ * Revenue per day, kept so that each build only reads the recent invoices
+ * again. Under private/ because that is the only folder the build may read.
+ */
+const REVENUE_KEY = 'private/revenue.json';
 /** How long reading invoices may take before the build goes on without the revenue. */
 const REVENUE_BUDGET_MS = 10 * 60 * 1000;
 /** An export of the subscriptions sold on the old Wix site, uploaded by hand. Holds emails. */
