@@ -23,7 +23,7 @@ export interface StatsUser {
     subscriptionStatus?: string;
     /** Only read when asked for: FREE, BASIC, LECTURE or GAME_REVIEW. */
     subscriptionTier?: string;
-    paymentInfo?: { customerId?: string; updatedAt?: string };
+    paymentInfo?: { customerId?: string; updatedAt?: string; preservedCustomerId?: string };
     /** The emails a subscription bought on the old Wix site is matched by. */
     email?: string;
     wixEmail?: string;

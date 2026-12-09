@@ -28,7 +28,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const USAGE_KINDS: readonly AccountKind[] = ['free', 'paying', 'churned', 'complimentary'];
 
 /** Timeline entries that are not progress on a task. */
-const NON_TASK_REQUIREMENTS = new Set(['GameSubmission', 'Graduation']);
+export const NON_TASK_REQUIREMENTS = new Set(['GameSubmission', 'Graduation']);
 const NON_DOJO_CATEGORY = 'Non-Dojo';
 
 /** The row flags. */
