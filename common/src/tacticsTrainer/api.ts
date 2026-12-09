@@ -100,3 +100,40 @@ export interface GetTacticsForgerLeaderboardResponse {
     /** Every player who has saved Tactics Forger progress. */
     players: TacticsForgerLeaderboardRow[];
 }
+
+/** Verifies a vote on a Tactics Forger puzzle. */
+export const voteTacticsForgerPuzzleSchema = z.object({
+    /** The Lichess puzzle id. */
+    puzzleId: z.string().regex(/^[A-Za-z0-9]{1,16}$/),
+    /** 1 for thumbs up, -1 for thumbs down, 0 to take the vote back. */
+    vote: z.union([z.literal(1), z.literal(-1), z.literal(0)]),
+    /** Where the puzzle is in the app (tab prefix + theme key, e.g. "op:w_e4"), so it can be found. */
+    key: z.string().max(60),
+    /** The puzzle's rating. */
+    rating: z.number().int().min(0).max(4000),
+});
+
+/** A vote on a Tactics Forger puzzle. */
+export type VoteTacticsForgerPuzzleRequest = z.infer<typeof voteTacticsForgerPuzzleSchema>;
+
+/** The votes on one Tactics Forger puzzle. */
+export interface TacticsForgerPuzzleVotes {
+    /** The Lichess puzzle id. */
+    puzzleId: string;
+    /** Where the puzzle is in the app (tab prefix + theme key). */
+    key: string;
+    /** The puzzle's rating. */
+    rating: number;
+    /** Thumbs up. */
+    up: number;
+    /** Thumbs down. */
+    down: number;
+}
+
+/** The response to loading Tactics Forger puzzle votes. */
+export interface GetTacticsForgerPuzzleVotesResponse {
+    /** Every puzzle with at least one vote. */
+    puzzles: TacticsForgerPuzzleVotes[];
+    /** The caller's own votes: puzzle id to 1 or -1. */
+    mine: Record<string, 1 | -1>;
+}
