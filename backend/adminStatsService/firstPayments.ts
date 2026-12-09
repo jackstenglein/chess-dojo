@@ -33,7 +33,7 @@ interface PaymentTiming {
 }
 
 /** Keeps the UTC time of day and clamps to the last day of shorter months. */
-function monthDeadline(createdAt: number, months: number): number {
+export function monthDeadline(createdAt: number, months: number): number {
     const date = new Date(createdAt);
     const day = date.getUTCDate();
     date.setUTCMonth(date.getUTCMonth() + months + 1, 0);

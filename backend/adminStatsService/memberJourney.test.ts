@@ -48,6 +48,8 @@ describe('member journey', () => {
             7: { eligible: 2, count: 1 },
             30: { eligible: 2, count: 1 },
             90: { eligible: 0, count: 0 },
+            days90To360: { eligible: 0, count: 0 },
+            afterOneYear: { eligible: 0, count: 0 },
         });
         expect(result.ratingGroups['1000-1500']?.[0].activation).toEqual({ count: 2, eligible: 2 });
         expect(result.ratingGroups['1500-2000']).toBeUndefined();
@@ -76,5 +78,36 @@ describe('member journey', () => {
                 medianDays: null,
             },
         ]);
+    });
+    it('counts later first payments only in eligible cohorts and uses the calendar anniversary', () => {
+        const joined = Date.parse('2024-02-29T00:00:00Z');
+        const day = 86_400_000;
+        const accounts = ['day90', 'day91', 'day360', 'day361', 'anniversary', 'after', 'free'].map(
+            (username) => ({
+                username,
+                createdAt: new Date(joined).toISOString(),
+            }),
+        );
+        const payments = {
+            firstPaidAt: new Map([
+                ['day90', joined + 90 * day],
+                ['day91', joined + 91 * day],
+                ['day360', joined + 360 * day],
+                ['day361', joined + 361 * day],
+                ['anniversary', Date.parse('2025-02-28')],
+                ['after', Date.parse('2025-03-01')],
+            ]),
+            renewals: [],
+        };
+        const journey = new MemberJourneyBuilder(
+            accounts,
+            history,
+            Date.parse('2025-03-02'),
+            new Map(),
+        );
+        const conversion = journey.build(payments).ratingGroups.all?.[0].conversion;
+        expect(conversion?.[90]).toEqual({ eligible: 7, count: 1 });
+        expect(conversion?.days90To360).toEqual({ eligible: 7, count: 2 });
+        expect(conversion?.afterOneYear).toEqual({ eligible: 7, count: 1 });
     });
 });
