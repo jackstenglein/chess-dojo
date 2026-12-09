@@ -30,7 +30,7 @@ import { readPaymentAnalytics, SubscriptionEnd } from './firstPayments';
 import { listStarterRequirements, listStatsUsers } from './handlers';
 import { LifetimeBuilder, StripeSubscription, subscriptionHistory, WixExport } from './lifetime';
 import { MemberJourneyBuilder } from './memberJourney';
-import { ResultsBuilder } from './results';
+import { forgerSetCompletedAt, ResultsBuilder } from './results';
 import { dailyRevenue, mergeRevenue, PaidInvoice, revenueReadFrom, SavedRevenue } from './revenue';
 import { computeStarterStats, StarterMemberPlan, starterTaskIds } from './starter';
 import { buildCustomPlanUsage, buildStarterProgress } from './starterProgress';
@@ -286,8 +286,10 @@ export const buildUsageHandler = async () => {
                     results.addTactic(tool as AdminTacticsTool, username, createdAt, seconds),
                 ),
             ),
-            scanForgerAttempts((username, createdAt, seconds) =>
-                results.addTactic('forger', username, createdAt, seconds),
+            scanForgerActivity(
+                (username, createdAt, seconds) =>
+                    results.addTactic('forger', username, createdAt, seconds),
+                (username, completedAt) => results.addForgerSet(username, completedAt),
             ),
         ]);
         users.forEach((user) => results.addRatings(user));
@@ -493,11 +495,12 @@ type OnAttempt = (
 ) => void;
 
 /**
- * Reads every puzzle played in the Tactics Forger, from each player's saved
- * state: who played it, when and for how long. If the table cannot be read
- * its puzzles are skipped, so the rest is still built.
+ * Reads finished sets and time spent on individual puzzles from saved Forger progress.
  */
-async function scanForgerAttempts(onAttempt: OnAttempt) {
+async function scanForgerActivity(
+    onAttempt: OnAttempt,
+    onSet: (username: string | undefined, completedAt: string) => void,
+) {
     try {
         let startKey: Record<string, AttributeValue> | undefined;
         do {
@@ -516,6 +519,10 @@ async function scanForgerAttempts(onAttempt: OnAttempt) {
                         gunzipSync(item.progress.B).toString('utf8'),
                     ) as ForgerProgress;
                     for (const session of progress.sessions ?? []) {
+                        for (const set of session.sets ?? []) {
+                            const end = forgerSetCompletedAt(set, session.end ?? session.start);
+                            if (end) onSet(item.username?.S, end);
+                        }
                         // attempt: [theme, rating, solved first try, ms, puzzle id, detail]
                         for (const attempt of session.attempts ?? []) {
                             const detail = attempt[5] as { at?: number; total?: number } | null;
@@ -532,13 +539,13 @@ async function scanForgerAttempts(onAttempt: OnAttempt) {
             startKey = output.LastEvaluatedKey;
         } while (startKey);
     } catch (err) {
-        console.error(`Failed to read ${FORGER_PROGRESS_TABLE}; skipping its puzzles`, err);
+        console.error(`Failed to read ${FORGER_PROGRESS_TABLE}; skipping its activity`, err);
     }
 }
 
 /** The part of a Tactics Forger save the stats read. */
 interface ForgerProgress {
-    sessions?: { start?: number; attempts?: unknown[][] }[];
+    sessions?: { start?: number; end?: number; attempts?: unknown[][]; sets?: unknown[][] }[];
 }
 
 /**

@@ -39,6 +39,16 @@ const named = (dailies: Map<string, Daily>, name: string) => {
     return daily;
 };
 
+/** Reads a recorded set's completion time. Older records only have a session timestamp. */
+export function forgerSetCompletedAt(set: unknown[], sessionTime?: number): string | undefined {
+    const timing = set[5] as { end?: number; puzzleMs?: unknown[] } | null | undefined;
+    if (timing?.puzzleMs && timing.puzzleMs.length !== 10) return undefined;
+    const time = timing?.end ?? sessionTime;
+    if (!time || !Number.isFinite(time)) return undefined;
+    const date = new Date(time);
+    return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 /**
  * Adds up, day by day, what members did while they had a paid subscription:
  * time logged, tasks completed, graduations, progress by unit and rating points
@@ -96,10 +106,17 @@ export class ResultsBuilder {
         const day = createdAt ? toDay(Date.parse(createdAt)) : NaN;
         if (Number.isNaN(day) || day < EARLIEST_DAY || day > toDay(this.now.getTime())) return;
         const tier = !!username && !!this.periodOn(username, day) ? 'paid' : 'free';
-        bump(this.tactics[tool][tier], day, 1);
+        if (tool !== 'forger') bump(this.tactics[tool][tier], day, 1);
         if (seconds > 0) {
             bump(this.tacticsSeconds[tool][tier], day, Math.min(seconds, MAX_ATTEMPT_SECONDS));
         }
+    }
+
+    addForgerSet(username: string | undefined, completedAt: string) {
+        const day = toDay(Date.parse(completedAt));
+        if (Number.isNaN(day) || day < EARLIEST_DAY || day > toDay(this.now.getTime())) return;
+        const tier = !!username && !!this.periodOn(username, day) ? 'paid' : 'free';
+        bump(this.tactics.forger[tier], day, 1);
     }
 
     /** Adds a timeline entry. */
@@ -225,6 +242,7 @@ export class ResultsBuilder {
             ...this.paidCategories.values(),
             ...this.freeCategories.values(),
             ...Object.values(this.tactics).flatMap((tool) => [tool.paid, tool.free]),
+            ...Object.values(this.tacticsSeconds).flatMap((tool) => [tool.paid, tool.free]),
         ];
         let first = today;
         for (const daily of groups) for (const day of daily.keys()) first = Math.min(first, day);
@@ -274,6 +292,7 @@ export class ResultsBuilder {
                     { paid: array(this.tactics[tool].paid), free: array(this.tactics[tool].free) },
                 ]),
             ) as AdminResults['tactics'],
+            forgerCountUnit: 'sets',
             tacticsMinutes: Object.fromEntries(
                 ADMIN_TACTICS_TOOLS.map((tool) => [
                     tool,
