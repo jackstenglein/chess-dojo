@@ -169,7 +169,8 @@ const themeProgress = (key) =>
 // ---- Per-puzzle records -------------------------------------------------------
 // Every puzzle you've played: id -> { k: theme key ('op:'/'eg:' prefix for openings/endgames), r: rating,
 //   n: times played, ok: first-try solves, best: fastest first-try solve (ms), last: epoch ms,
-//   rev: 1 while it's in your review queue (missed first try, not yet solved first try since) }.
+//   rev: 1 while it's in your review queue, due: when it's next due for review (epoch ms),
+//   step: how many spaced reviews in a row you've solved first try (see REVIEW_DAYS) }.
 // "Puzzles solved" counts unique puzzles, so a puzzle solved in Practice and again in its
 // ladder set only counts once.
 progress.puzzles ??= {};
@@ -191,6 +192,33 @@ function solvedCount(tr = 'all') {
 const puzzleRec = (id) => progress.puzzles[id];
 const isSolved = (id) => (progress.puzzles[id]?.ok ?? 0) > 0;
 const reviewIds = () => Object.entries(progress.puzzles).filter(([, r]) => r.rev).sort((a, b) => (a[1].last ?? 0) - (b[1].last ?? 0)).map(([id]) => id);
+// Spaced review: a missed puzzle comes back 1 day later, then 3 days, 1 week and 1 month after
+// each first-try solve. Solving it when it isn't due doesn't move it on; missing it starts over.
+// After the last step it leaves the queue.
+const REVIEW_DAYS = [1, 3, 7, 30];
+const DAY_MS = 864e5;
+const WARMUP_SIZE = 5;
+// Puzzles missed before spaced review came in have no due date: due a day after you last played them.
+const dueAt = (r) => r.due ?? (r.last ?? 0) + DAY_MS;
+// Puzzles due for review now, the longest overdue first.
+const dueIds = (now = Date.now()) => Object.entries(progress.puzzles).filter(([, r]) => r.rev && dueAt(r) <= now)
+  .sort((a, b) => dueAt(a[1]) - dueAt(b[1])).map(([id]) => id);
+// Moves a puzzle along the review schedule after a play.
+function scheduleReview(rec, firstTryOk, now = Date.now()) {
+  if (!firstTryOk) {
+    rec.rev = 1;
+    rec.step = 0;
+    rec.due = now + REVIEW_DAYS[0] * DAY_MS;
+    return;
+  }
+  if (!rec.rev || dueAt(rec) > now) return; // not in the queue, or solved before it's due
+  rec.step = (rec.step ?? 0) + 1;
+  if (rec.step >= REVIEW_DAYS.length) {
+    rec.rev = 0;
+    delete rec.due;
+    delete rec.step;
+  } else rec.due = now + REVIEW_DAYS[rec.step] * DAY_MS;
+}
 // Returns what changed so the play screen can celebrate it.
 function recordPuzzle(p, sk, firstTryOk, ms) {
   const rec = (progress.puzzles[p.id] ??= { k: sk, r: p.rating, n: 0, ok: 0, best: null, rev: 0 });
@@ -204,8 +232,8 @@ function recordPuzzle(p, sk, firstTryOk, ms) {
       newBest = rec.best != null;
       rec.best = ms;
     }
-    rec.rev = 0;
-  } else rec.rev = 1;
+  }
+  scheduleReview(rec, firstTryOk, rec.last);
   puzzlesVersion++;
   return { firstSolve: firstTryOk && !wasSolved, newBest, rec };
 }
@@ -737,11 +765,12 @@ const ratingSnap = () => Object.fromEntries(Object.keys(TRACKS).map((tr) => {
   return [tr, { rating: r.rating, calibrated: r.calibrated, rank: userRank(tr), xp: tabXp(tr) }];
 }));
 // Rating changes, XP earned and rank-ups for every track the run touched.
-function ratingChanges(before) {
+function ratingChanges(before, skipXp) {
   let html = '';
   for (const tr of Object.keys(TRACKS)) {
     const b = before[tr];
     if (!b) continue;
+    const xpHere = tr !== skipXp; // skipXp: that tab's XP and rank-up play in the animated XP bar
     const L = TRACKS[tr].label;
     const r = trackRating(tr);
     if (r.calibrated && !b.calibrated) html += `<div class="rating-change">${L} rating unlocked: <b>${r.rating}</b></div>`;
@@ -750,14 +779,101 @@ function ratingChanges(before) {
       html += `<div class="rating-change">${L} rating <b>${r.rating}</b> <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</span></div>`;
     }
     const gained = Math.round(tabXp(tr) - b.xp);
-    if (gained > 0) html += `<div class="rating-change">${L} XP <span class="up">+${gained.toLocaleString()}</span></div>`;
+    if (gained > 0 && xpHere) html += `<div class="rating-change">${L} XP <span class="up">+${gained.toLocaleString()}</span></div>`;
     const rk = userRank(tr);
-    if (RANKS.indexOf(rk) > RANKS.indexOf(b.rank)) {
+    if (xpHere && RANKS.indexOf(rk) > RANKS.indexOf(b.rank)) {
       toast(`New ${L} rank: ${rk[2]}!`);
       html += `<div class="rankup inline-rank">${rankIcon(rk[1], 28)} New ${L} rank: <b>${rk[2]}</b> — ${rk[3].toLowerCase()}</div>`;
     }
   }
   return html;
+}
+// Animated XP bar on the result screens, for the tab that earned the most XP this run: your rank on
+// the left, the next one (faded, a mystery) on the right. The bar fills from where you were and the
+// +XP counts up; crossing a rank pauses, flashes, reveals the new rank and carries on.
+function xpBar(before, after = {}) { // after: XP to show per tab (tests); default your XP now
+  const xpOf = (tr) => after[tr] ?? tabXp(tr);
+  let best = null;
+  for (const tr of Object.keys(TRACKS)) {
+    if (!before[tr]) continue;
+    const g = xpOf(tr) - before[tr].xp;
+    if (g > 0.5 && (!best || g > best.g)) best = { tr, g };
+  }
+  if (!best) return { tr: null, html: '', play() {} };
+  const { tr } = best;
+  const from = before[tr].xp, to = xpOf(tr);
+  const L = TRACKS[tr].label;
+  const idxAt = (xp) => RANKS.reduce((i, _, j) => (xp >= rankXp(j, tr) ? j : i), 0);
+  const html = `<div class="xp-card" style="--cat:${CAT_LOOK[tr].color}">
+    <div class="xp-head"><span>${L} XP</span><b class="xp-gain">+0</b></div>
+    <div class="xp-row">
+      <div class="xp-rank xp-cur"><span class="xp-ic"></span><small></small></div>
+      <div class="xp-track"><div class="xp-fill"></div></div>
+      <div class="xp-rank xp-next"><span class="xp-ic"></span><small></small></div>
+    </div>
+    <div class="xp-foot"></div>
+    <div class="xp-rankup"></div>
+  </div>`;
+  function play(root) {
+    const card = root.querySelector('.xp-card');
+    if (!card) return;
+    const q = (c) => card.querySelector(c);
+    let shown = -1;
+    const setRank = (i) => {
+      shown = i;
+      const rk = RANKS[i], nx = RANKS[i + 1];
+      q('.xp-cur .xp-ic').innerHTML = rankIcon(rk[1], 40);
+      q('.xp-cur small').textContent = rk[2];
+      q('.xp-next').classList.toggle('xp-max', !nx);
+      q('.xp-next .xp-ic').innerHTML = nx ? `${rankIcon(nx[1], 40)}<i>?</i>` : '';
+      q('.xp-next small').textContent = nx ? '???' : 'Top rank';
+    };
+    const draw = (xp) => {
+      const i = idxAt(xp);
+      if (i !== shown) {
+        const up = shown >= 0;
+        setRank(i);
+        if (up) {
+          const rk = RANKS[i];
+          card.classList.remove('xp-levelup');
+          void card.offsetWidth;
+          card.classList.add('xp-levelup');
+          q('.xp-rankup').innerHTML = `<div class="rankup inline-rank">${rankIcon(rk[1], 28)} New ${L} rank: <b>${rk[2]}</b> — ${rk[3].toLowerCase()}</div>`;
+          toast(`New ${L} rank: ${rk[2]}!`);
+          confetti();
+        }
+      }
+      const lo = rankXp(i, tr), hi = RANKS[i + 1] ? rankXp(i + 1, tr) : null;
+      q('.xp-fill').style.width = `${hi ? Math.min(100, ((xp - lo) / (hi - lo)) * 100) : 100}%`;
+      q('.xp-gain').textContent = `+${Math.round(xp - from).toLocaleString()}`;
+      q('.xp-foot').textContent = hi ? `${Math.round(xp).toLocaleString()} / ${hi.toLocaleString()} XP · ${Math.ceil(hi - xp).toLocaleString()} to next rank` : `${Math.round(xp).toLocaleString()} XP`;
+    };
+    draw(from);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return draw(to);
+    // Steady speed like a game XP bar: about 1.2 s per bar's worth of XP, 0.8–3.5 s in all.
+    const span = RANKS[idxAt(from) + 1] ? rankXp(idxAt(from) + 1, tr) - rankXp(idxAt(from), tr) : to - from;
+    const dur = Math.max(800, Math.min(3500, ((to - from) / Math.max(1, span)) * 1200 + 600));
+    let t0 = null, xpNow = from, pauseTill = 0, last = idxAt(from);
+    const step = (ts) => {
+      if (!card.isConnected) return;
+      if (t0 == null) t0 = ts;
+      if (ts < pauseTill) return requestAnimationFrame(step);
+      const t = Math.min(1, (ts - t0) / dur);
+      xpNow = from + (to - from) * (t < 0.85 ? t / 0.85 * 0.95 : 0.95 + (1 - Math.pow(1 - (t - 0.85) / 0.15, 2)) * 0.05);
+      const i = idxAt(xpNow);
+      if (i > last) { // fill the old bar to the end, then pause on the rank-up
+        xpNow = rankXp(i, tr);
+        last = i;
+        pauseTill = ts + 900;
+        t0 += 900;
+      }
+      draw(xpNow);
+      if (t < 1) requestAnimationFrame(step);
+      else draw(to);
+    };
+    setTimeout(() => requestAnimationFrame(step), 450);
+  }
+  return { tr, html, play };
 }
 // ---- Ratings ----------------------------------------------------------------------
 // Your rating measures how well you solve, against the puzzles' Lichess ratings. It comes only from
@@ -1448,9 +1564,10 @@ function renderStats() {
   renderToday();
   const rb = document.getElementById('reviewBadge');
   if (rb) {
-    const n = reviewIds().length;
+    const n = dueIds().length; // the badge counts what's due now, not the whole queue
     rb.hidden = !n;
     rb.textContent = n > 999 ? '999+' : n;
+    rb.title = `${n} due for review`;
   }
   const statsHtml = `
     <div class="stat overall-stat" title="Overall rating: the average of your Openings, Middlegames and Endgames ratings">Overall <b>${overallRating() ?? '–'}</b></div>
@@ -2579,7 +2696,8 @@ function startPracticeRun(scope, candidates) {
 function runResult(r, puzzles, { title, again, back, extra = '' }) {
   cleanupBoard();
   const score = r.results.filter(Boolean).length;
-  const changes = ratingChanges(r.snapAtStart);
+  const xpb = xpBar(r.snapAtStart);
+  const changes = ratingChanges(r.snapAtStart, xpb.tr);
   if (score === puzzles.length && puzzles.length >= 5) confetti();
   const panel = el(`<div class="result ${score >= puzzles.length * 0.8 ? 'pass' : ''}">
     <div class="result-card">
@@ -2592,6 +2710,7 @@ function runResult(r, puzzles, { title, again, back, extra = '' }) {
         <div><b>${r.newlySolved}</b><small>new solves</small></div>
         <div><b>${r.newBests}</b><small>new bests</small></div>
       </div>
+      ${xpb.html}
       <div class="solved-note">${solvedCount().toLocaleString()} unique puzzles solved</div>
       ${changes}
       ${extra}
@@ -2606,6 +2725,7 @@ function runResult(r, puzzles, { title, again, back, extra = '' }) {
     ctr.append(b);
   }
   $app.replaceChildren(panel);
+  xpb.play(panel);
 }
 
 // ---- Placement test (route #/placement) ------------------------------------------------
@@ -3205,11 +3325,13 @@ async function showHub() {
   const done = Object.values(cal).every((c) => c.done);
   const page = el(`<div class="hub">
     <h1 class="sr-only">Dashboard</h1>
+    ${warmupCard()}
     ${done ? ratingsPanel() : welcomePanel(cal)}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
   </div>`);
   $app.replaceChildren(page);
+  wireWarmup(page);
   const everyone = await COHORT_SOURCES[COHORT_SOURCE].load().catch(() => null);
   if (!everyone || !page.isConnected) return;
   const me = everyone.find((p) => p.me);
@@ -3509,80 +3631,103 @@ async function pruneReview() {
   return dropped;
 }
 
-// Review: puzzles you missed on the first try, in sets of 10. Pick the order (random or oldest
-// first), or a theme to keep a set to one theme. The order choice is kept in your settings.
+// When a review puzzle is next due, in words: "now", "tomorrow", "in 5 days".
+function dueText(r, now = Date.now()) {
+  const days = Math.ceil((dueAt(r) - now) / DAY_MS);
+  return days <= 0 ? 'now' : days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+// Review: puzzles you missed on the first try come back on a schedule (REVIEW_DAYS). The main
+// button plays what's due now; "Practice ahead" plays others early (that doesn't move them on).
+// Sets can be kept to one theme. The order choice for practice is kept in your settings.
 function showReview() {
   const ids = reviewIds();
+  const due = dueIds();
   const rs = (progress.settings.review ??= { order: 'random' });
   const byTheme = new Map();
-  for (const id of ids) {
+  for (const id of due) {
     const k = puzzleRec(id).k;
     byTheme.set(k, (byTheme.get(k) ?? 0) + 1);
   }
   const themes = [...byTheme.entries()].sort((a, b) => b[1] - a[1] || themeName(a[0]).localeCompare(themeName(b[0])));
   const tabOf = (k) => TRACKS[splitKey(k)[0]]?.label ?? '';
+  const rows = ids.map((id) => [id, puzzleRec(id)]).sort((a, b) => dueAt(a[1]) - dueAt(b[1]));
+  const nextDue = rows.find(([, r]) => dueAt(r) > Date.now());
+  const steps = (r) => `<span class="rv-steps" title="${r.step ?? 0} of ${REVIEW_DAYS.length} reviews done">${REVIEW_DAYS.map((_, i) => `<i class="${i < (r.step ?? 0) ? 'on' : ''}"></i>`).join('')}</span>`;
   const page = el(`<div class="practice-page">
     <div class="sessions-head"><h1>Review</h1></div>
-    <p class="page-intro">Every puzzle you didn't get right on the first try lands here. Solve it first try (here or anywhere)
-      and it leaves the queue.</p>
+    <p class="page-intro">Puzzles you miss come back after 1 day, 3 days, 1 week and 1 month. Solve one first try each time
+      it's due and it leaves the queue; miss it and it starts over.</p>
     <section class="panel">
       ${ids.length
-        ? `<div class="review-top"><div><b class="big-num">${ids.length.toLocaleString()}</b> puzzle${ids.length === 1 ? '' : 's'} to review</div>
+        ? `<div class="review-top">
+             <div><b class="big-num">${due.length.toLocaleString()}</b> due now
+               <div class="muted small">${ids.length.toLocaleString()} in your queue${!due.length && nextDue ? ` · next one due ${dueText(nextDue[1])}` : ''}</div></div>
              <div class="review-go">
-               <div class="seg-tabs small review-order" role="group" aria-label="Order">
-                 <button type="button" data-order="random" class="${rs.order === 'random' ? 'on' : ''}">Random</button>
-                 <button type="button" data-order="oldest" class="${rs.order === 'oldest' ? 'on' : ''}">Oldest first</button>
-               </div>
-               <button class="btn primary" id="rStart">Review ${Math.min(SET_SIZE, ids.length)} puzzles</button>
+               ${due.length ? `<button class="btn primary" id="rStart">Review ${Math.min(SET_SIZE, due.length)} due</button>` : ''}
+               <button class="btn ${due.length ? 'ghost' : 'primary'}" id="rAhead" title="Play puzzles that aren't due yet. They stay on their schedule.">Practice ahead</button>
              </div></div>
-           <div class="review-themes"><span class="tp-label">By theme <small>a set of ${SET_SIZE} from one theme</small></span>
-             <div class="chips">${themes.map(([k, n]) => `<button type="button" class="chip-btn" data-k="${esc(k)}">${esc(themeName(k))} <small>${tabOf(k)}</small> <b>${n}</b></button>`).join('')}</div></div>
-           <table class="theme-table review-table"><thead><tr><th>Puzzle</th><th>Theme</th><th>Tab</th><th>Rating</th><th>Tries</th><th>Last played</th></tr></thead><tbody>
-           ${ids.slice(0, 100).map((id) => {
-             const r = puzzleRec(id);
-             return `<tr><td><a href="https://lichess.org/training/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a></td>
-               <td>${esc(themeName(r.k))}</td><td>${tabOf(r.k)}</td><td>${r.r}</td><td>${r.n}</td><td>${r.last ? new Date(r.last).toLocaleDateString() : '–'}</td></tr>`;
-           }).join('')}</tbody></table>
-           ${ids.length > 100 ? `<p class="muted">Showing the 100 oldest of ${ids.length.toLocaleString()}.</p>` : ''}`
-        : '<div class="empty-card">Nothing to review — every puzzle you’ve played was solved first try (or you’ve cleared them since).</div>'}
+           ${themes.length ? `<div class="review-themes"><span class="tp-label">Due by theme <small>a set from one theme</small></span>
+             <div class="chips">${themes.map(([k, n]) => `<button type="button" class="chip-btn" data-k="${esc(k)}">${esc(themeName(k))} <small>${tabOf(k)}</small> <b>${n}</b></button>`).join('')}</div></div>` : ''}
+           <div class="vt-scroll"><table class="theme-table review-table"><thead><tr><th>Puzzle</th><th>Theme</th><th>Tab</th><th>Rating</th><th>Reviews</th><th>Due</th></tr></thead><tbody>
+           ${rows.slice(0, 200).map(([id, r]) => `<tr class="${dueAt(r) <= Date.now() ? 'is-due' : ''}"><td><a href="https://lichess.org/training/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a></td>
+               <td>${esc(themeName(r.k))}</td><td>${tabOf(r.k)}</td><td>${r.r}</td><td>${steps(r)}</td><td>${dueText(r)}</td></tr>`).join('')}</tbody></table></div>
+           ${rows.length > 200 ? `<p class="muted">Showing the first 200 of ${rows.length.toLocaleString()}.</p>` : ''}`
+        : '<div class="empty-card">Nothing to review. Puzzles you miss land here and come back on a schedule.</div>'}
     </section>
   </div>`);
   $app.replaceChildren(page);
-  page.querySelectorAll('.review-order button').forEach((b) => {
-    b.onclick = () => {
-      rs.order = b.dataset.order;
-      saveProgress();
-      page.querySelectorAll('.review-order button').forEach((x) => x.classList.toggle('on', x === b));
-    };
-  });
-  page.querySelector('#rStart')?.addEventListener('click', () => startReviewRun({ order: rs.order }));
+  page.querySelector('#rStart')?.addEventListener('click', () => startReviewRun({ due: true }));
+  page.querySelector('#rAhead')?.addEventListener('click', () => startReviewRun({ order: rs.order }));
   if (ids.length) pruneReview().then((n) => n && location.hash === '#/review' && showReview());
   page.querySelectorAll('.review-themes .chip-btn').forEach((b) => {
-    b.onclick = () => startReviewRun({ order: rs.order, key: b.dataset.k });
+    b.onclick = () => startReviewRun({ due: true, key: b.dataset.k });
   });
 }
-// A review set: up to 10 missed puzzles, from one theme if `key` is given, in random or oldest order.
-async function startReviewRun({ order = 'random', key = null } = {}) {
-  const pool = reviewIds().filter((id) => !key || puzzleRec(id).k === key);
-  const ids = (order === 'random' ? shuffle(pool.slice()) : pool).slice(0, SET_SIZE * 3);
-  const found = livePuzzles((await Promise.all(ids.map(findPuzzle))).filter(Boolean)).slice(0, SET_SIZE);
+// A review set. due: the puzzles due now, longest overdue first (else any in the queue, in random
+// order: practice ahead). key keeps it to one theme; size caps it (the warm-up plays 5).
+async function startReviewRun({ due = false, order = 'random', key = null, size = SET_SIZE, warmup = false } = {}) {
+  const queue = () => (due ? dueIds() : reviewIds()).filter((id) => !key || puzzleRec(id).k === key);
+  const pool = queue();
+  const ids = (due || order !== 'random' ? pool : shuffle(pool.slice())).slice(0, size * 3);
+  const found = livePuzzles((await Promise.all(ids.map(findPuzzle))).filter(Boolean)).slice(0, size);
   if (!found.length) return toast('Those puzzles are no longer in the puzzle data.');
-  const left = () => reviewIds().filter((id) => !key || puzzleRec(id).k === key).length;
-  const what = `${key ? esc(themeName(key)) : 'Puzzles you missed on the first try'} · ${order === 'random' ? 'random order' : 'oldest first'}`;
+  if (warmup) progress.warmupDay = today();
+  const left = () => queue().length;
+  const what = warmup ? 'Puzzles due for review'
+    : `${key ? esc(themeName(key)) : due ? 'Due for review' : 'Practice ahead'}${due ? '' : ` · ${order === 'random' ? 'random order' : 'oldest first'}`}`;
   cleanupBoard();
   playRun({
     mode: 'review',
     puzzles: found,
-    backHref: '#/review',
-    backLabel: 'Review queue',
-    head: `<h2>Review</h2><div class="set-sub">${what}</div>`,
-    rule: 'Solve a puzzle first try to clear it from your review queue.',
+    backHref: warmup ? '#/' : '#/review',
+    backLabel: warmup ? 'Dashboard' : 'Review queue',
+    head: `<h2>${warmup ? 'Warm-up' : 'Review'}</h2><div class="set-sub">${what}</div>`,
+    rule: due ? '' : 'Practice ahead: these puzzles stay on their review schedule.',
     finish: (r) => runResult(r, found, {
-      title: 'Review done',
-      again: left() ? [`Review ${Math.min(SET_SIZE, left())} more`, () => startReviewRun({ order, key })] : ['Back to review', () => showReview()],
-      back: ['Review queue', () => showReview()],
-      extra: `<div class="solved-note">${r.results.filter(Boolean).length} cleared from review · ${left().toLocaleString()} left${key ? ` in ${esc(themeName(key))}` : ''}</div>`,
+      title: warmup ? 'Warm-up done' : 'Review done',
+      again: warmup ? ['Start training', () => (location.hash = hrefHome(track))]
+        : left() ? [`Review ${Math.min(SET_SIZE, left())} more`, () => startReviewRun({ due, order, key })] : ['Back to review', () => showReview()],
+      back: warmup ? ['Dashboard', () => (location.hash = '#/')] : ['Review queue', () => showReview()],
+      extra: `<div class="solved-note">${due ? `${r.results.filter(Boolean).length} of ${found.length} solved first try · ${dueIds().length.toLocaleString()} still due` : `${left().toLocaleString()} in your queue`}</div>`,
     }),
+  });
+}
+
+// Dashboard card: a short warm-up of puzzles due for review, once a day until you play or skip it.
+function warmupCard() {
+  const n = dueIds().length;
+  if (!n || progress.warmupDay === today()) return '';
+  return `<section class="warmup-card">
+    <div><h3>Warm-up</h3><p>${n.toLocaleString()} puzzle${n === 1 ? '' : 's'} due for review. Start with ${Math.min(WARMUP_SIZE, n)}.</p></div>
+    <div class="warmup-go"><button type="button" class="btn ghost" id="wuSkip">Skip today</button><button type="button" class="btn primary" id="wuStart">Start warm-up</button></div>
+  </section>`;
+}
+function wireWarmup(page) {
+  page.querySelector('#wuStart')?.addEventListener('click', () => startReviewRun({ due: true, size: WARMUP_SIZE, warmup: true }));
+  page.querySelector('#wuSkip')?.addEventListener('click', () => {
+    progress.warmupDay = today();
+    saveProgress();
+    page.querySelector('.warmup-card')?.remove();
   });
 }
 
@@ -5049,7 +5194,8 @@ async function showPlay(key, flat) {
     const rungSets = theme.sets.map((s, f) => (s.band === set.band ? f : -1)).filter((f) => f >= 0);
     const rungCleared = rungSets.filter((f) => tp.stars[f] > 0).length;
     const themeCleared = Object.values(tp.stars).filter((s) => s > 0).length;
-    const changes = ratingChanges(snapAtStart);
+    const xpb = xpBar(snapAtStart);
+    const changes = ratingChanges(snapAtStart, xpb.tr);
     const solvedNote = newlySolved ? `<div class="solved-note">+${newlySolved} new puzzle${newlySolved === 1 ? '' : 's'} solved · ${solvedCount().toLocaleString()} total</div>` : '';
     const themeDoneNow = firstClear && clearedCount(key) >= theme.sets.length;
     const stageAfter = si >= 0 ? stageProgress(si).frac : 0;
@@ -5073,6 +5219,7 @@ async function showPlay(key, flat) {
           ? newRung ? `New stage unlocked: <b>${next.min}–${next.max}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
           : practice ? `Practice run. You can clear this set in <b>${fmtWait(waitNow)}</b>.`
           : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
+        ${xpb.html}
         ${solvedNote}
         ${changes}
         ${voteButtons(setPuzzles.at(-1))}
@@ -5107,6 +5254,7 @@ async function showPlay(key, flat) {
     btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
     $app.replaceChildren(panel);
     animateRings(panel);
+    xpb.play(panel);
   }
 
 }
@@ -5869,6 +6017,10 @@ function mergeProgress(a, b) {
     const later = (r.last ?? 0) >= (o.last ?? 0) ? r : o;
     puzzles[id] = { ...o, ...r, n: Math.max(o.n ?? 0, r.n ?? 0), ok: Math.max(o.ok ?? 0, r.ok ?? 0),
       best: best.length ? Math.min(...best) : null, last: later.last, rev: later.rev };
+    for (const f of ['due', 'step']) {
+      if (later[f] == null) delete puzzles[id][f];
+      else puzzles[id][f] = later[f];
+    }
   }
   out.puzzles = puzzles;
   const sessions = new Map();
@@ -6289,4 +6441,4 @@ async function migrateProgress() {
   }
   saveProgress();
 }
-if (new URLSearchParams(location.search).has('test')) window.__dbg = { place: placeFromPlacement, progress: () => progress, rating: trackRating };
+if (new URLSearchParams(location.search).has('test')) window.__dbg = { xpDemo: (tr, from, to) => { const b = { [tr]: { xp: from } }; const x = xpBar(b, { [tr]: to }); const p = el(`<div class="result pass"><div class="result-card">${x.html}</div></div>`); $app.replaceChildren(p); x.play(p); }, place: placeFromPlacement, progress: () => progress, rating: trackRating };
