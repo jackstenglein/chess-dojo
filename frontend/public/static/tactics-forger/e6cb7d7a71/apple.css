@@ -1419,3 +1419,36 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .vt-scroll { max-height: 470px; overflow-y: auto; }
 .vt-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel, #1c1c1e); }
 .vt-table .vt-rm { margin-left: 6px; color: #ff453a; }
+
+/* Spaced review: dashboard warm-up card and the Review page's schedule */
+.warmup-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  background: var(--panel); border-radius: var(--r-xl); padding: 16px 22px; margin-bottom: 14px; }
+.warmup-card h3 { margin: 0 0 2px; font: 600 17px/1.3 var(--font); }
+.warmup-card p { margin: 0; color: var(--muted); font-size: 14px; }
+.warmup-go { display: flex; gap: 8px; }
+.rv-steps { display: inline-flex; gap: 4px; vertical-align: middle; }
+.rv-steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--panel-3); }
+.rv-steps i.on { background: #30d158; }
+.review-table tr.is-due td:last-child { color: #ff9f0a; font-weight: 600; }
+.review-top .small { font-size: 13px; margin-top: 2px; }
+
+/* Animated XP bar on result screens */
+.xp-card { margin: 14px auto 6px; max-width: 420px; padding: 12px 14px 10px; border-radius: 14px; background: color-mix(in srgb, var(--cat) 8%, transparent); border: 1px solid color-mix(in srgb, var(--cat) 25%, transparent); }
+.xp-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.xp-gain { font-size: 22px; font-weight: 800; color: var(--cat); font-variant-numeric: tabular-nums; }
+.xp-row { display: flex; align-items: center; gap: 10px; }
+.xp-rank { display: flex; flex-direction: column; align-items: center; width: 64px; flex: none; }
+.xp-rank small { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+.xp-ic { position: relative; display: inline-flex; width: 40px; height: 40px; }
+.xp-next .xp-ic svg { filter: grayscale(1) blur(0.6px); opacity: 0.4; }
+.xp-next .xp-ic i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 22px; color: var(--text); opacity: 0.85; text-shadow: 0 0 6px #000; }
+.xp-track { flex: 1; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--muted) 20%, transparent); overflow: hidden; }
+.xp-fill { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--cat) 70%, #fff), var(--cat)); box-shadow: 0 0 8px color-mix(in srgb, var(--cat) 60%, transparent); }
+.xp-foot { margin-top: 6px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.xp-rankup:empty { display: none; }
+.xp-rankup { margin-top: 8px; }
+.xp-rankup .rankup { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; text-align: center; }
+.xp-levelup .xp-cur .xp-ic { animation: xp-pop 0.7s ease-out; }
+.xp-levelup .xp-track { animation: xp-flash 0.7s ease-out; }
+@keyframes xp-pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes xp-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 3px var(--cat), 0 0 18px var(--cat); } }
