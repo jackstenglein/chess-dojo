@@ -26,15 +26,11 @@ import { dynamo, getUser } from '../directoryService/database';
 import { getSecret } from '../roundRobinService/secret';
 import { ActiveDays, buildDashboard } from './dashboard';
 import { usageEngagement } from './engagement';
+import { readPaymentAnalytics, SubscriptionEnd } from './firstPayments';
 import { listStarterRequirements, listStatsUsers } from './handlers';
-import {
-    LifetimeBuilder,
-    StripeSubscription,
-    subscriptionHistory,
-    SubscriptionHistory,
-    WixExport,
-} from './lifetime';
-import { ResultsBuilder } from './results';
+import { LifetimeBuilder, StripeSubscription, subscriptionHistory, WixExport } from './lifetime';
+import { MemberJourneyBuilder } from './memberJourney';
+import { forgerSetCompletedAt, ResultsBuilder } from './results';
 import { dailyRevenue, mergeRevenue, PaidInvoice, revenueReadFrom, SavedRevenue } from './revenue';
 import { computeStarterStats, StarterMemberPlan, starterTaskIds } from './starter';
 import { buildCustomPlanUsage, buildStarterProgress } from './starterProgress';
@@ -51,6 +47,7 @@ import {
     UsageRequirement,
     usageScorecard,
 } from './usage';
+import { readWebsiteTraffic } from './websiteTraffic';
 
 const s3 = new S3Client({ region: 'us-east-1' });
 const BUCKET = process.env.usageBucket;
@@ -217,13 +214,25 @@ export const buildUsageHandler = async () => {
     const users = await listStatsUsers(starterTaskIds(starterRequirements), [
         'ratingHistories',
         'paymentInfo.updatedAt',
+        'paymentInfo.preservedCustomerId',
         'subscriptionTier',
         'email',
         'wixEmail',
     ]);
-    const history = await loadSubscriptionHistory(users, now);
+    const wix = loadJson<WixExport>(WIX_KEY);
+    const billing = await loadSubscriptionHistory(users, now, wix);
+    const history = billing?.history;
+    const journey =
+        history &&
+        new MemberJourneyBuilder(
+            users,
+            history,
+            now.getTime(),
+            new Map(requirements.map((task) => [task.id, task.category ?? 'Other'])),
+        );
     // Reads Stripe while the rest is built; awaited once the dashboard needs it.
     const revenue = loadRevenue(now);
+    const traffic = loadWebsiteTraffic();
     const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
     const lifetime = history && new LifetimeBuilder(history, taskUnits, now);
     const taskSizes = new Map(requirements.map((r) => [r.id, r.size ?? 0]));
@@ -239,15 +248,17 @@ export const buildUsageHandler = async () => {
     }
     const builder = new UsageFactsBuilder(kinds, dojoCohorts, requirements, now, created);
 
-    await Promise.all(
-        Array.from({ length: SCAN_SEGMENTS }, (_, segment) =>
+    const [payments] = await Promise.all([
+        billing && loadPaymentAnalytics(users, now, wix, billing.subscriptionEnds),
+        ...Array.from({ length: SCAN_SEGMENTS }, (_, segment) =>
             scanTimeline(segment, builder, (entry) => {
                 lifetime?.add(entry);
                 results?.add(entry);
                 activeDays?.add(entry);
+                journey?.add(entry);
             }),
         ),
-    );
+    ]);
 
     const facts = builder.build();
     const body = gzipSync(encodeFacts(facts));
@@ -275,8 +286,10 @@ export const buildUsageHandler = async () => {
                     results.addTactic(tool as AdminTacticsTool, username, createdAt, seconds),
                 ),
             ),
-            scanForgerAttempts((username, createdAt, seconds) =>
-                results.addTactic('forger', username, createdAt, seconds),
+            scanForgerActivity(
+                (username, createdAt, seconds) =>
+                    results.addTactic('forger', username, createdAt, seconds),
+                (username, completedAt) => results.addForgerSet(username, completedAt),
             ),
         ]);
         users.forEach((user) => results.addRatings(user));
@@ -297,11 +310,14 @@ export const buildUsageHandler = async () => {
         const dashboard = buildDashboard(users, history, activeDays.days, starterPercent, now);
         // Everyone who began the plan, with no cut-off: the chart starts at the launch itself.
         const starterPlans = new Map<string, StarterMemberPlan>();
-        computeStarterStats(users, starterRequirements, 0, (user, _percent, plan) =>
-            starterPlans.set(user.username, plan),
-        );
+        computeStarterStats(users, starterRequirements, 0, (user, _percent, plan, tasks) => {
+            starterPlans.set(user.username, plan);
+            journey?.addStarter(user, tasks);
+        });
         dashboard.starterProgress = buildStarterProgress(users, history, starterPlans, now);
         dashboard.customPlanUsage = buildCustomPlanUsage(users, history, now);
+        dashboard.firstPayments = payments?.months;
+        dashboard.memberJourney = journey?.build(payments || undefined);
         const saved = await revenue;
         if (saved) {
             dashboard.revenue = dailyRevenue(
@@ -310,6 +326,7 @@ export const buildUsageHandler = async () => {
                 dashboard.freeSignups.length,
             );
         }
+        dashboard.websiteTraffic = await traffic;
         await saveJson(DASHBOARD_KEY, dashboard);
         console.log('Saved dashboard', {
             firstDay: dashboard.firstDay,
@@ -339,15 +356,33 @@ function saveJson(key: string, value: unknown) {
 async function loadSubscriptionHistory(
     users: StatsUser[],
     now: Date,
-): Promise<SubscriptionHistory | undefined> {
+    wixExport: Promise<WixExport | undefined>,
+) {
     try {
-        const [subscriptions, wix] = await Promise.all([
-            listStripeSubscriptions(),
-            loadJson<WixExport>(WIX_KEY),
-        ]);
-        return subscriptionHistory(users, subscriptions, now, wix);
+        const [subscriptions, wix] = await Promise.all([listStripeSubscriptions(), wixExport]);
+        return {
+            history: subscriptionHistory(users, subscriptions, now, wix),
+            subscriptionEnds: new Map(
+                subscriptions.flatMap(({ id, end, reason }) =>
+                    end ? [[id, { at: end * 1000, reason }] as const] : [],
+                ),
+            ),
+        };
     } catch (err) {
         console.error('Failed to read subscriptions from Stripe; skipping the totals', err);
+        return undefined;
+    }
+}
+
+async function loadWebsiteTraffic() {
+    try {
+        const secret = await getSecret(`chess-dojo-${process.env.stage}-ga4Reporting`);
+        return secret ? await readWebsiteTraffic(secret) : undefined;
+    } catch (error) {
+        const name = error instanceof Error ? error.name : 'UnknownError';
+        if (name !== 'ResourceNotFoundException') {
+            console.error('Failed to read GA4 website traffic', name);
+        }
         return undefined;
     }
 }
@@ -389,13 +424,18 @@ async function loadRevenue(now: Date): Promise<SavedRevenue | undefined> {
 }
 
 /** Returns every subscription in Stripe, whatever its status. Read-only. */
-async function listStripeSubscriptions(): Promise<StripeSubscription[]> {
-    const key = await getSecret(`chess-dojo-${process.env.stage}-stripeKey`);
-    if (!key) throw new Error('No Stripe key');
-    const stripe = new Stripe(key);
-    const subscriptions: StripeSubscription[] = [];
+async function listStripeSubscriptions(): Promise<
+    (StripeSubscription & { id: string; reason?: SubscriptionEnd['reason'] })[]
+> {
+    const stripe = await getStripe();
+    const subscriptions: (StripeSubscription & {
+        id: string;
+        reason?: SubscriptionEnd['reason'];
+    })[] = [];
     for await (const subscription of stripe.subscriptions.list({ status: 'all', limit: 100 })) {
         subscriptions.push({
+            id: subscription.id,
+            reason: subscription.cancellation_details?.reason,
             customer:
                 typeof subscription.customer === 'string'
                     ? subscription.customer
@@ -408,6 +448,32 @@ async function listStripeSubscriptions(): Promise<StripeSubscription[]> {
         });
     }
     return subscriptions;
+}
+
+async function getStripe() {
+    const key = await getSecret(`chess-dojo-${process.env.stage}-stripeKey`);
+    if (!key) throw new Error('No Stripe key');
+    return new Stripe(key);
+}
+
+async function loadPaymentAnalytics(
+    users: StatsUser[],
+    now: Date,
+    wix: Promise<WixExport | undefined>,
+    subscriptionEnds: ReadonlyMap<string, SubscriptionEnd>,
+) {
+    try {
+        return await readPaymentAnalytics(
+            await getStripe(),
+            users,
+            await wix,
+            now,
+            subscriptionEnds,
+        );
+    } catch (err) {
+        console.error('Failed to read first subscription payments from Stripe', err);
+        return undefined;
+    }
 }
 
 /** Returns a saved JSON file, or undefined if it was never built. */
@@ -429,11 +495,12 @@ type OnAttempt = (
 ) => void;
 
 /**
- * Reads every puzzle played in the Tactics Forger, from each player's saved
- * state: who played it, when and for how long. If the table cannot be read
- * its puzzles are skipped, so the rest is still built.
+ * Reads finished sets and time spent on individual puzzles from saved Forger progress.
  */
-async function scanForgerAttempts(onAttempt: OnAttempt) {
+async function scanForgerActivity(
+    onAttempt: OnAttempt,
+    onSet: (username: string | undefined, completedAt: string) => void,
+) {
     try {
         let startKey: Record<string, AttributeValue> | undefined;
         do {
@@ -452,6 +519,10 @@ async function scanForgerAttempts(onAttempt: OnAttempt) {
                         gunzipSync(item.progress.B).toString('utf8'),
                     ) as ForgerProgress;
                     for (const session of progress.sessions ?? []) {
+                        for (const set of session.sets ?? []) {
+                            const end = forgerSetCompletedAt(set, session.end ?? session.start);
+                            if (end) onSet(item.username?.S, end);
+                        }
                         // attempt: [theme, rating, solved first try, ms, puzzle id, detail]
                         for (const attempt of session.attempts ?? []) {
                             const detail = attempt[5] as { at?: number; total?: number } | null;
@@ -468,13 +539,13 @@ async function scanForgerAttempts(onAttempt: OnAttempt) {
             startKey = output.LastEvaluatedKey;
         } while (startKey);
     } catch (err) {
-        console.error(`Failed to read ${FORGER_PROGRESS_TABLE}; skipping its puzzles`, err);
+        console.error(`Failed to read ${FORGER_PROGRESS_TABLE}; skipping its activity`, err);
     }
 }
 
 /** The part of a Tactics Forger save the stats read. */
 interface ForgerProgress {
-    sessions?: { start?: number; attempts?: unknown[][] }[];
+    sessions?: { start?: number; end?: number; attempts?: unknown[][]; sets?: unknown[][] }[];
 }
 
 /**

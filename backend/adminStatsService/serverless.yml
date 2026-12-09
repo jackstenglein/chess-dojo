@@ -128,12 +128,13 @@ functions:
         Action:
           - s3:ListBucket
         Resource: !GetAtt AdminStatsUsageBucket.Arn
-      # Read-only use: lists subscriptions to learn when each member was subscribed.
+      # Read-only provider credentials for the nightly dashboard.
       - Effect: Allow
         Action:
           - secretsmanager:GetSecretValue
         Resource:
           - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-stripeKey-*
+          - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-ga4Reporting-*
 
   snapshotAdminStatistics:
     handler: handlers.snapshotHandler

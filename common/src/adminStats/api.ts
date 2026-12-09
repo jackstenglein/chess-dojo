@@ -454,6 +454,68 @@ export interface AdminLifetime {
 export const ADMIN_PAID_TIERS = ['BASIC', 'LECTURE', 'GAME_REVIEW'] as const;
 export type AdminPaidTier = (typeof ADMIN_PAID_TIERS)[number];
 
+export const ADMIN_CONVERSION_DAYS = [1, 7, 30, 90] as const;
+export const ADMIN_CONVERSION_MONTHS = [6, 12, 24] as const;
+
+export interface AdminFirstPaymentMetrics {
+    count: number;
+    averageDays: number;
+    medianDays: number;
+    /** Number of first payments within each threshold. */
+    withinDays: Record<(typeof ADMIN_CONVERSION_DAYS)[number], number>;
+    /** Counts at calendar-month thresholds. Older snapshots omit these. */
+    withinMonths?: Record<(typeof ADMIN_CONVERSION_MONTHS)[number], number>;
+}
+
+export interface AdminFirstPaymentMonth {
+    /** First payment month in UTC (YYYY-MM). */
+    month: string;
+    all: AdminFirstPaymentMetrics;
+    tiers: Partial<Record<AdminPaidTier, AdminFirstPaymentMetrics>>;
+}
+
+export interface AdminJourneyRate {
+    count: number;
+    eligible: number;
+}
+
+export interface AdminJourneyMonth {
+    month: string;
+    conversion?: Record<7 | 30 | 90, AdminJourneyRate> &
+        Partial<Record<'days90To360' | 'afterOneYear', AdminJourneyRate>>;
+    activation: AdminJourneyRate;
+    firstTasks: Record<string, number>;
+    retention: { starter: AdminJourneyRate; other: AdminJourneyRate };
+}
+
+export interface AdminJourneyStarterTask {
+    name: string;
+    assigned: number;
+    eligible: number;
+    completedWithin7Days: number;
+    completed: number;
+    medianDays: number | null;
+}
+
+export interface AdminJourneyRenewal {
+    month: string;
+    ratingGroup?: AdminStarterGroup;
+    tier: AdminPaidTier;
+    interval: 'month' | 'year';
+    renewed: number;
+    canceled: number;
+    failed: number;
+    other: number;
+}
+
+export type AdminJourneyGroup = 'all' | AdminStarterGroup;
+
+export interface AdminMemberJourney {
+    ratingGroups: Partial<Record<AdminJourneyGroup, AdminJourneyMonth[]>>;
+    starterTasks: Partial<Record<AdminJourneyGroup, AdminJourneyStarterTask[]>>;
+    renewals?: AdminJourneyRenewal[];
+}
+
 /** Paid members and how many of them logged training, in each period of one grouping. */
 export interface AdminDashboardActivity {
     /** The periods, oldest first: days and week Mondays as YYYY-MM-DD, months as YYYY-MM, years as YYYY. */
@@ -469,6 +531,19 @@ export interface AdminDashboardActivity {
  * one value per day (UTC) from firstDay to the day they were built. Who was
  * subscribed when, and in which tier, comes from Stripe.
  */
+export interface AdminTrafficDay {
+    date: string;
+    sessions: number;
+    newUsers: number;
+    checkoutStarts: number;
+}
+
+export interface AdminWebsiteTraffic {
+    timeZone?: string;
+    all: AdminTrafficDay[];
+    channels: Record<string, AdminTrafficDay[]>;
+}
+
 export interface AdminDashboard {
     /** When the numbers were built, in ISO 8601. */
     builtAt: string;
@@ -494,6 +569,7 @@ export interface AdminDashboard {
      * Missing in numbers built before this was added, or if Stripe could not be read.
      */
     revenue?: number[];
+    websiteTraffic?: AdminWebsiteTraffic;
     /** Members without a paid subscription at the end of each day. */
     freeMembers: number[];
     /** Of those, the members who had begun the Starter Plan by then. */
@@ -513,6 +589,9 @@ export interface AdminDashboard {
     starterProgress?: AdminStarterProgress;
     /** Custom plan usage since the first plan was made. Missing from numbers built before it was added. */
     customPlanUsage?: AdminCustomPlanUsage;
+    /** First successful subscription payments, by payment month. */
+    firstPayments?: AdminFirstPaymentMonth[];
+    memberJourney?: AdminMemberJourney;
 }
 
 /** How many of the members who joined since a plan launched took it up, one value per day (UTC). */
@@ -643,11 +722,13 @@ export interface AdminResults {
     categoryMinutes: Record<'paid' | 'free', Record<string, number[]>>;
     /**
      * Attempts each day in each tactics trainer: Dojo Rush runs, checkmate
-     * trainer puzzles, mate-in-one runs, square colour runs and Tactics Forger
-     * puzzles; by members who were subscribed that day (paid) and by everyone
+     * trainer puzzles, mate-in-one runs, square colour runs and completed Tactics
+     * Forger sets; by members who were subscribed that day (paid) and by everyone
      * else (free).
      */
     tactics: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
+    /** Older snapshots counted Forger puzzles and omit this marker. */
+    forgerCountUnit?: 'sets';
     /** The minutes spent on those attempts. Missing from numbers built before it was added. */
     tacticsMinutes?: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
     /** Where the subscription dates came from, in members. */
