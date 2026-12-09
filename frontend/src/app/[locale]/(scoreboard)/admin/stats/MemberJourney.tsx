@@ -30,7 +30,7 @@ import { Line, LineCard, share } from './Overview';
 import { formatPercent } from './statsFormat';
 import { number } from './StatsLayout';
 
-const COLORS = ['#5b7cfa', '#4fc3a1', '#ec6fa8', '#f5c451'];
+const COLORS = ['#5b7cfa', '#4fc3a1', '#ec6fa8', '#f5c451', '#b08bf0'];
 const TIERS = { BASIC: 'Basic', LECTURE: 'Lectures', GAME_REVIEW: 'Game Review' };
 
 function rateText({ count, eligible }: AdminJourneyRate) {
@@ -120,7 +120,7 @@ export function MemberJourney() {
     const [snapshot, setSnapshot] = useState<{ builtAt: string; journey?: AdminMemberJourney }>();
     const [failed, setFailed] = useState(false);
     const [group, setGroup] = useState<AdminJourneyGroup>('all');
-    const [months, setMonths] = useState(12);
+    const [months, setMonths] = useState(24);
     const [tier, setTier] = useState<AdminPaidTier | 'all'>('all');
     const [interval, setInterval] = useState<'month' | 'year'>('month');
 
@@ -312,13 +312,21 @@ export function MemberJourney() {
 
             <JourneyChart
                 title='Paid conversion by sign-up month'
-                subtitle='Share of new accounts whose first successful Stripe payment arrived within 7, 30, or 90 days. Each window includes accounts old enough to measure it.'
+                subtitle='Share of new accounts by time to first successful Stripe payment. The 90–360 day window starts after day 90. More than 1 year counts payments after the first anniversary through the snapshot date, so older cohorts have more follow-up.'
                 months={keys}
-                lines={([7, 30, 90] as const).map((days, index) =>
+                lines={(
+                    [
+                        [7, 'Within 7 days'],
+                        [30, 'Within 30 days'],
+                        [90, 'Within 90 days'],
+                        ['days90To360', '90–360 days'],
+                        ['afterOneYear', 'More than 1 year'],
+                    ] as const
+                ).map(([window, label], index) =>
                     rateLine(
-                        `Within ${days} days`,
+                        label,
                         COLORS[index],
-                        rows.map((row) => row?.conversion?.[days]),
+                        rows.map((row) => row?.conversion?.[window]),
                     ),
                 )}
                 emptyMessage={

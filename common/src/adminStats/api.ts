@@ -481,7 +481,8 @@ export interface AdminJourneyRate {
 
 export interface AdminJourneyMonth {
     month: string;
-    conversion?: Record<7 | 30 | 90, AdminJourneyRate>;
+    conversion?: Record<7 | 30 | 90, AdminJourneyRate> &
+        Partial<Record<'days90To360' | 'afterOneYear', AdminJourneyRate>>;
     activation: AdminJourneyRate;
     firstTasks: Record<string, number>;
     retention: { starter: AdminJourneyRate; other: AdminJourneyRate };
