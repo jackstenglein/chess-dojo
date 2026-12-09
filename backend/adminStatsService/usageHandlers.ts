@@ -26,15 +26,10 @@ import { dynamo, getUser } from '../directoryService/database';
 import { getSecret } from '../roundRobinService/secret';
 import { ActiveDays, buildDashboard } from './dashboard';
 import { usageEngagement } from './engagement';
-import { readFirstPayments } from './firstPayments';
+import { readPaymentAnalytics, SubscriptionEnd } from './firstPayments';
 import { listStarterRequirements, listStatsUsers } from './handlers';
-import {
-    LifetimeBuilder,
-    StripeSubscription,
-    subscriptionHistory,
-    SubscriptionHistory,
-    WixExport,
-} from './lifetime';
+import { LifetimeBuilder, StripeSubscription, subscriptionHistory, WixExport } from './lifetime';
+import { MemberJourneyBuilder } from './memberJourney';
 import { ResultsBuilder } from './results';
 import { computeStarterStats, StarterMemberPlan, starterTaskIds } from './starter';
 import { buildCustomPlanUsage, buildStarterProgress } from './starterProgress';
@@ -216,7 +211,16 @@ export const buildUsageHandler = async () => {
         'wixEmail',
     ]);
     const wix = loadJson<WixExport>(WIX_KEY);
-    const history = await loadSubscriptionHistory(users, now, wix);
+    const billing = await loadSubscriptionHistory(users, now, wix);
+    const history = billing?.history;
+    const journey =
+        history &&
+        new MemberJourneyBuilder(
+            users,
+            history,
+            now.getTime(),
+            new Map(requirements.map((task) => [task.id, task.category ?? 'Other'])),
+        );
     const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
     const lifetime = history && new LifetimeBuilder(history, taskUnits, now);
     const taskSizes = new Map(requirements.map((r) => [r.id, r.size ?? 0]));
@@ -232,13 +236,14 @@ export const buildUsageHandler = async () => {
     }
     const builder = new UsageFactsBuilder(kinds, dojoCohorts, requirements, now, created);
 
-    const [firstPayments] = await Promise.all([
-        history && loadFirstPayments(users, now, wix),
+    const [payments] = await Promise.all([
+        billing && loadPaymentAnalytics(users, now, wix, billing.subscriptionEnds),
         ...Array.from({ length: SCAN_SEGMENTS }, (_, segment) =>
             scanTimeline(segment, builder, (entry) => {
                 lifetime?.add(entry);
                 results?.add(entry);
                 activeDays?.add(entry);
+                journey?.add(entry);
             }),
         ),
     ]);
@@ -291,12 +296,14 @@ export const buildUsageHandler = async () => {
         const dashboard = buildDashboard(users, history, activeDays.days, starterPercent, now);
         // Everyone who began the plan, with no cut-off: the chart starts at the launch itself.
         const starterPlans = new Map<string, StarterMemberPlan>();
-        computeStarterStats(users, starterRequirements, 0, (user, _percent, plan) =>
-            starterPlans.set(user.username, plan),
-        );
+        computeStarterStats(users, starterRequirements, 0, (user, _percent, plan, tasks) => {
+            starterPlans.set(user.username, plan);
+            journey?.addStarter(user, tasks);
+        });
         dashboard.starterProgress = buildStarterProgress(users, history, starterPlans, now);
         dashboard.customPlanUsage = buildCustomPlanUsage(users, history, now);
-        dashboard.firstPayments = firstPayments;
+        dashboard.firstPayments = payments?.months;
+        dashboard.memberJourney = journey?.build(payments || undefined);
         await saveJson(DASHBOARD_KEY, dashboard);
         console.log('Saved dashboard', {
             firstDay: dashboard.firstDay,
@@ -327,10 +334,17 @@ async function loadSubscriptionHistory(
     users: StatsUser[],
     now: Date,
     wixExport: Promise<WixExport | undefined>,
-): Promise<SubscriptionHistory | undefined> {
+) {
     try {
         const [subscriptions, wix] = await Promise.all([listStripeSubscriptions(), wixExport]);
-        return subscriptionHistory(users, subscriptions, now, wix);
+        return {
+            history: subscriptionHistory(users, subscriptions, now, wix),
+            subscriptionEnds: new Map(
+                subscriptions.flatMap(({ id, end, reason }) =>
+                    end ? [[id, { at: end * 1000, reason }] as const] : [],
+                ),
+            ),
+        };
     } catch (err) {
         console.error('Failed to read subscriptions from Stripe; skipping the totals', err);
         return undefined;
@@ -338,11 +352,18 @@ async function loadSubscriptionHistory(
 }
 
 /** Returns every subscription in Stripe, whatever its status. Read-only. */
-async function listStripeSubscriptions(): Promise<StripeSubscription[]> {
+async function listStripeSubscriptions(): Promise<
+    (StripeSubscription & { id: string; reason?: SubscriptionEnd['reason'] })[]
+> {
     const stripe = await getStripe();
-    const subscriptions: StripeSubscription[] = [];
+    const subscriptions: (StripeSubscription & {
+        id: string;
+        reason?: SubscriptionEnd['reason'];
+    })[] = [];
     for await (const subscription of stripe.subscriptions.list({ status: 'all', limit: 100 })) {
         subscriptions.push({
+            id: subscription.id,
+            reason: subscription.cancellation_details?.reason,
             customer:
                 typeof subscription.customer === 'string'
                     ? subscription.customer
@@ -363,13 +384,20 @@ async function getStripe() {
     return new Stripe(key);
 }
 
-async function loadFirstPayments(
+async function loadPaymentAnalytics(
     users: StatsUser[],
     now: Date,
     wix: Promise<WixExport | undefined>,
+    subscriptionEnds: ReadonlyMap<string, SubscriptionEnd>,
 ) {
     try {
-        return await readFirstPayments(await getStripe(), users, await wix, now);
+        return await readPaymentAnalytics(
+            await getStripe(),
+            users,
+            await wix,
+            now,
+            subscriptionEnds,
+        );
     } catch (err) {
         console.error('Failed to read first subscription payments from Stripe', err);
         return undefined;

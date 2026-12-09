@@ -116,7 +116,12 @@ export function computeStarterStats(
     users: Iterable<StatsUser>,
     requirements: StarterRequirement[],
     since: number = Date.parse(ADMIN_STATS_STARTER_LAUNCH),
-    onMember?: (user: StatsUser, percent: number, plan: StarterMemberPlan) => void,
+    onMember?: (
+        user: StatsUser,
+        percent: number,
+        plan: StarterMemberPlan,
+        tasks: { name: string; doneAt?: number; category: string }[],
+    ) => void,
 ): AdminStatsStarter {
     const tasks = requirements
         .map((task) => ({ task, step: starterStepOf(task) }))
@@ -194,11 +199,20 @@ export function computeStarterStats(
         }
 
         const percent = (100 * done) / plan.length;
-        onMember?.(user, percent, {
-            size: plan.length,
-            done,
-            doneTimes: plan.flatMap(({ task }) => recordTimes.get(task.id) ?? []),
-        });
+        onMember?.(
+            user,
+            percent,
+            {
+                size: plan.length,
+                done,
+                doneTimes: plan.flatMap(({ task }) => recordTimes.get(task.id) ?? []),
+            },
+            plan.map(({ task, name }) => ({
+                name,
+                doneAt: recordTimes.get(task.id),
+                category: task.category,
+            })),
+        );
         const finished = !!tutorials[STARTER_PLAN_FINISHED_KEY];
         const minutes = [...records.values()].reduce((sum, m) => sum + m, 0);
         const memberGroups = [groups.all];

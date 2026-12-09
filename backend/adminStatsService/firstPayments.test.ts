@@ -1,6 +1,6 @@
 import type Stripe from 'stripe';
 import { describe, expect, it } from 'vitest';
-import { readFirstPayments } from './firstPayments';
+import { readFirstPayments, readPaymentAnalytics } from './firstPayments';
 import { StatsUser } from './stats';
 
 const users: StatsUser[] = [
@@ -40,7 +40,7 @@ function invoice(date: string, customer: string, tier: string, username?: string
     };
 }
 
-function stripeWith(...invoices: ReturnType<typeof invoice>[]): Stripe {
+function stripeWith(...invoices: unknown[]): Stripe {
     return { invoices: { list: () => invoices } } as unknown as Stripe;
 }
 
@@ -119,6 +119,98 @@ describe('first subscription payments', () => {
         expect(months.map((month) => month.month)).toEqual(['2026-02']);
         expect(months[0].tiers.LECTURE?.count).toBe(1);
         expect(months[0].all.medianDays).toBe(31.5);
+    });
+
+    it('classifies mature first renewals by due month and separates cancellation from payment issues', async () => {
+        const dueAt = Date.parse('2026-03-01');
+        const firstInvoice = (username: string) => {
+            const source = invoice('2026-02-01', `cus_${username}`, 'LECTURE', username);
+            return {
+                ...source,
+                status: 'paid',
+                subscription: `sub_${username}`,
+                lines: {
+                    data: [
+                        {
+                            ...source.lines.data[0],
+                            period: { start: Date.parse('2026-02-01') / 1000, end: dueAt / 1000 },
+                            price: {
+                                recurring: { interval: 'month', interval_count: 1 },
+                                metadata: { tier: 'LECTURE' },
+                            },
+                        },
+                    ],
+                },
+            };
+        };
+        const renewal = (username: string, paid: boolean) => {
+            const first = firstInvoice(username);
+            return {
+                ...first,
+                status: paid ? 'paid' : 'open',
+                billing_reason: 'subscription_cycle',
+                amount_paid: paid ? 1000 : 0,
+                attempt_count: 1,
+                status_transitions: { paid_at: paid ? dueAt / 1000 : null },
+                lines: {
+                    data: [
+                        {
+                            ...first.lines.data[0],
+                            period: { start: dueAt / 1000, end: Date.parse('2026-04-01') / 1000 },
+                        },
+                    ],
+                },
+            };
+        };
+        const accounts = ['renewed', 'failed', 'canceled', 'other'].map((username) => ({
+            username,
+            createdAt: '2026-01-01',
+        }));
+        const stripe = {
+            invoices: {
+                list: () => [
+                    renewal('renewed', true),
+                    renewal('failed', false),
+                    ...accounts.map(({ username }) => firstInvoice(username)),
+                ],
+            },
+        } as unknown as Stripe;
+        const canceled = new Map([
+            [
+                'sub_canceled',
+                {
+                    at: dueAt,
+                    reason: 'cancellation_requested' as const,
+                },
+            ],
+        ]);
+        const immature = await readPaymentAnalytics(
+            stripe,
+            accounts,
+            undefined,
+            new Date('2026-03-10'),
+            canceled,
+        );
+        expect(immature.renewals).toEqual([]);
+        const mature = await readPaymentAnalytics(
+            stripe,
+            accounts,
+            undefined,
+            new Date('2026-03-20'),
+            canceled,
+        );
+        expect(mature.renewals).toEqual([
+            {
+                month: '2026-03',
+                interval: 'month',
+                tier: 'LECTURE',
+                renewed: 1,
+                failed: 1,
+                canceled: 1,
+                other: 1,
+            },
+        ]);
+        expect(mature.firstPaidAt.get('renewed')).toBe(Date.parse('2026-02-01'));
     });
 
     it('excludes known historical Wix subscribers and payments predating account creation', async () => {

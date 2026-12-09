@@ -4,10 +4,12 @@ import {
     ADMIN_PAID_TIERS,
     AdminFirstPaymentMetrics,
     AdminFirstPaymentMonth,
+    AdminJourneyRenewal,
     AdminPaidTier,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import type Stripe from 'stripe';
 import { toPaidTier, wixDay, WixExport } from './lifetime';
+import { starterGroupOf } from './starterProgress';
 import { StatsUser } from './stats';
 
 const DAY_MS = 86_400_000;
@@ -15,6 +17,14 @@ const DAY_MS = 86_400_000;
 interface Payment {
     paidAt: number;
     tier: AdminPaidTier;
+    subscription: string;
+    dueAt: number;
+    interval?: 'month' | 'year';
+}
+
+export interface SubscriptionEnd {
+    at: number;
+    reason?: Stripe.Subscription.CancellationDetails.Reason | null;
 }
 
 interface PaymentTiming {
@@ -58,12 +68,17 @@ function metrics(payments: PaymentTiming[]): AdminFirstPaymentMetrics {
 /** Scans paid invoices before picking the earliest payment for each account. A first
  * positive payment can arrive on a recurring invoice after a free trial or promotion.
  */
-export async function readFirstPayments(
+export async function readPaymentAnalytics(
     stripe: Stripe,
     users: StatsUser[],
     wix: WixExport | undefined,
     now: Date,
-): Promise<AdminFirstPaymentMonth[]> {
+    subscriptionEnds?: ReadonlyMap<string, SubscriptionEnd>,
+): Promise<{
+    months: AdminFirstPaymentMonth[];
+    firstPaidAt: Map<string, number>;
+    renewals: AdminJourneyRenewal[];
+}> {
     const byUsername = new Map(users.map((user) => [user.username, user]));
     const byCustomer = new Map<string, StatsUser>();
     for (const user of users) {
@@ -73,10 +88,37 @@ export async function readFirstPayments(
     }
 
     const first = new Map<StatsUser, Payment>();
-    for await (const invoice of stripe.invoices.list({ status: 'paid', limit: 100 })) {
+    const cycles = new Map<string, { paidAt: number; attempted: boolean }>();
+    for await (const invoice of stripe.invoices.list(
+        subscriptionEnds ? { limit: 100 } : { status: 'paid', limit: 100 },
+    )) {
+        const subscription =
+            typeof invoice.subscription === 'string'
+                ? invoice.subscription
+                : invoice.subscription?.id;
         const paidAt = (invoice.status_transitions.paid_at ?? 0) * 1000;
+        if (subscriptionEnds && subscription && invoice.billing_reason === 'subscription_cycle') {
+            const charge = invoice.lines.data.find(
+                (line) => line.type === 'subscription' && !line.proration,
+            );
+            const start = charge?.period?.start;
+            const key = `${subscription}:${start}`;
+            const cycle = cycles.get(key);
+            const successful = invoice.status === 'paid' && !invoice.paid_out_of_band;
+            if (start)
+                cycles.set(key, {
+                    paidAt: Math.min(
+                        cycle?.paidAt ?? Infinity,
+                        successful && paidAt > 0 ? paidAt : Infinity,
+                    ),
+                    attempted:
+                        !!cycle?.attempted ||
+                        (invoice.attempt_count > 0 &&
+                            (invoice.status === 'open' || invoice.status === 'uncollectible')),
+                });
+        }
         if (
-            !invoice.subscription ||
+            !subscription ||
             invoice.paid_out_of_band ||
             invoice.amount_paid <= 0 ||
             paidAt <= 0 ||
@@ -108,8 +150,16 @@ export async function readFirstPayments(
             byUsername.get(plan.metadata?.username ?? '') ??
             (customer && byCustomer.get(customer));
         if (!user || (first.get(user)?.paidAt ?? Infinity) <= paidAt) continue;
+        const recurring = plan.price?.recurring;
         first.set(user, {
             paidAt,
+            subscription,
+            dueAt: (plan.period?.end ?? 0) * 1000,
+            interval:
+                recurring?.interval_count === 1 &&
+                (recurring.interval === 'month' || recurring.interval === 'year')
+                    ? recurring.interval
+                    : undefined,
             tier: toPaidTier(
                 plan.price?.metadata.tier ?? metadata?.originalTier ?? plan.metadata?.originalTier,
             ),
@@ -127,7 +177,9 @@ export async function readFirstPayments(
     }
 
     const months = new Map<string, Record<AdminPaidTier, PaymentTiming[]>>();
-    for (const [user, { paidAt, tier }] of first) {
+    const firstPaidAt = new Map<string, number>();
+    const renewals = new Map<string, AdminJourneyRenewal>();
+    for (const [user, { paidAt, tier, subscription, dueAt, interval }] of first) {
         const createdAt = Date.parse(user.createdAt ?? '');
         if (
             !Number.isFinite(createdAt) ||
@@ -139,6 +191,31 @@ export async function readFirstPayments(
             (email) => email && (wixStarts.get(email.trim().toLowerCase()) ?? Infinity) <= paidAt,
         );
         if (paidThroughWix) continue;
+        firstPaidAt.set(user.username, paidAt);
+        const deadline = dueAt + 14 * DAY_MS;
+        if (subscriptionEnds && interval && dueAt > paidAt && deadline <= now.getTime()) {
+            const month = new Date(dueAt).toISOString().slice(0, 7);
+            const ratingGroup = starterGroupOf(user.dojoCohort);
+            const key = `${month}:${tier}:${interval}:${ratingGroup ?? ''}`;
+            const row = renewals.get(key) ?? {
+                month,
+                ratingGroup,
+                tier,
+                interval,
+                renewed: 0,
+                canceled: 0,
+                failed: 0,
+                other: 0,
+            };
+            const cycle = cycles.get(`${subscription}:${dueAt / 1000}`);
+            const end = subscriptionEnds.get(subscription);
+            const ended = end && end.at <= deadline;
+            if (cycle && cycle.paidAt <= deadline) row.renewed++;
+            else if (cycle?.attempted || (ended && end.reason === 'payment_failed')) row.failed++;
+            else if (ended && end.reason === 'cancellation_requested') row.canceled++;
+            else row.other++;
+            renewals.set(key, row);
+        }
         const key = new Date(paidAt).toISOString().slice(0, 7);
         let month = months.get(key);
         if (!month) {
@@ -148,7 +225,7 @@ export async function readFirstPayments(
         month[tier].push({ paidAt, createdAt });
     }
 
-    return [...months.keys()].sort().map((month) => {
+    const paymentMonths = [...months.keys()].sort().map((month) => {
         const payments = months.get(month)!;
         const tiers: AdminFirstPaymentMonth['tiers'] = {};
         for (const tier of ADMIN_PAID_TIERS) {
@@ -156,4 +233,14 @@ export async function readFirstPayments(
         }
         return { month, all: metrics(ADMIN_PAID_TIERS.flatMap((tier) => payments[tier])), tiers };
     });
+    return { months: paymentMonths, firstPaidAt, renewals: [...renewals.values()] };
+}
+
+export async function readFirstPayments(
+    stripe: Stripe,
+    users: StatsUser[],
+    wix: WixExport | undefined,
+    now: Date,
+): Promise<AdminFirstPaymentMonth[]> {
+    return (await readPaymentAnalytics(stripe, users, wix, now)).months;
 }

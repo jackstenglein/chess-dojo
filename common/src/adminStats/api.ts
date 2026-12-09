@@ -474,6 +474,47 @@ export interface AdminFirstPaymentMonth {
     tiers: Partial<Record<AdminPaidTier, AdminFirstPaymentMetrics>>;
 }
 
+export interface AdminJourneyRate {
+    count: number;
+    eligible: number;
+}
+
+export interface AdminJourneyMonth {
+    month: string;
+    conversion?: Record<7 | 30 | 90, AdminJourneyRate>;
+    activation: AdminJourneyRate;
+    firstTasks: Record<string, number>;
+    retention: { starter: AdminJourneyRate; other: AdminJourneyRate };
+}
+
+export interface AdminJourneyStarterTask {
+    name: string;
+    assigned: number;
+    eligible: number;
+    completedWithin7Days: number;
+    completed: number;
+    medianDays: number | null;
+}
+
+export interface AdminJourneyRenewal {
+    month: string;
+    ratingGroup?: AdminStarterGroup;
+    tier: AdminPaidTier;
+    interval: 'month' | 'year';
+    renewed: number;
+    canceled: number;
+    failed: number;
+    other: number;
+}
+
+export type AdminJourneyGroup = 'all' | AdminStarterGroup;
+
+export interface AdminMemberJourney {
+    ratingGroups: Partial<Record<AdminJourneyGroup, AdminJourneyMonth[]>>;
+    starterTasks: Partial<Record<AdminJourneyGroup, AdminJourneyStarterTask[]>>;
+    renewals?: AdminJourneyRenewal[];
+}
+
 /** Paid members and how many of them logged training, in each period of one grouping. */
 export interface AdminDashboardActivity {
     /** The periods, oldest first: days and week Mondays as YYYY-MM-DD, months as YYYY-MM, years as YYYY. */
@@ -525,6 +566,7 @@ export interface AdminDashboard {
     customPlanUsage?: AdminCustomPlanUsage;
     /** First successful subscription payments, by payment month. */
     firstPayments?: AdminFirstPaymentMonth[];
+    memberJourney?: AdminMemberJourney;
 }
 
 /** How many of the members who joined since a plan launched took it up, one value per day (UTC). */
