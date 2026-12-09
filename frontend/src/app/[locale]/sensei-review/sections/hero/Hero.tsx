@@ -16,21 +16,11 @@ import { useOpeningLayout } from './openingLayout';
 /** Its place in the entrance: the eyebrow is 0, the display comes last. */
 const enter = (index: number) => ({ '--i': index }) as CSSProperties;
 
-/** The H1 in Anton, with the key phrase in orange over a hand-drawn stroke, as on /class. */
+/** The H1 in Anton, with the key phrase in orange. */
 function Title() {
     return (
         <h1 id={titleId(ANCHORS.hero)} className={`${s.h1} ${h.h1} ${h.enter}`} style={enter(1)}>
-            {HERO.h1.before}{' '}
-            <span className={h.key}>
-                {HERO.h1.key}
-                <svg viewBox='0 0 600 22' preserveAspectRatio='none' aria-hidden>
-                    <path
-                        d='M4 15 C 120 5, 260 3, 330 7 S 520 12, 596 6'
-                        pathLength={1}
-                        vectorEffect='non-scaling-stroke'
-                    />
-                </svg>
-            </span>
+            {HERO.h1.before} <span className={h.key}>{HERO.h1.key}</span>
             {HERO.h1.after}
         </h1>
     );

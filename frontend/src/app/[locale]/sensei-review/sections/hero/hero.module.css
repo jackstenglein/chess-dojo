@@ -2,9 +2,9 @@
 
 /*
  * The entrance is one sequence in CSS. It starts with the first paint and waits for no
- * script: the five text parts rise one after another (--i is their place), the H1 stroke
- * draws, the display arrives and its screen turns on (display.module.css). The pace is
- * HERO_PACE's (motion.ts, the --hero-* variables): calm, with the first parts on time.
+ * script: the five text parts rise one after another (--i is their place), the display
+ * arrives and its screen turns on (display.module.css). The pace is HERO_PACE's (motion.ts,
+ * the --hero-* variables): calm, with the first parts on time.
  * Every part rests in its finished state, so nothing is hidden where animation is off.
  */
 
@@ -64,35 +64,8 @@
 }
 
 .key {
-    position: relative;
     color: var(--orange);
     white-space: nowrap;
-}
-
-.key svg {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -0.1em;
-    width: 100%;
-    height: 0.16em;
-    overflow: visible;
-}
-
-.key path {
-    fill: none;
-    stroke: var(--orange);
-    stroke-width: 5;
-    stroke-linecap: round;
-    stroke-dasharray: 1;
-    animation: draw var(--hero-stroke, 1500ms) var(--ease-out) var(--hero-stroke-at, 650ms)
-        backwards;
-}
-
-@keyframes draw {
-    from {
-        stroke-dashoffset: 1;
-    }
 }
 
 /* Centred lines read best at even lengths, with no short last line. */

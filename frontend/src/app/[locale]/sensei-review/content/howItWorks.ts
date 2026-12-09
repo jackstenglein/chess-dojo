@@ -13,7 +13,7 @@ export const HOW_IT_WORKS = {
         {
             key: 'team',
             title: 'Join a team at your rating',
-            body: 'Staff place you on the review team for your rating. Each team has about ten players and a private Discord channel.',
+            body: 'Staff place you on the review team for your rating. Each team has four to eight players and a private Discord channel.',
         },
         {
             key: 'train',
@@ -46,7 +46,7 @@ export const SCENES = {
         /** A rating inside a real band (1300-1600), so the matching team is Lasker. */
         rating: 1480,
         team: 'Lasker',
-        note: 'About ten players and a private Discord channel',
+        note: 'Four to eight players and a private Discord channel',
     },
     train: {
         title: 'Training plan',
