@@ -17,6 +17,8 @@ import { swapInPlan } from './swapTask';
 export interface UseTrainingPlanResponse {
     /** The request for fetching requirements. */
     request: Request<never>;
+    /** Whether the full task lists have arrived, not just a few tasks fetched one by one. */
+    requirementsLoaded: boolean;
     /** The requirements in the given cohort. */
     requirements: Requirement[];
     /** All the requirements in the training plan, across all cohorts. */
@@ -76,8 +78,15 @@ export interface UseTrainingPlanResponse {
 export function useTrainingPlan(user: User, cohort?: string): UseTrainingPlanResponse {
     const { user: currentUser, updateUser } = useAuth();
     const api = useApi();
-    const { request, requirements: allRequirements } = useRequirements(ALL_COHORTS, false);
-    const { requirements } = useRequirements(cohort || user.dojoCohort, false);
+    const {
+        request,
+        requirements: allRequirements,
+        isLoaded: allLoaded,
+    } = useRequirements(ALL_COHORTS, false);
+    const { requirements, isLoaded: cohortLoaded } = useRequirements(
+        cohort || user.dojoCohort,
+        false,
+    );
     const activePlan = useMemo(() => getActivePlan(user), [user]);
     const pinnedTasks = useMemo(() => {
         // Pins belong to a plan: with a custom plan active, only its tasks can be pinned.
@@ -185,6 +194,7 @@ export function useTrainingPlan(user: User, cohort?: string): UseTrainingPlanRes
     return {
         user,
         request,
+        requirementsLoaded: allLoaded && cohortLoaded,
         requirements,
         allRequirements,
         activePlan,
@@ -230,7 +240,14 @@ export interface UseWeeklyTrainingPlanResponse extends UseTrainingPlanResponse {
 export function useWeeklyTrainingPlan(user: User): UseWeeklyTrainingPlanResponse {
     const api = useApi();
     const trainingPlan = useTrainingPlan(user);
-    const { pinnedTasks, requirements, allRequirements, activePlan, isCurrentUser } = trainingPlan;
+    const {
+        pinnedTasks,
+        requirements,
+        allRequirements,
+        activePlan,
+        isCurrentUser,
+        requirementsLoaded,
+    } = trainingPlan;
     const { entries: timeline } = useTimelineContext();
 
     const planTaskIds = useMemo(
@@ -282,7 +299,9 @@ export function useWeeklyTrainingPlan(user: User): UseWeeklyTrainingPlanResponse
         }, [user, requirements, allRequirements, planTimeline, planTaskIds, activePlan]);
 
     const savedPlan = user.weeklyPlan;
-    const isLoading = requirements.length === 0;
+    // Wait for the full task lists: with only a few tasks cached, the plan would give a
+    // whole day to one task and save it, and today's tasks then stay fixed.
+    const isLoading = !requirementsLoaded || requirements.length === 0;
     useEffect(() => {
         const tasks = planTasksToSave(savedPlan, suggestionsByDay, endDate);
         if (

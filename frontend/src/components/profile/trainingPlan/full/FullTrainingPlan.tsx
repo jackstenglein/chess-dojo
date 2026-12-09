@@ -42,6 +42,7 @@ export function FullTrainingPlan({
         user,
         timeline,
         request: requirementRequest,
+        requirementsLoaded,
         allRequirements,
         activePlan,
         pinnedTasks,
@@ -114,7 +115,7 @@ export function FullTrainingPlan({
         return <FreeCustomPlanView plan={activePlan} />;
     }
 
-    if (requirementRequest.isLoading() || sections.length === 0) {
+    if (requirementRequest.isLoading() || !requirementsLoaded || sections.length === 0) {
         return <LoadingPage />;
     }
 
