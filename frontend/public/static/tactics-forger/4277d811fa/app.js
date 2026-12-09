@@ -53,7 +53,7 @@ function mirrorPageToSite() {
     window.parent.history.replaceState(window.parent.history.state, '', `${loc.pathname}${loc.search}${hash}`);
   } catch {}
 }
-const cloud = { ready: false, version: 0, username: null, cohort: null, free: false, timer: 0, saving: false, again: false };
+const cloud = { ready: false, version: 0, username: null, cohort: null, free: false, admin: false, timer: 0, saving: false, again: false };
 // Offline play (see the Offline section).
 const UNSYNCED_KEY = 'tacticsLadder.unsynced';
 let activeNav = null; // the side-nav item for the current page (a tab key on tab pages)
@@ -2385,7 +2385,7 @@ async function loadPool(scope, picked = []) {
   }
   const keys = picked.length ? picked : scope.keys;
   const themes = await Promise.all(keys.map((k) => loadTheme(k, scope.track)));
-  return themes.flatMap((t) => t.sets.flatMap((st) => st.puzzles.map((p) => ({ ...p, key: t.key, track: scope.track }))));
+  return themes.flatMap((t) => t.sets.flatMap((st) => livePuzzles(st.puzzles).map((p) => ({ ...p, key: t.key, track: scope.track }))));
 }
 const shuffle = (a) => {
   for (let i = a.length - 1; i > 0; i--) {
@@ -2740,7 +2740,7 @@ async function showPlacement() {
   $app.replaceChildren(el('<div class="loading">Loading the placement test…</div>'));
   const pool = (await Promise.all(PLACEMENT.keys.map((k) => loadTheme(k, 'tactics').catch(() => null))))
     .filter(Boolean)
-    .flatMap((t) => t.sets.flatMap((st) => st.puzzles.map((p) => ({ ...p, key: t.key, track: 'tactics' }))));
+    .flatMap((t) => t.sets.flatMap((st) => livePuzzles(st.puzzles).map((p) => ({ ...p, key: t.key, track: 'tactics' }))));
   const used = new Set();
   const nearest = (target) => {
     const free = pool.filter((p) => !used.has(p.id));
@@ -2892,7 +2892,7 @@ async function showCalibration(tr) {
   const pools = {};
   for (const t of loaded.filter(Boolean)) {
     const u = unitOf(tr, t.key);
-    let ps = t.sets.flatMap((st) => st.puzzles.map((p) => ({ ...p, key: t.key, track: tr })));
+    let ps = t.sets.flatMap((st) => livePuzzles(st.puzzles).map((p) => ({ ...p, key: t.key, track: tr })));
     if (tr === 'endgames') ps = ps.filter((p) => endgamePieces(p.fen) <= 4); // at most 4 pieces in all: Lichess's endgame tag lets in busy boards
     (pools[u] ??= []).push(...ps);
   }
@@ -3529,7 +3529,7 @@ function showReview() {
 async function startReviewRun({ order = 'random', key = null } = {}) {
   const pool = reviewIds().filter((id) => !key || puzzleRec(id).k === key);
   const ids = (order === 'random' ? shuffle(pool.slice()) : pool).slice(0, SET_SIZE * 3);
-  const found = (await Promise.all(ids.map(findPuzzle))).filter(Boolean).slice(0, SET_SIZE);
+  const found = livePuzzles((await Promise.all(ids.map(findPuzzle))).filter(Boolean)).slice(0, SET_SIZE);
   if (!found.length) return toast('Those puzzles are no longer in the puzzle data.');
   const left = () => reviewIds().filter((id) => !key || puzzleRec(id).k === key).length;
   const what = `${key ? esc(themeName(key)) : 'Puzzles you missed on the first try'} · ${order === 'random' ? 'random order' : 'oldest first'}`;
@@ -3556,9 +3556,16 @@ async function startReviewRun({ order = 'random', key = null } = {}) {
 // 'votes'); off the site they stay in this browser. A puzzle's score is ups minus downs. The Top
 // Puzzles tab lists the best (score above 0) and worst (below 0) puzzles, sortable by votes.
 const VOTES_KEY = 'tacticsLadder.votes';
-const votes = { mine: {}, all: new Map(), loaded: false, loading: null };
+// Puzzles an admin removed (id -> {puzzleId, key, rating, removedAt}) are skipped everywhere.
+// Saved progress on them is kept. The list is kept here too so it works offline.
+const REMOVED_KEY = 'tacticsLadder.removed';
+const votes = { mine: {}, all: new Map(), removed: new Map(), loaded: false, loading: null };
 try { votes.mine = JSON.parse(localStorage.getItem(VOTES_KEY) || '{}') || {}; } catch {}
+try { votes.removed = new Map((JSON.parse(localStorage.getItem(REMOVED_KEY) || '[]') || []).map((r) => [r.puzzleId, r])); } catch {}
 const keepMyVotes = () => { try { localStorage.setItem(VOTES_KEY, JSON.stringify(votes.mine)); } catch {} };
+const keepRemoved = () => { try { localStorage.setItem(REMOVED_KEY, JSON.stringify([...votes.removed.values()])); } catch {} };
+const isRemoved = (id) => votes.removed.has(id);
+const livePuzzles = (ps) => (votes.removed.size ? ps.filter((p) => !votes.removed.has(p.id)) : ps);
 // Off the site the only votes are yours (kept with the puzzle's key and rating).
 function localVoteTotals() {
   const all = new Map();
@@ -3579,6 +3586,8 @@ function loadVotes(force = false) {
   votes.loading = askHost('votes').then((res) => {
     if (!res.ok) throw new Error(`votes ${res.status}`);
     votes.all = new Map(res.data.puzzles.map((p) => [p.puzzleId, p]));
+    votes.removed = new Map((res.data.removed ?? []).map((r) => [r.puzzleId, r]));
+    keepRemoved();
     // The server has your votes on every device; keep them here with each puzzle's key and rating.
     const mine = {};
     for (const [id, v] of Object.entries(res.data.mine)) {
@@ -3613,6 +3622,20 @@ function castVote(p, v) {
       .then((res) => { if (!res.ok) throw new Error(); })
       .catch(() => toast('Couldn’t save your vote. Try again in a moment.'));
   }
+}
+// Admins: takes a puzzle out of the app for everyone (removed = true) or puts it back.
+function setRemoved(t, removed) {
+  if (!HOSTED || !cloud.admin) return;
+  const row = { puzzleId: t.puzzleId, key: t.key, rating: t.rating };
+  if (removed) votes.removed.set(t.puzzleId, { ...row, removedAt: new Date().toISOString() });
+  else votes.removed.delete(t.puzzleId);
+  keepRemoved();
+  return askHost('removePuzzle', { ...row, removed })
+    .then((res) => { if (!res.ok) throw new Error(); })
+    .catch(() => {
+      toast('Couldn’t save that. Try again in a moment.');
+      return loadVotes(true);
+    });
 }
 const THUMB_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 10.5V20H4.5a1 1 0 01-1-1v-7.5a1 1 0 011-1H7z"/><path d="M7 10.5l3.6-6.6a1.6 1.6 0 013 .8V9h5.1a2 2 0 012 2.3l-1.2 7a2 2 0 01-2 1.7H7"/></svg>';
 const THUMB_DOWN = `<span class="flip">${THUMB_UP}</span>`;
@@ -3668,6 +3691,7 @@ async function showTopPuzzles() {
     <section class="panel" id="vtTop"><div class="empty-card">Loading votes…</div></section>
     <h2 class="vt-h2">Worst Puzzles</h2>
     <section class="panel" id="vtWorst"></section>
+    ${HOSTED && cloud.admin ? '<h2 class="vt-h2">Removed Puzzles</h2><section class="panel" id="vtRemoved"></section>' : ''}
   </div>`);
   $app.replaceChildren(page);
   await loadVotes(true);
@@ -3675,6 +3699,7 @@ async function showTopPuzzles() {
   const score = (t) => t.up - t.down;
   const sortKey = ['score', 'up', 'down', 'total', 'rating'].includes(ts.sort) ? ts.sort : 'score';
   const tabOf = (k) => TRACKS[splitKey(k)[0]]?.label ?? '';
+  const admin = HOSTED && cloud.admin;
   const fill = (box, worst) => {
     const by = {
       score: (a, b) => (worst ? score(a) - score(b) : score(b) - score(a)),
@@ -3683,7 +3708,7 @@ async function showTopPuzzles() {
       total: (a, b) => b.up + b.down - (a.up + a.down),
       rating: (a, b) => b.rating - a.rating,
     };
-    const list = [...votes.all.values()].filter((t) => (worst ? score(t) < 0 : score(t) > 0));
+    const list = [...votes.all.values()].filter((t) => !isRemoved(t.puzzleId) && (worst ? score(t) < 0 : score(t) > 0));
     list.sort((a, b) => by[sortKey](a, b) || by.score(a, b) || b.up + b.down - (a.up + a.down));
     const shown = list.slice(0, 100);
     const th = (k, label) => `<th><button type="button" class="vt-sort ${sortKey === k ? 'on' : ''}" data-sort="${k}">${label}${sortKey === k ? ' ▾' : ''}</button></th>`;
@@ -3694,7 +3719,7 @@ async function showTopPuzzles() {
            <td>${i + 1}</td><td><a href="https://lichess.org/training/${esc(t.puzzleId)}" target="_blank" rel="noopener">${esc(t.puzzleId)}</a></td>
            <td>${esc(themeName(t.key))}</td><td>${tabOf(t.key)}</td><td>${t.rating}</td>
            <td class="vt-score ${score(t) > 0 ? 'pos' : 'neg'}">${fmtScore(score(t))}</td><td>${t.up}</td><td>${t.down}</td><td>${t.up + t.down}</td>
-           <td><button type="button" class="btn ghost small vt-go">Solve</button></td></tr>`).join('')}</tbody></table></div>
+           <td><button type="button" class="btn ghost small vt-go">Solve</button>${admin ? '<button type="button" class="btn ghost small vt-rm" title="Take this puzzle out of the app for everyone. Saved progress is kept.">Remove</button>' : ''}</td></tr>`).join('')}</tbody></table></div>
          ${list.length > shown.length ? `<p class="muted">Showing the first 100 of ${list.length.toLocaleString()}.</p>` : ''}`
       : `<div class="empty-card">${worst ? 'No puzzles have more thumbs down than up yet.' : 'No puzzles have been voted up yet.'}</div>`;
     box.querySelectorAll('.vt-sort').forEach((b) => {
@@ -3712,9 +3737,36 @@ async function showTopPuzzles() {
         play([{ puzzleId: tr.dataset.id, key: tr.dataset.k }]);
       };
     });
+    box.querySelectorAll('.vt-rm').forEach((b) => {
+      b.onclick = () => {
+        const t = votes.all.get(b.closest('.vt-row').dataset.id);
+        if (!t || !confirm(`Remove puzzle ${t.puzzleId} for everyone? Saved progress is kept, and you can put it back.`)) return;
+        b.disabled = true;
+        Promise.resolve(setRemoved(t, true)).then(() => showTopPuzzles());
+      };
+    });
+  };
+  // Admins: puzzles taken out of the app, newest first, with a button to put each back.
+  const fillRemoved = (box) => {
+    const list = [...votes.removed.values()].sort((a, b) => (b.removedAt || '').localeCompare(a.removedAt || ''));
+    box.innerHTML = list.length
+      ? `<div class="vt-scroll"><table class="theme-table vt-table"><thead><tr><th>Puzzle</th><th>Theme</th><th>Tab</th><th>Rating</th><th>Removed</th><th></th></tr></thead><tbody>
+         ${list.map((t) => `<tr class="vt-row" data-id="${esc(t.puzzleId)}">
+           <td><a href="https://lichess.org/training/${esc(t.puzzleId)}" target="_blank" rel="noopener">${esc(t.puzzleId)}</a></td>
+           <td>${esc(themeName(t.key))}</td><td>${tabOf(t.key)}</td><td>${t.rating}</td>
+           <td>${t.removedAt ? new Date(t.removedAt).toLocaleDateString() : ''}</td>
+           <td><button type="button" class="btn ghost small vt-restore">Put back</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty-card">No puzzles have been removed.</div>';
+    box.querySelectorAll('.vt-restore').forEach((b) => {
+      b.onclick = () => {
+        b.disabled = true;
+        Promise.resolve(setRemoved(votes.removed.get(b.closest('.vt-row').dataset.id), false)).then(() => showTopPuzzles());
+      };
+    });
   };
   fill(page.querySelector('#vtTop'), false);
   fill(page.querySelector('#vtWorst'), true);
+  if (admin) fillRemoved(page.querySelector('#vtRemoved'));
 }
 function startVotedRun(puzzles, which) {
   const worst = which === 'worst';
@@ -4904,7 +4956,9 @@ async function showPlay(key, flat) {
   const cleared = Object.values(tp.stars).filter((s) => s > 0).length;
   const known = set.puzzles.filter((p) => isSolved(p.id)).length;
   const tr = track;
-  const setPuzzles = set.puzzles.map((p) => ({ ...p, key, track: tr }));
+  // Puzzles an admin removed are skipped and count as solved, so the set is still out of 10.
+  const removedN = set.puzzles.length - livePuzzles(set.puzzles).length;
+  const setPuzzles = livePuzzles(set.puzzles).map((p) => ({ ...p, key, track: tr }));
   playRun({
     mode: 'set',
     puzzles: setPuzzles,
@@ -4919,12 +4973,12 @@ async function showPlay(key, flat) {
         <div class="bar"><div style="width:${pct(cleared, theme.sets.length)}%"></div></div>
       </div>`,
     rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : '',
-    passScore: PASS_SCORE,
+    passScore: PASS_SCORE - removedN,
     finish: finishSet,
   });
 
   function finishSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
-    const score = results.filter(Boolean).length;
+    const score = results.filter(Boolean).length + removedN;
     const prev = tp.stars[flat] || 0;
     const practice = waitMs > 0 && prev === 0; // started while waiting: can't clear it this time
     const stars = practice ? 0 : starsFor(score);
@@ -5816,6 +5870,8 @@ async function waitForHost(timeoutMs = 15000) {
     try {
       const hi = await Promise.race([askHost('hello'), new Promise((_, no) => setTimeout(no, 700))]);
       cloud.free = !!hi?.free; // free plan: daily time limit (see FREE_DAILY_MS)
+      cloud.admin = !!hi?.admin; // admins can remove puzzles on the Top Puzzles page
+      loadVotes(); // the removed-puzzle list, before any set is played
       if (hi?.cohort && hi.cohort !== cloud.cohort) {
         cloud.cohort = hi.cohort; // for the rating start and the starting place
         if (!progress.start?.[track] && !location.hash.includes('/play/')) route();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tallyVotes, VoteRow } from './votes';
+import { REMOVED_ROW, tallyVotes, VoteRow } from './votes';
 
 const row = (puzzleId: string, username: string, vote: 1 | -1): VoteRow => ({
     puzzleId,
@@ -21,9 +21,30 @@ describe('tallyVotes', () => {
             { puzzleId: 'b', key: 'fork', rating: 1200, up: 0, down: 1 },
         ]);
         expect(out.mine).toEqual({ a: 1, b: -1 });
+        expect(out.removed).toEqual([]);
+    });
+
+    it('lists removed puzzles and leaves them out of the totals', () => {
+        const removal: VoteRow = {
+            ...row('b', REMOVED_ROW, -1),
+            vote: 0,
+            removedBy: 'admin',
+        };
+        const out = tallyVotes([row('a', 'x', 1), row('b', 'x', -1), removal], 'x');
+        expect(out.puzzles).toEqual([{ puzzleId: 'a', key: 'fork', rating: 1200, up: 1, down: 0 }]);
+        expect(out.mine).toEqual({ a: 1, b: -1 });
+        expect(out.removed).toEqual([
+            {
+                puzzleId: 'b',
+                key: 'fork',
+                rating: 1200,
+                removedAt: '2026-12-09T00:00:00.000Z',
+                removedBy: 'admin',
+            },
+        ]);
     });
 
     it('returns nothing when there are no votes', () => {
-        expect(tallyVotes([], 'x')).toEqual({ puzzles: [], mine: {} });
+        expect(tallyVotes([], 'x')).toEqual({ puzzles: [], mine: {}, removed: [] });
     });
 });

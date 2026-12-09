@@ -1418,3 +1418,4 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .vt-h2 { margin: 28px 0 10px; font-size: 22px; }
 .vt-scroll { max-height: 470px; overflow-y: auto; }
 .vt-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel, #1c1c1e); }
+.vt-table .vt-rm { margin-left: 6px; color: #ff453a; }

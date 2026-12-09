@@ -28,6 +28,7 @@ import {
     GetTacticsForgerLeaderboardResponse,
     GetTacticsForgerProgressResponse,
     GetTacticsForgerPuzzleVotesResponse,
+    RemoveTacticsForgerPuzzleRequest,
     SaveTacticsForgerProgressRequest,
     SaveTacticsForgerProgressResponse,
     VoteTacticsForgerPuzzleRequest,
@@ -237,5 +238,16 @@ export function getTacticsForgerPuzzleVotes(): Promise<
 > {
     return axiosService.get<GetTacticsForgerPuzzleVotesResponse>(`/tactics-trainer/votes`, {
         functionName: 'getTacticsForgerPuzzleVotes',
+    });
+}
+
+/**
+ * Removes a Dojo Tactics Forger puzzle from the app for everyone, or puts it back. Admins only.
+ * Players' saved progress on the puzzle is kept.
+ * @param request The puzzle, whether to remove it, and where it is in the app.
+ */
+export function removeTacticsForgerPuzzle(request: RemoveTacticsForgerPuzzleRequest) {
+    return axiosService.put<Record<string, never>>(`/tactics-trainer/votes/removed`, request, {
+        functionName: 'removeTacticsForgerPuzzle',
     });
 }

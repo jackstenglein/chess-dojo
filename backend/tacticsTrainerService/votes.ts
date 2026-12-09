@@ -7,29 +7,40 @@ import {
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import {
     GetTacticsForgerPuzzleVotesResponse,
+    removeTacticsForgerPuzzleSchema,
     TacticsForgerPuzzleVotes,
+    TacticsForgerRemovedPuzzle,
     voteTacticsForgerPuzzleSchema,
 } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
+    ApiError,
     errToApiGatewayProxyResultV2,
     parseEvent,
     requireUserInfo,
     success,
 } from '../directoryService/api';
-import { dynamo } from '../directoryService/database';
+import { dynamo, getUser } from '../directoryService/database';
 
 /** One row per player per puzzle they voted on: their vote (1 or -1). */
 export const tacticsForgerVotesTable = `${process.env.stage}-tactics-trainer-puzzle-votes`;
 
-/** A stored vote. */
+/**
+ * Removed puzzles are kept in the same table, one row per puzzle under this username. Real
+ * usernames never start with '#'.
+ */
+export const REMOVED_ROW = '#removed';
+
+/** A stored vote, or (username REMOVED_ROW) an admin's removal of the puzzle. */
 export interface VoteRow {
     puzzleId: string;
     username: string;
-    vote: 1 | -1;
+    vote: 1 | -1 | 0;
     key: string;
     rating: number;
     updatedAt: string;
+    /** On a removal row: the admin who removed the puzzle. */
+    removedBy?: string;
 }
 
 /**
@@ -60,6 +71,50 @@ export const voteHandler: APIGatewayProxyHandlerV2 = async (event) => {
             };
             await dynamo.send(
                 new PutItemCommand({ TableName: tacticsForgerVotesTable, Item: marshall(row) }),
+            );
+        }
+        return success({});
+    } catch (err) {
+        return errToApiGatewayProxyResultV2(err);
+    }
+};
+
+/**
+ * Handles PUT /tactics-trainer/votes/removed. Lets an admin take a puzzle out of the app for
+ * everyone, or put it back. Players' saved progress on the puzzle is not touched.
+ * @param event The API Gateway proxy event.
+ * @returns An empty success response.
+ */
+export const removeHandler: APIGatewayProxyHandlerV2 = async (event) => {
+    try {
+        const { username } = requireUserInfo(event);
+        const request = parseEvent(event, removeTacticsForgerPuzzleSchema);
+        const user = await getUser(username);
+        if (!user.isAdmin) {
+            throw new ApiError({
+                statusCode: 403,
+                publicMessage: 'You must be an admin to remove puzzles',
+            });
+        }
+        if (request.removed) {
+            const row: VoteRow = {
+                puzzleId: request.puzzleId,
+                username: REMOVED_ROW,
+                vote: 0,
+                key: request.key,
+                rating: request.rating,
+                updatedAt: new Date().toISOString(),
+                removedBy: username,
+            };
+            await dynamo.send(
+                new PutItemCommand({ TableName: tacticsForgerVotesTable, Item: marshall(row) }),
+            );
+        } else {
+            await dynamo.send(
+                new DeleteItemCommand({
+                    TableName: tacticsForgerVotesTable,
+                    Key: { puzzleId: { S: request.puzzleId }, username: { S: REMOVED_ROW } },
+                }),
             );
         }
         return success({});
@@ -104,7 +159,21 @@ export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
 export function tallyVotes(rows: VoteRow[], username: string): GetTacticsForgerPuzzleVotesResponse {
     const byPuzzle = new Map<string, TacticsForgerPuzzleVotes>();
     const mine: Record<string, 1 | -1> = {};
+    const removed: TacticsForgerRemovedPuzzle[] = [];
     for (const row of rows) {
+        if (row.username === REMOVED_ROW) {
+            removed.push({
+                puzzleId: row.puzzleId,
+                key: row.key,
+                rating: row.rating,
+                removedAt: row.updatedAt,
+                removedBy: row.removedBy ?? '',
+            });
+        }
+    }
+    const gone = new Set(removed.map((r) => r.puzzleId));
+    for (const row of rows) {
+        if (row.username === REMOVED_ROW || row.vote === 0) continue;
         const p = byPuzzle.get(row.puzzleId) ?? {
             puzzleId: row.puzzleId,
             key: row.key,
@@ -117,5 +186,9 @@ export function tallyVotes(rows: VoteRow[], username: string): GetTacticsForgerP
         byPuzzle.set(row.puzzleId, p);
         if (row.username === username) mine[row.puzzleId] = row.vote;
     }
-    return { puzzles: [...byPuzzle.values()].filter((p) => p.up + p.down > 0), mine };
+    return {
+        puzzles: [...byPuzzle.values()].filter((p) => p.up + p.down > 0 && !gone.has(p.puzzleId)),
+        mine,
+        removed,
+    };
 }
