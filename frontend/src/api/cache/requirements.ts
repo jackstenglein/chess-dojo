@@ -9,6 +9,17 @@ import { useCache } from './Cache';
 interface UseRequirementsResponse {
     requirements: Requirement[];
     request: Request<never>;
+    /**
+     * Whether the cohort's full task list has arrived. Until then the cache may hold
+     * only the few tasks fetched one by one (e.g. for pinned tasks), so anything that
+     * needs every task, like the weekly plan, must wait for this.
+     */
+    isLoaded: boolean;
+}
+
+/** The cache key that marks a cohort's full task list as received. */
+function listLoadedKey(cohort: string) {
+    return `list-loaded:${cohort}`;
 }
 
 export function useRequirements(cohort: string, scoreboardOnly: boolean): UseRequirementsResponse {
@@ -45,6 +56,7 @@ export function useRequirements(cohort: string, scoreboardOnly: boolean): UseReq
             cache.requirements.markFetched(cohort);
             api.listRequirements(cohort, false)
                 .then((requirements) => {
+                    cache.requirements.markFetched(listLoadedKey(cohort));
                     cache.requirements.putMany(requirements);
                     request.onSuccess();
                 })
@@ -61,7 +73,11 @@ export function useRequirements(cohort: string, scoreboardOnly: boolean): UseReq
         }
     }, [cohort, cache.requirements, reset]);
 
-    return { requirements, request };
+    const isLoaded =
+        cache.requirements.isFetched(listLoadedKey(ALL_COHORTS)) ||
+        cache.requirements.isFetched(listLoadedKey(cohort));
+
+    return { requirements, request, isLoaded };
 }
 
 interface UseRequirementResponse {
