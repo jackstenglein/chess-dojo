@@ -3641,7 +3641,8 @@
             "endgameTests": "Endspiel-Tests",
             "squareColorDrill": "Feldfarben-Übung",
             "tacticsForger": "Dojo Tactics Forger",
-            "tacticsForgerDescription": "Taktik, Eröffnungen und Endspiele, 400–2000",
+            "tacticsTrainers": "Taktiktrainer",
+            "drills": "Übungen",
             "allRatings": "Alle Bewertungen",
             "beta": "Beta"
         },
@@ -4740,7 +4741,12 @@
                 "ended": "Beendet",
                 "hidden": "Ausgeblendet"
             },
-            "visitors": "nicht angemeldete Besucher"
+            "visitors": "nicht angemeldete Besucher",
+            "statsMembers": "Mitglieder: gesehen von {views, number}",
+            "statsVisitors": "Nicht angemeldete Besucher: gesehen von {views, number}",
+            "statsClicked": "{clicks, number} geklickt",
+            "statsClickedRate": "{clicks, number} geklickt ({rate, number, percent})",
+            "statsClosed": "{closes, number} geschlossen"
         }
     },
     "material": {

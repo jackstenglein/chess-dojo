@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" class="embed">
+<head>
+  <meta charset="utf-8" />
+  <meta name="asset-base" content="/static/board" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Dojo Tactics Forger</title>
+  <link rel="stylesheet" href="vendor/chessground/chessground.base.css" />
+  <link rel="stylesheet" href="vendor/chessground/chessground.brown.css" />
+  <link rel="stylesheet" href="vendor/chessground/chessground.cburnett.css" />
+  <link rel="stylesheet" href="board.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" crossorigin="anonymous" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="apple.css" />
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" id="homeBtn" type="button">
+      <span class="brand-mark">▲</span> Dojo Tactics Forger
+    </button>
+    <div class="stats" id="stats"></div>
+    <a class="cal-strip" id="calStrip" href="#/leaderboard" hidden></a>
+  </header>
+  <div class="layout">
+    <aside class="side-nav">
+      <nav class="nav">
+        <a href="#" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5L12 3.5l8.5 7V20a.5.5 0 01-.5.5h-5v-6h-6v6H4a.5.5 0 01-.5-.5z"/></svg><span>Dashboard</span></a>
+        <a href="#/o" data-nav="openings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5v13.5c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5z"/><path d="M12 6v13.5"/></svg><span>Openings</span></a>
+        <a href="#/m" data-nav="tactics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 2.5L4.5 13.5h6.5l-1 8 9-11h-6.5l1-8z"/></svg><span>Middlegames</span></a>
+        <a href="#/e" data-nav="endgames"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V3.5"/><path d="M5.5 4h12l-2.5 4.5 2.5 4.5h-12"/></svg><span>Endgames</span></a>
+        <a href="#/custom" data-nav="custom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg><span>Custom</span></a>
+        <a href="#/review" data-nav="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 102.6-6.1"/><path d="M3.5 3.5v5h5"/></svg><span>Review</span> <span class="nav-badge" id="reviewBadge" hidden></span></a>
+        <a href="#/stats" data-nav="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg><span>Stats</span></a>
+        <a href="#/sessions" data-nav="sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Sessions</span></a>
+        <a href="#/leaderboard" data-nav="leaderboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5.5a4 4 0 01-8 0V4z"/><path d="M8 6.5H5.5a2.5 2.5 0 002.7 3.2M16 6.5h2.5a2.5 2.5 0 01-2.7 3.2"/><path d="M12 13.5V17M8.5 20.5h7M10 17h4"/></svg><span>Leaderboard</span></a>
+        <a href="#/top" data-nav="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 10.5V20H4.5a1 1 0 01-1-1v-7.5a1 1 0 011-1H7z"/><path d="M7 10.5l3.6-6.6a1.6 1.6 0 013 .8V9h5.1a2 2 0 012 2.3l-1.2 7a2 2 0 01-2 1.7H7"/></svg><span>Top Puzzles</span></a>
+        <a href="#/about" data-nav="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg><span>Info</span></a>
+      </nav>
+      <a class="side-brand" href="#" aria-label="Dojo Tactics Forger home">
+        <img class="side-lockup" src="brand/lockup.png" width="480" height="476" alt="Dojo Tactics Forger">
+      </a>
+    </aside>
+    <main id="app"></main>
+    <aside id="todayPanel" class="today-panel" aria-label="Your ranks and today's progress">
+      <div id="calBox" class="cal-box"></div>
+      <div id="sideStats" class="side-stats"></div>
+      <div id="todayBox"></div>
+    </aside>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

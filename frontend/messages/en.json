@@ -3641,7 +3641,8 @@
             "endgameTests": "Endgame Tests",
             "squareColorDrill": "Square Color Drill",
             "tacticsForger": "Dojo Tactics Forger",
-            "tacticsForgerDescription": "Tactics, openings and endgames, 400–2000",
+            "tacticsTrainers": "Tactics Trainers",
+            "drills": "Drills",
             "allRatings": "All Ratings",
             "beta": "Beta"
         },
@@ -4740,7 +4741,12 @@
                 "ended": "Ended",
                 "hidden": "Hidden"
             },
-            "visitors": "signed-out visitors"
+            "visitors": "signed-out visitors",
+            "statsMembers": "Members: seen by {views, number}",
+            "statsVisitors": "Signed-out visitors: seen by {views, number}",
+            "statsClicked": "{clicks, number} clicked",
+            "statsClickedRate": "{clicks, number} clicked ({rate, number, percent})",
+            "statsClosed": "{closes, number} closed"
         }
     },
     "material": {

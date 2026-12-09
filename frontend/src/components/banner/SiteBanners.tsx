@@ -10,10 +10,11 @@ import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/
 import { Close, Edit } from '@mui/icons-material';
 import { IconButton, Stack, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { MouseEvent, useEffect, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import { BannerEditor } from './BannerEditor';
 import { BannerStrip } from './BannerStrip';
+import { trackBannerEvent } from './trackBanners';
 
 /** The id of the built-in banner, shown when banners can't be loaded. */
 export const DEFAULT_BANNER_ID = 'default-wcc-2026';
@@ -42,6 +43,9 @@ export const DEFAULT_BANNER: Omit<Banner, 'message' | 'linkLabel'> = {
     updatedAt: '2026-11-24T00:00:00.000Z',
     updatedBy: '',
 };
+
+/** How long a click on a banner's button waits for the click to be recorded. */
+const CLICK_WAIT_MS = 500;
 
 /** Who is looking: a member on a tier (maybe an admin), or a visitor not signed in. */
 export type BannerViewer = { tier: SubscriptionTier; isAdmin: boolean } | { visitor: true };
@@ -97,18 +101,51 @@ export function SiteBanners(props: BannerViewer) {
         };
     }, [t, visitor]);
 
-    if (!banners) {
-        return null;
-    }
-
-    const live =
-        tier === undefined
-            ? bannersForVisitors(banners, new Date(loadedAt))
-            : bannersForMember(banners, tier, new Date(loadedAt));
+    const live = !banners
+        ? []
+        : tier === undefined
+          ? bannersForVisitors(banners, new Date(loadedAt))
+          : bannersForMember(banners, tier, new Date(loadedAt));
     const shown = live.filter((b) => isAdmin || !isClosed(b, closed[dismissKey(b)], loadedAt));
+    // Admins' own looks are left out of the counts, as is the built-in banner.
+    const counted = isAdmin ? [] : shown.filter((b) => b.id !== DEFAULT_BANNER_ID);
+    const countedIds = counted.map((b) => b.id).join(',');
+
+    useEffect(() => {
+        if (countedIds) {
+            void trackBannerEvent('view', countedIds.split(','), visitor);
+        }
+    }, [countedIds, visitor]);
+
     if (shown.length === 0) {
         return null;
     }
+
+    const isCounted = (banner: Banner) => !isAdmin && banner.id !== DEFAULT_BANNER_ID;
+
+    // The button leaves the page, which would cut off the request recording the click,
+    // so a plain click waits for it a moment before going. Clicks that open a new tab
+    // leave this page be.
+    const onLinkClick = (event: MouseEvent<HTMLAnchorElement>, banner: Banner) => {
+        if (!isCounted(banner)) {
+            return;
+        }
+        const sent = trackBannerEvent('click', [banner.id], visitor);
+        if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+        ) {
+            return;
+        }
+        event.preventDefault();
+        const href = event.currentTarget.href;
+        void Promise.race([sent, new Promise((r) => setTimeout(r, CLICK_WAIT_MS))]).then(() =>
+            window.location.assign(href),
+        );
+    };
 
     return (
         <>
@@ -119,6 +156,7 @@ export function SiteBanners(props: BannerViewer) {
                         banner={banner}
                         // They span the page under the navbar, so they stay square.
                         corners='none'
+                        onLinkClick={(e) => onLinkClick(e, banner)}
                         actions={
                             isAdmin
                                 ? banner.id !== DEFAULT_BANNER_ID && (
@@ -130,7 +168,7 @@ export function SiteBanners(props: BannerViewer) {
                                               size='small'
                                               onClick={() =>
                                                   setEditing(
-                                                      banners.find((b) => b.id === banner.id),
+                                                      banners?.find((b) => b.id === banner.id),
                                                   )
                                               }
                                           >
@@ -143,12 +181,19 @@ export function SiteBanners(props: BannerViewer) {
                                           aria-label={t('dismiss')}
                                           color='inherit'
                                           size='small'
-                                          onClick={() =>
+                                          onClick={() => {
+                                              if (isCounted(banner)) {
+                                                  void trackBannerEvent(
+                                                      'close',
+                                                      [banner.id],
+                                                      visitor,
+                                                  );
+                                              }
                                               setClosed({
                                                   ...closed,
                                                   [dismissKey(banner)]: Date.now(),
-                                              })
-                                          }
+                                              });
+                                          }}
                                       >
                                           <Close fontSize='small' />
                                       </IconButton>
