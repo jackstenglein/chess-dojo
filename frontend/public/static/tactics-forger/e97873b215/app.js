@@ -2166,7 +2166,8 @@ function showSpecialtyPicker(opts = {}) {
       page.querySelector('#startTraining').onclick = () => {
         saveWhite();
         // Before the Openings rating is placed, its puzzles are the placement ones (ladder puzzles don't count toward it).
-        if (!calibrationStatus('openings').done) return (location.hash = '#/placement/openings');
+        // Once the White placement puzzles are done, placement waits for the Black picks: train the ladder meanwhile.
+        if (calibrationStatus('openings').open) return (location.hash = '#/placement/openings');
         const f = nextFlat(store('openings')[t.key], t.sets);
         location.hash = hrefPlay(t.key, f, 'openings');
       };
