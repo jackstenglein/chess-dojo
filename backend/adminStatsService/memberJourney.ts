@@ -6,6 +6,7 @@ import {
     AdminMemberJourney,
     AdminStarterGroup,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
+import { monthDeadline } from './firstPayments';
 import { SubscriptionHistory } from './lifetime';
 import { starterGroupOf } from './starterProgress';
 import { StatsUser } from './stats';
@@ -165,13 +166,21 @@ export class MemberJourneyBuilder {
             const month = monthOf(member.joined);
             const age = this.now - member.joined;
             const paidAt = payments?.firstPaidAt.get(username);
+            const delay = paidAt === undefined ? Infinity : paidAt - member.joined;
+            const anniversary = monthDeadline(member.joined, 12);
             for (const group of groupKeys(member.ratingGroup)) {
                 const months = groups.get(group) ?? new Map<string, AdminJourneyMonth>();
                 groups.set(group, months);
                 const row = months.get(month) ?? {
                     month,
                     conversion: payments
-                        ? { 7: newRate(), 30: newRate(), 90: newRate() }
+                        ? {
+                              7: newRate(),
+                              30: newRate(),
+                              90: newRate(),
+                              days90To360: newRate(),
+                              afterOneYear: newRate(),
+                          }
                         : undefined,
                     activation: newRate(),
                     firstTasks: Object.create(null) as Record<string, number>,
@@ -182,10 +191,19 @@ export class MemberJourneyBuilder {
                     for (const window of CONVERSION_WINDOWS) {
                         if (age < window * DAY) continue;
                         row.conversion[window].eligible++;
-                        if (paidAt !== undefined && paidAt - member.joined <= window * DAY) {
+                        if (delay <= window * DAY) {
                             row.conversion[window].count++;
                         }
                     }
+                }
+                if (age >= 360 * DAY && row.conversion?.days90To360) {
+                    row.conversion.days90To360.eligible++;
+                    if (delay > 90 * DAY && delay <= 360 * DAY) row.conversion.days90To360.count++;
+                }
+                if (anniversary <= this.now && row.conversion?.afterOneYear) {
+                    row.conversion.afterOneYear.eligible++;
+                    if (paidAt !== undefined && paidAt > anniversary)
+                        row.conversion.afterOneYear.count++;
                 }
                 if (age >= 7 * DAY) {
                     row.activation.eligible++;
