@@ -32,6 +32,7 @@ import { BarChart, LineChart } from '@mui/x-charts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CustomPlanStats } from './CustomPlanStats';
 import { EngagementDetails } from './EngagementDetails';
+import { MemberJourney } from './MemberJourney';
 import { Overview } from './Overview';
 import { Results } from './Results';
 import { SignupStats } from './SignupStats';
@@ -79,7 +80,7 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
     ],
 };
 
-type StatsTab = 'overview' | 'results' | 'details';
+type StatsTab = 'overview' | 'journey' | 'results' | 'details';
 type DetailView = 'accounts' | 'signups' | 'engagement' | 'plan' | 'starter' | 'custom';
 
 export function AdminStats() {
@@ -197,9 +198,12 @@ export function AdminStats() {
                     value={tab}
                     onChange={(_, value: StatsTab) => setTab(value)}
                     sx={{ borderBottom: 1, borderColor: 'divider' }}
+                    variant='scrollable'
+                    scrollButtons='auto'
                     data-testid='admin-stats-tabs'
                 >
                     <Tab value='overview' label='Overview' />
+                    <Tab value='journey' label='Member journey' />
                     <Tab value='results' label='Results' />
                     <Tab value='details' label='Details' />
                 </Tabs>
@@ -214,6 +218,7 @@ export function AdminStats() {
                 )}
 
                 {tab === 'overview' && <Overview />}
+                {tab === 'journey' && <MemberJourney />}
                 {tab === 'results' && <Results />}
 
                 {tab === 'details' && (
