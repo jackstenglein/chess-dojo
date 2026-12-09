@@ -1496,7 +1496,7 @@ function route() {
   if (view === 'standing') return (location.hash = '#/leaderboard'); // old name
   if (view === 'practice') return (location.hash = '#/custom'); // old name
   const nav = isHub ? 'home' : view === 'weekly' ? 'stats'
-    : ['sessions', 'leaderboard', 'custom', 'review', 'stats', 'about'].includes(view) ? view
+    : ['sessions', 'leaderboard', 'custom', 'review', 'stats', 'about', 'top'].includes(view) ? view
     : ['placement', 'calibrate', 'placed'].includes(view) && TRACKS[key] ? key : tr; // placement: light up the tab being placed
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
   activeNav = nav; // the tab ratings in the top bar and side panel light up only on that tab's pages
@@ -1509,6 +1509,7 @@ function route() {
   if (view === 'sessions') return showSessions();
   if (view === 'leaderboard') return showStanding();
   if (view === 'about') return showAbout();
+  if (view === 'top') return showTopPuzzles();
   if (view === 'stats' && key === 'weekly') return showWeekly(flat ? Number(flat) : null);
   if (view === 'stats') return showStats();
   if (view === 'weekly') return (location.hash = '#/stats/weekly'); // old address
@@ -2594,6 +2595,7 @@ function runResult(r, puzzles, { title, again, back, extra = '' }) {
       <div class="solved-note">${solvedCount().toLocaleString()} unique puzzles solved</div>
       ${changes}
       ${extra}
+      ${voteButtons(puzzles.at(-1))}
       <div class="controls center"></div>
     </div>
   </div>`);
@@ -3544,6 +3546,189 @@ async function startReviewRun({ order = 'random', key = null } = {}) {
       again: left() ? [`Review ${Math.min(SET_SIZE, left())} more`, () => startReviewRun({ order, key })] : ['Back to review', () => showReview()],
       back: ['Review queue', () => showReview()],
       extra: `<div class="solved-note">${r.results.filter(Boolean).length} cleared from review · ${left().toLocaleString()} left${key ? ` in ${esc(themeName(key))}` : ''}</div>`,
+    }),
+  });
+}
+
+// ---- Puzzle votes: thumbs up / down, and the Top Puzzles tab ------------------------------
+// Anyone can give a puzzle a thumbs up (+1) or down (-1); clicking your vote again takes it back.
+// On chessdojo.club votes are saved to your account and everyone's are added up (askHost 'vote' /
+// 'votes'); off the site they stay in this browser. A puzzle's score is ups minus downs. The Top
+// Puzzles tab lists the best (score above 0) and worst (below 0) puzzles, sortable by votes.
+const VOTES_KEY = 'tacticsLadder.votes';
+const votes = { mine: {}, all: new Map(), loaded: false, loading: null };
+try { votes.mine = JSON.parse(localStorage.getItem(VOTES_KEY) || '{}') || {}; } catch {}
+const keepMyVotes = () => { try { localStorage.setItem(VOTES_KEY, JSON.stringify(votes.mine)); } catch {} };
+// Off the site the only votes are yours (kept with the puzzle's key and rating).
+function localVoteTotals() {
+  const all = new Map();
+  for (const [id, v] of Object.entries(votes.mine)) {
+    if (!v?.vote) continue;
+    all.set(id, { puzzleId: id, key: v.key, rating: v.rating, up: v.vote === 1 ? 1 : 0, down: v.vote === -1 ? 1 : 0 });
+  }
+  return all;
+}
+const myVote = (id) => votes.mine[id]?.vote ?? 0;
+function loadVotes(force = false) {
+  if (votes.loading && !force) return votes.loading;
+  if (!HOSTED) {
+    votes.all = localVoteTotals();
+    votes.loaded = true;
+    return (votes.loading = Promise.resolve());
+  }
+  votes.loading = askHost('votes').then((res) => {
+    if (!res.ok) throw new Error(`votes ${res.status}`);
+    votes.all = new Map(res.data.puzzles.map((p) => [p.puzzleId, p]));
+    // The server has your votes on every device; keep them here with each puzzle's key and rating.
+    const mine = {};
+    for (const [id, v] of Object.entries(res.data.mine)) {
+      const p = votes.all.get(id);
+      mine[id] = { vote: v, key: p?.key ?? votes.mine[id]?.key, rating: p?.rating ?? votes.mine[id]?.rating };
+    }
+    votes.mine = mine;
+    keepMyVotes();
+    votes.loaded = true;
+  }).catch(() => { votes.loading = null; });
+  return votes.loading;
+}
+// Gives a puzzle your thumbs up (1) or down (-1); the same vote again takes it back.
+function castVote(p, v) {
+  const id = p.id;
+  const k = sessionKey(p.key, p.track);
+  const old = myVote(id);
+  const now = old === v ? 0 : v;
+  const tot = votes.all.get(id) ?? { puzzleId: id, key: k, rating: p.rating, up: 0, down: 0 };
+  if (old === 1) tot.up--;
+  if (old === -1) tot.down--;
+  if (now === 1) tot.up++;
+  if (now === -1) tot.down++;
+  if (tot.up + tot.down > 0) votes.all.set(id, tot);
+  else votes.all.delete(id);
+  if (now) votes.mine[id] = { vote: now, key: k, rating: p.rating };
+  else delete votes.mine[id];
+  keepMyVotes();
+  refreshVoteButtons(id);
+  if (HOSTED) {
+    askHost('vote', { puzzleId: id, vote: now, key: k, rating: p.rating })
+      .then((res) => { if (!res.ok) throw new Error(); })
+      .catch(() => toast('Couldn’t save your vote. Try again in a moment.'));
+  }
+}
+const THUMB_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 10.5V20H4.5a1 1 0 01-1-1v-7.5a1 1 0 011-1H7z"/><path d="M7 10.5l3.6-6.6a1.6 1.6 0 013 .8V9h5.1a2 2 0 012 2.3l-1.2 7a2 2 0 01-2 1.7H7"/></svg>';
+const THUMB_DOWN = `<span class="flip">${THUMB_UP}</span>`;
+// Puzzles shown with vote buttons, by id, so a click can find the puzzle.
+const votePuzzles = new Map();
+function voteButtons(p) {
+  if (!p?.id || !p.key) return '';
+  votePuzzles.set(p.id, p);
+  if (!votes.loaded) loadVotes().then(() => refreshVoteButtons(p.id));
+  return `<div class="vote-row" data-vote-id="${esc(p.id)}">${voteInner(p.id)}</div>`;
+}
+function voteInner(id) {
+  const mine = myVote(id);
+  const t = votes.all.get(id);
+  return `<button type="button" class="vote-btn up ${mine === 1 ? 'on' : ''}" data-vote="1" aria-pressed="${mine === 1}" title="Good puzzle">${THUMB_UP}<b>${t?.up || ''}</b></button>
+    <button type="button" class="vote-btn down ${mine === -1 ? 'on' : ''}" data-vote="-1" aria-pressed="${mine === -1}" title="Bad puzzle">${THUMB_DOWN}<b>${t?.down || ''}</b></button>`;
+}
+function refreshVoteButtons(id) {
+  document.querySelectorAll(`.vote-row[data-vote-id="${CSS.escape(id)}"]`).forEach((row) => {
+    row.innerHTML = voteInner(id);
+  });
+  document.querySelectorAll(`.vt-row[data-id="${CSS.escape(id)}"] .vt-score`).forEach((c) => {
+    const t = votes.all.get(id);
+    c.textContent = t ? fmtScore(t.up - t.down) : '0';
+  });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.vote-btn');
+  if (!b) return;
+  const id = b.closest('.vote-row')?.dataset.voteId;
+  const p = id && votePuzzles.get(id);
+  if (p) castVote(p, Number(b.dataset.vote));
+});
+const fmtScore = (n) => (n > 0 ? `+${n}` : `${n}`);
+
+// A voted puzzle from its id and app key ("op:w_e4"), even one you've never played.
+async function findVotedPuzzle(id, k) {
+  const [tr, key] = splitKey(k);
+  if (!catalog(tr)?.themes.some((t) => t.key === key)) return null;
+  const theme = await loadTheme(key, tr);
+  for (const st of theme.sets) {
+    const p = st.puzzles.find((x) => x.id === id);
+    if (p) return { ...p, key, track: tr };
+  }
+  return null;
+}
+// Top Puzzles page: the best voted puzzles (score above 0), then the worst (below 0), each in its
+// own table. Both sort by the same column (score by default).
+async function showTopPuzzles() {
+  const ts = (progress.settings.topPuzzles ??= { sort: 'score' });
+  const page = el(`<div class="practice-page top-puzzles">
+    <div class="sessions-head"><h1>Top Puzzles</h1></div>
+    <section class="panel" id="vtTop"><div class="empty-card">Loading votes…</div></section>
+    <h2 class="vt-h2">Worst Puzzles</h2>
+    <section class="panel" id="vtWorst"></section>
+  </div>`);
+  $app.replaceChildren(page);
+  await loadVotes(true);
+  if (!page.isConnected) return;
+  const score = (t) => t.up - t.down;
+  const sortKey = ['score', 'up', 'down', 'total', 'rating'].includes(ts.sort) ? ts.sort : 'score';
+  const tabOf = (k) => TRACKS[splitKey(k)[0]]?.label ?? '';
+  const fill = (box, worst) => {
+    const by = {
+      score: (a, b) => (worst ? score(a) - score(b) : score(b) - score(a)),
+      up: (a, b) => b.up - a.up,
+      down: (a, b) => b.down - a.down,
+      total: (a, b) => b.up + b.down - (a.up + a.down),
+      rating: (a, b) => b.rating - a.rating,
+    };
+    const list = [...votes.all.values()].filter((t) => (worst ? score(t) < 0 : score(t) > 0));
+    list.sort((a, b) => by[sortKey](a, b) || by.score(a, b) || b.up + b.down - (a.up + a.down));
+    const shown = list.slice(0, 100);
+    const th = (k, label) => `<th><button type="button" class="vt-sort ${sortKey === k ? 'on' : ''}" data-sort="${k}">${label}${sortKey === k ? ' ▾' : ''}</button></th>`;
+    box.innerHTML = list.length
+      ? `<div class="vt-top"><button class="btn primary vt-play">Solve the ${worst ? 'worst' : 'top'} ${Math.min(SET_SIZE, list.length)}</button></div>
+         <div class="vt-scroll"><table class="theme-table vt-table"><thead><tr><th>#</th><th>Puzzle</th><th>Theme</th><th>Tab</th>${th('rating', 'Rating')}${th('score', 'Score')}${th('up', '👍')}${th('down', '👎')}${th('total', 'Votes')}<th></th></tr></thead><tbody>
+         ${shown.map((t, i) => `<tr class="vt-row" data-id="${esc(t.puzzleId)}" data-k="${esc(t.key)}">
+           <td>${i + 1}</td><td><a href="https://lichess.org/training/${esc(t.puzzleId)}" target="_blank" rel="noopener">${esc(t.puzzleId)}</a></td>
+           <td>${esc(themeName(t.key))}</td><td>${tabOf(t.key)}</td><td>${t.rating}</td>
+           <td class="vt-score ${score(t) > 0 ? 'pos' : 'neg'}">${fmtScore(score(t))}</td><td>${t.up}</td><td>${t.down}</td><td>${t.up + t.down}</td>
+           <td><button type="button" class="btn ghost small vt-go">Solve</button></td></tr>`).join('')}</tbody></table></div>
+         ${list.length > shown.length ? `<p class="muted">Showing the first 100 of ${list.length.toLocaleString()}.</p>` : ''}`
+      : `<div class="empty-card">${worst ? 'No puzzles have more thumbs down than up yet.' : 'No puzzles have been voted up yet.'}</div>`;
+    box.querySelectorAll('.vt-sort').forEach((b) => {
+      b.onclick = () => { ts.sort = b.dataset.sort; saveProgress(); showTopPuzzles(); };
+    });
+    const play = async (rows) => {
+      const found = (await Promise.all(rows.map((t) => findVotedPuzzle(t.puzzleId, t.key)))).filter(Boolean);
+      if (!found.length) return toast('Those puzzles are no longer in the puzzle data.');
+      startVotedRun(found, worst ? 'worst' : 'top');
+    };
+    box.querySelector('.vt-play')?.addEventListener('click', () => play(list.slice(0, SET_SIZE)));
+    box.querySelectorAll('.vt-go').forEach((b) => {
+      b.onclick = () => {
+        const tr = b.closest('.vt-row');
+        play([{ puzzleId: tr.dataset.id, key: tr.dataset.k }]);
+      };
+    });
+  };
+  fill(page.querySelector('#vtTop'), false);
+  fill(page.querySelector('#vtWorst'), true);
+}
+function startVotedRun(puzzles, which) {
+  const worst = which === 'worst';
+  cleanupBoard();
+  playRun({
+    mode: 'practice',
+    puzzles,
+    backHref: '#/top',
+    backLabel: 'Top Puzzles',
+    head: `<h2>${worst ? 'Worst Puzzles' : 'Top Puzzles'}</h2><div class="set-sub">${puzzles.length === 1 ? 'One puzzle' : `${puzzles.length} puzzles`} Dojoers voted ${worst ? 'down' : 'up'}</div>`,
+    finish: (r) => runResult(r, puzzles, {
+      title: worst ? 'Worst puzzles done' : 'Top puzzles done',
+      again: ['Back to the list', () => showTopPuzzles()],
+      back: ['Top Puzzles', () => showTopPuzzles()],
     }),
   });
 }
@@ -4644,6 +4829,7 @@ function openReview(p, n) {
         <button type="button" class="btn ghost small" data-go="last" aria-label="End">⏭</button>
       </div>
       <div class="rv-moves">${sans.map((san, i) => `<button type="button" class="rv-mv ${i === 0 ? 'opp' : ''}" data-i="${i + 1}" title="${i === 0 ? 'Their move' : ''}">${esc(san)}</button>`).join('')}</div>
+      ${voteButtons(p)}
       <div class="rv-actions">
         ${HOSTED ? '<button type="button" class="btn primary" id="rvAnalyze">Analyze with Stockfish</button>' : ''}
         <a class="btn ghost" href="https://lichess.org/training/${esc(p.id)}" target="_blank" rel="noopener">Open on Lichess</a>
@@ -4718,9 +4904,10 @@ async function showPlay(key, flat) {
   const cleared = Object.values(tp.stars).filter((s) => s > 0).length;
   const known = set.puzzles.filter((p) => isSolved(p.id)).length;
   const tr = track;
+  const setPuzzles = set.puzzles.map((p) => ({ ...p, key, track: tr }));
   playRun({
     mode: 'set',
-    puzzles: set.puzzles.map((p) => ({ ...p, key, track: tr })),
+    puzzles: setPuzzles,
     backHref: hrefTheme(key),
     backLabel: '', // the title links back to the ladder
     head: `<a class="set-name" href="${hrefTheme(key)}" title="Back to the ${esc(theme.name)} ladder"><span class="set-back" aria-hidden="true">‹</span><h2>${esc(theme.name)}</h2></a>
@@ -4798,6 +4985,7 @@ async function showPlay(key, flat) {
           : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
         ${solvedNote}
         ${changes}
+        ${voteButtons(setPuzzles.at(-1))}
         ${si >= 0 ? `<div class="result-ring">
           <div class="ring-wrap small">${ringsSvg({ stages: [si], size: 170, stroke: 18, gap: 0, highlight: key, before: { [key]: beforeFrac }, links: false })}
             <div class="ring-center"><small>${esc(STAGES[si].name)}</small><b style="color:${STAGE_COLORS[si]}">${ringPct(stageAfter)}%</b></div>
@@ -5008,6 +5196,7 @@ function playRun(run) {
       <div class="clock" id="clock"></div>
       <div class="status" id="status"></div>
       <div class="puzzle-meta" id="pmeta"></div>
+      <div class="vote-slot" id="voteSlot"></div>
       <div class="controls" id="controls"></div>
       ${run.rule ? `<p class="rule">${run.rule}</p>` : ''}
       <div class="live-session" id="liveSession"></div>
@@ -5025,6 +5214,9 @@ function playRun(run) {
   const $status = page.querySelector('#status');
   const $meta = page.querySelector('#pmeta');
   const $controls = page.querySelector('#controls');
+  const $vote = page.querySelector('#voteSlot');
+  // Once a puzzle is done you can rate it; the buttons stay on it until the next one is done.
+  const showVote = () => { $vote.innerHTML = voteButtons(run.puzzles[idx]); };
 
   const $board = page.querySelector('#board');
   applyBoardLook($board);
@@ -5324,6 +5516,7 @@ function playRun(run) {
       status('bad', 'Line finished <small>· not on the first try, so it counts as a miss</small>');
     }
     renderPips();
+    showVote();
     if (progress.settings.pauseAfter) return pauseHere();
     later(finishPuzzle, failed ? 1100 : 750);
   }
@@ -5345,6 +5538,7 @@ function playRun(run) {
     sawSolution = true;
     tEnd ??= performance.now();
     controls([]);
+    showVote();
     status('bad', 'Solution:');
     const step = () => {
       if (ply >= moves.length) {
