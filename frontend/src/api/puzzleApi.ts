@@ -27,8 +27,11 @@ import {
 import {
     GetTacticsForgerLeaderboardResponse,
     GetTacticsForgerProgressResponse,
+    GetTacticsForgerPuzzleVotesResponse,
+    RemoveTacticsForgerPuzzleRequest,
     SaveTacticsForgerProgressRequest,
     SaveTacticsForgerProgressResponse,
+    VoteTacticsForgerPuzzleRequest,
 } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
 import { AxiosResponse } from 'axios';
 import { axiosService } from './axiosService';
@@ -212,5 +215,39 @@ export function getTacticsForgerLeaderboard(): Promise<
 > {
     return axiosService.get<GetTacticsForgerLeaderboardResponse>(`/tactics-trainer/leaderboard`, {
         functionName: 'getTacticsForgerLeaderboard',
+    });
+}
+
+/**
+ * Saves the current user's thumbs up (1) or down (-1) on a Dojo Tactics Forger puzzle, or takes
+ * it back (0).
+ * @param request The puzzle, the vote, and where the puzzle is in the app.
+ */
+export function voteTacticsForgerPuzzle(request: VoteTacticsForgerPuzzleRequest) {
+    return axiosService.put<Record<string, never>>(`/tactics-trainer/votes`, request, {
+        functionName: 'voteTacticsForgerPuzzle',
+    });
+}
+
+/**
+ * Fetches the votes on every Dojo Tactics Forger puzzle that has any, and the user's own votes.
+ * @returns Each voted puzzle's up and down votes, and the user's votes.
+ */
+export function getTacticsForgerPuzzleVotes(): Promise<
+    AxiosResponse<GetTacticsForgerPuzzleVotesResponse>
+> {
+    return axiosService.get<GetTacticsForgerPuzzleVotesResponse>(`/tactics-trainer/votes`, {
+        functionName: 'getTacticsForgerPuzzleVotes',
+    });
+}
+
+/**
+ * Removes a Dojo Tactics Forger puzzle from the app for everyone, or puts it back. Admins only.
+ * Players' saved progress on the puzzle is kept.
+ * @param request The puzzle, whether to remove it, and where it is in the app.
+ */
+export function removeTacticsForgerPuzzle(request: RemoveTacticsForgerPuzzleRequest) {
+    return axiosService.put<Record<string, never>>(`/tactics-trainer/votes/removed`, request, {
+        functionName: 'removeTacticsForgerPuzzle',
     });
 }

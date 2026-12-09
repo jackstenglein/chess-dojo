@@ -13,7 +13,7 @@ import { ReactNode, useEffect } from 'react';
 
 export const CategoryColors: Record<RequirementCategory, string> = {
     [RequirementCategory.SuggestedTasks]: '#c27ba0',
-    [RequirementCategory.Welcome]: '#c27ba0',
+    [RequirementCategory.Welcome]: '#e590c3',
     [RequirementCategory.Games]: '#faa137',
     [RequirementCategory.Tactics]: '#82e356',
     [RequirementCategory.Middlegames]: '#5f5ffa',
@@ -23,6 +23,26 @@ export const CategoryColors: Record<RequirementCategory, string> = {
     [RequirementCategory.NonDojo]: '#dbdbdb',
     [RequirementCategory.Pinned]: '#c27ba0',
 };
+
+// The charts' original series colors, kept instead of MUI X's default palette.
+export const ChartColors = [
+    '#0f83ab',
+    '#faa43a',
+    '#fd6868',
+    '#53cfc9',
+    '#a2d925',
+    '#decf3f',
+    '#734fe9',
+    '#cd82ad',
+    '#006d92',
+    '#de7c00',
+    '#f33232',
+    '#3f9a80',
+    '#53c200',
+    '#d7af00',
+    '#4c26c9',
+    '#d44d99',
+];
 
 // Extremely degen stuff to force the type system to accept the result
 // of themeRequirementCategory as a valid theme value.
@@ -431,7 +451,18 @@ const ThemeProvider = ({ children }: { children: ReactNode }) => {
         <MuiThemeProvider theme={theme}>
             <CssBaseline enableColorScheme />
             <DefaultDarkModeSetter>
-                <Box sx={{ '--navbar-height': { xs: '60px', md: '75px' } }}>{children}</Box>
+                <Box
+                    sx={{
+                        // The navbar's menu row.
+                        '--navbar-bar-height': { xs: '60px', md: '75px' },
+                        // The whole navbar: its menu row and any banners under it, whose
+                        // height TopBanners sets.
+                        '--navbar-height':
+                            'calc(var(--navbar-bar-height) + var(--site-banners-height, 0px))',
+                    }}
+                >
+                    {children}
+                </Box>
             </DefaultDarkModeSetter>
         </MuiThemeProvider>
     );

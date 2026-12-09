@@ -1,8 +1,7 @@
 'use client';
 
-import { fetchChesscomArchiveGames } from '@/api/external/chesscom';
-import { lichessApi } from '@/api/external/lichess';
 import { OtbPayload, OtbTournament, pollOtbPayload } from '@/api/external/otb';
+import { getGameResults } from '@/api/gameResultsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
@@ -10,11 +9,16 @@ import { getRatingUsername, hideRatingUsername, RatingSystem, User } from '@/dat
 import LoadingPage from '@/loading/LoadingPage';
 import { KingIcon } from '@/style/ChessIcons';
 import { FideIcon, RatingSystemIcon, UscfIcon } from '@/style/RatingSystemIcons';
+import {
+    GetGameResultsResponse,
+    PlatformGameResults,
+} from '@jackstenglein/chess-dojo-common/src/gameResults/api';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {
     Accordion,
     AccordionDetails,
     AccordionSummary,
+    Alert,
     Box,
     Card,
     CardContent,
@@ -42,9 +46,7 @@ import {
     getFidePerformance,
     ResultOutcome,
     ResultsBreakdown,
-    toUnifiedChesscomResult,
     toUnifiedFideResults,
-    toUnifiedLichessResult,
     toUnifiedUscfResults,
     UnifiedResult,
 } from './results';
@@ -58,12 +60,11 @@ const WINDOW_OPTIONS: { label: string; months?: number }[] = [
     { label: '3y', months: 36 },
     { label: 'all' },
 ];
-/** Upper bound on monthly Chess.com archives fetched for "All" (≈5 years). */
-const MAX_ARCHIVE_MONTHS = 60;
 /** Time controls the Dojo cares about. Blitz/bullet/daily/correspondence games are excluded entirely. */
 const TIME_CONTROLS = ['rapid', 'classical'] as const;
 type TimeControl = (typeof TIME_CONTROLS)[number];
-const MAX_GAMES_PER_PLATFORM = 300;
+/** While games are being imported, check for more this often. */
+const IMPORT_POLL_MS = 4000;
 const MAX_RECENT_GAMES = 1000;
 const MAX_RECENT_SESSIONS = 60;
 const ONLINE_PLATFORMS = [RatingSystem.Chesscom, RatingSystem.Lichess] as const;
@@ -138,6 +139,19 @@ function getSessionStats(games: UnifiedResult[]): SessionStats {
  * Groups games into one session per calendar month, most-recent month first
  * (games within each session also most-recent first).
  */
+/**
+ * The start of the selected period (Unix ms), or 0 for all time.
+ * @param windowMonths The number of months back, or undefined for all time.
+ */
+function windowStart(windowMonths: number | undefined): number {
+    if (windowMonths === undefined) {
+        return 0;
+    }
+    const cutoff = new Date();
+    cutoff.setMonth(cutoff.getMonth() - windowMonths);
+    return cutoff.getTime();
+}
+
 function groupByMonth(results: UnifiedResult[]): GameSession[] {
     const byMonth = new Map<string, UnifiedResult[]>();
     const sorted = [...results].sort((a, b) => b.date - a.date);
@@ -169,10 +183,38 @@ interface ResultsTabProps {
     user: User;
 }
 
+const PLATFORM_NAMES: Record<string, string> = {
+    [RatingSystem.Lichess]: 'Lichess',
+    [RatingSystem.Chesscom]: 'Chess.com',
+};
+
+/** Says when an account's games are still being imported, or the import failed. */
+function ImportStatusAlert({
+    platform,
+    t,
+}: {
+    platform: PlatformGameResults;
+    t: ReturnType<typeof useTranslations<'profile.resultsTab'>>;
+}) {
+    const name = PLATFORM_NAMES[platform.platform] ?? platform.platform;
+    if (platform.status === 'importing' && !platform.updatedAt) {
+        return (
+            <Alert severity='info'>
+                {t('importing', { platform: name, count: platform.results.length })}
+            </Alert>
+        );
+    }
+    if (platform.status === 'error') {
+        return <Alert severity='warning'>{t('importError', { platform: name })}</Alert>;
+    }
+    return null;
+}
+
 /**
  * Displays the given user's recent online results (games played, win/loss/draw
- * record and a recent-games list) pulled live from their connected Lichess
- * and/or Chess.com accounts, filtered to rapid or classical time controls.
+ * record and a recent-games list) from their connected Lichess and/or Chess.com
+ * accounts, filtered to rapid or classical time controls. The games are imported and
+ * stored by the backend (GET /game-results); the first visit starts the import.
  */
 const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
     const t = useTranslations('profile.resultsTab');
@@ -183,9 +225,9 @@ const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
     const [timeControl, setTimeControl] = useState<TimeControl>('classical');
     const [includeLichess, setIncludeLichess] = useState(true);
     const [includeChesscom, setIncludeChesscom] = useState(true);
+    const request = useRequest<GetGameResultsResponse>();
     const [includeFide, setIncludeFide] = useState(true);
     const [includeUscf, setIncludeUscf] = useState(true);
-    const request = useRequest<UnifiedResult[]>();
     const otbRequest = useRequest<OtbPayload>();
     const lichessUsername = getRatingUsername(user, RatingSystem.Lichess);
     const showLichess =
@@ -194,6 +236,10 @@ const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
     const chesscomUsername = getRatingUsername(user, RatingSystem.Chesscom);
     const showChesscom =
         !!chesscomUsername && (isOwnProfile || !hideRatingUsername(user, RatingSystem.Chesscom));
+
+    const hasAccounts = showLichess || showChesscom;
+    const [poll, setPoll] = useState(0);
+    const importing = request.data?.platforms.some((p) => p.status === 'importing') ?? false;
 
     const fideId = getRatingUsername(user, RatingSystem.Fide);
     const showFide = !!fideId && (isOwnProfile || !hideRatingUsername(user, RatingSystem.Fide));
@@ -207,103 +253,36 @@ const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
     const [source, setSource] = useState<'online' | 'otb'>(() => (otbAvailable ? 'otb' : 'online'));
     const isOtb = source === 'otb';
 
-    const fetchLichessGames = showLichess && includeLichess;
-    const fetchChesscomGames = showChesscom && includeChesscom;
-
     useEffect(() => {
-        if (!showLichess && !showChesscom) {
+        if (!hasAccounts) {
             return;
         }
-        if (!fetchLichessGames && !fetchChesscomGames) {
-            request.onSuccess([]);
-            return;
+        let cancelled = false;
+        if (!request.data) {
+            request.onStart();
         }
-
-        request.onStart();
-        const now = new Date();
-        const cutoff = new Date(now);
-        if (windowMonths !== undefined) {
-            cutoff.setMonth(cutoff.getMonth() - windowMonths);
-        }
-        const since = windowMonths === undefined ? 0 : cutoff.getTime();
-
-        // Monthly Chess.com archives spanning [cutoff, now]; capped for "All".
-        const archiveMonths: { year: string; month: string }[] = [];
-        {
-            const cursor = new Date(
-                windowMonths === undefined
-                    ? new Date(now.getFullYear(), now.getMonth() - (MAX_ARCHIVE_MONTHS - 1), 1)
-                    : new Date(cutoff.getFullYear(), cutoff.getMonth(), 1),
-            );
-            const end = new Date(now.getFullYear(), now.getMonth(), 1);
-            while (cursor <= end && archiveMonths.length < MAX_ARCHIVE_MONTHS) {
-                archiveMonths.push({
-                    year: String(cursor.getFullYear()),
-                    month: String(cursor.getMonth() + 1).padStart(2, '0'),
-                });
-                cursor.setMonth(cursor.getMonth() + 1);
-            }
-        }
-
-        const fetchLichess = fetchLichessGames
-            ? lichessApi
-                  .exportUserGames({
-                      username: lichessUsername,
-                      since,
-                      max: MAX_GAMES_PER_PLATFORM,
-                      moves: false,
-                      opening: false,
-                      clocks: false,
-                      evals: false,
-                  })
-                  .then((resp) =>
-                      resp.data
-                          .map((g) => toUnifiedLichessResult(g, lichessUsername))
-                          .filter((r): r is UnifiedResult => !!r),
-                  )
-            : Promise.resolve<UnifiedResult[]>([]);
-
-        // One failed monthly archive must not wipe out all Chess.com data,
-        // so settle per-month and keep whatever succeeded.
-        const fetchChesscom = fetchChesscomGames
-            ? Promise.allSettled(
-                  archiveMonths.map((m) =>
-                      fetchChesscomArchiveGames(chesscomUsername, m.year, m.month),
-                  ),
-              ).then((settled) =>
-                  settled
-                      .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
-                      .filter((g) => g.end_time * 1000 >= since)
-                      .map((g) => toUnifiedChesscomResult(g, chesscomUsername)),
-              )
-            : Promise.resolve<UnifiedResult[]>([]);
-
-        void Promise.allSettled([fetchLichess, fetchChesscom]).then(
-            ([lichessResult, chesscomResult]) => {
-                if (lichessResult.status === 'rejected' && chesscomResult.status === 'rejected') {
-                    request.onFailure(lichessResult.reason);
-                    return;
-                }
-
-                const results = [
-                    ...(lichessResult.status === 'fulfilled' ? lichessResult.value : []),
-                    ...(chesscomResult.status === 'fulfilled' ? chesscomResult.value : []),
-                ].sort((a, b) => b.date - a.date);
-
-                request.onSuccess(results);
-            },
-        );
-        // request is stable (from useRequest); only re-fetch when the inputs actually change
+        getGameResults(user.username)
+            .then((resp) => {
+                if (!cancelled) request.onSuccess(resp.data);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) request.onFailure(err);
+            });
+        return () => {
+            cancelled = true;
+        };
+        // request is stable (from useRequest); poll re-runs this while games are importing
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [
-        showLichess,
-        showChesscom,
-        fetchLichessGames,
-        fetchChesscomGames,
-        lichessUsername,
-        chesscomUsername,
-        windowMonths,
-    ]);
+    }, [hasAccounts, user.username, poll]);
+
+    // Check back for more games while an import is running.
+    useEffect(() => {
+        if (!importing) {
+            return;
+        }
+        const timer = setTimeout(() => setPoll((n) => n + 1), IMPORT_POLL_MS);
+        return () => clearTimeout(timer);
+    }, [importing, request.data]);
 
     // OTB history comes from the OTB service (backend/otbService), which
     // scrapes FIDE/US Chess asynchronously. Fetched on demand when the OTB
@@ -390,20 +369,18 @@ const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
         return <LoadingPage />;
     }
 
-    const allResults = request.data ?? [];
+    const platforms = request.data?.platforms ?? [];
+    const since = windowStart(windowMonths);
+    const allResults: UnifiedResult[] = platforms
+        .flatMap((p) => p.results.map((r) => ({ ...r, platform: p.platform })))
+        .sort((a, b) => b.date - a.date);
     const onlineResults = allResults.filter(
         (r) =>
+            r.date >= since &&
             r.timeClass === timeControl &&
             ((r.platform === RatingSystem.Lichess && includeLichess) ||
                 (r.platform === RatingSystem.Chesscom && includeChesscom)),
     );
-
-    const cutoffMs = (() => {
-        if (windowMonths === undefined) return 0;
-        const c = new Date();
-        c.setMonth(c.getMonth() - windowMonths);
-        return c.getTime();
-    })();
 
     // OTB games become one session per tournament/section (newest first).
     // Blitz time controls are excluded, matching the tab's rapid/classical policy.
@@ -417,7 +394,7 @@ const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
         ) => {
             (tournaments ?? []).forEach((t, ti) => {
                 const games = convert(t, ti).filter(
-                    (g) => g.date >= cutoffMs && g.timeClass === timeControl,
+                    (g) => g.date >= since && g.timeClass === timeControl,
                 );
                 if (games.length === 0) return;
                 const start = Date.parse(t.start || '') || 0;
@@ -493,6 +470,9 @@ const ResultsTab: React.FC<ResultsTabProps> = ({ user }) => {
             )}
             <RequestSnackbar request={request} />
             {isOtb && <RequestSnackbar request={otbRequest} />}
+
+            {!isOtb &&
+                platforms.map((p) => <ImportStatusAlert key={p.platform} platform={p} t={t} />)}
 
             <SummaryCard aggregated={aggregated} isOtb={isOtb} t={t} />
 

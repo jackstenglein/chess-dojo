@@ -31,6 +31,7 @@ export function AdminView({
                 <FormControl size='small' sx={{ minWidth: 240 }}>
                     <InputLabel id='admin-game-label'>Game</InputLabel>
                     <Select
+                        MenuProps={{ disableScrollLock: true }}
                         labelId='admin-game-label'
                         label='Game'
                         value={roundId ?? ''}

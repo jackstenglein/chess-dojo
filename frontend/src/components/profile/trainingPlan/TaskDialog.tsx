@@ -1,4 +1,5 @@
 import { useRequirements } from '@/api/cache/requirements';
+import { RequestSnackbar } from '@/api/Request';
 import { useAuth, useFreeTier } from '@/auth/Auth';
 import { formatTime } from '@/board/pgn/boardTools/underboard/clock/ClockUsage';
 import { Link } from '@/components/navigation/Link';
@@ -10,8 +11,10 @@ import { ProgressUpdater } from '@/components/profile/trainingPlan/ProgressUpdat
 import { TimerContext } from '@/components/timer/TimerContext';
 import {
     CustomTask,
+    getCurrentCount,
     getTotalCount,
     getUnitScore,
+    goalPeriod,
     isComplete,
     isRequirement,
     Requirement,
@@ -24,9 +27,14 @@ import { AccessAlarm, Check, Lock, Loop, Pause, PlayArrow, Scoreboard } from '@m
 import { Box, Button, Chip, Dialog, DialogContent, Grid, Stack, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { use, useMemo, useState } from 'react';
+import { useDoneColor } from './barColor';
 import CustomTaskEditor from './CustomTaskEditor';
+import { completedButtonStyles } from './daily/DailyCard';
+import { isCheckOffTask, isTaskFinished } from './daily/todayCards';
+import { ForgerGoalDialog, TACTICS_FORGER_TASK_ID } from './ForgerGoalDialog';
 import { TaskDescription } from './TaskDescription';
 import { TaskDialogFooter, TaskDialogHeader, taskDialogPrimaryButtonSx } from './TaskDialogFrame';
+import { useMarkComplete } from './useMarkComplete';
 
 export enum TaskDialogView {
     Details = 'DETAILS',
@@ -203,6 +211,7 @@ function DetailsDialog({
     const { user } = useAuth();
     const { entries: timeline } = useTimelineContext();
     const [showEditor, setShowEditor] = useState(false);
+    const [showGoal, setShowGoal] = useState(false);
     const [showDeleter, setShowDeleter] = useState(false);
     const isFreeTier = useFreeTier();
     const {
@@ -214,6 +223,9 @@ function DetailsDialog({
         getLabel: getTimerLabel,
     } = use(TimerContext);
     const timerIsOtherTask = timerTask && timerTask.id !== task.id;
+    const tDaily = useTranslations('profile.trainingPlan.daily');
+    const { markComplete, request: markCompleteRequest } = useMarkComplete(task);
+    const doneColor = useDoneColor();
 
     const selectedCohort = useMemo(() => {
         if (!task) {
@@ -231,6 +243,10 @@ function DetailsDialog({
 
         return cohortOptions.sort(compareCohorts)[0];
     }, [task, user?.dojoCohort, cohort]);
+
+    // Welcome to the Dojo tasks and single checkboxes are marked complete directly.
+    const checkOff = isCheckOffTask(task, selectedCohort ?? cohort);
+    const finished = !!user && isTaskFinished(user, task, timeline);
 
     const { requirements } = useRequirements(ALL_COHORTS, false);
 
@@ -274,8 +290,13 @@ function DetailsDialog({
     const progress = user?.progress[task.id];
 
     const totalCount = task.counts[selectedCohort] || task.counts[ALL_COHORTS] || 0;
-    const currentCount = progress?.counts?.[selectedCohort] || progress?.counts?.[ALL_COHORTS] || 0;
-    const isCompleted = currentCount >= totalCount;
+    // A goal per day, week or month counts only this period's minutes.
+    const currentCount = goalPeriod(task)
+        ? getCurrentCount({ cohort: selectedCohort, requirement: task, progress, timeline })
+        : progress?.counts?.[selectedCohort] || progress?.counts?.[ALL_COHORTS] || 0;
+    // Tasks with no goal (time only) are never "completed", like isComplete() says.
+    const isCompleted =
+        task.scoreboardDisplay !== ScoreboardDisplay.NonDojo && currentCount >= totalCount;
 
     const requirementName = starterMode?.title ?? getRequirementName(task, selectedCohort);
 
@@ -311,9 +332,28 @@ function DetailsDialog({
 
                         {isOwner && !isRequirement(task) && task.owner === user?.username && (
                             <>
-                                <Button variant='contained' onClick={() => setShowEditor(true)}>
-                                    {t('editTask')}
-                                </Button>
+                                {task.id === TACTICS_FORGER_TASK_ID ? (
+                                    // The Forger's task works like a normal task: its name and
+                                    // category are fixed, only the goal is the user's.
+                                    <>
+                                        <Button
+                                            variant='contained'
+                                            onClick={() => setShowGoal(true)}
+                                        >
+                                            Set goal
+                                        </Button>
+                                        {showGoal && (
+                                            <ForgerGoalDialog
+                                                open
+                                                onClose={() => setShowGoal(false)}
+                                            />
+                                        )}
+                                    </>
+                                ) : (
+                                    <Button variant='contained' onClick={() => setShowEditor(true)}>
+                                        {t('editTask')}
+                                    </Button>
+                                )}
                                 <Button
                                     variant='contained'
                                     color='error'
@@ -391,13 +431,15 @@ function DetailsDialog({
                         ))}
                 </Stack>
             </DialogContent>
+            <RequestSnackbar request={markCompleteRequest} />
             {/* Only the profile owner can log progress; the starter plan is always theirs. */}
             {isOwner && (
                 <TaskDialogFooter
                     view={TaskDialogView.Details}
                     setView={starterMode ? undefined : setView}
                     extra={
-                        starterMode ? undefined : timerRunning ? (
+                        // Check-off tasks are just done or not, so there's no time to track.
+                        starterMode || checkOff ? undefined : timerRunning ? (
                             <Button
                                 color='warning'
                                 size='small'
@@ -448,6 +490,27 @@ function DetailsDialog({
                                 </Button>
                             )}
                         </>
+                    ) : checkOff ? (
+                        <Button
+                            variant='contained'
+                            color={finished ? 'success' : 'primary'}
+                            disableElevation
+                            startIcon={<Check />}
+                            disabled={finished}
+                            loading={markCompleteRequest.isLoading()}
+                            onClick={async () => {
+                                if (await markComplete()) {
+                                    onClose();
+                                }
+                            }}
+                            sx={(theme) => ({
+                                ...taskDialogPrimaryButtonSx,
+                                ...(finished ? completedButtonStyles(theme, doneColor) : {}),
+                            })}
+                            data-testid='task-dialog-mark-complete'
+                        >
+                            {finished ? tDaily('completed') : tDaily('markComplete')}
+                        </Button>
                     ) : (
                         <Button
                             variant='contained'

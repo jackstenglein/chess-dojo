@@ -21,6 +21,34 @@ const chesscomEventRegex = new RegExp('/events/(.*)');
 
 const lichessFetcher = new LichessFetcher(process.env.LICHESS_API_TOKEN);
 
+/**
+ * Returns where to reach chess.com. The Playwright tests set CHESSCOM_ORIGIN to a
+ * local server with saved games, so they don't depend on chess.com.
+ */
+function chesscomOrigin(): string {
+    return process.env.CHESSCOM_ORIGIN || 'https://www.chess.com';
+}
+
+/**
+ * Returns the given chess.com page URL on the chess.com origin in use. URLs that
+ * aren't on chess.com are returned unchanged.
+ * @param url The URL of a chess.com page.
+ */
+function onChesscomOrigin(url: string): string {
+    if (!process.env.CHESSCOM_ORIGIN) {
+        return url;
+    }
+    try {
+        const parsed = new URL(url);
+        if (/(^|\.)chess\.com$/.test(parsed.hostname)) {
+            return `${chesscomOrigin()}${parsed.pathname}${parsed.search}`;
+        }
+    } catch {
+        // Not a full URL, so leave it as it is.
+    }
+    return url;
+}
+
 interface GetChesscomByIdResponse {
     game?: {
         moveTimestamps?: string;
@@ -116,7 +144,7 @@ export async function getChesscomAnalysis(url?: string): Promise<PgnImportResult
     });
 
     const page = browser.newPage();
-    await page.goto(url);
+    await page.goto(onChesscomOrigin(url));
     await page.waitUntilComplete();
 
     const data: unknown = page.mainFrame.window.eval('window.chesscom');
@@ -191,7 +219,7 @@ export async function getChesscomGame(gameURL?: string): Promise<PgnImportResult
     }
 
     const resp = await axios.get<GetChesscomByIdResponse>(
-        `https://www.chess.com/callback/${gameType}/game/${gameId}`,
+        `${chesscomOrigin()}/callback/${gameType}/game/${gameId}`,
     );
     const gameData = resp.data.game;
 
@@ -282,7 +310,7 @@ export async function getChesscomEvent(url?: string): Promise<PgnImportResult<st
     }
 
     const resp = await axios.post<ChesscomEventResponse>(
-        `https://www.chess.com/events/v1/api/game/${path}`,
+        `${chesscomOrigin()}/events/v1/api/game/${path}`,
     );
 
     const game = resp.data.game;

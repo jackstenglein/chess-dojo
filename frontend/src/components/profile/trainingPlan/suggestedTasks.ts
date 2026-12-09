@@ -106,6 +106,9 @@ export function splitMinutes(total: number, count: number): number[] {
 /** The maximum number of suggested tasks returned by the suggestion algorithm. */
 const MAX_SUGGESTED_TASKS = 3;
 
+/** The least time a suggested (not pinned) task is planned with; less leaves it out. */
+const MIN_SUGGESTED_TASK_MINUTES = 10;
+
 /**
  * The categories allowed in the suggested tasks algorithm. Their order here is used
  * for breaking ties in the algorithm if two categories have the same remaining Dojo
@@ -167,6 +170,13 @@ export class TaskSuggestionAlgorithm {
     private readonly pinnedTasks: Task[];
     private readonly timeline: TimelineEntry[];
     private readonly skippedTaskIds: string[];
+    /**
+     * The task ids of the active custom plan's buckets, in display order. If set,
+     * tasks are suggested from these buckets instead of the Dojo categories.
+     */
+    private readonly planBuckets?: string[][];
+    /** The set of all task ids in the active custom plan, if one is active. */
+    private readonly planTaskIds?: Set<string>;
 
     private user: User;
     private timePerTask: Record<string, number> = {};
@@ -177,7 +187,10 @@ export class TaskSuggestionAlgorithm {
         cohortRequirements: Requirement[],
         allRequirements: Requirement[],
         timeline: TimelineEntry[],
+        planBuckets?: string[][],
     ) {
+        this.planBuckets = planBuckets;
+        this.planTaskIds = planBuckets ? new Set(planBuckets.flat()) : undefined;
         this.user = JSON.parse(JSON.stringify(user)) as User;
         this.requirements = cohortRequirements.filter(
             (requirement) => requirement.status === RequirementStatus.Active,
@@ -193,7 +206,11 @@ export class TaskSuggestionAlgorithm {
                             (task) => task.id === id && task.status === RequirementStatus.Active,
                         ),
                 )
-                .filter((t) => !!t) ?? [];
+                // Pins belong to the active plan: a pinned task outside a custom
+                // plan is not suggested while that plan is active.
+                .filter(
+                    (t): t is Task => !!t && (!this.planTaskIds || this.planTaskIds.has(t.id)),
+                ) ?? [];
         this.skippedTaskIds = this.user.weeklyPlan?.skippedTasks ?? [];
     }
 
@@ -287,14 +304,6 @@ export class TaskSuggestionAlgorithm {
         return SuggestedTaskGenerationReason.Init;
     }
 
-    shouldRegenerateToday(reason: SuggestedTaskGenerationReason): boolean {
-        return (
-            reason === SuggestedTaskGenerationReason.PinnedTaskUpdate ||
-            reason === SuggestedTaskGenerationReason.ScheduledGamesUpdateToday ||
-            reason === SuggestedTaskGenerationReason.SkippedTaskUpdate
-        );
-    }
-
     shouldRegenerateFuture(reason: SuggestedTaskGenerationReason): boolean {
         return reason !== SuggestedTaskGenerationReason.Init;
     }
@@ -307,6 +316,12 @@ export class TaskSuggestionAlgorithm {
     addTask(to: SuggestedTask[], task: { id: string; minutes: number }) {
         const { id, minutes } = task;
 
+        // A saved weekly plan may still hold tasks from a previously active plan;
+        // only tasks in the current plan are reused.
+        if (this.planTaskIds && !this.planTaskIds.has(id)) {
+            return;
+        }
+
         if (id === SCHEDULE_CLASSICAL_GAME_TASK_ID) {
             to.push({
                 task: SCHEDULE_CLASSICAL_GAME_TASK,
@@ -315,8 +330,12 @@ export class TaskSuggestionAlgorithm {
             return;
         }
 
+        // Pinned tasks can come from another cohort's plan, so they are looked up
+        // among the pins too, not only in the user's cohort.
         const fullTask =
-            this.customTasks.find((t) => t.id === id) ?? this.requirements.find((t) => t.id === id);
+            this.customTasks.find((t) => t.id === id) ??
+            this.requirements.find((t) => t.id === id) ??
+            this.pinnedTasks.find((t) => t.id === id);
         if (fullTask) {
             to.push({ task: fullTask, goalMinutes: minutes });
         }
@@ -416,10 +435,35 @@ export class TaskSuggestionAlgorithm {
                 return suggestions;
             }
         } else if (day.getTime() === today.getTime()) {
-            if (!this.shouldRegenerateToday(reason)) {
-                for (const task of this.weeklyPlan?.tasks[dayIdx] ?? []) {
-                    this.addTask(suggestions, task);
+            const todaysPlan = this.weeklyPlan?.tasks[dayIdx] ?? [];
+            if (todaysPlan.length > 0 && this.keepsTodaysTasks(reason, today)) {
+                // Once today has a plan, its tasks stay fixed for the day: completing
+                // or skipping tasks never brings in new suggestions. A skipped task is
+                // dropped without a replacement, and a newly pinned task is added.
+                for (const task of todaysPlan) {
+                    if (!this.skippedTaskIds.includes(task.id)) {
+                        this.addTask(suggestions, task);
+                    }
                 }
+                if (reason === SuggestedTaskGenerationReason.PinnedTaskUpdate) {
+                    // Unpinning (or taking today out of a pin's schedule) takes the
+                    // task back off today, unless time was already logged on it.
+                    const wasPinned = new Set(this.weeklyPlan?.pinnedTasks ?? []);
+                    const kept = suggestions.filter(
+                        (s) =>
+                            !wasPinned.has(s.task.id) ||
+                            this.isPinnedForDay(s.task.id, day) ||
+                            this.loggedOnDay(s.task.id, day),
+                    );
+                    suggestions.splice(0, suggestions.length, ...kept);
+
+                    for (const task of this.getPinnedTasksForDay(day)) {
+                        if (!suggestions.some((s) => s.task.id === task.id)) {
+                            suggestions.push({ task, goalMinutes: 0 });
+                        }
+                    }
+                }
+                return this.withWelcomeTasks(suggestions);
             }
         } else if (!this.shouldRegenerateFuture(reason)) {
             for (const task of this.weeklyPlan?.tasks[dayIdx] ?? []) {
@@ -452,6 +496,93 @@ export class TaskSuggestionAlgorithm {
             );
         }
 
+        return this.withWelcomeTasks(suggestions);
+    }
+
+    /**
+     * Returns whether today's existing tasks are kept rather than chosen again. Only
+     * a change to the work goal, or a classical game being scheduled or unscheduled
+     * for today, chooses today's tasks again.
+     * @param reason The reason the task list is being generated.
+     * @param today The start of today.
+     */
+    keepsTodaysTasks(reason: SuggestedTaskGenerationReason, today: Date): boolean {
+        if (reason === SuggestedTaskGenerationReason.ScheduledGamesUpdateToday) {
+            return false;
+        }
+        if (reason === SuggestedTaskGenerationReason.WorkGoalUpdate) {
+            // The saved plan's minutes can drift from the work goal during the day
+            // (e.g. after a skip), so only an actual change to the goal today counts.
+            return !this.workGoalChangedSince(today);
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether the user changed their work goal on or after the given date,
+     * going by their work goal history.
+     * @param date The date to check from.
+     */
+    workGoalChangedSince(date: Date): boolean {
+        const last = this.user.workGoalHistory?.at(-1);
+        return !!last && new Date(last.date).getTime() >= date.getTime();
+    }
+
+    /**
+     * Returns whether the task is pinned and, if it has a schedule, scheduled for
+     * the given day.
+     * @param id The task's id.
+     * @param day The day.
+     */
+    isPinnedForDay(id: string, day: Date): boolean {
+        return (
+            (this.user.pinnedTasks ?? []).includes(id) && this.getScheduledMinutes(id, day) !== 0
+        );
+    }
+
+    /**
+     * Returns whether any time was logged on the task on the given day.
+     * @param id The task's id.
+     * @param day The start of the day.
+     */
+    loggedOnDay(id: string, day: Date): boolean {
+        const start = day.toISOString();
+        const next = new Date(day);
+        next.setDate(next.getDate() + 1);
+        const end = next.toISOString();
+        return this.timeline.some((entry) => {
+            const date = entry.date || entry.createdAt;
+            return (
+                entry.requirementId === id && entry.minutesSpent > 0 && date >= start && date < end
+            );
+        });
+    }
+
+    /**
+     * Returns the pinned tasks to plan on the given day: those not yet complete, not
+     * skipped, and (if they have a schedule) scheduled for that day.
+     * @param day The day.
+     */
+    getPinnedTasksForDay(day: Date): Task[] {
+        return this.pinnedTasks.filter(
+            (t) =>
+                !isComplete(
+                    this.user.dojoCohort,
+                    t,
+                    this.user.progress[t.id],
+                    this.timeline,
+                    true,
+                ) &&
+                !this.skippedTaskIds.includes(t.id) &&
+                this.getScheduledMinutes(t.id, day) !== 0,
+        );
+    }
+
+    /**
+     * Returns the suggestions with the unfinished Welcome to the Dojo tasks first.
+     * @param suggestions The day's other suggestions.
+     */
+    withWelcomeTasks(suggestions: SuggestedTask[]): SuggestedTask[] {
         const welcomeTasks = this.getWelcomeTasks();
         return welcomeTasks.concat(
             suggestions.filter((lhs) => !welcomeTasks.some((rhs) => lhs.task.id === rhs.task.id)),
@@ -496,42 +627,62 @@ export class TaskSuggestionAlgorithm {
 
         const otherTaskMinutes = goalMinutes - welcomeTaskMinutes - pinnedMinutes;
         if (otherTaskMinutes <= 0) {
-            // The day is already full, so the remaining tasks get no time.
+            // The day is already full, so suggested tasks get no time. Pinned tasks
+            // without a schedule still stay on the plan when other pins filled the
+            // day: the user asked for them, so they go over the day's goal. On a rest
+            // day (no goal and no scheduled pins), nothing gets time.
+            const keepPinned = pinnedMinutes > 0;
+            const pinnedTaskIds = new Set(this.pinnedTasks.map((t) => t.id));
             for (const suggestion of suggestions) {
                 if (
                     this.getScheduledMinutes(suggestion.task.id, day) === undefined &&
                     suggestion.task.category !== RequirementCategory.Welcome
                 ) {
-                    suggestion.goalMinutes = 0;
+                    suggestion.goalMinutes =
+                        keepPinned &&
+                        pinnedTaskIds.has(suggestion.task.id) &&
+                        suggestion.task.id !== SCHEDULE_CLASSICAL_GAME_TASK_ID
+                            ? DEFAULT_MINUTES_PER_TASK
+                            : 0;
                 }
             }
             return;
         }
 
+        const needsTime = suggestions.filter(
+            (s) =>
+                s.task.category !== RequirementCategory.Welcome &&
+                s.task.id !== SCHEDULE_CLASSICAL_GAME_TASK_ID &&
+                this.getScheduledMinutes(s.task.id, day) === undefined,
+        );
+        // Every pinned task stays on the plan, sharing the day's goal with the
+        // others, even when that leaves each one less than the usual 30 minutes.
+        // Pinned tasks get time first; suggested tasks only fill the slots left.
+        const pinnedTaskIds = new Set(this.pinnedTasks.map((t) => t.id));
+        const pinned = needsTime.filter((s) => pinnedTaskIds.has(s.task.id));
+        const ordered = [...pinned, ...needsTime.filter((s) => !pinnedTaskIds.has(s.task.id))];
+        const pinnedCount = pinned.length;
+
         const maxTasksWithTime = Math.min(
-            Math.max(1, Math.floor(otherTaskMinutes / DEFAULT_MINUTES_PER_TASK)),
+            Math.max(1, pinnedCount, Math.floor(otherTaskMinutes / DEFAULT_MINUTES_PER_TASK)),
             tasksMissingTime,
         );
         const minutesPerTask = splitMinutes(otherTaskMinutes, maxTasksWithTime);
 
-        let tasksWithTime = 0;
         for (const suggestion of suggestions) {
-            if (
-                suggestion.task.category === RequirementCategory.Welcome ||
-                this.getScheduledMinutes(suggestion.task.id, day) !== undefined
-            ) {
-                continue;
-            }
-            if (
-                tasksWithTime >= maxTasksWithTime ||
-                suggestion.task.id === SCHEDULE_CLASSICAL_GAME_TASK_ID
-            ) {
+            if (suggestion.task.id === SCHEDULE_CLASSICAL_GAME_TASK_ID) {
                 suggestion.goalMinutes = 0;
-            } else {
-                suggestion.goalMinutes = minutesPerTask[tasksWithTime];
-                tasksWithTime++;
             }
         }
+        ordered.forEach((suggestion, i) => {
+            const minutes = i < maxTasksWithTime ? minutesPerTask[i] : 0;
+            // A suggested task is only worth planning with a real block of time; a
+            // smaller leftover stays unplanned. Pinned tasks keep whatever they get.
+            suggestion.goalMinutes =
+                pinnedTaskIds.has(suggestion.task.id) || minutes >= MIN_SUGGESTED_TASK_MINUTES
+                    ? minutes
+                    : 0;
+        });
     }
 
     /**
@@ -595,6 +746,10 @@ export class TaskSuggestionAlgorithm {
         const maxTasks = this.getMaxTasks(pinnedTasks, date);
         if (pinnedTasks.length >= maxTasks) {
             return suggestedTasks;
+        }
+
+        if (this.planBuckets) {
+            return this.getPlanSuggestions(suggestedTasks, maxTasks, date);
         }
 
         const eligibleRequirements = getEligibleTasks({
@@ -704,6 +859,72 @@ export class TaskSuggestionAlgorithm {
      * Suggested tasks only fill the time the pinned tasks leave free: once the
      * pinned tasks' schedules use up the day, nothing more is suggested.
      */
+    /**
+     * Fills the given suggestions up to maxTasks from the active custom plan's
+     * buckets. Every task the user put in the plan can be suggested, whatever its
+     * category or cohort. Buckets take turns, starting from a different bucket
+     * each day of the week so that the work is spread across the plan, and each
+     * bucket suggests its first unfinished task in the order the user set.
+     * @param suggestedTasks The tasks already suggested (e.g. pinned tasks).
+     * @param maxTasks The maximum number of tasks to suggest.
+     * @param date The date to get suggestions for.
+     */
+    getPlanSuggestions(suggestedTasks: Task[], maxTasks: number, date: Date): Task[] {
+        const isFreeUser = isFree(this.user);
+        const buckets = (this.planBuckets ?? [])
+            .map((ids) =>
+                ids
+                    .map(
+                        (id) =>
+                            this.customTasks.find((t) => t.id === id) ??
+                            this.requirements.find((r) => r.id === id),
+                    )
+                    .filter(
+                        (t): t is Task =>
+                            !!t &&
+                            t.id !== SCHEDULE_CLASSICAL_GAME_TASK_ID &&
+                            (!isFreeUser || !isRequirement(t) || t.isFree) &&
+                            !this.skippedTaskIds.includes(t.id) &&
+                            this.getScheduledMinutes(t.id, date) === undefined &&
+                            !isComplete(
+                                this.user.dojoCohort,
+                                t,
+                                this.user.progress[t.id],
+                                this.timeline,
+                                true,
+                            ),
+                    ),
+            )
+            .filter((tasks) => tasks.length > 0);
+        if (buckets.length === 0) {
+            return suggestedTasks;
+        }
+
+        const start = date.getDay() % buckets.length;
+        const ordered = buckets.slice(start).concat(buckets.slice(0, start));
+        const next = ordered.map(() => 0);
+
+        let added = true;
+        while (suggestedTasks.length < maxTasks && added) {
+            added = false;
+            for (let i = 0; i < ordered.length && suggestedTasks.length < maxTasks; i++) {
+                const tasks = ordered[i];
+                while (
+                    next[i] < tasks.length &&
+                    suggestedTasks.some((t) => t.id === tasks[next[i]].id)
+                ) {
+                    next[i]++;
+                }
+                if (next[i] < tasks.length) {
+                    suggestedTasks.push(tasks[next[i]]);
+                    next[i]++;
+                    added = true;
+                }
+            }
+        }
+        return suggestedTasks;
+    }
+
     getMaxTasks(pinnedTasks: Task[], date: Date): number {
         const scheduledIds = pinnedTasks
             .map((t) => t.id)

@@ -2,6 +2,7 @@ import { useNotifications } from '@/api/cache/Cache';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import NotificationButton from '@/components/notifications/NotificationButton';
+import { WhatsNewButton, WhatsNewMenuItem } from '@/components/whatsNew/WhatsNewButton';
 import { getConfig } from '@/config';
 import { hasCreatedProfile } from '@/database/user';
 import { ChessDojoIcon } from '@/style/ChessDojoIcon';
@@ -569,16 +570,18 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
     const t = useTranslations('navbar');
 
     // 150px more than before for the 2026 WCC item; lower it again with the item.
-    const showAll = useMediaQuery('(min-width:1650px)');
-    const hide2 = useMediaQuery('(min-width:1341px)');
-    const hide3 = useMediaQuery('(min-width:1217px)');
-    const hide4 = useMediaQuery('(min-width:1000px)');
-    const hide5 = useMediaQuery('(min-width:810px)');
-    const hide6 = useMediaQuery('(min-width:450px)');
+    // Every width here is 40px more than before for the What's New button.
+    const showAll = useMediaQuery('(min-width:1690px)');
+    const hide2 = useMediaQuery('(min-width:1381px)');
+    const hide3 = useMediaQuery('(min-width:1257px)');
+    const hide4 = useMediaQuery('(min-width:1040px)');
+    const hide5 = useMediaQuery('(min-width:850px)');
+    const hide6 = useMediaQuery('(min-width:490px)');
 
-    const showHelp = useMediaQuery('(min-width:680px)');
-    const showSearch = useMediaQuery('(min-width:640px)');
-    const showTimer = useMediaQuery('(min-width:584px)');
+    const showHelp = useMediaQuery('(min-width:720px)');
+    const showSearch = useMediaQuery('(min-width:680px)');
+    const showTimer = useMediaQuery('(min-width:624px)');
+    const showWhatsNew = useMediaQuery('(min-width:607px)');
     const showNotifications = useMediaQuery('(min-width:567px)');
     const showProfileDropdown = useMediaQuery('(min-width:542px)');
 
@@ -641,6 +644,12 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
                 handleClose={onClose}
             />,
         );
+    }
+
+    if (showWhatsNew) {
+        endItems.push(<WhatsNewButton key='whatsNew' />);
+    } else {
+        menuItems.push(<WhatsNewMenuItem key='whatsNew' />);
     }
 
     if (showNotifications) {

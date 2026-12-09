@@ -2,6 +2,7 @@
 
 import { useEvents } from '@/api/cache/Cache';
 import { useAuth } from '@/auth/Auth';
+import { TopBanners } from '@/components/banner/TopBanners';
 import { Event, EventStatus, getEventEnd } from '@/database/event';
 import { usePathname } from '@/i18n/navigation';
 import {
@@ -54,16 +55,14 @@ const Navbar = () => {
 
     return (
         <HideOnScroll>
-            <AppBar
-                data-testid='navbar'
-                position='sticky'
-                sx={{ zIndex: 1300, height: 'var(--navbar-height)' }}
-            >
-                <Container maxWidth={false} sx={{ height: 1 }}>
+            <AppBar data-testid='navbar' position='sticky' sx={{ zIndex: 1300 }}>
+                <Container maxWidth={false} sx={{ height: 'var(--navbar-bar-height)' }}>
                     <Toolbar disableGutters sx={{ height: 1 }}>
                         <NavbarMenu meetingCount={meetingCount} />
                     </Toolbar>
                 </Container>
+                {/* Live banners hug the menu row on every page. */}
+                <TopBanners />
             </AppBar>
         </HideOnScroll>
     );

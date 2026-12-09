@@ -17,11 +17,14 @@ import { dynamo, getUser } from '../directoryService/database';
  * One table for the live page:
  * - hash EVAL#<roundId>, range <ply, 3 digits>#<username>: one sensei eval of one position.
  * - hash GUESS#<roundId>, range <username>: a user's guesses for a game, one
- *   attribute per ply named g<ply>, so a guess is one SET without a read.
+ *   attribute per ply named g<ply>, so a guess is one SET without a read, and
+ *   c<ply> for the move a guess made ahead follows.
  */
 export const WC_LIVE_TABLE = `${process.env.stage}-wc-live`;
 
 const GUESS_PREFIX = 'g';
+/** c<ply>: the move a guess made ahead follows; empty when it follows a played move. */
+const CONDITION_PREFIX = 'c';
 
 /** A 200 response without logging the body, which can be the whole leaderboard. */
 export function ok(value: unknown): APIGatewayProxyResultV2 {
@@ -57,18 +60,12 @@ const dynamoStore: Store = {
     },
 
     async set(hash, range, attrs) {
-        const names: Record<string, string> = {};
-        const values: Item = {};
-        const sets = Object.entries(attrs).map(([key, value], i) => {
-            names[`#a${i}`] = key;
-            values[`:v${i}`] = value;
-            return `#a${i} = :v${i}`;
-        });
+        const { expression, names, values } = updateExpression(attrs, false);
         await dynamo.send(
             new UpdateItemCommand({
                 TableName: WC_LIVE_TABLE,
                 Key: marshall({ hash, range }),
-                UpdateExpression: `SET ${sets.join(', ')}`,
+                UpdateExpression: expression,
                 ExpressionAttributeNames: names,
                 ExpressionAttributeValues: marshall(values),
             }),
@@ -76,21 +73,15 @@ const dynamoStore: Store = {
     },
 
     async setIfMissing(hash, range, attrs) {
-        const names: Record<string, string> = {};
-        const values: Item = {};
-        const sets = Object.entries(attrs).map(([key, value], i) => {
-            names[`#a${i}`] = key;
-            values[`:v${i}`] = value;
-            return `#a${i} = if_not_exists(#a${i}, :v${i})`;
-        });
-        if (sets.length === 0) {
+        if (Object.keys(attrs).length === 0) {
             return;
         }
+        const { expression, names, values } = updateExpression(attrs, true);
         await dynamo.send(
             new UpdateItemCommand({
                 TableName: WC_LIVE_TABLE,
                 Key: marshall({ hash, range }),
-                UpdateExpression: `SET ${sets.join(', ')}`,
+                UpdateExpression: expression,
                 ExpressionAttributeNames: names,
                 ExpressionAttributeValues: marshall(values),
             }),
@@ -147,6 +138,28 @@ const dynamoStore: Store = {
     },
 };
 
+/** DynamoDB refuses an update expression longer than this. */
+const MAX_EXPRESSION_BYTES = 4096;
+
+/** The SET expression for an update, with ifMissing keeping values already there. */
+function updateExpression(attrs: Item, ifMissing: boolean) {
+    const names: Record<string, string> = {};
+    const values: Item = {};
+    const sets = Object.entries(attrs).map(([key, value], i) => {
+        names[`#a${i}`] = key;
+        values[`:v${i}`] = value;
+        return ifMissing ? `#a${i} = if_not_exists(#a${i}, :v${i})` : `#a${i} = :v${i}`;
+    });
+    return { expression: `SET ${sets.join(', ')}`, names, values };
+}
+
+/** Throws as DynamoDB would when an update's expression is too long. */
+function checkExpressionSize(attrs: Item, ifMissing: boolean) {
+    if (updateExpression(attrs, ifMissing).expression.length > MAX_EXPRESSION_BYTES) {
+        throw new Error('Invalid UpdateExpression: Expression size has exceeded the maximum');
+    }
+}
+
 /**
  * Keeps everything in memory, for running the service on a laptop with
  * localServer.ts. Data is lost when the process stops.
@@ -167,11 +180,13 @@ function memoryStore(): Store {
             return Promise.resolve();
         },
         set(hash, range, attrs) {
+            checkExpressionSize(attrs, false);
             const p = partition(hash);
             p.set(range, { ...(p.get(range) ?? { hash, range }), ...attrs });
             return Promise.resolve();
         },
         setIfMissing(hash, range, attrs) {
+            checkExpressionSize(attrs, true);
             const p = partition(hash);
             const current = p.get(range) ?? { hash, range };
             const missing = Object.fromEntries(
@@ -291,11 +306,16 @@ export async function putGuess(
     ply: number,
     uci: string,
     at: string,
+    /** The move this guess follows, if that move wasn't played yet (see guessApplies). */
+    after = '',
 ): Promise<void> {
     await store.set(`GUESS#${roundId}`, username, {
         username,
         displayName,
         [`${GUESS_PREFIX}${ply}`]: uci,
+        // Empty when the guess follows a move already played, so a new guess
+        // for the same ply replaces an earlier condition.
+        [`${CONDITION_PREFIX}${ply}`]: after,
         // When the guess for this move was last set, for the cheating checks.
         [`t${ply}`]: at,
     });
@@ -305,6 +325,7 @@ export async function putGuess(
         ply,
         uci,
         at,
+        ...(after ? { after } : {}),
     });
 }
 
@@ -349,12 +370,21 @@ export async function listGuessItems(roundId: string): Promise<
  * When the server first saw each move of a game, by ply. A move's time is
  * written once and never changed, so it is the earliest any server saw it.
  */
+/**
+ * Moves written per update. DynamoDB caps an update expression at 4 KB, and a
+ * long game recorded in one go (a new Lambda instance seeing a finished game)
+ * would go over it.
+ */
+export const PLAYED_CHUNK = 40;
+
 export async function recordPlayed(roundId: string, fromPly: number, toPly: number, at: string) {
-    const attrs: Item = {};
-    for (let p = fromPly; p <= toPly; p++) {
-        attrs[`p${p}`] = at;
+    for (let start = fromPly; start <= toPly; start += PLAYED_CHUNK) {
+        const attrs: Item = {};
+        for (let p = start; p <= Math.min(toPly, start + PLAYED_CHUNK - 1); p++) {
+            attrs[`p${p}`] = at;
+        }
+        await store.setIfMissing(`PLAYED#${roundId}`, 'moves', attrs);
     }
-    await store.setIfMissing(`PLAYED#${roundId}`, 'moves', attrs);
 }
 
 export async function getPlayed(roundId: string): Promise<Record<number, string>> {
@@ -370,15 +400,19 @@ export async function getPlayed(roundId: string): Promise<Record<number, string>
 
 function toGuesses(item: Item): WcGuesses {
     const guesses: Record<string, string> = {};
+    const conditions: Record<string, string> = {};
     for (const [key, value] of Object.entries(item)) {
         if (/^g\d+$/.test(key) && typeof value === 'string') {
             guesses[key.slice(GUESS_PREFIX.length)] = value;
+        } else if (/^c\d+$/.test(key) && typeof value === 'string' && value) {
+            conditions[key.slice(CONDITION_PREFIX.length)] = value;
         }
     }
     return {
         username: item.username as string,
         displayName: item.displayName as string,
         guesses,
+        ...(Object.keys(conditions).length ? { conditions } : {}),
     };
 }
 
@@ -401,6 +435,7 @@ export async function getAnalysis(roundId: string): Promise<WcAnalysis> {
         roundId,
         lines: (item.lines as string[][] | undefined) ?? [],
         cursor: item.cursor as WcAnalysis['cursor'],
+        shapes: item.shapes as WcAnalysis['shapes'],
         version: (item.version as number | undefined) ?? 0,
     };
 }

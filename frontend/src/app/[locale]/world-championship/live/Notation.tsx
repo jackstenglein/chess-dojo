@@ -17,13 +17,23 @@ interface NotationProps {
     /** The viewer's guesses by ply, to mark the ones they got right. */
     guesses: Record<string, string>;
     onSelect: (node: AnalysisNode) => void;
-    /** Shown when the board is not on the live position: takes it back there. */
+    /**
+     * The button under the moves calls this to take the board back to the latest
+     * move of the game. Without it there is no button.
+     */
     onLive?: () => void;
+    /** The game has ended, so its latest move is its last move and no longer live. */
+    gameOver?: boolean;
     /** Senseis only: right-click a variation move to promote or delete it. */
     onPromote?: (node: AnalysisNode) => void;
     onDelete?: (node: AnalysisNode) => void;
     /** Short, with its own scroll bar, so what is under it stays in view. */
     compact?: boolean;
+    /**
+     * On a wide screen, takes whatever height its column has left, with the
+     * moves scrolling inside. The column beside the board is the board's height.
+     */
+    fill?: boolean;
 }
 
 function samePath(a: AnalysisNode, b: AnalysisNode): boolean {
@@ -51,17 +61,31 @@ export function Notation({
     guesses,
     onSelect,
     onLive,
+    gameOver,
     onPromote,
     onDelete,
     compact,
+    fill,
 }: NotationProps) {
     const [menu, setMenu] = useState<{ node: AnalysisNode; x: number; y: number }>();
     const scroller = useRef<HTMLDivElement>(null);
 
-    // Keep the move on the board in view.
+    // Keep the move on the board in view. Only the list scrolls. scrollIntoView
+    // would scroll the page too, and on a phone that takes the board off screen
+    // every time a move is played.
     useEffect(() => {
-        const el = scroller.current?.querySelector('[data-current="true"]');
-        el?.scrollIntoView({ block: 'nearest' });
+        const list = scroller.current;
+        const el = list?.querySelector('[data-current="true"]');
+        if (!list || !el) {
+            return;
+        }
+        const shown = list.getBoundingClientRect();
+        const move = el.getBoundingClientRect();
+        if (move.top < shown.top) {
+            list.scrollTop -= shown.top - move.top;
+        } else if (move.bottom > shown.bottom) {
+            list.scrollTop += move.bottom - shown.bottom;
+        }
     }, [current]);
 
     const mainline: AnalysisNode[] = [];
@@ -264,7 +288,20 @@ export function Notation({
     rows.push(variationBlock(mainline[mainline.length - 1] ?? root));
 
     return (
-        <Paper variant='outlined' sx={{ p: 1.5, pb: onLive ? 0 : 1.5, overflow: 'hidden' }}>
+        <Paper
+            variant='outlined'
+            sx={{
+                p: 1.5,
+                pb: onLive ? 0 : 1.5,
+                overflow: 'hidden',
+                ...(fill && {
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flex: { lg: 1 },
+                    minHeight: 0,
+                }),
+            }}
+        >
             <Stack
                 direction='row'
                 sx={{
@@ -289,7 +326,17 @@ export function Notation({
                         display: 'grid',
                         gridTemplateColumns: '36px 1fr 1fr',
                         rowGap: 0.25,
-                        maxHeight: compact ? { xs: 200, md: 180 } : { xs: 240, md: 460, lg: 320 },
+                        maxHeight: compact
+                            ? { xs: 200, md: 180 }
+                            : fill
+                              ? { xs: 240, md: 460, lg: 'none' }
+                              : { xs: 240, md: 460, lg: 320 },
+                        // Beside the board the moves take whatever height is left.
+                        ...(fill && {
+                            flex: { lg: 1 },
+                            minHeight: 0,
+                            alignContent: 'start',
+                        }),
                         overflowY: 'auto',
                         fontVariantNumeric: 'tabular-nums',
                     }}
@@ -327,7 +374,7 @@ export function Notation({
                     }}
                 >
                     <PlayIcon fontSize='small' />
-                    Back to live move
+                    {gameOver ? 'Back to last move' : 'Back to live move'}
                 </Box>
             )}
             <Menu
@@ -335,6 +382,9 @@ export function Notation({
                 onClose={() => setMenu(undefined)}
                 anchorReference='anchorPosition'
                 anchorPosition={menu ? { top: menu.y, left: menu.x } : undefined}
+                // Hiding the page's scrollbar while the menu is open would shift
+                // the whole page sideways.
+                disableScrollLock
             >
                 {onPromote && (
                     <MenuItem

@@ -1,115 +1,22 @@
-import { ChesscomGame } from '@/api/external/chesscom';
-import { LichessGame } from '@/api/external/lichess';
 import { OtbTournament } from '@/api/external/otb';
 import { RatingSystem } from '@/database/user';
+import { StoredGameResult } from '@jackstenglein/chess-dojo-common/src/gameResults/api';
 import { fideDpTable } from '@jackstenglein/chess-dojo-common/src/ratings/performanceRating';
 
 export type ResultOutcome = 'win' | 'loss' | 'draw';
 
-/** Platforms with unified results: online (live fetch) and OTB (OTB service). */
+/** Platforms on the Results tab: online (stored results) and over-the-board (OTB service). */
 export type ResultPlatform =
     RatingSystem.Lichess | RatingSystem.Chesscom | RatingSystem.Fide | RatingSystem.Uscf;
 
-export interface UnifiedResult {
-    id: string;
+/**
+ * A game result tagged with its platform: a stored online result, or an over-the-board game
+ * from the OTB service.
+ */
+export interface UnifiedResult extends Omit<StoredGameResult, 'color'> {
     platform: ResultPlatform;
-    url: string;
-    /** Unix ms timestamp the game ended. */
-    date: number;
-    opponent: string;
-    opponentRating?: number;
-    myRating?: number;
-    /** 'unknown' for USCF games where color wasn't recorded. */
+    /** 'unknown' for US Chess games where the color wasn't recorded. */
     color: 'white' | 'black' | 'unknown';
-    outcome: ResultOutcome;
-    /** e.g. bullet/blitz/rapid/classical/daily. */
-    timeClass: string;
-}
-
-const LICHESS_ABANDONED_STATUSES = new Set(['aborted', 'noStart']);
-
-/**
- * Converts a Lichess game into a UnifiedResult from the given username's perspective.
- * Returns undefined for games that never really started (aborted/no moves played).
- */
-export function toUnifiedLichessResult(
-    game: LichessGame,
-    username: string,
-): UnifiedResult | undefined {
-    if (LICHESS_ABANDONED_STATUSES.has(game.status)) {
-        return undefined;
-    }
-
-    const lowerUsername = username.toLowerCase();
-    const isWhite = game.players.white.user?.id === lowerUsername;
-    const color: 'white' | 'black' = isWhite ? 'white' : 'black';
-    const me = game.players[color];
-    const opponentColor = color === 'white' ? 'black' : 'white';
-    const opponent = game.players[opponentColor];
-
-    let outcome: ResultOutcome;
-    if (!game.winner) {
-        outcome = 'draw';
-    } else {
-        outcome = game.winner === color ? 'win' : 'loss';
-    }
-
-    return {
-        id: game.id,
-        platform: RatingSystem.Lichess,
-        url: `https://lichess.org/${game.id}`,
-        date: game.lastMoveAt ?? game.createdAt,
-        opponent:
-            opponent.user?.name ??
-            (opponent.aiLevel ? `Stockfish AI (${opponent.aiLevel})` : 'Anonymous'),
-        opponentRating: opponent.rating,
-        myRating: me.rating,
-        color,
-        outcome,
-        timeClass: game.speed,
-    };
-}
-
-const CHESSCOM_DRAW_RESULTS = new Set([
-    'agreed',
-    'repetition',
-    'insufficient',
-    'stalemate',
-    '50move',
-    'timevsinsufficient',
-]);
-
-/**
- * Converts a Chess.com game into a UnifiedResult from the given username's perspective.
- */
-export function toUnifiedChesscomResult(game: ChesscomGame, username: string): UnifiedResult {
-    const lowerUsername = username.toLowerCase();
-    const isWhite = game.white.username.toLowerCase() === lowerUsername;
-    const color: 'white' | 'black' = isWhite ? 'white' : 'black';
-    const me = game[color];
-    const opponent = game[color === 'white' ? 'black' : 'white'];
-
-    let outcome: ResultOutcome;
-    if (me.result === 'win') {
-        outcome = 'win';
-    } else if (CHESSCOM_DRAW_RESULTS.has(me.result)) {
-        outcome = 'draw';
-    } else {
-        outcome = 'loss';
-    }
-
-    return {
-        id: game.uuid,
-        platform: RatingSystem.Chesscom,
-        url: game.url,
-        date: game.end_time * 1000,
-        opponent: opponent.username,
-        opponentRating: opponent.rating,
-        myRating: me.rating,
-        color,
-        outcome,
-        timeClass: game.time_class,
-    };
 }
 
 export interface ResultsBreakdown {

@@ -179,6 +179,15 @@
             },
             "daily": {
                 "today": "Hoje",
+                "loggedTime": "{time} registrados",
+                "notPlanned": "Não planejada",
+                "doneLabel": "Concluída",
+                "toDo": "A fazer",
+                "markComplete": "Marcar como concluída",
+                "completed": "Concluída",
+                "verbRead": "Ler",
+                "verbWatch": "Assistir",
+                "emptyPlan": "Adicione tarefas ao seu plano de treino abaixo para criar sua agenda de treino diária e semanal.",
                 "summary": "{done} de {total} tarefas feitas · {worked} de {goal}",
                 "allDone": "Concluído por hoje · {worked} registrados",
                 "goalMet": "Meta de tempo atingida",
@@ -211,11 +220,8 @@
                 "partialTime": "{worked} / {goal}"
             },
             "full": {
-                "heading": "Plano de treino completo",
+                "heading": "Plano de treino",
                 "cohort": "Coorte",
-                "showCompletedTasks": "Mostrar tarefas concluídas",
-                "hideCompletedTasksTooltip": "Ocultar tarefas concluídas",
-                "showCompletedTasksTooltip": "Mostrar tarefas concluídas",
                 "expandAll": "Expandir tudo",
                 "collapseAll": "Recolher tudo",
                 "completedTasks": "Tarefas concluídas",
@@ -240,7 +246,6 @@
             "starter": {
                 "title": "Tutorial",
                 "planName": "Plano de treino do Dojo",
-                "subtitle": "Três etapas curtas para aprender como funciona o treino aqui. Tudo o que concluíres passa para o teu plano de treino completo, que é desbloqueado quando terminares.",
                 "progress": "{done} de {total} tarefas concluídas",
                 "stepNumber": "Passo {number}",
                 "stepProgress": "{done} de {total} concluídas",
@@ -259,7 +264,7 @@
                         "description": "Importa uma das tuas partidas e analisa-a antes de usar um motor. Regista o que pensavas, as decisões-chave e os teus erros."
                     },
                     "dojoRush": {
-                        "title": "Experimenta o treinador Dojo Rush",
+                        "title": "Faz uma ronda de Dojo Rush",
                         "description": "Resolve o maior número de problemas possível contra o relógio. Este passo fica marcado sozinho depois da tua primeira sessão."
                     },
                     "masterGame": {
@@ -267,7 +272,7 @@
                         "description": "Analisa uma partida clássica do estudo de partidas de mestres da tua coorte. Procura os planos e as ideias por trás dos lances."
                     },
                     "endgameAlgorithm": {
-                        "title": "Joga 1 posição de um algoritmo de finais",
+                        "title": "Completa 1 algoritmo de finais",
                         "description": "Joga a primeira posição do primeiro algoritmo de finais da tua coorte até a ganhares. O tempo que gastares passa para o algoritmo completo."
                     }
                 },
@@ -301,6 +306,10 @@
                     "description": "Conclui o plano inicial para desbloquear o teu plano de treino completo. Tudo o que marcares aqui ficará marcado lá."
                 },
                 "skip": "Já conheces o Dojo? Salta para o plano de treino completo",
+                "buildOwn": {
+                    "description": "Queres treinar à tua maneira? Cria antes o teu próprio plano, com até 3 tarefas em cada categoria.",
+                    "action": "Criar o meu plano"
+                },
                 "welcomeKinds": {
                     "guide": {
                         "label": "Guia",
@@ -329,7 +338,7 @@
                 },
                 "stages": {
                     "welcome": {
-                        "title": "Boas-vindas",
+                        "title": "Bem-vindo ao Dojo",
                         "description": "Conhece o Dojo e a comunidade."
                     },
                     "training": {
@@ -352,6 +361,82 @@
                 "title": "Forme-se em {cohort}",
                 "descriptionBase": "Parabéns por alcançar {rating} {system}! Use esta tarefa para passar para a próxima coorte, adicionar uma insígnia ao seu perfil e conseguir que uma das suas partidas comentadas seja analisada ao vivo!",
                 "descriptionWithName": "Parabéns por alcançar {rating} {system} ({name})! Use esta tarefa para passar para a próxima coorte, adicionar uma insígnia ao seu perfil e conseguir que uma das suas partidas comentadas seja analisada ao vivo!"
+            },
+            "customPlan": {
+                "officialPlan": "Plano oficial do Dojo",
+                "customPlanLabel": "Plano personalizado",
+                "removeTask": "Remover do plano",
+                "delete": "Excluir",
+                "editTask": "Editar tarefa"
+            },
+            "freePlan": {
+                "customTab": "Plano personalizado",
+                "dojoTab": "Plano Dojo",
+                "planName": "Meu plano",
+                "bucketGames": "Partidas + Análise",
+                "bucketTactics": "Tática",
+                "bucketMiddlegames": "Meio-jogo",
+                "bucketEndgames": "Final",
+                "bucketOpenings": "Abertura",
+                "subheading": "Escolha até {max} tarefas por categoria. Seus planos de Hoje e Esta semana são montados a partir delas.",
+                "taskCount": "{count}/{max} tarefas",
+                "emptyBucket": "Ainda não há tarefas. Adicione uma para treinar esta categoria.",
+                "addTask": "Adicionar tarefa",
+                "bucketFull": "Categoria cheia",
+                "deleteTask": "Excluir tarefa",
+                "limitReached": "Contas gratuitas podem ter {max} tarefas por categoria. Entre no programa completo para tarefas ilimitadas e o plano Dojo completo.",
+                "deleteTitle": "Excluir {name}?",
+                "deleteContent": "A tarefa é removida do seu plano. O tempo registrado continua no seu perfil.",
+                "addTitle": "Adicionar uma tarefa a {bucket}",
+                "editTitle": "Editar tarefa",
+                "taskName": "Nome da tarefa",
+                "description": "Notas (opcional)",
+                "measuredIn": "Medir o progresso em",
+                "unitGames": "Partidas",
+                "unitMinutes": "Minutos",
+                "unitPuzzles": "Problemas",
+                "unitPages": "Páginas",
+                "unitChapters": "Capítulos",
+                "unitExercises": "Exercícios",
+                "unitSessions": "Sessões",
+                "unitCheck": "Só marcar como feita",
+                "goal": "Meta ({unit})",
+                "startCount": "Já feitos",
+                "startCountHelper": "Opcional",
+                "nameRequired": "Digite um nome",
+                "goalError": "Digite um número inteiro",
+                "startCountError": "Deve ser menor que a meta",
+                "save": "Salvar",
+                "completeTitle": "Você terminou o Plano Inicial do Dojo!",
+                "completeBody": "Escolha como quer continuar treinando.",
+                "statAverageGain": "pontos de rating ganhos em média",
+                "statAverageGainDetail": "Siga um plano feito para o seu rating",
+                "statTotalPoints": "pontos de rating ganhos no total",
+                "statTotalPointsDetail": "Treine junto com uma comunidade de jogadores",
+                "statGraduations": "graduações no total",
+                "statGraduationsDetail": "Tenha suas partidas analisadas por um sensei",
+                "fullProgramTitle": "Entre no programa Dojo completo",
+                "fullProgramBody": "Desbloqueie mais {count} tarefas no plano de treino de {cohort}, e um plano novo a cada graduação.",
+                "fullProgramBullet1": "Planos de treino completos de 0‑2400+",
+                "fullProgramBullet2": "Tarefas diárias e semanais escolhidas para seu rating",
+                "fullProgramBullet3": "Suba de coorte em coorte e tenha suas partidas analisadas por um sensei",
+                "fullProgramBullet4": "Aulas, cursos, ferramentas de aberturas, problemas, bots e uma comunidade ativa",
+                "joinCta": "Entrar no programa completo",
+                "customOptionTitle": "Monte seu próprio plano",
+                "customOptionBody": "Continue treinando de graça com um plano que você mesmo monta.",
+                "customOptionBullet1": "5 categorias com até 3 tarefas cada",
+                "customOptionBullet2": "Acompanhe partidas, horas, problemas e mais",
+                "customOptionBullet3": "Registre seu progresso e veja sua atividade no mapa de calor",
+                "buildOwnCta": "Montar meu plano (grátis)",
+                "createTitle": "Cria o teu próprio plano de treino",
+                "createBody": "Começa do zero: adiciona até {max} tarefas a cada categoria e mede-as como quiseres — partidas, minutos, páginas, problemas e mais.",
+                "createCta": "Criar novo plano",
+                "resetProgress": "Repor progresso",
+                "resetTitle": "Repor o progresso do teu plano?",
+                "resetContent": "O progresso de cada tarefa do teu plano volta a 0. As tuas tarefas ficam, e o tempo registado fica no teu perfil.",
+                "resetConfirm": "Repor",
+                "resetNothing": "Ainda não há progresso para repor",
+                "resetNote": "Progresso reposto"
             },
             "customTask": {
                 "createTitle": "Criar tarefa personalizada?",
@@ -390,8 +475,28 @@
                 "body": "Esta tarefa personalizada será removida do seu perfil, e todo o tempo registrado será perdido. Esta ação é irreversível.",
                 "delete": "Excluir tarefa"
             },
+            "planMenu": {
+                "plan": "Plano",
+                "tooltip": "Opções do plano de treino",
+                "show": "Mostrar",
+                "today": "Hoje",
+                "thisWeek": "Esta semana",
+                "suggestedTasks": "Tarefas sugeridas",
+                "workGoal": "Definir meta semanal",
+                "resetProgress": "Redefinir progresso",
+                "barColor": "Cor da barra",
+                "barColors": {
+                    "mono": "Preto e branco",
+                    "multicolor": "Multicolorido",
+                    "teal": "Verde-azulado",
+                    "blue": "Azul",
+                    "purple": "Roxo",
+                    "pink": "Rosa",
+                    "orange": "Laranja",
+                    "green": "Verde"
+                }
+            },
             "workGoal": {
-                "editGoalTooltip": "Editar meta de trabalho",
                 "startWeekOn": "Começar a semana em",
                 "Sunday": "Domingo",
                 "Monday": "Segunda-feira",
@@ -511,12 +616,8 @@
                 "days": "Dias",
                 "timePerDay": "Tempo por dia",
                 "perDay": "Definir por dia",
-                "overbooked": "Suas tarefas fixadas passam do tempo planejado em {days}.",
                 "unpin": "Desafixar",
-                "pin": "Fixar",
-                "overbookedDay": "{day} está sobrecarregado: as tarefas fixadas levam {allocated}, mas você planejou {goal}.",
-                "raiseGoal": "Planejar {time} para {day}",
-                "trimTasks": "Reduzir tarefas para {time}"
+                "pin": "Fixar"
             }
         },
         "activity": {
@@ -914,11 +1015,13 @@
             },
             "ratingCard": {
                 "preferred": "Preferido",
+                "makePreferred": "Definir como preferido",
+                "accountCreated": "Conta criada em {date}",
                 "current": "Atual",
                 "start": "Inicial",
                 "change": "Variação",
-                "normalized": "Normalizado",
-                "normalizedTooltip": "Rating Dojo normalizado usando a tabela em Material > Conversões de rating",
+                "normalized": "Dojo",
+                "normalizedTooltip": "O rating Dojo normalizado. Veja <link>Conversões de rating</link> para saber como cada rating é convertido.",
                 "nextGraduation": "Próxima graduação",
                 "naLabel": "N/D",
                 "tryAgainSeconds": "Tente novamente em {seconds}s",
@@ -926,7 +1029,9 @@
                 "ratingsUpdatedTooltip": "Os ratings são atualizados a cada 24 horas",
                 "graphsUpdatedNote": "*Os gráficos são atualizados semanalmente",
                 "ratingChartLabel": "Rating",
-                "customRatingDisplayName": " ({name})"
+                "customRatingDisplayName": " ({name})",
+                "cohortProgress": "Progresso da coorte",
+                "ratingHistory": "Histórico de rating"
             },
             "tacticsCard": {
                 "tacticsRating": "Rating de tática",
@@ -1066,7 +1171,9 @@
             "emptyNoOtbAccounts": "Nenhum ID da FIDE ou da US Chess vinculado.",
             "emptyConnectOtbAccounts": "<link>Vincule seu ID da FIDE/US Chess</link> para ver aqui seus resultados presenciais.",
             "tournamentResults": "Resultados de torneios",
-            "performanceRating": "Desempenho"
+            "performanceRating": "Desempenho",
+            "importing": "Importando partidas do {platform}… {count, plural, one {# partida} other {# partidas}} até agora. Só demora um pouco na primeira vez.",
+            "importError": "Não foi possível importar todas as partidas do {platform} agora. Mostrando o que temos até o momento; tentaremos novamente mais tarde."
         },
         "graduationShare": {
             "title": "Compartilhe seu progresso!",
@@ -1705,7 +1812,9 @@
         "myCohort": "Minha coorte",
         "graduations": "Graduações",
         "viewAll": "Ver tudo",
+        "comment": "Comentar",
         "showPostsFrom": "Mostrar publicações de",
+        "showMyPosts": "Mostrar minhas publicações",
         "categories": "Categorias",
         "allCategories": "Todas as categorias",
         "annotations": "Anotações",
@@ -1714,6 +1823,8 @@
         "completedRequirement": "Concluiu <strong>{name}</strong>",
         "updated": "Atualizado",
         "updatedRequirement": "Atualizou <strong>{name}</strong>",
+        "dojoPointsGained": "+{count} pontos Dojo",
+        "markedNotDone": "Marcada como não feita",
         "dojoPoints": "Pontos Dojo:",
         "totalTime": "Tempo total:",
         "customTask": "Tarefa personalizada",
@@ -1732,7 +1843,9 @@
             "players": "Jogadores:",
             "date": "Data:",
             "result": "Resultado:",
-            "moves": "Lances:"
+            "moves": "Lances:",
+            "versus": "{white} x {black}",
+            "newAnalysis": "Nova análise de partida"
         },
         "graduation": {
             "graduated": "Graduou-se de <strong>{oldCohort}</strong> para <strong>{newCohort}</strong>",
@@ -3468,6 +3581,9 @@
             "tooltipSettings": "Configurações",
             "prevWrong": "Quebra-cabeça errado anterior",
             "nextWrong": "Próximo quebra-cabeça errado",
+            "prevWrongShort": "Erro anterior",
+            "nextWrongShort": "Próximo erro",
+            "close": "Fechar",
             "leaderboardTitle": "Classificação",
             "leaderboardAllTime": "Todos os tempos",
             "leaderboardMonth": "Este mês",
@@ -3567,7 +3683,8 @@
             "endgameTests": "Testes de finais",
             "squareColorDrill": "Exercício de cor de casas",
             "tacticsForger": "Dojo Tactics Forger",
-            "tacticsForgerDescription": "Táticas, aberturas e finais, 400–2000",
+            "tacticsTrainers": "Treinadores de tática",
+            "drills": "Exercícios",
             "allRatings": "Todos os ratings",
             "beta": "Beta"
         },
@@ -4055,6 +4172,11 @@
                 "showGlyphsOnBoardLabel": "Mostrar símbolos no tabuleiro",
                 "scrollOnBoardLabel": "Rolar sobre o tabuleiro para ir ao lance seguinte/anterior",
                 "pgnTextSectionHeader": "Texto PGN",
+                "pgnTextFontSizeLabel": "Tamanho do texto PGN",
+                "pgnTextFontSizeSmall": "Pequeno",
+                "pgnTextFontSizeStandard": "Padrão",
+                "pgnTextFontSizeLarge": "Grande",
+                "pgnTextFontSizeExtraLarge": "Muito grande",
                 "showElapsedTimeLabel": "Mostrar o tempo decorrido ao lado do lance",
                 "displayOtherUsersSuggestionsLabel": "Exibir as variantes sugeridas por outros usuários no texto PGN",
                 "engineSectionHeader": "Módulo",
@@ -4575,6 +4697,100 @@
             "CUSTOM_3": "Custom"
         }
     },
+    "banner": {
+        "label": "Anúncio",
+        "defaultMessage": "Promoção do Campeonato Mundial: 25% de desconto em qualquer assinatura com o código",
+        "viewPrices": "Ver preços",
+        "copy": "Copiar código",
+        "copied": "Copiado!",
+        "dismiss": "Fechar",
+        "edit": "Editar",
+        "audience": {
+            "all": "Todos os membros",
+            "free": "Membros gratuitos",
+            "paid": "Membros pagantes",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "Todos os membros pagantes",
+            "somePaid": "Pagantes: {tiers}"
+        },
+        "colors": {
+            "orange": "Laranja",
+            "blue": "Azul",
+            "green": "Verde",
+            "purple": "Roxo"
+        },
+        "editor": {
+            "title": "Editar banner",
+            "message": "Mensagem",
+            "messageHelp": "O texto antes de dois-pontos aparece em negrito. Salvo como digitado, sem traduções.",
+            "code": "Código de desconto",
+            "codeHelp": "Os membros clicam para copiá-lo.",
+            "startsAt": "Início",
+            "endsAt": "Fim",
+            "datesError": "O fim deve ser depois do início.",
+            "cancel": "Cancelar",
+            "save": "Salvar",
+            "saveError": "Não foi possível salvar o banner. Tente novamente.",
+            "visibility": "Quem vê",
+            "hidden": "Oculto (só admins)",
+            "hiddenHelp": "Salvo, mas não exibido aos membros.",
+            "noTiers": "Escolha pelo menos um nível pago.",
+            "showToVisitors": "Mostrar também a visitantes sem sessão iniciada",
+            "showToVisitorsHelp": "Mostrado sob a barra superior em todas as páginas.",
+            "hasCode": "Mostrar um código de desconto",
+            "hasLink": "Mostrar um botão com link",
+            "linkUrl": "Link",
+            "linkUrlHelp": "Uma URL completa ou um caminho do site como /prices.",
+            "linkUrlError": "Comece com https:// ou /.",
+            "linkLabel": "Texto do botão",
+            "linkLabelPlaceholder": "Ver preços",
+            "closing": "Os membros podem fechá-lo?",
+            "closings": {
+                "never": "Não, aparece sempre",
+                "forever": "Sim, e fica fechado",
+                "daily": "Sim, por 24 horas, depois volta"
+            },
+            "newTitle": "Novo banner",
+            "messagePlaceholder": "Sua mensagem",
+            "color": "Cor",
+            "colorHelp": "Banners exibidos juntos têm cores diferentes."
+        },
+        "admin": {
+            "title": "Banners",
+            "back": "Voltar às ferramentas de administração",
+            "description": "Os banners aparecem sob a barra superior em todas as páginas. Cada um tem o seu público, datas e cor. Um membro vê todos os banners ativos para ele, o mais recente primeiro, cada um de uma cor diferente.",
+            "newBanner": "Novo banner",
+            "blankBanner": "Banner em branco",
+            "wccTemplate": "Promoção do Mundial",
+            "empty": "Ainda não há banners.",
+            "edit": "Editar",
+            "delete": "Excluir",
+            "deleteTitle": "Excluir este banner?",
+            "deleteBody": "Ele será removido para todos. Para ocultá-lo só por enquanto, defina Quem vê como Oculto.",
+            "deleteError": "Não foi possível excluir o banner. Tente novamente.",
+            "cancel": "Cancelar",
+            "closable": "Os membros podem fechá-lo",
+            "closableDaily": "Os membros fecham-no por 24 horas",
+            "notClosable": "Os membros não podem fechá-lo",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Ativo",
+                "scheduled": "Agendado",
+                "ended": "Encerrado",
+                "hidden": "Oculto"
+            },
+            "visitors": "visitantes sem sessão",
+            "statsMembers": "Membros: visto por {views, number}",
+            "statsVisitors": "Visitantes sem login: visto por {views, number}",
+            "statsClicked": "{clicks, number} cliques",
+            "statsClickedRate": "{clicks, number} cliques ({rate, number, percent})",
+            "statsClosed": "{closes, number} fechado"
+        }
+    },
     "material": {
         "memorizeGames": {
             "afterPgnText": {
@@ -4620,5 +4836,21 @@
         "playAsWhite": "Jogue como Branco",
         "playAsBlack": "Jogue como Preto",
         "randomColor": "Cor aleatória"
+    },
+    "whatsNew": {
+        "title": "Novidades",
+        "empty": "Sem novidades por enquanto, vá treinar!",
+        "error": "Não foi possível carregar as novidades.",
+        "seeAll": "Ver tudo",
+        "open": "Abrir",
+        "new": "NOVO",
+        "manage": "Gerenciar cartões",
+        "markRead": "Marcar como lido"
+    },
+    "starterPlanSwitch": {
+        "title": "Mudar para o Plano Inicial?",
+        "description": "O Plano Inicial é um plano guiado e curto que mostra como funciona o treino no Dojo. Seu progresso é mantido: tudo o que você já fez continua concluído.",
+        "confirm": "Sim, mudar",
+        "cancel": "Agora não"
     }
 }

@@ -1,5 +1,5 @@
 # Deploys the Dojo Tactics Forger backend: each player's saved progress
-# (frontend/public/static/tactics-forger) and the Tactics Forger leaderboard.
+# (frontend/public/static/tactics-forger), the Tactics Forger leaderboard and puzzle votes.
 
 service: chess-dojo-tactics-trainer
 
@@ -77,6 +77,58 @@ functions:
           - dynamodb:Scan
         Resource: !GetAtt TacticsTrainerLeaderboardTable.Arn
 
+  votePuzzle:
+    handler: votes.voteHandler
+    events:
+      - httpApi:
+          path: /tactics-trainer/votes
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:DeleteItem
+        Resource: !GetAtt TacticsTrainerPuzzleVotesTable.Arn
+
+  removePuzzle:
+    handler: votes.removeHandler
+    events:
+      - httpApi:
+          path: /tactics-trainer/votes/removed
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:DeleteItem
+        Resource: !GetAtt TacticsTrainerPuzzleVotesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  getPuzzleVotes:
+    handler: votes.getHandler
+    timeout: 15
+    events:
+      - httpApi:
+          path: /tactics-trainer/votes
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Scan
+        Resource: !GetAtt TacticsTrainerPuzzleVotesTable.Arn
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']
@@ -117,3 +169,25 @@ resources:
         KeySchema:
           - AttributeName: username
             KeyType: HASH
+
+    TacticsTrainerPuzzleVotesTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-tactics-trainer-puzzle-votes
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: puzzleId
+            AttributeType: S
+          - AttributeName: username
+            AttributeType: S
+        KeySchema:
+          - AttributeName: puzzleId
+            KeyType: HASH
+          - AttributeName: username
+            KeyType: RANGE

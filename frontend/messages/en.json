@@ -160,12 +160,8 @@
                 "days": "Days",
                 "timePerDay": "Time each day",
                 "perDay": "Set per day",
-                "overbooked": "Your pinned tasks go over your planned time on {days}.",
                 "unpin": "Unpin",
-                "pin": "Pin",
-                "overbookedDay": "{day} is overbooked: pinned tasks take {allocated}, but you planned {goal}.",
-                "raiseGoal": "Plan {time} for {day}",
-                "trimTasks": "Trim tasks to {time}"
+                "pin": "Pin"
             },
             "inputSlider": {
                 "decrement": "Decrement",
@@ -191,6 +187,15 @@
             },
             "daily": {
                 "today": "Today",
+                "loggedTime": "{time} logged",
+                "notPlanned": "Not planned",
+                "doneLabel": "Done",
+                "toDo": "To do",
+                "markComplete": "Mark complete",
+                "completed": "Completed",
+                "verbRead": "Read",
+                "verbWatch": "Watch",
+                "emptyPlan": "Add tasks to your training plan below to create your daily and weekly training schedule.",
                 "summary": "{done} of {total} tasks done · {worked} of {goal}",
                 "allDone": "Done for today · {worked} logged",
                 "goalMet": "Time goal met",
@@ -223,11 +228,8 @@
                 "partialTime": "{worked} / {goal}"
             },
             "full": {
-                "heading": "Full Training Plan",
+                "heading": "Training Plan",
                 "cohort": "Cohort",
-                "showCompletedTasks": "Show Completed Tasks",
-                "hideCompletedTasksTooltip": "Hide Completed Tasks",
-                "showCompletedTasksTooltip": "Show Completed Tasks",
                 "expandAll": "Expand All",
                 "collapseAll": "Collapse All",
                 "completedTasks": "Completed Tasks",
@@ -252,7 +254,6 @@
             "starter": {
                 "title": "Tutorial",
                 "planName": "Dojo Training Plan",
-                "subtitle": "Three short stages to learn how training works here. Everything you complete carries over to your full training plan, which unlocks when you finish.",
                 "progress": "{done} of {total} tasks done",
                 "stepNumber": "Step {number}",
                 "stepProgress": "{done} of {total} done",
@@ -271,7 +272,7 @@
                         "description": "Import one of your games and go through it before using an engine. Note what you were thinking, your key decisions and your mistakes."
                     },
                     "dojoRush": {
-                        "title": "Try the Dojo Rush trainer",
+                        "title": "Do one run of Dojo Rush",
                         "description": "Solve as many puzzles as you can against the clock. This step ticks off by itself after your first run."
                     },
                     "masterGame": {
@@ -279,7 +280,7 @@
                         "description": "Go through one classical game from your cohort's master games study. Look for the plans and ideas behind the moves."
                     },
                     "endgameAlgorithm": {
-                        "title": "Play 1 endgame algorithm position",
+                        "title": "Complete 1 Endgame Algorithm",
                         "description": "Play the first position of your cohort's first endgame algorithm until you can win it. The time you spend carries over to the full algorithm."
                     }
                 },
@@ -313,6 +314,10 @@
                     "description": "Finish the starter plan to unlock your full training plan. Everything you mark done here will be checked off for you."
                 },
                 "skip": "Already know the Dojo? Skip to the full training plan",
+                "buildOwn": {
+                    "description": "Want to train your own way? Build your own plan instead, with up to 3 tasks in each category.",
+                    "action": "Create my own plan"
+                },
                 "welcomeKinds": {
                     "guide": {
                         "label": "Guide",
@@ -341,7 +346,7 @@
                 },
                 "stages": {
                     "welcome": {
-                        "title": "Welcome",
+                        "title": "Welcome to the Dojo",
                         "description": "Get to know the Dojo and the community."
                     },
                     "training": {
@@ -364,6 +369,82 @@
                 "title": "Graduate from {cohort}",
                 "descriptionBase": "Congrats on reaching {rating} {system}! Use this task to move to the next cohort, add a badge to your profile, and get one of your annotated games reviewed on stream!",
                 "descriptionWithName": "Congrats on reaching {rating} {system} ({name})! Use this task to move to the next cohort, add a badge to your profile, and get one of your annotated games reviewed on stream!"
+            },
+            "customPlan": {
+                "officialPlan": "Official Dojo plan",
+                "customPlanLabel": "Custom plan",
+                "removeTask": "Remove from plan",
+                "delete": "Delete",
+                "editTask": "Edit task"
+            },
+            "freePlan": {
+                "customTab": "Custom Plan",
+                "dojoTab": "Dojo Plan",
+                "planName": "My Plan",
+                "bucketGames": "Games + Analysis",
+                "bucketTactics": "Tactics",
+                "bucketMiddlegames": "Middlegame",
+                "bucketEndgames": "Endgame",
+                "bucketOpenings": "Opening",
+                "subheading": "Pick up to {max} tasks for each category. Your Today and This Week plans are built from them.",
+                "taskCount": "{count}/{max} tasks",
+                "emptyBucket": "No tasks yet. Add one to start training this category.",
+                "addTask": "Add task",
+                "bucketFull": "Category full",
+                "deleteTask": "Delete task",
+                "limitReached": "Free accounts can have {max} tasks per category. Join the full program for unlimited tasks and the full Dojo plan.",
+                "deleteTitle": "Delete {name}?",
+                "deleteContent": "The task is removed from your plan. Time you've logged stays on your profile.",
+                "addTitle": "Add a task to {bucket}",
+                "editTitle": "Edit task",
+                "taskName": "Task name",
+                "description": "Notes (optional)",
+                "measuredIn": "Measure progress in",
+                "unitGames": "Games",
+                "unitMinutes": "Minutes",
+                "unitPuzzles": "Puzzles",
+                "unitPages": "Pages",
+                "unitChapters": "Chapters",
+                "unitExercises": "Exercises",
+                "unitSessions": "Sessions",
+                "unitCheck": "Just check it off",
+                "goal": "Goal ({unit})",
+                "startCount": "Already done",
+                "startCountHelper": "Optional",
+                "nameRequired": "Please enter a name",
+                "goalError": "Enter a whole number",
+                "startCountError": "Must be less than the goal",
+                "save": "Save",
+                "completeTitle": "You finished the Dojo Starter Plan!",
+                "completeBody": "Choose how you want to keep training.",
+                "statAverageGain": "average rating points gained",
+                "statAverageGainDetail": "Follow a plan built for your rating",
+                "statTotalPoints": "total rating points gained",
+                "statTotalPointsDetail": "Train alongside a community of players",
+                "statGraduations": "total graduations",
+                "statGraduationsDetail": "Get your games reviewed by a sensei",
+                "fullProgramTitle": "Join the full Dojo program",
+                "fullProgramBody": "Unlock {count} more tasks in the {cohort} training plan, and a new plan every time you graduate.",
+                "fullProgramBullet1": "Complete training plans from 0‑2400+",
+                "fullProgramBullet2": "Daily and weekly tasks picked for your rating",
+                "fullProgramBullet3": "Graduate up the cohorts and get your games reviewed by a sensei",
+                "fullProgramBullet4": "Classes, courses, opening tools, puzzles, bots and an active community",
+                "joinCta": "Join the full program",
+                "customOptionTitle": "Build your own plan",
+                "customOptionBody": "Keep training for free with a plan you put together yourself.",
+                "customOptionBullet1": "5 categories with up to 3 tasks each",
+                "customOptionBullet2": "Track games, hours, puzzles, and more",
+                "customOptionBullet3": "Log your progress and see your activity on the heatmap",
+                "buildOwnCta": "Build my own plan (free)",
+                "createTitle": "Build your own training plan",
+                "createBody": "Start from scratch: add up to {max} tasks to each category, and measure them however you like — games, minutes, pages, puzzles and more.",
+                "createCta": "Create New Plan",
+                "resetProgress": "Reset progress",
+                "resetTitle": "Reset your plan's progress?",
+                "resetContent": "Progress on every task in your plan goes back to 0. Your tasks stay, and time you've logged stays on your profile.",
+                "resetConfirm": "Reset",
+                "resetNothing": "No progress to reset yet",
+                "resetNote": "Progress reset"
             },
             "customTask": {
                 "createTitle": "Create Custom Task?",
@@ -402,8 +483,28 @@
                 "body": "This custom task will be removed from your profile, and all time logged will be lost. This action is irreverisble.",
                 "delete": "Delete Task"
             },
+            "planMenu": {
+                "plan": "Plan",
+                "tooltip": "Training plan options",
+                "show": "Show",
+                "today": "Today",
+                "thisWeek": "This Week",
+                "suggestedTasks": "Suggested tasks",
+                "workGoal": "Set Weekly Goal",
+                "resetProgress": "Reset progress",
+                "barColor": "Bar color",
+                "barColors": {
+                    "mono": "Black and white",
+                    "multicolor": "Multicolor",
+                    "teal": "Teal",
+                    "blue": "Blue",
+                    "purple": "Purple",
+                    "pink": "Pink",
+                    "orange": "Orange",
+                    "green": "Green"
+                }
+            },
             "workGoal": {
-                "editGoalTooltip": "Edit work goal",
                 "startWeekOn": "Start Week On",
                 "Sunday": "Sunday",
                 "Monday": "Monday",
@@ -725,7 +826,7 @@
             "public": "Public",
             "private": "Private",
             "unlisted": "Unlisted",
-            "dateTooltip": "{date} \u2022 {time}",
+            "dateTooltip": "{date} • {time}",
             "moveDirectoryTitle": "Move {name}?",
             "moveGameTitle": "Move game?",
             "moveFoldersAndGamesTitle": "Move {dirCount} {dirCount, plural, =1 {folder} other {folders}} and {gameCount} {gameCount, plural, =1 {game} other {games}}?",
@@ -914,11 +1015,13 @@
             },
             "ratingCard": {
                 "preferred": "Preferred",
+                "makePreferred": "Make preferred",
+                "accountCreated": "Account created {date}",
                 "current": "Current",
                 "start": "Start",
                 "change": "Change",
-                "normalized": "Normalized",
-                "normalizedTooltip": "Normalized Dojo rating using the table on Material > Rating Conversions",
+                "normalized": "Dojo",
+                "normalizedTooltip": "The Dojo normalized rating. See <link>Rating Conversions</link> for how each rating converts.",
                 "nextGraduation": "Next Graduation",
                 "naLabel": "N/A",
                 "tryAgainSeconds": "Try again in {seconds}s",
@@ -926,7 +1029,9 @@
                 "ratingsUpdatedTooltip": "Ratings are updated every 24 hours",
                 "graphsUpdatedNote": "*Graphs are updated weekly",
                 "ratingChartLabel": "Rating",
-                "customRatingDisplayName": " ({name})"
+                "customRatingDisplayName": " ({name})",
+                "cohortProgress": "Cohort Progress",
+                "ratingHistory": "Rating History"
             },
             "tacticsCard": {
                 "tacticsRating": "Tactics Rating",
@@ -1066,7 +1171,9 @@
             "emptyNoOtbAccounts": "No linked FIDE or US Chess ID found.",
             "emptyConnectOtbAccounts": "<link>Link your FIDE/US Chess ID</link> to see your over-the-board results here.",
             "tournamentResults": "Tournament Results",
-            "performanceRating": "Performance Rating"
+            "performanceRating": "Performance Rating",
+            "importing": "Importing games from {platform}… {count, plural, one {# game} other {# games}} so far. This only takes a while the first time.",
+            "importError": "Couldn't import all games from {platform} right now. Showing what we have so far; we'll try again later."
         },
         "graduationShare": {
             "title": "Share your progress!",
@@ -1705,7 +1812,9 @@
         "myCohort": "My Cohort",
         "graduations": "Graduations",
         "viewAll": "View All",
+        "comment": "Comment",
         "showPostsFrom": "Show Posts From",
+        "showMyPosts": "Show my posts",
         "categories": "Categories",
         "allCategories": "All Categories",
         "annotations": "Annotations",
@@ -1714,6 +1823,8 @@
         "completedRequirement": "Completed <strong>{name}</strong>",
         "updated": "Updated",
         "updatedRequirement": "Updated <strong>{name}</strong>",
+        "dojoPointsGained": "+{count} Dojo Points",
+        "markedNotDone": "Marked not done",
         "dojoPoints": "Dojo Points:",
         "totalTime": "Total Time:",
         "customTask": "Custom Task",
@@ -1732,7 +1843,9 @@
             "players": "Players:",
             "date": "Date:",
             "result": "Result:",
-            "moves": "Moves:"
+            "moves": "Moves:",
+            "versus": "{white} vs {black}",
+            "newAnalysis": "New game analysis"
         },
         "graduation": {
             "graduated": "Graduated from <strong>{oldCohort}</strong> into <strong>{newCohort}</strong>",
@@ -2237,8 +2350,8 @@
                 "sortOldestFirst": "Oldest first",
                 "sortTcShortest": "Time control (shortest)",
                 "sortTcLongest": "Time control (longest)",
-                "sortTcClassBulletToClassical": "Time class (bullet \u2192 classical)",
-                "sortTcClassClassicalToBullet": "Time class (classical \u2192 bullet)",
+                "sortTcClassBulletToClassical": "Time class (bullet → classical)",
+                "sortTcClassClassicalToBullet": "Time class (classical → bullet)",
                 "sortWhiteWinsFirst": "White wins first",
                 "sortBlackWinsFirst": "Black wins first",
                 "sortDrawsFirst": "Draws first",
@@ -3468,6 +3581,9 @@
             "tooltipSettings": "Settings",
             "prevWrong": "Previous Wrong Puzzle",
             "nextWrong": "Next Wrong Puzzle",
+            "prevWrongShort": "Prev Wrong",
+            "nextWrongShort": "Next Wrong",
+            "close": "Close",
             "leaderboardTitle": "Leaderboard",
             "leaderboardAllTime": "All-time",
             "leaderboardMonth": "This month",
@@ -3527,7 +3643,7 @@
             "difficultyLabel": "Difficulty",
             "difficultyEasiest": "Easiest (-600)",
             "difficultyEasier": "Easier (-300)",
-            "difficultyStandard": "Standard (\u00b1200)",
+            "difficultyStandard": "Standard (±200)",
             "difficultyHarder": "Harder (+300)",
             "difficultyHardest": "Hardest (+600)",
             "rated": "Rated",
@@ -3567,7 +3683,8 @@
             "endgameTests": "Endgame Tests",
             "squareColorDrill": "Square Color Drill",
             "tacticsForger": "Dojo Tactics Forger",
-            "tacticsForgerDescription": "Tactics, openings and endgames, 400–2000",
+            "tacticsTrainers": "Tactics Trainers",
+            "drills": "Drills",
             "allRatings": "All Ratings",
             "beta": "Beta"
         },
@@ -3671,7 +3788,7 @@
             "bestFitCohortRange": "Best Fit Cohort Range ({range})",
             "usersLine": "<dim>Users:</dim> {count}",
             "avgScoreLine": "<dim>Avg Score:</dim> {score}",
-            "regressionCaptionRange": "Best fit is calculated as a linear regression over all users {min}\u2013{max}",
+            "regressionCaptionRange": "Best fit is calculated as a linear regression over all users {min}–{max}",
             "regressionCaptionPlus": "Best fit is calculated as a linear regression over all users {min}+",
             "seriesTestRating": "Test Rating",
             "seriesYourScore": "Your Score",
@@ -3701,9 +3818,9 @@
         "freeVolunteer": "Offering volunteer help",
         "volunteeringHeading": "Volunteering",
         "volunteeringIntro": "Please message @hellokostya on Discord if you're interested in helping out with any of the following categories:",
-        "volunteerAdmin": "Admin/Organizational \u2014 organizing events, both on-stream and off-stream, modding, etc.",
-        "volunteerProgramming": "Programming \u2014 Discord bots, contributions to the website, Google Sheets, and other tech stuff!",
-        "volunteerContent": "Content \u2014 thumbnails, posting clips on social media, etc."
+        "volunteerAdmin": "Admin/Organizational — organizing events, both on-stream and off-stream, modding, etc.",
+        "volunteerProgramming": "Programming — Discord bots, contributions to the website, Google Sheets, and other tech stuff!",
+        "volunteerContent": "Content — thumbnails, posting clips on social media, etc."
     },
     "blog": {
         "footer": {
@@ -4055,6 +4172,11 @@
                 "showGlyphsOnBoardLabel": "Show glyphs on board",
                 "scrollOnBoardLabel": "Scroll on board to go to next/previous move",
                 "pgnTextSectionHeader": "PGN Text",
+                "pgnTextFontSizeLabel": "PGN Text Font Size",
+                "pgnTextFontSizeSmall": "Small",
+                "pgnTextFontSizeStandard": "Standard",
+                "pgnTextFontSizeLarge": "Large",
+                "pgnTextFontSizeExtraLarge": "Extra Large",
                 "showElapsedTimeLabel": "Show elapsed time next to move",
                 "displayOtherUsersSuggestionsLabel": "Display other users' suggested variations in PGN text",
                 "engineSectionHeader": "Engine",
@@ -4159,15 +4281,15 @@
                 "gameReviewCompleteDialogTitle": "Game Review Complete",
                 "completedReviewDescription": "Your game review was reviewed on a previous <stream>Twitch stream</stream>. If you missed the live stream, you can watch the review in the <vods>Twitch VODs</vods> or on the <youtube>ChessDojoLive Youtube channel</youtube>.",
                 "reviewerLabel": "Reviewer:",
-                "dateReviewedLabel": "Date Reviewed: {date} \u2022 {time}",
-                "dateRequestedLabel": "Date Requested: {date} \u2022 {time}",
+                "dateReviewedLabel": "Date Reviewed: {date} • {time}",
+                "dateRequestedLabel": "Date Requested: {date} • {time}",
                 "reviewTypeDisplayLabel": "Review Type: {type}",
                 "gameReviewPendingDialogTitle": "Game Review Pending",
                 "pendingReviewDescription": "Your game review is still in the queue. One of the senseis will review this game on a future <stream>Twitch stream</stream>. If you miss the live stream, you can watch the review in the <vods>Twitch VODs</vods> or on the <youtube>ChessDojoLive Youtube channel</youtube>.",
                 "currentQueuePositionLabel": "Current Position in Queue: <value></value>",
                 "estimatedReviewDateByLabel": "Estimated Review Date: by {date}",
                 "adminSettingsTitle": "Admin Settings",
-                "reviewRequestedLabel": "Review Requested: {date} \u2022 {time}",
+                "reviewRequestedLabel": "Review Requested: {date} • {time}",
                 "markReviewedButton": "Mark Reviewed",
                 "keyArrowLeft": "Arrow Left",
                 "keyArrowRight": "Arrow Right",
@@ -4214,7 +4336,7 @@
                 "replyPlaceholder": "Reply to {displayName} ({cohort})",
                 "replyCancelButton": "cancel",
                 "replyPostButton": "reply",
-                "updatedAt": "Updated at {date} \u2022 {time}"
+                "updatedAt": "Updated at {date} • {time}"
             },
             "directories": {},
             "share": {
@@ -4422,8 +4544,8 @@
             "previousPageLabel": "Go to previous page",
             "nextPageLabel": "Go to next page",
             "freeTierLimit": "Free-tier users can only access the first page of results",
-            "displayedRowsExact": "{from}\u2013{to} of {count}",
-            "displayedRowsWithMore": "{from}\u2013{to} of {count}+"
+            "displayedRowsExact": "{from}–{to} of {count}",
+            "displayedRowsWithMore": "{from}–{to} of {count}+"
         }
     },
     "upsell": {
@@ -4575,6 +4697,100 @@
             "CUSTOM_3": "Custom"
         }
     },
+    "banner": {
+        "label": "Announcement",
+        "defaultMessage": "World Championship sale: any membership is 25% off with code",
+        "viewPrices": "View prices",
+        "copy": "Copy code",
+        "copied": "Copied!",
+        "dismiss": "Dismiss",
+        "edit": "Edit",
+        "audience": {
+            "all": "All members",
+            "free": "Free members",
+            "paid": "Paid members",
+            "tiers": {
+                "BASIC": "Core",
+                "LECTURE": "Workshop",
+                "GAME_REVIEW": "Sensei Review"
+            },
+            "allPaid": "All paid members",
+            "somePaid": "Paid: {tiers}"
+        },
+        "colors": {
+            "orange": "Orange",
+            "blue": "Blue",
+            "green": "Green",
+            "purple": "Purple"
+        },
+        "editor": {
+            "title": "Edit banner",
+            "message": "Message",
+            "messageHelp": "Text before a colon is shown in bold. Saved as typed, without translations.",
+            "code": "Discount code",
+            "codeHelp": "Members click it to copy it.",
+            "startsAt": "Starts",
+            "endsAt": "Ends",
+            "datesError": "The end must be after the start.",
+            "cancel": "Cancel",
+            "save": "Save",
+            "saveError": "The banner could not be saved. Try again.",
+            "visibility": "Who sees it",
+            "hidden": "Hidden (admins only)",
+            "hiddenHelp": "Saved but not shown to members.",
+            "noTiers": "Pick at least one paid tier.",
+            "showToVisitors": "Also show to visitors who aren't signed in",
+            "showToVisitorsHelp": "Shown under the top bar on every page.",
+            "hasCode": "Show a discount code",
+            "hasLink": "Show a link button",
+            "linkUrl": "Link",
+            "linkUrlHelp": "A full URL, or a site path like /prices.",
+            "linkUrlError": "Start with https:// or /.",
+            "linkLabel": "Button text",
+            "linkLabelPlaceholder": "View prices",
+            "closing": "Can members close it?",
+            "closings": {
+                "never": "No, it always shows",
+                "forever": "Yes, and it stays closed",
+                "daily": "Yes, for 24 hours, then it comes back"
+            },
+            "newTitle": "New banner",
+            "messagePlaceholder": "Your message",
+            "color": "Color",
+            "colorHelp": "Banners shown together get different colors."
+        },
+        "admin": {
+            "title": "Banners",
+            "back": "Back to admin tools",
+            "description": "Banners show under the top bar on every page. Each has its own audience, dates and color. A member sees every live banner meant for them, newest first, each in a different color.",
+            "newBanner": "New banner",
+            "blankBanner": "Blank banner",
+            "wccTemplate": "World Championship sale",
+            "empty": "No banners yet.",
+            "edit": "Edit",
+            "delete": "Delete",
+            "deleteTitle": "Delete this banner?",
+            "deleteBody": "It will be removed for everyone. To take it down only for now, set Who sees it to Hidden instead.",
+            "deleteError": "The banner could not be deleted. Try again.",
+            "cancel": "Cancel",
+            "closable": "Members can close it",
+            "closableDaily": "Members close it for 24 hours",
+            "notClosable": "Members can't close it",
+            "dates": "{start, date, medium} {start, time, short} – {end, date, medium} {end, time, short}",
+            "status": {
+                "live": "Live",
+                "scheduled": "Scheduled",
+                "ended": "Ended",
+                "hidden": "Hidden"
+            },
+            "visitors": "signed-out visitors",
+            "statsMembers": "Members: seen by {views, number}",
+            "statsVisitors": "Signed-out visitors: seen by {views, number}",
+            "statsClicked": "{clicks, number} clicked",
+            "statsClickedRate": "{clicks, number} clicked ({rate, number, percent})",
+            "statsClosed": "{closes, number} closed"
+        }
+    },
     "material": {
         "memorizeGames": {
             "afterPgnText": {
@@ -4620,5 +4836,21 @@
         "playAsWhite": "Play as White",
         "playAsBlack": "Play as Black",
         "randomColor": "Random Color"
+    },
+    "whatsNew": {
+        "title": "What's New",
+        "empty": "No updates for now, go train!",
+        "error": "Couldn't load what's new.",
+        "seeAll": "See all",
+        "open": "Open",
+        "new": "NEW",
+        "manage": "Manage cards",
+        "markRead": "Mark as read"
+    },
+    "starterPlanSwitch": {
+        "title": "Switch to the Starter Plan?",
+        "description": "The Starter Plan is a short guided plan that shows you how Dojo training works. Your progress is kept: anything you have already done stays completed.",
+        "confirm": "Yes, switch",
+        "cancel": "Not now"
     }
 }
