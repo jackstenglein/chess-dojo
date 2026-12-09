@@ -7,6 +7,7 @@ import {
     getTotalCategoryScore,
     getTotalScore,
     isRequirementAvailableForSubscriptionTier,
+    Requirement,
     RequirementCategory,
 } from '@/database/requirement';
 import {
@@ -126,6 +127,9 @@ function ProgressRow({
     );
 }
 
+/** Stands in for a task list that hasn't arrived yet; one array so hooks see no change. */
+const NO_TASKS: Requirement[] = [];
+
 interface DojoScoreCardProps {
     user: User;
     cohort: string;
@@ -133,8 +137,12 @@ interface DojoScoreCardProps {
 
 const DojoScoreCard: React.FC<DojoScoreCardProps> = ({ user, cohort }) => {
     const { user: viewer } = useAuth();
-    const { requirements: cohortRequirements } = useRequirements(cohort, false);
-    const { requirements: allRequirements } = useRequirements(ALL_COHORTS, false);
+    const { requirements: cohortTasks, isLoaded: cohortLoaded } = useRequirements(cohort, false);
+    const { requirements: allTasks, isLoaded: allLoaded } = useRequirements(ALL_COHORTS, false);
+    // Until the full lists arrive the cache may hold only a few tasks, which would
+    // show wrong percentages and leave out whole categories.
+    const cohortRequirements = cohortLoaded ? cohortTasks : NO_TASKS;
+    const allRequirements = allLoaded ? allTasks : NO_TASKS;
     const { entries: timeline } = useTimelineContext();
     const t = useTranslations('profile.info');
     const tCategory = useTranslations('enums.requirementCategory');
