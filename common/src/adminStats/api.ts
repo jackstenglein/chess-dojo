@@ -531,6 +531,19 @@ export interface AdminDashboardActivity {
  * one value per day (UTC) from firstDay to the day they were built. Who was
  * subscribed when, and in which tier, comes from Stripe.
  */
+export interface AdminTrafficDay {
+    date: string;
+    sessions: number;
+    newUsers: number;
+    checkoutStarts: number;
+}
+
+export interface AdminWebsiteTraffic {
+    timeZone?: string;
+    all: AdminTrafficDay[];
+    channels: Record<string, AdminTrafficDay[]>;
+}
+
 export interface AdminDashboard {
     /** When the numbers were built, in ISO 8601. */
     builtAt: string;
@@ -556,6 +569,7 @@ export interface AdminDashboard {
      * Missing in numbers built before this was added, or if Stripe could not be read.
      */
     revenue?: number[];
+    websiteTraffic?: AdminWebsiteTraffic;
     /** Members without a paid subscription at the end of each day. */
     freeMembers: number[];
     /** Of those, the members who had begun the Starter Plan by then. */

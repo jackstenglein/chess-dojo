@@ -47,6 +47,7 @@ import {
     UsageRequirement,
     usageScorecard,
 } from './usage';
+import { readWebsiteTraffic } from './websiteTraffic';
 
 const s3 = new S3Client({ region: 'us-east-1' });
 const BUCKET = process.env.usageBucket;
@@ -231,6 +232,7 @@ export const buildUsageHandler = async () => {
         );
     // Reads Stripe while the rest is built; awaited once the dashboard needs it.
     const revenue = loadRevenue(now);
+    const traffic = loadWebsiteTraffic();
     const taskUnits = new Map(requirements.map((r) => [r.id, r.unit ?? '']));
     const lifetime = history && new LifetimeBuilder(history, taskUnits, now);
     const taskSizes = new Map(requirements.map((r) => [r.id, r.size ?? 0]));
@@ -322,6 +324,7 @@ export const buildUsageHandler = async () => {
                 dashboard.freeSignups.length,
             );
         }
+        dashboard.websiteTraffic = await traffic;
         await saveJson(DASHBOARD_KEY, dashboard);
         console.log('Saved dashboard', {
             firstDay: dashboard.firstDay,
@@ -365,6 +368,19 @@ async function loadSubscriptionHistory(
         };
     } catch (err) {
         console.error('Failed to read subscriptions from Stripe; skipping the totals', err);
+        return undefined;
+    }
+}
+
+async function loadWebsiteTraffic() {
+    try {
+        const secret = await getSecret(`chess-dojo-${process.env.stage}-ga4Reporting`);
+        return secret ? await readWebsiteTraffic(secret) : undefined;
+    } catch (error) {
+        const name = error instanceof Error ? error.name : 'UnknownError';
+        if (name !== 'ResourceNotFoundException') {
+            console.error('Failed to read GA4 website traffic', name);
+        }
         return undefined;
     }
 }

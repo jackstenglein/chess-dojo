@@ -12,6 +12,7 @@ import {
     AdminPlanAdoption,
     AdminStarterGroup,
     AdminStarterProgress,
+    AdminWebsiteTraffic,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import {
     Alert,
@@ -657,6 +658,90 @@ export function RangeControls({
     );
 }
 
+export function WebsiteTrafficChart({
+    traffic,
+    firstDay,
+    buckets,
+    grouping,
+}: {
+    traffic?: AdminWebsiteTraffic;
+    firstDay: string;
+    buckets: Buckets;
+    grouping: Period;
+}) {
+    const [channel, setChannel] = useState('');
+    const days = channel ? traffic?.channels[channel] : traffic?.all;
+    const byDate = new Map(days?.map((row) => [row.date, row]));
+    const first = Date.parse(`${firstDay}T00:00:00Z`);
+    const starts = traffic?.all[0]?.date;
+    const ends = traffic?.all.at(-1)?.date;
+    const metrics = [
+        { key: 'sessions', label: 'Sessions', color: '#5b7cfa' },
+        { key: 'newUsers', label: 'New visitors', color: '#4fc3a1' },
+        { key: 'checkoutStarts', label: 'Checkout starts', color: '#ec6fa8', right: number },
+    ] as const;
+    const lines: Line[] = metrics.map((metric) => {
+        const data = buckets.spans.map(([from, through]) => {
+            let total: number | null = null;
+            for (let index = from; index <= through; index++) {
+                const date = new Date(first + index * DAY_MS).toISOString().slice(0, 10);
+                if (starts && ends && date >= starts && date <= ends) {
+                    total = (total ?? 0) + (byDate.get(date)?.[metric.key] ?? 0);
+                }
+            }
+            return total;
+        });
+        return {
+            ...metric,
+            data,
+            headline: number(data.reduce<number>((total, value) => total + (value ?? 0), 0)),
+        };
+    });
+    if (!traffic || !lines[0].data.some((value) => value !== null)) {
+        return (
+            <Alert severity='info' data-testid='admin-overview-website-visits'>
+                {traffic
+                    ? 'No dates with website traffic data in this range.'
+                    : 'Website traffic is unavailable in this snapshot.'}
+            </Alert>
+        );
+    }
+
+    return (
+        <LineCard
+            title='Website visits'
+            subtitle={`Google Analytics sessions and new visitors. Checkout starts use the right-hand scale.${traffic.timeZone ? ` Dates use ${traffic.timeZone}.` : ''} Data through ${ends}.`}
+            action={
+                <TextField
+                    select
+                    label='Traffic source'
+                    size='small'
+                    value={channel}
+                    onChange={(event) => setChannel(event.target.value)}
+                    sx={{ minWidth: 170 }}
+                >
+                    <MenuItem value=''>All traffic sources</MenuItem>
+                    {Object.keys(traffic.channels)
+                        .sort()
+                        .map((source) => (
+                            <MenuItem key={source} value={source}>
+                                {source}
+                            </MenuItem>
+                        ))}
+                </TextField>
+            }
+            keys={buckets.keys}
+            grouping={grouping}
+            lines={lines}
+            axisLabel='Visits and new visitors'
+            rightLabel='Checkout starts'
+            format={number}
+            whole
+            testId='admin-overview-website-visits'
+        />
+    );
+}
+
 /**
  * The Overview tab: free sign-ups, paid sign-ups by tier, how active paid
  * members are, how many free members take up a plan, and a summary of the
@@ -758,6 +843,13 @@ export function Overview() {
                     setRangeIndex(index);
                     setGrouping(g);
                 }}
+            />
+
+            <WebsiteTrafficChart
+                traffic={dashboard.websiteTraffic}
+                firstDay={dashboard.firstDay}
+                buckets={buckets}
+                grouping={grouping}
             />
 
             <LineCard
