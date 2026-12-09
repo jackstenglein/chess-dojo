@@ -1384,3 +1384,38 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
   html.panel-off .today-panel { display: none; }
   html.panel-off .play { grid-template-columns: minmax(0, var(--board-w, min(calc(100vh - 96px), 960px))) minmax(260px, 1fr); }
 }
+
+/* Puzzle votes: thumbs up / down next to the board and in the review window */
+.vote-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
+.vote-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 10px; border: 0; border-radius: 999px;
+  background: var(--fill); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, color .15s; }
+.vote-btn svg { width: 16px; height: 16px; display: block; }
+.vote-btn .flip { display: inline-flex; transform: rotate(180deg); }
+.vote-btn b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.vote-btn b:empty { display: none; }
+.vote-btn:hover { background: var(--fill-hover); color: var(--text); }
+.vote-btn.up.on { background: color-mix(in srgb, #30d158 22%, transparent); color: #30d158; }
+.vote-btn.down.on { background: color-mix(in srgb, #ff453a 22%, transparent); color: #ff453a; }
+.vote-slot:empty { display: none; }
+.review-modal .vote-row { justify-content: center; margin: 10px 0 2px; }
+
+/* Top Puzzles tab */
+.seg-tabs a { min-height: 30px; padding: 5px 14px; border-radius: 7px; color: var(--text); font-size: 13px; font-weight: 500;
+  text-decoration: none; display: inline-flex; align-items: center; transition: background .15s; }
+.seg-tabs a:hover { background: rgba(255, 255, 255, .04); }
+.seg-tabs a.on { background: var(--thumb); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.top-puzzles .sessions-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.vt-table td, .vt-table th { white-space: nowrap; }
+.vt-table td:nth-child(3) { white-space: normal; }
+.vt-sort { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.vt-sort:hover, .vt-sort.on { color: var(--text); }
+.vt-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.vt-score.pos { color: #30d158; }
+.vt-score.neg { color: #ff453a; }
+@media (max-width: 700px) { .vt-table th:nth-child(4), .vt-table td:nth-child(4), .vt-table th:nth-child(9), .vt-table td:nth-child(9) { display: none; } }
+.result-card .vote-row { justify-content: center; margin: 12px 0 4px; }
+.vt-top { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.vt-h2 { margin: 28px 0 10px; font-size: 22px; }
+.vt-scroll { max-height: 470px; overflow-y: auto; }
+.vt-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel, #1c1c1e); }
+.vt-table .vt-rm { margin-left: 6px; color: #ff453a; }

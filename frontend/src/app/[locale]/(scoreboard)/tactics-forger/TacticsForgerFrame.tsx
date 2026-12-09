@@ -4,7 +4,10 @@ import { useApi } from '@/api/Api';
 import {
     getTacticsForgerLeaderboard,
     getTacticsForgerProgress,
+    getTacticsForgerPuzzleVotes,
+    removeTacticsForgerPuzzle,
     saveTacticsForgerProgress,
+    voteTacticsForgerPuzzle,
 } from '@/api/puzzleApi';
 import { useAuth } from '@/auth/Auth';
 import {
@@ -15,7 +18,11 @@ import {
 import { CustomTask, RequirementProgress, ScoreboardDisplay } from '@/database/requirement';
 import { TimelineEntry } from '@/database/timeline';
 import { ALL_COHORTS, dojoCohorts, isFree, User } from '@/database/user';
-import { SaveTacticsForgerProgressRequest } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
+import {
+    RemoveTacticsForgerPuzzleRequest,
+    SaveTacticsForgerProgressRequest,
+    VoteTacticsForgerPuzzleRequest,
+} from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
 import { Box } from '@mui/material';
 import { AxiosError } from 'axios';
 import { DateTime } from 'luxon';
@@ -28,6 +35,14 @@ type ForgerRequest =
     | { source: 'tactics-forger'; id: number; type: 'load' }
     | { source: 'tactics-forger'; id: number; type: 'save'; body: SaveTacticsForgerProgressRequest }
     | { source: 'tactics-forger'; id: number; type: 'leaderboard' }
+    | { source: 'tactics-forger'; id: number; type: 'votes' }
+    | { source: 'tactics-forger'; id: number; type: 'vote'; body: VoteTacticsForgerPuzzleRequest }
+    | {
+          source: 'tactics-forger';
+          id: number;
+          type: 'removePuzzle';
+          body: RemoveTacticsForgerPuzzleRequest;
+      }
     | { source: 'tactics-forger'; id: number; type: 'analyze'; body: ForgerAnalysis }
     | {
           source: 'tactics-forger';
@@ -262,12 +277,14 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                         // without a username for the whole visit (no owner, no training-plan time).
                         // The cohort lets it suggest where to start; free members get a daily
                         // time limit in the app.
+                        // Admins can remove puzzles on the Top Puzzles page.
                         if (!u) return;
                         reply({
                             ok: true,
                             username: u.username,
                             cohort: u.dojoCohort,
                             free: isFree(u),
+                            admin: u.isAdmin,
                         });
                         break;
                     case 'load': {
@@ -311,6 +328,19 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                         reply({ ok: true, data: res.data, username: u?.username });
                         break;
                     }
+                    case 'votes': {
+                        const res = await getTacticsForgerPuzzleVotes();
+                        reply({ ok: true, data: res.data });
+                        break;
+                    }
+                    case 'vote':
+                        await voteTacticsForgerPuzzle(msg.body);
+                        reply({ ok: true });
+                        break;
+                    case 'removePuzzle':
+                        await removeTacticsForgerPuzzle(msg.body);
+                        reply({ ok: true });
+                        break;
                 }
             } catch (err) {
                 reply({ ok: false, status: (err as AxiosError).response?.status ?? 0 });
