@@ -1,0 +1,94 @@
+# Deploys the backend of the profile Results tab: members' rapid and classical games from
+# their linked Lichess and Chess.com accounts, imported once in the background, kept up to
+# date on later visits, and stored as gzipped JSON in this service's own bucket. It only
+# reads the users table, so it deploys on its own without touching the users service.
+
+service: chess-dojo-game-results
+
+plugins:
+  - serverless-plugin-custom-roles
+  - serverless-esbuild
+
+package:
+  individually: true
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: us-east-1
+  logRetentionInDays: 14
+  environment:
+    stage: ${sls:stage}
+    gameResultsBucket: !Ref GameResultsBucket
+    importFunctionName: ${self:service}-${sls:stage}-importGameResults
+  httpApi:
+    id: ${param:httpApiId}
+  deploymentMethod: direct
+
+functions:
+  getGameResults:
+    handler: handlers.getHandler
+    timeout: 29
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /game-results/{username}
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt GameResultsBucket.Arn, '/*']]
+      # Without this, a missing file reads as access denied instead of not found.
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt GameResultsBucket.Arn
+      - Effect: Allow
+        Action:
+          - lambda:InvokeFunction
+        Resource: arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:service}-${sls:stage}-importGameResults
+
+  importGameResults:
+    handler: handlers.importHandler
+    timeout: 900
+    memorySize: 1024
+    # One import per account at a time is enforced by the status file; retries would
+    # only repeat a failed request against the platform.
+    maximumRetryAttempts: 0
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt GameResultsBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt GameResultsBucket.Arn
+      # Long histories continue in a new run of this function.
+      - Effect: Allow
+        Action:
+          - lambda:InvokeFunction
+        Resource: arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:service}-${sls:stage}-importGameResults
+
+resources:
+  Resources:
+    GameResultsBucket:
+      Type: AWS::S3::Bucket
+      DeletionPolicy: Retain
+      Properties:
+        BucketName: chess-dojo-${sls:stage}-game-results
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
