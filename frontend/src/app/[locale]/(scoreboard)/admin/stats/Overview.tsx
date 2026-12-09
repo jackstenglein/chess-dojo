@@ -1,13 +1,18 @@
 import { getAdminUsage } from '@/api/userApi';
 import {
+    ADMIN_CONVERSION_DAYS,
+    ADMIN_CONVERSION_MONTHS,
     ADMIN_PAID_TIERS,
     ADMIN_STARTER_GROUPS,
     AdminCustomPlanUsage,
     AdminDashboard,
+    AdminFirstPaymentMetrics,
+    AdminFirstPaymentMonth,
     AdminPaidTier,
     AdminPlanAdoption,
     AdminStarterGroup,
     AdminStarterProgress,
+    AdminWebsiteTraffic,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import {
     Alert,
@@ -16,6 +21,7 @@ import {
     CardContent,
     Chip,
     LinearProgress,
+    MenuItem,
     Stack,
     Table,
     TableBody,
@@ -23,6 +29,7 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    TextField,
     Theme,
     ToggleButton,
     ToggleButtonGroup,
@@ -136,7 +143,8 @@ export interface Line {
     /** One value per period; null leaves a gap. */
     data: (number | null)[];
     /** The number shown on the line's legend button. */
-    headline: string;
+    headline?: string;
+    tooltip?: (value: number, index: number) => string;
     /** Shown beside the legend button; with one, the buttons are stacked, one line per row. */
     note?: ReactNode;
     /**
@@ -208,11 +216,13 @@ export function LineCard({
     format,
     whole,
     negative,
+    maximum,
     axisLabel,
     rightLabel,
     headline,
     action,
     testId,
+    emptyMessage,
 }: {
     title: string;
     subtitle: string;
@@ -224,6 +234,7 @@ export function LineCard({
     whole?: boolean;
     /** Whether the values can fall below zero. */
     negative?: boolean;
+    maximum?: number;
     /** What the scale on the left counts, written along it. */
     axisLabel?: string;
     /** The same for the scale on the right, when a line has one. */
@@ -231,6 +242,7 @@ export function LineCard({
     headline?: ReactNode;
     action?: ReactNode;
     testId: string;
+    emptyMessage?: string;
 }) {
     const [hidden, setHidden] = useState<string[]>([]);
     const shown = lines.filter((line) => !hidden.includes(line.key));
@@ -289,90 +301,267 @@ export function LineCard({
                     </Box>
                     {action}
                 </Stack>
-                {stacked ? (
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: 'max-content 1fr',
-                            alignItems: 'center',
-                            justifyItems: 'start',
-                            columnGap: 1.5,
-                            rowGap: 1,
-                            mt: 2,
-                        }}
-                    >
-                        {lines.map((line) => (
-                            <Fragment key={line.key}>
-                                {legend(line)}
-                                <Box>{line.note}</Box>
-                            </Fragment>
-                        ))}
-                    </Box>
-                ) : (
-                    <Stack
-                        direction='row'
-                        sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 2 }}
-                    >
-                        {headline}
-                        {lines.map(legend)}
-                    </Stack>
+                {emptyMessage && <Typography sx={{ mt: 2 }}>{emptyMessage}</Typography>}
+                {!emptyMessage &&
+                    (stacked ? (
+                        <Box
+                            sx={{
+                                display: 'grid',
+                                gridTemplateColumns: 'max-content 1fr',
+                                alignItems: 'center',
+                                justifyItems: 'start',
+                                columnGap: 1.5,
+                                rowGap: 1,
+                                mt: 2,
+                            }}
+                        >
+                            {lines.map((line) => (
+                                <Fragment key={line.key}>
+                                    {legend(line)}
+                                    <Box>{line.note}</Box>
+                                </Fragment>
+                            ))}
+                        </Box>
+                    ) : (
+                        <Stack
+                            direction='row'
+                            sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 2 }}
+                        >
+                            {headline}
+                            {lines.map(legend)}
+                        </Stack>
+                    ))}
+                {!emptyMessage && (
+                    <LineChart
+                        height={300}
+                        xAxis={[
+                            {
+                                data: keys,
+                                scaleType: 'point',
+                                tickInterval: (_: unknown, index: number) => index % step === 0,
+                                valueFormatter: (key: string, context) =>
+                                    context.location === 'tick'
+                                        ? formatPeriod(key, grouping)
+                                        : formatPeriodLong(key, grouping),
+                            },
+                        ]}
+                        yAxis={[
+                            {
+                                id: 'values',
+                                ...(axisLabel ? { label: axisLabel, width: 64 } : {}),
+                                min: negative ? undefined : 0,
+                                max: maximum,
+                                // No axis line: the first points sit on it and would overlap it.
+                                disableLine: true,
+                                disableTicks: true,
+                                tickMinStep: whole ? 1 : undefined,
+                                valueFormatter: (value: number) => format(value),
+                            },
+                            // A line in another unit gets its own scale on the right.
+                            ...(rightFormat
+                                ? [
+                                      {
+                                          id: 'right',
+                                          ...(rightLabel ? { label: rightLabel, width: 76 } : {}),
+                                          position: 'right' as const,
+                                          min: 0,
+                                          disableLine: true,
+                                          disableTicks: true,
+                                          valueFormatter: (value: number) => rightFormat(value),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                        series={shown.map((line) => ({
+                            label: line.label,
+                            color: line.color,
+                            data: line.data,
+                            curve: 'linear' as const,
+                            showMark: keys.length <= 62,
+                            shape: 'circle' as const,
+                            yAxisId: line.right ? 'right' : 'values',
+                            valueFormatter: (value, { dataIndex }) =>
+                                value === null
+                                    ? null
+                                    : (line.tooltip?.(value, dataIndex) ??
+                                      (line.right ?? format)(value)),
+                        }))}
+                        grid={{ horizontal: true }}
+                        sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
+                        hideLegend
+                    />
                 )}
-                <LineChart
-                    height={300}
-                    xAxis={[
-                        {
-                            data: keys,
-                            scaleType: 'point',
-                            tickInterval: (_: unknown, index: number) => index % step === 0,
-                            valueFormatter: (key: string, context) =>
-                                context.location === 'tick'
-                                    ? formatPeriod(key, grouping)
-                                    : formatPeriodLong(key, grouping),
-                        },
-                    ]}
-                    yAxis={[
-                        {
-                            id: 'values',
-                            ...(axisLabel ? { label: axisLabel, width: 64 } : {}),
-                            min: negative ? undefined : 0,
-                            // No axis line: the first points sit on it and would overlap it.
-                            disableLine: true,
-                            disableTicks: true,
-                            tickMinStep: whole ? 1 : undefined,
-                            valueFormatter: (value: number) => format(value),
-                        },
-                        // A line in another unit gets its own scale on the right.
-                        ...(rightFormat
-                            ? [
-                                  {
-                                      id: 'right',
-                                      ...(rightLabel ? { label: rightLabel, width: 76 } : {}),
-                                      position: 'right' as const,
-                                      min: 0,
-                                      disableLine: true,
-                                      disableTicks: true,
-                                      valueFormatter: (value: number) => rightFormat(value),
-                                  },
-                              ]
-                            : []),
-                    ]}
-                    series={shown.map((line) => ({
-                        label: line.label,
-                        color: line.color,
-                        data: line.data,
-                        curve: 'linear' as const,
-                        showMark: keys.length <= 62,
-                        shape: 'circle' as const,
-                        yAxisId: line.right ? 'right' : 'values',
-                        valueFormatter: (value: number | null) =>
-                            (line.right ?? format)(value ?? 0),
-                    }))}
-                    grid={{ horizontal: true }}
-                    sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
-                    hideLegend
-                />
             </CardContent>
         </Card>
+    );
+}
+
+const PAYMENT_TIERS: Record<AdminPaidTier, string> = {
+    BASIC: 'Basic',
+    LECTURE: 'Lectures',
+    GAME_REVIEW: 'Game Review',
+};
+const CONVERSION_WINDOWS: {
+    label: string;
+    color: string;
+    count: (row: AdminFirstPaymentMetrics) => number | undefined;
+}[] = [
+    ...ADMIN_CONVERSION_DAYS.map((days, i) => ({
+        label: `Within ${days} ${days === 1 ? 'day' : 'days'}`,
+        color: ['#5b7cfa', '#4fc3a1', '#f5c451', '#ec6fa8'][i],
+        count: (row: AdminFirstPaymentMetrics) => row.withinDays[days],
+    })),
+    ...ADMIN_CONVERSION_MONTHS.map((months, i) => ({
+        label: months === 24 ? 'Within 2 years' : `Within ${months} months`,
+        color: ['#f08a5d', '#b08bf0', '#3dbad7'][i],
+        count: (row: AdminFirstPaymentMetrics) => row.withinMonths?.[months],
+    })),
+    {
+        label: '2+ years',
+        color: FREE_COLOR,
+        count: (row) => row.withinMonths && row.count - row.withinMonths[24],
+    },
+];
+type PaymentMetric = 'averageDays' | 'medianDays' | 'percentage';
+
+export function FirstPaymentChart({
+    months,
+    builtAt,
+}: {
+    months?: AdminFirstPaymentMonth[];
+    builtAt: string;
+}) {
+    const end = builtAt.slice(0, 7);
+    const initialStart = new Date(`${end}-01T00:00:00Z`);
+    initialStart.setUTCMonth(initialStart.getUTCMonth() - 11);
+    const [from, setFrom] = useState(initialStart.toISOString().slice(0, 7));
+    const [through, setThrough] = useState(end);
+    const [tier, setTier] = useState<AdminPaidTier | 'all'>('all');
+    const [metric, setMetric] = useState<PaymentMetric>('averageDays');
+    const keys: string[] = [];
+    const lower = months?.[0]?.month;
+    const validRange = Boolean(from && through && from <= through && through <= end);
+    if (lower && validRange) {
+        const start = from < lower ? lower : from;
+        const cursor = new Date(`${start}-01T00:00:00Z`);
+        for (let month = start; month <= through; month = cursor.toISOString().slice(0, 7)) {
+            keys.push(month);
+            cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+        }
+    }
+    const byMonth = new Map(months?.map((month) => [month.month, month]));
+    const rows = keys.map((key) => {
+        const month = byMonth.get(key);
+        return tier === 'all' ? month?.all : month?.tiers[tier];
+    });
+    const format = (value: number) =>
+        metric === 'percentage' ? formatPercent(value) : `${oneDecimal(value)} days`;
+    const precise = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 6 });
+    const lines: Line[] =
+        metric === 'percentage'
+            ? CONVERSION_WINDOWS.map(({ label, color, count }) => ({
+                  key: label,
+                  label,
+                  color,
+                  data: rows.map((row) => {
+                      const converted = row && count(row);
+                      return row && converted !== undefined ? share(converted, row.count) : null;
+                  }),
+                  tooltip: (value, index) => {
+                      const row = rows[index];
+                      const converted = row && count(row);
+                      return row && converted !== undefined
+                          ? `${precise(value)}% (${number(converted)} of ${number(row.count)} subscribers)`
+                          : '';
+                  },
+              }))
+            : [
+                  {
+                      key: metric,
+                      label: metric === 'averageDays' ? 'Average' : 'Median',
+                      color: tier === 'all' ? CONVERTED_COLOR : TIER_INFO[tier].color,
+                      data: rows.map((row) => row?.[metric] ?? null),
+                      tooltip: (value, index) =>
+                          `${precise(value)} days (n = ${number(rows[index]?.count ?? 0)})`,
+                  },
+              ];
+
+    return (
+        <LineCard
+            key={metric}
+            title='Time to first paid subscription'
+            subtitle='Time from account creation to first successful Stripe subscription payment, by payment month (UTC). The 2+ years series shows payments made after the two-year anniversary.'
+            action={
+                <Stack sx={{ gap: 1.5 }}>
+                    <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
+                        <TextField
+                            select
+                            label='Subscription tier'
+                            size='small'
+                            value={tier}
+                            onChange={(event) => setTier(event.target.value as typeof tier)}
+                            sx={{ minWidth: 145 }}
+                        >
+                            <MenuItem value='all'>All tiers</MenuItem>
+                            {ADMIN_PAID_TIERS.map((value) => (
+                                <MenuItem key={value} value={value}>
+                                    {PAYMENT_TIERS[value]}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                        <TextField
+                            label='From month'
+                            size='small'
+                            type='month'
+                            value={from}
+                            onChange={(event) => setFrom(event.target.value)}
+                            slotProps={{
+                                inputLabel: { shrink: true },
+                                htmlInput: { max: through || end },
+                            }}
+                        />
+                        <TextField
+                            label='Through month'
+                            size='small'
+                            type='month'
+                            value={through}
+                            onChange={(event) => setThrough(event.target.value)}
+                            slotProps={{
+                                inputLabel: { shrink: true },
+                                htmlInput: { min: from, max: end },
+                            }}
+                        />
+                    </Stack>
+                    <ToggleButtonGroup
+                        size='small'
+                        exclusive
+                        aria-label='First payment metric'
+                        value={metric}
+                        onChange={(_, value: PaymentMetric | null) => value && setMetric(value)}
+                        sx={{ flexWrap: 'wrap' }}
+                    >
+                        <ToggleButton value='averageDays'>Average</ToggleButton>
+                        <ToggleButton value='medianDays'>Median</ToggleButton>
+                        <ToggleButton value='percentage'>Conversion percentages</ToggleButton>
+                    </ToggleButtonGroup>
+                </Stack>
+            }
+            emptyMessage={
+                !months
+                    ? 'First-payment data is unavailable for this snapshot.'
+                    : !validRange
+                      ? 'Select a valid month range.'
+                      : !rows.some(Boolean)
+                        ? 'No first payments match these filters.'
+                        : undefined
+            }
+            keys={keys}
+            grouping='month'
+            format={format}
+            maximum={metric === 'percentage' ? 100 : undefined}
+            lines={lines}
+            testId='admin-overview-first-payments'
+        />
     );
 }
 
@@ -466,6 +655,90 @@ export function RangeControls({
                 in UTC.
             </Typography>
         </Stack>
+    );
+}
+
+export function WebsiteTrafficChart({
+    traffic,
+    firstDay,
+    buckets,
+    grouping,
+}: {
+    traffic?: AdminWebsiteTraffic;
+    firstDay: string;
+    buckets: Buckets;
+    grouping: Period;
+}) {
+    const [channel, setChannel] = useState('');
+    const days = channel ? traffic?.channels[channel] : traffic?.all;
+    const byDate = new Map(days?.map((row) => [row.date, row]));
+    const first = Date.parse(`${firstDay}T00:00:00Z`);
+    const starts = traffic?.all[0]?.date;
+    const ends = traffic?.all.at(-1)?.date;
+    const metrics = [
+        { key: 'sessions', label: 'Sessions', color: '#5b7cfa' },
+        { key: 'newUsers', label: 'New visitors', color: '#4fc3a1' },
+        { key: 'checkoutStarts', label: 'Checkout starts', color: '#ec6fa8', right: number },
+    ] as const;
+    const lines: Line[] = metrics.map((metric) => {
+        const data = buckets.spans.map(([from, through]) => {
+            let total: number | null = null;
+            for (let index = from; index <= through; index++) {
+                const date = new Date(first + index * DAY_MS).toISOString().slice(0, 10);
+                if (starts && ends && date >= starts && date <= ends) {
+                    total = (total ?? 0) + (byDate.get(date)?.[metric.key] ?? 0);
+                }
+            }
+            return total;
+        });
+        return {
+            ...metric,
+            data,
+            headline: number(data.reduce<number>((total, value) => total + (value ?? 0), 0)),
+        };
+    });
+    if (!traffic || !lines[0].data.some((value) => value !== null)) {
+        return (
+            <Alert severity='info' data-testid='admin-overview-website-visits'>
+                {traffic
+                    ? 'No dates with website traffic data in this range.'
+                    : 'Website traffic is unavailable in this snapshot.'}
+            </Alert>
+        );
+    }
+
+    return (
+        <LineCard
+            title='Website visits'
+            subtitle={`Google Analytics sessions and new visitors. Checkout starts use the right-hand scale.${traffic.timeZone ? ` Dates use ${traffic.timeZone}.` : ''} Data through ${ends}.`}
+            action={
+                <TextField
+                    select
+                    label='Traffic source'
+                    size='small'
+                    value={channel}
+                    onChange={(event) => setChannel(event.target.value)}
+                    sx={{ minWidth: 170 }}
+                >
+                    <MenuItem value=''>All traffic sources</MenuItem>
+                    {Object.keys(traffic.channels)
+                        .sort()
+                        .map((source) => (
+                            <MenuItem key={source} value={source}>
+                                {source}
+                            </MenuItem>
+                        ))}
+                </TextField>
+            }
+            keys={buckets.keys}
+            grouping={grouping}
+            lines={lines}
+            axisLabel='Visits and new visitors'
+            rightLabel='Checkout starts'
+            format={number}
+            whole
+            testId='admin-overview-website-visits'
+        />
     );
 }
 
@@ -572,6 +845,13 @@ export function Overview() {
                 }}
             />
 
+            <WebsiteTrafficChart
+                traffic={dashboard.websiteTraffic}
+                firstDay={dashboard.firstDay}
+                buckets={buckets}
+                grouping={grouping}
+            />
+
             <LineCard
                 title='Free sign-ups'
                 axisLabel='Sign-ups'
@@ -654,6 +934,7 @@ export function Overview() {
                 testId='admin-overview-paid-signups'
             />
 
+            <FirstPaymentChart months={dashboard.firstPayments} builtAt={dashboard.builtAt} />
             {cancellations && (
                 <LineCard
                     title='Cancellations'
