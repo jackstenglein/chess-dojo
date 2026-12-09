@@ -119,11 +119,26 @@ describe('DojoScoreCard', () => {
                 makeRequirement('lecture-only', [SubscriptionTier.Lecture]),
             ],
             request: {} as ReturnType<typeof useRequirements>['request'],
+            isLoaded: true,
         });
 
         render(<DojoScoreCard user={makeUser()} cohort={cohort} />);
 
         expect(screen.getAllByText('50%')).toHaveLength(2);
         expect(screen.queryByText('25%')).not.toBeInTheDocument();
+    });
+
+    it('counts nothing until the full task list has arrived', () => {
+        // Only a task fetched on its own is cached so far.
+        vi.mocked(useRequirements).mockReturnValue({
+            requirements: [makeRequirement('available')],
+            request: {} as ReturnType<typeof useRequirements>['request'],
+            isLoaded: false,
+        });
+
+        render(<DojoScoreCard user={makeUser()} cohort={cohort} />);
+
+        expect(screen.queryByText('50%')).not.toBeInTheDocument();
+        expect(screen.queryByText('100%')).not.toBeInTheDocument();
     });
 });
