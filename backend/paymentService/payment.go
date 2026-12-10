@@ -94,10 +94,6 @@ func PurchaseCourseUrl(user *database.User, course *database.Course, purchaseOpt
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
 		},
-		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
-			Name:    new("auto"),
-			Address: new("auto"),
-		},
 	}
 
 	if user != nil {
@@ -107,6 +103,10 @@ func PurchaseCourseUrl(user *database.User, course *database.Course, purchaseOpt
 
 		if strings.HasPrefix(user.PaymentInfo.GetCustomerId(), "cus_") {
 			params.Customer = new(user.PaymentInfo.GetCustomerId())
+			params.CustomerUpdate = &stripe.CheckoutSessionCustomerUpdateParams{
+				Name:    new("auto"),
+				Address: new("auto"),
+			}
 		}
 	}
 
@@ -211,14 +211,14 @@ func PurchaseSubscriptionUrl(user *database.User, request *PurchaseSubscriptionR
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
 		},
-		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
-			Name:    new("auto"),
-			Address: new("auto"),
-		},
 	}
 
 	if customerId := user.PaymentInfo.GetCustomerId(); customerId != "" && customerId != "WIX" && customerId != "OVERRIDE" {
 		params.Customer = new(customerId)
+		params.CustomerUpdate = &stripe.CheckoutSessionCustomerUpdateParams{
+			Name:    new("auto"),
+			Address: new("auto"),
+		}
 	}
 
 	checkoutSession, err := session.New(params)
@@ -298,14 +298,14 @@ func CoachingCheckoutSession(user *database.User, event *database.Event) (*strip
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
 		},
-		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
-			Name:    new("auto"),
-			Address: new("auto"),
-		},
 	}
 
 	if user.PaymentInfo.GetCustomerId() != "" {
 		params.Customer = new(user.PaymentInfo.GetCustomerId())
+		params.CustomerUpdate = &stripe.CheckoutSessionCustomerUpdateParams{
+			Name:    new("auto"),
+			Address: new("auto"),
+		}
 	}
 
 	checkoutSession, err := session.New(params)
@@ -347,14 +347,14 @@ func GameReviewCheckoutSession(user *database.User, cohort, id string, reviewTyp
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: new(true),
 		},
-		CustomerUpdate: &stripe.CheckoutSessionCustomerUpdateParams{
-			Name:    new("auto"),
-			Address: new("auto"),
-		},
 	}
 
 	if user.PaymentInfo.GetCustomerId() != "" {
 		params.Customer = new(user.PaymentInfo.GetCustomerId())
+		params.CustomerUpdate = &stripe.CheckoutSessionCustomerUpdateParams{
+			Name:    new("auto"),
+			Address: new("auto"),
+		}
 	}
 
 	checkoutSession, err := session.New(params)
