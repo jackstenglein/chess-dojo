@@ -1463,7 +1463,7 @@ button.cp-row.cp-switch { padding: 4px 8px; margin: -4px -8px; }
 /* Newsfeed (left column, wide screens) */
 .news-feed { display: none; }
 @media (min-width: 861px) {
-  .side-nav { height: 100vh; box-sizing: border-box; }
+  .side-nav { height: calc(100vh - var(--topbar-h, 0px)); top: var(--topbar-h, 0px); box-sizing: border-box; } /* fits under the sticky top bar */
   .news-feed:not([hidden]) { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; margin: 14px 0 0; padding: 10px 10px 6px; border-radius: 14px; background: var(--panel); font-size: 12.5px; }
   .news-feed:not(.min) { flex: 1 1 auto; }
   .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-brand { display: none; }
@@ -1573,3 +1573,5 @@ button.cp-row.cp-switch { padding: 4px 8px; margin: -4px -8px; }
   .rep-card .rep-nums { gap: 8px; }
 }
 .rep-card .rep-go { font-size: clamp(13px, 7cqi, 16px); white-space: nowrap; padding-inline: 8px; }
+a.fd-who { color: var(--text); font-weight: 700; text-decoration: none; }
+a.fd-who:hover { text-decoration: underline; }
