@@ -19,6 +19,7 @@ import {
     success,
 } from '../directoryService/api';
 import { dynamo, USER_TABLE } from '../directoryService/database';
+import { addToDojoTotals, DOJO_PLAYER, feedEvents, postFeedEvents } from './feed';
 import { packProgress, ProgressTooLargeError, unpackProgress } from './storage';
 
 /** One row per player: the app's whole saved state, gzipped. */
@@ -115,7 +116,10 @@ export const saveHandler: APIGatewayProxyHandlerV2 = async (event) => {
             throw err;
         }
 
-        const player = await loadPlayer(username);
+        const [player, previous] = await Promise.all([
+            loadPlayer(username),
+            loadLeaderboardRow(username),
+        ]);
         const row: TacticsForgerLeaderboardRow = {
             ...request.summary,
             username,
@@ -129,6 +133,23 @@ export const saveHandler: APIGatewayProxyHandlerV2 = async (event) => {
                 Item: marshall(row, { removeUndefinedValues: true }),
             }),
         );
+
+        // The news feed: new set clears and rank-ups. A feed failure never fails the save.
+        const events = feedEvents(previous, request.summary, previous?.updatedAt, Date.now());
+        if (events.length) {
+            await postFeedEvents({ username, ...player }, events).catch((err: unknown) =>
+                console.error('Tactics Forger feed: post failed', err),
+            );
+        }
+        // Dojo-wide totals; crossing a tier posts a milestone card.
+        await addToDojoTotals({
+            solved: request.summary.solved - (previous?.solved ?? 0),
+            setsCleared: request.summary.setsCleared - (previous?.setsCleared ?? 0),
+        })
+            .then(async (milestones) => {
+                if (milestones.length) await postFeedEvents(DOJO_PLAYER, milestones);
+            })
+            .catch((err: unknown) => console.error('Tactics Forger feed: Dojo totals failed', err));
 
         const response: SaveTacticsForgerProgressResponse = { version, updatedAt };
         return success(response);
@@ -155,4 +176,26 @@ async function loadPlayer(username: string): Promise<{ displayName: string; coho
         ? (unmarshall(output.Item) as { displayName?: string; dojoCohort?: string })
         : {};
     return { displayName: user.displayName?.trim() || username, cohort: user.dojoCohort };
+}
+
+/**
+ * Loads a player's leaderboard row as of their last save.
+ * @param username The player to load.
+ * @returns Their row, or undefined if they have never saved (or it can't be read).
+ */
+async function loadLeaderboardRow(
+    username: string,
+): Promise<TacticsForgerLeaderboardRow | undefined> {
+    try {
+        const output = await dynamo.send(
+            new GetItemCommand({
+                TableName: tacticsForgerLeaderboardTable,
+                Key: { username: { S: username } },
+            }),
+        );
+        return output.Item ? (unmarshall(output.Item) as TacticsForgerLeaderboardRow) : undefined;
+    } catch (err) {
+        console.error('Tactics Forger feed: leaderboard row read failed', err);
+        return undefined;
+    }
 }
