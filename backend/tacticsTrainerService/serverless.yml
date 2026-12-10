@@ -1,5 +1,5 @@
 # Deploys the Dojo Tactics Forger backend: each player's saved progress
-# (frontend/public/static/tactics-forger), the Tactics Forger leaderboard and puzzle votes.
+# (frontend/public/static/tactics-forger), the Tactics Forger leaderboard, puzzle votes and the news feed.
 
 service: chess-dojo-tactics-trainer
 
@@ -54,12 +54,34 @@ functions:
         Resource: !GetAtt TacticsTrainerProgressTable.Arn
       - Effect: Allow
         Action:
+          - dynamodb:GetItem
           - dynamodb:PutItem
+          - dynamodb:Scan
         Resource: !GetAtt TacticsTrainerLeaderboardTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource: !GetAtt TacticsTrainerFeedTable.Arn
       - Effect: Allow
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+
+  getFeed:
+    handler: feed.getHandler
+    events:
+      - httpApi:
+          path: /tactics-trainer/feed
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt TacticsTrainerFeedTable.Arn
 
   getLeaderboard:
     handler: leaderboard.getHandler
@@ -190,4 +212,21 @@ resources:
           - AttributeName: puzzleId
             KeyType: HASH
           - AttributeName: username
+            KeyType: RANGE
+
+    TacticsTrainerFeedTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-tactics-trainer-feed
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: feed
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: feed
+            KeyType: HASH
+          - AttributeName: sk
             KeyType: RANGE
