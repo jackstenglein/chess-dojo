@@ -6,16 +6,18 @@ export interface ClockDatum {
     seconds: number;
 }
 
-/** The move number that clock data begins calculating from. */
+/** The earliest move number that clock data begins calculating from. */
 export const MIN_MOVE = 5;
+/** The latest move number that clock data can begin calculating from. */
+export const MAX_START_MOVE = 15;
+/** The minimum seconds spent on a single move by either player to start the curve. */
+export const OPENING_THINK_THRESHOLD = 90;
 /** The final move of the initial curve and the length of each later curve. */
 export const MAX_MOVE = 50;
 /** The minimum initial time in seconds that the clock must start with to have a clock rating. */
 export const MIN_TIME_CONTROL = 30 * 60; // 30 minutes
 
-const PERFECT_TIME_WITH_INCREMENT = 120; // 2 minutes at end of curve when increment >= 15s
-const PERFECT_TIME_NO_INCREMENT = 300; // 5 minutes at end of curve when increment === 0
-const FULL_INCREMENT_THRESHOLD = 15; // Increment (s) at which 2 minutes is comfortable
+const PERFECT_TIME_AT_MAX_MOVE = 120; // Expected to have 2 minutes at the end of each curve
 const MAX_RATING = 3000; // The rating given if the player has zero area
 
 /**
@@ -33,63 +35,108 @@ export function getTimeRatingMaxMove(timeControls: TimeControl[]): number {
     return moveCount + MAX_MOVE;
 }
 
-function getPerfectTimeAtEnd(increment: number): number {
-    const clampedIncrement = Math.min(Math.max(increment, 0), FULL_INCREMENT_THRESHOLD);
-    const ratio = clampedIncrement / FULL_INCREMENT_THRESHOLD;
-    const diff = PERFECT_TIME_NO_INCREMENT - PERFECT_TIME_WITH_INCREMENT;
-    return PERFECT_TIME_NO_INCREMENT - ratio * diff;
-}
-
-function getCurveSeconds(
-    seconds: number,
-    increment: number,
-    startMove: number,
-    endMove: number,
+function getMoveTimeSpent(
+    dataset: ClockDatum[],
     move: number,
+    additionalTime: number,
+    bonus: number,
 ): number {
-    const totalMoves = endMove - startMove;
-    const endSeconds = Math.min(seconds, getPerfectTimeAtEnd(increment));
-    const netClockBudget = seconds - endSeconds;
-    const totalIncrement = increment * totalMoves;
-    const totalBudget = netClockBudget + totalIncrement;
-    const incrementWeight = totalBudget > 0 ? totalIncrement / totalBudget : 0;
-
-    const remainingMoves = endMove - Math.min(endMove, Math.max(startMove, move));
-    const remainingRatio = remainingMoves / totalMoves;
-    const curveFraction =
-        (1 - incrementWeight) * remainingRatio ** 2 + incrementWeight * remainingRatio;
-
-    return endSeconds + netClockBudget * curveFraction;
+    if (move >= dataset.length) {
+        return 0;
+    }
+    return dataset[move - 1].seconds - dataset[move].seconds + additionalTime + bonus;
 }
 
-function getPerfectLineState(timeControls: TimeControl[], move: number) {
+/**
+ * Returns the move number where the time management curve should begin, anchored to
+ * the first move (at or after MIN_MOVE) where either player spends at least
+ * OPENING_THINK_THRESHOLD seconds, capped at MAX_START_MOVE.
+ * @param timeControls The time controls of the game.
+ * @param whiteDataset White's clock at each move (index 0 is initial clock).
+ * @param blackDataset Optional Black's clock at each move (index 0 is initial clock).
+ * @returns The starting move number between MIN_MOVE and MAX_START_MOVE.
+ */
+export function getTimeRatingStartMove(
+    timeControls: TimeControl[],
+    whiteDataset: ClockDatum[],
+    blackDataset?: ClockDatum[],
+): number {
+    const maxMove = Math.min(
+        MAX_START_MOVE,
+        Math.max(whiteDataset.length, blackDataset?.length ?? 0) - 1,
+    );
+    if (maxMove < MIN_MOVE) {
+        return MIN_MOVE;
+    }
+
+    let timeControlIdx = 0;
+    let timeControl = timeControls[0] ?? {};
+    let movesSinceTimeControl = 0;
+
+    for (let move = 1; move <= maxMove; move++) {
+        const bonus = Math.max(0, timeControl.increment || timeControl.delay || 0);
+        let additionalTime = 0;
+
+        if (timeControl.moves && movesSinceTimeControl === timeControl.moves - 1) {
+            if (timeControlIdx + 1 < timeControls.length) {
+                timeControlIdx++;
+            }
+            timeControl = timeControls[timeControlIdx] ?? {};
+            additionalTime = Math.max(0, timeControl.seconds ?? 0);
+            movesSinceTimeControl = 0;
+        } else {
+            movesSinceTimeControl++;
+        }
+
+        if (move < MIN_MOVE) {
+            continue;
+        }
+
+        const whiteSpent = getMoveTimeSpent(whiteDataset, move, additionalTime, bonus);
+        const blackSpent = blackDataset
+            ? getMoveTimeSpent(blackDataset, move, additionalTime, bonus)
+            : 0;
+
+        if (whiteSpent >= OPENING_THINK_THRESHOLD || blackSpent >= OPENING_THINK_THRESHOLD) {
+            return move;
+        }
+    }
+
+    return MAX_START_MOVE;
+}
+
+function getCurveSeconds(seconds: number, startMove: number, endMove: number, move: number) {
+    const coefficient = (seconds - PERFECT_TIME_AT_MAX_MOVE) / (endMove - startMove) ** 2;
+    const remainingMoves = endMove - Math.min(endMove, Math.max(startMove, move));
+    return coefficient * remainingMoves ** 2 + PERFECT_TIME_AT_MAX_MOVE;
+}
+
+function getPerfectLineState(
+    timeControls: TimeControl[],
+    move: number,
+    initialStartMove = MIN_MOVE,
+) {
     let seconds = timeControls[0].seconds ?? 0;
-    let increment = Math.max(0, timeControls[0].increment ?? 0);
     let availableSeconds = seconds;
-    let startMove = MIN_MOVE;
+    let startMove = initialStartMove;
     let endMove = MAX_MOVE;
     let moveCount = 0;
 
     for (let i = 1; i < timeControls.length; i++) {
         const moves = timeControls[i - 1].moves;
         if (!moves) break;
-        const nextMoveCount = moveCount + moves;
-        if (move < nextMoveCount) break;
+        moveCount += moves;
+        if (move < moveCount) break;
 
         const addedSeconds = timeControls[i].seconds ?? 0;
-        seconds =
-            getCurveSeconds(seconds, increment, startMove, endMove, nextMoveCount) + addedSeconds;
-        availableSeconds += increment * (nextMoveCount - moveCount) + addedSeconds;
-        increment = Math.max(0, timeControls[i].increment ?? 0);
-        moveCount = nextMoveCount;
-        startMove = moveCount;
+        seconds = getCurveSeconds(seconds, startMove, endMove, moveCount) + addedSeconds;
+        availableSeconds += addedSeconds;
+        startMove = Math.max(moveCount, initialStartMove);
         endMove = startMove + MAX_MOVE;
     }
 
-    availableSeconds += increment * Math.max(0, move - moveCount);
-
     return {
-        seconds: Math.round(getCurveSeconds(seconds, increment, startMove, endMove, move)),
+        seconds: Math.round(getCurveSeconds(seconds, startMove, endMove, move)),
         availableSeconds,
     };
 }
@@ -99,12 +146,18 @@ function getPerfectLineState(timeControls: TimeControl[], move: number) {
  * time control and move.
  * @param timeControls The time controls of the game.
  * @param move The move to calculate the number of seconds for.
+ * @param startMove The move number where the initial curve begins (defaults to MIN_MOVE).
  * @returns The number of seconds the perfect line would have on the clock at the given move.
  */
-export function getPerfectLineSeconds(timeControls: TimeControl[], move: number): number {
-    if (move < MIN_MOVE) {
+export function getPerfectLineSeconds(
+    timeControls: TimeControl[],
+    move: number,
+    startMove = MIN_MOVE,
+): number {
+    const clampedStartMove = Math.min(Math.max(startMove, MIN_MOVE), MAX_START_MOVE);
+    if (move < clampedStartMove) {
         throw new Error(
-            `Provided move ${move} must be greater than or equal to min move ${MIN_MOVE}`,
+            `Provided move ${move} must be greater than or equal to start move ${clampedStartMove}`,
         );
     }
     const maxMove = getTimeRatingMaxMove(timeControls);
@@ -112,7 +165,7 @@ export function getPerfectLineSeconds(timeControls: TimeControl[], move: number)
         throw new Error(`Provided move ${move} must be less than or equal to max move ${maxMove}`);
     }
 
-    return getPerfectLineState(timeControls, move).seconds;
+    return getPerfectLineState(timeControls, move, clampedStartMove).seconds;
 }
 
 /**
@@ -122,11 +175,13 @@ export function getPerfectLineSeconds(timeControls: TimeControl[], move: number)
  * a height of 1.
  * @param dataset The player's clock at each move.
  * @param timeControls The time controls for the game.
+ * @param startMove The move number where the initial curve begins.
  * @returns The player's area and the zero rating area.
  */
 function calculateAreas(
     dataset: ClockDatum[],
     timeControls: TimeControl[],
+    startMove: number,
 ): { playerArea: number; absolutePlayerArea: number; zeroRatingArea: number } {
     let playerArea = 0;
     let absolutePlayerArea = 0;
@@ -134,12 +189,12 @@ function calculateAreas(
 
     const maxMove = getTimeRatingMaxMove(timeControls);
 
-    for (let i = MIN_MOVE; i < Math.min(dataset.length - 1, maxMove); i++) {
+    for (let i = startMove; i < Math.min(dataset.length - 1, maxMove); i++) {
         const player1 = dataset[i].seconds;
         const player2 = dataset[i + 1].seconds;
 
-        const state1 = getPerfectLineState(timeControls, i);
-        const state2 = getPerfectLineState(timeControls, i + 1);
+        const state1 = getPerfectLineState(timeControls, i, startMove);
+        const state2 = getPerfectLineState(timeControls, i + 1, startMove);
         const perfect1 = state1.seconds;
         const perfect2 = state2.seconds;
 
@@ -159,14 +214,17 @@ function calculateAreas(
  * Calculates the time management rating for the given dataset.
  * @param timeControls The time controls for the game.
  * @param dataset The player's clock at each move.
+ * @param startMove The move number where the initial curve begins (defaults to MIN_MOVE).
  * @returns The time management rating and area for the given dataset, or undefined if it cannot be calculated.
  */
 export function calculateTimeRating(
     timeControls: TimeControl[],
     dataset: ClockDatum[],
+    startMove = MIN_MOVE,
 ): { rating: number; area: number } | undefined {
-    if (dataset.length < MIN_MOVE + 2) {
-        // We require at least MIN_MOVE moves, plus 2 for both players to play one turn afterward.
+    const clampedStartMove = Math.min(Math.max(startMove, MIN_MOVE), MAX_START_MOVE);
+    if (dataset.length < clampedStartMove + 2) {
+        // We require at least startMove moves, plus 2 for both players to play one turn afterward.
         return;
     }
     if ((timeControls[0].seconds ?? 0) < MIN_TIME_CONTROL) {
@@ -177,6 +235,7 @@ export function calculateTimeRating(
     const { playerArea, absolutePlayerArea, zeroRatingArea } = calculateAreas(
         dataset,
         timeControls,
+        clampedStartMove,
     );
     if (zeroRatingArea <= 0) {
         return;
