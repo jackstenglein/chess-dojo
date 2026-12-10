@@ -1646,9 +1646,13 @@ a.fd-who:hover { text-decoration: underline; }
 /* With the newsfeed open the big logo has no room: a small one sits under the feed instead. */
 .side-mini-brand { display: none; }
 @media (min-width: 861px) {
-  .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-mini-brand { display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 2px; text-decoration: none; color: var(--text); }
-  .side-mini-brand img { width: 28px; height: 28px; object-fit: contain; }
-  .side-mini-brand span { font-family: var(--font-display, var(--font)); font-weight: 800; font-size: 14px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+  .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-mini-brand { display: flex; flex: none; min-height: 56px; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 2px; text-decoration: none; color: var(--text); }
+  .side-mini-brand img { width: 40px; height: 40px; object-fit: contain; }
+  .side-mini-brand span { font-family: var(--font-display, var(--font)); font-weight: 800; font-size: 18px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+  /* The feed ends at its last whole card; the logo below takes the room that's left. */
+  .news-feed.fitted:not(.min) { flex-grow: 0; }
+  .news-feed.fitted .fd-list { flex: none; }
+  .side-nav:has(.news-feed.fitted:not(.min)) .side-mini-brand { flex-grow: 1; }
 }
 /* Newsfeed: "See all activity" at the end of the last day, and the full page. */
 .fd-title { display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 0; border-radius: 8px;
