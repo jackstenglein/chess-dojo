@@ -48,6 +48,7 @@ import {
     periodOf,
 } from './statsFormat';
 import { number } from './StatsLayout';
+import { useSetting } from './useSetting';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -436,8 +437,14 @@ export function FirstPaymentChart({
     initialStart.setUTCMonth(initialStart.getUTCMonth() - 11);
     const [from, setFrom] = useState(initialStart.toISOString().slice(0, 7));
     const [through, setThrough] = useState(end);
-    const [tier, setTier] = useState<AdminPaidTier | 'all'>('all');
-    const [metric, setMetric] = useState<PaymentMetric>('averageDays');
+    const [tier, setTier] = useSetting<AdminPaidTier | 'all'>(
+        'overview.FirstPaymentChart.tier',
+        'all',
+    );
+    const [metric, setMetric] = useSetting<PaymentMetric>(
+        'overview.FirstPaymentChart.metric',
+        'averageDays',
+    );
     const keys: string[] = [];
     const lower = months?.[0]?.month;
     const validRange = Boolean(from && through && from <= through && through <= end);
@@ -748,10 +755,23 @@ export function WebsiteTrafficChart({
  * free tier. One date range and one grouping apply to everything.
  */
 export function Overview() {
-    const [rangeIndex, setRangeIndex] = useState(5);
-    const [grouping, setGrouping] = useState<Period>(RANGES[5].grouping);
-    const [activityMetric, setActivityMetric] = useState<'percent' | 'count'>('percent');
-    const [cancelMetric, setCancelMetric] = useState<'percent' | 'count'>('count');
+    const [rangeIndex, setRangeIndex] = useSetting(
+        'overview.Overview.rangeIndex',
+        5,
+        RANGES.map((_, i) => i),
+    );
+    const [grouping, setGrouping] = useSetting<Period>(
+        'overview.Overview.grouping',
+        RANGES[5].grouping,
+    );
+    const [activityMetric, setActivityMetric] = useSetting<'percent' | 'count'>(
+        'overview.Overview.activityMetric',
+        'percent',
+    );
+    const [cancelMetric, setCancelMetric] = useSetting<'percent' | 'count'>(
+        'overview.Overview.cancelMetric',
+        'count',
+    );
     const [dashboard, setDashboard] = useState<AdminDashboard>();
     const [failed, setFailed] = useState(false);
     const range = RANGES[rangeIndex];
@@ -1301,8 +1321,11 @@ function StarterProgressCard({
     range: Range;
     grouping: Period;
 }) {
-    const [metric, setMetric] = useState<keyof typeof STARTER_METRICS>('tasks');
-    const [group, setGroup] = useState<PlanGroup>('all');
+    const [metric, setMetric] = useSetting<keyof typeof STARTER_METRICS>(
+        'overview.StarterProgressCard.metric',
+        'tasks',
+    );
+    const [group, setGroup] = useSetting<PlanGroup>('overview.StarterProgressCard.group', 'all');
     const picked = useMemo(
         () => ({
             free: pickSeries(progress.series.free, group),
@@ -1404,8 +1427,11 @@ function CustomPlanUsageCard({
     range: Range;
     grouping: Period;
 }) {
-    const [metric, setMetric] = useState<keyof typeof CUSTOM_PLAN_METRICS>('plans');
-    const [group, setGroup] = useState<PlanGroup>('all');
+    const [metric, setMetric] = useSetting<keyof typeof CUSTOM_PLAN_METRICS>(
+        'overview.CustomPlanUsageCard.metric',
+        'plans',
+    );
+    const [group, setGroup] = useSetting<PlanGroup>('overview.CustomPlanUsageCard.group', 'all');
     const picked = useMemo(() => pickSeries(usage.series.free, group), [usage, group]);
 
     const length = picked.members.length;

@@ -18,7 +18,7 @@ import {
     Typography,
 } from '@mui/material';
 import { BarChart, LineChart } from '@mui/x-charts';
-import { ReactNode, useMemo, useState } from 'react';
+import { ReactNode, useMemo } from 'react';
 import {
     convertedCount,
     formatPercent,
@@ -32,6 +32,7 @@ import {
     sourceSeries,
 } from './statsFormat';
 import { number, Section, Tile } from './StatsLayout';
+import { useSetting } from './useSetting';
 
 /** The names of the rolling signup windows, by the days they cover. */
 const WINDOW_LABELS: Record<number, string> = {
@@ -64,7 +65,7 @@ export function SignupStats({
     period: Period;
     rangeToggle: ReactNode;
 }) {
-    const [windowDays, setWindowDays] = useState(30);
+    const [windowDays, setWindowDays] = useSetting('signups.SignupStats.windowDays', 30);
     const unit = PERIOD_UNITS[period];
     const label = (key: string) => formatPeriod(key, period);
     const sources = useMemo(() => sourceSeries(rows), [rows]);
