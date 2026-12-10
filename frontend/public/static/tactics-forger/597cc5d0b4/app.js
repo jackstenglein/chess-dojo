@@ -1915,6 +1915,7 @@ function renderFeed() {
 }
 // A second line that's too long (e.g. "Middlegames Apprentice rank!") shrinks a little to fit, down to 10px.
 // The feed's list ends on a whole card (none half cut off at the bottom); the rest scroll, a card at a time.
+const FEED_SHOWN = 5;
 function fitFeedHeight(box = document.getElementById('newsFeed')) {
   const list = box?.querySelector('.fd-list');
   if (!list) return;
@@ -1930,17 +1931,18 @@ function fitFeedHeight(box = document.getElementById('newsFeed')) {
   }
   // Once fitted the feed ends at its last card (tabs right under it); the logo below takes the rest.
   if (!room) return;
-  if (list.scrollHeight <= room + 1) return void box.classList.add('fitted');
+  // At most FEED_SHOWN cards show at once (milestones included); the rest scroll.
+  if (list.scrollHeight <= room + 1 && list.children.length <= FEED_SHOWN) return void box.classList.add('fitted');
   let fit = 0, n = 0;
   for (const li of list.children) {
     const bottom = bottomOf(li);
-    if (bottom > room + 0.5) break;
+    if (bottom > room + 0.5 || n === FEED_SHOWN) break;
     fit = bottom; n++;
   }
   if (!fit) return;
-  // Spread the room left under the last whole card between the cards (a few px each), so the
-  // list ends flush with the tabs below it.
-  const extra = n > 1 ? Math.min(8, (room - fit) / (n - 1)) : 0;
+  // Short on room: spread what's left under the last whole card between the cards (a few px
+  // each), so the list ends flush with the tabs below it.
+  const extra = n > 1 && n < FEED_SHOWN ? Math.min(8, (room - fit) / (n - 1)) : 0;
   if (extra > 0.5) list.style.gap = `${parseFloat(getComputedStyle(list).rowGap) + extra}px`;
   list.style.maxHeight = `${fit + extra * (n - 1)}px`;
   box.classList.add('fitted');
