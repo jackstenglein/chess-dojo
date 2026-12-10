@@ -261,6 +261,18 @@ export type TacticsForgerFeedItem = TacticsForgerFeedEvent & {
 
 /** The response to loading the Tactics Forger news feed. */
 export interface GetTacticsForgerFeedResponse {
-    /** The latest items, newest first. */
+    /** The items, newest first. */
     items: TacticsForgerFeedItem[];
+    /** Pass as `before` to get the next (older) page; absent on the last page. */
+    next?: string;
+}
+
+/** Which page of the feed to get. */
+export interface GetTacticsForgerFeedRequest {
+    /** 'milestones' for only Dojo milestones. */
+    kind?: 'all' | 'milestones';
+    /** A previous response's `next`. */
+    before?: string;
+    /** Items per page, 1-60. */
+    limit?: number;
 }
