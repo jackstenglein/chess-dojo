@@ -498,10 +498,12 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
         );
     }
 
+    const whiteMoveTimeData = data.whiteTimePerMove.map((d) => Math.max(0, d.seconds));
+    const blackMoveTimeData = data.blackTimePerMove.map((d) => -Math.max(0, d.seconds));
     const rawMaxMoveSeconds = Math.max(
         60,
-        ...data.whiteTimePerMove.map((d) => Math.max(0, d.seconds)),
-        ...data.blackTimePerMove.map((d) => Math.max(0, d.seconds)),
+        ...whiteMoveTimeData,
+        ...blackMoveTimeData.map(Math.abs),
     );
     const maxMoveSeconds = Math.ceil(rawMaxMoveSeconds / 60) * 60;
 
@@ -510,6 +512,10 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
 
     const moveValueFormatter = (value: number, context: AxisValueFormatterContext) =>
         context.location === 'tooltip' ? t('moveTooltip', { value }) : `${value}`;
+    const formatClockAxis = (value: number) => formatShortTime(value, true);
+    const formatMoveTimeAxis = (value: number) => formatShortTime(value, false);
+    const formatClockTooltip = (value: number | null) =>
+        value === null ? null : formatTime(value);
 
     const paceZoneLabel =
         data.incrementSeconds > 0
@@ -607,8 +613,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                     {
                                         id: 'clock',
                                         min: 0,
-                                        valueFormatter: (value: number) =>
-                                            formatShortTime(value, true),
+                                        valueFormatter: formatClockAxis,
                                         tickNumber: 6,
                                         width: 'auto',
                                         tickLabelStyle: { fontSize: 10 },
@@ -621,8 +626,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                     yAxisId: series.yAxisId,
                                     data: series.values,
                                     showMark: false,
-                                    valueFormatter: (value: number | null) =>
-                                        value === null ? null : formatTime(value),
+                                    valueFormatter: formatClockTooltip,
                                 }))}
                             >
                                 {showIdealClock && data.idealClock.length >= 2 && (
@@ -679,8 +683,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                     {
                                         min: -maxMoveSeconds,
                                         max: maxMoveSeconds,
-                                        valueFormatter: (value: number) =>
-                                            formatShortTime(value, false),
+                                        valueFormatter: formatMoveTimeAxis,
                                         tickNumber: 4,
                                         width: 'auto',
                                         tickLabelStyle: { fontSize: 10 },
@@ -692,9 +695,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                         label: seriesLabels.white,
                                         color: colors.white,
                                         stack: 'timePerMove',
-                                        data: data.whiteTimePerMove.map((d) =>
-                                            Math.max(0, d.seconds),
-                                        ),
+                                        data: whiteMoveTimeData,
                                         valueFormatter: (value) => formatTime(Math.abs(value ?? 0)),
                                     },
                                     {
@@ -702,9 +703,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                         label: seriesLabels.black,
                                         color: colors.black,
                                         stack: 'timePerMove',
-                                        data: data.blackTimePerMove.map(
-                                            (d) => -Math.max(0, d.seconds),
-                                        ),
+                                        data: blackMoveTimeData,
                                         valueFormatter: (value) => formatTime(Math.abs(value ?? 0)),
                                     },
                                 ]}
@@ -1008,11 +1007,7 @@ function PlayerPaceSummaryCard({
             <Stack spacing={0.5}>
                 <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
                     <Person sx={{ fontSize: 16, color: accentColor }} />
-                    <Typography
-                        variant='body2'
-                        noWrap
-                        sx={{ fontWeight: 600, color: accentColor }}
-                    >
+                    <Typography variant='body2' noWrap sx={{ fontWeight: 600, color: accentColor }}>
                         {title}
                     </Typography>
                 </Stack>
