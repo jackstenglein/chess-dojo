@@ -1471,7 +1471,7 @@ function loadCalPeople(live) {
 // keeping your scroll position. Never while a board is on screen.
 function rerenderCommunityViews() {
   const h = location.hash.replace(/^#\/?/, '');
-  if (document.querySelector('.board-frame') || !(h === '' || h === 'leaderboard')) return;
+  if (document.querySelector('.board-frame') || !(h === '' || h === 'leaderboard' || h === 'leaderboard/dojo')) return;
   if (document.activeElement?.matches?.('input, select, textarea')) return;
   const y = scrollY;
   route();
@@ -1636,10 +1636,19 @@ function feedText(it) {
 }
 // A Dojo-wide milestone: its own showy card in the tier's colour.
 const feedId = (it) => `${it.createdAt}|${it.username}|${it.type}`;
+// What a milestone took: both totals for a rank ('both'), or one total on older cards.
+const compact = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k` : `${n}`);
+function milestoneWhat(it) {
+  const t = DOJO_TIERS.find((x) => x[0] === it.tier);
+  if (it.stat === 'both' && t) return `${t[1].toLocaleString()} puzzles and ${t[2].toLocaleString()} sets`;
+  return `${Number(it.value).toLocaleString()} ${it.stat === 'solved' ? 'puzzles solved' : 'sets cleared'}`;
+}
 function milestoneCard(it, fresh) {
-  const what = it.stat === 'solved' ? 'puzzles solved' : 'sets cleared';
   const color = DOJO_TIER_COLOR[it.tier] ?? '#f2c14e';
-  const next = DOJO_TIERS[DOJO_TIERS.findIndex((t) => t[0] === it.tier) + 1]; // undefined at the top (or an unknown tier)
+  const k = DOJO_TIERS.findIndex((t) => t[0] === it.tier);
+  const tier = DOJO_TIERS[k];
+  const next = k >= 0 ? DOJO_TIERS[k + 1] : undefined; // undefined at the top (or an unknown tier)
+  const both = it.stat === 'both' && tier;
   return `<li class="fd-milestone ${fresh ? 'fd-new' : ''}" style="--tier:${color}" data-fid="${esc(feedId(it))}" role="button" tabindex="0" title="See the Dojo's stats">
     <div class="ms-top"><span class="ms-eyebrow">Dojo milestone</span><time>${feedAgo(it.createdAt)}</time></div>
     <div class="ms-body">
@@ -1647,16 +1656,26 @@ function milestoneCard(it, fresh) {
       <div class="ms-head">The Dojo ${Date.now() - Date.parse(it.createdAt) < 864e5 ? 'just ' : ''}reached <span>${esc(it.tier)}</span> rank!!</div>
     </div>
     ${next ? (() => {
-      // Progress from this rank to the next, using the Dojo's total now (from the live leaderboard).
-      const col = it.stat === 'solved' ? 1 : 2;
-      const now = calPeople.list ? sum(calPeople.list.map((p) => p[it.stat] || 0)) : it.value;
-      const frac = Math.max(0, Math.min(1, (now - it.value) / (next[col] - it.value)));
-      return `<div class="ms-next" style="--next:${DOJO_TIER_COLOR[next[0]]}" title="${Math.max(0, now).toLocaleString()} / ${next[col].toLocaleString()} ${what}">
-        <small class="ms-from"><b>${Number(it.value).toLocaleString()}</b></small>
+      // Progress from this rank to the next, using the Dojo's totals now (from the live leaderboard).
+      // A rank needs both, so the bar follows whichever total is further behind.
+      const total = (stat, fallback) => (calPeople.list ? sum(calPeople.list.map((p) => p[stat] || 0)) : fallback);
+      const part = (stat, col) => {
+        const from = both ? tier[col] : it.value;
+        const now = total(stat, from);
+        return { now, frac: Math.max(0, Math.min(1, (now - from) / (next[col] - from))), goal: next[col] };
+      };
+      const parts = both ? [part('solved', 1), part('setsCleared', 2)] : [part(it.stat, it.stat === 'solved' ? 1 : 2)];
+      const frac = Math.min(...parts.map((x) => x.frac));
+      const tip = both
+        ? `${parts[0].now.toLocaleString()} / ${parts[0].goal.toLocaleString()} puzzles · ${parts[1].now.toLocaleString()} / ${parts[1].goal.toLocaleString()} sets`
+        : `${Math.max(0, parts[0].now).toLocaleString()} / ${parts[0].goal.toLocaleString()} ${it.stat === 'solved' ? 'puzzles solved' : 'sets cleared'}`;
+      const label = (col) => (both ? `${compact(col === 'from' ? tier[1] : next[1])} · ${compact(col === 'from' ? tier[2] : next[2])}` : (col === 'from' ? Number(it.value) : parts[0].goal).toLocaleString());
+      return `<div class="ms-next" style="--next:${DOJO_TIER_COLOR[next[0]]}" title="${tip}">
+        <small class="ms-from"><b>${label('from')}</b></small>
         <div class="ms-bar"><div style="width:${(frac * 100).toFixed(1)}%"></div></div>
-        <small class="ms-to"><b>${next[col].toLocaleString()}</b></small></div>
+        <small class="ms-to"><b>${label('to')}</b></small></div>
         <div class="ms-cap" style="--next:${DOJO_TIER_COLOR[next[0]]}"><b>${esc(it.tier)}</b><span>${next[0]}</span></div>`;
-    })() : `<div class="ms-count"><b>${Number(it.value).toLocaleString()}</b> ${what.split(' ')[0]} completed · Top rank!</div>`}
+    })() : `<div class="ms-count">${milestoneWhat(it)} · Top rank!</div>`}
   </li>`;
 }
 // The player's Dojo profile picture, or their initials when they have none.
@@ -1687,10 +1706,10 @@ function dojoStats() {
   const solvers = players.filter((p) => p.solved > 0).sort((a, b) => b.solved - a.solved);
   return { players, solved, sets, accuracy, cohorts, solvers, active: solvers.length };
 }
-// The Dojo's rank: the highest tier reached in puzzles or sets.
+// The Dojo's rank: the highest tier whose puzzles and sets are both reached.
 function dojoRank(st) {
   let i = -1;
-  DOJO_TIERS.forEach((t, k) => { if (st.solved >= t[1] || st.sets >= t[2]) i = k; });
+  DOJO_TIERS.forEach((t, k) => { if (st.solved >= t[1] && st.sets >= t[2]) i = k; });
   return i;
 }
 const dojoTierIcon = (name, size = 16) => `<span class="dj-medal" style="--tier:${DOJO_TIER_COLOR[name] ?? '#f2c14e'};--s:${size}px">${DOJO_TIER_ICON}</span>`;
@@ -1722,7 +1741,7 @@ function showDojoPopup(it) {
     <button type="button" class="dj-x" aria-label="Close">✕</button>
     <div class="dj-head">${dojoTierIcon(it.tier, 30)}<div><span class="ms-eyebrow">Dojo milestone · ${feedAgo(it.createdAt)}</span>
       <h2>The Dojo reached <span>${esc(it.tier)}</span> rank</h2>
-      <small>${Number(it.value).toLocaleString()} ${it.stat === 'solved' ? 'puzzles solved' : 'sets cleared'}</small></div></div>
+      <small>${milestoneWhat(it)}</small></div></div>
     ${st ? dojoStatsHtml(st) : '<div class="empty-card">Loading the Dojo’s numbers…</div>'}
     <a class="dj-more" href="#/leaderboard/dojo">All Dojo Milestones ${ICON.chevron}</a>
   </div></div>`);
@@ -1754,7 +1773,7 @@ function showDojo() {
     const when = new Map([...(feed.items ?? []), ...(dojoMilestones ?? [])].filter((x) => x.type === 'milestone').map((x) => [`${x.tier}|${x.stat}`, x.createdAt]));
     const cell = (tier, col, stat, have) => {
       const goal = tier[col];
-      const t = when.get(`${tier[0]}|${stat}`);
+      const t = when.get(`${tier[0]}|both`) ?? when.get(`${tier[0]}|${stat}`);
       if (have >= goal) return `<td class="dj-done"><b>✓</b> ${goal.toLocaleString()}${t ? `<small>${new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small>` : ''}</td>`;
       return `<td><span class="dj-goal">${goal.toLocaleString()}</span><span class="cp-bar"><span style="width:${Math.min(100, (have / goal) * 100).toFixed(1)}%"></span></span></td>`;
     };
@@ -1764,7 +1783,7 @@ function showDojo() {
     page.querySelector('#djBody').innerHTML = `
       <div class="dj-rank" style="--tier:${at >= 0 ? DOJO_TIER_COLOR[DOJO_TIERS[at][0]] : 'var(--faint)'}">${at >= 0 ? dojoTierIcon(DOJO_TIERS[at][0], 34) : ''}
         <div><span class="ms-eyebrow">The Dojo’s rank</span><h2>${at >= 0 ? DOJO_TIERS[at][0] : 'Unranked'}</h2>
-        <small>Everyone’s puzzles and sets on chessdojo.club, added up. A rank is reached by puzzles <i>or</i> sets.</small></div></div>
+        <small>Everyone’s puzzles and sets on chessdojo.club, added up. A rank needs both its puzzles <i>and</i> its sets.</small></div></div>
       <section class="panel dj-panel">${dojoStatsHtml(st, { top: 10 })}</section>
       <h2 class="vt-h2">Dojo Milestones</h2>
       <section class="panel"><table class="dj-ladder"><thead><tr><th>Rank</th><th>Puzzles solved</th><th>Sets cleared</th></tr></thead><tbody>${rows}</tbody></table></section>`;

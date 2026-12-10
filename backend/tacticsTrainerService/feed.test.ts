@@ -58,17 +58,31 @@ describe('feedEvents', () => {
 });
 
 describe('milestoneEvents', () => {
-    it('posts each tier crossed going up', () => {
+    it('posts a tier once both its puzzles and sets are reached', () => {
         expect(
             milestoneEvents(
                 { solved: 19000, setsCleared: 4900 },
                 { solved: 52000, setsCleared: 5100 },
             ),
         ).toEqual([
-            { type: 'milestone', stat: 'solved', tier: 'Pebble', value: 20000 },
-            { type: 'milestone', stat: 'solved', tier: 'Wood', value: 50000 },
-            { type: 'milestone', stat: 'setsCleared', tier: 'Wood', value: 5000 },
+            { type: 'milestone', stat: 'both', tier: 'Pebble', value: 20000 },
+            { type: 'milestone', stat: 'both', tier: 'Wood', value: 50000 },
         ]);
+    });
+
+    it('waits for the other total', () => {
+        expect(
+            milestoneEvents(
+                { solved: 19000, setsCleared: 1500 },
+                { solved: 21000, setsCleared: 1900 },
+            ),
+        ).toEqual([]);
+        expect(
+            milestoneEvents(
+                { solved: 21000, setsCleared: 1900 },
+                { solved: 21000, setsCleared: 2000 },
+            ),
+        ).toEqual([{ type: 'milestone', stat: 'both', tier: 'Pebble', value: 20000 }]);
     });
 
     it('posts nothing going down or staying put', () => {
