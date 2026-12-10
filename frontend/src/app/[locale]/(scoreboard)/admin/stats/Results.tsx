@@ -38,6 +38,7 @@ import {
 } from './Overview';
 import { formatPercent, Period, PERIOD_UNITS } from './statsFormat';
 import { number } from './StatsLayout';
+import { useSetting } from './useSetting';
 
 /** Which members a section counts. */
 type Audience = 'all' | 'paid' | 'free';
@@ -247,12 +248,31 @@ function TableCard({
  * categories get the most time, and how much the tactics trainers are used.
  */
 export function Results() {
-    const [rangeIndex, setRangeIndex] = useState(5);
-    const [grouping, setGrouping] = useState<Period>(RANGES[5].grouping);
-    const [ratingBy, setRatingBy] = useState<'tier' | 'system'>('tier');
-    const [categoryAudience, setCategoryAudience] = useState<Audience>('all');
-    const [tacticsAudience, setTacticsAudience] = useState<Audience>('all');
-    const [tacticsMetric, setTacticsMetric] = useState<'attempts' | 'time'>('attempts');
+    const [rangeIndex, setRangeIndex] = useSetting(
+        'results.Results.rangeIndex',
+        5,
+        RANGES.map((_, i) => i),
+    );
+    const [grouping, setGrouping] = useSetting<Period>(
+        'results.Results.grouping',
+        RANGES[5].grouping,
+    );
+    const [ratingBy, setRatingBy] = useSetting<'tier' | 'system'>(
+        'results.Results.ratingBy',
+        'tier',
+    );
+    const [categoryAudience, setCategoryAudience] = useSetting<Audience>(
+        'results.Results.categoryAudience',
+        'all',
+    );
+    const [tacticsAudience, setTacticsAudience] = useSetting<Audience>(
+        'results.Results.tacticsAudience',
+        'all',
+    );
+    const [tacticsMetric, setTacticsMetric] = useSetting<'attempts' | 'time'>(
+        'results.Results.tacticsMetric',
+        'attempts',
+    );
     const [results, setResults] = useState<AdminResults>();
     const [failed, setFailed] = useState(false);
     const range = RANGES[rangeIndex];
