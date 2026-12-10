@@ -25,6 +25,7 @@ import {
     SubmitSquareColorSessionResponse,
 } from '@jackstenglein/chess-dojo-common/src/squareColors/api';
 import {
+    GetTacticsForgerFeedResponse,
     GetTacticsForgerLeaderboardResponse,
     GetTacticsForgerProgressResponse,
     GetTacticsForgerPuzzleVotesResponse,
@@ -238,6 +239,13 @@ export function getTacticsForgerPuzzleVotes(): Promise<
 > {
     return axiosService.get<GetTacticsForgerPuzzleVotesResponse>(`/tactics-trainer/votes`, {
         functionName: 'getTacticsForgerPuzzleVotes',
+    });
+}
+
+/** Loads the latest Dojo Tactics Forger news feed items (set clears and rank-ups), newest first. */
+export function getTacticsForgerFeed(): Promise<AxiosResponse<GetTacticsForgerFeedResponse>> {
+    return axiosService.get<GetTacticsForgerFeedResponse>(`/tactics-trainer/feed`, {
+        functionName: 'getTacticsForgerFeed',
     });
 }
 
