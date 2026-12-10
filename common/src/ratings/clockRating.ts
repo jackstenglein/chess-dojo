@@ -112,22 +112,18 @@ function calculateAreas(
         const perfect1 = state1.seconds;
         const perfect2 = state2.seconds;
 
-        const pointArea = (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
-
-        if (player1 > perfect1 || player2 > perfect2) {
-            playerArea += pointArea;
-        } else {
-            playerArea -= pointArea;
-        }
-
-        absolutePlayerArea += pointArea;
+       
         zeroRatingArea +=
             (state1.availableSeconds - perfect1 + (state2.availableSeconds - perfect2)) / 2;
     }
 
     return { playerArea, absolutePlayerArea, zeroRatingArea };
 }
+const signedPointArea = (player1 - perfect1 + (player2 - perfect2)) / 2;
+const absolutePointArea = (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
 
+playerArea += signedPointArea;
+absolutePlayerArea += absolutePointArea;
 /**
  * Calculates the time management rating for the given dataset.
  * @param timeControls The time controls for the game.
