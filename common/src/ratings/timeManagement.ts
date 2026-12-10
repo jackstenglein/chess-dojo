@@ -1,11 +1,12 @@
-/** The minimum number of games required before using Elo adjustments. */
+/** The minimum number of games before a time management rating is no longer provisional. */
 export const MIN_GAMES_FOR_ELO = 10;
 
-/** The K-factor used for USCF-style Elo draw calculations. */
-const K_FACTOR = 32;
-
-/** The score assigned to a draw in the Elo system. */
-const DRAW_SCORE = 0.5;
+/**
+ * The smoothing factor (alpha) for the Exponentially Weighted Moving Average (EWMA).
+ * An alpha of 0.15 gives an effective window of roughly 15–20 recent games
+ * (newValue = 0.85 * oldValue + 0.15 * gameValue).
+ */
+export const EWMA_ALPHA = 0.15;
 
 /** The current state of a user's time management aggregate. */
 export interface TimeManagementRating {
@@ -13,46 +14,17 @@ export interface TimeManagementRating {
     currentRating: number;
     /** The number of games included in the aggregate. */
     numGames: number;
-    /** The average signed clock area. Positive means too fast, negative means too slow. */
+    /** The EWMA signed clock area. Positive means too fast, negative means too slow. */
     area?: number;
 }
 
 /**
- * Calculates the expected score for a player using the Elo formula.
- * @param playerRating The player's current rating.
- * @param opponentRating The opponent's rating (in this case, the new game's time management rating).
- * @returns The expected score between 0 and 1.
- */
-function expectedScore(playerRating: number, opponentRating: number): number {
-    return 1 / (1 + Math.pow(10, (opponentRating - playerRating) / 400));
-}
-
-/**
- * Calculates the updated time management rating after a new game, treating it
- * as a draw against the new game's time management rating using the USCF Elo system.
- * @param currentRating The player's current time management rating.
- * @param gameRating The time management rating from the new game.
- * @returns The updated rating, rounded to the nearest integer.
- */
-function calculateRating(currentRating: number, gameRating: number): number {
-    const expected = expectedScore(currentRating, gameRating);
-    return Math.round(currentRating + K_FACTOR * (DRAW_SCORE - expected));
-}
-
-function calculateAverageArea(
-    current: TimeManagementRating | undefined,
-    gameArea: number,
-    newCount: number,
-): number {
-    const currentArea = current?.area ?? 0;
-    return currentArea + (gameArea - currentArea) / newCount;
-}
-
-/**
- * Incrementally updates the time management aggregate with a new game rating
- * and returns the new rating. The current rating is left unchanged.
- * - If fewer than MIN_GAMES_FOR_ELO games: uses a running average.
- * - If MIN_GAMES_FOR_ELO or more games: applies a USCF Elo draw adjustment.
+ * Incrementally updates the time management aggregate with a new game rating and area
+ * using an Exponentially Weighted Moving Average (EWMA), returning the new aggregate.
+ * The current aggregate is left unchanged.
+ *
+ * Uses a bias-corrected weight `Math.max(EWMA_ALPHA, 1 / newCount)` so the first few
+ * games form an exact running average before seamlessly settling to `EWMA_ALPHA` (0.15).
  *
  * @param current The current aggregate, or undefined if this is the user's first game.
  * @param gameRating The time management rating from the new game.
@@ -69,20 +41,14 @@ export function newTimeManagementRating(
     }
 
     const newCount = current.numGames + 1;
-    const area = calculateAverageArea(current, gameArea, newCount);
+    const weight = Math.max(EWMA_ALPHA, 1 / newCount);
+    const currentArea = current.area ?? 0;
 
-    if (newCount <= MIN_GAMES_FOR_ELO) {
-        // Running average: newAvg = oldAvg + (gameRating - oldAvg) / newCount
-        const newRating = Math.round(
-            current.currentRating + (gameRating - current.currentRating) / newCount,
-        );
-        return { currentRating: newRating, numGames: newCount, area };
-    }
-
-    // Elo draw adjustment
     return {
-        currentRating: calculateRating(current.currentRating, gameRating),
+        currentRating: Math.round(
+            current.currentRating + weight * (gameRating - current.currentRating),
+        ),
         numGames: newCount,
-        area,
+        area: currentArea + weight * (gameArea - currentArea),
     };
 }
