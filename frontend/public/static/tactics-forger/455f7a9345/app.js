@@ -1778,9 +1778,10 @@ function route() {
   }
   if (view === 'sessions') return void location.replace('#/stats/sessions'); // Sessions now lives under Stats
   if (view === 'stats' && key === 'sessions') return showSessions();
+  if (view === 'leaderboard' && key === 'puzzles') return showTopPuzzles();
   if (view === 'leaderboard') return showStanding();
   if (view === 'about') return showAbout();
-  if (view === 'top') return showTopPuzzles();
+  if (view === 'top') return void location.replace('#/leaderboard/puzzles'); // Top Puzzles now lives under Leaderboard
   if (view === 'stats' && key === 'weekly') return showWeekly(flat ? Number(flat) : null);
   if (view === 'stats') return showStats();
   if (view === 'weekly') return (location.hash = '#/stats/weekly'); // old address
@@ -4019,10 +4020,13 @@ async function findVotedPuzzle(id, k) {
 }
 // Top Puzzles page: the best voted puzzles (score above 0), then the worst (below 0), each in its
 // own table. Both sort by the same column (score by default).
+// Leaderboard tabs: players, and the Top Puzzles page.
+const leaderboardTabs = (on) => `<div class="seg-tabs stats-tabs"><a href="#/leaderboard" class="${on === 'players' ? 'on' : ''}">Players</a><a href="#/leaderboard/puzzles" class="${on === 'puzzles' ? 'on' : ''}">Top Puzzles</a></div>`;
 async function showTopPuzzles() {
   const ts = (progress.settings.topPuzzles ??= { sort: 'score' });
   const page = el(`<div class="practice-page top-puzzles">
-    <div class="sessions-head"><h1>Top Puzzles</h1></div>
+    <div class="sessions-head"><h1>Leaderboard</h1>${leaderboardTabs('puzzles')}</div>
+    <h2 class="vt-h2 vt-first">Top Puzzles</h2>
     <section class="panel" id="vtTop"><div class="empty-card">Loading votes…</div></section>
     <h2 class="vt-h2">Worst Puzzles</h2>
     <section class="panel" id="vtWorst"></section>
@@ -4109,7 +4113,7 @@ function startVotedRun(puzzles, which) {
   playRun({
     mode: 'practice',
     puzzles,
-    backHref: '#/top',
+    backHref: '#/leaderboard/puzzles',
     backLabel: 'Top Puzzles',
     head: `<h2>${worst ? 'Worst Puzzles' : 'Top Puzzles'}</h2><div class="set-sub">${puzzles.length === 1 ? 'One puzzle' : `${puzzles.length} puzzles`} Dojoers voted ${worst ? 'down' : 'up'}</div>`,
     finish: (r) => runResult(r, puzzles, {
@@ -4456,8 +4460,7 @@ async function showStanding() {
   const others = cohort.length - 1;
   const main = standingFor(cohort, me, METRICS[0]);
   const page = el(`<div class="standing-page">
-    <div class="sessions-head"><h1>Leaderboard</h1>
-      <span class="source-chip" title="Where the comparison data comes from">Compared against: <b>${esc(src.label)}</b> · ${cohort.length.toLocaleString()} Dojoer${cohort.length === 1 ? '' : 's'}</span>
+    <div class="sessions-head"><h1>Leaderboard</h1>${leaderboardTabs('players')}
       ${meAll.cohort ? `<div class="seg-tabs" id="cohortTabs"><button type="button" data-c="0" class="${cohortOnly ? '' : 'on'}">All Dojoers</button><button type="button" data-c="1" class="${cohortOnly ? 'on' : ''}">My cohort (${esc(meAll.cohort)})</button></div>` : ''}</div>
     <section class="standing-hero">
       <div class="sh-rank"><small>Puzzles solved</small><b>#${main.rank}</b><span>of ${main.n.toLocaleString()} Dojoer${main.n === 1 ? '' : 's'}</span></div>
