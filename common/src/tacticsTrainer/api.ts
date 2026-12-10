@@ -217,17 +217,17 @@ export type TacticsForgerFeedEvent =
     | {
           /** The whole Dojo reached a tier (posted as username "dojo"). */
           type: 'milestone';
-          /** Which Dojo-wide total. */
-          stat: 'solved' | 'setsCleared';
+          /** 'both': puzzles and sets both reached (older cards name one total). */
+          stat: 'both' | 'solved' | 'setsCleared';
           /** The tier's name, e.g. "Iron". */
           tier: string;
-          /** The tier's threshold, e.g. 5000. */
+          /** The tier's puzzles threshold ('both'), or the one total's threshold. */
           value: number;
       };
 
 /**
  * Dojo-wide milestone tiers: [name, puzzles solved, sets cleared]. Every Tactics Forger
- * player's totals added up; reaching a tier posts a highlighted newsfeed card.
+ * player's totals added up; reaching both of a tier's totals posts a highlighted newsfeed card.
  */
 export const tacticsForgerDojoTiers: [string, number, number][] = [
     ['Pebble', 20000, 2000],
