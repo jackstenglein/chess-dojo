@@ -1776,7 +1776,8 @@ function route() {
     renderStats();
     return showHub();
   }
-  if (view === 'sessions') return showSessions();
+  if (view === 'sessions') return void location.replace('#/stats/sessions'); // Sessions now lives under Stats
+  if (view === 'stats' && key === 'sessions') return showSessions();
   if (view === 'leaderboard') return showStanding();
   if (view === 'about') return showAbout();
   if (view === 'top') return showTopPuzzles();
@@ -3551,7 +3552,7 @@ function weekTraining(from, to, eng) {
   return { n, ok, ms, med, acc: n ? ok / n : null, expAcc: n ? exp / n : null, avgRating, fresh: atts.filter((x) => !x.a[5]?.seen).length };
 }
 // The Stats page's two tabs.
-const statsTabs = (on) => `<div class="seg-tabs stats-tabs"><a href="#/stats" class="${on === 'overview' ? 'on' : ''}">Overview</a><a href="#/stats/weekly" class="${on === 'weekly' ? 'on' : ''}">Weekly reports</a></div>`;
+const statsTabs = (on) => `<div class="seg-tabs stats-tabs"><a href="#/stats" class="${on === 'overview' ? 'on' : ''}">Overview</a><a href="#/stats/weekly" class="${on === 'weekly' ? 'on' : ''}">Weekly report</a><a href="#/stats/sessions" class="${on === 'sessions' ? 'on' : ''}">Sessions</a></div>`;
 // Every weekly update so far, newest first.
 const pastUpdates = () => { const out = []; for (let u = lastUpdate(); u != null && u >= WEEKLY.start; u -= WEEKLY.every) out.push(u); return out; };
 async function showWeekly(pick = null) {
@@ -4958,7 +4959,7 @@ function accClass(a) {
 function showSessions() {
   const sessions = progress.sessions.filter((s) => s.attempts.length || s.sets.length);
   const all = sessions.flatMap((s) => s.attempts);
-  const page = el(`<div class="sessions-page"><div class="sessions-head"><h1>Sessions</h1>
+  const page = el(`<div class="sessions-page stats-page"><div class="sessions-head"><h1>Stats</h1>${statsTabs('sessions')}
     <button class="btn ghost small" id="exportBtn" type="button" title="Download all session data, including per-move timing, as JSON">⬇ Export data</button></div></div>`);
   page.querySelector('#exportBtn').onclick = exportData;
   if (!all.length) {
@@ -5643,7 +5644,7 @@ function playRun(run) {
       return;
     }
     const sm = sessionSummary(s);
-    $live.innerHTML = `<div class="live-head">This session <a href="#/sessions">History →</a></div>
+    $live.innerHTML = `<div class="live-head">This session <a href="#/stats/sessions">History →</a></div>
       <div class="live-grid">
         <div><b>${sm.n}</b><small>puzzles</small></div>
         <div><b>${Math.round(sm.acc * 100)}%</b><small>accuracy</small></div>
