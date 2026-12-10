@@ -1400,10 +1400,10 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .review-modal .vote-row { justify-content: center; margin: 10px 0 2px; }
 
 /* Top Puzzles tab */
-.seg-tabs a { min-height: 30px; padding: 5px 14px; border-radius: 7px; color: var(--text); font-size: 13px; font-weight: 500;
+.seg-tabs a, .seg-tabs button { min-height: 30px; padding: 5px 14px; border-radius: 7px; color: var(--text); font-size: 13px; font-weight: 500;
   text-decoration: none; display: inline-flex; align-items: center; transition: background .15s; }
-.seg-tabs a:hover { background: rgba(255, 255, 255, .04); }
-.seg-tabs a.on { background: var(--thumb); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.seg-tabs a:hover, .seg-tabs button:hover { background: rgba(255, 255, 255, .04); }
+.seg-tabs a.on, .seg-tabs button.on { background: var(--thumb); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
 .top-puzzles .sessions-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .vt-table td, .vt-table th { white-space: nowrap; }
 .vt-table td:nth-child(3) { white-space: normal; }
@@ -1575,3 +1575,117 @@ button.cp-row.cp-switch { padding: 4px 8px; margin: -4px -8px; }
 .rep-card .rep-go { font-size: clamp(13px, 7cqi, 16px); white-space: nowrap; padding-inline: 8px; }
 a.fd-who { color: var(--text); font-weight: 700; text-decoration: none; }
 a.fd-who:hover { text-decoration: underline; }
+/* Dojo stats: milestone popup and Leaderboard → Dojo */
+.fd-milestone { cursor: pointer; }
+.fd-milestone:hover { filter: brightness(1.08); }
+.dj-medal { display: inline-grid; place-items: center; flex: none; width: calc(var(--s) * 1.7); height: calc(var(--s) * 1.7); border-radius: 50%;
+  color: var(--tier); background: color-mix(in srgb, var(--tier) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tier) 55%, transparent); }
+.dj-medal svg { width: var(--s); height: var(--s); }
+.dj-pop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.7); }
+.dj-card { position: relative; width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 22px; border-radius: 20px;
+  background: var(--panel); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tier) 40%, transparent), 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 16px; }
+.dj-x { position: absolute; top: 12px; right: 12px; border: 0; background: var(--fill); color: var(--muted); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+.dj-x:hover { color: var(--text); }
+.dj-head, .dj-rank { display: flex; align-items: center; gap: 14px; }
+.dj-head h2, .dj-rank h2 { margin: 2px 0; font-size: 22px; letter-spacing: -.015em; }
+.dj-head h2 span { color: var(--tier); }
+.dj-head small, .dj-rank small { color: var(--muted); font-size: 13px; }
+.dj-rank { margin: 4px 0 14px; } .dj-rank h2 { color: var(--tier); font-size: 26px; }
+.dj-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dj-tiles > div { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; background: var(--fill); min-width: 0; }
+.dj-tiles b { font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.dj-tiles small { color: var(--muted); font-size: 12px; }
+.dj-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.dj-lists h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.dj-lists ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: dj; }
+.dj-lists li { display: flex; align-items: center; gap: 8px; font-size: 13px; counter-increment: dj; min-width: 0; }
+.dj-lists li::before { content: counter(dj); width: 14px; color: var(--faint); font-size: 12px; text-align: right; flex: none; }
+.dj-lists li.dj-none::before { content: none; }
+.dj-lists li.me { color: var(--accent); }
+.dj-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dj-name a { color: inherit; text-decoration: none; } .dj-name a:hover { text-decoration: underline; }
+.dj-name small, .dj-none { color: var(--muted); }
+.dj-lists li b { font-variant-numeric: tabular-nums; }
+.dj-share { width: 34px; text-align: right; color: var(--muted); font-size: 11px; }
+.dj-lists .fd-av { width: 22px; height: 22px; font-size: 9px; }
+.dj-more { align-self: flex-start; color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 2px; }
+.dj-panel { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.dj-ladder { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dj-ladder th, .dj-ladder td { padding: 9px 12px; text-align: left; border-top: 1px solid var(--sep); }
+.dj-ladder thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 12px; }
+.dj-ladder tbody th { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.dj-ladder tbody th em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--tier); padding: 1px 7px; border-radius: 9px; background: color-mix(in srgb, var(--tier) 16%, transparent); }
+.dj-ladder tr:not(.reached) th > span:not(.dj-medal) { color: var(--muted); }
+.dj-ladder tr:not(.reached):not(.next) .dj-medal { filter: grayscale(1); opacity: .45; }
+.dj-ladder tr.current { background: color-mix(in srgb, var(--tier) 7%, transparent); }
+.dj-ladder td { font-variant-numeric: tabular-nums; color: var(--muted); }
+.dj-ladder td.dj-done { color: var(--text); }
+.dj-ladder td.dj-done b { color: #30d158; margin-right: 4px; }
+.dj-ladder td small { margin-left: 8px; color: var(--faint); font-size: 11px; }
+.dj-ladder td .cp-bar { display: block; height: 4px; margin-top: 5px; max-width: 160px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.dj-ladder td .cp-bar span { display: block; height: 100%; background: var(--tier); }
+@media (max-width: 600px) { .dj-tiles { grid-template-columns: 1fr 1fr; } .dj-lists { grid-template-columns: 1fr; } }
+/* (i) icons: top-right of a card; hover shows a short tip, click opens How it works at that part. */
+.info-i { position: absolute; top: 12px; right: 12px; z-index: 3; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  color: var(--faint); text-decoration: none; }
+.info-i:hover, .info-i:focus-visible { color: var(--text); background: var(--fill); }
+.info-i::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; width: max-content; max-width: 240px; padding: 8px 10px;
+  border-radius: 10px; background: var(--panel-3); color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.4; text-align: left; white-space: normal;
+  box-shadow: 0 8px 24px rgba(0,0,0,.5); pointer-events: none; opacity: 0; transform: translateY(-2px); transition: opacity .12s, transform .12s; }
+.info-i:hover::after, .info-i:focus-visible::after { opacity: 1; transform: none; }
+.placement-card, .hub-welcome, #sideStats, .cal-card { position: relative; }
+.cal-card .tp-head { padding-right: 26px; }
+.cal-card .info-i { top: 10px; right: 10px; }
+.placement-card .pl-head, .hub-welcome .hw-head { padding-right: 26px; }
+.info-sec { scroll-margin-top: calc(var(--topbar-h, 0px) + 16px); }
+.info-sec.info-flash { animation: info-flash 1.6s ease-out; border-radius: 12px; }
+@keyframes info-flash { 0%, 30% { background: color-mix(in srgb, var(--accent) 14%, transparent); } 100% { background: transparent; } }
+/* Newsfeed list: ends on a whole card (fitFeedHeight), scrolls a card at a time, thin scrollbar. */
+.fd-list { scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--panel-3) transparent; }
+.fd-list li { scroll-snap-align: start; }
+/* With the newsfeed open the big logo has no room: a small one sits under the feed instead. */
+.side-mini-brand { display: none; }
+@media (min-width: 861px) {
+  .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-mini-brand { display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 2px; text-decoration: none; color: var(--text); }
+  .side-mini-brand img { width: 28px; height: 28px; object-fit: contain; }
+  .side-mini-brand span { font-family: var(--font-display, var(--font)); font-weight: 800; font-size: 14px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+}
+/* Newsfeed: "See all activity" at the end of the last day, and the full page. */
+.fd-title { display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 0; border-radius: 8px;
+  color: inherit; text-decoration: none; background: transparent; }
+.fd-title svg { width: 14px; height: 14px; color: var(--muted); transition: transform .15s, color .15s; }
+.fd-title:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.fd-title:hover svg { color: var(--text); transform: translateX(2px); }
+.full-feed { max-width: 640px; }
+.full-feed .head-tabs button { border: 0; background: none; font-family: inherit; cursor: pointer; }
+.full-feed .head-tabs button.on { background: var(--thumb); }
+.ff-list { overflow: visible; scroll-snap-type: none; font-size: 13.5px; }
+.ff-list li:not(.fd-milestone) { grid-template-columns: 28px 1fr; padding: 10px 12px; }
+.ff-list .fd-l1, .ff-list .fd-l2 { font-size: 13.5px; }
+.ff-day { margin-top: 18px; }
+.ff-more { display: flex; justify-content: center; margin: 16px 0 8px; }
+/* Sidebar newsfeed, tighter (5 entries with a milestone on a laptop screen). */
+#newsFeed .fd-list { gap: 5px; }
+#newsFeed .fd-list li:not(.fd-milestone):not(.fd-empty) { padding: 6px 9px; }
+#newsFeed .fd-list li.fd-milestone { padding: 8px 10px 7px; }
+#newsFeed .ms-body { margin: 4px 0 3px; gap: 8px; }
+#newsFeed .ms-medal { width: 28px; height: 28px; }
+#newsFeed .ms-medal svg { width: 17px; height: 17px; }
+#newsFeed .ms-head { font-size: 12.5px; line-height: 1.25; }
+#newsFeed .ms-next { margin-top: 4px; }
+#newsFeed .ms-cap { margin-top: 2px; }
+#newsFeed .fd-tabs { margin-bottom: 8px; }
+/* Menu rows a little shorter when there's a newsfeed, so it fits 5 entries. */
+@media (min-width: 861px) { .side-nav:has(.news-feed:not([hidden])) .nav a { min-height: 38px; } } /* open or minimized, so it doesn't jump */
+/* Everyone / Friends sit under the list, compact. */
+#newsFeed .fd-tabs { flex: none; margin: 6px 0 0; }
+#newsFeed .fd-tabs button { min-height: 0; height: 24px; padding-block: 0; }
+/* Same header open or minimized, so the title and the arrow don't move when you toggle it. */
+#newsFeed .fd-head { min-height: 34px; padding: 0 6px 0 12px; }
+/* Minimized newsfeed: a tab you click to open. */
+@media (min-width: 861px) {
+  .news-feed.min:not([hidden]) { background: var(--panel); border-radius: 20px; flex: none; transition: background .15s; }
+  .news-feed.min .fd-head { cursor: pointer; }
+  .news-feed.min:hover { background: var(--panel-2); }
+  .news-feed.min .fd-title { font-size: 14px; }
+}
