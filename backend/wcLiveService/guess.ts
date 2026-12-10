@@ -32,7 +32,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         // Another server may have seen the move already, even if this one's
         // copy of the game is a second or two old.
         const played = await getPlayed(request.roundId);
-        if (played[request.ply]) {
+        if (seenElsewhere(played[request.ply], Date.now())) {
             throw new ApiError({
                 statusCode: 409,
                 publicMessage: 'That move has already been played',
@@ -54,6 +54,27 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         return errToApiGatewayProxyResultV2(err);
     }
 };
+
+/**
+ * How long a move another server saw, but Lichess no longer shows, still
+ * blocks guesses for it. Each server reads Lichess every 2 seconds, so a real
+ * move shows up everywhere well within this.
+ */
+export const PLAYED_ELSEWHERE_MS = 30_000;
+
+/**
+ * Whether another server saw the move recently enough that it still blocks a
+ * guess. Lichess sometimes shows a move for a moment and then takes it back.
+ * The server that saw it keeps its mark, so an older mark for a move Lichess
+ * doesn't show is a taken-back move and must not stop the guessing.
+ */
+export function seenElsewhere(seenAt: string | undefined, now: number): boolean {
+    if (!seenAt) {
+        return false;
+    }
+    const at = Date.parse(seenAt);
+    return Number.isNaN(at) || now - at < PLAYED_ELSEWHERE_MS;
+}
 
 /** Whether uci is a legal move in the position. */
 function isLegal(fen: string, uci: string): boolean {
