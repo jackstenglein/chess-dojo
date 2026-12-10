@@ -1559,3 +1559,17 @@ button.cp-row.cp-switch { padding: 4px 8px; margin: -4px -8px; }
 /* Page tabs (Stats, Leaderboard) sit right after the title so they don't move between tabs */
 .sessions-head .head-tabs { margin-left: 16px; margin-right: auto; }
 .sessions-head:has(.head-tabs) h1 { margin-right: 0; }
+/* Repertoire cards get narrow (3 across in a small window): text scales with the card and wraps
+   instead of spilling out. */
+.rep-card:not(.empty) { container-type: inline-size; min-width: 0; }
+.rep-name { font-size: clamp(15px, 8.5cqi, 20px); overflow-wrap: anywhere; hyphens: auto; }
+.rep-title .starter-emblem { width: clamp(32px, 17cqi, 44px); height: clamp(32px, 17cqi, 44px); font-size: clamp(16px, 8.5cqi, 22px); }
+.rep-title { gap: clamp(8px, 4cqi, 12px); }
+.rep-card .rep-stage { flex-wrap: wrap; row-gap: 2px; }
+.rep-card .rep-stage b { font-size: clamp(13px, 6.5cqi, 15px); }
+.rep-top { flex-wrap: wrap; row-gap: 6px; }
+@container (max-width: 230px) {
+  .rep-card .rep-swap { max-width: 100%; }
+  .rep-card .rep-nums { gap: 8px; }
+}
+.rep-card .rep-go { font-size: clamp(13px, 7cqi, 16px); white-space: nowrap; padding-inline: 8px; }
