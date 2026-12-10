@@ -1,5 +1,5 @@
 import { assert, describe, test } from 'vitest';
-import { MIN_GAMES_FOR_ELO, newTimeManagementRating } from './timeManagement';
+import { EWMA_ALPHA, MIN_GAMES_FOR_ELO, newTimeManagementRating } from './timeManagement';
 
 describe('newTimeManagementRating', () => {
     test('returns first game rating for undefined aggregate', () => {
@@ -24,7 +24,7 @@ describe('newTimeManagementRating', () => {
         assert.equal(result.area, 125);
     });
 
-    test('computes running average for < 10 games', () => {
+    test('computes exact running average for initial games (1 / n > alpha)', () => {
         let agg = newTimeManagementRating(undefined, 2000);
         agg = newTimeManagementRating(agg, 2100);
         agg = newTimeManagementRating(agg, 1900);
@@ -33,7 +33,7 @@ describe('newTimeManagementRating', () => {
         assert.equal(agg.currentRating, Math.round((2000 + 2100 + 1900) / 3));
     });
 
-    test('computes running average signed area', () => {
+    test('computes exact running average signed area for initial games', () => {
         let agg = newTimeManagementRating(undefined, 2000, 100);
         agg = newTimeManagementRating(agg, 2100, -40);
         agg = newTimeManagementRating(agg, 1900, 30);
@@ -60,57 +60,57 @@ describe('newTimeManagementRating', () => {
         assert.equal(agg.numGames, MIN_GAMES_FOR_ELO - 1);
     });
 
-    test('switches to Elo at game 10', () => {
-        // Game 11 at 2500 should use Elo draw adjustment, not average
-        // expected = 1/(1+10^((2500-2000)/400)) ≈ 0.0535
-        // 2000 + 32*(0.5 - 0.0535) = 2014.29 → 2014
-        const afterElo = newTimeManagementRating({ currentRating: 2000, numGames: 10 }, 2500);
-        assert.equal(afterElo.numGames, MIN_GAMES_FOR_ELO + 1);
-        assert.equal(afterElo.currentRating, 2014);
+    test('applies EWMA weight once established', () => {
+        // 0.85 * 2000 + 0.15 * 2500 = 2075
+        const result = newTimeManagementRating({ currentRating: 2000, numGames: 10 }, 2500);
+        assert.equal(result.numGames, 11);
+        assert.equal(result.currentRating, Math.round(2000 + EWMA_ALPHA * (2500 - 2000)));
+        assert.equal(result.currentRating, 2075);
     });
 
-    test('Elo moves rating toward game ratings over multiple games', () => {
+    test('EWMA moves rating toward recent game ratings over multiple games', () => {
         let agg = { currentRating: 2000, numGames: 10 };
-        // Add 5 games at 2500: 2000 → 2014 → 2028 → 2042 → 2056 → 2070
         for (let i = 0; i < 5; i++) {
             agg = newTimeManagementRating(agg, 2500);
         }
 
         assert.equal(agg.numGames, 15);
-        assert.equal(agg.currentRating, 2070);
+        assert.equal(agg.currentRating, 2278);
     });
 
-    test('Elo adjustment for 200-point gap upward', () => {
-        // expected = 1/(1+10^(200/400)) ≈ 0.2403
-        // 2000 + 32*(0.5 - 0.2403) = 2008.31 → 2008
+    test('EWMA lets established rating and direction respond within 6-10 games', () => {
+        let agg = { currentRating: 1500, numGames: 20, area: 5000 };
+        for (let i = 0; i < 10; i++) {
+            agg = newTimeManagementRating(agg, 2500, -2000);
+        }
+
+        assert.equal(agg.numGames, 30);
+        assert.equal(agg.currentRating, 2304);
+        assert.isBelow(agg.area ?? 0, 0);
+    });
+
+    test('EWMA adjustment for 200-point gap upward', () => {
         const result = newTimeManagementRating({ currentRating: 2000, numGames: 10 }, 2200);
-        assert.equal(result.currentRating, 2008);
+        assert.equal(result.currentRating, 2030);
     });
 
-    test('Elo adjustment for 200-point gap downward', () => {
-        // expected = 1/(1+10^(-200/400)) ≈ 0.7597
-        // 2000 + 32*(0.5 - 0.7597) = 1991.69 → 1992
+    test('EWMA adjustment for 200-point gap downward', () => {
         const result = newTimeManagementRating({ currentRating: 2000, numGames: 10 }, 1800);
-        assert.equal(result.currentRating, 1992);
+        assert.equal(result.currentRating, 1970);
     });
 
-    test('Elo adjustment for equal ratings', () => {
-        // expected = 0.5, 2000 + 32*(0.5 - 0.5) = 2000
+    test('EWMA adjustment for equal ratings', () => {
         const result = newTimeManagementRating({ currentRating: 2000, numGames: 10 }, 2000);
         assert.equal(result.currentRating, 2000);
     });
 
-    test('Elo adjustment for 500-point gap upward', () => {
-        // expected = 1/(1+10^(500/400)) ≈ 0.0535
-        // 1500 + 32*(0.5 - 0.0535) = 1514.29 → 1514
+    test('EWMA adjustment for 500-point gap upward', () => {
         const result = newTimeManagementRating({ currentRating: 1500, numGames: 10 }, 2000);
-        assert.equal(result.currentRating, 1514);
+        assert.equal(result.currentRating, 1575);
     });
 
-    test('Elo adjustment for 500-point gap downward', () => {
-        // expected = 1/(1+10^(-500/400)) ≈ 0.9465
-        // 2000 + 32*(0.5 - 0.9465) = 1985.71 → 1986
+    test('EWMA adjustment for 500-point gap downward', () => {
         const result = newTimeManagementRating({ currentRating: 2000, numGames: 10 }, 1500);
-        assert.equal(result.currentRating, 1986);
+        assert.equal(result.currentRating, 1925);
     });
 });
