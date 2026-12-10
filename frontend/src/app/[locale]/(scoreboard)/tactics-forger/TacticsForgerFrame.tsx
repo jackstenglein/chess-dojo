@@ -2,6 +2,7 @@
 
 import { useApi } from '@/api/Api';
 import {
+    getTacticsForgerFeed,
     getTacticsForgerLeaderboard,
     getTacticsForgerProgress,
     getTacticsForgerPuzzleVotes,
@@ -15,10 +16,12 @@ import {
     TACTICS_FORGER_TASK_DESCRIPTION,
     TACTICS_FORGER_TASK_ID,
 } from '@/components/profile/trainingPlan/ForgerGoalDialog';
+import { getConfig } from '@/config';
 import { CustomTask, RequirementProgress, ScoreboardDisplay } from '@/database/requirement';
 import { TimelineEntry } from '@/database/timeline';
 import { ALL_COHORTS, dojoCohorts, isFree, User } from '@/database/user';
 import {
+    GetTacticsForgerFeedRequest,
     RemoveTacticsForgerPuzzleRequest,
     SaveTacticsForgerProgressRequest,
     VoteTacticsForgerPuzzleRequest,
@@ -43,6 +46,8 @@ type ForgerRequest =
           type: 'removePuzzle';
           body: RemoveTacticsForgerPuzzleRequest;
       }
+    | { source: 'tactics-forger'; id: number; type: 'feed'; body?: GetTacticsForgerFeedRequest }
+    | { source: 'tactics-forger'; id: number; type: 'following' }
     | { source: 'tactics-forger'; id: number; type: 'analyze'; body: ForgerAnalysis }
     | {
           source: 'tactics-forger';
@@ -285,6 +290,8 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                             cohort: u.dojoCohort,
                             free: isFree(u),
                             admin: u.isAdmin,
+                            // Profile pictures for the newsfeed: <bucket>/profile/<username>.
+                            picturesBucket: getConfig().media.picturesBucket,
                         });
                         break;
                     case 'load': {
@@ -341,6 +348,29 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                         await removeTacticsForgerPuzzle(msg.body);
                         reply({ ok: true });
                         break;
+                    case 'feed': {
+                        // The full-page feed pages back through it (kind, before, limit).
+                        const res = await getTacticsForgerFeed(msg.body ?? {});
+                        reply({ ok: true, data: res.data });
+                        break;
+                    }
+                    case 'following': {
+                        // Who you follow on the Dojo, for the feed's Friends tab.
+                        if (!u) return reply({ ok: true, data: [] });
+                        const usernames: string[] = [];
+                        let startKey: string | undefined;
+                        for (let page = 0; page < 20; page++) {
+                            const res = await latest.current.api.listFollowing(
+                                u.username,
+                                startKey,
+                            );
+                            usernames.push(...res.data.followers.map((f) => f.poster));
+                            startKey = res.data.lastEvaluatedKey || undefined;
+                            if (!startKey) break;
+                        }
+                        reply({ ok: true, data: usernames });
+                        break;
+                    }
                 }
             } catch (err) {
                 reply({ ok: false, status: (err as AxiosError).response?.status ?? 0 });
