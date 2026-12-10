@@ -165,25 +165,18 @@ export interface DojoTotals {
 }
 
 /**
- * Works out which Dojo-wide tiers a change in the totals reached.
+ * Works out which Dojo-wide tiers a change in the totals reached. A tier needs both its puzzles
+ * and its sets.
  * @param before The totals before.
  * @param after The totals after.
- * @returns A milestone event per tier crossed (going up), lowest first.
+ * @returns A milestone event per tier reached (going up), lowest first.
  */
 export function milestoneEvents(before: DojoTotals, after: DojoTotals): TacticsForgerFeedEvent[] {
-    const events: TacticsForgerFeedEvent[] = [];
-    for (const [stat, col] of [
-        ['solved', 1],
-        ['setsCleared', 2],
-    ] as const) {
-        for (const tier of tacticsForgerDojoTiers) {
-            const value = tier[col];
-            if (before[stat] < value && after[stat] >= value) {
-                events.push({ type: 'milestone', stat, tier: tier[0], value });
-            }
-        }
-    }
-    return events;
+    const has = (t: DojoTotals, tier: [string, number, number]) =>
+        t.solved >= tier[1] && t.setsCleared >= tier[2];
+    return tacticsForgerDojoTiers
+        .filter((tier) => !has(before, tier) && has(after, tier))
+        .map((tier) => ({ type: 'milestone', stat: 'both', tier: tier[0], value: tier[1] }));
 }
 
 /**
