@@ -112,7 +112,8 @@ function calculateAreas(
         const perfect1 = state1.seconds;
         const perfect2 = state2.seconds;
         const signedPointArea = (player1 - perfect1 + (player2 - perfect2)) / 2;
-        const absolutePointArea = (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
+        const absolutePointArea =
+            (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
 
         playerArea += signedPointArea;
         absolutePlayerArea += absolutePointArea;
