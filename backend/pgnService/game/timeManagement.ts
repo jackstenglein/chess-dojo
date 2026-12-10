@@ -12,6 +12,7 @@ import { clockToSeconds } from '@jackstenglein/chess-dojo-common/src/pgn/clock';
 import {
     calculateTimeRating,
     ClockDatum,
+    getTimeRatingStartMove,
 } from '@jackstenglein/chess-dojo-common/src/ratings/clockRating';
 import {
     newTimeManagementRating,
@@ -72,8 +73,9 @@ export function rateGameTimeManagement(chess: Chess): TimeManagementRatings {
         return {};
     }
 
-    const whiteResult = calculateTimeRating(timeControls, whiteClock);
-    const blackResult = calculateTimeRating(timeControls, blackClock);
+    const startMove = getTimeRatingStartMove(timeControls, whiteClock, blackClock);
+    const whiteResult = calculateTimeRating(timeControls, whiteClock, startMove);
+    const blackResult = calculateTimeRating(timeControls, blackClock, startMove);
 
     return {
         white: whiteResult,
