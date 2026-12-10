@@ -103,7 +103,7 @@ function calculateAreas(
 
     const maxMove = getTimeRatingMaxMove(timeControls);
 
-   for (let i = MIN_MOVE; i < Math.min(dataset.length - 1, maxMove); i++) {
+    for (let i = MIN_MOVE; i < Math.min(dataset.length - 1, maxMove); i++) {
         const player1 = dataset[i].seconds;
         const player2 = dataset[i + 1].seconds;
 
@@ -123,7 +123,7 @@ function calculateAreas(
 
     return { playerArea, absolutePlayerArea, zeroRatingArea };
 }
-    
+
 /**
  * Calculates the time management rating for the given dataset.
  * @param timeControls The time controls for the game.
