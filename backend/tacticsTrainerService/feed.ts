@@ -21,12 +21,13 @@ import { dynamo } from '../directoryService/database';
 /** Same table as progress.ts's tacticsForgerLeaderboardTable (kept here to avoid an import cycle). */
 const tacticsForgerLeaderboardTable = `${process.env.stage}-tactics-trainer-leaderboard`;
 
-/** The news feed: set clears and rank-ups, newest last. Items expire after FEED_DAYS. */
+/** The news feed: set clears, rank-ups and Dojo milestones, kept for good (the app pages through it). */
 export const tacticsForgerFeedTable = `${process.env.stage}-tactics-trainer-feed`;
 /** Every item shares one partition, sorted by time. */
 const FEED_KEY = 'all';
-const FEED_DAYS = 14;
-/** Items returned per request. */
+/** Dojo milestones are also kept in their own partition, so their history loads without the rest. */
+const MILESTONES_KEY = 'milestones';
+/** Items returned per request, at most. */
 const FEED_LIMIT = 60;
 /** A first save only reports set clears from the last few minutes, not a player's history. */
 const FIRST_SAVE_WINDOW_MS = 10 * 60 * 1000;
@@ -82,43 +83,53 @@ export async function postFeedEvents(
     events: TacticsForgerFeedEvent[],
 ): Promise<void> {
     const now = Date.now();
-    const expiresAt = Math.floor(now / 1000) + FEED_DAYS * 86400;
     await Promise.all(
-        events.map((event, i) => {
+        events.flatMap((event, i) => {
             const createdAt = new Date(now + i).toISOString();
-            const item: TacticsForgerFeedItem & { feed: string; sk: string; expiresAt: number } = {
-                ...event,
-                ...player,
-                createdAt,
-                feed: FEED_KEY,
-                sk: `${createdAt}#${player.username}#${i}`,
-                expiresAt,
-            };
-            return dynamo.send(
-                new PutItemCommand({
-                    TableName: tacticsForgerFeedTable,
-                    Item: marshall(item, { removeUndefinedValues: true }),
-                }),
-            );
+            const sk = `${createdAt}#${player.username}#${i}`;
+            const keys = event.type === 'milestone' ? [FEED_KEY, MILESTONES_KEY] : [FEED_KEY];
+            return keys.map((feed) => {
+                const item: TacticsForgerFeedItem & { feed: string; sk: string } = {
+                    ...event,
+                    ...player,
+                    createdAt,
+                    feed,
+                    sk,
+                };
+                return dynamo.send(
+                    new PutItemCommand({
+                        TableName: tacticsForgerFeedTable,
+                        Item: marshall(item, { removeUndefinedValues: true }),
+                    }),
+                );
+            });
         }),
     );
 }
 
 /**
- * Handles GET /tactics-trainer/feed. Returns the latest feed items, newest first.
+ * Handles GET /tactics-trainer/feed. Returns feed items, newest first, a page at a time.
+ * Query parameters: `kind=milestones` for only Dojo milestones; `before` (a previous response's
+ * `next`) for the page after that one; `limit` (1-60, default 60).
  * @param event The API Gateway proxy event.
- * @returns The latest items.
+ * @returns The items, and `next` when there are older ones.
  */
 export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         requireUserInfo(event);
+        const params = event.queryStringParameters ?? {};
+        const feed = params.kind === 'milestones' ? MILESTONES_KEY : FEED_KEY;
+        const limit = Math.min(FEED_LIMIT, Math.max(1, Number(params.limit) || FEED_LIMIT));
         const output = await dynamo.send(
             new QueryCommand({
                 TableName: tacticsForgerFeedTable,
                 KeyConditionExpression: 'feed = :feed',
-                ExpressionAttributeValues: { ':feed': { S: FEED_KEY } },
+                ExpressionAttributeValues: { ':feed': { S: feed } },
                 ScanIndexForward: false,
-                Limit: FEED_LIMIT,
+                Limit: limit,
+                ExclusiveStartKey: params.before
+                    ? { feed: { S: feed }, sk: { S: params.before } }
+                    : undefined,
             }),
         );
         const items = (output.Items ?? []).map((raw) => {
@@ -130,11 +141,12 @@ export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
             } = unmarshall(raw) as TacticsForgerFeedItem & {
                 feed: string;
                 sk: string;
-                expiresAt: number;
+                expiresAt?: number;
             };
             return item;
         });
-        const response: GetTacticsForgerFeedResponse = { items };
+        const next = output.LastEvaluatedKey?.sk?.S;
+        const response: GetTacticsForgerFeedResponse = { items, ...(next ? { next } : {}) };
         return success(response);
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);

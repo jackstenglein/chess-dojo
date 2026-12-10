@@ -21,6 +21,7 @@ import { CustomTask, RequirementProgress, ScoreboardDisplay } from '@/database/r
 import { TimelineEntry } from '@/database/timeline';
 import { ALL_COHORTS, dojoCohorts, isFree, User } from '@/database/user';
 import {
+    GetTacticsForgerFeedRequest,
     RemoveTacticsForgerPuzzleRequest,
     SaveTacticsForgerProgressRequest,
     VoteTacticsForgerPuzzleRequest,
@@ -45,7 +46,8 @@ type ForgerRequest =
           type: 'removePuzzle';
           body: RemoveTacticsForgerPuzzleRequest;
       }
-    | { source: 'tactics-forger'; id: number; type: 'feed' | 'following' }
+    | { source: 'tactics-forger'; id: number; type: 'feed'; body?: GetTacticsForgerFeedRequest }
+    | { source: 'tactics-forger'; id: number; type: 'following' }
     | { source: 'tactics-forger'; id: number; type: 'analyze'; body: ForgerAnalysis }
     | {
           source: 'tactics-forger';
@@ -347,7 +349,8 @@ export function TacticsForgerFrame({ src }: { src: string }) {
                         reply({ ok: true });
                         break;
                     case 'feed': {
-                        const res = await getTacticsForgerFeed();
+                        // The full-page feed pages back through it (kind, before, limit).
+                        const res = await getTacticsForgerFeed(msg.body ?? {});
                         reply({ ok: true, data: res.data });
                         break;
                     }
