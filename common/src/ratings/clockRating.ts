@@ -103,7 +103,7 @@ function calculateAreas(
 
     const maxMove = getTimeRatingMaxMove(timeControls);
 
-    for (let i = MIN_MOVE; i < Math.min(dataset.length - 1, maxMove); i++) {
+   for (let i = MIN_MOVE; i < Math.min(dataset.length - 1, maxMove); i++) {
         const player1 = dataset[i].seconds;
         const player2 = dataset[i + 1].seconds;
 
@@ -111,13 +111,12 @@ function calculateAreas(
         const state2 = getPerfectLineState(timeControls, i + 1);
         const perfect1 = state1.seconds;
         const perfect2 = state2.seconds;
+
         const signedPointArea = (player1 - perfect1 + (player2 - perfect2)) / 2;
-        const absolutePointArea =
-            (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
+        const pointArea = (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
 
         playerArea += signedPointArea;
-        absolutePlayerArea += absolutePointArea;
-       
+        absolutePlayerArea += pointArea;
         zeroRatingArea +=
             (state1.availableSeconds - perfect1 + (state2.availableSeconds - perfect2)) / 2;
     }
