@@ -123,7 +123,7 @@ function calculateAreas(
 
     return { playerArea, absolutePlayerArea, zeroRatingArea };
 }
-
+    
 /**
  * Calculates the time management rating for the given dataset.
  * @param timeControls The time controls for the game.
