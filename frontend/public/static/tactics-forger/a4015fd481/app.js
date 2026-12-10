@@ -53,7 +53,7 @@ function mirrorPageToSite() {
     window.parent.history.replaceState(window.parent.history.state, '', `${loc.pathname}${loc.search}${hash}`);
   } catch {}
 }
-const cloud = { ready: false, version: 0, username: null, cohort: null, free: false, admin: false, pictures: null, timer: 0, saving: false, again: false };
+const cloud = { ready: false, loadTried: false, version: 0, username: null, cohort: null, free: false, admin: false, pictures: null, timer: 0, saving: false, again: false };
 // Offline play (see the Offline section).
 const UNSYNCED_KEY = 'tacticsLadder.unsynced';
 let activeNav = null; // the side-nav item for the current page (a tab key on tab pages)
@@ -1799,6 +1799,9 @@ function route() {
   if (tr === 'openings') {
     // You start with just a White opening; Black ladders ask for your Black pick first.
     if (view === 'choose') return showSpecialtyPicker(key ? { slot: key } : {});
+    // On chessdojo.club, wait for the account before asking for a repertoire: a pick made on a
+    // blank profile while the account is still loading used to replace the saved one.
+    if (HOSTED && !cloud.ready && !cloud.loadTried && (view === 'choose' || !progress.specialty?.white || view === 'theme' || view === 'play')) return showAccountLoading();
     if (!progress.specialty?.white && view !== 'theme' && view !== 'play') return showSpecialtyPicker();
     const m = (view === 'theme' || view === 'play') && key && catalog('openings').themes.find((t) => t.key === key);
     if (m && m.slot !== 'white' && !progress.specialty?.[m.slot]) return showSpecialtyPicker({ slot: m.slot, want: key, then: location.hash });
@@ -2157,6 +2160,10 @@ function setOpenStage(key, open) {
   } catch {}
 }
 
+// Shown on the Openings tab while the account is still loading (see route).
+function showAccountLoading() {
+  $app.replaceChildren(el('<div class="empty-card account-loading">Loading your account…</div>'));
+}
 // ---- Choose your specialty (Openings) -------------------------------------------------
 // Set one slot of your specialty (or all of them) and refresh everything that depends on it.
 function setSpecialty(slot, key) {
@@ -6135,6 +6142,10 @@ function mergeProgress(a, b) {
   const reach = (v) => (v === -1 ? Infinity : v ?? 0); // -1 = all done
   const bf = Math.max(reach(a.trainingBackfill), reach(b.trainingBackfill));
   if (bf) out.trainingBackfill = bf === Infinity ? -1 : bf;
+  // Openings specialty: slot by slot (the newer copy's pick wins), so a copy that has only some
+  // slots picked (e.g. a new browser where you picked White before your account loaded) can't
+  // wipe the others. An empty slot hides the Openings rating.
+  if (a.specialty || b.specialty) out.specialty = { ...older.specialty, ...newer.specialty };
   // Latest set clears for the news feed: both copies', newest 5.
   const rc = new Map([...(a.recentClears ?? []), ...(b.recentClears ?? [])].map((c) => [`${c.track}|${c.name}|${c.set}`, c]));
   if (rc.size) out.recentClears = [...rc.values()].sort((x, y) => x.at - y.at).slice(-5);
@@ -6247,7 +6258,11 @@ async function cloudLoad() {
   cloud.version = res.data.version;
   const remote = res.data.progress;
   const mine = !progress.owner || progress.owner === cloud.username;
-  const next = !remote ? (mine ? progress : loadDefaults()) : mine ? mergeProgress(progress, remote) : remote;
+  // A browser profile that has never synced with an account (e.g. the first visit on a new site
+  // or device) counts as older than the account copy, so its choices (repertoire, settings) can
+  // only fill gaps; its puzzles, sessions and stars still merge in.
+  const local = progress.owner ? progress : { ...progress, savedAt: 0 };
+  const next = !remote ? (mine ? progress : loadDefaults()) : mine ? mergeProgress(local, remote) : remote;
   next.owner = cloud.username;
   setProgress(next);
   keepSeedCohort();
@@ -6503,6 +6518,9 @@ function setupOffline() {
     cloud.connecting = true;
     const ok = await cloudLoad().catch(() => false);
     cloud.connecting = false;
+    const firstTry = !cloud.loadTried;
+    cloud.loadTried = true; // from here on, a failed load (offline) no longer holds up the Openings tab
+    if (!ok && firstTry && document.querySelector('.account-loading')) route();
     if (ok) {
       renderStats();
       if (!location.hash.includes('/play/')) route(); // don't restart a puzzle already in progress
