@@ -40,6 +40,7 @@ import {
     calculateTimeRating,
     getPerfectLineSeconds,
     getTimeRatingMaxMove,
+    getTimeRatingStartMove,
     MIN_MOVE,
     MIN_TIME_CONTROL,
 } from './rating/clockRating';
@@ -382,22 +383,10 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
 
         let whiteSecTotal = 0;
         let blackSecTotal = 0;
+        let hasClockData = false;
 
         const moves = chess.history();
         for (let i = 0; i < moves.length; i += 2) {
-            const moveNumber = i / 2 + 1;
-            if (
-                initialTimeControl >= MIN_TIME_CONTROL &&
-                moveNumber >= MIN_MOVE &&
-                moveNumber <= maxRatedMove
-            ) {
-                perfectLine.push({
-                    moveNumber,
-                    move: moves[i],
-                    seconds: getPerfectLineSeconds(timeControls ?? [{}], moveNumber),
-                });
-            }
-
             const bonus = Math.max(0, timeControl.increment || timeControl.delay || 0);
             let additionalTime = 0;
 
@@ -413,6 +402,9 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             }
 
             const firstTime = clockToSeconds(moves[i]?.commentDiag?.clk);
+            if (firstTime !== undefined) {
+                hasClockData = true;
+            }
             whiteClockDisplay.push({
                 moveNumber: i / 2 + 1,
                 seconds:
@@ -423,6 +415,9 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             });
 
             const secondTime = clockToSeconds(moves[i + 1]?.commentDiag?.clk);
+            if (secondTime !== undefined) {
+                hasClockData = true;
+            }
             blackClockDisplay.push({
                 moveNumber: i / 2 + 1,
                 seconds:
@@ -482,13 +477,34 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             });
         }
 
+        const tcs = timeControls ?? [{}];
+        const startMove = hasClockData
+            ? getTimeRatingStartMove(tcs, whiteClockDisplay, blackClockDisplay)
+            : MIN_MOVE;
+
+        if (initialTimeControl >= MIN_TIME_CONTROL) {
+            for (let i = 0; i < moves.length; i += 2) {
+                const moveNumber = i / 2 + 1;
+                if (moveNumber < startMove || moveNumber > maxRatedMove) {
+                    continue;
+                }
+                perfectLine.push({
+                    moveNumber,
+                    move: moves[i],
+                    seconds: getPerfectLineSeconds(tcs, moveNumber, startMove),
+                });
+            }
+        }
+
         const { rating: whiteClockRating, area: whiteClockArea } = calculateTimeRating(
-            timeControls ?? [{}],
+            tcs,
             whiteClockDisplay,
+            startMove,
         ) ?? { rating: -1, area: 0 };
         const { rating: blackClockRating, area: blackClockArea } = calculateTimeRating(
-            timeControls ?? [{}],
+            tcs,
             blackClockDisplay,
+            startMove,
         ) ?? { rating: -1, area: 0 };
 
         return {
@@ -815,54 +831,6 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                     );
                                 }
                             }}
-                        />
-                    </Box>
-                </Stack>
-
-                <Stack
-                    spacing={0.5}
-                    sx={{
-                        alignItems: 'center',
-                    }}
-                >
-                    <Typography
-                        variant='caption'
-                        sx={{
-                            color: 'text.secondary',
-                        }}
-                    >
-                        {t('totalTimeUsedLabel')}
-                    </Typography>
-                    <Box sx={{ width: 1 }}>
-                        <BarChart
-                            layout='horizontal'
-                            height={120}
-                            hideLegend
-                            margin={{ top: 5, bottom: 5 }}
-                            grid={{ horizontal: true, vertical: true }}
-                            yAxis={[
-                                {
-                                    scaleType: 'band',
-                                    data: [seriesLabels.white, seriesLabels.black],
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                            ]}
-                            xAxis={[
-                                {
-                                    min: 0,
-                                    valueFormatter: formatTime,
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                            ]}
-                            series={[
-                                {
-                                    label: seriesLabels.totalTime,
-                                    data: [data.whiteSecTotal, data.blackSecTotal],
-                                    colorGetter: ({ dataIndex }) =>
-                                        dataIndex === 0 ? colors.white : colors.black,
-                                    valueFormatter: (value) => formatTime(value ?? 0),
-                                },
-                            ]}
                         />
                     </Box>
                 </Stack>
