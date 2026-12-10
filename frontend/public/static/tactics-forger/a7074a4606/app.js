@@ -1609,7 +1609,11 @@ function feedAgo(iso) {
 // Two lines per card: who + what on the first, where (and the time) on the second. A long name
 // is cut short with "…" so neither line wraps.
 function feedText(it) {
-  const who = `<b class="fd-who">${esc(it.displayName || it.username)}</b>`;
+  // On chessdojo.club the name opens the player's Dojo profile in a new tab (so you keep your place).
+  const name = esc(it.displayName || it.username);
+  const who = HOSTED && it.username && it.username !== 'dojo'
+    ? `<a class="fd-who" href="/profile/${encodeURIComponent(it.username)}" target="_blank" rel="noopener">${name}</a>`
+    : `<b class="fd-who">${name}</b>`;
   const tab = TRACKS[it.track]?.label ?? '';
   if (it.type === 'rank') {
     const rk = RANKS.find((r) => r[2] === it.rank);
