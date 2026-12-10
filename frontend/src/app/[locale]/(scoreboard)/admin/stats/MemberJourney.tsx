@@ -29,6 +29,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Line, LineCard, share } from './Overview';
 import { formatPercent } from './statsFormat';
 import { number } from './StatsLayout';
+import { useSetting } from './useSetting';
 
 const COLORS = ['#5b7cfa', '#4fc3a1', '#ec6fa8', '#f5c451', '#b08bf0'];
 const TIERS = { BASIC: 'Basic', LECTURE: 'Lectures', GAME_REVIEW: 'Game Review' };
@@ -119,10 +120,13 @@ function JourneyChart({
 export function MemberJourney() {
     const [snapshot, setSnapshot] = useState<{ builtAt: string; journey?: AdminMemberJourney }>();
     const [failed, setFailed] = useState(false);
-    const [group, setGroup] = useState<AdminJourneyGroup>('all');
-    const [months, setMonths] = useState(24);
-    const [tier, setTier] = useState<AdminPaidTier | 'all'>('all');
-    const [interval, setInterval] = useState<'month' | 'year'>('month');
+    const [group, setGroup] = useSetting<AdminJourneyGroup>('journey.MemberJourney.group', 'all');
+    const [months, setMonths] = useSetting('journey.MemberJourney.months', 24);
+    const [tier, setTier] = useSetting<AdminPaidTier | 'all'>('journey.MemberJourney.tier', 'all');
+    const [interval, setInterval] = useSetting<'month' | 'year'>(
+        'journey.MemberJourney.interval',
+        'month',
+    );
 
     useEffect(() => {
         let current = true;

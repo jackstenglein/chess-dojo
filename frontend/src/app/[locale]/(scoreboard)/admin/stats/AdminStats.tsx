@@ -29,7 +29,7 @@ import {
     Typography,
 } from '@mui/material';
 import { BarChart, LineChart } from '@mui/x-charts';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { CustomPlanStats } from './CustomPlanStats';
 import { EngagementDetails } from './EngagementDetails';
 import { MemberJourney } from './MemberJourney';
@@ -54,6 +54,7 @@ import {
 } from './statsFormat';
 import { number, Section, Tile } from './StatsLayout';
 import { UsageStats } from './UsageStats';
+import { useSetting } from './useSetting';
 
 const RANGES: Record<Period, { value: number; label: string }[]> = {
     day: [
@@ -85,10 +86,10 @@ type DetailView = 'accounts' | 'signups' | 'engagement' | 'plan' | 'starter' | '
 
 export function AdminStats() {
     const request = useRequest<GetAdminStatsResponse>();
-    const [period, setPeriod] = useState<Period>('week');
-    const [tab, setTab] = useState<StatsTab>('overview');
-    const [view, setView] = useState<DetailView>('accounts');
-    const [ranges, setRanges] = useState<Record<Period, number>>({
+    const [period, setPeriod] = useSetting<Period>('page.AdminStats.period', 'week');
+    const [tab, setTab] = useSetting<StatsTab>('page.AdminStats.tab', 'overview');
+    const [view, setView] = useSetting<DetailView>('page.AdminStats.view', 'accounts');
+    const [ranges, setRanges] = useSetting<Record<Period, number>>('page.AdminStats.ranges', {
         day: 30,
         week: 13,
         month: 12,

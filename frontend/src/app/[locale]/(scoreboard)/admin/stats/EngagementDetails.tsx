@@ -46,6 +46,7 @@ import {
     signupRows,
 } from './statsFormat';
 import { number, Section, Tile } from './StatsLayout';
+import { useSetting } from './useSetting';
 
 interface Range {
     label: string;
@@ -309,8 +310,12 @@ export function EngagementDetails({
     totals: { accounts: number; paying: number };
     now: Date;
 }) {
-    const [rangeIndex, setRangeIndex] = useState(1);
-    const [mode, setMode] = useState<Mode>('count');
+    const [rangeIndex, setRangeIndex] = useSetting(
+        'engagement.EngagementDetails.rangeIndex',
+        1,
+        RANGES.map((_, i) => i),
+    );
+    const [mode, setMode] = useSetting<Mode>('engagement.EngagementDetails.mode', 'count');
     const [hidden, setHidden] = useState<TierKey[]>([]);
     const [engagement, setEngagement] = useState<AdminEngagement>();
     const [lifetime, setLifetime] = useState<AdminLifetime>();
