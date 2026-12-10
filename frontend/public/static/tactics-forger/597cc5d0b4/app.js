@@ -1637,7 +1637,6 @@ function feedText(it) {
 // A Dojo-wide milestone: its own showy card in the tier's colour.
 const feedId = (it) => `${it.createdAt}|${it.username}|${it.type}`;
 // What a milestone took: both totals for a rank ('both'), or one total on older cards.
-const compact = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k` : `${n}`);
 function milestoneWhat(it) {
   const t = DOJO_TIERS.find((x) => x[0] === it.tier);
   if (it.stat === 'both' && t) return `${t[1].toLocaleString()} puzzles and ${t[2].toLocaleString()} sets`;
@@ -1657,7 +1656,7 @@ function milestoneCard(it, fresh) {
     </div>
     ${next ? (() => {
       // Progress from this rank to the next, using the Dojo's totals now (from the live leaderboard).
-      // A rank needs both, so the bar follows whichever total is further behind.
+      // The bar shows puzzles; a rank also needs its sets (in the hover text).
       const total = (stat, fallback) => (calPeople.list ? sum(calPeople.list.map((p) => p[stat] || 0)) : fallback);
       const part = (stat, col) => {
         const from = both ? tier[col] : it.value;
@@ -1665,11 +1664,11 @@ function milestoneCard(it, fresh) {
         return { now, frac: Math.max(0, Math.min(1, (now - from) / (next[col] - from))), goal: next[col] };
       };
       const parts = both ? [part('solved', 1), part('setsCleared', 2)] : [part(it.stat, it.stat === 'solved' ? 1 : 2)];
-      const frac = Math.min(...parts.map((x) => x.frac));
+      const frac = parts[0].frac;
       const tip = both
         ? `${parts[0].now.toLocaleString()} / ${parts[0].goal.toLocaleString()} puzzles · ${parts[1].now.toLocaleString()} / ${parts[1].goal.toLocaleString()} sets`
         : `${Math.max(0, parts[0].now).toLocaleString()} / ${parts[0].goal.toLocaleString()} ${it.stat === 'solved' ? 'puzzles solved' : 'sets cleared'}`;
-      const label = (col) => (both ? `${compact(col === 'from' ? tier[1] : next[1])} · ${compact(col === 'from' ? tier[2] : next[2])}` : (col === 'from' ? Number(it.value) : parts[0].goal).toLocaleString());
+      const label = (col) => (col === 'from' ? (both ? tier[1] : Number(it.value)) : parts[0].goal).toLocaleString();
       return `<div class="ms-next" style="--next:${DOJO_TIER_COLOR[next[0]]}" title="${tip}">
         <small class="ms-from"><b>${label('from')}</b></small>
         <div class="ms-bar"><div style="width:${(frac * 100).toFixed(1)}%"></div></div>
@@ -1916,11 +1915,13 @@ function renderFeed() {
 }
 // A second line that's too long (e.g. "Middlegames Apprentice rank!") shrinks a little to fit, down to 10px.
 // The feed's list ends on a whole card (none half cut off at the bottom); the rest scroll, a card at a time.
+const FEED_SHOWN = 5;
 function fitFeedHeight(box = document.getElementById('newsFeed')) {
   const list = box?.querySelector('.fd-list');
   if (!list) return;
   list.style.maxHeight = '';
   list.style.gap = '';
+  box.classList.remove('fitted');
   const room = list.clientHeight;
   // Older-than-a-day entries only fill the room: drop the ones that would need scrolling.
   const bottomOf = (li) => li.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop;
@@ -1928,19 +1929,23 @@ function fitFeedHeight(box = document.getElementById('newsFeed')) {
     if (bottomOf(li) <= room + 0.5) break;
     li.remove();
   }
-  if (!room || list.scrollHeight <= room + 1) return;
+  // Once fitted the feed ends at its last card (tabs right under it); the logo below takes the rest.
+  if (!room) return;
+  // At most FEED_SHOWN cards show at once (milestones included); the rest scroll.
+  if (list.scrollHeight <= room + 1 && list.children.length <= FEED_SHOWN) return void box.classList.add('fitted');
   let fit = 0, n = 0;
   for (const li of list.children) {
     const bottom = bottomOf(li);
-    if (bottom > room + 0.5) break;
+    if (bottom > room + 0.5 || n === FEED_SHOWN) break;
     fit = bottom; n++;
   }
   if (!fit) return;
-  // Spread the room left under the last whole card between the cards (a few px each), so the
-  // list ends flush with the tabs below it.
-  const extra = n > 1 ? Math.min(8, (room - fit) / (n - 1)) : 0;
+  // Short on room: spread what's left under the last whole card between the cards (a few px
+  // each), so the list ends flush with the tabs below it.
+  const extra = n > 1 && n < FEED_SHOWN ? Math.min(8, (room - fit) / (n - 1)) : 0;
   if (extra > 0.5) list.style.gap = `${parseFloat(getComputedStyle(list).rowGap) + extra}px`;
   list.style.maxHeight = `${fit + extra * (n - 1)}px`;
+  box.classList.add('fitted');
 }
 let feedResizeT = 0;
 window.addEventListener('resize', () => { clearTimeout(feedResizeT); feedResizeT = setTimeout(renderFeed, 150); }); // redraw: a taller window has room for more
