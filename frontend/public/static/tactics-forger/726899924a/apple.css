@@ -1556,3 +1556,6 @@ button.cp-row.cp-switch { padding: 4px 8px; margin: -4px -8px; }
 .fd-act { margin-left: .3em; }
 .fd-l1 time { margin-left: auto; padding-left: 6px; flex: none; }
 .vt-h2.vt-first { margin-top: 8px; }
+/* Page tabs (Stats, Leaderboard) sit right after the title so they don't move between tabs */
+.sessions-head .head-tabs { margin-left: 16px; margin-right: auto; }
+.sessions-head:has(.head-tabs) h1 { margin-right: 0; }
