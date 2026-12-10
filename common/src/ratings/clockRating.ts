@@ -111,11 +111,11 @@ function calculateAreas(
         const state2 = getPerfectLineState(timeControls, i + 1);
         const perfect1 = state1.seconds;
         const perfect2 = state2.seconds;
-const signedPointArea = (player1 - perfect1 + (player2 - perfect2)) / 2;
-     const absolutePointArea = (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
+        const signedPointArea = (player1 - perfect1 + (player2 - perfect2)) / 2;
+        const absolutePointArea = (Math.abs(player1 - perfect1) + Math.abs(player2 - perfect2)) / 2;
 
-     playerArea += signedPointArea;
-     absolutePlayerArea += absolutePointArea;
+        playerArea += signedPointArea;
+        absolutePlayerArea += absolutePointArea;
        
         zeroRatingArea +=
             (state1.availableSeconds - perfect1 + (state2.availableSeconds - perfect2)) / 2;
