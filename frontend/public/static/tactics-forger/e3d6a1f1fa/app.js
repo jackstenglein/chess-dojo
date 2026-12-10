@@ -53,7 +53,7 @@ function mirrorPageToSite() {
     window.parent.history.replaceState(window.parent.history.state, '', `${loc.pathname}${loc.search}${hash}`);
   } catch {}
 }
-const cloud = { ready: false, version: 0, username: null, cohort: null, free: false, admin: false, timer: 0, saving: false, again: false };
+const cloud = { ready: false, version: 0, username: null, cohort: null, free: false, admin: false, pictures: null, timer: 0, saving: false, again: false };
 // Offline play (see the Offline section).
 const UNSYNCED_KEY = 'tacticsLadder.unsynced';
 let activeNav = null; // the side-nav item for the current page (a tab key on tab pages)
@@ -1498,24 +1498,23 @@ function calibrationProgressCard() {
     : left ? `Solve <b>${left} more puzzle${left === 1 ? '' : 's'}</b> to get rated and help your cohort.`
     : 'Finish placement to get rated and help your cohort.';
   const cGoal = cl ? (cl.next ?? cl.level).per : 0;
-  const cohortRow = cl ? `<div class="cp-row">
-      <div class="cp-top"><span>Cohort calibration · ${esc(cl.group)}</span><b>${cl.next ? `${cl.rated} / ${cl.next.per}` : cl.rated}</b></div>
-      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(cl.rated, cGoal)}%"></div></div>
-      <small>${cl.next ? `<b>${cl.next.per - cl.rated}</b> players to go · next level: <b>${cl.next.name}</b>` : `Top level reached: <b>${cl.level.name}</b>`}</small></div>`
-    : `<div class="cp-row">
-      <div class="cp-top"><span>Cohort calibration</span><b>–</b></div>
-      <div class="cp-bar"><div style="width:0"></div></div>
-      <small>Your cohort isn't set yet, so it can't be shown.</small></div>`;
+  // Compact rows: the detail line ("N players to go · next level") shows on hover.
+  const tip = (h) => esc(h.replace(/<[^>]+>/g, ''));
+  const cohortRow = cl ? `<div class="cp-row" title="${tip(cl.next ? `${cl.next.per - cl.rated} players to go · next level: ${cl.next.name}` : `Top level reached: ${cl.level.name}`)}">
+      <div class="cp-top"><span>Cohort · ${esc(cl.group)}</span><b>${cl.next ? `${cl.rated} / ${cl.next.per}` : cl.rated}</b></div>
+      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(cl.rated, cGoal)}%"></div></div></div>`
+    : `<div class="cp-row" title="Your cohort isn't set yet, so it can't be shown.">
+      <div class="cp-top"><span>Cohort</span><b>–</b></div>
+      <div class="cp-bar"><div style="width:0"></div></div></div>`;
   // Dojo-wide progress two ways; clicking switches players <-> puzzles.
   const dv = DOJO_VIEWS[calPeople.dojoView ?? 0];
   const [dHave, dGoal, dText] = dv === 'puzzles'
     ? [dl.puzzlesGoal - dl.puzzlesLeft, dl.puzzlesGoal, dl.puzzlesLeft ? `About <b>${dl.puzzlesLeft.toLocaleString()}</b> puzzles to go · next level: <b>${dl.tier.name}</b>` : `Top level reached: <b>${dl.tier.name}</b>`]
     : [Math.min(dl.players, dl.playersGoal), dl.playersGoal, dl.done ? `Top level reached: <b>${dl.tier.name}</b>` : `<b>${(dl.playersGoal - dl.players).toLocaleString()}</b> players to go · next level: <b>${dl.tier.name}</b>`];
   const nextView = DOJO_VIEWS[((calPeople.dojoView ?? 0) + 1) % DOJO_VIEWS.length];
-  const dojoRow = `<button type="button" class="cp-row cp-switch" title="Click to show ${nextView}" aria-label="Dojo-wide calibration by ${dv}. Click to show ${nextView}.">
-      <div class="cp-top"><span>Dojo-wide calibration <span class="cp-next" aria-hidden="true">›</span></span><b>${dHave.toLocaleString()} / ${dGoal.toLocaleString()}</b></div>
-      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(dHave, dGoal)}%"></div></div>
-      <small>${dText}</small></button>`;
+  const dojoRow = `<button type="button" class="cp-row cp-switch" title="${tip(dText)}. Click to show ${nextView}." aria-label="Dojo-wide calibration by ${dv}. Click to show ${nextView}.">
+      <div class="cp-top"><span>Dojo-wide · ${dv} <span class="cp-next" aria-hidden="true">›</span></span><b>${dHave.toLocaleString()} / ${dGoal.toLocaleString()}</b></div>
+      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(dHave, dGoal)}%"></div></div></button>`;
   // Phones: the right column is hidden, so a slim strip under the header shows the same two bars.
   const strip = document.getElementById('calStrip');
   if (strip) {
@@ -1524,20 +1523,20 @@ function calibrationProgressCard() {
     strip.title = `Rating calibration${cl ? `: your cohort ${cl.level?.name ?? 'Unrated'}` : ''}, Dojo-wide ${dl.players} / ${dl.playersGoal} rated players for ${dl.tier.name}. ${rated ? "You're rated." : left ? `Solve ${left} more puzzles to get rated.` : ''}`;
     strip.hidden = false;
   }
+  // Dojo totals: one line of two numbers; the next milestone shows on hover.
+  // Dojo totals as compact bars toward the next round number; the details show on hover.
+  const totals = [['Sets cleared', sum(players.map((p) => p.setsCleared || 0))], ['Puzzles solved', sum(players.map((p) => p.solved || 0))]].map(([label, v]) => {
+    const goal = nextMilestone(v);
+    return `<div class="cp-row" title="Dojo-wide · next milestone ${goal.toLocaleString()} (${(goal - v).toLocaleString()} to go)">
+      <div class="cp-top"><span>${label}</span><b>${v.toLocaleString()} / ${goal.toLocaleString()}</b></div>
+      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(v, goal)}%"></div></div></div>`;
+  }).join('');
   return `<div class="tp-card cal-card">
-    <div class="tp-head"><b>Rating calibration</b></div>
+    <div class="tp-head"><b>Rating calibration</b><a class="tp-link cp-comm" href="#/leaderboard">Community ${ICON.chevron}</a></div>
     <p class="cp-intro">${intro}</p>
     ${cohortRow}
     ${dojoRow}
-    <div class="cp-sub">Dojo totals</div>
-    ${[['Sets cleared', sum(players.map((p) => p.setsCleared || 0))], ['Puzzles solved', sum(players.map((p) => p.solved || 0))]].map(([label, v]) => {
-      const goal = nextMilestone(v);
-      return `<div class="cp-row">
-      <div class="cp-top"><span>${label}</span><b>${v.toLocaleString()}</b></div>
-      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(v, goal)}%"></div></div>
-      <small>Next milestone <b>${goal.toLocaleString()}</b> · ${(goal - v).toLocaleString()} to go</small></div>`;
-    }).join('')}
-    <a class="tp-link" href="#/leaderboard">Community ${ICON.chevron}</a>
+    <div class="cp-totals">${totals}</div>
   </div>`;
 }
 // Puzzles solved (and time spent) today, this week, month, year and in all, under Today.
@@ -1583,6 +1582,160 @@ function renderStats() {
   // point at gradients inside a hidden element render blank.
   if (side) side.innerHTML = statsHtml.replace(/(["#(])(bg|clip)-/g, '$1s$2-');
 }
+
+// ---- News feed (left column) -------------------------------------------------------
+// Set clears and rank-ups from everyone on chessdojo.club (or only people you follow), newest
+// first. Checked every 30 s; while you're solving it pauses (new items wait until you're done).
+// It can be minimized anytime; that's remembered per browser.
+// Dojo-wide milestone tiers (same as the backend's tacticsForgerDojoTiers): [name, puzzles solved, sets cleared].
+const DOJO_TIERS = [['Pebble', 20000, 2000], ['Wood', 50000, 5000], ['Stone', 100000, 10000], ['Copper', 200000, 20000], ['Bronze', 350000, 35000],
+  ['Iron', 500000, 50000], ['Silver', 750000, 75000], ['Gold', 1000000, 100000], ['Platinum', 1500000, 150000], ['Diamond', 2500000, 250000],
+  ['Emerald', 3500000, 350000], ['Ruby', 5000000, 500000], ['Sapphire', 7500000, 750000], ['Crystal', 10000000, 1000000], ['Legend', 15000000, 1500000]];
+const DOJO_TIER_COLOR = { Pebble: '#c2b49a', Wood: '#9a6b3f', Stone: '#7f8a8c', Copper: '#e07a3f', Bronze: '#b8863b', Iron: '#6f7d8c',
+  Silver: '#dfe6ee', Gold: '#f5c542', Platinum: '#a8e6cf', Diamond: '#4fc3f7',
+  Emerald: '#2ecc71', Ruby: '#e8336d', Sapphire: '#3d6fe0', Crystal: '#d6f4ff', Legend: '#c77dff' };
+const DOJO_TIER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10l-2.5 6h-5z"/><circle cx="12" cy="15" r="5.5"/><path d="M12 12.3l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" fill="currentColor" stroke="none"/></svg>';
+const FEED_MIN_KEY = 'tacticsLadder.feedMin';
+const FEED_TAB_KEY = 'tacticsLadder.feedTab';
+const FEED_POLL_MS = 30e3;
+const feed = { items: null, shown: null, following: null, loading: false, fetchedAt: 0, seen: new Set() };
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+const feedSolving = () => !!document.querySelector('.board-frame');
+function feedAgo(iso) {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
+}
+// Two lines per card: who + what on the first, where (and the time) on the second. A long name
+// is cut short with "…" so neither line wraps.
+function feedText(it) {
+  const who = `<b class="fd-who">${esc(it.displayName || it.username)}</b>`;
+  const tab = TRACKS[it.track]?.label ?? '';
+  if (it.type === 'rank') {
+    const rk = RANKS.find((r) => r[2] === it.rank);
+    return [rk ? rankIcon(rk[1], 22) : '', `${who}<span class="fd-act">just earned the</span>`, `<b>${tab ? `${tab} ` : ''}${esc(it.rank)}</b> rank!`];
+  }
+  // Every set card shows its accuracy; if it's missing, the stars give the score (3★ = 10/10, 2★ = 9, 1★ = 8).
+  const acc = it.accuracy ?? [0, PASS_SCORE, 9, 10][it.stars] / SET_SIZE;
+  return [feedAvatar(it), `${who}<span class="fd-act">completed a set</span>`, `${tab ? `in <b>${tab}</b>` : ''} <span class="fd-acc">${Math.round(acc * 100)}%</span>`];
+}
+// A Dojo-wide milestone: its own showy card in the tier's colour.
+function milestoneCard(it, fresh) {
+  const what = it.stat === 'solved' ? 'puzzles solved' : 'sets cleared';
+  const color = DOJO_TIER_COLOR[it.tier] ?? '#f2c14e';
+  const next = DOJO_TIERS[DOJO_TIERS.findIndex((t) => t[0] === it.tier) + 1]; // undefined at the top (or an unknown tier)
+  return `<li class="fd-milestone ${fresh ? 'fd-new' : ''}" style="--tier:${color}">
+    <div class="ms-top"><span class="ms-eyebrow">Dojo milestone</span><time>${feedAgo(it.createdAt)}</time></div>
+    <div class="ms-body">
+      <span class="ms-medal">${DOJO_TIER_ICON}</span>
+      <div class="ms-head">The Dojo just reached <span>${esc(it.tier)}</span> rank!!</div>
+    </div>
+    ${next ? (() => {
+      // Progress from this rank to the next, using the Dojo's total now (from the live leaderboard).
+      const col = it.stat === 'solved' ? 1 : 2;
+      const now = calPeople.list ? sum(calPeople.list.map((p) => p[it.stat] || 0)) : it.value;
+      const frac = Math.max(0, Math.min(1, (now - it.value) / (next[col] - it.value)));
+      return `<div class="ms-next" style="--next:${DOJO_TIER_COLOR[next[0]]}" title="${Math.max(0, now).toLocaleString()} / ${next[col].toLocaleString()} ${what}">
+        <small class="ms-from"><b>${Number(it.value).toLocaleString()}</b></small>
+        <div class="ms-bar"><div style="width:${(frac * 100).toFixed(1)}%"></div></div>
+        <small class="ms-to"><b>${next[col].toLocaleString()}</b></small></div>
+        <div class="ms-cap" style="--next:${DOJO_TIER_COLOR[next[0]]}"><b>${esc(it.tier)}</b><span>${next[0]}</span></div>`;
+    })() : `<div class="ms-count"><b>${Number(it.value).toLocaleString()}</b> ${what.split(' ')[0]} completed · Top rank!</div>`}
+  </li>`;
+}
+// The player's Dojo profile picture, or their initials when they have none.
+function feedAvatar(it) {
+  const name = (it.displayName || it.username || '?').trim();
+  const initials = name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const img = cloud.pictures && it.username ? `<img src="${esc(cloud.pictures)}/profile/${encodeURIComponent(it.username)}" alt="" loading="lazy">` : '';
+  return `<span class="fd-av">${esc(initials)}${img}</span>`;
+}
+// A missing picture: drop the image so the initials show.
+document.addEventListener('error', (e) => { if (e.target?.matches?.('.fd-av img')) e.target.remove(); }, true);
+async function loadFeed() {
+  if (!cloud.ready || feed.loading) return;
+  feed.loading = true;
+  try {
+    const [res, fol] = await Promise.all([
+      askHost('feed').catch(() => null),
+      feed.following ? null : askHost('following').catch(() => null),
+    ]);
+    if (fol?.ok) feed.following = new Set(fol.data);
+    if (res?.ok) feed.items = res.data.items;
+    feed.fetchedAt = Date.now();
+  } finally {
+    feed.loading = false;
+  }
+  renderFeed();
+}
+function renderFeed() {
+  const box = document.getElementById('newsFeed');
+  if (!box) return;
+  if (!cloud.ready || !feed.items) return void (box.hidden = true);
+  box.hidden = false;
+  const min = lsGet(FEED_MIN_KEY) === '1';
+  const tab = lsGet(FEED_TAB_KEY) === 'friends' ? 'friends' : 'all';
+  const paused = feedSolving();
+  // While solving, keep showing what was there; new items wait.
+  if (!paused || !feed.shown) feed.shown = feed.items;
+  const fid = (it) => `${it.createdAt}|${it.username}|${it.type}`;
+  const me = cloud.username?.toLowerCase();
+  // Dojo milestones show in both tabs and stay pinned on top for a day.
+  const pinned = (it) => it.type === 'milestone' && Date.now() - Date.parse(it.createdAt) < 864e5;
+  const list = feed.shown.filter((it) => tab === 'all' || it.type === 'milestone' || it.username?.toLowerCase() === me || feed.following?.has(it.username));
+  list.sort((a, b) => pinned(b) - pinned(a));
+  const firstRender = !feed.seen.size;
+  const rows = list.slice(0, 40).map((it) => {
+    const id = fid(it);
+    const fresh = !firstRender && !feed.seen.has(id);
+    if (it.type === 'milestone') return milestoneCard(it, fresh);
+    const [icon, line1, line2] = feedText(it);
+    // The time goes on whichever line has room: line 1 for rank-ups, line 2 for set clears.
+    const time = `<time>${feedAgo(it.createdAt)}</time>`;
+    return `<li class="${fresh ? 'fd-new' : ''} fd-${it.type} ${pinned(it) ? 'fd-pin' : ''}"><span class="fd-ic">${icon}</span><span class="fd-txt"><span class="fd-l1">${line1}${it.type === 'rank' ? time : ''}</span><span class="fd-l2"><span>${line2}</span>${it.type === 'rank' ? '' : time}</span></span></li>`;
+  }).join('');
+  for (const it of feed.shown) feed.seen.add(fid(it));
+  const empty = tab === 'friends'
+    ? (feed.following?.size ? 'Nothing from people you follow yet.' : 'Follow people on ChessDojo to see them here.')
+    : 'Nothing yet. Clear a set to get things going!';
+  box.className = `news-feed ${min ? 'min' : ''} ${paused ? 'paused' : ''}`; // paused: every animation in it stops
+  box.innerHTML = `<div class="fd-head">
+      <b>Newsfeed</b>${paused ? '<span class="fd-paused" title="Paused while you solve" aria-label="Paused while you solve"><i></i><i></i></span>' : '<span class="fd-live" title="Live"></span>'}
+      <button type="button" class="fd-min" aria-expanded="${!min}" title="${min ? 'Show' : 'Minimize'} newsfeed"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${min ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'}"/></svg></button>
+    </div>
+    ${min ? '' : `<div class="fd-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="all" aria-selected="${tab === 'all'}" title="Everyone" aria-label="Everyone"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/></svg></button>
+      <button type="button" role="tab" data-tab="friends" aria-selected="${tab === 'friends'}" title="Friends (people you follow)" aria-label="Friends"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2"/><path d="M15.5 5.6a3 3 0 010 5.8M17.5 14.6c2 .7 3.2 2.4 3.5 4.9"/></svg></button>
+    </div>
+    <ul class="fd-list">${rows || `<li class="fd-empty">${empty}</li>`}</ul>`}`;
+  fitFeedLines(box);
+}
+// A second line that's too long (e.g. "Middlegames Apprentice rank!") shrinks a little to fit, down to 10px.
+function fitFeedLines(box) {
+  for (const sp of box.querySelectorAll('.fd-l2 > span')) {
+    let px = 12;
+    while (sp.scrollWidth > sp.clientWidth + 0.5 && px > 10) sp.style.fontSize = `${(px -= 0.5)}px`;
+  }
+}
+document.addEventListener('click', (e) => {
+  const box = e.target.closest?.('#newsFeed');
+  if (!box) return;
+  if (e.target.closest('.fd-min')) {
+    lsSet(FEED_MIN_KEY, lsGet(FEED_MIN_KEY) === '1' ? '0' : '1');
+    return renderFeed();
+  }
+  const t = e.target.closest('[data-tab]');
+  if (t) {
+    lsSet(FEED_TAB_KEY, t.dataset.tab);
+    renderFeed();
+  }
+});
+setInterval(() => {
+  if (document.hidden || !cloud.ready) return;
+  // While solving it still fetches (so "N new · paused" is right) but renderFeed holds the list.
+  if (Date.now() - feed.fetchedAt >= FEED_POLL_MS) loadFeed();
+  else renderFeed(); // times ("2m"), the paused label and leaving pause
+}, 5e3);
 
 // ---- Router ----------------------------------------------------------------
 // Phones show the menu as a sideways-scrolling tab row: keep the current tab in view.
@@ -5171,6 +5324,10 @@ async function showPlay(key, flat) {
     const stageBefore = si >= 0 ? stageProgress(si).frac : 0;
     let bonus = 0;
     const firstClear = stars > 0 && prev === 0;
+    if (firstClear) { // for the news feed (sent with saves; see cloudSummary)
+      const [trk] = splitKey(sessionKey(key));
+      if (TRACKS[trk]) progress.recentClears = [...(progress.recentClears ?? []), { name: theme.name, track: trk, set: flat + 1, stars, accuracy: results.length ? results.filter(Boolean).length / results.length : undefined, at: Date.now() }].slice(-5);
+    }
     if (stars > 0) {
       if (stars > prev) tp.stars[flat] = stars;
       if (prev === 0) bonus += SET_CLEAR_XP;
@@ -5974,6 +6131,9 @@ function mergeProgress(a, b) {
   const reach = (v) => (v === -1 ? Infinity : v ?? 0); // -1 = all done
   const bf = Math.max(reach(a.trainingBackfill), reach(b.trainingBackfill));
   if (bf) out.trainingBackfill = bf === Infinity ? -1 : bf;
+  // Latest set clears for the news feed: both copies', newest 5.
+  const rc = new Map([...(a.recentClears ?? []), ...(b.recentClears ?? [])].map((c) => [`${c.track}|${c.name}|${c.set}`, c]));
+  if (rc.size) out.recentClears = [...rc.values()].sort((x, y) => x.at - y.at).slice(-5);
   // The first cohort kept stays; the latest placement test counts.
   out.seed = older.seed ?? newer.seed;
   if (a.placedFrom || b.placedFrom) out.placedFrom = { ...a.placedFrom, ...b.placedFrom };
@@ -6059,6 +6219,7 @@ async function waitForHost(timeoutMs = 15000) {
       const hi = await Promise.race([askHost('hello'), new Promise((_, no) => setTimeout(no, 700))]);
       cloud.free = !!hi?.free; // free plan: daily time limit (see FREE_DAILY_MS)
       cloud.admin = !!hi?.admin; // admins can remove puzzles on the Top Puzzles page
+      cloud.pictures = typeof hi?.picturesBucket === 'string' ? hi.picturesBucket : null; // newsfeed avatars
       loadVotes(); // the removed-puzzle list, before any set is played
       if (hi?.cohort && hi.cohort !== cloud.cohort) {
         cloud.cohort = hi.cohort; // for the rating start and the starting place
@@ -6087,6 +6248,7 @@ async function cloudLoad() {
   setProgress(next);
   keepSeedCohort();
   cloud.ready = true;
+  loadFeed();
   if (!remote || JSON.stringify(next) !== JSON.stringify(remote)) cloudSaveSoon(0);
   else markUnsynced(false);
   return true;
@@ -6118,6 +6280,7 @@ function cloudSummary() {
     solved: p.solved, setsCleared: p.setsCleared, stars: p.stars, attempts: p.attempts,
     accuracy: p.accuracy, avgMs: p.avgMs, xp: Math.max(0, p.xp),
     tracks: { tactics: track('tactics'), openings: track('openings'), endgames: track('endgames') },
+    recentClears: (progress.recentClears ?? []).slice(-5).map((c) => ({ ...c, name: String(c.name).slice(0, 80) })),
   };
 }
 
