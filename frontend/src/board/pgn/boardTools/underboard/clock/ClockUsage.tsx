@@ -835,6 +835,54 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                     </Box>
                 </Stack>
 
+                <Stack
+                    spacing={0.5}
+                    sx={{
+                        alignItems: 'center',
+                    }}
+                >
+                    <Typography
+                        variant='caption'
+                        sx={{
+                            color: 'text.secondary',
+                        }}
+                    >
+                        {t('totalTimeUsedLabel')}
+                    </Typography>
+                    <Box sx={{ width: 1 }}>
+                        <BarChart
+                            layout='horizontal'
+                            height={120}
+                            hideLegend
+                            margin={{ top: 5, bottom: 5 }}
+                            grid={{ horizontal: true, vertical: true }}
+                            yAxis={[
+                                {
+                                    scaleType: 'band',
+                                    data: [seriesLabels.white, seriesLabels.black],
+                                    tickLabelStyle: { fontSize: 10 },
+                                },
+                            ]}
+                            xAxis={[
+                                {
+                                    min: 0,
+                                    valueFormatter: formatTime,
+                                    tickLabelStyle: { fontSize: 10 },
+                                },
+                            ]}
+                            series={[
+                                {
+                                    label: seriesLabels.totalTime,
+                                    data: [data.whiteSecTotal, data.blackSecTotal],
+                                    colorGetter: ({ dataIndex }) =>
+                                        dataIndex === 0 ? colors.white : colors.black,
+                                    valueFormatter: (value) => formatTime(value ?? 0),
+                                },
+                            ]}
+                        />
+                    </Box>
+                </Stack>
+
                 {showEditor && <ClockEditor setShowTimeControlEditor={setShowTimeControlEditor} />}
 
                 {showTimeControlEditor && (
