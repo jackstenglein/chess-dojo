@@ -751,6 +751,7 @@ export function Overview() {
     const [rangeIndex, setRangeIndex] = useState(5);
     const [grouping, setGrouping] = useState<Period>(RANGES[5].grouping);
     const [activityMetric, setActivityMetric] = useState<'percent' | 'count'>('percent');
+    const [cancelMetric, setCancelMetric] = useState<'percent' | 'count'>('count');
     const [dashboard, setDashboard] = useState<AdminDashboard>();
     const [failed, setFailed] = useState(false);
     const range = RANGES[rangeIndex];
@@ -808,6 +809,14 @@ export function Overview() {
         if (i === undefined) return 0;
         const active = activity.active[tier][i];
         return activityMetric === 'count' ? active : share(active, activity.members[tier][i]);
+    };
+    /** Each period's cancellations as a share of the tier's paid members in that period. */
+    const cancelRates = (tier: AdminPaidTier) => {
+        const counts = perPeriod(cancellations?.[tier] ?? [], buckets);
+        return keys.map((key, k) => {
+            const i = activityIndex.get(key);
+            return i === undefined ? 0 : share(counts[k], activity.members[tier][i]);
+        });
     };
     const formatActivity =
         activityMetric === 'count' ? number : (value: number) => formatPercent(value);
@@ -938,18 +947,54 @@ export function Overview() {
             {cancellations && (
                 <LineCard
                     title='Cancellations'
-                    subtitle={`Paid subscriptions that ended per ${unit}, by tier.`}
+                    subtitle={
+                        cancelMetric === 'count'
+                            ? `Paid subscriptions that ended per ${unit}, by tier.`
+                            : `Share of each tier's paid members whose subscription ended in the ${unit}.`
+                    }
                     keys={keys}
                     grouping={grouping}
-                    format={number}
-                    whole
-                    lines={ADMIN_PAID_TIERS.map((tier) => ({
-                        key: tier,
-                        ...TIER_INFO[tier],
-                        data: perPeriod(cancellations[tier], buckets),
-                        headline: number(sum(cancellations[tier].slice(from))),
-                        note: <Change {...totals(cancellations[tier])} lowerIsBetter />,
-                    }))}
+                    format={cancelMetric === 'count' ? number : (value) => formatPercent(value)}
+                    whole={cancelMetric === 'count'}
+                    lines={ADMIN_PAID_TIERS.map((tier) => {
+                        if (cancelMetric === 'count') {
+                            return {
+                                key: tier,
+                                ...TIER_INFO[tier],
+                                data: perPeriod(cancellations[tier], buckets),
+                                headline: number(sum(cancellations[tier].slice(from))),
+                                note: <Change {...totals(cancellations[tier])} lowerIsBetter />,
+                            };
+                        }
+                        const rates = cancelRates(tier);
+                        return {
+                            key: tier,
+                            ...TIER_INFO[tier],
+                            data: rates,
+                            headline: formatPercent(rates[rates.length - 1] ?? 0),
+                        };
+                    })}
+                    headline={
+                        cancelMetric === 'percent' ? (
+                            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                                Latest {unit}:
+                            </Typography>
+                        ) : undefined
+                    }
+                    action={
+                        <ToggleButtonGroup
+                            size='small'
+                            exclusive
+                            value={cancelMetric}
+                            onChange={(_, value: 'percent' | 'count' | null) =>
+                                value && setCancelMetric(value)
+                            }
+                            data-testid='admin-overview-cancellations-metric'
+                        >
+                            <ToggleButton value='count'>Number</ToggleButton>
+                            <ToggleButton value='percent'>% of tier</ToggleButton>
+                        </ToggleButtonGroup>
+                    }
                     testId='admin-overview-cancellations'
                 />
             )}
