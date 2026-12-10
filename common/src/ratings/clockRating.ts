@@ -13,9 +13,7 @@ export const MAX_MOVE = 50;
 /** The minimum initial time in seconds that the clock must start with to have a clock rating. */
 export const MIN_TIME_CONTROL = 30 * 60; // 30 minutes
 
-const PERFECT_TIME_WITH_INCREMENT = 120; // 2 minutes at end of curve when increment >= 15s
-const PERFECT_TIME_NO_INCREMENT = 300; // 5 minutes at end of curve when increment === 0
-const FULL_INCREMENT_THRESHOLD = 15; // Increment (s) at which 2 minutes is comfortable
+const PERFECT_TIME_AT_MAX_MOVE = 120; // Expected to have 2 minutes at the end of each curve
 const MAX_RATING = 3000; // The rating given if the player has zero area
 
 /**
@@ -33,38 +31,14 @@ export function getTimeRatingMaxMove(timeControls: TimeControl[]): number {
     return moveCount + MAX_MOVE;
 }
 
-function getPerfectTimeAtEnd(increment: number): number {
-    const clampedIncrement = Math.min(Math.max(increment, 0), FULL_INCREMENT_THRESHOLD);
-    const ratio = clampedIncrement / FULL_INCREMENT_THRESHOLD;
-    const diff = PERFECT_TIME_NO_INCREMENT - PERFECT_TIME_WITH_INCREMENT;
-    return PERFECT_TIME_NO_INCREMENT - ratio * diff;
-}
-
-function getCurveSeconds(
-    seconds: number,
-    increment: number,
-    startMove: number,
-    endMove: number,
-    move: number,
-): number {
-    const totalMoves = endMove - startMove;
-    const endSeconds = Math.min(seconds, getPerfectTimeAtEnd(increment));
-    const netClockBudget = seconds - endSeconds;
-    const totalIncrement = increment * totalMoves;
-    const totalBudget = netClockBudget + totalIncrement;
-    const incrementWeight = totalBudget > 0 ? totalIncrement / totalBudget : 0;
-
+function getCurveSeconds(seconds: number, startMove: number, endMove: number, move: number) {
+    const coefficient = (seconds - PERFECT_TIME_AT_MAX_MOVE) / (endMove - startMove) ** 2;
     const remainingMoves = endMove - Math.min(endMove, Math.max(startMove, move));
-    const remainingRatio = remainingMoves / totalMoves;
-    const curveFraction =
-        (1 - incrementWeight) * remainingRatio ** 2 + incrementWeight * remainingRatio;
-
-    return endSeconds + netClockBudget * curveFraction;
+    return coefficient * remainingMoves ** 2 + PERFECT_TIME_AT_MAX_MOVE;
 }
 
 function getPerfectLineState(timeControls: TimeControl[], move: number) {
     let seconds = timeControls[0].seconds ?? 0;
-    let increment = Math.max(0, timeControls[0].increment ?? 0);
     let availableSeconds = seconds;
     let startMove = MIN_MOVE;
     let endMove = MAX_MOVE;
@@ -73,23 +47,18 @@ function getPerfectLineState(timeControls: TimeControl[], move: number) {
     for (let i = 1; i < timeControls.length; i++) {
         const moves = timeControls[i - 1].moves;
         if (!moves) break;
-        const nextMoveCount = moveCount + moves;
-        if (move < nextMoveCount) break;
+        moveCount += moves;
+        if (move < moveCount) break;
 
         const addedSeconds = timeControls[i].seconds ?? 0;
-        seconds =
-            getCurveSeconds(seconds, increment, startMove, endMove, nextMoveCount) + addedSeconds;
-        availableSeconds += increment * (nextMoveCount - moveCount) + addedSeconds;
-        increment = Math.max(0, timeControls[i].increment ?? 0);
-        moveCount = nextMoveCount;
+        seconds = getCurveSeconds(seconds, startMove, endMove, moveCount) + addedSeconds;
+        availableSeconds += addedSeconds;
         startMove = moveCount;
         endMove = startMove + MAX_MOVE;
     }
 
-    availableSeconds += increment * Math.max(0, move - moveCount);
-
     return {
-        seconds: Math.round(getCurveSeconds(seconds, increment, startMove, endMove, move)),
+        seconds: Math.round(getCurveSeconds(seconds, startMove, endMove, move)),
         availableSeconds,
     };
 }

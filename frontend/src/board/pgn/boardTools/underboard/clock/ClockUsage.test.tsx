@@ -76,11 +76,11 @@ describe('ClockUsage ideal line', () => {
         expect(ideal[0]).toEqual({ moveNumber: 5, seconds: 5400 });
         expect(ideal.find((datum) => datum.moveNumber === 40)).toEqual({
             moveNumber: 40,
-            seconds: 2367,
+            seconds: 2181,
         });
         expect(ideal.find((datum) => datum.moveNumber === 65)).toEqual({
             moveNumber: 65,
-            seconds: 907,
+            seconds: 635,
         });
         expect(ideal.at(-1)).toEqual({ moveNumber: 90, seconds: 120 });
         expect(ideal).toHaveLength(86);
