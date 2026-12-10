@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { ApiError } from '../directoryService/api';
-import { checkGuess } from './guess';
+import { checkGuess, PLAYED_ELSEWHERE_MS, seenElsewhere } from './guess';
 import { parseRoundPgn } from './lichess';
 
 const HEADERS = '[Event "WCC"]\n[White "Sindarov, Javokhir"]\n[Black "Gukesh D"]\n';
@@ -81,6 +81,24 @@ describe('checkGuess', () => {
     it('rejects guesses once the game is over', () => {
         const over = parseRoundPgn(`${HEADERS}[Result "1/2-1/2"]\n\n1. e4 1/2-1/2\n`);
         expect(statusOf(() => checkGuess(over, 2, 'c7c5'))).toBe(409);
+    });
+});
+
+describe('seenElsewhere', () => {
+    const now = Date.parse('2026-12-10T16:00:00.000Z');
+    const ago = (ms: number) => new Date(now - ms).toISOString();
+
+    it('allows a move no server has seen', () => {
+        expect(seenElsewhere(undefined, now)).toBe(false);
+    });
+
+    it('blocks a move another server saw a moment ago', () => {
+        expect(seenElsewhere(ago(3000), now)).toBe(true);
+    });
+
+    it('ignores an old mark for a move Lichess took back', () => {
+        expect(seenElsewhere(ago(PLAYED_ELSEWHERE_MS), now)).toBe(false);
+        expect(seenElsewhere(ago(10 * 60_000), now)).toBe(false);
     });
 });
 
