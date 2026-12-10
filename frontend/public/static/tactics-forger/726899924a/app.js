@@ -3553,7 +3553,7 @@ function weekTraining(from, to, eng) {
   return { n, ok, ms, med, acc: n ? ok / n : null, expAcc: n ? exp / n : null, avgRating, fresh: atts.filter((x) => !x.a[5]?.seen).length };
 }
 // The Stats page's two tabs.
-const statsTabs = (on) => `<div class="seg-tabs stats-tabs"><a href="#/stats" class="${on === 'overview' ? 'on' : ''}">Overview</a><a href="#/stats/weekly" class="${on === 'weekly' ? 'on' : ''}">Weekly report</a><a href="#/stats/sessions" class="${on === 'sessions' ? 'on' : ''}">Sessions</a></div>`;
+const statsTabs = (on) => `<div class="seg-tabs stats-tabs head-tabs"><a href="#/stats" class="${on === 'overview' ? 'on' : ''}">Overview</a><a href="#/stats/weekly" class="${on === 'weekly' ? 'on' : ''}">Weekly report</a><a href="#/stats/sessions" class="${on === 'sessions' ? 'on' : ''}">Sessions</a></div>`;
 // Every weekly update so far, newest first.
 const pastUpdates = () => { const out = []; for (let u = lastUpdate(); u != null && u >= WEEKLY.start; u -= WEEKLY.every) out.push(u); return out; };
 async function showWeekly(pick = null) {
@@ -4021,7 +4021,7 @@ async function findVotedPuzzle(id, k) {
 // Top Puzzles page: the best voted puzzles (score above 0), then the worst (below 0), each in its
 // own table. Both sort by the same column (score by default).
 // Leaderboard tabs: players, and the Top Puzzles page.
-const leaderboardTabs = (on) => `<div class="seg-tabs stats-tabs"><a href="#/leaderboard" class="${on === 'players' ? 'on' : ''}">Players</a><a href="#/leaderboard/puzzles" class="${on === 'puzzles' ? 'on' : ''}">Top Puzzles</a></div>`;
+const leaderboardTabs = (on) => `<div class="seg-tabs stats-tabs head-tabs"><a href="#/leaderboard" class="${on === 'players' ? 'on' : ''}">Players</a><a href="#/leaderboard/puzzles" class="${on === 'puzzles' ? 'on' : ''}">Top Puzzles</a></div>`;
 async function showTopPuzzles() {
   const ts = (progress.settings.topPuzzles ??= { sort: 'score' });
   const page = el(`<div class="practice-page top-puzzles">
