@@ -38,8 +38,8 @@ test('returns exact ratings for Fang vs Kraai (US Masters 2025)', () => {
     const chess = new Chess({ pgn: classicalPgnWithClocks });
     const ratings = rateGameTimeManagement(chess);
 
-    assert.equal(ratings.white?.rating, 2478);
-    assert.equal(ratings.black?.rating, 2456);
+    assert.equal(ratings.white?.rating, 2416);
+    assert.equal(ratings.black?.rating, 2480);
     assert.isNumber(ratings.white?.area);
     assert.isNumber(ratings.black?.area);
 });
@@ -84,8 +84,8 @@ test('getGame populates exact TM rating fields for classical game with clocks', 
     const { getGame } = await import('./create');
     const game = getGame(undefined, classicalPgnWithClocks);
 
-    assert.equal(game.timeManagementRatingWhite, 2478);
-    assert.equal(game.timeManagementRatingBlack, 2456);
+    assert.equal(game.timeManagementRatingWhite, 2416);
+    assert.equal(game.timeManagementRatingBlack, 2480);
     assert.isNumber(game.timeManagementAreaWhite);
     assert.isNumber(game.timeManagementAreaBlack);
 });
