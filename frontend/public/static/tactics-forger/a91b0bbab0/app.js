@@ -1921,6 +1921,7 @@ function fitFeedHeight(box = document.getElementById('newsFeed')) {
   if (!list) return;
   list.style.maxHeight = '';
   list.style.gap = '';
+  box.classList.remove('fitted');
   const room = list.clientHeight;
   // Older-than-a-day entries only fill the room: drop the ones that would need scrolling.
   const bottomOf = (li) => li.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop;
@@ -1928,7 +1929,9 @@ function fitFeedHeight(box = document.getElementById('newsFeed')) {
     if (bottomOf(li) <= room + 0.5) break;
     li.remove();
   }
-  if (!room || list.scrollHeight <= room + 1) return;
+  // Once fitted the feed ends at its last card (tabs right under it); the logo below takes the rest.
+  if (!room) return;
+  if (list.scrollHeight <= room + 1) return void box.classList.add('fitted');
   let fit = 0, n = 0;
   for (const li of list.children) {
     const bottom = bottomOf(li);
@@ -1941,6 +1944,7 @@ function fitFeedHeight(box = document.getElementById('newsFeed')) {
   const extra = n > 1 ? Math.min(8, (room - fit) / (n - 1)) : 0;
   if (extra > 0.5) list.style.gap = `${parseFloat(getComputedStyle(list).rowGap) + extra}px`;
   list.style.maxHeight = `${fit + extra * (n - 1)}px`;
+  box.classList.add('fitted');
 }
 let feedResizeT = 0;
 window.addEventListener('resize', () => { clearTimeout(feedResizeT); feedResizeT = setTimeout(renderFeed, 150); }); // redraw: a taller window has room for more
