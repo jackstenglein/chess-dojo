@@ -4,6 +4,7 @@ import {
     calculateTimeRating,
     getPerfectLineSeconds,
     getTimeRatingMaxMove,
+    getTimeRatingStartMove,
 } from './clockRating';
 
 const twoTimeControls = [{ seconds: 5400, moves: 40 }, { seconds: 1800 }];
@@ -14,6 +15,13 @@ describe('getPerfectLineSeconds', () => {
         assert.equal(getPerfectLineSeconds([{ seconds: 5400 }], 40), 381);
         assert.equal(getPerfectLineSeconds([{ seconds: 5400 }], 50), 120);
         assert.throws(() => getPerfectLineSeconds([{ seconds: 5400 }], 51));
+    });
+
+    test('anchors the curve to a custom startMove', () => {
+        assert.equal(getPerfectLineSeconds([{ seconds: 5400 }], 12, 12), 5400);
+        assert.equal(getPerfectLineSeconds([{ seconds: 5400 }], 30, 12), 1583);
+        assert.equal(getPerfectLineSeconds([{ seconds: 5400 }], 50, 12), 120);
+        assert.throws(() => getPerfectLineSeconds([{ seconds: 5400 }], 11, 12));
     });
 
     test('preserves the original curve before the second control', () => {
@@ -53,6 +61,50 @@ describe('getPerfectLineSeconds', () => {
     });
 });
 
+describe('getTimeRatingStartMove', () => {
+    test('anchors to the first move >= 5 where either player spends at least 90 seconds', () => {
+        const timeControls = [{ seconds: 5400 }];
+        const white: ClockDatum[] = Array.from({ length: 20 }, (_, m) => ({
+            seconds: m < 10 ? 5400 : 5400 - (m - 9) * 30,
+        }));
+        const black: ClockDatum[] = Array.from({ length: 20 }, (_, m) => ({
+            seconds: m < 12 ? 5400 : 5280,
+        }));
+
+        assert.equal(getTimeRatingStartMove(timeControls, white, black), 12);
+    });
+
+    test('accounts for increment when measuring time spent per move', () => {
+        const timeControls = [{ seconds: 5400, increment: 30 }];
+        // Dropping 60s on clock with +30s increment = 90s spent on move 8
+        const white: ClockDatum[] = Array.from({ length: 16 }, (_, m) => ({
+            seconds: m < 8 ? 5400 : 5340,
+        }));
+        const black: ClockDatum[] = Array.from({ length: 16 }, () => ({ seconds: 5400 }));
+
+        assert.equal(getTimeRatingStartMove(timeControls, white, black), 8);
+    });
+
+    test('ignores long thinks before move 5 (such as arriving late on move 1)', () => {
+        const timeControls = [{ seconds: 5400 }];
+        const white: ClockDatum[] = Array.from({ length: 16 }, (_, m) => ({
+            seconds: m === 0 ? 5400 : m < 9 ? 5100 : 5000,
+        }));
+        const black: ClockDatum[] = Array.from({ length: 16 }, () => ({ seconds: 5400 }));
+
+        assert.equal(getTimeRatingStartMove(timeControls, white, black), 9);
+    });
+
+    test('caps startMove at 15 when neither player spends 90 seconds early', () => {
+        const timeControls = [{ seconds: 5400 }];
+        const fastClock: ClockDatum[] = Array.from({ length: 25 }, (_, m) => ({
+            seconds: 5400 - m * 20,
+        }));
+
+        assert.equal(getTimeRatingStartMove(timeControls, fastClock, fastClock), 15);
+    });
+});
+
 describe('getTimeRatingMaxMove', () => {
     test('keeps the single-control cutoff and extends later controls', () => {
         assert.equal(getTimeRatingMaxMove([{ seconds: 5400 }]), 50);
@@ -87,6 +139,17 @@ describe('calculateTimeRating', () => {
 
     test('gives the ideal two-control clock the maximum rating', () => {
         assert.deepEqual(calculateTimeRating(twoTimeControls, idealTwoControlClock), {
+            rating: 3000,
+            area: 0,
+        });
+    });
+
+    test('gives maximum rating when following a curve anchored to a later startMove', () => {
+        const timeControls = [{ seconds: 5400 }];
+        const idealFrom12: ClockDatum[] = Array.from({ length: 51 }, (_, move) => ({
+            seconds: move < 12 ? 5400 : getPerfectLineSeconds(timeControls, move, 12),
+        }));
+        assert.deepEqual(calculateTimeRating(timeControls, idealFrom12, 12), {
             rating: 3000,
             area: 0,
         });
