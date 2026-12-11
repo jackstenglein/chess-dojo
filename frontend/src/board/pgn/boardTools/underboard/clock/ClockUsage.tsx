@@ -6,15 +6,7 @@ import { useLightMode } from '@/style/useLightMode';
 import { Chess, Event, EventType, Move } from '@jackstenglein/chess';
 import { clockToSeconds } from '@jackstenglein/chess-dojo-common/src/pgn/clock';
 import { Edit, Person } from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    IconButton,
-    Stack,
-    Tooltip,
-    Typography,
-} from '@mui/material';
+import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { green, grey, lime } from '@mui/material/colors';
 import {
     AxisValueFormatterContext,
@@ -40,7 +32,6 @@ import {
     MIN_MOVE,
     MIN_TIME_CONTROL,
 } from './rating/clockRating';
-
 
 const plyToMoveNumber = (ply: number): number => {
     if (ply < 1) {
@@ -750,7 +741,6 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                         </Box>
                     </Stack>
                 </Card>
-
 
                 <Card variant='outlined' sx={{ p: 1.5, borderRadius: 2 }}>
                     <Stack spacing={0.5}>
