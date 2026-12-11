@@ -139,6 +139,7 @@ describe('GamePage side tabs', () => {
             underboardTabs: [
                 DefaultUnderboardTab.Directories,
                 DefaultUnderboardTab.Tags,
+                DefaultUnderboardTab.Editor,
                 DefaultUnderboardTab.Comments,
                 DefaultUnderboardTab.Explorer,
                 DefaultUnderboardTab.Clocks,
@@ -152,6 +153,7 @@ describe('GamePage side tabs', () => {
                 DefaultUnderboardTab.Directories,
                 DefaultUnderboardTab.PgnText,
                 DefaultUnderboardTab.Tags,
+                DefaultUnderboardTab.Editor,
                 DefaultUnderboardTab.Comments,
                 DefaultUnderboardTab.Explorer,
                 DefaultUnderboardTab.Clocks,
@@ -174,7 +176,22 @@ describe('GamePage side tabs', () => {
         renderWithIntl(<GamePage cohort='dojo' id='game1' />);
 
         expect(pgnBoardProps[0]).toMatchObject({
-            rightTabs: [DefaultUnderboardTab.PgnText, DefaultUnderboardTab.Explorer],
+            rightTabs: [
+                DefaultUnderboardTab.PgnText,
+                DefaultUnderboardTab.Editor,
+                DefaultUnderboardTab.Explorer,
+            ],
+        });
+    });
+
+    it('shows the Edit tab only to the game owner', () => {
+        authState.user = { username: 'someone-else', displayName: 'Someone Else' };
+
+        renderWithIntl(<GamePage cohort='dojo' id='game1' />);
+
+        expect(pgnBoardProps[0]).toMatchObject({
+            underboardTabs: expect.not.arrayContaining([DefaultUnderboardTab.Editor]) as unknown,
+            sidePanelTabs: expect.not.arrayContaining([DefaultUnderboardTab.Editor]) as unknown,
         });
     });
 
