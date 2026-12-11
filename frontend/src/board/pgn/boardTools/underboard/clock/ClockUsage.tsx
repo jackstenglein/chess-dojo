@@ -544,6 +544,9 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 spacing={2.5}
                 sx={{
                     height: 1,
+                    // The panel scrolls, so the charts keep their full height
+                    // instead of being squeezed to fit it.
+                    '& > *': { flexShrink: 0 },
                 }}
             >
                 <Stack spacing={0.25}>
