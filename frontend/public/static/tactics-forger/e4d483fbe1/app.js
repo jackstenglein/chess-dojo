@@ -1456,10 +1456,15 @@ function refreshCalCard({ live = false } = {}) {
 }
 function loadCalPeople(live) {
   if (calPeople.loading) return;
+  // On chessdojo.club, wait until the site has signed you in (cloudLoad asks again then): asked
+  // earlier, the request fails and only your own row would come back.
+  if (HOSTED && !cloud.ready) return;
   calPeople.loading = true;
   calPeople.triedAt = Date.now();
   COHORT_SOURCES[COHORT_SOURCE].load({ live })
     .then((ps) => {
+      // Only your own row (the request failed): not the Dojo. Keep what we had and try again later.
+      if (ps.partial) return;
       const fresh = calPeople.list != null;
       calPeople.list = ps; calPeople.fetchedAt = Date.now();
       if (fresh && live) rerenderCommunityViews();
@@ -1790,7 +1795,14 @@ function showDojo() {
   // When each rank was reached (Dojo milestones are kept for good).
   if (HOSTED && cloud.ready && !dojoMilestones) askHost('feed', { kind: 'milestones', limit: 60 }).then((r) => { if (r?.ok) { dojoMilestones = r.data.items; fill(); } }).catch(() => {});
   if (calPeople.list) fill();
-  else { loadCalPeople(true); const t = setInterval(() => { if (calPeople.list || !page.isConnected) { clearInterval(t); fill(); } }, 300); }
+  else {
+    loadCalPeople(true);
+    // Fill once everyone's numbers arrive; if the request fails, ask again every few seconds.
+    const t = setInterval(() => {
+      if (calPeople.list || !page.isConnected) { clearInterval(t); fill(); }
+      else if (!calPeople.loading && Date.now() - (calPeople.triedAt ?? 0) > 5e3) loadCalPeople(true);
+    }, 300);
+  }
 }
 // A missing picture: drop the image so the initials show.
 document.addEventListener('error', (e) => { if (e.target?.matches?.('.fd-av img')) e.target.remove(); }, true);
@@ -4397,13 +4409,15 @@ const COHORT_SOURCES = {
     async load({ live = false } = {}) {
       const [me] = await COHORT_SOURCES.local.load();
       const res = await liveLeaderboard({ force: live });
-      if (!res) return [me];
+      // Who you are: from the reply, or from the progress load if that finished since.
+      const me_ = (res?.username || cloud.username)?.toLowerCase();
+      // Without the list, or without knowing which row is yours, there's only your own row to show.
+      if (!res || !me_) return Object.assign([me], { partial: true });
       // One row per player, and never yours: that's the "you" row, with this device's numbers.
-      const me_ = res.username?.toLowerCase();
       const seen = new Set();
       const rows = res.players.filter((p) => !seen.has(p.username) && seen.add(p.username));
       const mine = rows.find((p) => p.username?.toLowerCase() === me_);
-      const others = (me_ ? rows.filter((p) => p.username?.toLowerCase() !== me_) : []).map((p) => ({
+      const others = rows.filter((p) => p.username?.toLowerCase() !== me_).map((p) => ({
         id: p.username, name: p.displayName, cohort: p.cohort,
         solved: p.solved, setsCleared: p.setsCleared, stars: p.stars, accuracy: p.accuracy, avgMs: p.avgMs,
         rating: p.tracks?.tactics?.rating ?? null, openingsRating: p.tracks?.openings?.rating ?? null,
@@ -6525,6 +6539,7 @@ async function cloudLoad() {
   keepSeedCohort();
   cloud.ready = true;
   loadFeed();
+  loadCalPeople(true); // everyone's numbers (dashboard card, Leaderboard → Dojo), now that you're signed in
   if (!remote || JSON.stringify(next) !== JSON.stringify(remote)) cloudSaveSoon(0);
   else markUnsynced(false);
   return true;
