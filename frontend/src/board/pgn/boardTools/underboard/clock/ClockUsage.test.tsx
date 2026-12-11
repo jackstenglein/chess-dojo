@@ -45,6 +45,17 @@ vi.mock('@mui/x-charts', async (importOriginal) => ({
             )}
         </pre>
     ),
+    BarChart: ({
+        layout,
+        series,
+    }: {
+        layout?: string;
+        series: { label?: string; data?: (number | null)[] }[];
+    }) => (
+        <pre data-testid={layout === 'horizontal' ? 'total-time-chart' : 'move-time-chart'}>
+            {JSON.stringify(series.map(({ label, data }) => ({ label, data })))}
+        </pre>
+    ),
 }));
 
 function renderClock(timeControl: string, moveCount = 95) {
@@ -226,5 +237,67 @@ describe('ClockUsage click-to-move', () => {
             expect(click(xOf(2), clockY(0) + 5)).toBeUndefined();
             expect(click(xOf(4), 100)).toBeUndefined();
         });
+    });
+});
+
+describe('ClockUsage missing clock annotations', () => {
+    afterEach(cleanup);
+
+    function renderPgn(pgn: string) {
+        mocks.chess = new Chess({ pgn });
+        render(
+            <NextIntlClientProvider
+                locale='en'
+                messages={{
+                    analysisBoard: {
+                        underboard: { clock: messages.analysisBoard.underboard.clock },
+                    },
+                }}
+            >
+                <ClockUsage />
+            </NextIntlClientProvider>,
+        );
+
+        const moveTime = JSON.parse(screen.getByTestId('move-time-chart').textContent ?? '[]') as {
+            label: string;
+            data: number[];
+        }[];
+        const totalTime = JSON.parse(
+            screen.getByTestId('total-time-chart').textContent ?? '[]',
+        ) as {
+            label: string;
+            data: number[];
+        }[];
+        return { moveTime, totalTime };
+    }
+
+    it('does not add phantom increment bars or total time for trailing missing clk tags', () => {
+        const { moveTime, totalTime } = renderPgn(
+            '[TimeControl "3600+30"]\n\n1. d4 {[%clk 0:59:30]} d5 {[%clk 0:59:00]} 2. c4 {[%clk 0:58:00]} e6 {[%clk 0:57:30]} 3. Nc3 Nf6 4. Nf3 Be7 *',
+        );
+
+        expect(moveTime.find((s) => s.label === 'White')?.data).toEqual([60, 120, 0, 0]);
+        expect(moveTime.find((s) => s.label === 'Black')?.data).toEqual([-90, -120, 0, 0]);
+        expect(totalTime[0]?.data).toEqual([180, 210]);
+    });
+
+    it('defers increment across a mid-game missing clk tag until the next recorded clock', () => {
+        const { moveTime, totalTime } = renderPgn(
+            '[TimeControl "3600+30"]\n\n1. d4 {[%clk 0:59:00]} d5 {[%clk 0:59:00]} 2. c4 {[%clk 0:58:00]} e6 3. Nc3 {[%clk 0:57:00]} Nf6 {[%clk 0:57:00]} *',
+        );
+
+        expect(moveTime.find((s) => s.label === 'White')?.data).toEqual([90, 90, 90]);
+        expect(moveTime.find((s) => s.label === 'Black')?.data).toEqual([-90, 0, -180]);
+        expect(totalTime[0]?.data).toEqual([270, 270]);
+    });
+
+    it('reports zero move time and total time when no moves have clk annotations', () => {
+        const { moveTime, totalTime } = renderPgn(
+            '[TimeControl "3600+30"]\n\n1. e4 e5 2. Nf3 Nc6 *',
+        );
+
+        expect(moveTime.find((s) => s.label === 'White')?.data).toEqual([0, 0]);
+        expect(moveTime.find((s) => s.label === 'Black')?.data).toEqual([0, 0]);
+        expect(totalTime[0]?.data).toEqual([0, 0]);
     });
 });

@@ -351,6 +351,8 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
         let whiteSecTotal = 0;
         let blackSecTotal = 0;
         let hasClockData = false;
+        let pendingWhiteBonus = 0;
+        let pendingBlackBonus = 0;
 
         const moves = chess.history();
         for (let i = 0; i < moves.length; i += 2) {
@@ -394,23 +396,35 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 move: moves[i + 1] ? moves[i + 1] : moves[i],
             });
 
-            whiteTimePerMove.push({
-                moveNumber: i / 2 + 1,
-                seconds:
+            pendingWhiteBonus += additionalTime + bonus;
+            let whiteSeconds = 0;
+            if (firstTime !== undefined) {
+                whiteSeconds =
                     whiteClockDisplay[whiteClockDisplay.length - 2].seconds -
                     whiteClockDisplay[whiteClockDisplay.length - 1].seconds +
-                    additionalTime +
-                    bonus,
+                    pendingWhiteBonus;
+                pendingWhiteBonus = 0;
+            }
+            whiteTimePerMove.push({
+                moveNumber: i / 2 + 1,
+                seconds: whiteSeconds,
                 move: moves[i],
             });
+
+            let blackSeconds = 0;
+            if (moves[i + 1]) {
+                pendingBlackBonus += additionalTime + bonus;
+                if (secondTime !== undefined) {
+                    blackSeconds =
+                        blackClockDisplay[blackClockDisplay.length - 2].seconds -
+                        blackClockDisplay[blackClockDisplay.length - 1].seconds +
+                        pendingBlackBonus;
+                    pendingBlackBonus = 0;
+                }
+            }
             blackTimePerMove.push({
                 moveNumber: i / 2 + 1,
-                seconds: !moves[i + 1]
-                    ? 0
-                    : blackClockDisplay[blackClockDisplay.length - 2].seconds -
-                      blackClockDisplay[blackClockDisplay.length - 1].seconds +
-                      additionalTime +
-                      bonus,
+                seconds: blackSeconds,
                 move: moves[i + 1] ? moves[i + 1] : moves[i],
             });
 
