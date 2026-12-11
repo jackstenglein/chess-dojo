@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 describe('aggregateDirectoryTimeManagement', () => {
-    it('applies games in date order so later games use the Elo adjustment', () => {
+    it('applies games in date order so later games use the EWMA adjustment', () => {
         const early = Array.from({ length: 10 }, (_, index) => ({
             date: '2020.01.01',
             createdAt: `2020-01-01T00:00:0${index}.000Z`,
@@ -71,7 +71,7 @@ describe('aggregateDirectoryTimeManagement', () => {
             ...early,
         ]);
 
-        expect(rating).toEqual({ currentRating: 1984, numGames: 11, area: 0 });
+        expect(rating).toEqual({ currentRating: 1850, numGames: 11, area: 0 });
     });
 
     it('skips games without a time management rating', () => {
