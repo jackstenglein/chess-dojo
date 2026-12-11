@@ -1,24 +1,23 @@
 import { useReconcile } from '@/board/Board';
-import { getStandardNag } from '@/board/pgn/Nag';
 import { useChess } from '@/board/pgn/PgnBoard';
 import { RabbitIcon } from '@/style/RabbitIcon';
 import { TurtleIcon } from '@/style/TurtleIcon';
 import { useLightMode } from '@/style/useLightMode';
 import { Chess, Event, EventType, Move } from '@jackstenglein/chess';
 import { clockToSeconds } from '@jackstenglein/chess-dojo-common/src/pgn/clock';
-import { Edit } from '@mui/icons-material';
+import { Edit, Person } from '@mui/icons-material';
 import {
     Box,
     Card,
     CardContent,
-    Checkbox,
     FormControlLabel,
     IconButton,
     Stack,
+    Switch,
     Tooltip,
     Typography,
 } from '@mui/material';
-import { green, grey, lime, orange, pink } from '@mui/material/colors';
+import { green, grey, lime } from '@mui/material/colors';
 import {
     AxisValueFormatterContext,
     BarChart,
@@ -31,7 +30,7 @@ import {
     useYAxes,
 } from '@mui/x-charts';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import { TimeControlEditor } from '../tags/TimeControlEditor';
 import ClockEditor from './ClockEditor';
@@ -45,36 +44,10 @@ import {
     MIN_TIME_CONTROL,
 } from './rating/clockRating';
 
-const showEvalInClockGraph = {
-    key: 'showEvalInClockGraph',
-    default: true,
-} as const;
-
 const showIdealClockUsage = {
     key: 'showIdealClockUsage',
-    default: false,
+    default: true,
 } as const;
-
-const nagEvals: Record<string, number> = {
-    $10: 0, // equal
-    $13: 0, // unclear
-    $14: 1, // white is slightly better
-    $15: -1, // black is slightly better
-    $16: 2, // white is better
-    $17: -2, // black is better
-    $18: 3, // white is winning
-    $19: -3, // black is winning
-};
-
-function getEvalValue(nags?: string[]): number | undefined {
-    for (const nag of nags ?? []) {
-        const n = getStandardNag(nag);
-        if (nagEvals[n] !== undefined) {
-            return nagEvals[n];
-        }
-    }
-    return undefined;
-}
 
 const plyToMoveNumber = (ply: number): number => {
     if (ply < 1) {
@@ -87,35 +60,13 @@ export interface Datum {
     moveNumber: number;
     seconds: number;
     move: Move | null;
-    eval?: number;
-}
-
-function formatEval(value: number): string {
-    switch (value) {
-        case -3:
-            return '−+';
-        case -2:
-            return '∓';
-        case -1:
-            return '⩱';
-        case 0:
-            return '= / ∞';
-        case 1:
-            return '⩲';
-        case 2:
-            return '±';
-        case 3:
-            return '+−';
-        default:
-            return `${value}`;
-    }
 }
 
 export interface RemainingSeries {
     id: string;
     label: string;
     color: string;
-    yAxisId: 'clock' | 'eval';
+    yAxisId: 'clock';
     values: (number | null)[];
     moves: (Move | null)[];
 }
@@ -133,9 +84,24 @@ export function getRemainingSeries(
         id,
         label,
         color,
-        yAxisId: id === 'eval' ? 'eval' : 'clock',
-        values: aligned.map((d) => (id === 'eval' ? d?.eval : d?.seconds) ?? null),
+        yAxisId: 'clock',
+        values: aligned.map((d) => d?.seconds ?? null),
         moves: aligned.map((d) => d?.move ?? null),
+    };
+}
+
+/**
+ * Returns the upper and lower clock bounds (in seconds) of the green "Ideal Pace Zone"
+ * margin-of-error band around the ideal clock curve at a given move.
+ */
+export function getPaceZoneBounds(
+    idealSeconds: number,
+    initialSeconds: number,
+): { upper: number; lower: number } {
+    const margin = Math.round(0.12 * idealSeconds + 0.03 * initialSeconds);
+    return {
+        upper: idealSeconds + margin,
+        lower: Math.max(0, idealSeconds - margin),
     };
 }
 
@@ -191,6 +157,19 @@ export function formatTime(value: number): string {
     const seconds = (value % 3600) % 60;
     result += seconds.toLocaleString(undefined, { minimumIntegerDigits: 2 });
     return result;
+}
+
+function formatShortTime(value: number, showZeroUnit = true): string {
+    if (value === 0) {
+        return showZeroUnit ? '0m' : '0';
+    }
+    const sign = value < 0 ? '-' : '';
+    const abs = Math.abs(value);
+    if (abs >= 60) {
+        const minutes = Math.round(abs / 60);
+        return `${sign}${minutes}m`;
+    }
+    return `${sign}${Math.round(abs)}s`;
 }
 
 export function getInitialClock(timeControl?: string): number {
@@ -263,23 +242,20 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
     const [forceRender, setForceRender] = useState(0);
     const reconcile = useReconcile();
     const [showTimeControlEditor, setShowTimeControlEditor] = useState(false);
-    const [showEval, setShowEval] = useLocalStorage<boolean>(
-        showEvalInClockGraph.key,
-        showEvalInClockGraph.default,
-    );
     const [showIdealClock, setShowIdealClock] = useLocalStorage<boolean>(
         showIdealClockUsage.key,
         showIdealClockUsage.default,
     );
 
     const timeControls = chess?.header().tags.TimeControl?.items;
+    const whiteElo = chess?.header().getRawValue('WhiteElo') || undefined;
+    const blackElo = chess?.header().getRawValue('BlackElo') || undefined;
 
     const seriesLabels = useMemo(
         () => ({
             white: t('whiteLabel'),
             black: t('blackLabel'),
             ideal: t('idealClockSeriesLabel'),
-            eval: t('evalSeriesLabel'),
             totalTime: t('totalTimeLabel'),
         }),
         [t],
@@ -287,17 +263,15 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
 
     const colors = light
         ? {
-              white: pink[200],
-              black: '#212121',
-              ideal: green[500],
-              eval: orange[300],
+              white: '#475569',
+              black: '#0284c7',
+              ideal: green[600],
               currentMove: grey[600],
           }
         : {
-              white: 'white',
-              black: 'rgb(15, 131, 171)',
-              ideal: green[500],
-              eval: pink[200],
+              white: '#f8fafc',
+              black: '#38bdf8',
+              ideal: '#4ade80',
               currentMove: lime[100],
           };
 
@@ -332,10 +306,11 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 blackClockRating: -1,
                 blackClockArea: 0,
                 timeRatingEnabled: false,
+                initialTimeControl: 0,
+                incrementSeconds: 0,
                 whiteClock: [],
                 blackClock: [],
                 idealClock: [],
-                evalData: [],
                 currentMoveNumber: undefined,
                 whiteTimePerMove: [],
                 blackTimePerMove: [],
@@ -346,6 +321,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
 
         let timeControl = timeControls?.[0] ?? {};
         const initialTimeControl = timeControl.seconds ?? 0;
+        const incrementSeconds = Math.max(0, timeControl.increment ?? 0);
         const maxRatedMove = getTimeRatingMaxMove(timeControls ?? [{}]);
 
         let timeControlIdx = 0;
@@ -363,15 +339,6 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 moveNumber: 0,
                 seconds: timeControl.seconds || 0,
                 move: null,
-            },
-        ];
-
-        const evalData: Datum[] = [
-            {
-                moveNumber: 0,
-                move: null,
-                eval: 0,
-                seconds: 0,
             },
         ];
 
@@ -425,17 +392,6 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                         ? secondTime
                         : blackClockDisplay[blackClockDisplay.length - 1].seconds,
                 move: moves[i + 1] ? moves[i + 1] : moves[i],
-            });
-
-            evalData.push({
-                moveNumber: i / 2 + 1,
-                move: moves[i + 1] ?? moves[i],
-                eval:
-                    getEvalValue(moves[i + 1]?.nags) ??
-                    getEvalValue(moves[i]?.nags) ??
-                    evalData.at(-1)?.eval ??
-                    0,
-                seconds: 0,
             });
 
             whiteTimePerMove.push({
@@ -513,10 +469,11 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             blackClockRating,
             blackClockArea,
             timeRatingEnabled: whiteClockRating >= 0 || blackClockRating >= 0,
+            initialTimeControl,
+            incrementSeconds,
             whiteClock: whiteClockDisplay,
             blackClock: blackClockDisplay,
             idealClock: perfectLine,
-            evalData,
             currentMoveNumber: chess.isInMainline() ? currentLineMoveNumber : undefined,
             whiteTimePerMove,
             blackTimePerMove,
@@ -540,11 +497,12 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
     };
 
     const moveNumbers = data.whiteClock.map((d) => d.moveNumber);
+    const totalMoves = Math.max(0, moveNumbers.length - 1);
     const remainingSeries = [
         getRemainingSeries('white', seriesLabels.white, colors.white, data.whiteClock, moveNumbers),
         getRemainingSeries('black', seriesLabels.black, colors.black, data.blackClock, moveNumbers),
     ];
-    if (showIdealClock) {
+    if (showIdealClock && data.idealClock.length > 0) {
         remainingSeries.push(
             getRemainingSeries(
                 'ideal',
@@ -555,24 +513,40 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             ),
         );
     }
-    if (showEval) {
-        remainingSeries.push(
-            getRemainingSeries('eval', seriesLabels.eval, colors.eval, data.evalData, moveNumbers),
-        );
-    }
+
+    const whiteMoveTimeData = data.whiteTimePerMove.map((d) => Math.max(0, d.seconds));
+    const blackMoveTimeData = data.blackTimePerMove.map((d) => -Math.max(0, d.seconds));
+    const rawMaxMoveSeconds = Math.max(
+        60,
+        ...whiteMoveTimeData,
+        ...blackMoveTimeData.map(Math.abs),
+    );
+    const maxMoveSeconds = Math.ceil(rawMaxMoveSeconds / 60) * 60;
+
+    const whiteRemainingEnd = data.whiteClock.at(-1)?.seconds;
+    const blackRemainingEnd = data.blackClock.at(-1)?.seconds;
 
     const moveValueFormatter = (value: number, context: AxisValueFormatterContext) =>
         context.location === 'tooltip' ? t('moveTooltip', { value }) : `${value}`;
+    const formatClockAxis = (value: number) => formatShortTime(value, true);
+    const formatMoveTimeAxis = (value: number) => formatShortTime(value, false);
+    const formatClockTooltip = (value: number | null) =>
+        value === null ? null : formatTime(value);
+
+    const paceZoneLabel =
+        data.incrementSeconds > 0
+            ? `Ideal Pace Zone (with +${data.incrementSeconds}s)`
+            : 'Ideal Pace Zone';
 
     return (
         <CardContent sx={{ height: 1 }}>
             <Stack
-                spacing={4}
+                spacing={2.5}
                 sx={{
                     height: 1,
                 }}
             >
-                <Stack>
+                <Stack spacing={0.25}>
                     <Stack
                         direction='row'
                         spacing={0.5}
@@ -580,13 +554,23 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                             alignItems: 'center',
                         }}
                     >
-                        <Typography variant='subtitle1'>{t('timeControlLabel')}</Typography>
+                        <Typography
+                            variant='caption'
+                            sx={{
+                                color: 'text.secondary',
+                                fontWeight: 600,
+                                letterSpacing: '0.06em',
+                                textTransform: 'uppercase',
+                            }}
+                        >
+                            {t('timeControlLabel')}
+                        </Typography>
 
                         {showEditor && (
                             <Tooltip title={t('editTimeControlTooltip')}>
                                 <IconButton
                                     size='small'
-                                    sx={{ position: 'relative', top: '-2px' }}
+                                    sx={{ position: 'relative', top: '-1px' }}
                                     onClick={() => setShowTimeControlEditor(true)}
                                 >
                                     <Edit fontSize='inherit' />
@@ -598,140 +582,195 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 </Stack>
 
                 {data.timeRatingEnabled && (
-                    <Stack
-                        sx={{
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Typography
-                            variant='caption'
-                            sx={{
-                                color: 'text.secondary',
-                                mb: 1,
-                            }}
-                        >
-                            {t('timeManagementRatingLabel')}
-                        </Typography>
-                        <Stack direction='row' spacing={2}>
-                            <TimeRatingCard
-                                backgroundColor='common.white'
-                                title={t('whiteLabel')}
-                                titleColor='grey.800'
-                                rating={data.whiteClockRating}
-                                ratingColor='common.black'
-                                area={data.whiteClockArea}
-                                movedFasterTooltip={t('movedFasterTooltip')}
-                                movedSlowerTooltip={t('movedSlowerTooltip')}
-                            />
-
-                            <TimeRatingCard
-                                backgroundColor='#121212'
-                                title={t('blackLabel')}
-                                titleColor='rgba(255, 255, 255, 0.7)'
-                                rating={data.blackClockRating}
-                                ratingColor='common.white'
-                                area={data.blackClockArea}
-                                movedFasterTooltip={t('movedFasterTooltip')}
-                                movedSlowerTooltip={t('movedSlowerTooltip')}
-                            />
-                        </Stack>
+                    <Stack direction='row' spacing={1.5} sx={{ width: 1 }}>
+                        <PlayerPaceSummaryCard
+                            title={whiteElo ? `${t('whiteLabel')} (${whiteElo})` : t('whiteLabel')}
+                            accentColor={colors.white}
+                            rating={data.whiteClockRating}
+                            area={data.whiteClockArea}
+                            remainingSeconds={whiteRemainingEnd}
+                            movedFasterTooltip={t('movedFasterTooltip')}
+                            movedSlowerTooltip={t('movedSlowerTooltip')}
+                        />
+                        <PlayerPaceSummaryCard
+                            title={blackElo ? `${t('blackLabel')} (${blackElo})` : t('blackLabel')}
+                            accentColor={colors.black}
+                            borderColor={colors.black}
+                            rating={data.blackClockRating}
+                            area={data.blackClockArea}
+                            remainingSeconds={blackRemainingEnd}
+                            movedFasterTooltip={t('movedFasterTooltip')}
+                            movedSlowerTooltip={t('movedSlowerTooltip')}
+                        />
                     </Stack>
                 )}
 
-                <Stack
-                    spacing={0.5}
-                    sx={{
-                        alignItems: 'center',
-                    }}
-                >
-                    <Typography
-                        variant='caption'
-                        sx={{
-                            color: 'text.secondary',
-                        }}
-                    >
-                        {t('remainingClockLabel')}
-                    </Typography>
-                    <Box sx={{ width: 1 }}>
-                        <LineChart
-                            height={300}
-                            hideLegend
-                            grid={{ horizontal: true, vertical: true }}
-                            xAxis={[
-                                {
-                                    data: moveNumbers,
-                                    tickMinStep: 1,
-                                    valueFormatter: moveValueFormatter,
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                            ]}
-                            yAxis={[
-                                {
-                                    id: 'clock',
-                                    min: 0,
-                                    valueFormatter: formatTime,
-                                    tickNumber: 6,
-                                    width: 'auto',
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                                ...(showEval
-                                    ? [
-                                          {
-                                              id: 'eval',
-                                              position: 'right' as const,
-                                              min: -3,
-                                              max: 3,
-                                              tickInterval: [-3, -2, -1, 0, 1, 2, 3],
-                                              valueFormatter: formatEval,
-                                              width: 40,
-                                              tickLabelStyle: { fontSize: 10 },
-                                          },
-                                      ]
-                                    : []),
-                            ]}
-                            series={remainingSeries.map((series) => ({
-                                id: series.id,
-                                label: series.label,
-                                color: series.color,
-                                yAxisId: series.yAxisId,
-                                data: series.values,
-                                showMark: false,
-                                valueFormatter: (value: number | null) => {
-                                    if (value === null) {
-                                        return null;
+                <Card variant='outlined' sx={{ p: 1.5, borderRadius: 2 }}>
+                    <Stack spacing={0.5}>
+                        <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
+                            {totalMoves > 0
+                                ? `${t('remainingClockLabel')} (1–${totalMoves})`
+                                : t('remainingClockLabel')}
+                        </Typography>
+                        <Box sx={{ width: 1 }}>
+                            <LineChart
+                                height={280}
+                                hideLegend
+                                grid={{ horizontal: true, vertical: true }}
+                                xAxis={[
+                                    {
+                                        data: moveNumbers,
+                                        tickMinStep: 1,
+                                        valueFormatter: moveValueFormatter,
+                                        tickLabelStyle: { fontSize: 10 },
+                                    },
+                                ]}
+                                yAxis={[
+                                    {
+                                        id: 'clock',
+                                        min: 0,
+                                        valueFormatter: formatClockAxis,
+                                        tickNumber: 6,
+                                        width: 'auto',
+                                        tickLabelStyle: { fontSize: 10 },
+                                    },
+                                ]}
+                                series={remainingSeries.map((series) => ({
+                                    id: series.id,
+                                    label: series.label,
+                                    color: series.color,
+                                    yAxisId: series.yAxisId,
+                                    data: series.values,
+                                    showMark: false,
+                                    valueFormatter: formatClockTooltip,
+                                }))}
+                            >
+                                {showIdealClock && data.idealClock.length >= 2 && (
+                                    <PaceZoneOverlay
+                                        idealClock={data.idealClock}
+                                        initialSeconds={data.initialTimeControl}
+                                        light={light}
+                                        idealLabel={paceZoneLabel}
+                                    />
+                                )}
+                                {data.currentMoveNumber !== undefined && (
+                                    <ChartsReferenceLine
+                                        x={data.currentMoveNumber}
+                                        lineStyle={{
+                                            stroke: colors.currentMove,
+                                            strokeDasharray: '3 10',
+                                        }}
+                                    />
+                                )}
+                                <ClosestMoveClickHandler
+                                    series={remainingSeries}
+                                    onClick={onClickMove}
+                                />
+                            </LineChart>
+                        </Box>
+                    </Stack>
+                </Card>
+
+                <Card variant='outlined' sx={{ p: 1.5, borderRadius: 2 }}>
+                    <Stack spacing={0.25}>
+                        <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
+                            {t('timeUsedPerMoveLabel')}
+                        </Typography>
+                        <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                            + {t('whiteLabel')} / − {t('blackLabel')}
+                        </Typography>
+                        <Box sx={{ width: 1 }}>
+                            <BarChart
+                                height={200}
+                                hideLegend
+                                borderRadius={4}
+                                margin={{ top: 10, bottom: 24, left: 4, right: 12 }}
+                                grid={{ horizontal: true }}
+                                xAxis={[
+                                    {
+                                        scaleType: 'band',
+                                        data: data.whiteTimePerMove.map((d) => d.moveNumber),
+                                        valueFormatter: moveValueFormatter,
+                                        tickLabelStyle: { fontSize: 10 },
+                                        categoryGapRatio: 0.45,
+                                    },
+                                ]}
+                                yAxis={[
+                                    {
+                                        min: -maxMoveSeconds,
+                                        max: maxMoveSeconds,
+                                        valueFormatter: formatMoveTimeAxis,
+                                        tickNumber: 4,
+                                        width: 'auto',
+                                        tickLabelStyle: { fontSize: 10 },
+                                    },
+                                ]}
+                                series={[
+                                    {
+                                        id: 'white',
+                                        label: seriesLabels.white,
+                                        color: colors.white,
+                                        stack: 'timePerMove',
+                                        data: whiteMoveTimeData,
+                                        valueFormatter: (value) => formatTime(Math.abs(value ?? 0)),
+                                    },
+                                    {
+                                        id: 'black',
+                                        label: seriesLabels.black,
+                                        color: colors.black,
+                                        stack: 'timePerMove',
+                                        data: blackMoveTimeData,
+                                        valueFormatter: (value) => formatTime(Math.abs(value ?? 0)),
+                                    },
+                                ]}
+                                onItemClick={(_, item) => {
+                                    const moves =
+                                        item.seriesId === 'white'
+                                            ? data.whiteTimePerMove
+                                            : data.blackTimePerMove;
+                                    onClickMove(moves[item.dataIndex]?.move ?? null);
+                                }}
+                                onAxisClick={(_, event) => {
+                                    if (event) {
+                                        onClickMove(
+                                            data.whiteTimePerMove[event.dataIndex]?.move ?? null,
+                                        );
                                     }
-                                    return series.yAxisId === 'eval'
-                                        ? formatEval(value)
-                                        : formatTime(value);
-                                },
-                            }))}
-                        >
-                            {data.currentMoveNumber !== undefined && (
+                                }}
+                            >
                                 <ChartsReferenceLine
-                                    x={data.currentMoveNumber}
+                                    y={0}
                                     lineStyle={{
-                                        stroke: colors.currentMove,
-                                        strokeDasharray: '3 10',
+                                        stroke: light ? grey[400] : grey[700],
+                                        strokeWidth: 1,
                                     }}
                                 />
-                            )}
-                            <ClosestMoveClickHandler
-                                series={remainingSeries}
-                                onClick={onClickMove}
-                            />
-                        </LineChart>
-                    </Box>
+                                {data.currentMoveNumber !== undefined && (
+                                    <ChartsReferenceLine
+                                        x={data.currentMoveNumber}
+                                        lineStyle={{
+                                            stroke: colors.currentMove,
+                                            strokeDasharray: '3 6',
+                                        }}
+                                    />
+                                )}
+                            </BarChart>
+                        </Box>
+                    </Stack>
+                </Card>
 
-                    <Stack direction='row' sx={{ alignSelf: 'start', flexWrap: 'wrap' }}>
+                {data.timeRatingEnabled && (
+                    <Stack direction='row' sx={{ alignItems: 'center' }}>
                         <FormControlLabel
                             control={
-                                <Checkbox
-                                    checked={showEval}
-                                    onChange={(e) => setShowEval(e.target.checked)}
-                                    sx={{ '& .MuiSvgIcon-root': { fontSize: 16 } }}
+                                <Switch
+                                    size='small'
+                                    checked={showIdealClock}
+                                    onChange={(e) => setShowIdealClock(e.target.checked)}
+                                    color='success'
                                 />
                             }
-                            label={t('overlayEvaluationCheckbox')}
+                            label='Ideal pace zone'
                             slotProps={{
                                 typography: {
                                     sx: {
@@ -741,147 +780,49 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                 },
                             }}
                         />
-
-                        {data.timeRatingEnabled && (
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={showIdealClock}
-                                        onChange={(e) => setShowIdealClock(e.target.checked)}
-                                        sx={{ '& .MuiSvgIcon-root': { fontSize: 16 } }}
-                                    />
-                                }
-                                label={t('showIdealTimeUsageCheckbox')}
-                                slotProps={{
-                                    typography: {
-                                        sx: {
-                                            color: 'text.secondary',
-                                            fontSize: '14px',
-                                        },
-                                    },
-                                }}
-                            />
-                        )}
                     </Stack>
-                </Stack>
+                )}
 
-                <Stack
-                    spacing={0.5}
-                    sx={{
-                        alignItems: 'center',
-                    }}
-                >
-                    <Typography
-                        variant='caption'
-                        sx={{
-                            color: 'text.secondary',
-                        }}
-                    >
-                        {t('timeUsedPerMoveLabel')}
-                    </Typography>
-                    <Box sx={{ width: 1 }}>
-                        <BarChart
-                            layout='horizontal'
-                            height={Math.max(70, 20 * Math.ceil(chess.plyCount() / 2) + 40)}
-                            hideLegend
-                            margin={{ top: 5, bottom: 5 }}
-                            grid={{ horizontal: true, vertical: true }}
-                            yAxis={[
-                                {
-                                    scaleType: 'band',
-                                    data: data.whiteTimePerMove.map((d) => d.moveNumber),
-                                    valueFormatter: moveValueFormatter,
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                            ]}
-                            xAxis={[
-                                {
-                                    min: 0,
-                                    valueFormatter: formatTime,
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                            ]}
-                            series={[
-                                {
-                                    id: 'white',
-                                    label: seriesLabels.white,
-                                    color: colors.white,
-                                    data: data.whiteTimePerMove.map((d) => d.seconds),
-                                    valueFormatter: (value) => formatTime(value ?? 0),
-                                },
-                                {
-                                    id: 'black',
-                                    label: seriesLabels.black,
-                                    color: colors.black,
-                                    data: data.blackTimePerMove.map((d) => d.seconds),
-                                    valueFormatter: (value) => formatTime(value ?? 0),
-                                },
-                            ]}
-                            onItemClick={(_, item) => {
-                                const moves =
-                                    item.seriesId === 'white'
-                                        ? data.whiteTimePerMove
-                                        : data.blackTimePerMove;
-                                onClickMove(moves[item.dataIndex]?.move ?? null);
-                            }}
-                            onAxisClick={(_, event) => {
-                                if (event) {
-                                    onClickMove(
-                                        data.whiteTimePerMove[event.dataIndex]?.move ?? null,
-                                    );
-                                }
-                            }}
-                        />
-                    </Box>
-                </Stack>
-
-                <Stack
-                    spacing={0.5}
-                    sx={{
-                        alignItems: 'center',
-                    }}
-                >
-                    <Typography
-                        variant='caption'
-                        sx={{
-                            color: 'text.secondary',
-                        }}
-                    >
-                        {t('totalTimeUsedLabel')}
-                    </Typography>
-                    <Box sx={{ width: 1 }}>
-                        <BarChart
-                            layout='horizontal'
-                            height={120}
-                            hideLegend
-                            margin={{ top: 5, bottom: 5 }}
-                            grid={{ horizontal: true, vertical: true }}
-                            yAxis={[
-                                {
-                                    scaleType: 'band',
-                                    data: [seriesLabels.white, seriesLabels.black],
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                            ]}
-                            xAxis={[
-                                {
-                                    min: 0,
-                                    valueFormatter: formatTime,
-                                    tickLabelStyle: { fontSize: 10 },
-                                },
-                            ]}
-                            series={[
-                                {
-                                    label: seriesLabels.totalTime,
-                                    data: [data.whiteSecTotal, data.blackSecTotal],
-                                    colorGetter: ({ dataIndex }) =>
-                                        dataIndex === 0 ? colors.white : colors.black,
-                                    valueFormatter: (value) => formatTime(value ?? 0),
-                                },
-                            ]}
-                        />
-                    </Box>
-                </Stack>
+                <Card variant='outlined' sx={{ p: 1.5, borderRadius: 2 }}>
+                    <Stack spacing={0.5}>
+                        <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
+                            {t('totalTimeUsedLabel')}
+                        </Typography>
+                        <Box sx={{ width: 1 }}>
+                            <BarChart
+                                layout='horizontal'
+                                height={110}
+                                hideLegend
+                                borderRadius={4}
+                                margin={{ top: 5, bottom: 5 }}
+                                grid={{ horizontal: true, vertical: true }}
+                                yAxis={[
+                                    {
+                                        scaleType: 'band',
+                                        data: [seriesLabels.white, seriesLabels.black],
+                                        tickLabelStyle: { fontSize: 10 },
+                                    },
+                                ]}
+                                xAxis={[
+                                    {
+                                        min: 0,
+                                        valueFormatter: formatTime,
+                                        tickLabelStyle: { fontSize: 10 },
+                                    },
+                                ]}
+                                series={[
+                                    {
+                                        label: seriesLabels.totalTime,
+                                        data: [data.whiteSecTotal, data.blackSecTotal],
+                                        colorGetter: ({ dataIndex }) =>
+                                            dataIndex === 0 ? colors.white : colors.black,
+                                        valueFormatter: (value) => formatTime(value ?? 0),
+                                    },
+                                ]}
+                            />
+                        </Box>
+                    </Stack>
+                </Card>
 
                 {showEditor && <ClockEditor setShowTimeControlEditor={setShowTimeControlEditor} />}
 
@@ -897,6 +838,221 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
         </CardContent>
     );
 };
+
+/**
+ * Renders the shaded Too Fast (blue), Ideal Pace Zone (green band), and Time Trouble (red)
+ * regions inside the Remaining Clock LineChart.
+ */
+function PaceZoneOverlay({
+    idealClock,
+    initialSeconds,
+    light,
+    idealLabel,
+}: {
+    idealClock: Datum[];
+    initialSeconds: number;
+    light: boolean;
+    idealLabel: string;
+}) {
+    const clipId = useId();
+    const drawingArea = useDrawingArea();
+    const xScale = useXScale<'linear'>();
+    const { yAxis } = useYAxes();
+    const clockAxis = yAxis.clock;
+
+    if (!clockAxis || idealClock.length < 2) {
+        return null;
+    }
+
+    const xOf = getValueToPositionMapper(xScale);
+    const yOf = getValueToPositionMapper(clockAxis.scale);
+    const { left, top, width, height } = drawingArea;
+    const bottom = top + height;
+
+    const points: { x: number; yUpper: number; yLower: number }[] = [];
+    for (const datum of idealClock) {
+        const { upper, lower } = getPaceZoneBounds(datum.seconds, initialSeconds);
+        const x = xOf(datum.moveNumber);
+        const yUpper = yOf(upper);
+        const yLower = yOf(lower);
+        if (Number.isFinite(x) && Number.isFinite(yUpper) && Number.isFinite(yLower)) {
+            points.push({ x, yUpper, yLower });
+        }
+    }
+
+    if (points.length < 2) {
+        return null;
+    }
+
+    const first = points[0];
+    const last = points[points.length - 1];
+
+    const upperLine = points
+        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yUpper.toFixed(1)}`)
+        .join(' ');
+    const lowerLine = points
+        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yLower.toFixed(1)}`)
+        .join(' ');
+    const lowerReverse = [...points]
+        .reverse()
+        .map((p) => `L${p.x.toFixed(1)},${p.yLower.toFixed(1)}`)
+        .join(' ');
+
+    const firstX = first.x.toFixed(1);
+    const lastX = last.x.toFixed(1);
+    const topY = top.toFixed(1);
+    const bottomY = bottom.toFixed(1);
+
+    const tooFastPath = `${upperLine} L${lastX},${topY} L${firstX},${topY} Z`;
+    const idealBandPath = `${upperLine} ${lowerReverse} Z`;
+    const tooSlowPath = `${lowerLine} L${lastX},${bottomY} L${firstX},${bottomY} Z`;
+
+    const midPoint = points[Math.floor(points.length * 0.52)];
+    const bandLabelPoint = points[Math.floor(points.length * 0.48)];
+
+    const palette = light
+        ? {
+              fastFill: 'rgba(14, 165, 233, 0.09)',
+              idealFill: 'rgba(34, 197, 94, 0.18)',
+              idealStroke: 'rgba(22, 163, 74, 0.45)',
+              slowFill: 'rgba(239, 68, 68, 0.11)',
+              fastText: '#0369a1',
+              idealText: '#15803d',
+              slowText: '#b91c1c',
+          }
+        : {
+              fastFill: 'rgba(56, 189, 248, 0.13)',
+              idealFill: 'rgba(34, 197, 94, 0.24)',
+              idealStroke: 'rgba(74, 222, 128, 0.5)',
+              slowFill: 'rgba(239, 68, 68, 0.2)',
+              fastText: '#7dd3fc',
+              idealText: '#86efac',
+              slowText: '#f87171',
+          };
+
+    return (
+        <g style={{ pointerEvents: 'none' }}>
+            <defs>
+                <clipPath id={clipId}>
+                    <rect x={left} y={top} width={width} height={height} />
+                </clipPath>
+            </defs>
+            <g clipPath={`url(#${clipId})`}>
+                <path d={tooFastPath} fill={palette.fastFill} />
+                <path d={tooSlowPath} fill={palette.slowFill} />
+                <path d={idealBandPath} fill={palette.idealFill} />
+                <path d={upperLine} fill='none' stroke={palette.idealStroke} strokeWidth={1} />
+                <path d={lowerLine} fill='none' stroke={palette.idealStroke} strokeWidth={1} />
+
+                {midPoint.yUpper - top > 28 && (
+                    <text
+                        x={midPoint.x}
+                        y={Math.max(top + 16, (top + midPoint.yUpper) / 2)}
+                        textAnchor='middle'
+                        fill={palette.fastText}
+                        fontSize={11}
+                        fontWeight={500}
+                    >
+                        Too Fast / Unused Clock
+                    </text>
+                )}
+
+                {bandLabelPoint.yLower - bandLabelPoint.yUpper > 18 && (
+                    <text
+                        x={bandLabelPoint.x}
+                        y={(bandLabelPoint.yUpper + bandLabelPoint.yLower) / 2 + 4}
+                        textAnchor='middle'
+                        fill={palette.idealText}
+                        fontSize={10}
+                        fontWeight={600}
+                    >
+                        {idealLabel}
+                    </text>
+                )}
+
+                {bottom - midPoint.yLower > 28 && (
+                    <text
+                        x={midPoint.x}
+                        y={Math.min(bottom - 10, (midPoint.yLower + bottom) / 2 + 4)}
+                        textAnchor='middle'
+                        fill={palette.slowText}
+                        fontSize={11}
+                        fontWeight={500}
+                    >
+                        Time Trouble
+                    </text>
+                )}
+            </g>
+        </g>
+    );
+}
+
+function PlayerPaceSummaryCard({
+    title,
+    accentColor,
+    borderColor,
+    rating,
+    area,
+    remainingSeconds,
+    movedFasterTooltip,
+    movedSlowerTooltip,
+}: {
+    title: string;
+    accentColor: string;
+    borderColor?: string;
+    rating: number;
+    area: number;
+    remainingSeconds?: number;
+    movedFasterTooltip: string;
+    movedSlowerTooltip: string;
+}) {
+    const statusLabel = area > 0 ? 'Too Fast' : area < 0 ? 'Too Slow' : 'On Pace';
+    const remainingLabel =
+        remainingSeconds !== undefined ? `${formatShortTime(remainingSeconds, true)} left` : null;
+
+    return (
+        <Card
+            variant='outlined'
+            sx={{
+                flex: 1,
+                p: 1.25,
+                borderRadius: 2,
+                borderColor: borderColor ?? 'divider',
+            }}
+        >
+            <Stack spacing={0.5}>
+                <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
+                    <Person sx={{ fontSize: 16, color: accentColor }} />
+                    <Typography variant='body2' noWrap sx={{ fontWeight: 600, color: accentColor }}>
+                        {title}
+                    </Typography>
+                </Stack>
+                <Stack
+                    direction='row'
+                    spacing={0.75}
+                    sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                >
+                    <Typography variant='subtitle2' sx={{ fontWeight: 700, color: accentColor }}>
+                        {rating >= 0 ? rating : '?'}
+                    </Typography>
+                    {area > 0 && (
+                        <Tooltip title={movedFasterTooltip}>
+                            <RabbitIcon sx={{ fontSize: 16, color: accentColor }} />
+                        </Tooltip>
+                    )}
+                    {area < 0 && (
+                        <Tooltip title={movedSlowerTooltip}>
+                            <TurtleIcon sx={{ fontSize: 16, color: accentColor }} />
+                        </Tooltip>
+                    )}
+                    <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                        {remainingLabel ? `${statusLabel} · ${remainingLabel}` : statusLabel}
+                    </Typography>
+                </Stack>
+            </Stack>
+        </Card>
+    );
+}
 
 /** Seeks to the move of the series point closest to a click on the chart. */
 function ClosestMoveClickHandler({
