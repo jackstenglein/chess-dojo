@@ -1646,9 +1646,16 @@ a.fd-who:hover { text-decoration: underline; }
 /* With the newsfeed open the big logo has no room: a small one sits under the feed instead. */
 .side-mini-brand { display: none; }
 @media (min-width: 861px) {
-  .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-mini-brand { display: flex; flex: none; min-height: 56px; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 2px; text-decoration: none; color: var(--text); }
-  .side-mini-brand img { width: 40px; height: 40px; object-fit: contain; }
-  .side-mini-brand span { font-family: var(--font-display, var(--font)); font-weight: 800; font-size: 18px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+  /* The newsfeed sits centred between the menu and the logo: the same visible space above
+     ("Leaderboard" to "Newsfeed", both padded) as below (its tabs to the logo). */
+  .side-nav { --side-gap: 18px; }
+  .side-nav:has(.news-feed:not([hidden]):not(.min)) .news-feed { margin-top: 0; }
+  .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-mini-brand { display: block; flex: none; min-height: 56px; margin: var(--side-gap) 0 -16px; text-decoration: none; color: var(--text); container-type: size; }
+  .smb-in { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; height: 100%; }
+  .smb-in img { width: auto; height: min(calc(100cqh - 24px), 74cqw); object-fit: contain; }
+  .smb-in span { font-family: var(--font-display, var(--font)); font-weight: 800; font-size: clamp(11px, 6.5cqw, 14px); letter-spacing: .06em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+  /* Too short for both: just the logo. */
+  @container (max-height: 72px) { .smb-in span { display: none; } .smb-in img { height: 90cqh; } }
   /* The feed ends at its last whole card; the logo below takes the room that's left. */
   .news-feed.fitted:not(.min) { flex-grow: 0; }
   .news-feed.fitted .fd-list { flex: none; }
