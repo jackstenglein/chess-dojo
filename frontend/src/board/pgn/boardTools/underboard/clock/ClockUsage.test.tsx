@@ -8,6 +8,9 @@ import ClockUsage, {
     getClosestMove,
     getPaceZoneBounds,
     getRemainingSeries,
+    IDEAL_PACE_RATING_THRESHOLD,
+    PlayerPaceSummaryCard,
+    TimeRatingCard,
 } from './ClockUsage';
 
 const mocks = vi.hoisted(() => ({ chess: undefined as Chess | undefined }));
@@ -226,5 +229,110 @@ describe('ClockUsage click-to-move', () => {
             expect(click(xOf(2), clockY(0) + 5)).toBeUndefined();
             expect(click(xOf(4), 100)).toBeUndefined();
         });
+    });
+});
+
+describe('PlayerPaceSummaryCard and TimeRatingCard ideal threshold', () => {
+    afterEach(cleanup);
+
+    it('labels ratings at or above 2500 as Ideal with a bullseye icon', () => {
+        render(
+            <PlayerPaceSummaryCard
+                title='White (2375)'
+                accentColor='#f8fafc'
+                idealColor='#4ade80'
+                rating={IDEAL_PACE_RATING_THRESHOLD}
+                area={-120}
+                remainingSeconds={180}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('2500')).toBeInTheDocument();
+        expect(screen.getByText('Ideal · 3m left')).toBeInTheDocument();
+        expect(screen.getByTestId('BullseyeIcon')).toBeInTheDocument();
+    });
+
+    it('labels ratings above 2500 with positive area as Ideal', () => {
+        render(
+            <PlayerPaceSummaryCard
+                title='White (2139)'
+                accentColor='#f8fafc'
+                idealColor='#4ade80'
+                rating={2505}
+                area={300}
+                remainingSeconds={840}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('Ideal · 14m left')).toBeInTheDocument();
+        expect(screen.getByTestId('BullseyeIcon')).toBeInTheDocument();
+    });
+
+    it('keeps Too Slow and Too Fast labels below 2500', () => {
+        const { rerender } = render(
+            <PlayerPaceSummaryCard
+                title='Black (1555)'
+                accentColor='#38bdf8'
+                rating={2499}
+                area={-100}
+                remainingSeconds={180}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('Too Slow · 3m left')).toBeInTheDocument();
+        expect(screen.queryByTestId('BullseyeIcon')).toBeNull();
+
+        rerender(
+            <PlayerPaceSummaryCard
+                title='Black (1703)'
+                accentColor='#38bdf8'
+                rating={2499}
+                area={100}
+                remainingSeconds={2640}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('Too Fast · 44m left')).toBeInTheDocument();
+        expect(screen.queryByTestId('BullseyeIcon')).toBeNull();
+    });
+
+    it('shows the bullseye icon in TimeRatingCard when rating is 2500 or above', () => {
+        const { rerender } = render(
+            <TimeRatingCard
+                backgroundColor='#121212'
+                title='Black'
+                titleColor='#ffffff'
+                rating={2500}
+                ratingColor='#ffffff'
+                area={-50}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByTestId('BullseyeIcon')).toBeInTheDocument();
+
+        rerender(
+            <TimeRatingCard
+                backgroundColor='#121212'
+                title='Black'
+                titleColor='#ffffff'
+                rating={2499}
+                ratingColor='#ffffff'
+                area={-50}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.queryByTestId('BullseyeIcon')).toBeNull();
     });
 });
