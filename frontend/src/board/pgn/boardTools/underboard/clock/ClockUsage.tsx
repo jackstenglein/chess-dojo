@@ -6,17 +6,7 @@ import { useLightMode } from '@/style/useLightMode';
 import { Chess, Event, EventType, Move } from '@jackstenglein/chess';
 import { clockToSeconds } from '@jackstenglein/chess-dojo-common/src/pgn/clock';
 import { Edit, Person } from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    FormControlLabel,
-    IconButton,
-    Stack,
-    Switch,
-    Tooltip,
-    Typography,
-} from '@mui/material';
+import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { green, grey, lime } from '@mui/material/colors';
 import {
     AxisValueFormatterContext,
@@ -31,7 +21,6 @@ import {
 } from '@mui/x-charts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { useLocalStorage } from 'usehooks-ts';
 import { TimeControlEditor } from '../tags/TimeControlEditor';
 import ClockEditor from './ClockEditor';
 import { TimeControlDescription } from './TimeControlDescription';
@@ -43,11 +32,6 @@ import {
     MIN_MOVE,
     MIN_TIME_CONTROL,
 } from './rating/clockRating';
-
-const showIdealClockUsage = {
-    key: 'showIdealClockUsage',
-    default: true,
-} as const;
 
 const plyToMoveNumber = (ply: number): number => {
     if (ply < 1) {
@@ -242,10 +226,6 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
     const [forceRender, setForceRender] = useState(0);
     const reconcile = useReconcile();
     const [showTimeControlEditor, setShowTimeControlEditor] = useState(false);
-    const [showIdealClock, setShowIdealClock] = useLocalStorage<boolean>(
-        showIdealClockUsage.key,
-        showIdealClockUsage.default,
-    );
 
     const timeControls = chess?.header().tags.TimeControl?.items;
     const whiteElo = chess?.header().getRawValue('WhiteElo') || undefined;
@@ -502,7 +482,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
         getRemainingSeries('white', seriesLabels.white, colors.white, data.whiteClock, moveNumbers),
         getRemainingSeries('black', seriesLabels.black, colors.black, data.blackClock, moveNumbers),
     ];
-    if (showIdealClock && data.idealClock.length > 0) {
+    if (data.idealClock.length > 0) {
         remainingSeries.push(
             getRemainingSeries(
                 'ideal',
@@ -648,7 +628,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                     valueFormatter: formatClockTooltip,
                                 }))}
                             >
-                                {showIdealClock && data.idealClock.length >= 2 && (
+                                {data.idealClock.length >= 2 && (
                                     <PaceZoneOverlay
                                         idealClock={data.idealClock}
                                         initialSeconds={data.initialTimeControl}
@@ -761,30 +741,6 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                         </Box>
                     </Stack>
                 </Card>
-
-                {data.timeRatingEnabled && (
-                    <Stack direction='row' sx={{ alignItems: 'center' }}>
-                        <FormControlLabel
-                            control={
-                                <Switch
-                                    size='small'
-                                    checked={showIdealClock}
-                                    onChange={(e) => setShowIdealClock(e.target.checked)}
-                                    color='success'
-                                />
-                            }
-                            label='Ideal pace zone'
-                            slotProps={{
-                                typography: {
-                                    sx: {
-                                        color: 'text.secondary',
-                                        fontSize: '14px',
-                                    },
-                                },
-                            }}
-                        />
-                    </Stack>
-                )}
 
                 <Card variant='outlined' sx={{ p: 1.5, borderRadius: 2 }}>
                     <Stack spacing={0.5}>
