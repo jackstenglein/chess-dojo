@@ -72,6 +72,19 @@ export function InlineCommentInput() {
         );
         inputRef.current?.scrollIntoView({ block: 'nearest' });
     }, []);
+    // Pick up edits made elsewhere (e.g. the Edit tab) to the same comment.
+    useEffect(() => {
+        if (!chess || !editing) return;
+        const observer = {
+            types: [EventType.UpdateComment],
+            handler: () => {
+                const latest = getEditorComment(chess, editing.type);
+                setText((current) => (current === latest ? current : latest));
+            },
+        };
+        chess.addObserver(observer);
+        return () => chess.removeObserver(observer);
+    }, [chess, editing]);
     if (!chess || !editing) return null;
     return (
         <Box className={BlockBoardKeyboardShortcuts} sx={{ width: 1, minWidth: 0 }}>
