@@ -71,6 +71,10 @@ vi.mock('../../explorer/player/PlayerOpeningTree', () => ({
     ),
 }));
 
+vi.mock('./Editor', () => ({
+    default: () => <div data-testid='editor-tab'>Edit tab</div>,
+}));
+
 vi.mock('./clock/ClockUsage', () => ({
     default: () => <div data-testid='clock-tab' />,
 }));
@@ -111,7 +115,19 @@ const resizeData = {
 };
 
 describe('Underboard side-panel tabs', () => {
-    it('opens inline comments without restoring the removed editor tab', () => {
+    it('renders the Edit tab when it is selected', () => {
+        renderWithIntl(
+            <Underboard
+                tabs={[DefaultUnderboardTab.Editor, DefaultUnderboardTab.Explorer]}
+                initialTab={DefaultUnderboardTab.Editor}
+                resizeData={resizeData}
+                onResize={vi.fn()}
+            />,
+        );
+        expect(screen.getByTestId('editor-tab')).toBeInTheDocument();
+    });
+
+    it('opens inline comments from focusEditor instead of switching tabs', () => {
         const ref = createRef<UnderboardApi>();
         renderWithIntl(
             <Underboard
