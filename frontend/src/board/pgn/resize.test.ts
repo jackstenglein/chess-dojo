@@ -98,8 +98,20 @@ describe('collapsible panel sizing', () => {
     });
 });
 
+describe('side panel width', () => {
+    it('keeps both side panels at least 260px wide when the window has room', () => {
+        for (const width of [900, 1000, 1200, 1440]) {
+            window.innerHeight = 2000;
+            const sizes = getSizes(width, true, false, { showPanelControls: true });
+            expect(sizes.pgn.width).toBeGreaterThanOrEqual(259.999);
+            expect(sizes.underboard.width).toBeGreaterThanOrEqual(259.999);
+            expect(sizes.pgn.minWidth).toBe(260);
+        }
+    });
+});
+
 describe('growing the board into side panels', () => {
-    it('narrows the right panel, then the left, down to 200px', () => {
+    it('narrows the right panel, then the left, down to 260px', () => {
         window.innerHeight = 2000;
         const base = getSizes(1800, true, false, { showPanelControls: true });
         const sizes = {
@@ -109,14 +121,14 @@ describe('growing the board into side panels', () => {
             underboard: { ...base.underboard, width: base.availableWidth - 1200 },
         };
         const limits = getNewSizes(sizes, false, { showPanelControls: true });
-        expect(limits.board.maxWidth).toBe(sizes.availableWidth - 400);
+        expect(limits.board.maxWidth).toBe(sizes.availableWidth - 520);
         const grown = getNewSizes(
             { ...sizes, board: { ...sizes.board, width: limits.board.maxWidth } },
             false,
             { showPanelControls: true },
         );
-        expect(grown.pgn.width).toBe(200);
-        expect(grown.underboard.width).toBe(200);
+        expect(grown.pgn.width).toBe(260);
+        expect(grown.underboard.width).toBe(260);
         const nudged = getNewSizes(
             { ...sizes, board: { ...sizes.board, width: sizes.board.width + 50 } },
             false,

@@ -29,8 +29,12 @@ export interface BoardLayoutOptions {
     hideBoardButtons?: boolean;
 }
 
-/** The narrowest a side panel is made when the board is given as much room as it can have. */
-const largeBoardPanelWidth = 200;
+/**
+ * The narrowest a side panel is made when the board is given as much room as it can have.
+ * Narrower than this, the explorer, engine lines and move list get squished, so the board
+ * shrinks instead.
+ */
+const largeBoardPanelWidth = 260;
 
 export const RESTORE_GUTTER_WIDTH = 36;
 
@@ -289,11 +293,20 @@ function mdSizes(
 
     const panelCount = Number(Boolean(showUnderboard)) + Number(showPgn);
     const availableWidth = parentWidth - padding - (showPanelControls ? panelCount : 2) * spacing;
+    const defaultBoardWidth =
+        availableWidth * (panelCount === 2 ? 0.4 : panelCount === 1 ? 0.66 : 1);
     const maxBoardWidth = largeBoard
-        ? Math.max(minBoardSize, availableWidth - panelCount * largeBoardPanelWidth)
+        ? Math.max(
+              minBoardSize,
+              defaultBoardWidth,
+              availableWidth - panelCount * largeBoardPanelWidth,
+          )
         : showPanelControls
-          ? Math.max(1, availableWidth - panelCount * 100)
-          : availableWidth * (panelCount === 2 ? 0.4 : panelCount === 1 ? 0.66 : 1);
+          ? Math.max(
+                Math.min(minBoardSize, availableWidth),
+                availableWidth - panelCount * largeBoardPanelWidth,
+            )
+          : defaultBoardWidth;
     const maxBoardHeight = getMaxBoardHeight(
         hidePlayerHeaders,
         showPanelControls,
@@ -329,7 +342,7 @@ function mdSizes(
             height: maxBoardAreaHeight,
             maxWidth: pgnWidth,
             maxHeight: maxBoardAreaHeight,
-            minWidth: 100,
+            minWidth: narrowestPanelWidth(pgnWidth),
             minHeight: showPanelControls ? Math.min(200, maxBoardAreaHeight) : 200,
         },
         underboard: showUnderboard
@@ -338,7 +351,7 @@ function mdSizes(
                   height: maxBoardAreaHeight,
                   maxWidth: underboardWidth,
                   maxHeight: maxBoardAreaHeight,
-                  minWidth: 100,
+                  minWidth: narrowestPanelWidth(underboardWidth),
                   minHeight: showPanelControls ? Math.min(200, maxBoardAreaHeight) : 200,
               }
             : { ...hiddenPanel },
