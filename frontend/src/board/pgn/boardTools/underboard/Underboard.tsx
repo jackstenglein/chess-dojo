@@ -46,6 +46,7 @@ import Explorer from '../../explorer/Explorer';
 import { PlayerOpeningTreeProvider } from '../../explorer/player/PlayerOpeningTree';
 import { UnderboardPgnText } from '../../pgnText/PgnText';
 import { ResizableData } from '../../resize';
+import Editor from './Editor';
 import ClockUsage from './clock/ClockUsage';
 import Comments from './comments/Comments';
 import { Directories } from './directories/Directories';
@@ -454,6 +455,7 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
                                     {underboard === DefaultUnderboardTab.Tags && (
                                         <Tags game={game} allowEdits={isOwner} />
                                     )}
+                                    {underboard === DefaultUnderboardTab.Editor && <Editor />}
                                     {underboard === DefaultUnderboardTab.Explorer && (
                                         <Explorer storageKey={explorerStorageKey} />
                                     )}
