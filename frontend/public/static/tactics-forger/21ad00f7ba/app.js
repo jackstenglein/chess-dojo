@@ -1825,7 +1825,7 @@ function showFullFeed() {
   let tab = 'all';
   let items = [], next, loading = false, done = false;
   const page = el(`<div class="practice-page full-feed">
-    <div class="sessions-head"><h1>Newsfeed</h1><div class="seg-tabs stats-tabs head-tabs">${tabs.map(([k, l]) => `<button type="button" data-ft="${k}">${l}</button>`).join('')}</div></div>
+    <div class="sessions-head"><h1>Activity</h1><div class="seg-tabs stats-tabs head-tabs">${tabs.map(([k, l]) => `<button type="button" data-ft="${k}">${l}</button>`).join('')}</div></div>
     <div id="ffBody"></div>
     <div class="ff-more"><button type="button" class="btn ghost" id="ffMore">Load more</button></div></div>`);
   $app.replaceChildren(page);
@@ -1872,7 +1872,7 @@ function showFullFeed() {
     if (reset) { items = []; next = undefined; done = false; load(); } else draw();
   });
   page.querySelector('#ffMore').onclick = load;
-  if (!HOSTED || !cloud.ready) { done = true; return void (page.querySelector('#ffBody').innerHTML = '<div class="empty-card">The newsfeed is on chessdojo.club.</div>'); }
+  if (!HOSTED || !cloud.ready) { done = true; return void (page.querySelector('#ffBody').innerHTML = '<div class="empty-card">Activity is on chessdojo.club.</div>'); }
   load();
 }
 function renderFeed() {
@@ -1900,10 +1900,13 @@ function renderFeed() {
   const empty = tab === 'friends'
     ? (feed.following?.size ? 'Nothing from people you follow yet.' : 'Follow people on ChessDojo to see them here.')
     : 'Nothing yet. Clear a set to get things going!';
+  // Redraws (every few seconds, for the times) keep where you'd scrolled to, unless the tab changed.
+  const keepScroll = box.dataset.tab === tab ? box.querySelector('.fd-list')?.scrollTop ?? 0 : 0;
+  box.dataset.tab = tab;
   box.className = `news-feed ${min ? 'min' : ''} ${paused ? 'paused' : ''}`; // paused: every animation in it stops
   box.innerHTML = `<div class="fd-head">
-      ${min ? '<b class="fd-title">Newsfeed</b>' : `<a class="fd-title" href="#/feed" title="See all activity"><b>Newsfeed</b>${ICON.chevron}</a>`}${paused ? '<span class="fd-paused" title="Paused while you solve" aria-label="Paused while you solve"><i></i><i></i></span>' : '<span class="fd-live" title="Live"></span>'}
-      <button type="button" class="fd-min" aria-expanded="${!min}" title="${min ? 'Show' : 'Minimize'} newsfeed"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${min ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'}"/></svg></button>
+      ${min ? '<b class="fd-title">Activity</b>' : `<a class="fd-title" href="#/feed" title="See all activity"><b>Activity</b></a>`}${paused ? '<span class="fd-paused" title="Paused while you solve" aria-label="Paused while you solve"><i></i><i></i></span>' : '<span class="fd-live" title="Live"></span>'}
+      <button type="button" class="fd-min" aria-expanded="${!min}" title="${min ? 'Show' : 'Minimize'} activity"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${min ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'}"/></svg></button>
     </div>
     ${min ? '' : `<ul class="fd-list">${rows || `<li class="fd-empty">${empty}</li>`}</ul>
     <div class="fd-tabs" role="tablist">
@@ -1912,6 +1915,8 @@ function renderFeed() {
     </div>`}`;
   fitFeedLines(box);
   fitFeedHeight(box);
+  const ul = box.querySelector('.fd-list');
+  if (ul && keepScroll) ul.scrollTop = keepScroll;
 }
 // A second line that's too long (e.g. "Middlegames Apprentice rank!") shrinks a little to fit, down to 10px.
 // The feed's list ends on a whole card (none half cut off at the bottom); the rest scroll, a card at a time.
