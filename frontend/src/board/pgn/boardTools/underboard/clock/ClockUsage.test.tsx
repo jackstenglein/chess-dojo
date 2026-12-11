@@ -97,6 +97,36 @@ describe('ClockUsage ideal line', () => {
         expect(ideal.at(-1)?.moveNumber).toBe(41);
         expect(ideal).toHaveLength(37);
     });
+
+    it('anchors the ideal line to the first move where either player spends 90 seconds', () => {
+        const moves = Array.from({ length: 20 }, (_, index) => {
+            const moveNumber = index + 1;
+            const [whiteMove, blackMove] = index % 2 === 0 ? ['Nf3', 'Nf6'] : ['Ng1', 'Ng8'];
+            const whiteClk = moveNumber < 10 ? '1:30:00' : '1:28:00';
+            return `${moveNumber}. ${whiteMove} {[%clk ${whiteClk}]} ${blackMove} {[%clk 1:30:00]}`;
+        }).join(' ');
+        mocks.chess = new Chess({ pgn: `[TimeControl "5400"]\n\n${moves} *` });
+        render(
+            <NextIntlClientProvider
+                locale='en'
+                messages={{
+                    analysisBoard: {
+                        underboard: { clock: messages.analysisBoard.underboard.clock },
+                    },
+                }}
+            >
+                <ClockUsage />
+            </NextIntlClientProvider>,
+        );
+
+        const series = JSON.parse(screen.getAllByTestId('clock-chart')[0].textContent ?? '[]') as {
+            label: string;
+            data: { moveNumber: number; seconds: number }[];
+        }[];
+        const ideal = series.find((item) => item.label === 'Ideal')?.data ?? [];
+        expect(ideal[0]).toEqual({ moveNumber: 10, seconds: 5400 });
+        expect(ideal).toHaveLength(11);
+    });
 });
 
 describe('ClockUsage click-to-move', () => {
