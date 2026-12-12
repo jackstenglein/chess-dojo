@@ -87,6 +87,35 @@ describe('fetchOpenClassicalLichessGame', () => {
         ).resolves.toBeNull();
     });
 
+    it.each([
+        ['https://lichess.org/game/abcdefgh'],
+        ['https://lichess.org/game/abcdefgh/black'],
+        ['https://lichess.org/game/abcdefgh/white#32'],
+        ['https://lichess.org/game/abcdefghWXYZ'],
+        ['https://lichess.org/abcdefghWXYZ/white'],
+        [' https://lichess.org/game/abcdefgh?ref=share '],
+    ])('reads the game id from %s', async (url) => {
+        axiosGetMock.mockResolvedValue({ data: game });
+
+        await expect(fetchOpenClassicalLichessGame(url)).resolves.toEqual({
+            white: 'alice',
+            black: 'bob',
+            result: '0-1',
+        });
+        expect(axiosGetMock).toHaveBeenCalledWith(
+            'https://lichess.org/api/game/abcdefgh',
+            expect.anything(),
+        );
+    });
+
+    it.each([['https://lichess.org/'], ['https://lichess.org/game/']])(
+        'does not call Lichess when %s has no game id',
+        async (url) => {
+            await expect(fetchOpenClassicalLichessGame(url)).resolves.toBeNull();
+            expect(axiosGetMock).not.toHaveBeenCalled();
+        },
+    );
+
     it('does not call Lichess for a non-lichess url', async () => {
         await expect(
             fetchOpenClassicalLichessGame('https://www.chess.com/game/live/1'),
