@@ -720,6 +720,34 @@ func TestGetLichessGameEmptyGameId(t *testing.T) {
 	}
 }
 
+func TestLichessGameId(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		url  string
+		want string
+	}{
+		{url: "https://lichess.org/game/mN1qj7pP", want: "mN1qj7pP"},
+		{url: "https://lichess.org/game/mN1qj7pP/black", want: "mN1qj7pP"},
+		{url: "https://lichess.org/game/mN1qj7pP/white#32", want: "mN1qj7pP"},
+		{url: "https://lichess.org/game/Mw461kKB9Rsq", want: "Mw461kKB"},
+		{url: "https://lichess.org/game/mN1qj7pP?foo=bar", want: "mN1qj7pP"},
+		{url: "https://lichess.org/mN1qj7pP", want: "mN1qj7pP"},
+		{url: "https://lichess.org/mN1qj7pP/black", want: "mN1qj7pP"},
+		{url: "https://lichess.org/mN1qj7pP#12", want: "mN1qj7pP"},
+		{url: "https://lichess.org/Mw461kKB9Rsq", want: "Mw461kKB"},
+		{url: " https://lichess.org/game/mN1qj7pP ", want: "mN1qj7pP"},
+		{url: "https://lichess.org/", want: ""},
+		{url: "https://lichess.org/game/", want: ""},
+	}
+
+	for _, tc := range tests {
+		if got := lichessGameId(tc.url); got != tc.want {
+			t.Errorf("lichessGameId(%q) = %q, want %q", tc.url, got, tc.want)
+		}
+	}
+}
+
 func TestGetChesscomGameEmptyGameId(t *testing.T) {
 	t.Parallel()
 
