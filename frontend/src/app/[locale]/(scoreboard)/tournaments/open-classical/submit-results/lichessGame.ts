@@ -55,16 +55,28 @@ export async function fetchOpenClassicalLichessGame(
 }
 
 /**
- * Returns the first path segment of a Lichess game URL.
+ * Returns the 8-character game id of a Lichess game URL. Supports both the current
+ * format (https://lichess.org/game/{id}) and the legacy format (https://lichess.org/{id}),
+ * with an optional trailing color, move anchor or query string. Player-specific links
+ * use a 12-character id, which the API rejects, so it is truncated to 8 characters.
  * @param gameUrl The URL to parse.
  * @returns The game id, or undefined when the URL is not a Lichess game URL.
  */
 function lichessGameId(gameUrl: string): string | undefined {
-    if (!gameUrl.startsWith('https://lichess.org/')) {
+    let url: URL;
+    try {
+        url = new URL(gameUrl.trim());
+    } catch {
         return undefined;
     }
-    const gameId = gameUrl.replace('https://lichess.org/', '').split('/')[0]?.split('#')[0];
-    return gameId || undefined;
+    if (url.hostname !== 'lichess.org') {
+        return undefined;
+    }
+    let parts = url.pathname.split('/').filter((part) => part);
+    if (parts[0] === 'game') {
+        parts = parts.slice(1);
+    }
+    return parts[0]?.substring(0, 8) || undefined;
 }
 
 /**
