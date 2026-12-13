@@ -19,12 +19,6 @@ vi.mock('@/board/Board', () => ({ useReconcile: () => vi.fn() }));
 vi.mock('@/style/useLightMode', () => ({ useLightMode: () => false }));
 vi.mock('./ClockEditor', () => ({ default: () => null }));
 vi.mock('../tags/TimeControlEditor', () => ({ TimeControlEditor: () => null }));
-vi.mock('usehooks-ts', () => ({
-    useLocalStorage: (key: string, initialValue: boolean) => [
-        key === 'showIdealClockUsage' ? true : initialValue,
-        vi.fn(),
-    ],
-}));
 vi.mock('@mui/x-charts', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@mui/x-charts')>()),
     LineChart: ({
@@ -133,10 +127,11 @@ describe('ClockUsage ideal line', () => {
         expect(ideal).toHaveLength(11);
     });
 
-    it('does not render an overlay evaluation toggle', () => {
+    it('does not render overlay evaluation or ideal pace zone toggles', () => {
         renderClock('5400+30', 20);
         expect(screen.queryByText(/overlay evaluation/i)).toBeNull();
-        expect(screen.getByText('Ideal pace zone')).toBeInTheDocument();
+        expect(screen.queryByText(/ideal pace zone/i)).toBeNull();
+        expect(screen.queryByRole('switch')).toBeNull();
     });
 });
 
