@@ -93,6 +93,7 @@ export function useAssessment({
                 puzzleId: puzzle.id,
                 rating: puzzle.rating,
                 solverMoves: puzzle.solverMoves,
+                referenceSeconds: puzzle.referenceSeconds,
                 solved,
                 seconds: Math.round((Date.now() - shownAt.current) / 100) / 10,
             };
