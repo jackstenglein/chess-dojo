@@ -19,6 +19,7 @@ export const STATIC_VIDEO_PAGE_SOURCES = [
     '/class',
     '/rush', // No video. An ad landing page: require-corp blocks the Meta pixel beacon.
     '/sensei-review', // An ad landing page with the YouTube sample review.
+    '/tactics', // No video. A landing page with the Meta pixel, as /rush.
     // The ChessDojo Twitch stream under the live board.
     '/world-championship/live',
     '/admin/courses/:path*',
