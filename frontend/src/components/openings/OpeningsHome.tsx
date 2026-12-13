@@ -1,0 +1,229 @@
+'use client';
+
+import { useApi } from '@/api/Api';
+import { RequestSnackbar, useRequest } from '@/api/Request';
+import { useAuth } from '@/auth/Auth';
+import { Link } from '@/components/navigation/Link';
+import LoadingPage from '@/loading/LoadingPage';
+import {
+    FREE_MOVE_CAP_PER_COLOR,
+    OpeningColor,
+    OpeningRepertoireSummary,
+} from '@/database/openings';
+import {
+    Alert,
+    Button,
+    Container,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    MenuItem,
+    Stack,
+    TextField,
+    Typography,
+} from '@mui/material';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import MoveBudgetMeter from './MoveBudgetMeter';
+import RepertoireListByColor from './RepertoireListByColor';
+
+/**
+ * Openings home — repertoires grouped by White/Black with active toggles and budget meters.
+ */
+export default function OpeningsHome() {
+    const api = useApi();
+    const { user } = useAuth();
+    const listRequest = useRequest<OpeningRepertoireSummary[]>();
+    const mutateRequest = useRequest();
+    const [createOpen, setCreateOpen] = useState(false);
+    const [name, setName] = useState('');
+    const [color, setColor] = useState<OpeningColor>('white');
+    const [colorCaps, setColorCaps] = useState<{
+        white: number | null;
+        black: number | null;
+    }>({ white: FREE_MOVE_CAP_PER_COLOR, black: FREE_MOVE_CAP_PER_COLOR });
+
+    const refresh = useCallback(() => {
+        if (!user) {
+            return;
+        }
+        listRequest.onStart();
+        api.listOpenings()
+            .then((resp) => {
+                listRequest.onSuccess(resp.data.repertoires);
+                // Infer cap from first repertoire response if we later fetch budget;
+                // until then, free default — Core+ overrides after create/update.
+            })
+            .catch((err) => listRequest.onFailure(err));
+    }, [api, user, listRequest]);
+
+    useEffect(() => {
+        refresh();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- mount / user change
+    }, [user?.username]);
+
+    const { white, black, whiteCount, blackCount } = useMemo(() => {
+        const reps = listRequest.data ?? [];
+        const w = reps.filter((r) => r.color === 'white');
+        const b = reps.filter((r) => r.color === 'black');
+        return {
+            white: w,
+            black: b,
+            whiteCount: w.reduce((s, r) => s + r.moveCount, 0),
+            blackCount: b.reduce((s, r) => s + r.moveCount, 0),
+        };
+    }, [listRequest.data]);
+
+    const onToggleActive = (rep: OpeningRepertoireSummary, active: boolean) => {
+        mutateRequest.onStart();
+        api.updateOpening(rep.owner, rep.id, { active })
+            .then((resp) => {
+                setColorCaps((prev) => ({
+                    ...prev,
+                    [rep.color]: resp.data.colorCap,
+                }));
+                mutateRequest.onSuccess();
+                refresh();
+            })
+            .catch((err) => mutateRequest.onFailure(err));
+    };
+
+    const onDelete = (rep: OpeningRepertoireSummary) => {
+        if (!window.confirm(`Delete repertoire “${rep.name}”?`)) {
+            return;
+        }
+        mutateRequest.onStart();
+        api.deleteOpening(rep.owner, rep.id)
+            .then(() => {
+                mutateRequest.onSuccess();
+                refresh();
+            })
+            .catch((err) => mutateRequest.onFailure(err));
+    };
+
+    const onCreate = () => {
+        if (!name.trim()) {
+            return;
+        }
+        mutateRequest.onStart();
+        api.createOpening({ name: name.trim(), color, active: true })
+            .then((resp) => {
+                setColorCaps((prev) => ({
+                    ...prev,
+                    [color]: resp.data.colorCap,
+                }));
+                mutateRequest.onSuccess();
+                setCreateOpen(false);
+                setName('');
+                refresh();
+            })
+            .catch((err) => mutateRequest.onFailure(err));
+    };
+
+    if (!user) {
+        return (
+            <Container maxWidth='md' sx={{ py: 4 }}>
+                <Alert severity='info'>
+                    Sign in to build and drill your opening repertoires.
+                </Alert>
+            </Container>
+        );
+    }
+
+    if (listRequest.isLoading() && !listRequest.data) {
+        return <LoadingPage />;
+    }
+
+    return (
+        <Container maxWidth='md' sx={{ py: 4 }}>
+            <RequestSnackbar request={listRequest} />
+            <RequestSnackbar request={mutateRequest} />
+
+            <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                justifyContent='space-between'
+                alignItems={{ xs: 'stretch', sm: 'center' }}
+                spacing={2}
+                sx={{ mb: 3 }}
+            >
+                <Typography variant='h4'>Openings</Typography>
+                <Stack direction='row' spacing={1}>
+                    <Button component={Link} href='/openings/shared' variant='outlined'>
+                        Shared with me
+                    </Button>
+                    <Button component={Link} href='/openings/drill' variant='outlined'>
+                        Drill
+                    </Button>
+                    <Button variant='contained' onClick={() => setCreateOpen(true)}>
+                        New repertoire
+                    </Button>
+                </Stack>
+            </Stack>
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} sx={{ mb: 4 }}>
+                <MoveBudgetMeter
+                    color='white'
+                    colorMoveCount={whiteCount}
+                    colorCap={colorCaps.white}
+                />
+                <MoveBudgetMeter
+                    color='black'
+                    colorMoveCount={blackCount}
+                    colorCap={colorCaps.black}
+                />
+            </Stack>
+
+            <Stack spacing={4}>
+                <RepertoireListByColor
+                    color='white'
+                    repertoires={white}
+                    onToggleActive={onToggleActive}
+                    onDelete={onDelete}
+                    busyId={mutateRequest.isLoading() ? 'busy' : undefined}
+                />
+                <RepertoireListByColor
+                    color='black'
+                    repertoires={black}
+                    onToggleActive={onToggleActive}
+                    onDelete={onDelete}
+                    busyId={mutateRequest.isLoading() ? 'busy' : undefined}
+                />
+            </Stack>
+
+            <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth='xs'>
+                <DialogTitle>New repertoire</DialogTitle>
+                <DialogContent>
+                    <Stack spacing={2} sx={{ mt: 1 }}>
+                        <TextField
+                            label='Name'
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            autoFocus
+                            fullWidth
+                        />
+                        <TextField
+                            select
+                            label='Color'
+                            value={color}
+                            onChange={(e) => setColor(e.target.value as OpeningColor)}
+                            fullWidth
+                        >
+                            <MenuItem value='white'>White</MenuItem>
+                            <MenuItem value='black'>Black</MenuItem>
+                        </TextField>
+                    </Stack>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
+                    <Button
+                        variant='contained'
+                        onClick={onCreate}
+                        disabled={!name.trim() || mutateRequest.isLoading()}
+                    >
+                        Create
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        </Container>
+    );
+}

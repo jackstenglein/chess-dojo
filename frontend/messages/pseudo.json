@@ -1236,6 +1236,7 @@
         "learn": "[T] Learn",
         "puzzles": "[T] Puzzles",
         "courses": "[T] Courses",
+        "openings": "[T] Openings",
         "books": "[T] Books",
         "sparringPositions": "[T] Sparring Positions",
         "modelAnnotations": "[T] Model Annotations",
@@ -4841,5 +4842,11 @@
         "description": "[T] The Starter Plan is a short guided plan that shows you how Dojo training works. Your progress is kept: anything you have already done stays completed.",
         "confirm": "[T] Yes, switch",
         "cancel": "[T] Not now"
+    },
+    "openings": {
+        "title": "[T] Openings",
+        "shared": "[T] Openings",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

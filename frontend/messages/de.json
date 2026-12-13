@@ -1236,6 +1236,7 @@
         "learn": "Lernen",
         "puzzles": "Rätsel",
         "courses": "Kurse",
+        "openings": "Eröffnungen",
         "books": "Bücher",
         "sparringPositions": "Sparring Positionen",
         "modelAnnotations": "Modellannotationen",
@@ -4841,5 +4842,11 @@
         "description": "Der Starter-Plan ist ein kurzer, geführter Plan, der dir zeigt, wie das Training im Dojo funktioniert. Dein Fortschritt bleibt erhalten: Alles, was du schon erledigt hast, bleibt abgeschlossen.",
         "confirm": "Ja, wechseln",
         "cancel": "Nicht jetzt"
+    },
+    "openings": {
+        "title": "Eröffnungen",
+        "shared": "Eröffnungen",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

@@ -1236,6 +1236,7 @@
         "learn": "Impara",
         "puzzles": "Problemi",
         "courses": "Corsi",
+        "openings": "Aperture",
         "books": "Libri",
         "sparringPositions": "Posizioni di sparring",
         "modelAnnotations": "Annotazioni modello",
@@ -4841,5 +4842,11 @@
         "description": "Il Piano Starter è un breve piano guidato che ti mostra come funziona l'allenamento nel Dojo. I tuoi progressi restano: tutto ciò che hai già fatto resta completato.",
         "confirm": "Sì, passa",
         "cancel": "Non ora"
+    },
+    "openings": {
+        "title": "Aperture",
+        "shared": "Aperture",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }
