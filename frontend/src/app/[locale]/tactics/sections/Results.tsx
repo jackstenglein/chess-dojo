@@ -28,7 +28,7 @@ import {
 import { CopyIcon } from '../../rush/sections/CopyCode';
 import { TopGround } from '../../rush/sections/Hero';
 import { Display, primaryButtonSx, secondaryButtonSx, SUCCESS } from '../../rush/sections/parts';
-import { closestCohort, cohortForPuzzleRating, CohortRow, cohortRows } from '../assessment/cohorts';
+import { closestCohort, CohortRow, cohortRows } from '../assessment/cohorts';
 import { AREAS, AssessmentEstimate } from '../assessment/model';
 import { AREA_LABELS, CHECKOUT_HINT, COUPON, provisionalLabel } from '../content';
 import { submitTacticsLead, tacticsLeadSchema } from '../tacticsLead';
@@ -51,8 +51,6 @@ export function Results({
     onGuideUnlocked: () => void;
     onRetake: () => void;
 }) {
-    const cohort = cohortForPuzzleRating(result.overall.rating);
-
     return (
         <TopGround>
             <Box
@@ -83,10 +81,6 @@ export function Results({
                             {provisionalLabel(result.overall.sd)}
                         </Typography>
                     </Stack>
-                    <Body sx={{ mt: 1.5, color: 'common.white', fontSize: '1.2rem' }}>
-                        That is the level of puzzles the Dojo gives its <strong>{cohort}</strong>{' '}
-                        cohort.
-                    </Body>
 
                     <AreaTiles result={result} />
                     <CohortComparison result={result} cohorts={cohorts} />
