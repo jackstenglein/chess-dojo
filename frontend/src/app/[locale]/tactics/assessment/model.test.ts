@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closestCohort, cohortRows } from './cohorts';
+import { closestCohort, cohortRows, placeAmongCohorts } from './cohorts';
 import {
     Area,
     AREA_ORDER,
@@ -299,5 +299,57 @@ describe('cohorts', () => {
         expect(rows[0].medians.middlegame).toBe(1100);
         expect(closestCohort(rows, 1450)?.cohort).toBe('1400-1500');
         expect(closestCohort([], 1450)).toBeUndefined();
+    });
+
+    // The prod cohorts when the test went to beta, with 3 or more Forger players.
+    const prod = cohortRows([
+        {
+            cohort: '500-600',
+            players: 7,
+            median: { tactics: 1412, openings: 1482, endgames: 1134 },
+        },
+        {
+            cohort: '900-1000',
+            players: 4,
+            median: { tactics: 1718, openings: 1643, endgames: 1484 },
+        },
+        {
+            cohort: '1200-1300',
+            players: 4,
+            median: { tactics: 2042, openings: 1892, endgames: 1788 },
+        },
+        {
+            cohort: '1400-1500',
+            players: 3,
+            median: { tactics: 2068, openings: null, endgames: null },
+        },
+        {
+            cohort: '1500-1600',
+            players: 5,
+            median: { tactics: 1690, openings: null, endgames: 1885 },
+        },
+        {
+            cohort: '1800-1900',
+            players: 3,
+            median: { tactics: null, openings: 2522, endgames: null },
+        },
+    ]);
+
+    it('compares a cohort only when it has medians in two areas', () => {
+        expect(prod.map((row) => row.overall)).toEqual([1343, 1615, 1907, null, 1788, null]);
+        // A single opening median of 2522 once made a 2300 player "closest" to 1800-1900.
+        expect(closestCohort(prod, 2300)?.cohort).toBe('1200-1300');
+    });
+
+    it('places a rating between cohorts, or above or below them all', () => {
+        const between = placeAmongCohorts(prod, 1700);
+        expect(between.below?.cohort).toBe('900-1000');
+        expect(between.above?.cohort).toBe('1500-1600');
+        const top = placeAmongCohorts(prod, 2300);
+        expect(top.below?.cohort).toBe('1200-1300');
+        expect(top.above).toBeUndefined();
+        const bottom = placeAmongCohorts(prod, 900);
+        expect(bottom.below).toBeUndefined();
+        expect(bottom.above?.cohort).toBe('500-600');
     });
 });
