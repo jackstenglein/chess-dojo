@@ -10,20 +10,25 @@ import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboa
 import PgnBoard from '@/board/pgn/PgnBoard';
 import { useSidePanelTabs } from '@/board/pgn/sidePanelTabs';
 import { GameMoveButtonExtras } from '@/components/games/view/GameMoveButtonExtras';
+import AddFromGameSheet from '@/components/openings/AddFromGameSheet';
+import OpeningDeviationBanner from '@/components/openings/OpeningDeviationBanner';
+import { useOpeningDeviation } from '@/components/openings/useOpeningDeviation';
 import { GameContext } from '@/context/useGame';
 import { Game } from '@/database/game';
+import { OpeningColor } from '@/database/openings';
 import { mergeSuggestedVariations } from '@/games/mergeSuggestedVariations';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
 import { logger } from '@/logging/logger';
-import { Chess, EventType as ChessEventType } from '@jackstenglein/chess';
+import { Chess, EventType as ChessEventType, Move } from '@jackstenglein/chess';
 import {
     GameHeader,
     GameImportTypes,
     GameOrientation,
     UpdateGameRequest,
 } from '@jackstenglein/chess-dojo-common/src/database/game';
-import { Box } from '@mui/material';
+import { Box, ListItemIcon, ListItemText, MenuItem } from '@mui/material';
+import { AccountTree } from '@mui/icons-material';
 import { isAxiosError } from 'axios';
 import { useTranslations } from 'next-intl';
 import { notFound } from 'next/navigation';
@@ -201,6 +206,35 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
     };
 
     const showPreflight = isOwner && firstLoad && game !== undefined && isMissingData(game);
+    const { deviation, color: playedColor } = useOpeningDeviation(game);
+    const [addSheet, setAddSheet] = useState<{
+        throughPly: number;
+        previewSans: string[];
+        color: OpeningColor;
+    } | null>(null);
+
+    const openAddFromMove = useCallback(
+        (move: Move) => {
+            if (!game?.pgn) {
+                return;
+            }
+            try {
+                const chess = new Chess({ pgn: game.pgn });
+                const history = chess.history({ verbose: true });
+                const idx = history.findIndex((m) => m.ply === move.ply && m.san === move.san);
+                const throughPly = idx >= 0 ? idx + 1 : move.ply;
+                const previewSans = chess.history().slice(0, throughPly);
+                setAddSheet({
+                    throughPly,
+                    previewSans,
+                    color: playedColor,
+                });
+            } catch {
+                // ignore parse errors
+            }
+        },
+        [game?.pgn, playedColor],
+    );
 
     return (
         <Box
@@ -213,6 +247,32 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
             <RequestSnackbar request={request} />
             <RequestSnackbar request={featureRequest} showSuccess />
             <RequestSnackbar request={updateRequest} />
+
+            {user && (
+                <Box sx={{ px: { xs: 1, md: 2 } }}>
+                    <OpeningDeviationBanner
+                        deviation={deviation}
+                        onAddToRepertoire={
+                            deviation
+                                ? () => {
+                                      if (!game?.pgn) {
+                                          return;
+                                      }
+                                      const chess = new Chess({ pgn: game.pgn });
+                                      const previewSans = chess
+                                          .history()
+                                          .slice(0, deviation.ply);
+                                      setAddSheet({
+                                          throughPly: deviation.ply,
+                                          previewSans,
+                                          color: playedColor,
+                                      });
+                                  }
+                                : undefined
+                        }
+                    />
+                </Box>
+            )}
 
             <PgnErrorBoundary pgn={game?.pgn} game={game}>
                 <GameContext.Provider
@@ -238,11 +298,38 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
                         showElapsedMoveTimes
                         slots={{
                             moveButtonExtras: GameMoveButtonExtras,
+                            moveMenuItems: user
+                                ? function AddToRepertoireMenuItem({ move, onClose }) {
+                                      return (
+                                          <MenuItem
+                                              onClick={() => {
+                                                  openAddFromMove(move);
+                                                  onClose();
+                                              }}
+                                          >
+                                              <ListItemIcon>
+                                                  <AccountTree fontSize='small' />
+                                              </ListItemIcon>
+                                              <ListItemText>Add to repertoire</ListItemText>
+                                          </MenuItem>
+                                      );
+                                  }
+                                : undefined,
                         }}
                         onInitialize={onInitialize}
                     />
                 </GameContext.Provider>
             </PgnErrorBoundary>
+            {game && addSheet && (
+                <AddFromGameSheet
+                    open
+                    onClose={() => setAddSheet(null)}
+                    game={game}
+                    throughPly={addSheet.throughPly}
+                    previewSans={addSheet.previewSans}
+                    color={addSheet.color}
+                />
+            )}
             {game && (
                 <MissingGameDataPreflight
                     skippable
