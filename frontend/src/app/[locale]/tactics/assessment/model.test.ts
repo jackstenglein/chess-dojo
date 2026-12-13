@@ -8,6 +8,7 @@ import {
     estimate,
     FIRST_PUZZLE_RATING,
     MAX_STEP,
+    MIN_REPORTED_RATING,
     nextPuzzleRating,
     PUZZLES_PER_AREA,
     referenceSeconds,
@@ -259,6 +260,24 @@ describe('the puzzle pack', () => {
         expect(fromCurve.referenceSeconds).toBeCloseTo(
             6 * fromCurve.solverMoves * 2 ** ((fromCurve.rating - 1500) / 400),
         );
+    });
+});
+
+describe('reported ratings', () => {
+    it('never reports a rating below the floor, even after missing everything', () => {
+        const responses: AssessmentResponse[] = AREA_ORDER.map((area, index) => ({
+            area,
+            puzzleId: `miss-${index}`,
+            rating: 400,
+            solverMoves: 1,
+            solved: false,
+            seconds: 5,
+        }));
+        const result = estimate(responses);
+        expect(result.overall.rating).toBeGreaterThanOrEqual(MIN_REPORTED_RATING);
+        for (const area of AREAS) {
+            expect(result.areas[area].rating).toBeGreaterThanOrEqual(MIN_REPORTED_RATING);
+        }
     });
 });
 

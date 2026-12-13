@@ -45,6 +45,11 @@ export const MAX_STEP = 250;
 export const MIN_STEP = 50;
 export const MIN_PUZZLE_RATING = 400;
 export const MAX_PUZZLE_RATING = 2500;
+/**
+ * The lowest rating the test reports. Missing everything drives the estimate below zero,
+ * which reads as broken and which the lead service rejects.
+ */
+export const MIN_REPORTED_RATING = 100;
 
 export const PRIOR_MEAN = 1200;
 export const PRIOR_SD = 400;
@@ -173,7 +178,10 @@ function summarize(weights: number[]): Estimate {
     const p = normalize(weights);
     const mean = p.reduce((sum, weight, index) => sum + weight * GRID[index], 0);
     const variance = p.reduce((sum, weight, index) => sum + weight * (GRID[index] - mean) ** 2, 0);
-    return { rating: Math.round(mean), sd: Math.round(Math.sqrt(variance)) };
+    return {
+        rating: Math.max(MIN_REPORTED_RATING, Math.round(mean)),
+        sd: Math.round(Math.sqrt(variance)),
+    };
 }
 
 /** KERNEL[i][j]: how likely an area rating of GRID[j] is when the overall is GRID[i]. */
