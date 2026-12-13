@@ -1,5 +1,6 @@
 import { useReconcile } from '@/board/Board';
 import { useChess } from '@/board/pgn/PgnBoard';
+import { BullseyeIcon } from '@/style/BullseyeIcon';
 import { RabbitIcon } from '@/style/RabbitIcon';
 import { TurtleIcon } from '@/style/TurtleIcon';
 import { useLightMode } from '@/style/useLightMode';
@@ -32,6 +33,8 @@ import {
     MIN_MOVE,
     MIN_TIME_CONTROL,
 } from './rating/clockRating';
+
+export const IDEAL_PACE_RATING_THRESHOLD = 2500;
 
 const plyToMoveNumber = (ply: number): number => {
     if (ply < 1) {
@@ -583,6 +586,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                         <PlayerPaceSummaryCard
                             title={whiteElo ? `${t('whiteLabel')} (${whiteElo})` : t('whiteLabel')}
                             accentColor={colors.white}
+                            idealColor={colors.ideal}
                             rating={data.whiteClockRating}
                             area={data.whiteClockArea}
                             remainingSeconds={whiteRemainingEnd}
@@ -593,6 +597,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                             title={blackElo ? `${t('blackLabel')} (${blackElo})` : t('blackLabel')}
                             accentColor={colors.black}
                             borderColor={colors.black}
+                            idealColor={colors.ideal}
                             rating={data.blackClockRating}
                             area={data.blackClockArea}
                             remainingSeconds={blackRemainingEnd}
@@ -960,26 +965,44 @@ function PaceZoneOverlay({
     );
 }
 
-function PlayerPaceSummaryCard({
+function getPaceStatusLabel(rating: number, area: number): string {
+    if (rating >= IDEAL_PACE_RATING_THRESHOLD) {
+        return 'Ideal';
+    }
+    if (area > 0) {
+        return 'Too Fast';
+    }
+    if (area < 0) {
+        return 'Too Slow';
+    }
+    return 'On Pace';
+}
+
+export function PlayerPaceSummaryCard({
     title,
     accentColor,
     borderColor,
+    idealColor,
     rating,
     area,
     remainingSeconds,
     movedFasterTooltip,
     movedSlowerTooltip,
+    idealPaceTooltip = 'Player stayed close to the ideal pace',
 }: {
     title: string;
     accentColor: string;
     borderColor?: string;
+    idealColor?: string;
     rating: number;
     area: number;
     remainingSeconds?: number;
     movedFasterTooltip: string;
     movedSlowerTooltip: string;
+    idealPaceTooltip?: string;
 }) {
-    const statusLabel = area > 0 ? 'Too Fast' : area < 0 ? 'Too Slow' : 'On Pace';
+    const isIdeal = rating >= IDEAL_PACE_RATING_THRESHOLD;
+    const statusLabel = getPaceStatusLabel(rating, area);
     const remainingLabel =
         remainingSeconds !== undefined ? `${formatShortTime(remainingSeconds, true)} left` : null;
 
@@ -1008,12 +1031,17 @@ function PlayerPaceSummaryCard({
                     <Typography variant='subtitle2' sx={{ fontWeight: 700, color: accentColor }}>
                         {rating >= 0 ? rating : '?'}
                     </Typography>
-                    {area > 0 && (
+                    {isIdeal && (
+                        <Tooltip title={idealPaceTooltip}>
+                            <BullseyeIcon sx={{ fontSize: 16, color: idealColor ?? accentColor }} />
+                        </Tooltip>
+                    )}
+                    {!isIdeal && area > 0 && (
                         <Tooltip title={movedFasterTooltip}>
                             <RabbitIcon sx={{ fontSize: 16, color: accentColor }} />
                         </Tooltip>
                     )}
-                    {area < 0 && (
+                    {!isIdeal && area < 0 && (
                         <Tooltip title={movedSlowerTooltip}>
                             <TurtleIcon sx={{ fontSize: 16, color: accentColor }} />
                         </Tooltip>
@@ -1079,6 +1107,7 @@ export function TimeRatingCard({
     area,
     movedFasterTooltip,
     movedSlowerTooltip,
+    idealPaceTooltip = 'Player stayed close to the ideal pace',
     minWidth = 120,
 }: {
     backgroundColor: string;
@@ -1089,9 +1118,12 @@ export function TimeRatingCard({
     area: number;
     movedFasterTooltip: string;
     movedSlowerTooltip: string;
+    idealPaceTooltip?: string;
     /** Narrow places can let the card shrink below its usual width. */
     minWidth?: number;
 }) {
+    const isIdeal = rating >= IDEAL_PACE_RATING_THRESHOLD;
+
     return (
         <Card sx={{ p: 1, minWidth, backgroundColor }} elevation={10}>
             <Box
@@ -1126,12 +1158,17 @@ export function TimeRatingCard({
                     {rating >= 0 ? rating : '?'}
                 </Typography>
 
-                {area > 0 && (
+                {isIdeal && (
+                    <Tooltip title={idealPaceTooltip}>
+                        <BullseyeIcon sx={{ gridArea: 'icon', color: ratingColor }} />
+                    </Tooltip>
+                )}
+                {!isIdeal && area > 0 && (
                     <Tooltip title={movedFasterTooltip}>
                         <RabbitIcon sx={{ gridArea: 'icon', color: ratingColor }} />
                     </Tooltip>
                 )}
-                {area < 0 && (
+                {!isIdeal && area < 0 && (
                     <Tooltip title={movedSlowerTooltip}>
                         <TurtleIcon sx={{ gridArea: 'icon', color: ratingColor }} />
                     </Tooltip>
