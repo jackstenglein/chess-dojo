@@ -217,7 +217,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                         slots={
                             canEdit
                                 ? {
-                                      beforePgnText: (
+                                      boardStatus: (
                                           <RepertoireAutosave
                                               repertoire={repertoire}
                                               onSaved={onAutosaved}

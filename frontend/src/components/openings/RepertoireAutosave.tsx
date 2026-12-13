@@ -127,27 +127,24 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
     }, [chess, debouncedOnSave]);
 
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
             {request.isLoading() ? (
                 <Tooltip title='Saving…'>
-                    <CircularProgress size={20} />
+                    <CircularProgress size={24} sx={{ mx: 1 }} />
                 </Tooltip>
             ) : request.isFailure() ? (
                 <Tooltip title='Failed to save — click to retry'>
-                    <IconButton
-                        size='small'
-                        onClick={() => chess && onSave(chess.renderPgn())}
-                    >
-                        <CloudOff color='error' fontSize='small' />
+                    <IconButton onClick={() => chess && onSave(chess.renderPgn())}>
+                        <CloudOff color='error' />
                     </IconButton>
                 </Tooltip>
             ) : hasChanges ? (
                 <Tooltip title='Unsaved changes (autosaving…)'>
-                    <CloudOff sx={{ color: 'text.secondary', fontSize: 20 }} />
+                    <CloudOff sx={{ color: 'text.secondary', mx: 1 }} />
                 </Tooltip>
             ) : (
                 <Tooltip title='All changes saved'>
-                    <CloudDone sx={{ color: 'text.secondary', fontSize: 20 }} />
+                    <CloudDone sx={{ color: 'text.secondary', mx: 1 }} />
                 </Tooltip>
             )}
             <RequestSnackbar request={request} onCloseError={() => request.onFailure(undefined)} />
