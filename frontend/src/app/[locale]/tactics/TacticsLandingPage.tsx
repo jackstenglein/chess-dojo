@@ -13,6 +13,7 @@ import { loadCohortRatings } from './assessment/cohorts';
 import { AssessmentResponse, estimate } from './assessment/model';
 import { GuideSection, HowItWorks, JoinSection } from './sections/Below';
 import { Hero } from './sections/Hero';
+import { PuzzleReview } from './sections/PuzzleReview';
 import { Results } from './sections/Results';
 import { TestScreen } from './sections/TestScreen';
 import {
@@ -34,6 +35,8 @@ export function TacticsLandingPage() {
     const finished = useSavedAssessment()?.responses;
     const guideUnlocked = useGuideUnlocked();
     const [cohorts, setCohorts] = useState<TacticsForgerCohortRatings[]>();
+    /** The puzzle the review is open on, or undefined when it is closed. */
+    const [reviewIndex, setReviewIndex] = useState<number>();
 
     useEffect(() => {
         rememberAttribution(window.location.search);
@@ -71,6 +74,22 @@ export function TacticsLandingPage() {
 
     const onGuideUnlocked = saveGuideUnlocked;
 
+    if (finished && reviewIndex !== undefined) {
+        return (
+            <>
+                {hideSiteNavigation}
+                <PuzzleReview
+                    responses={finished}
+                    initialIndex={reviewIndex}
+                    onClose={() => {
+                        setReviewIndex(undefined);
+                        window.scrollTo({ top: 0 });
+                    }}
+                />
+            </>
+        );
+    }
+
     if (test.phase === 'loading' || test.phase === 'playing') {
         return (
             <>
@@ -86,10 +105,15 @@ export function TacticsLandingPage() {
             {result ? (
                 <Results
                     result={result}
+                    responses={finished ?? []}
                     cohorts={cohorts}
                     guideUnlocked={guideUnlocked}
                     onGuideUnlocked={onGuideUnlocked}
                     onRetake={onRetake}
+                    onReview={(index) => {
+                        trackEvent(EventType.TacticsTestReview);
+                        setReviewIndex(index);
+                    }}
                 />
             ) : (
                 <Hero onStart={onStart} loadFailed={test.loadFailed} />

@@ -5,7 +5,6 @@ import { bodyFontSx, DANGER, SUCCESS } from '../../rush/sections/parts';
 import { BoardColumn, FullScreen } from '../../rush/sections/RunScreen';
 import { puzzleToPgn, RushBoard, RushBoardApi } from '../../rush/sections/RushBoard';
 import { TOTAL_PUZZLES } from '../assessment/model';
-import { AREA_LABELS } from '../content';
 import { UseAssessmentResponse } from '../useAssessment';
 
 /** A solve moves on by itself after this long. A miss waits for the visitor. */
@@ -84,7 +83,7 @@ export function TestScreen({ test }: { test: UseAssessmentResponse }) {
                             textTransform: 'uppercase',
                         }}
                     >
-                        Puzzle {index + 1} of {TOTAL_PUZZLES} · {AREA_LABELS[puzzle.area]}
+                        Puzzle {index + 1} of {TOTAL_PUZZLES}
                     </Condensed>
                     <Button onClick={test.quit} sx={{ minHeight: 44, mr: -1, color: MUTED }}>
                         Quit

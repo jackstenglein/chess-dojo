@@ -87,3 +87,13 @@ export async function loadPack(): Promise<AssessmentPack> {
     const pack = await import('./pack.json');
     return pack.default as unknown as AssessmentPack;
 }
+
+/** The puzzle of the area with this id, or undefined when the pack no longer has it. */
+export function findPuzzle(
+    pack: AssessmentPack,
+    area: Area,
+    id: string,
+): AssessmentPuzzle | undefined {
+    const entry = pack[area]?.find(([entryId]) => entryId === id);
+    return entry ? toPuzzle(area, entry, pack.timeCurve) : undefined;
+}

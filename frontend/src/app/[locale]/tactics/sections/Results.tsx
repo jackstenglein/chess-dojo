@@ -27,11 +27,18 @@ import {
 } from '../../class/sections/shared';
 import { CopyIcon } from '../../rush/sections/CopyCode';
 import { TopGround } from '../../rush/sections/Hero';
-import { Display, primaryButtonSx, secondaryButtonSx, SUCCESS } from '../../rush/sections/parts';
-import { closestCohort, CohortRow, cohortRows } from '../assessment/cohorts';
-import { AREAS, AssessmentEstimate } from '../assessment/model';
+import {
+    DANGER,
+    Display,
+    primaryButtonSx,
+    secondaryButtonSx,
+    SUCCESS,
+} from '../../rush/sections/parts';
+import { closestCohort, CohortRow, cohortRows, placeAmongCohorts } from '../assessment/cohorts';
+import { AREAS, AssessmentEstimate, AssessmentResponse } from '../assessment/model';
 import { AREA_LABELS, CHECKOUT_HINT, COUPON, provisionalLabel } from '../content';
 import { submitTacticsLead, tacticsLeadSchema } from '../tacticsLead';
+import { formatSeconds } from './PuzzleReview';
 import { useCopyCode } from './useCopyCode';
 
 export const GUIDE_ELEMENT_ID = 'guide';
@@ -39,12 +46,17 @@ export const GUIDE_ELEMENT_ID = 'guide';
 /** Shown in place of the hero once the test is done. */
 export function Results({
     result,
+    responses,
     cohorts,
     guideUnlocked,
     onGuideUnlocked,
     onRetake,
+    onReview,
 }: {
     result: AssessmentEstimate;
+    responses: AssessmentResponse[];
+    /** Opens the review on the puzzle at this index. */
+    onReview: (index: number) => void;
     /** The Forger cohort ratings, or undefined while they load. */
     cohorts?: TacticsForgerCohortRatings[];
     guideUnlocked: boolean;
@@ -83,6 +95,7 @@ export function Results({
                     </Stack>
 
                     <AreaTiles result={result} />
+                    <PuzzleStrip responses={responses} onReview={onReview} />
                     <CohortComparison result={result} cohorts={cohorts} />
 
                     <Button onClick={onRetake} sx={{ mt: 2, ml: -1, color: MUTED, minHeight: 44 }}>
@@ -168,6 +181,72 @@ function AreaTiles({ result }: { result: AssessmentEstimate }) {
     );
 }
 
+/** One tile per puzzle, solved or missed, each opening the review on that puzzle. */
+function PuzzleStrip({
+    responses,
+    onReview,
+}: {
+    responses: AssessmentResponse[];
+    onReview: (index: number) => void;
+}) {
+    const solved = responses.filter((response) => response.solved).length;
+    return (
+        <Box sx={{ mt: 3, maxWidth: '36rem' }}>
+            <Stack
+                direction='row'
+                sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: 2 }}
+            >
+                <Typography sx={{ color: 'common.white', fontWeight: 600 }}>
+                    You solved {solved} of {responses.length}
+                </Typography>
+                <Button
+                    onClick={() => onReview(0)}
+                    sx={{ minHeight: 44, mr: -1, color: ORANGE, fontWeight: 600 }}
+                >
+                    Review the puzzles
+                </Button>
+            </Stack>
+            <Box
+                component='ol'
+                aria-label='Your puzzles'
+                sx={{
+                    m: 0,
+                    mt: 1,
+                    p: 0,
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(2.75rem, 1fr))',
+                    gap: 0.75,
+                }}
+            >
+                {responses.map((response, index) => (
+                    <Box component='li' key={response.puzzleId} sx={{ listStyle: 'none' }}>
+                        <Button
+                            onClick={() => onReview(index)}
+                            aria-label={`Puzzle ${index + 1}: ${
+                                response.solved
+                                    ? `solved in ${formatSeconds(response.seconds)}`
+                                    : 'missed'
+                            }`}
+                            sx={{
+                                minWidth: 0,
+                                width: 1,
+                                minHeight: 44,
+                                borderRadius: 1.5,
+                                fontWeight: 700,
+                                color: response.solved ? SUCCESS : DANGER,
+                                border: `1px solid ${response.solved ? SUCCESS : DANGER}`,
+                                bgcolor: 'rgba(255,255,255,0.03)',
+                            }}
+                        >
+                            {index + 1}
+                        </Button>
+                    </Box>
+                ))}
+            </Box>
+        </Box>
+    );
+}
+
 /** The cohorts around the visitor's rating, with the visitor's own row among them. */
 function CohortComparison({
     result,
@@ -182,6 +261,7 @@ function CohortComparison({
         return null;
     }
 
+    const { below, above } = placeAmongCohorts(rows, result.overall.rating);
     const rated = rows.filter((row) => row.overall !== null);
     const at = rated.indexOf(closest);
     const shown = rated.slice(Math.max(0, at - 2), at + 3);
@@ -203,8 +283,23 @@ function CohortComparison({
                 How you stack up against Dojoers
             </Condensed>
             <Body sx={{ mt: 0.5, fontSize: '1rem' }}>
-                Median Tactics Forger ratings of ChessDojo members, by Dojo cohort. You are closest
-                to the <strong>{closest.cohort}</strong> cohort.
+                Median Tactics Forger ratings of ChessDojo members, by Dojo cohort.{' '}
+                {below && above ? (
+                    <>
+                        You fall between the <strong>{below.cohort}</strong> and{' '}
+                        <strong>{above.cohort}</strong> cohorts.
+                    </>
+                ) : below ? (
+                    <>
+                        You are above every cohort&apos;s median, even{' '}
+                        <strong>{below.cohort}</strong>.
+                    </>
+                ) : above ? (
+                    <>
+                        You are below every cohort&apos;s median, even{' '}
+                        <strong>{above.cohort}</strong>.
+                    </>
+                ) : null}
             </Body>
             <Box
                 component='table'
