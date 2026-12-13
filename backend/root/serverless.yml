@@ -255,6 +255,7 @@ resources:
                 - dojoCohort
                 - updatedAt
                 - minutesSpent
+                - timeManagementRating
           - IndexName: SubscriptionTierIdx
             KeySchema:
               - AttributeName: subscriptionTier
