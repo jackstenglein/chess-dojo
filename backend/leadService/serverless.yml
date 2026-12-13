@@ -36,6 +36,9 @@ functions:
         - emailTemplates/rushDemo/code.minified.html
         - emailTemplates/rushDemo/code.subject
         - emailTemplates/rushDemo/code.txt
+        - emailTemplates/tacticsAssessment/guide.minified.html
+        - emailTemplates/tacticsAssessment/guide.subject
+        - emailTemplates/tacticsAssessment/guide.txt
     events:
       - httpApi:
           path: /public/lead
