@@ -26,6 +26,9 @@ if (!stage) {
     process.exit(1);
 }
 
+/** Puzzles fewer players met are left out of the file: one or two times say nothing. */
+const MIN_ATTEMPTS = 8;
+
 const OUTPUT = path.resolve(
     __dirname,
     '../../frontend/src/app/[locale]/tactics/assessment/puzzleStats.json',
@@ -62,7 +65,7 @@ async function main() {
 
     const bands = collector.bands();
     const curve = fitTimeCurve(bands);
-    const puzzles = collector.puzzles();
+    const puzzles = collector.puzzles(MIN_ATTEMPTS);
     writeFileSync(
         OUTPUT,
         JSON.stringify({
@@ -77,7 +80,7 @@ async function main() {
     );
 
     console.log(`${collector.players} players, ${collector.attempts} first tries`);
-    console.log(`${Object.keys(puzzles).length} puzzles with stats`);
+    console.log(`${Object.keys(puzzles).length} puzzles met by ${MIN_ATTEMPTS}+ players`);
     console.log(curve ? `Time curve: ${JSON.stringify(curve)}` : 'Too little data for a curve');
     if (unreadable) {
         console.log(`${unreadable} progress records could not be read`);
