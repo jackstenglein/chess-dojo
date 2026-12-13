@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FromCourseDialog from './FromCourseDialog';
 import ShareInviteModal from './ShareInviteModal';
 
 interface RepertoireEditorProps {
@@ -57,6 +58,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const [colorCap, setColorCap] = useState<number | null>(null);
     const [colorMoveCount, setColorMoveCount] = useState(0);
     const [shareOpen, setShareOpen] = useState(searchParams.get('mode') === 'share');
+    const [fromCourseOpen, setFromCourseOpen] = useState(false);
     const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
 
     useEffect(() => {
@@ -186,6 +188,15 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     </Button>
                     {canEdit && (
                         <Button
+                            variant='outlined'
+                            size='small'
+                            onClick={() => setFromCourseOpen(true)}
+                        >
+                            From course
+                        </Button>
+                    )}
+                    {canEdit && (
+                        <Button
                             variant='contained'
                             size='small'
                             onClick={onSave}
@@ -228,6 +239,14 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     onClose={() => setShareOpen(false)}
                     onUpdated={(next) => setRepertoire(next)}
                     requiresUpsell={colorCap !== null}
+                />
+            )}
+            {canEdit && (
+                <FromCourseDialog
+                    repertoire={repertoire}
+                    open={fromCourseOpen}
+                    onClose={() => setFromCourseOpen(false)}
+                    onUpdated={(next) => setRepertoire(next)}
                 />
             )}
         </Box>
