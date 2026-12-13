@@ -171,7 +171,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     </Button>
                     <Button
                         component={Link}
-                        href={`/openings/${owner}/${id}?mode=practice`}
+                        href={`/openings/${owner}/${id}/practice`}
                         variant='outlined'
                         size='small'
                     >
