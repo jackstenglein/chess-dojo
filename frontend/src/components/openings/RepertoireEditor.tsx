@@ -1,5 +1,6 @@
 'use client';
 
+import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
@@ -98,6 +99,10 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
             expectedUpdatedAt: repertoire.updatedAt,
         })
             .then((resp) => {
+                trackEvent(EventType.UpdateOpeningRepertoire, {
+                    owner,
+                    id,
+                });
                 setRepertoire(resp.data.repertoire);
                 setAccessRole(resp.data.accessRole);
                 setColorCap(resp.data.colorCap);

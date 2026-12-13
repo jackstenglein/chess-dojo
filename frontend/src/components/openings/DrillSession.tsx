@@ -1,5 +1,6 @@
 'use client';
 
+import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
@@ -90,6 +91,11 @@ export default function DrillSession() {
             srsReviews: items.length ? items : undefined,
         })
             .then((resp) => {
+                trackEvent(EventType.OpeningDrillComplete, {
+                    requirementId,
+                    cards: items.length,
+                    minutesSpent,
+                });
                 updateUser(resp.data.user);
                 completeRequest.onSuccess();
             })

@@ -1,5 +1,6 @@
 'use client';
 
+import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { Course } from '@/database/course';
@@ -91,6 +92,11 @@ export default function FromCourseDialog({
         snapshotRequest.onStart();
         try {
             const resp = await api.fromCourse(repertoire.owner, repertoire.id, {
+                courseType: selectedSummary.type,
+                courseId: selectedSummary.id,
+                chapterIndex,
+            });
+            trackEvent(EventType.OpeningFromCourse, {
                 courseType: selectedSummary.type,
                 courseId: selectedSummary.id,
                 chapterIndex,

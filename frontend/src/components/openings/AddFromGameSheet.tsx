@@ -1,5 +1,6 @@
 'use client';
 
+import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { Game } from '@/database/game';
@@ -76,6 +77,11 @@ export default function AddFromGameSheet({
             previewSans,
         })
             .then(() => {
+                trackEvent(EventType.OpeningAddFromGame, {
+                    throughPly,
+                    color,
+                    targetId: selected.id,
+                });
                 saveRequest.onSuccess();
                 onAdded?.();
                 onClose();

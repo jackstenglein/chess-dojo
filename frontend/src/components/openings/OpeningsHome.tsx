@@ -1,5 +1,6 @@
 'use client';
 
+import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
@@ -116,6 +117,10 @@ export default function OpeningsHome() {
         mutateRequest.onStart();
         api.createOpening({ name: name.trim(), color, active: true, visibility })
             .then((resp) => {
+                trackEvent(EventType.CreateOpeningRepertoire, {
+                    color,
+                    visibility,
+                });
                 setColorCaps((prev) => ({
                     ...prev,
                     [color]: resp.data.colorCap,
