@@ -285,3 +285,47 @@ describe('register Dojo Rush lead', () => {
         expect(result.statusCode).toBeGreaterThanOrEqual(500);
     });
 });
+
+describe('register tactics test lead', () => {
+    const tactics = { overall: 1450, opening: 1380, middlegame: 1520, endgame: 1410 };
+
+    it('saves the ratings under the lowercased email and emails the guide and code', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'Player@Example.com',
+            tactics,
+            attribution: { utm_source: 'youtube' },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.dynamoSend).toHaveBeenCalledTimes(1);
+        const { Item } = putItem();
+        expect(Item.hash).toEqual({ S: 'TACTICS_ASSESSMENT' });
+        expect(Item.range).toEqual({ S: 'player@example.com' });
+        expect(Item.overall).toEqual({ N: '1450' });
+        expect(Item.endgame).toEqual({ N: '1410' });
+        expect(Item.code).toEqual({ S: 'TACTICS20' });
+        expect(Item.ttl).toBeUndefined();
+
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            {
+                code: 'TACTICS20',
+                percentOff: '20',
+                overall: '1450',
+                opening: '1380',
+                middlegame: '1520',
+                endgame: '1410',
+            },
+            ['Player@Example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
+    it('refuses a lead without ratings', async () => {
+        const result = await register({ type: 'TACTICS_ASSESSMENT', email: 'player@example.com' });
+
+        expect(result.statusCode).toBe(400);
+        expect(mocks.dynamoSend).not.toHaveBeenCalled();
+    });
+});
