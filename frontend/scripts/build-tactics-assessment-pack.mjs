@@ -14,15 +14,22 @@
  *   - endgame:    a Forger Endgames ladder puzzle.
  * Every puzzle has at most three moves for the solver, so the test stays short.
  *
- * Each area keeps up to PER_BAND puzzles per 100-point band, picked by a stable
- * hash of the puzzle id so the pack only changes when the data does.
+ * Each area keeps up to PER_BAND puzzles per 100-point band. Puzzles enough Dojoers
+ * have met come first (see below), then the rest by a stable hash of the puzzle id,
+ * so the pack only changes when the data does.
+ *
+ * Dojoer stats: when src/app/[locale]/tactics/assessment/puzzleStats.json exists
+ * (written by backend/tacticsTrainerService/puzzleStats.ts from players' saved Forger
+ * progress), each puzzle that at least MIN_SOLVES players solved on their first try
+ * gets their median solve time as its reference time, and the fitted time curve goes
+ * into the pack for the rest.
  *
  * Usage, from the frontend folder:
  *     node scripts/build-tactics-assessment-pack.mjs
  */
 /* eslint-disable no-console -- a command-line script reports its result on stdout */
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +42,16 @@ const VERSION = /TACTICS_FORGER_VERSION = '([^']+)'/.exec(
 )[1];
 const DATA = path.join(FRONTEND, 'public/static/tactics-forger', VERSION, 'data');
 const OUTPUT = path.join(FRONTEND, 'src/app/[locale]/tactics/assessment/pack.json');
+const STATS = path.join(FRONTEND, 'src/app/[locale]/tactics/assessment/puzzleStats.json');
+/** First-try solves a puzzle needs before its own median time is trusted. */
+const MIN_SOLVES = 8;
+
+const stats = existsSync(STATS) ? JSON.parse(readFileSync(STATS, 'utf8')) : undefined;
+/** The puzzle's median first-try solve time in seconds, when enough Dojoers solved it. */
+function referenceSeconds(id) {
+    const stat = stats?.puzzles?.[id];
+    return stat && stat[1] >= MIN_SOLVES && stat[2] ? Math.round(stat[2] / 100) / 10 : undefined;
+}
 
 const BAND = 100;
 const PER_BAND = 12;
@@ -89,16 +106,32 @@ function sample(puzzles, used) {
         .flatMap((band) =>
             bands
                 .get(band)
-                .sort((a, b) => hash(a[0]).localeCompare(hash(b[0])))
+                .map((puzzle) => ({
+                    puzzle,
+                    reference: referenceSeconds(puzzle[0]),
+                    key: hash(puzzle[0]),
+                }))
+                .sort(
+                    (a, b) =>
+                        Number(b.reference !== undefined) - Number(a.reference !== undefined) ||
+                        a.key.localeCompare(b.key),
+                )
                 .slice(0, PER_BAND),
         );
-    kept.forEach(([id]) => used.add(id));
-    return kept.map(([id, fen, moves, rating]) => [id, fen, moves, rating]);
+    kept.forEach(({ puzzle }) => used.add(puzzle[0]));
+    return kept.map(({ puzzle: [id, fen, moves, rating], reference }) =>
+        reference === undefined ? [id, fen, moves, rating] : [id, fen, moves, rating, reference],
+    );
 }
 
 const used = new Set();
 const pack = {
     source: `tactics-forger/${VERSION}`,
+    stats: stats
+        ? { generatedAt: stats.generatedAt, players: stats.players, firstTries: stats.firstTries }
+        : null,
+    /** Median solve time per move at 1500 and its doubling, fitted to Dojoers' solves. */
+    timeCurve: stats?.curve ?? null,
     opening: sample(
         readLadders(path.join(DATA, 'openings')).filter(
             ([, fen]) => solverMoveNumber(fen) < OPENING_BEFORE_MOVE,
@@ -124,8 +157,14 @@ const pack = {
 writeFileSync(OUTPUT, JSON.stringify(pack) + '\n');
 for (const area of ['opening', 'middlegame', 'endgame']) {
     const ratings = pack[area].map((puzzle) => puzzle[3]);
+    const withStats = pack[area].filter((puzzle) => puzzle[4] !== undefined).length;
     console.log(
-        `${area}: ${ratings.length} puzzles, ${Math.min(...ratings)}-${Math.max(...ratings)}`,
+        `${area}: ${ratings.length} puzzles, ${Math.min(...ratings)}-${Math.max(...ratings)}, ${withStats} with Dojoer times`,
     );
 }
+console.log(
+    stats
+        ? `Dojoer stats from ${stats.players} players, ${stats.generatedAt}`
+        : 'No Dojoer stats yet: puzzleStats.json is missing',
+);
 console.log(`Wrote ${path.relative(FRONTEND, OUTPUT)}`);

@@ -1,9 +1,22 @@
-import { Area } from './model';
+import { Area, referenceSeconds, TimeCurve } from './model';
 
-/** A pack puzzle: id, FEN before the opponent's move, moves in UCI (opponent's first), rating. */
-export type PackPuzzle = [id: string, fen: string, moves: string, rating: number];
+/**
+ * A pack puzzle: id, FEN before the opponent's move, moves in UCI (opponent's first),
+ * rating, and the median seconds Dojoers took to solve it, when enough did.
+ */
+export type PackPuzzle = [
+    id: string,
+    fen: string,
+    moves: string,
+    rating: number,
+    referenceSeconds?: number,
+];
 
-export type AssessmentPack = Record<Area, PackPuzzle[]> & { source: string };
+export type AssessmentPack = Record<Area, PackPuzzle[]> & {
+    source: string;
+    /** Dojoers' solve times by rating, when the pack was built with their stats. */
+    timeCurve?: TimeCurve | null;
+};
 
 export interface AssessmentPuzzle {
     id: string;
@@ -14,14 +27,29 @@ export interface AssessmentPuzzle {
     rating: number;
     /** Moves the visitor has to find. */
     solverMoves: number;
+    /** The time a solve is measured against, in seconds. */
+    referenceSeconds: number;
 }
 
 /** The windows to search around the target rating, in order. */
 const WINDOWS = [50, 100, 200, 400];
 
-export function toPuzzle(area: Area, [id, fen, moves, rating]: PackPuzzle): AssessmentPuzzle {
+export function toPuzzle(
+    area: Area,
+    [id, fen, moves, rating, reference]: PackPuzzle,
+    curve?: TimeCurve | null,
+): AssessmentPuzzle {
     const line = moves.split(' ');
-    return { id, area, fen, moves: line, rating, solverMoves: Math.floor(line.length / 2) };
+    const solverMoves = Math.floor(line.length / 2);
+    return {
+        id,
+        area,
+        fen,
+        moves: line,
+        rating,
+        solverMoves,
+        referenceSeconds: reference ?? referenceSeconds(rating, solverMoves, curve ?? undefined),
+    };
 }
 
 /**
@@ -45,13 +73,13 @@ export function pickPuzzle(
         const near = available.filter(([, , , rating]) => Math.abs(rating - target) <= window);
         if (near.length > 0) {
             const index = Math.min(near.length - 1, Math.floor(random() * near.length));
-            return toPuzzle(area, near[index]);
+            return toPuzzle(area, near[index], pack.timeCurve);
         }
     }
     const closest = available.reduce((best, puzzle) =>
         Math.abs(puzzle[3] - target) < Math.abs(best[3] - target) ? puzzle : best,
     );
-    return toPuzzle(area, closest);
+    return toPuzzle(area, closest, pack.timeCurve);
 }
 
 /** Loads the pack, a separate chunk fetched when a visitor starts the test. */

@@ -63,7 +63,8 @@ function simulate(trueRatings: Record<Area, number>, seed: number): AssessmentRe
             rating: puzzle.rating,
             solverMoves: puzzle.solverMoves,
             solved,
-            seconds: referenceSeconds(puzzle.rating, puzzle.solverMoves),
+            seconds: puzzle.referenceSeconds,
+            referenceSeconds: puzzle.referenceSeconds,
         });
     }
     return responses;
@@ -91,6 +92,12 @@ describe('speedBonus', () => {
         expect(speedBonus(600, 20)).toBe(-SPEED_RANGE);
     });
 
+    it("uses the Forger's own typical time until Dojoer times are in", () => {
+        expect(referenceSeconds(1500, 1)).toBe(12);
+        expect(referenceSeconds(1900, 2)).toBe(48);
+        expect(referenceSeconds(1500, 1, { moveMs: 9000, doubleEvery: 500 })).toBe(9);
+    });
+
     it('gives harder and longer puzzles more time', () => {
         expect(referenceSeconds(1800, 1)).toBeGreaterThan(referenceSeconds(800, 1));
         expect(referenceSeconds(800, 3)).toBeGreaterThan(referenceSeconds(800, 1));
@@ -113,13 +120,21 @@ describe('estimate', () => {
     });
 
     it('rates a fast solve above a slow solve, and a slow solve above a miss', () => {
-        const fast = estimate([answer(800, true, 3)]).areas.middlegame.rating;
-        const normal = estimate([answer(800, true, 18)]).areas.middlegame.rating;
-        const slow = estimate([answer(800, true, 90)]).areas.middlegame.rating;
-        const miss = estimate([answer(800, false, 18)]).areas.middlegame.rating;
-        expect(fast).toBeGreaterThan(normal);
-        expect(normal).toBeGreaterThan(slow);
-        expect(slow).toBeGreaterThan(miss);
+        const typical = referenceSeconds(800, 1);
+        const rate = (solved: boolean, seconds: number) =>
+            estimate([answer(800, solved, seconds)]).areas.middlegame.rating;
+        expect(rate(true, typical / 2)).toBeGreaterThan(rate(true, typical));
+        expect(rate(true, typical)).toBeGreaterThan(rate(true, typical * 2));
+        expect(rate(true, typical * 2)).toBeGreaterThan(rate(false, typical));
+    });
+
+    it('measures speed against how long Dojoers took on the same puzzle', () => {
+        // Dojoers took 30 seconds on this one, far more than the curve gives it.
+        const slowPuzzle = { ...answer(800, true, 20), referenceSeconds: 30 };
+        const curveOnly = answer(800, true, 20);
+        expect(estimate([slowPuzzle]).areas.middlegame.rating).toBeGreaterThan(
+            estimate([curveOnly]).areas.middlegame.rating,
+        );
     });
 
     it('moves the area that was answered most, and the others a little with it', () => {
@@ -232,6 +247,18 @@ describe('the puzzle pack', () => {
         const second = pickPuzzle(typed, 'opening', 800, [first?.id ?? ''], () => 0);
         expect(first).toBeDefined();
         expect(second?.id).not.toBe(first?.id);
+    });
+
+    it('gives a puzzle its Dojoer median time, or the pack curve without one', () => {
+        const [id, fen, moves, rating] = typed.opening[0];
+        expect(toPuzzle('opening', [id, fen, moves, rating, 17.5]).referenceSeconds).toBe(17.5);
+        const fromCurve = toPuzzle('opening', [id, fen, moves, rating], {
+            moveMs: 6000,
+            doubleEvery: 400,
+        });
+        expect(fromCurve.referenceSeconds).toBeCloseTo(
+            6 * fromCurve.solverMoves * 2 ** ((fromCurve.rating - 1500) / 400),
+        );
     });
 });
 
