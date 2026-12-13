@@ -3,7 +3,7 @@
 import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
-import { useAuth } from '@/auth/Auth';
+import { AuthStatus, useAuth } from '@/auth/Auth';
 import { BoardApi } from '@/board/Board';
 import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboardTabs';
 import PgnBoard from '@/board/pgn/PgnBoard';
@@ -17,7 +17,7 @@ import {
 } from '@/database/openings';
 import PgnErrorBoundary from '@/games/view/PgnErrorBoundary';
 import LoadingPage from '@/loading/LoadingPage';
-import { Chess } from '@jackstenglein/chess';
+import { Chess, FEN } from '@jackstenglein/chess';
 import {
     Alert,
     Box,
@@ -50,7 +50,7 @@ const editorTabs = [
  */
 export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const api = useApi();
-    const { user } = useAuth();
+    const { user, status: authStatus } = useAuth();
     const searchParams = useSearchParams();
     const request = useRequest<OpeningRepertoireResponse>();
     const saveRequest = useRequest();
@@ -64,22 +64,22 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
 
     useEffect(() => {
-        if (!request.isSent()) {
-            request.onStart();
-            const load = user
-                ? api.getOpening(owner, id)
-                : api.getPublicOpening(owner, id);
-            load
-                .then((resp) => {
-                    setRepertoire(resp.data.repertoire);
-                    setAccessRole(resp.data.accessRole);
-                    setColorCap(resp.data.colorCap);
-                    setColorMoveCount(resp.data.colorMoveCount);
-                    request.onSuccess(resp.data);
-                })
-                .catch((err) => request.onFailure(err));
+        // Wait for auth so we don't race public vs JWT get on first paint.
+        if (authStatus === AuthStatus.Loading || request.isSent()) {
+            return;
         }
-    }, [api, owner, id, user, request]);
+        request.onStart();
+        const load = user ? api.getOpening(owner, id) : api.getPublicOpening(owner, id);
+        load
+            .then((resp) => {
+                setRepertoire(resp.data.repertoire);
+                setAccessRole(resp.data.accessRole);
+                setColorCap(resp.data.colorCap);
+                setColorMoveCount(resp.data.colorMoveCount);
+                request.onSuccess(resp.data);
+            })
+            .catch((err) => request.onFailure(err));
+    }, [api, owner, id, user, authStatus, request]);
 
     const canEdit =
         accessRole === 'OWNER' || accessRole === 'EDITOR' || accessRole === OpeningCallerRole.enum.OWNER || accessRole === OpeningCallerRole.enum.EDITOR;
@@ -119,7 +119,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         [canEdit],
     );
 
-    if (request.isLoading() && !repertoire) {
+    if (authStatus === AuthStatus.Loading || (request.isLoading() && !repertoire)) {
         return <LoadingPage />;
     }
 
@@ -131,6 +131,11 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
             </Box>
         );
     }
+
+    // New repertoires have empty PGN — PgnBoard requires pgn or fen or it spins forever.
+    const hasPgn = Boolean(repertoire.pgn?.trim());
+    const boardPgn = hasPgn ? repertoire.pgn : undefined;
+    const boardFen = hasPgn ? undefined : FEN.start;
 
     return (
         <Box sx={{ pt: 2, pb: 4, px: { xs: 1, md: 2 } }}>
@@ -229,11 +234,12 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                 </Box>
             )}
 
-            <PgnErrorBoundary pgn={repertoire.pgn}>
+            <PgnErrorBoundary pgn={boardPgn}>
                 <GameContext.Provider value={gameContext}>
                     <PgnBoard
                         key={`${owner}/${id}/${repertoire.updatedAt}`}
-                        pgn={repertoire.pgn || undefined}
+                        pgn={boardPgn}
+                        fen={boardFen}
                         underboardTabs={leftTabs}
                         rightTabs={rightTabs}
                         sidePanelTabs={editorTabs}
