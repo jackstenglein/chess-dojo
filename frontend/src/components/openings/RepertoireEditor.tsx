@@ -3,7 +3,10 @@
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
-import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboardTabs';
+import {
+    CustomUnderboardTab,
+    DefaultUnderboardTab,
+} from '@/board/pgn/boardTools/underboard/underboardTabs';
 import PgnBoard from '@/board/pgn/PgnBoard';
 import { useSidePanelTabs } from '@/board/pgn/sidePanelTabs';
 import { Link } from '@/components/navigation/Link';
@@ -16,6 +19,7 @@ import {
 import PgnErrorBoundary from '@/games/view/PgnErrorBoundary';
 import LoadingPage from '@/loading/LoadingPage';
 import { FEN } from '@jackstenglein/chess';
+import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -41,6 +45,7 @@ const editorTabs = [
 /**
  * Line view for a repertoire — Edit / Cover / Drill / Practice / Share.
  * Owner + Editors annotate; PGN autosaves like the game editor (no Save button).
+ * Coverage lives in an underboard tab for the current position.
  */
 export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const api = useApi();
@@ -55,6 +60,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const [fromCourseOpen, setFromCourseOpen] = useState(false);
     const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
     const fetchExplorerMoves = useCoverageExplorerFetch(user?.dojoCohort);
+    const openCover = searchParams.get('mode') === 'cover';
 
     useEffect(() => {
         // Wait for auth so we don't race public vs JWT get on first paint.
@@ -75,10 +81,9 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     }, [api, owner, id, user, authStatus, request]);
 
     const canEdit =
-        accessRole === 'OWNER' ||
-        accessRole === 'EDITOR' ||
         accessRole === OpeningCallerRole.enum.OWNER ||
         accessRole === OpeningCallerRole.enum.EDITOR;
+    const isOwner = accessRole === OpeningCallerRole.enum.OWNER;
 
     const onAutosaved = (data: {
         repertoire: OpeningRepertoire;
@@ -96,6 +101,31 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         }),
         [canEdit],
     );
+
+    const coverageTab: CustomUnderboardTab | undefined = useMemo(() => {
+        if (!repertoire) {
+            return undefined;
+        }
+        return {
+            name: 'coverage',
+            tooltip: 'Coverage gaps',
+            icon: <HealthAndSafetyIcon fontSize='small' />,
+            element: (
+                <CoveragePanel
+                    repertoire={repertoire}
+                    onUpdated={(next) => setRepertoire(next)}
+                    fetchExplorerMoves={fetchExplorerMoves}
+                />
+            ),
+        };
+    }, [repertoire, fetchExplorerMoves]);
+
+    const underboardTabs = useMemo(() => {
+        if (!coverageTab) {
+            return leftTabs;
+        }
+        return [...leftTabs, coverageTab];
+    }, [leftTabs, coverageTab]);
 
     if (authStatus === AuthStatus.Loading || (request.isLoading() && !repertoire)) {
         return <LoadingPage />;
@@ -121,10 +151,13 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
 
             <Stack
                 direction={{ xs: 'column', md: 'row' }}
-                justifyContent='space-between'
-                alignItems={{ xs: 'stretch', md: 'center' }}
                 spacing={2}
-                sx={{ mb: 2, px: 1 }}
+                sx={{
+                    mb: 2,
+                    px: 1,
+                    justifyContent: 'space-between',
+                    alignItems: { xs: 'stretch', md: 'center' },
+                }}
             >
                 <Stack spacing={0.5}>
                     <Typography variant='h5'>{repertoire.name}</Typography>
@@ -137,14 +170,14 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                         {canEdit ? ' · autosaves' : ''}
                     </Typography>
                 </Stack>
-                <Stack direction='row' flexWrap='wrap' gap={1}>
+                <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
                     <Button component={Link} href='/openings' variant='outlined' size='small'>
                         All openings
                     </Button>
                     <Button
                         component={Link}
                         href={`/openings/${owner}/${id}?mode=cover`}
-                        variant='outlined'
+                        variant={openCover ? 'contained' : 'outlined'}
                         size='small'
                     >
                         Cover
@@ -168,9 +201,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     <Button
                         variant='outlined'
                         size='small'
-                        disabled={
-                            accessRole !== 'OWNER' && accessRole !== OpeningCallerRole.enum.OWNER
-                        }
+                        disabled={!isOwner}
                         onClick={() => setShareOpen(true)}
                     >
                         Share
@@ -193,25 +224,16 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                 </Alert>
             )}
 
-            {searchParams.get('mode') === 'cover' && (
-                <Box sx={{ mb: 2, px: 1 }}>
-                    <CoveragePanel
-                        repertoire={repertoire}
-                        onUpdated={(next) => setRepertoire(next)}
-                        fetchExplorerMoves={fetchExplorerMoves}
-                    />
-                </Box>
-            )}
-
             <PgnErrorBoundary pgn={boardPgn}>
                 <GameContext.Provider value={gameContext}>
                     <PgnBoard
                         key={`${owner}/${id}`}
                         pgn={boardPgn}
                         fen={boardFen}
-                        underboardTabs={leftTabs}
+                        underboardTabs={underboardTabs}
                         rightTabs={rightTabs}
                         sidePanelTabs={editorTabs}
+                        initialUnderboardTab={openCover ? 'coverage' : undefined}
                         allowMoveDeletion={canEdit}
                         allowDeleteBefore={canEdit}
                         disableEngine={!canEdit}
@@ -233,7 +255,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                 </GameContext.Provider>
             </PgnErrorBoundary>
 
-            {(accessRole === 'OWNER' || accessRole === OpeningCallerRole.enum.OWNER) && (
+            {isOwner && (
                 <ShareInviteModal
                     repertoire={repertoire}
                     open={shareOpen}

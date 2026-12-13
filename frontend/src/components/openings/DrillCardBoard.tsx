@@ -1,0 +1,238 @@
+'use client';
+
+import Board, {
+    BoardApi,
+    Chess,
+    PrimitiveMove,
+    reconcile,
+    toColor,
+    toDests,
+} from '@/board/Board';
+import { ChessContext } from '@/board/pgn/PgnBoard';
+import { Status } from '@/board/puzzle/PuzzleBoard';
+import { Move } from '@jackstenglein/chess';
+import { Box, Button, Stack, Typography } from '@mui/material';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+export type DrillBoardOrientation = 'white' | 'black';
+
+export type DrillGrade = {
+    /** SM-2 quality 0–5. */
+    rating: 0 | 1 | 2 | 3 | 4 | 5;
+    /** True when the coach revealed the answer. */
+    revealed: boolean;
+    attempts: number;
+    san?: string;
+};
+
+interface DrillCardBoardProps {
+    fen: string;
+    orientation: DrillBoardOrientation;
+    bookSans: string[];
+    onGraded: (grade: DrillGrade) => void;
+}
+
+/**
+ * Single-position drill board patterned after course PuzzleBoard:
+ * play the repertoire move, retry on miss, or reveal then continue.
+ */
+export default function DrillCardBoard({
+    fen,
+    orientation,
+    bookSans,
+    onGraded,
+}: DrillCardBoardProps) {
+    const [board, setBoard] = useState<BoardApi>();
+    const [chess] = useState(() => new Chess());
+    const [status, setStatus] = useState<Status>(Status.WaitingForMove);
+    const [move, setMove] = useState<Move | null>(null);
+    const [revealed, setRevealed] = useState(false);
+    const attemptsRef = useRef(0);
+    const book = useMemo(() => new Set(bookSans), [bookSans]);
+
+    const applyStartPosition = useCallback(
+        (boardApi: BoardApi | undefined, chessApi: Chess) => {
+            chessApi.load(fen);
+            boardApi?.set({
+                fen: chessApi.fen(),
+                turnColor: toColor(chessApi),
+                orientation,
+                lastMove: [],
+                movable: {
+                    color: toColor(chessApi),
+                    dests: toDests(chessApi),
+                    free: false,
+                },
+                premovable: { enabled: false },
+            });
+            setStatus(Status.WaitingForMove);
+            setMove(null);
+            setRevealed(false);
+        },
+        [fen, orientation],
+    );
+
+    const onInitialize = useCallback(
+        (boardApi: BoardApi, chessApi: Chess) => {
+            attemptsRef.current = 0;
+            applyStartPosition(boardApi, chessApi);
+            setBoard(boardApi);
+        },
+        [applyStartPosition],
+    );
+
+    useEffect(() => {
+        attemptsRef.current = 0;
+        if (board && chess) {
+            applyStartPosition(board, chess);
+        }
+        // Reset when the card identity changes (fen / allowed answers).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fen, bookSans, board, chess, applyStartPosition]);
+
+    const finish = useCallback(
+        (san?: string, wasRevealed = revealed) => {
+            const attempts = Math.max(1, attemptsRef.current);
+            let rating: DrillGrade['rating'] = 4;
+            if (wasRevealed) {
+                rating = 1;
+            } else if (attempts > 1) {
+                rating = 3;
+            }
+            setStatus(Status.Complete);
+            onGraded({ rating, revealed: wasRevealed, attempts, san });
+        },
+        [onGraded, revealed],
+    );
+
+    const onMove = useCallback(
+        (boardApi: BoardApi, chessApi: Chess, primMove: PrimitiveMove) => {
+            if (status !== Status.WaitingForMove) {
+                return;
+            }
+            const played = chessApi.move({
+                from: primMove.orig,
+                to: primMove.dest,
+                promotion: primMove.promotion,
+            });
+            if (!played) {
+                return;
+            }
+            attemptsRef.current += 1;
+            const isCorrect = book.has(played.san);
+
+            if (isCorrect) {
+                reconcile(chessApi, boardApi);
+                boardApi.set({
+                    fen: chessApi.fen(),
+                    turnColor: toColor(chessApi),
+                    lastMove: [played.from, played.to],
+                    movable: { color: undefined, dests: new Map() },
+                });
+                setMove(played);
+                setStatus(Status.CorrectMove);
+                return;
+            }
+
+            boardApi.set({
+                fen: chessApi.fen(),
+                turnColor: toColor(chessApi),
+                lastMove: [played.from, played.to],
+                movable: { color: undefined, dests: new Map() },
+            });
+            setMove(played);
+            setStatus(Status.IncorrectMove);
+        },
+        [book, status],
+    );
+
+    const onRetry = () => {
+        applyStartPosition(board, chess);
+    };
+
+    const onReveal = () => {
+        const targetSan = bookSans[0];
+        if (!targetSan) {
+            finish(undefined, true);
+            return;
+        }
+        chess.load(fen);
+        const played = chess.move(targetSan);
+        setRevealed(true);
+        if (!played) {
+            finish(targetSan, true);
+            return;
+        }
+        board?.set({
+            fen: chess.fen(),
+            turnColor: toColor(chess),
+            lastMove: [played.from, played.to],
+            movable: { color: undefined, dests: new Map() },
+            orientation,
+        });
+        setMove(played);
+        setStatus(Status.CorrectMove);
+    };
+
+    const chessContext = useMemo(
+        () => ({ chess, board, orientation }),
+        [chess, board, orientation],
+    );
+
+    return (
+        <ChessContext.Provider value={chessContext}>
+            <Stack spacing={2}>
+                <Box sx={{ aspectRatio: 1, width: 1, maxWidth: 480, mx: 'auto' }}>
+                    <Board
+                        key={fen}
+                        onInitialize={onInitialize}
+                        onMove={onMove}
+                        config={{ fen, orientation }}
+                    />
+                </Box>
+
+                {status === Status.WaitingForMove && (
+                    <Typography color='text.secondary'>
+                        Play your repertoire move
+                        {bookSans.length > 1 ? ' (any book alternative counts)' : ''}.
+                    </Typography>
+                )}
+
+                {status === Status.IncorrectMove && (
+                    <Stack spacing={1}>
+                        <Typography color='error'>Incorrect — try again or reveal.</Typography>
+                        <Stack direction='row' spacing={1}>
+                            <Button variant='contained' color='error' onClick={onRetry}>
+                                Retry
+                            </Button>
+                            <Button
+                                variant='outlined'
+                                onClick={onReveal}
+                                disabled={!bookSans.length}
+                            >
+                                Reveal {bookSans[0] ? `(${bookSans[0]})` : ''}
+                            </Button>
+                        </Stack>
+                    </Stack>
+                )}
+
+                {status === Status.CorrectMove && (
+                    <Stack spacing={1}>
+                        <Typography color='success.main'>
+                            {revealed
+                                ? `Revealed: ${move?.san ?? bookSans[0]}`
+                                : `Correct: ${move?.san}`}
+                        </Typography>
+                        <Button
+                            variant='contained'
+                            color='success'
+                            onClick={() => finish(move?.san, revealed)}
+                        >
+                            Next
+                        </Button>
+                    </Stack>
+                )}
+            </Stack>
+        </ChessContext.Provider>
+    );
+}

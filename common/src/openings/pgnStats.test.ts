@@ -1,6 +1,7 @@
 import { Chess } from '@jackstenglein/chess';
 import { describe, expect, it } from 'vitest';
 import {
+    bookSansAtFen,
     countMovesInPgn,
     normalizeOpeningFen,
     siblingMoves,
@@ -21,6 +22,22 @@ describe('countMovesInPgn', () => {
     it('counts every branch, including nested variations', () => {
         // Main: e4 e5 Nf3; variation on move 1: d4; variation on e5: c5
         expect(countMovesInPgn('1. e4 e5 (1... c5) 2. Nf3 (1. d4) *')).toBe(5);
+    });
+});
+
+describe('bookSansAtFen', () => {
+    it('returns sibling SANs at a reached position', () => {
+        const fenAfterE4 = normalizeOpeningFen(
+            'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+        );
+        expect(bookSansAtFen('1. e4 e5 (1... c5) 2. Nf3 *', fenAfterE4).sort()).toEqual([
+            'c5',
+            'e5',
+        ]);
+    });
+
+    it('returns empty for unknown fen', () => {
+        expect(bookSansAtFen('1. e4 e5 *', '8/8/8/8/8/8/8/8 w - - 0 1')).toEqual([]);
     });
 });
 

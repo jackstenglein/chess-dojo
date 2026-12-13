@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
     collectOpponentNodes,
+    collectOurNodes,
     detectGapsAtPosition,
     explorerMoveGames,
 } from './coverage';
+import { OpeningColor } from './database';
 import { ignoredGapKey } from './database';
 import { normalizeOpeningFen } from './pgnStats';
 
@@ -84,6 +86,19 @@ describe('white repertoire 1.e4 e5 2.Nf3 coverage gaps', () => {
         expect(sans).toContain('Nc6');
         expect(sans).toContain('Nf6');
         expect(sans).not.toContain('d6');
+    });
+});
+
+describe('collectOurNodes', () => {
+    it('collects white-to-move positions with book moves', () => {
+        const nodes = collectOurNodes({
+            pgn: '1. e4 e5 2. Nf3 *',
+            color: OpeningColor.white,
+            maxPly: 10,
+        });
+        expect(nodes.some((n) => n.bookSans.includes('e4'))).toBe(true);
+        expect(nodes.some((n) => n.bookSans.includes('Nf3'))).toBe(true);
+        expect(nodes.every((n) => n.fen.split(' ')[1] === 'w')).toBe(true);
     });
 });
 

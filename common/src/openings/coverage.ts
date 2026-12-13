@@ -189,3 +189,62 @@ export function collectOpponentNodesForCohort(params: {
         maxPly,
     });
 }
+
+/**
+ * Walks a repertoire tree and collects our-to-move nodes that have at least one book move.
+ * Used to seed drill sessions when SRS cards are not yet persisted.
+ */
+export function collectOurNodes(params: {
+    pgn: string;
+    color: OpeningColor;
+    maxPly: number;
+}): OpponentNode[] {
+    const trimmed = params.pgn.trim();
+    if (!trimmed || params.maxPly <= 0) {
+        return [];
+    }
+
+    const chess = new Chess({ pgn: trimmed });
+    const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
+    const byFen = new Map<string, OpponentNode & { book: Set<string> }>();
+
+    const walk = (parent: Move | null, ply: number) => {
+        if (ply >= params.maxPly) {
+            return;
+        }
+
+        const fen =
+            parent === null
+                ? normalizeOpeningFen(chess.setUpFen())
+                : normalizeOpeningFen(parent.fen);
+        const sideToMove = fen.split(' ')[1];
+        const isOurs = sideToMove === ourSide;
+        const siblings = siblingMoves(chess, parent);
+
+        if (isOurs && siblings.length > 0) {
+            const existing = byFen.get(fen);
+            if (existing) {
+                for (const move of siblings) {
+                    existing.book.add(move.san);
+                }
+                existing.bookSans = [...existing.book];
+            } else {
+                const book = new Set(siblings.map((move) => move.san));
+                byFen.set(fen, {
+                    fen,
+                    ply,
+                    book,
+                    bookSans: [...book],
+                });
+            }
+        }
+
+        for (const move of siblings) {
+            walk(move, ply + 1);
+        }
+    };
+
+    walk(null, 0);
+
+    return [...byFen.values()].map(({ fen, ply, bookSans }) => ({ fen, ply, bookSans }));
+}

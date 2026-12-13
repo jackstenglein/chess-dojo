@@ -2,24 +2,29 @@
 
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
-import { useAuth } from '@/auth/Auth';
+import { useChess } from '@/board/pgn/PgnBoard';
 import {
     COVERAGE_MIN_GAMES,
     COVERAGE_X_PERCENT,
-    coverageMaxPlyForCohort,
     ignoredGapKey,
     OpeningRepertoire,
 } from '@/database/openings';
 import {
-    collectOpponentNodesForCohort,
     detectGapsAtPosition,
     type CoverageExplorerMove,
     type CoverageGap,
 } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
+import { bookSansAtFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import { EventType, type Event } from '@jackstenglein/chess';
 import {
     Button,
     Stack,
     Tab,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableRow,
     Tabs,
     Typography,
 } from '@mui/material';
@@ -33,7 +38,8 @@ interface CoveragePanelProps {
 }
 
 /**
- * Coverage gaps from Lichess@level plus a Dismissed tab to restore ignored gaps.
+ * Coverage gaps for the **current board position** (underboard tab).
+ * Opponent-to-move only: SAN · percent · Dismiss, plus a Dismissed/restore tab.
  */
 export default function CoveragePanel({
     repertoire,
@@ -41,50 +47,77 @@ export default function CoveragePanel({
     fetchExplorerMoves,
 }: CoveragePanelProps) {
     const api = useApi();
-    const { user } = useAuth();
+    const { chess } = useChess();
     const request = useRequest();
     const [tab, setTab] = useState<'gaps' | 'dismissed'>('gaps');
+    const [fen, setFen] = useState(() => chess?.fen() ?? '');
     const [gaps, setGaps] = useState<CoverageGap[]>([]);
     const [loadingGaps, setLoadingGaps] = useState(false);
+    const [positionGames, setPositionGames] = useState<number | undefined>();
 
     const dismissed = useMemo(() => repertoire.ignoredGaps ?? [], [repertoire.ignoredGaps]);
-    const maxPly = coverageMaxPlyForCohort(user?.dojoCohort);
+    const ourSide = repertoire.color === 'white' ? 'w' : 'b';
+    const sideToMove = fen.split(' ')[1];
+    const isOpponentToMove = Boolean(fen) && sideToMove !== ourSide;
+
+    useEffect(() => {
+        if (!chess) {
+            return;
+        }
+        const observer = {
+            types: [EventType.Initialized, EventType.LegalMove, EventType.DeleteMove],
+            handler: (_event: Event) => {
+                // seek() also publishes LegalMove — chess.fen() is authoritative.
+                setFen(chess.fen());
+            },
+        };
+        setFen(chess.fen());
+        chess.addObserver(observer);
+        return () => chess.removeObserver(observer);
+    }, [chess]);
 
     const refreshGaps = useCallback(async () => {
-        if (!repertoire.pgn.trim()) {
+        if (!fen.trim() || !repertoire.pgn.trim() || !isOpponentToMove) {
             setGaps([]);
+            setPositionGames(undefined);
             return;
         }
         setLoadingGaps(true);
         try {
-            const nodes = collectOpponentNodesForCohort({
-                pgn: repertoire.pgn,
-                color: repertoire.color,
-                cohort: user?.dojoCohort,
-                maxPlyOverride: repertoire.coverage?.maxPly ?? maxPly,
-            });
-            const found: CoverageGap[] = [];
-            for (const node of nodes) {
-                const moves = await fetchExplorerMoves(node.fen);
-                found.push(
-                    ...detectGapsAtPosition({
-                        fen: node.fen,
-                        ply: node.ply,
-                        bookSans: node.bookSans,
-                        explorerMoves: moves,
-                        ignoredGaps: dismissed,
-                        xPercent: repertoire.coverage?.xPercent ?? COVERAGE_X_PERCENT,
-                        minGames: COVERAGE_MIN_GAMES,
-                    }),
-                );
-            }
-            setGaps(found);
+            const moves = await fetchExplorerMoves(fen);
+            const total = moves.reduce((sum, m) => sum + m.white + m.black + m.draws, 0);
+            setPositionGames(total);
+            const bookSans = bookSansAtFen(repertoire.pgn, fen);
+            const plyToken = fen.split(' ')[5];
+            const fullMove = Number(plyToken) || 1;
+            const ply = Math.max(0, (fullMove - 1) * 2 + (sideToMove === 'b' ? 1 : 0));
+            setGaps(
+                detectGapsAtPosition({
+                    fen,
+                    ply,
+                    bookSans,
+                    explorerMoves: moves,
+                    ignoredGaps: dismissed,
+                    xPercent: repertoire.coverage?.xPercent ?? COVERAGE_X_PERCENT,
+                    minGames: COVERAGE_MIN_GAMES,
+                    positionGames: total,
+                }),
+            );
         } catch {
             setGaps([]);
+            setPositionGames(undefined);
         } finally {
             setLoadingGaps(false);
         }
-    }, [fetchExplorerMoves, repertoire, maxPly, dismissed, user?.dojoCohort]);
+    }, [
+        fen,
+        repertoire.pgn,
+        repertoire.coverage?.xPercent,
+        fetchExplorerMoves,
+        dismissed,
+        isOpponentToMove,
+        sideToMove,
+    ]);
 
     useEffect(() => {
         void refreshGaps();
@@ -111,12 +144,12 @@ export default function CoveragePanel({
     };
 
     return (
-        <Stack spacing={2}>
+        <Stack spacing={1.5} sx={{ p: 1.5, height: 1, overflow: 'auto' }}>
             <RequestSnackbar request={request} />
-            <Typography variant='h6'>Coverage</Typography>
+            <Typography variant='subtitle1'>Coverage</Typography>
             <Typography variant='body2' color='text.secondary'>
-                Lichess @ your level · ≥{COVERAGE_X_PERCENT}% · ≥{COVERAGE_MIN_GAMES} games · max ply{' '}
-                {maxPly}
+                Lichess @ your level · ≥{COVERAGE_X_PERCENT}% · ≥{COVERAGE_MIN_GAMES} games
+                {positionGames !== undefined ? ` · ${positionGames.toLocaleString()} games here` : ''}
             </Typography>
             <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 36 }}>
                 <Tab value='gaps' label={`Gaps (${gaps.length})`} />
@@ -125,26 +158,43 @@ export default function CoveragePanel({
 
             {tab === 'gaps' && (
                 <Stack spacing={1}>
-                    {loadingGaps && <Typography variant='body2'>Loading gaps…</Typography>}
-                    {!loadingGaps && gaps.length === 0 && (
-                        <Typography color='text.secondary'>No coverage gaps found.</Typography>
+                    {!isOpponentToMove && (
+                        <Typography variant='body2' color='text.secondary'>
+                            Step to a position where your opponent is to move to see coverage gaps.
+                        </Typography>
                     )}
-                    {gaps.map((gap) => (
-                        <Stack
-                            key={gap.key}
-                            direction='row'
-                            justifyContent='space-between'
-                            alignItems='center'
-                        >
-                            <Typography variant='body2'>
-                                {gap.san} · {gap.percent.toFixed(1)}% · {gap.games} games (ply{' '}
-                                {gap.ply})
-                            </Typography>
-                            <Button size='small' onClick={() => dismiss(gap)}>
-                                Dismiss
-                            </Button>
-                        </Stack>
-                    ))}
+                    {isOpponentToMove && loadingGaps && (
+                        <Typography variant='body2'>Loading gaps…</Typography>
+                    )}
+                    {isOpponentToMove && !loadingGaps && gaps.length === 0 && (
+                        <Typography color='text.secondary'>No coverage gaps here.</Typography>
+                    )}
+                    {isOpponentToMove && gaps.length > 0 && (
+                        <Table size='small'>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>Opponent&apos;s move</TableCell>
+                                    <TableCell align='right'>% of games</TableCell>
+                                    <TableCell align='right' />
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {gaps.map((gap) => (
+                                    <TableRow key={gap.key}>
+                                        <TableCell>{gap.san}</TableCell>
+                                        <TableCell align='right'>
+                                            {gap.percent.toFixed(1)}%
+                                        </TableCell>
+                                        <TableCell align='right'>
+                                            <Button size='small' onClick={() => dismiss(gap)}>
+                                                Dismiss
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
                 </Stack>
             )}
 
@@ -159,8 +209,7 @@ export default function CoveragePanel({
                                 <Stack
                                     key={key}
                                     direction='row'
-                                    justifyContent='space-between'
-                                    alignItems='center'
+                                    sx={{ justifyContent: 'space-between', alignItems: 'center' }}
                                 >
                                     <Typography variant='body2'>{san || key}</Typography>
                                     <Button size='small' onClick={() => restore(key)}>

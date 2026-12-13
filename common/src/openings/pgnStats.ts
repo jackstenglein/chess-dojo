@@ -59,3 +59,38 @@ export function siblingMoves(chess: Chess, parent: Move | null): Move[] {
 export function siblingSans(chess: Chess, parent: Move | null): string[] {
     return siblingMoves(chess, parent).map((move) => move.san);
 }
+
+/**
+ * Returns the repertoire SANs available at `fen` (any sibling match is in book).
+ * Empty when the FEN is not reached in the tree or has no continuations.
+ */
+export function bookSansAtFen(pgn: string, fen: string): string[] {
+    const trimmed = pgn.trim();
+    if (!trimmed) {
+        return [];
+    }
+    const chess = new Chess({ pgn: trimmed });
+    const target = normalizeOpeningFen(fen);
+    let found: string[] | undefined;
+
+    const walk = (parent: Move | null) => {
+        if (found) {
+            return;
+        }
+        const nodeFen =
+            parent === null
+                ? normalizeOpeningFen(chess.setUpFen())
+                : normalizeOpeningFen(parent.fen);
+        const siblings = siblingMoves(chess, parent);
+        if (nodeFen === target) {
+            found = siblings.map((move) => move.san);
+            return;
+        }
+        for (const move of siblings) {
+            walk(move);
+        }
+    };
+
+    walk(null);
+    return found ?? [];
+}
