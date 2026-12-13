@@ -12,7 +12,8 @@
  *   - A puzzle is a game between the visitor and the puzzle, scored with the Elo
  *     curve. A solve counts as a solve of a harder puzzle when it was fast, and of an
  *     easier one when it was slow (see `speedBonus`), so two visitors who solve the
- *     same puzzle equally fast are rated the same way.
+ *     same puzzle equally fast are rated the same way. Fast and slow are measured
+ *     against how long Dojoers who solved the same puzzle in the Tactics Forger took.
  *   - The ratings are worked out exactly on a grid of ratings (a Bayesian estimate),
  *     with no running state: the same answers always give the same result.
  *
@@ -78,6 +79,11 @@ export interface AssessmentResponse {
     solved: boolean;
     /** Seconds from the opponent's move to the solve or the miss. */
     seconds: number;
+    /**
+     * How long Dojoers who solved this puzzle took (median), or the time curve's
+     * figure for it. Missing in results saved before it was recorded.
+     */
+    referenceSeconds?: number;
 }
 
 export interface Estimate {
@@ -92,15 +98,40 @@ export interface AssessmentEstimate {
     areas: Record<Area, Estimate>;
 }
 
+export interface TimeCurve {
+    /** Typical solve time per move at puzzle rating 1500, in ms. */
+    moveMs: number;
+    /** Rating points over which the typical time doubles. */
+    doubleEvery: number;
+}
+
 /**
- * How long a solver of the puzzle's own rating takes on it. A puzzle at the solver's
- * level takes longer the harder it is, and every extra move to find adds time.
- *
- * These norms are set by hand. The Forger records every player's first-try time on
- * each puzzle, so they can be replaced with real medians once those are gathered.
+ * The Tactics Forger's own typical-time rule (SCORING in the Forger app): 12 seconds
+ * per move at 1500, doubling every 400 points. Used until Dojoers' real solve times
+ * are in the pack.
  */
-export function referenceSeconds(rating: number, solverMoves: number): number {
-    return 10 + 12 * Math.max(0, solverMoves - 1) + 0.02 * Math.max(0, rating - 400);
+export const FORGER_TIME_CURVE: TimeCurve = { moveMs: 12000, doubleEvery: 400 };
+
+/**
+ * How long a solve of this puzzle typically takes, from a time curve: the fitted
+ * curve of Dojoers' solves when the pack has one, else the Forger's own rule. A
+ * puzzle enough Dojoers solved carries its own median instead (see selection.ts).
+ */
+export function referenceSeconds(
+    rating: number,
+    solverMoves: number,
+    curve: TimeCurve = FORGER_TIME_CURVE,
+): number {
+    return (
+        (curve.moveMs / 1000) *
+        Math.max(1, solverMoves) *
+        2 ** ((rating - 1500) / curve.doubleEvery)
+    );
+}
+
+/** The response's reference time: the puzzle's own when it has one. */
+function responseReference(response: AssessmentResponse): number {
+    return response.referenceSeconds ?? referenceSeconds(response.rating, response.solverMoves);
 }
 
 /**
@@ -124,10 +155,7 @@ export function answerLikelihood(rating: number, response: AssessmentResponse): 
     if (!response.solved) {
         return 1 - solveChance(rating, response.rating);
     }
-    const bonus = speedBonus(
-        response.seconds,
-        referenceSeconds(response.rating, response.solverMoves),
-    );
+    const bonus = speedBonus(response.seconds, responseReference(response));
     return solveChance(rating, response.rating + bonus);
 }
 
@@ -223,7 +251,7 @@ export function nextPuzzleRating(responses: AssessmentResponse[]): number {
     // harder after a solve that was not slow.
     if (!last.solved) {
         target = Math.min(target, last.rating - MIN_STEP);
-    } else if (speedBonus(last.seconds, referenceSeconds(last.rating, last.solverMoves)) >= 0) {
+    } else if (speedBonus(last.seconds, responseReference(last)) >= 0) {
         target = Math.max(target, last.rating + MIN_STEP);
     }
     return Math.round(
