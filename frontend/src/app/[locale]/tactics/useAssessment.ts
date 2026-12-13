@@ -2,6 +2,13 @@ import { useCallback, useRef, useState } from 'react';
 import { AssessmentResponse, nextArea, nextPuzzleRating } from './assessment/model';
 import { AssessmentPack, AssessmentPuzzle, loadPack, pickPuzzle } from './assessment/selection';
 
+/**
+ * The board plays the opponent's first move this long after the puzzle appears
+ * (the solitaire board's default). The Forger starts its clock at that move, so the
+ * test does too, and its times compare with Dojoers' Forger times.
+ */
+const OPPONENT_MOVE_MS = 500;
+
 export type AssessmentPhase = 'idle' | 'loading' | 'playing' | 'done';
 
 /** What happened on the current puzzle, once something has. */
@@ -95,7 +102,10 @@ export function useAssessment({
                 solverMoves: puzzle.solverMoves,
                 referenceSeconds: puzzle.referenceSeconds,
                 solved,
-                seconds: Math.round((Date.now() - shownAt.current) / 100) / 10,
+                seconds: Math.max(
+                    0.1,
+                    Math.round((Date.now() - shownAt.current - OPPONENT_MOVE_MS) / 100) / 10,
+                ),
             };
             setOutcome(solved ? 'solved' : 'missed');
             setResponses((previous) => [...previous, response]);
