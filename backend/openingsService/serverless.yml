@@ -248,6 +248,29 @@ functions:
           - ${param:UsersTableArn}
           - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${sls:stage}-courses'
 
+  ignoredGaps:
+    handler: ignoredGaps.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}/ignored-gaps
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']

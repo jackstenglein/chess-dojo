@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import CoveragePanel from './CoveragePanel';
 import FromCourseDialog from './FromCourseDialog';
 import ShareInviteModal from './ShareInviteModal';
 
@@ -212,6 +213,15 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                 <Alert severity='info' sx={{ mb: 2, mx: 1 }}>
                     View-only. Owner and Editors can edit moves, comments, and NAGs.
                 </Alert>
+            )}
+
+            {searchParams.get('mode') === 'cover' && (
+                <Box sx={{ mb: 2, px: 1 }}>
+                    <CoveragePanel
+                        repertoire={repertoire}
+                        onUpdated={(next) => setRepertoire(next)}
+                    />
+                </Box>
             )}
 
             <PgnErrorBoundary pgn={repertoire.pgn}>
