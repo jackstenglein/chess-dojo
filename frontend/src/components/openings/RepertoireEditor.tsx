@@ -1,0 +1,220 @@
+'use client';
+
+import { useApi } from '@/api/Api';
+import { RequestSnackbar, useRequest } from '@/api/Request';
+import { useAuth } from '@/auth/Auth';
+import { BoardApi } from '@/board/Board';
+import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboardTabs';
+import PgnBoard from '@/board/pgn/PgnBoard';
+import { useSidePanelTabs } from '@/board/pgn/sidePanelTabs';
+import { Link } from '@/components/navigation/Link';
+import { GameContext } from '@/context/useGame';
+import {
+    OpeningCallerRole,
+    OpeningRepertoire,
+    OpeningRepertoireResponse,
+} from '@/database/openings';
+import PgnErrorBoundary from '@/games/view/PgnErrorBoundary';
+import LoadingPage from '@/loading/LoadingPage';
+import { Chess } from '@jackstenglein/chess';
+import {
+    Alert,
+    Box,
+    Button,
+    Stack,
+    Typography,
+} from '@mui/material';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+interface RepertoireEditorProps {
+    owner: string;
+    id: string;
+}
+
+const editorTabs = [
+    DefaultUnderboardTab.PgnText,
+    DefaultUnderboardTab.Editor,
+    DefaultUnderboardTab.Comments,
+    DefaultUnderboardTab.Explorer,
+    DefaultUnderboardTab.Settings,
+];
+
+/**
+ * Line view for a repertoire — Edit / Cover / Drill / Practice / Share.
+ * Wraps PgnBoard for moves, comments, and NAGs. Owner + Editors can save.
+ */
+export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
+    const api = useApi();
+    const { user } = useAuth();
+    const request = useRequest<OpeningRepertoireResponse>();
+    const saveRequest = useRequest();
+    const chessRef = useRef<Chess | undefined>(undefined);
+    const [repertoire, setRepertoire] = useState<OpeningRepertoire | undefined>();
+    const [accessRole, setAccessRole] = useState<OpeningCallerRole | undefined>();
+    const [colorCap, setColorCap] = useState<number | null>(null);
+    const [colorMoveCount, setColorMoveCount] = useState(0);
+    const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
+
+    useEffect(() => {
+        if (!request.isSent()) {
+            request.onStart();
+            const load = user
+                ? api.getOpening(owner, id)
+                : api.getPublicOpening(owner, id);
+            load
+                .then((resp) => {
+                    setRepertoire(resp.data.repertoire);
+                    setAccessRole(resp.data.accessRole);
+                    setColorCap(resp.data.colorCap);
+                    setColorMoveCount(resp.data.colorMoveCount);
+                    request.onSuccess(resp.data);
+                })
+                .catch((err) => request.onFailure(err));
+        }
+    }, [api, owner, id, user, request]);
+
+    const canEdit =
+        accessRole === 'OWNER' || accessRole === 'EDITOR' || accessRole === OpeningCallerRole.enum.OWNER || accessRole === OpeningCallerRole.enum.EDITOR;
+
+    const onInitialize = useCallback((_: BoardApi, chess: Chess) => {
+        chessRef.current = chess;
+    }, []);
+
+    const onSave = () => {
+        if (!chessRef.current || !repertoire) {
+            return;
+        }
+        saveRequest.onStart();
+        const pgn = chessRef.current.renderPgn();
+        api.updateOpening(owner, id, {
+            pgn,
+            expectedUpdatedAt: repertoire.updatedAt,
+        })
+            .then((resp) => {
+                setRepertoire(resp.data.repertoire);
+                setAccessRole(resp.data.accessRole);
+                setColorCap(resp.data.colorCap);
+                setColorMoveCount(resp.data.colorMoveCount);
+                saveRequest.onSuccess();
+            })
+            .catch((err) => saveRequest.onFailure(err));
+    };
+
+    const gameContext = useMemo(
+        () => ({
+            isOwner: canEdit,
+        }),
+        [canEdit],
+    );
+
+    if (request.isLoading() && !repertoire) {
+        return <LoadingPage />;
+    }
+
+    if (!repertoire) {
+        return (
+            <Box sx={{ p: 4 }}>
+                <RequestSnackbar request={request} />
+                <Alert severity='error'>Repertoire not found or not accessible.</Alert>
+            </Box>
+        );
+    }
+
+    return (
+        <Box sx={{ pt: 2, pb: 4, px: { xs: 1, md: 2 } }}>
+            <RequestSnackbar request={request} />
+            <RequestSnackbar request={saveRequest} showSuccess />
+
+            <Stack
+                direction={{ xs: 'column', md: 'row' }}
+                justifyContent='space-between'
+                alignItems={{ xs: 'stretch', md: 'center' }}
+                spacing={2}
+                sx={{ mb: 2, px: 1 }}
+            >
+                <Stack spacing={0.5}>
+                    <Typography variant='h5'>{repertoire.name}</Typography>
+                    <Typography variant='body2' color='text.secondary'>
+                        {repertoire.color} · {repertoire.moveCount} moves
+                        {colorCap === null
+                            ? ` · color total ${colorMoveCount} (unlimited)`
+                            : ` · color ${colorMoveCount}/${colorCap}`}
+                        {accessRole ? ` · ${accessRole}` : ''}
+                    </Typography>
+                </Stack>
+                <Stack direction='row' flexWrap='wrap' gap={1}>
+                    <Button component={Link} href='/openings' variant='outlined' size='small'>
+                        All openings
+                    </Button>
+                    <Button
+                        component={Link}
+                        href={`/openings/${owner}/${id}?mode=cover`}
+                        variant='outlined'
+                        size='small'
+                    >
+                        Cover
+                    </Button>
+                    <Button
+                        component={Link}
+                        href={`/openings/drill?owner=${owner}&id=${id}`}
+                        variant='outlined'
+                        size='small'
+                    >
+                        Drill
+                    </Button>
+                    <Button
+                        component={Link}
+                        href={`/openings/${owner}/${id}?mode=practice`}
+                        variant='outlined'
+                        size='small'
+                    >
+                        Practice
+                    </Button>
+                    <Button
+                        component={Link}
+                        href={`/openings/${owner}/${id}?mode=share`}
+                        variant='outlined'
+                        size='small'
+                        disabled={accessRole !== 'OWNER' && accessRole !== OpeningCallerRole.enum.OWNER}
+                    >
+                        Share
+                    </Button>
+                    {canEdit && (
+                        <Button
+                            variant='contained'
+                            size='small'
+                            onClick={onSave}
+                            disabled={saveRequest.isLoading()}
+                        >
+                            Save
+                        </Button>
+                    )}
+                </Stack>
+            </Stack>
+
+            {!canEdit && (
+                <Alert severity='info' sx={{ mb: 2, mx: 1 }}>
+                    View-only. Owner and Editors can edit moves, comments, and NAGs.
+                </Alert>
+            )}
+
+            <PgnErrorBoundary pgn={repertoire.pgn}>
+                <GameContext.Provider value={gameContext}>
+                    <PgnBoard
+                        key={`${owner}/${id}/${repertoire.updatedAt}`}
+                        pgn={repertoire.pgn || undefined}
+                        underboardTabs={leftTabs}
+                        rightTabs={rightTabs}
+                        sidePanelTabs={editorTabs}
+                        onInitialize={onInitialize}
+                        allowMoveDeletion={canEdit}
+                        allowDeleteBefore={canEdit}
+                        disableEngine={!canEdit}
+                        startOrientation={repertoire.color}
+                        showPlayerHeaders={false}
+                    />
+                </GameContext.Provider>
+            </PgnErrorBoundary>
+        </Box>
+    );
+}
