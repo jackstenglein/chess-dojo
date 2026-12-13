@@ -75,6 +75,7 @@ export enum EventType {
     TacticsTestLeadStart = 'tactics_test_lead_start',
     TacticsTestLead = 'tactics_test_lead',
     TacticsTestOfferClick = 'tactics_test_offer_click',
+    TacticsTestReview = 'tactics_test_review',
 
     // Class landing page
     ClassLead = 'class_lead',
