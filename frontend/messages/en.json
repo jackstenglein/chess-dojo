@@ -4563,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Access the subscriber-only chat",
             "restrictedActionTacticsExams": "Take all tactics exams",
             "restrictedActionViewGroupClassRecording": "Access recordings of live group classes",
-            "restrictedActionViewGameAndProfileReviewRecording": "Access Game & Profile Review class recordings"
+            "restrictedActionViewGameAndProfileReviewRecording": "Access Game & Profile Review class recordings",
+            "restrictedActionOpeningsMoveCap": "Unlimited opening repertoire moves (no 150/color free cap)",
+            "restrictedActionOpeningsPrivate": "Make opening repertoires private",
+            "restrictedActionOpeningsInvite": "Invite others to private opening repertoires"
         },
         "priceMatrix": {
             "freeTierName": "Free Tier",

@@ -10,6 +10,7 @@ import {
     OpeningColor,
     OpeningRepertoireSummary,
 } from '@/database/openings';
+import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
 import {
     Alert,
     Button,
@@ -23,6 +24,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material';
+import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import MoveBudgetMeter from './MoveBudgetMeter';
 import RepertoireListByColor from './RepertoireListByColor';
@@ -38,6 +40,8 @@ export default function OpeningsHome() {
     const [createOpen, setCreateOpen] = useState(false);
     const [name, setName] = useState('');
     const [color, setColor] = useState<OpeningColor>('white');
+    const [visibility, setVisibility] = useState<'public' | 'private'>('public');
+    const [upsellAction, setUpsellAction] = useState<string | null>(null);
     const [colorCaps, setColorCaps] = useState<{
         white: number | null;
         black: number | null;
@@ -105,8 +109,12 @@ export default function OpeningsHome() {
         if (!name.trim()) {
             return;
         }
+        if (visibility === 'private' && colorCaps[color] !== null) {
+            setUpsellAction(RestrictedAction.OpeningsPrivate);
+            return;
+        }
         mutateRequest.onStart();
-        api.createOpening({ name: name.trim(), color, active: true })
+        api.createOpening({ name: name.trim(), color, active: true, visibility })
             .then((resp) => {
                 setColorCaps((prev) => ({
                     ...prev,
@@ -115,9 +123,20 @@ export default function OpeningsHome() {
                 mutateRequest.onSuccess();
                 setCreateOpen(false);
                 setName('');
+                setVisibility('public');
                 refresh();
             })
-            .catch((err) => mutateRequest.onFailure(err));
+            .catch((err) => {
+                const message = isAxiosError(err)
+                    ? String(err.response?.data?.publicMessage ?? '')
+                    : '';
+                if (message.toLowerCase().includes('budget') || message.toLowerCase().includes('cap')) {
+                    setUpsellAction(RestrictedAction.OpeningsMoveCap);
+                } else if (message.toLowerCase().includes('private')) {
+                    setUpsellAction(RestrictedAction.OpeningsPrivate);
+                }
+                mutateRequest.onFailure(err);
+            });
     };
 
     if (!user) {
@@ -211,6 +230,18 @@ export default function OpeningsHome() {
                             <MenuItem value='white'>White</MenuItem>
                             <MenuItem value='black'>Black</MenuItem>
                         </TextField>
+                        <TextField
+                            select
+                            label='Visibility'
+                            value={visibility}
+                            onChange={(e) =>
+                                setVisibility(e.target.value as 'public' | 'private')
+                            }
+                            fullWidth
+                        >
+                            <MenuItem value='public'>Public</MenuItem>
+                            <MenuItem value='private'>Private (Core+)</MenuItem>
+                        </TextField>
                     </Stack>
                 </DialogContent>
                 <DialogActions>
@@ -224,6 +255,11 @@ export default function OpeningsHome() {
                     </Button>
                 </DialogActions>
             </Dialog>
+            <UpsellDialog
+                open={!!upsellAction}
+                onClose={() => setUpsellAction(null)}
+                currentAction={upsellAction ?? undefined}
+            />
         </Container>
     );
 }

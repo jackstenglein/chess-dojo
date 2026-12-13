@@ -4563,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Accède au chat réservé aux abonnés",
             "restrictedActionTacticsExams": "Passe tous les examens de tactique",
             "restrictedActionViewGroupClassRecording": "Accède aux enregistrements des cours de groupe en direct",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Game & Profile Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Game & Profile Review",
+            "restrictedActionOpeningsMoveCap": "Coups d’ouverture illimités (pas de plafond 150/couleur)",
+            "restrictedActionOpeningsPrivate": "Rendre les répertoires d’ouverture privés",
+            "restrictedActionOpeningsInvite": "Inviter d’autres personnes aux répertoires privés"
         },
         "priceMatrix": {
             "freeTierName": "Formule gratuite",

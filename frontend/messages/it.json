@@ -4563,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Accedere alla chat riservata agli abbonati",
             "restrictedActionTacticsExams": "Sostenere tutti gli esami di tattica",
             "restrictedActionViewGroupClassRecording": "Accedere alle registrazioni delle lezioni di gruppo dal vivo",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Game & Profile Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Game & Profile Review",
+            "restrictedActionOpeningsMoveCap": "Mosse di apertura illimitate (niente tetto 150/colore)",
+            "restrictedActionOpeningsPrivate": "Rendi privati i repertori di apertura",
+            "restrictedActionOpeningsInvite": "Invita altri ai repertori di apertura privati"
         },
         "priceMatrix": {
             "freeTierName": "Piano gratuito",

@@ -9,7 +9,7 @@ import {
     OpeningVisibility,
 } from '@/database/openings';
 import { RatingSystem, User } from '@/database/user';
-import UpsellDialog from '@/upsell/UpsellDialog';
+import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
 import { Check, Link as LinkIcon } from '@mui/icons-material';
 import {
     Alert,
@@ -244,7 +244,7 @@ export default function ShareInviteModal({
             <UpsellDialog
                 open={upsellOpen}
                 onClose={() => setUpsellOpen(false)}
-                currentAction='Invite others to private opening repertoires'
+                currentAction={RestrictedAction.OpeningsInvite}
             />
         </>
     );
