@@ -15,6 +15,7 @@ export type ScoreboardSummary = Pick<
     | 'dojoCohort'
     | 'totalDojoScore'
     | 'minutesSpent'
+    | 'timeManagementRating'
 >;
 
 export function isObject(obj: unknown): obj is Record<string, unknown> {
