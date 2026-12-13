@@ -14,6 +14,7 @@ import {
     OpeningRepertoire,
 } from '@/database/openings';
 import {
+    annotateOpponentNodesWithPathReach,
     collectOpponentNodesForCohort,
     detectGapsAtPosition,
     type CoverageExplorerMove,
@@ -240,25 +241,40 @@ export default function CoveragePanel({
     ]);
 
     const positions: CoveragePosition[] = useMemo(() => {
-        return scan.map((node) => {
+        if (scan.length === 0 || !repertoire.pgn.trim()) {
+            return [];
+        }
+        const explorerByFen = new Map(
+            scan.map((node) => [node.fen, node.explorerMoves] as const),
+        );
+        const annotated = annotateOpponentNodesWithPathReach({
+            pgn: repertoire.pgn,
+            color: repertoire.color,
+            maxPly,
+            explorerByFen,
+        });
+        const scanByFen = new Map(scan.map((node) => [node.fen, node]));
+        return annotated.map((node, order) => {
+            const scanned = scanByFen.get(node.fen);
             const gaps = detectGapsAtPosition({
                 fen: node.fen,
                 ply: node.ply,
                 bookSans: node.bookSans,
-                explorerMoves: node.explorerMoves,
+                explorerMoves: scanned?.explorerMoves ?? [],
                 ignoredGaps: dismissed,
                 xPercent,
                 minGames: COVERAGE_MIN_GAMES,
-                positionGames: node.positionGames,
+                positionGames: scanned?.positionGames,
+                pathReach: node.pathReach,
             });
             return {
                 fen: node.fen,
                 ply: node.ply,
-                order: node.order,
+                order,
                 gaps,
             };
         });
-    }, [scan, dismissed, xPercent]);
+    }, [scan, dismissed, xPercent, repertoire.pgn, repertoire.color, maxPly]);
 
     const normalizedFen = fen.trim() ? normalizeOpeningFen(fen) : '';
     const current = positions.find((p) => p.fen === normalizedFen);
@@ -339,8 +355,8 @@ export default function CoveragePanel({
             <RequestSnackbar request={request} />
             <Typography variant='subtitle1'>Coverage</Typography>
             <Typography variant='body2' color='text.secondary'>
-                Lichess @ your level · ≥{COVERAGE_X_PERCENT}% · ≥{COVERAGE_MIN_GAMES} games · max
-                ply {maxPly}
+                Lichess @ your level · cumulative ≥{COVERAGE_X_PERCENT}% from start · ≥
+                {COVERAGE_MIN_GAMES} games/position · max ply {maxPly}
                 {positionGames !== undefined
                     ? ` · ${positionGames.toLocaleString()} games here`
                     : ''}
@@ -369,7 +385,16 @@ export default function CoveragePanel({
                             <TableHead>
                                 <TableRow>
                                     <TableCell>Opponent&apos;s move</TableCell>
-                                    <TableCell align='right'>% of games</TableCell>
+                                    <TableCell align='right'>
+                                        <Tooltip title='Share of all games from the starting position (path probability × local share)'>
+                                            <span>Cumulative %</span>
+                                        </Tooltip>
+                                    </TableCell>
+                                    <TableCell align='right'>
+                                        <Tooltip title='Share of games within this position only'>
+                                            <span>Here %</span>
+                                        </Tooltip>
+                                    </TableCell>
                                     <TableCell>Results</TableCell>
                                     <TableCell align='right' />
                                 </TableRow>
@@ -387,6 +412,9 @@ export default function CoveragePanel({
                                         <TableCell>{gap.san}</TableCell>
                                         <TableCell align='right'>
                                             {gap.percent.toFixed(1)}%
+                                        </TableCell>
+                                        <TableCell align='right'>
+                                            {gap.localPercent.toFixed(1)}%
                                         </TableCell>
                                         <TableCell sx={{ minWidth: 120 }}>
                                             <ResultGraph

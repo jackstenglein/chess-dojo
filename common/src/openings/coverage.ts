@@ -21,9 +21,18 @@ export interface CoverageGap {
     fen: string;
     /** Missing SAN. */
     san: string;
-    /** Frequency of this move in the explorer sample (0–100). */
+    /**
+     * Cumulative frequency from the start position (0–100).
+     * Path probability × local share; our repertoire moves count as 100%.
+     * Used for the table, X% threshold, and biggest-gap ranking.
+     */
     percent: number;
-    /** Games featuring this move. */
+    /**
+     * Share of games within this position only (0–100).
+     * Secondary display (tooltip / second column).
+     */
+    localPercent: number;
+    /** Games featuring this move at this position. */
     games: number;
     /** Half-moves already played to reach this position. */
     ply: number;
@@ -41,6 +50,12 @@ export interface OpponentNode {
     ply: number;
     /** SANs already in the repertoire at this node. */
     bookSans: string[];
+    /**
+     * Probability of reaching this position along the repertoire path (0–1).
+     * Opponent book-move explorer shares multiply; our moves contribute 1.
+     * Defaults to 1 when omitted (legacy single-position callers).
+     */
+    pathReach?: number;
 }
 
 /** Total games for an explorer move. */
@@ -60,9 +75,40 @@ export function explorerPositionGames(
 }
 
 /**
+ * Local share of `san` in an explorer move list (0–1).
+ * Returns 0 when the move is missing or the position has no games.
+ */
+export function explorerMoveShare(
+    moves: CoverageExplorerMove[],
+    san: string,
+    positionGames?: number,
+): number {
+    const total = explorerPositionGames(moves, positionGames);
+    if (total <= 0) {
+        return 0;
+    }
+    const move = moves.find((m) => m.san === san);
+    if (!move) {
+        return 0;
+    }
+    return explorerMoveGames(move) / total;
+}
+
+/**
+ * Cumulative percent from start: pathReach (0–1) × local share (0–100).
+ */
+export function cumulativeGapPercent(pathReach: number, localPercent: number): number {
+    const reach = Math.min(1, Math.max(0, pathReach));
+    return reach * localPercent;
+}
+
+/**
  * Detects coverage gaps at a single opponent-to-move position.
- * A move is a gap when its frequency ≥ X%, sample ≥ min games, it is missing
- * from the repertoire, and it is not in `ignoredGaps`.
+ * A move is a gap when its **cumulative** frequency ≥ X%, sample ≥ min games
+ * at this position, it is missing from the repertoire, and it is not ignored.
+ *
+ * `pathReach` is the probability of arriving here via the repertoire path
+ * (opponent explorer shares multiply; our moves = 1). Defaults to 1.
  */
 export function detectGapsAtPosition(params: {
     fen: string;
@@ -74,9 +120,12 @@ export function detectGapsAtPosition(params: {
     minGames?: number;
     /** Optional position-level game total from Lichess (white+black+draws). */
     positionGames?: number;
+    /** Reach probability from the start position (0–1). Defaults to 1. */
+    pathReach?: number;
 }): CoverageGap[] {
     const xPercent = params.xPercent ?? COVERAGE_X_PERCENT;
     const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
+    const pathReach = params.pathReach ?? 1;
     const book = new Set(params.bookSans);
     const ignored = new Set(params.ignoredGaps ?? []);
     const fen = normalizeOpeningFen(params.fen);
@@ -92,7 +141,8 @@ export function detectGapsAtPosition(params: {
         if (games < minGames) {
             continue;
         }
-        const percent = (100 * games) / total;
+        const localPercent = (100 * games) / total;
+        const percent = cumulativeGapPercent(pathReach, localPercent);
         if (percent < xPercent) {
             continue;
         }
@@ -107,6 +157,7 @@ export function detectGapsAtPosition(params: {
             fen,
             san: move.san,
             percent,
+            localPercent,
             games,
             ply: params.ply,
             key,
@@ -117,6 +168,82 @@ export function detectGapsAtPosition(params: {
     }
 
     return gaps.sort((a, b) => b.percent - a.percent || b.games - a.games);
+}
+
+/**
+ * Walks the repertoire and annotates each opponent-to-move node with `pathReach`.
+ * At opponent nodes, multiplies by the explorer share of each book continuation;
+ * at our nodes, multiplies by 1. Same FEN via multiple paths keeps the max reach.
+ */
+export function annotateOpponentNodesWithPathReach(params: {
+    pgn: string;
+    color: OpeningColor;
+    maxPly: number;
+    /** Explorer moves keyed by normalized FEN. */
+    explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
+}): Array<OpponentNode & { pathReach: number }> {
+    const trimmed = params.pgn.trim();
+    if (!trimmed || params.maxPly <= 0) {
+        return [];
+    }
+
+    const chess = new Chess({ pgn: trimmed });
+    const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
+    const byFen = new Map<
+        string,
+        OpponentNode & { book: Set<string>; pathReach: number }
+    >();
+
+    const walk = (parent: Move | null, ply: number, reach: number) => {
+        if (ply >= params.maxPly) {
+            return;
+        }
+
+        const fen =
+            parent === null
+                ? normalizeOpeningFen(chess.setUpFen())
+                : normalizeOpeningFen(parent.fen);
+        const sideToMove = fen.split(' ')[1];
+        const isOpponent = sideToMove !== ourSide;
+        const siblings = siblingMoves(chess, parent);
+
+        if (isOpponent) {
+            const existing = byFen.get(fen);
+            if (existing) {
+                for (const move of siblings) {
+                    existing.book.add(move.san);
+                }
+                existing.bookSans = [...existing.book];
+                existing.pathReach = Math.max(existing.pathReach, reach);
+            } else {
+                const book = new Set(siblings.map((move) => move.san));
+                byFen.set(fen, {
+                    fen,
+                    ply,
+                    book,
+                    bookSans: [...book],
+                    pathReach: reach,
+                });
+            }
+        }
+
+        const explorerMoves = params.explorerByFen.get(fen) ?? [];
+        for (const move of siblings) {
+            const nextReach = isOpponent
+                ? reach * explorerMoveShare(explorerMoves, move.san)
+                : reach;
+            walk(move, ply + 1, nextReach);
+        }
+    };
+
+    walk(null, 0, 1);
+
+    return [...byFen.values()].map(({ fen, ply, bookSans, pathReach }) => ({
+        fen,
+        ply,
+        bookSans,
+        pathReach,
+    }));
 }
 
 /**

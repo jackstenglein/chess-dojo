@@ -23,18 +23,19 @@ describe('detectGapsAtPosition', () => {
         const positionGames = 200;
         const ignored = [ignoredGapKey(fen, 'c5')];
 
-        // Without ignore: c5 is a gap
-        expect(
-            detectGapsAtPosition({
-                fen,
-                ply: 1,
-                bookSans: ['e5'],
-                explorerMoves,
-                positionGames,
-                xPercent: 5,
-                minGames: 50,
-            }).map((g) => g.san),
-        ).toEqual(['c5']);
+        // Without ignore: c5 is a gap (pathReach 1 → cumulative = local)
+        const gaps = detectGapsAtPosition({
+            fen,
+            ply: 1,
+            bookSans: ['e5'],
+            explorerMoves,
+            positionGames,
+            xPercent: 5,
+            minGames: 50,
+        });
+        expect(gaps.map((g) => g.san)).toEqual(['c5']);
+        expect(gaps[0].percent).toBe(50);
+        expect(gaps[0].localPercent).toBe(50);
 
         // With ignore: no gaps
         expect(

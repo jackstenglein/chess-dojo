@@ -12,6 +12,7 @@ function gap(san: string, percent: number): CoverageGap {
         fen: 'f',
         san,
         percent,
+        localPercent: percent,
         games: 100,
         ply: 1,
         key: `f|${san}`,

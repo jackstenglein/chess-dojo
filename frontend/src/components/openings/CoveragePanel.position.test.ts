@@ -43,5 +43,7 @@ describe('coverage at 2.Nf3 position', () => {
         expect(nc6?.white).toBe(90_000_000);
         expect(nc6?.draws).toBe(26_000_000);
         expect(nc6?.black).toBe(30_000_000);
+        // pathReach defaults to 1 → cumulative equals local
+        expect(nc6?.localPercent).toBeCloseTo(nc6!.percent, 5);
     });
 });
