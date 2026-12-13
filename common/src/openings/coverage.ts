@@ -135,18 +135,16 @@ export function collectOpponentNodes(params: {
             return;
         }
 
-        const siblings = siblingMoves(chess, parent);
-        if (siblings.length === 0) {
-            return;
-        }
-
         const fen =
             parent === null
                 ? normalizeOpeningFen(chess.setUpFen())
                 : normalizeOpeningFen(parent.fen);
         const sideToMove = fen.split(' ')[1];
         const isOpponent = sideToMove !== ourSide;
+        const siblings = siblingMoves(chess, parent);
 
+        // Record opponent-to-move nodes even when the repertoire has no replies yet —
+        // those empty leaves are exactly where coverage gaps appear (e.g. 1.e4 e5 2.Nf3).
         if (isOpponent) {
             const existing = byFen.get(fen);
             if (existing) {

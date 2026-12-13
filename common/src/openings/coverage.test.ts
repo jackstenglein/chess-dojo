@@ -54,6 +54,39 @@ describe('detectGapsAtPosition', () => {
     });
 });
 
+describe('white repertoire 1.e4 e5 2.Nf3 coverage gaps', () => {
+    it('flags 2...Nc6 and 2...Nf6 when book has no replies after Nf3', () => {
+        const nodes = collectOpponentNodes({
+            pgn: '1. e4 e5 2. Nf3 *',
+            color: 'white',
+            maxPly: 10,
+        });
+        const afterNf3 = nodes.find((n) => n.ply === 3 && n.bookSans.length === 0);
+        expect(afterNf3).toBeDefined();
+
+        // Counts shaped like Lichess @1600 for this position (Nc6/Nf6/d6 dominate).
+        const explorerMoves = [
+            { san: 'Nc6', white: 90, black: 30, draws: 30 }, // 150
+            { san: 'd6', white: 20, black: 10, draws: 10 }, // 40 < min 50 → skipped
+            { san: 'Nf6', white: 40, black: 20, draws: 20 }, // 80
+            { san: 'Bc5', white: 5, black: 3, draws: 2 }, // 10 low %
+        ];
+        const gaps = detectGapsAtPosition({
+            fen: afterNf3!.fen,
+            ply: afterNf3!.ply,
+            bookSans: afterNf3!.bookSans,
+            explorerMoves,
+            positionGames: 300,
+            xPercent: 5,
+            minGames: 50,
+        });
+        const sans = gaps.map((g) => g.san);
+        expect(sans).toContain('Nc6');
+        expect(sans).toContain('Nf6');
+        expect(sans).not.toContain('d6');
+    });
+});
+
 describe('collectOpponentNodes', () => {
     it('collects black-to-move nodes for a white repertoire, merging siblings', () => {
         const nodes = collectOpponentNodes({

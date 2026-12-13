@@ -433,7 +433,8 @@ export function ApiProvider({ children }: { children: ReactNode }) {
 
             getScoreboard: (type: string) => getScoreboard(idToken, type),
 
-            getPosition: (fen: string) => getPosition(idToken, fen),
+            getPosition: (fen: string, options?: Parameters<typeof getPosition>[2]) =>
+                getPosition(idToken, fen, options),
             followPosition: (request: FollowPositionRequest) => followPosition(idToken, request),
             listFollowedPositions: () => listFollowedPositions(idToken),
 

@@ -28,11 +28,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 interface CoveragePanelProps {
     repertoire: OpeningRepertoire;
     onUpdated: (repertoire: OpeningRepertoire) => void;
-    /**
-     * Optional explorer fetch — when omitted, panel shows ignored gaps only
-     * and a note that live Lichess coverage needs position fetch wiring.
-     */
-    fetchExplorerMoves?: (fen: string) => Promise<CoverageExplorerMove[]>;
+    /** Lichess explorer moves for a FEN (cohort rating brackets; cached by caller). */
+    fetchExplorerMoves: (fen: string) => Promise<CoverageExplorerMove[]>;
 }
 
 /**
@@ -54,7 +51,7 @@ export default function CoveragePanel({
     const maxPly = coverageMaxPlyForCohort(user?.dojoCohort);
 
     const refreshGaps = useCallback(async () => {
-        if (!fetchExplorerMoves || !repertoire.pgn.trim()) {
+        if (!repertoire.pgn.trim()) {
             setGaps([]);
             return;
         }
@@ -128,14 +125,8 @@ export default function CoveragePanel({
 
             {tab === 'gaps' && (
                 <Stack spacing={1}>
-                    {!fetchExplorerMoves && (
-                        <Typography variant='body2' color='text.secondary'>
-                            Connect Lichess explorer fetch to load live gaps. Dismissed gaps still
-                            work below.
-                        </Typography>
-                    )}
                     {loadingGaps && <Typography variant='body2'>Loading gaps…</Typography>}
-                    {!loadingGaps && gaps.length === 0 && fetchExplorerMoves && (
+                    {!loadingGaps && gaps.length === 0 && (
                         <Typography color='text.secondary'>No coverage gaps found.</Typography>
                     )}
                     {gaps.map((gap) => (

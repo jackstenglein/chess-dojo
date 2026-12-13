@@ -23,6 +23,7 @@ import CoveragePanel from './CoveragePanel';
 import FromCourseDialog from './FromCourseDialog';
 import RepertoireAutosave from './RepertoireAutosave';
 import ShareInviteModal from './ShareInviteModal';
+import { useCoverageExplorerFetch } from './useCoverageExplorerFetch';
 
 interface RepertoireEditorProps {
     owner: string;
@@ -53,6 +54,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const [shareOpen, setShareOpen] = useState(searchParams.get('mode') === 'share');
     const [fromCourseOpen, setFromCourseOpen] = useState(false);
     const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
+    const fetchExplorerMoves = useCoverageExplorerFetch(user?.dojoCohort);
 
     useEffect(() => {
         // Wait for auth so we don't race public vs JWT get on first paint.
@@ -196,6 +198,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     <CoveragePanel
                         repertoire={repertoire}
                         onUpdated={(next) => setRepertoire(next)}
+                        fetchExplorerMoves={fetchExplorerMoves}
                     />
                 </Box>
             )}

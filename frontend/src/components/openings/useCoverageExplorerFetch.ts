@@ -1,0 +1,113 @@
+'use client';
+
+import { useApi } from '@/api/Api';
+import { normalizeFen } from '@/database/explorer';
+import { lichessBracketsForCohort } from '@/database/openings';
+import type { CoverageExplorerMove } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
+import { AxiosError } from 'axios';
+import { useCallback, useMemo, useRef } from 'react';
+
+const DEFAULT_BACKOFF_MS = 2_000;
+const MAX_BACKOFF_MS = 30_000;
+
+type CacheEntry = CoverageExplorerMove[];
+
+function sleep(ms: number) {
+    return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+function retryAfterMs(err: AxiosError): number {
+    const header = err.response?.headers?.['retry-after'];
+    if (typeof header === 'string') {
+        const seconds = Number(header);
+        if (Number.isFinite(seconds) && seconds >= 0) {
+            return Math.min(MAX_BACKOFF_MS, seconds * 1000);
+        }
+    }
+    return DEFAULT_BACKOFF_MS;
+}
+
+/**
+ * Builds a cached, rate-limit-aware `fetchExplorerMoves` for CoveragePanel.
+ * Reuses the analysis explorer `getPosition` client with the caller's cohort
+ * Lichess rating brackets.
+ */
+export function useCoverageExplorerFetch(cohort: string | undefined) {
+    const api = useApi();
+    const ratings = useMemo(() => lichessBracketsForCohort(cohort), [cohort]);
+    const cacheRef = useRef(new Map<string, CacheEntry>());
+    const inflightRef = useRef(new Map<string, Promise<CacheEntry>>());
+    const backoffUntilRef = useRef(0);
+    const backoffMsRef = useRef(DEFAULT_BACKOFF_MS);
+
+    const fetchExplorerMoves = useCallback(
+        async (fen: string): Promise<CoverageExplorerMove[]> => {
+            const normalized = normalizeFen(fen);
+            const key = `${normalized}|${ratings.join(',')}`;
+
+            const cached = cacheRef.current.get(key);
+            if (cached) {
+                return cached;
+            }
+
+            const inflight = inflightRef.current.get(key);
+            if (inflight) {
+                return inflight;
+            }
+
+            const run = (async () => {
+                const wait = backoffUntilRef.current - Date.now();
+                if (wait > 0) {
+                    await sleep(wait);
+                }
+
+                try {
+                    const resp = await api.getPosition(normalized, { ratings: [...ratings] });
+                    const moves: CoverageExplorerMove[] = (resp.data.lichess?.moves ?? []).map(
+                        (m) => ({
+                            san: m.san,
+                            white: m.white,
+                            black: m.black,
+                            draws: m.draws,
+                        }),
+                    );
+                    cacheRef.current.set(key, moves);
+                    backoffMsRef.current = DEFAULT_BACKOFF_MS;
+                    return moves;
+                } catch (err) {
+                    if (err instanceof AxiosError && err.response?.status === 429) {
+                        const delay = Math.min(
+                            MAX_BACKOFF_MS,
+                            Math.max(retryAfterMs(err), backoffMsRef.current),
+                        );
+                        backoffUntilRef.current = Date.now() + delay;
+                        backoffMsRef.current = Math.min(MAX_BACKOFF_MS, delay * 2);
+                        await sleep(delay);
+                        // Single retry after backoff.
+                        const retry = await api.getPosition(normalized, { ratings: [...ratings] });
+                        const moves: CoverageExplorerMove[] = (retry.data.lichess?.moves ?? []).map(
+                            (m) => ({
+                                san: m.san,
+                                white: m.white,
+                                black: m.black,
+                                draws: m.draws,
+                            }),
+                        );
+                        cacheRef.current.set(key, moves);
+                        backoffMsRef.current = DEFAULT_BACKOFF_MS;
+                        return moves;
+                    }
+                    throw err;
+                } finally {
+                    inflightRef.current.delete(key);
+                }
+            })();
+
+            inflightRef.current.set(key, run);
+            return run;
+        },
+        [api, ratings],
+    );
+
+    return fetchExplorerMoves;
+}
