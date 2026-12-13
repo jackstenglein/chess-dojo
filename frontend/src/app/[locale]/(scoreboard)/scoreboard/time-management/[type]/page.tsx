@@ -2,7 +2,7 @@ import { dojoCohorts } from '@/database/user';
 import { TimeManagementLeaderboardPage } from '@/scoreboard/timeManagement/TimeManagementLeaderboard';
 
 export function generateStaticParams() {
-    return dojoCohorts.map((cohort) => ({ type: cohort }));
+    return dojoCohorts.map((cohort) => ({ type: cohort })).concat({ type: 'dojo' });
 }
 
 export default async function Page(props: { params: Promise<{ type: string }> }) {
