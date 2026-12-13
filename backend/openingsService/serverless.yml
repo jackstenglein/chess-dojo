@@ -154,6 +154,30 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
+  getPublic:
+    handler: getPublic.handler
+    events:
+      - httpApi:
+          path: /public/openings/{owner}/{id}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: !GetAtt OpeningsRepertoiresTable.Arn
+
+  listPublic:
+    handler: listPublic.handler
+    events:
+      - httpApi:
+          path: /public/openings/{owner}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt OpeningsRepertoiresTable.Arn
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']
