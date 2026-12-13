@@ -13,9 +13,15 @@ export interface CohortRow {
     players: number;
     /** The cohort's median Forger rating for each area, or null without enough players. */
     medians: Record<Area, number | null>;
-    /** The average of the medians the cohort has, compared with the visitor's overall. */
+    /**
+     * The average of the cohort's medians, compared with the visitor's overall, or null
+     * when it has fewer than MIN_AREAS_FOR_OVERALL: one area alone says little.
+     */
     overall: number | null;
 }
+
+/** A cohort is compared with the visitor's overall only with medians in this many areas. */
+export const MIN_AREAS_FOR_OVERALL = 2;
 
 /** Turns the cohort ratings into rows by area, in cohort order. */
 export function cohortRows(cohorts: TacticsForgerCohortRatings[]): CohortRow[] {
@@ -30,9 +36,10 @@ export function cohortRows(cohorts: TacticsForgerCohortRatings[]): CohortRow[] {
             cohort,
             players,
             medians,
-            overall: known.length
-                ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length)
-                : null,
+            overall:
+                known.length >= MIN_AREAS_FOR_OVERALL
+                    ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length)
+                    : null,
         };
     });
 }
@@ -53,6 +60,35 @@ export function closestCohort(rows: CohortRow[], rating: number): CohortRow | un
         }
     }
     return best?.row;
+}
+
+/** Where a rating falls among the cohorts' overall medians. */
+export interface CohortPlacement {
+    /** The cohort with the highest median at or below the rating. */
+    below?: CohortRow;
+    /** The cohort with the lowest median above the rating. */
+    above?: CohortRow;
+}
+
+/**
+ * The cohorts whose medians the rating falls between. Only one side is set when the
+ * rating is above or below every cohort, and neither when no cohort has a median.
+ */
+export function placeAmongCohorts(rows: CohortRow[], rating: number): CohortPlacement {
+    const placement: CohortPlacement = {};
+    for (const row of rows) {
+        if (row.overall === null) {
+            continue;
+        }
+        if (row.overall <= rating) {
+            if (!placement.below || row.overall > (placement.below.overall ?? 0)) {
+                placement.below = row;
+            }
+        } else if (!placement.above || row.overall < (placement.above.overall ?? 0)) {
+            placement.above = row;
+        }
+    }
+    return placement;
 }
 
 /** Loads the public cohort ratings. Resolves to an empty list when they cannot be had. */
