@@ -271,6 +271,66 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
+  srsDue:
+    handler: srsDue.handler
+    events:
+      - httpApi:
+          path: /openings/srs/due
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+          - dynamodb:GetItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+          - !GetAtt OpeningsSrsTable.Arn
+
+  srsReview:
+    handler: srsReview.handler
+    events:
+      - httpApi:
+          path: /openings/srs/review
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !GetAtt OpeningsSrsTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  sessionComplete:
+    handler: sessionComplete.handler
+    events:
+      - httpApi:
+          path: /openings/sessions/complete
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource:
+          - !GetAtt OpeningsSrsTable.Arn
+          - ${param:UsersTableArn}
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']
