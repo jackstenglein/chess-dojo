@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closestCohort, cohortForPuzzleRating, cohortRows } from './cohorts';
+import { closestCohort, cohortRows } from './cohorts';
 import {
     Area,
     AREA_ORDER,
@@ -263,14 +263,6 @@ describe('the puzzle pack', () => {
 });
 
 describe('cohorts', () => {
-    it('places a puzzle rating in the Dojo cohort the app uses for it', () => {
-        expect(cohortForPuzzleRating(900)).toBe('0-300');
-        expect(cohortForPuzzleRating(1250)).toBe('300-400');
-        expect(cohortForPuzzleRating(1800)).toBe('1200-1300');
-        expect(cohortForPuzzleRating(1850)).toBe('1300-1400');
-        expect(cohortForPuzzleRating(2600)).toBe('2400+');
-    });
-
     it('finds the cohort whose Forger medians are closest', () => {
         const rows = cohortRows([
             {
