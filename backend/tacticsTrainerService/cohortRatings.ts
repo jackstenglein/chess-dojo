@@ -15,7 +15,7 @@ import { tacticsForgerLeaderboardTable } from './progress';
  * A median from fewer players than this is not shown: it says too little, and it
  * comes too close to one person's rating.
  */
-export const MIN_COHORT_PLAYERS = 5;
+export const MIN_COHORT_PLAYERS = 3;
 
 /** How long a warm Lambda reuses the last result before scanning again. */
 const CACHE_MS = 60 * 60 * 1000;
