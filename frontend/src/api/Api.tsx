@@ -12,6 +12,17 @@ import {
     ShareDirectoryRequest,
     UpdateDirectoryRequestV2,
 } from '@jackstenglein/chess-dojo-common/src/database/directory';
+import {
+    CompleteOpeningSessionRequest,
+    CreateOpeningRepertoireRequest,
+    FromCourseRequest,
+    FromGameRequest,
+    OpeningColor,
+    OpeningSrsReviewRequest,
+    ShareOpeningRepertoireRequest,
+    UpdateIgnoredGapsRequest,
+    UpdateOpeningRepertoireRequest,
+} from '@/database/openings';
 import { ExamAttempt, ExamType } from '@jackstenglein/chess-dojo-common/src/database/exam';
 import {
     CreateGameRequest,
@@ -52,6 +63,25 @@ import {
     requestToJoinClub,
     updateClub,
 } from './clubApi';
+import {
+    OpeningsApiContextType,
+    completeOpeningSession,
+    createOpening,
+    deleteOpening,
+    fromCourse,
+    fromGame,
+    getOpening,
+    getOpeningBudget,
+    getPublicOpening,
+    listOpenings,
+    listPublicOpenings,
+    listSharedOpenings,
+    listSrsDue,
+    reviewSrs,
+    shareOpening,
+    updateIgnoredGaps,
+    updateOpening,
+} from './openingsApi';
 import {
     CourseApiContextType,
     getCourse,
@@ -233,7 +263,8 @@ export type ApiContextType = UserApiContextType &
     DirectoryApiContextType &
     RoundRobinApiContextType &
     PuzzleApiContextType &
-    LiveClassesApiContextType;
+    LiveClassesApiContextType &
+    OpeningsApiContextType;
 
 // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
 const ApiContext = createContext<ApiContextType>(null!);
@@ -474,6 +505,36 @@ export function ApiProvider({ children }: { children: ReactNode }) {
             listRecordings,
             getRecording,
             getGameReviewCohort,
+
+            listOpenings: (color?: OpeningColor) => listOpenings(idToken, color),
+            listSharedOpenings: () => listSharedOpenings(idToken),
+            createOpening: (request: CreateOpeningRepertoireRequest) =>
+                createOpening(idToken, request),
+            getOpening: (owner: string, id: string) => getOpening(idToken, owner, id),
+            getPublicOpening,
+            listPublicOpenings,
+            updateOpening: (
+                owner: string,
+                id: string,
+                request: UpdateOpeningRepertoireRequest,
+            ) => updateOpening(idToken, owner, id, request),
+            deleteOpening: (owner: string, id: string) => deleteOpening(idToken, owner, id),
+            shareOpening: (request: ShareOpeningRepertoireRequest) =>
+                shareOpening(idToken, request),
+            getOpeningBudget: (owner: string, id: string) =>
+                getOpeningBudget(idToken, owner, id),
+            updateIgnoredGaps: (
+                owner: string,
+                id: string,
+                request: UpdateIgnoredGapsRequest,
+            ) => updateIgnoredGaps(idToken, owner, id, request),
+            fromCourse: (owner: string, id: string, request: FromCourseRequest) =>
+                fromCourse(idToken, owner, id, request),
+            fromGame: (request: FromGameRequest) => fromGame(idToken, request),
+            listSrsDue: () => listSrsDue(idToken),
+            reviewSrs: (request: OpeningSrsReviewRequest) => reviewSrs(idToken, request),
+            completeOpeningSession: (request: CompleteOpeningSessionRequest) =>
+                completeOpeningSession(idToken, request),
         };
     }, [idToken, auth.user, auth.updateUser]);
 
