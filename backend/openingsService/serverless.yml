@@ -28,6 +28,132 @@ functions:
           path: /openings/health
           method: get
 
+  list:
+    handler: list.handler
+    events:
+      - httpApi:
+          path: /openings
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+
+  create:
+    handler: create.handler
+    events:
+      - httpApi:
+          path: /openings
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  get:
+    handler: get.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  update:
+    handler: update.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:Query
+          - dynamodb:PutItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+          - !GetAtt OpeningsSharesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  delete:
+    handler: delete.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}
+          method: delete
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:DeleteItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !GetAtt OpeningsSharesTable.Arn
+
+  budget:
+    handler: budget.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}/budget
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']
