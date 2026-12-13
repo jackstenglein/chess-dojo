@@ -2,22 +2,34 @@
 
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
+import { useAuth } from '@/auth/Auth';
 import { useReconcile } from '@/board/Board';
 import { ResultGraph } from '@/board/pgn/explorer/Database';
 import { useChess } from '@/board/pgn/PgnBoard';
 import {
     COVERAGE_MIN_GAMES,
     COVERAGE_X_PERCENT,
+    coverageMaxPlyForCohort,
     ignoredGapKey,
     OpeningRepertoire,
 } from '@/database/openings';
 import {
+    collectOpponentNodesForCohort,
     detectGapsAtPosition,
     type CoverageExplorerMove,
     type CoverageGap,
 } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
-import { bookSansAtFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
-import { EventType, type Event } from '@jackstenglein/chess';
+import {
+    pickBiggestGapPosition,
+    pickFirstGapPosition,
+    pickNextGapInLine,
+    type CoveragePosition,
+} from '@jackstenglein/chess-dojo-common/src/openings/coverageNavigate';
+import {
+    normalizeOpeningFen,
+    siblingMoves,
+} from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import { Chess, EventType, Move, type Event } from '@jackstenglein/chess';
 import {
     Button,
     Stack,
@@ -28,9 +40,10 @@ import {
     TableHead,
     TableRow,
     Tabs,
+    Tooltip,
     Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 interface CoveragePanelProps {
     repertoire: OpeningRepertoire;
@@ -39,9 +52,71 @@ interface CoveragePanelProps {
     fetchExplorerMoves: (fen: string) => Promise<CoverageExplorerMove[]>;
 }
 
+type NodeScan = {
+    fen: string;
+    ply: number;
+    order: number;
+    bookSans: string[];
+    explorerMoves: CoverageExplorerMove[];
+    positionGames: number;
+};
+
 /**
- * Coverage gaps for the **current board position** (underboard tab).
- * Click a row to add the move (autosave path); hover draws an explorer-style arrow.
+ * Seeks the live board chess to the repertoire position with the given normalized FEN.
+ * Opponent-node FENs are positions after a move (or the setup fen).
+ */
+export function seekToCoverageFen(chess: Chess, targetFen: string): boolean {
+    const target = normalizeOpeningFen(targetFen);
+    if (normalizeOpeningFen(chess.setUpFen()) === target) {
+        chess.seek(null);
+        return true;
+    }
+
+    const find = (parent: Move | null): Move | null => {
+        for (const move of siblingMoves(chess, parent)) {
+            if (normalizeOpeningFen(move.fen) === target) {
+                return move;
+            }
+            const deeper = find(move);
+            if (deeper) {
+                return deeper;
+            }
+        }
+        return null;
+    };
+
+    const hit = find(null);
+    if (!hit) {
+        return false;
+    }
+    chess.seek(hit);
+    return true;
+}
+
+/**
+ * Opponent-to-move FENs along the mainline continuation after the current move
+ * (excludes the current position).
+ */
+export function mainlineOpponentFensAfterCurrent(
+    chess: Chess,
+    ourSide: 'w' | 'b',
+): string[] {
+    const fens: string[] = [];
+    let cursor: Move | null =
+        chess.currentMove() === null ? chess.firstMove() : (chess.currentMove()?.next ?? null);
+    while (cursor) {
+        const fen = normalizeOpeningFen(cursor.fen);
+        if (fen.split(' ')[1] !== ourSide) {
+            fens.push(fen);
+        }
+        cursor = cursor.next;
+    }
+    return fens;
+}
+
+/**
+ * Coverage gaps for the **current board position** (underboard tab), plus repertoire-wide
+ * gap navigation that reuses a cached full-tree scan.
  */
 export default function CoveragePanel({
     repertoire,
@@ -49,19 +124,22 @@ export default function CoveragePanel({
     fetchExplorerMoves,
 }: CoveragePanelProps) {
     const api = useApi();
+    const { user } = useAuth();
     const { chess, board } = useChess();
     const reconcile = useReconcile();
     const request = useRequest();
     const [tab, setTab] = useState<'gaps' | 'dismissed'>('gaps');
     const [fen, setFen] = useState(() => chess?.fen() ?? '');
-    const [gaps, setGaps] = useState<CoverageGap[]>([]);
-    const [loadingGaps, setLoadingGaps] = useState(false);
-    const [positionGames, setPositionGames] = useState<number | undefined>();
+    const [scan, setScan] = useState<NodeScan[]>([]);
+    const [scanning, setScanning] = useState(false);
+    const scanKeyRef = useRef('');
 
     const dismissed = useMemo(() => repertoire.ignoredGaps ?? [], [repertoire.ignoredGaps]);
     const ourSide = repertoire.color === 'white' ? 'w' : 'b';
     const sideToMove = fen.split(' ')[1];
     const isOpponentToMove = Boolean(fen) && sideToMove !== ourSide;
+    const maxPly = repertoire.coverage?.maxPly ?? coverageMaxPlyForCohort(user?.dojoCohort);
+    const xPercent = repertoire.coverage?.xPercent ?? COVERAGE_X_PERCENT;
 
     useEffect(() => {
         if (!chess) {
@@ -83,56 +161,131 @@ export default function CoveragePanel({
     }, [reconcile]);
 
     useEffect(() => {
-        // Clear any hover arrow when the position changes.
         clearHoverArrow();
     }, [fen, clearHoverArrow]);
 
-    const refreshGaps = useCallback(async () => {
-        if (!fen.trim() || !repertoire.pgn.trim() || !isOpponentToMove) {
-            setGaps([]);
-            setPositionGames(undefined);
+    // Full-repertoire scan (explorer fetches are cached by fetchExplorerMoves).
+    useEffect(() => {
+        const key = `${repertoire.owner}/${repertoire.id}|${repertoire.pgn}|${maxPly}|${xPercent}`;
+        if (!repertoire.pgn.trim()) {
+            scanKeyRef.current = key;
+            setScan([]);
+            setScanning(false);
             return;
         }
-        setLoadingGaps(true);
-        try {
-            const moves = await fetchExplorerMoves(fen);
-            const total = moves.reduce((sum, m) => sum + m.white + m.black + m.draws, 0);
-            setPositionGames(total);
-            const bookSans = bookSansAtFen(repertoire.pgn, fen);
-            const plyToken = fen.split(' ')[5];
-            const fullMove = Number(plyToken) || 1;
-            const ply = Math.max(0, (fullMove - 1) * 2 + (sideToMove === 'b' ? 1 : 0));
-            setGaps(
-                detectGapsAtPosition({
-                    fen,
-                    ply,
-                    bookSans,
-                    explorerMoves: moves,
-                    ignoredGaps: dismissed,
-                    xPercent: repertoire.coverage?.xPercent ?? COVERAGE_X_PERCENT,
-                    minGames: COVERAGE_MIN_GAMES,
-                    positionGames: total,
-                }),
-            );
-        } catch {
-            setGaps([]);
-            setPositionGames(undefined);
-        } finally {
-            setLoadingGaps(false);
+        if (scanKeyRef.current === key && scan.length > 0) {
+            return;
         }
+        let cancelled = false;
+        scanKeyRef.current = key;
+        setScan([]);
+        setScanning(true);
+
+        void (async () => {
+            try {
+                const nodes = collectOpponentNodesForCohort({
+                    pgn: repertoire.pgn,
+                    color: repertoire.color,
+                    cohort: user?.dojoCohort,
+                    maxPlyOverride: maxPly,
+                });
+                const next: NodeScan[] = [];
+                for (let i = 0; i < nodes.length; i++) {
+                    const node = nodes[i];
+                    const explorerMoves = await fetchExplorerMoves(node.fen);
+                    if (cancelled) {
+                        return;
+                    }
+                    const positionGames = explorerMoves.reduce(
+                        (sum, m) => sum + m.white + m.black + m.draws,
+                        0,
+                    );
+                    next.push({
+                        fen: node.fen,
+                        ply: node.ply,
+                        order: i,
+                        bookSans: node.bookSans,
+                        explorerMoves,
+                        positionGames,
+                    });
+                }
+                if (!cancelled) {
+                    setScan(next);
+                }
+            } catch {
+                if (!cancelled) {
+                    setScan([]);
+                }
+            } finally {
+                if (!cancelled) {
+                    setScanning(false);
+                }
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+        // Intentionally omit `scan` — key + empty check gates refetch.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
-        fen,
+        repertoire.owner,
+        repertoire.id,
         repertoire.pgn,
-        repertoire.coverage?.xPercent,
+        repertoire.color,
+        maxPly,
+        xPercent,
         fetchExplorerMoves,
-        dismissed,
-        isOpponentToMove,
-        sideToMove,
+        user?.dojoCohort,
     ]);
 
-    useEffect(() => {
-        void refreshGaps();
-    }, [refreshGaps]);
+    const positions: CoveragePosition[] = useMemo(() => {
+        return scan.map((node) => {
+            const gaps = detectGapsAtPosition({
+                fen: node.fen,
+                ply: node.ply,
+                bookSans: node.bookSans,
+                explorerMoves: node.explorerMoves,
+                ignoredGaps: dismissed,
+                xPercent,
+                minGames: COVERAGE_MIN_GAMES,
+                positionGames: node.positionGames,
+            });
+            return {
+                fen: node.fen,
+                ply: node.ply,
+                order: node.order,
+                gaps,
+            };
+        });
+    }, [scan, dismissed, xPercent]);
+
+    const normalizedFen = fen.trim() ? normalizeOpeningFen(fen) : '';
+    const current = positions.find((p) => p.fen === normalizedFen);
+    const gaps = isOpponentToMove ? (current?.gaps ?? []) : [];
+    const positionGames = isOpponentToMove
+        ? scan.find((n) => n.fen === normalizedFen)?.positionGames
+        : undefined;
+
+    const biggest = useMemo(() => pickBiggestGapPosition(positions), [positions]);
+    const first = useMemo(() => pickFirstGapPosition(positions), [positions]);
+    const nextInLine = useMemo(() => {
+        if (!chess) {
+            return undefined;
+        }
+        const line = mainlineOpponentFensAfterCurrent(chess, ourSide);
+        return pickNextGapInLine(positions, line);
+    }, [chess, ourSide, positions, fen]);
+
+    const goTo = (target: CoveragePosition | undefined) => {
+        if (!chess || !target) {
+            return;
+        }
+        clearHoverArrow();
+        if (seekToCoverageFen(chess, target.fen)) {
+            reconcile();
+        }
+    };
 
     const dismiss = (gap: CoverageGap) => {
         request.onStart();
@@ -154,7 +307,6 @@ export default function CoveragePanel({
             .catch((err) => request.onFailure(err));
     };
 
-    /** Same path as the analysis explorer move table: chess.move + reconcile → autosave. */
     const onClickGap = (gap: CoverageGap) => {
         if (!chess) {
             return;
@@ -187,10 +339,12 @@ export default function CoveragePanel({
             <RequestSnackbar request={request} />
             <Typography variant='subtitle1'>Coverage</Typography>
             <Typography variant='body2' color='text.secondary'>
-                Lichess @ your level · ≥{COVERAGE_X_PERCENT}% · ≥{COVERAGE_MIN_GAMES} games
+                Lichess @ your level · ≥{COVERAGE_X_PERCENT}% · ≥{COVERAGE_MIN_GAMES} games · max
+                ply {maxPly}
                 {positionGames !== undefined
                     ? ` · ${positionGames.toLocaleString()} games here`
                     : ''}
+                {scanning ? ' · scanning repertoire…' : ''}
             </Typography>
             <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 36 }}>
                 <Tab value='gaps' label={`Gaps (${gaps.length})`} />
@@ -204,10 +358,10 @@ export default function CoveragePanel({
                             Step to a position where your opponent is to move to see coverage gaps.
                         </Typography>
                     )}
-                    {isOpponentToMove && loadingGaps && (
+                    {isOpponentToMove && scanning && !current && (
                         <Typography variant='body2'>Loading gaps…</Typography>
                     )}
-                    {isOpponentToMove && !loadingGaps && gaps.length === 0 && (
+                    {isOpponentToMove && !scanning && gaps.length === 0 && (
                         <Typography color='text.secondary'>No coverage gaps here.</Typography>
                     )}
                     {isOpponentToMove && gaps.length > 0 && (
@@ -261,6 +415,42 @@ export default function CoveragePanel({
                             </TableBody>
                         </Table>
                     )}
+
+                    <Stack spacing={1} sx={{ pt: 1 }}>
+                        <NavButton
+                            label='Go to biggest gap in repertoire'
+                            disabledReason={
+                                scanning
+                                    ? 'Scanning repertoire…'
+                                    : !biggest
+                                      ? 'No undismissed gaps in this repertoire'
+                                      : undefined
+                            }
+                            onClick={() => goTo(biggest)}
+                        />
+                        <NavButton
+                            label='Go to next gap in this line'
+                            disabledReason={
+                                scanning
+                                    ? 'Scanning repertoire…'
+                                    : !nextInLine
+                                      ? 'No further gap in this line'
+                                      : undefined
+                            }
+                            onClick={() => goTo(nextInLine)}
+                        />
+                        <NavButton
+                            label='Go to first gap in repertoire'
+                            disabledReason={
+                                scanning
+                                    ? 'Scanning repertoire…'
+                                    : !first
+                                      ? 'No undismissed gaps in this repertoire'
+                                      : undefined
+                            }
+                            onClick={() => goTo(first)}
+                        />
+                    </Stack>
                 </Stack>
             )}
 
@@ -288,6 +478,37 @@ export default function CoveragePanel({
                 </Stack>
             )}
         </Stack>
+    );
+}
+
+function NavButton({
+    label,
+    disabledReason,
+    onClick,
+}: {
+    label: string;
+    disabledReason?: string;
+    onClick: () => void;
+}) {
+    const button = (
+        <Button
+            size='small'
+            variant='outlined'
+            disabled={Boolean(disabledReason)}
+            onClick={onClick}
+            fullWidth
+            sx={{ justifyContent: 'flex-start' }}
+        >
+            {label}
+        </Button>
+    );
+    if (!disabledReason) {
+        return button;
+    }
+    return (
+        <Tooltip title={disabledReason}>
+            <span>{button}</span>
+        </Tooltip>
     );
 }
 
