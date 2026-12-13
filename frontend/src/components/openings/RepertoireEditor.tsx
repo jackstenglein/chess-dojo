@@ -1,10 +1,8 @@
 'use client';
 
-import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
-import { BoardApi } from '@/board/Board';
 import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboardTabs';
 import PgnBoard from '@/board/pgn/PgnBoard';
 import { useSidePanelTabs } from '@/board/pgn/sidePanelTabs';
@@ -17,18 +15,13 @@ import {
 } from '@/database/openings';
 import PgnErrorBoundary from '@/games/view/PgnErrorBoundary';
 import LoadingPage from '@/loading/LoadingPage';
-import { Chess, FEN } from '@jackstenglein/chess';
-import {
-    Alert,
-    Box,
-    Button,
-    Stack,
-    Typography,
-} from '@mui/material';
+import { FEN } from '@jackstenglein/chess';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import CoveragePanel from './CoveragePanel';
 import FromCourseDialog from './FromCourseDialog';
+import RepertoireAutosave from './RepertoireAutosave';
 import ShareInviteModal from './ShareInviteModal';
 
 interface RepertoireEditorProps {
@@ -46,15 +39,13 @@ const editorTabs = [
 
 /**
  * Line view for a repertoire — Edit / Cover / Drill / Practice / Share.
- * Wraps PgnBoard for moves, comments, and NAGs. Owner + Editors can save.
+ * Owner + Editors annotate; PGN autosaves like the game editor (no Save button).
  */
 export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const api = useApi();
     const { user, status: authStatus } = useAuth();
     const searchParams = useSearchParams();
     const request = useRequest<OpeningRepertoireResponse>();
-    const saveRequest = useRequest();
-    const chessRef = useRef<Chess | undefined>(undefined);
     const [repertoire, setRepertoire] = useState<OpeningRepertoire | undefined>();
     const [accessRole, setAccessRole] = useState<OpeningCallerRole | undefined>();
     const [colorCap, setColorCap] = useState<number | null>(null);
@@ -82,34 +73,19 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     }, [api, owner, id, user, authStatus, request]);
 
     const canEdit =
-        accessRole === 'OWNER' || accessRole === 'EDITOR' || accessRole === OpeningCallerRole.enum.OWNER || accessRole === OpeningCallerRole.enum.EDITOR;
+        accessRole === 'OWNER' ||
+        accessRole === 'EDITOR' ||
+        accessRole === OpeningCallerRole.enum.OWNER ||
+        accessRole === OpeningCallerRole.enum.EDITOR;
 
-    const onInitialize = useCallback((_: BoardApi, chess: Chess) => {
-        chessRef.current = chess;
-    }, []);
-
-    const onSave = () => {
-        if (!chessRef.current || !repertoire) {
-            return;
-        }
-        saveRequest.onStart();
-        const pgn = chessRef.current.renderPgn();
-        api.updateOpening(owner, id, {
-            pgn,
-            expectedUpdatedAt: repertoire.updatedAt,
-        })
-            .then((resp) => {
-                trackEvent(EventType.UpdateOpeningRepertoire, {
-                    owner,
-                    id,
-                });
-                setRepertoire(resp.data.repertoire);
-                setAccessRole(resp.data.accessRole);
-                setColorCap(resp.data.colorCap);
-                setColorMoveCount(resp.data.colorMoveCount);
-                saveRequest.onSuccess();
-            })
-            .catch((err) => saveRequest.onFailure(err));
+    const onAutosaved = (data: {
+        repertoire: OpeningRepertoire;
+        colorMoveCount: number;
+        colorCap: number | null;
+    }) => {
+        setRepertoire(data.repertoire);
+        setColorMoveCount(data.colorMoveCount);
+        setColorCap(data.colorCap);
     };
 
     const gameContext = useMemo(
@@ -140,7 +116,6 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     return (
         <Box sx={{ pt: 2, pb: 4, px: { xs: 1, md: 2 } }}>
             <RequestSnackbar request={request} />
-            <RequestSnackbar request={saveRequest} showSuccess />
 
             <Stack
                 direction={{ xs: 'column', md: 'row' }}
@@ -157,6 +132,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                             ? ` · color total ${colorMoveCount} (unlimited)`
                             : ` · color ${colorMoveCount}/${colorCap}`}
                         {accessRole ? ` · ${accessRole}` : ''}
+                        {canEdit ? ' · autosaves' : ''}
                     </Typography>
                 </Stack>
                 <Stack direction='row' flexWrap='wrap' gap={1}>
@@ -206,16 +182,6 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                             From course
                         </Button>
                     )}
-                    {canEdit && (
-                        <Button
-                            variant='contained'
-                            size='small'
-                            onClick={onSave}
-                            disabled={saveRequest.isLoading()}
-                        >
-                            Save
-                        </Button>
-                    )}
                 </Stack>
             </Stack>
 
@@ -237,18 +203,29 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
             <PgnErrorBoundary pgn={boardPgn}>
                 <GameContext.Provider value={gameContext}>
                     <PgnBoard
-                        key={`${owner}/${id}/${repertoire.updatedAt}`}
+                        key={`${owner}/${id}`}
                         pgn={boardPgn}
                         fen={boardFen}
                         underboardTabs={leftTabs}
                         rightTabs={rightTabs}
                         sidePanelTabs={editorTabs}
-                        onInitialize={onInitialize}
                         allowMoveDeletion={canEdit}
                         allowDeleteBefore={canEdit}
                         disableEngine={!canEdit}
                         startOrientation={repertoire.color}
                         showPlayerHeaders={false}
+                        slots={
+                            canEdit
+                                ? {
+                                      beforePgnText: (
+                                          <RepertoireAutosave
+                                              repertoire={repertoire}
+                                              onSaved={onAutosaved}
+                                          />
+                                      ),
+                                  }
+                                : undefined
+                        }
                     />
                 </GameContext.Provider>
             </PgnErrorBoundary>
