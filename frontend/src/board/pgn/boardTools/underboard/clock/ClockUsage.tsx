@@ -1,12 +1,14 @@
+import { useAuth } from '@/auth/Auth';
 import { useReconcile } from '@/board/Board';
 import { useChess } from '@/board/pgn/PgnBoard';
+import { Link } from '@/components/navigation/Link';
 import { BullseyeIcon } from '@/style/BullseyeIcon';
 import { RabbitIcon } from '@/style/RabbitIcon';
 import { TurtleIcon } from '@/style/TurtleIcon';
 import { useLightMode } from '@/style/useLightMode';
 import { Chess, Event, EventType, Move } from '@jackstenglein/chess';
 import { clockToSeconds } from '@jackstenglein/chess-dojo-common/src/pgn/clock';
-import { Edit, Person } from '@mui/icons-material';
+import { Edit, Leaderboard, Person } from '@mui/icons-material';
 import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { green, grey, lime } from '@mui/material/colors';
 import {
@@ -224,6 +226,10 @@ interface ClockUsageProps {
 
 const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
     const { chess } = useChess();
+    const { user } = useAuth();
+    const leaderboardHref = user?.dojoCohort
+        ? `/scoreboard/time-management/${user.dojoCohort}`
+        : '/scoreboard/time-management';
     const t = useTranslations('analysisBoard.underboard.clock');
     const light = useLightMode();
     const [forceRender, setForceRender] = useState(0);
@@ -552,31 +558,55 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                         spacing={0.5}
                         sx={{
                             alignItems: 'center',
+                            justifyContent: 'space-between',
                         }}
                     >
-                        <Typography
-                            variant='caption'
+                        <Stack
+                            direction='row'
+                            spacing={0.5}
                             sx={{
-                                color: 'text.secondary',
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
+                                alignItems: 'center',
                             }}
                         >
-                            {t('timeControlLabel')}
-                        </Typography>
+                            <Typography
+                                variant='caption'
+                                sx={{
+                                    color: 'text.secondary',
+                                    fontWeight: 600,
+                                    letterSpacing: '0.06em',
+                                    textTransform: 'uppercase',
+                                }}
+                            >
+                                {t('timeControlLabel')}
+                            </Typography>
 
-                        {showEditor && (
-                            <Tooltip title={t('editTimeControlTooltip')}>
-                                <IconButton
-                                    size='small'
-                                    sx={{ position: 'relative', top: '-1px' }}
-                                    onClick={() => setShowTimeControlEditor(true)}
-                                >
-                                    <Edit fontSize='inherit' />
-                                </IconButton>
-                            </Tooltip>
-                        )}
+                            {showEditor && (
+                                <Tooltip title={t('editTimeControlTooltip')}>
+                                    <IconButton
+                                        size='small'
+                                        sx={{ position: 'relative', top: '-1px' }}
+                                        onClick={() => setShowTimeControlEditor(true)}
+                                    >
+                                        <Edit fontSize='inherit' />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                        </Stack>
+
+                        <Link
+                            href={leaderboardHref}
+                            underline='hover'
+                            sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 0.5,
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                            }}
+                        >
+                            <Leaderboard sx={{ fontSize: '0.95rem' }} />
+                            Leaderboard
+                        </Link>
                     </Stack>
                     <TimeControlDescription timeControls={timeControls || []} />
                 </Stack>
