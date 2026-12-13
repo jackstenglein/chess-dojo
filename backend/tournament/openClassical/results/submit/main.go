@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -232,12 +233,7 @@ func getGameUrl(request *SubmitResultsRequest) error {
 }
 
 func getLichessGame(request *SubmitResultsRequest) error {
-	gameId := strings.TrimPrefix(request.GameUrl, "https://lichess.org/")
-	gameId, _, _ = strings.Cut(gameId, "/")
-	if gameId == "" {
-		return nil
-	}
-	gameId, _, _ = strings.Cut(gameId, "#")
+	gameId := lichessGameId(request.GameUrl)
 	if gameId == "" {
 		return nil
 	}
@@ -288,6 +284,38 @@ func getLichessGame(request *SubmitResultsRequest) error {
 	}
 	request.Verified = true
 	return nil
+}
+
+// lichessGameId extracts the game ID from a Lichess game URL. It supports both
+// the current format (https://lichess.org/game/{id}) and the legacy format
+// (https://lichess.org/{id}), with or without a trailing color, move anchor or
+// query string. Player-specific 12-character IDs are truncated to the 8-character
+// game ID, since the API returns 404 for the longer form. Returns an empty string
+// if no game ID can be found.
+func lichessGameId(gameUrl string) string {
+	u, err := url.Parse(strings.TrimSpace(gameUrl))
+	if err != nil {
+		return ""
+	}
+
+	segments := make([]string, 0, 3)
+	for _, s := range strings.Split(u.Path, "/") {
+		if s != "" {
+			segments = append(segments, s)
+		}
+	}
+	if len(segments) > 0 && segments[0] == "game" {
+		segments = segments[1:]
+	}
+	if len(segments) == 0 {
+		return ""
+	}
+
+	gameId := segments[0]
+	if len(gameId) > 8 {
+		gameId = gameId[:8]
+	}
+	return gameId
 }
 
 func getChesscomGame(request *SubmitResultsRequest) error {
