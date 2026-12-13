@@ -331,6 +331,31 @@ functions:
           - !GetAtt OpeningsSrsTable.Arn
           - ${param:UsersTableArn}
 
+  fromGame:
+    handler: fromGame.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}/from-game
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource:
+          - ${param:UsersTableArn}
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${sls:stage}-games'
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']
