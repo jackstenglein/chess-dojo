@@ -24,7 +24,9 @@ import {
     Stack,
     Typography,
 } from '@mui/material';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ShareInviteModal from './ShareInviteModal';
 
 interface RepertoireEditorProps {
     owner: string;
@@ -46,6 +48,7 @@ const editorTabs = [
 export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const api = useApi();
     const { user } = useAuth();
+    const searchParams = useSearchParams();
     const request = useRequest<OpeningRepertoireResponse>();
     const saveRequest = useRequest();
     const chessRef = useRef<Chess | undefined>(undefined);
@@ -53,6 +56,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const [accessRole, setAccessRole] = useState<OpeningCallerRole | undefined>();
     const [colorCap, setColorCap] = useState<number | null>(null);
     const [colorMoveCount, setColorMoveCount] = useState(0);
+    const [shareOpen, setShareOpen] = useState(searchParams.get('mode') === 'share');
     const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
 
     useEffect(() => {
@@ -171,11 +175,12 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                         Practice
                     </Button>
                     <Button
-                        component={Link}
-                        href={`/openings/${owner}/${id}?mode=share`}
                         variant='outlined'
                         size='small'
-                        disabled={accessRole !== 'OWNER' && accessRole !== OpeningCallerRole.enum.OWNER}
+                        disabled={
+                            accessRole !== 'OWNER' && accessRole !== OpeningCallerRole.enum.OWNER
+                        }
+                        onClick={() => setShareOpen(true)}
                     >
                         Share
                     </Button>
@@ -215,6 +220,16 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     />
                 </GameContext.Provider>
             </PgnErrorBoundary>
+
+            {(accessRole === 'OWNER' || accessRole === OpeningCallerRole.enum.OWNER) && (
+                <ShareInviteModal
+                    repertoire={repertoire}
+                    open={shareOpen}
+                    onClose={() => setShareOpen(false)}
+                    onUpdated={(next) => setRepertoire(next)}
+                    requiresUpsell={colorCap !== null}
+                />
+            )}
         </Box>
     );
 }
