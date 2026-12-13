@@ -22,7 +22,7 @@ import type { OpeningSrsDueResponse } from '@/api/openingsApi';
  */
 export default function DrillSession() {
     const api = useApi();
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
     const searchParams = useSearchParams();
     const requirementId = searchParams.get('requirementId') ?? undefined;
     const dueRequest = useRequest<OpeningSrsDueResponse['cards']>();
@@ -89,7 +89,8 @@ export default function DrillSession() {
             countIncrement: items.length || 1,
             srsReviews: items.length ? items : undefined,
         })
-            .then(() => {
+            .then((resp) => {
+                updateUser(resp.data.user);
                 completeRequest.onSuccess();
             })
             .catch((err) => completeRequest.onFailure(err));
