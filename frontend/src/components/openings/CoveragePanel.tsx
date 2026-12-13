@@ -2,6 +2,8 @@
 
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
+import { useReconcile } from '@/board/Board';
+import { ResultGraph } from '@/board/pgn/explorer/Database';
 import { useChess } from '@/board/pgn/PgnBoard';
 import {
     COVERAGE_MIN_GAMES,
@@ -39,7 +41,7 @@ interface CoveragePanelProps {
 
 /**
  * Coverage gaps for the **current board position** (underboard tab).
- * Opponent-to-move only: SAN · percent · Dismiss, plus a Dismissed/restore tab.
+ * Click a row to add the move (autosave path); hover draws an explorer-style arrow.
  */
 export default function CoveragePanel({
     repertoire,
@@ -47,7 +49,8 @@ export default function CoveragePanel({
     fetchExplorerMoves,
 }: CoveragePanelProps) {
     const api = useApi();
-    const { chess } = useChess();
+    const { chess, board } = useChess();
+    const reconcile = useReconcile();
     const request = useRequest();
     const [tab, setTab] = useState<'gaps' | 'dismissed'>('gaps');
     const [fen, setFen] = useState(() => chess?.fen() ?? '');
@@ -67,7 +70,6 @@ export default function CoveragePanel({
         const observer = {
             types: [EventType.Initialized, EventType.LegalMove, EventType.DeleteMove],
             handler: (_event: Event) => {
-                // seek() also publishes LegalMove — chess.fen() is authoritative.
                 setFen(chess.fen());
             },
         };
@@ -75,6 +77,15 @@ export default function CoveragePanel({
         chess.addObserver(observer);
         return () => chess.removeObserver(observer);
     }, [chess]);
+
+    const clearHoverArrow = useCallback(() => {
+        reconcile();
+    }, [reconcile]);
+
+    useEffect(() => {
+        // Clear any hover arrow when the position changes.
+        clearHoverArrow();
+    }, [fen, clearHoverArrow]);
 
     const refreshGaps = useCallback(async () => {
         if (!fen.trim() || !repertoire.pgn.trim() || !isOpponentToMove) {
@@ -143,13 +154,43 @@ export default function CoveragePanel({
             .catch((err) => request.onFailure(err));
     };
 
+    /** Same path as the analysis explorer move table: chess.move + reconcile → autosave. */
+    const onClickGap = (gap: CoverageGap) => {
+        if (!chess) {
+            return;
+        }
+        clearHoverArrow();
+        const played = chess.move(gap.san);
+        if (played) {
+            reconcile();
+        }
+    };
+
+    const onHoverGap = (gap: CoverageGap) => {
+        if (!chess || !board) {
+            return;
+        }
+        const legal = chess.moves();
+        const match = legal.find((m) => m.san === gap.san);
+        if (!match) {
+            return;
+        }
+        board.set({
+            drawable: {
+                autoShapes: [{ orig: match.from, dest: match.to, brush: 'paleGreen' }],
+            },
+        });
+    };
+
     return (
         <Stack spacing={1.5} sx={{ p: 1.5, height: 1, overflow: 'auto' }}>
             <RequestSnackbar request={request} />
             <Typography variant='subtitle1'>Coverage</Typography>
             <Typography variant='body2' color='text.secondary'>
                 Lichess @ your level · ≥{COVERAGE_X_PERCENT}% · ≥{COVERAGE_MIN_GAMES} games
-                {positionGames !== undefined ? ` · ${positionGames.toLocaleString()} games here` : ''}
+                {positionGames !== undefined
+                    ? ` · ${positionGames.toLocaleString()} games here`
+                    : ''}
             </Typography>
             <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 36 }}>
                 <Tab value='gaps' label={`Gaps (${gaps.length})`} />
@@ -175,18 +216,43 @@ export default function CoveragePanel({
                                 <TableRow>
                                     <TableCell>Opponent&apos;s move</TableCell>
                                     <TableCell align='right'>% of games</TableCell>
+                                    <TableCell>Results</TableCell>
                                     <TableCell align='right' />
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {gaps.map((gap) => (
-                                    <TableRow key={gap.key}>
+                                    <TableRow
+                                        key={gap.key}
+                                        hover
+                                        onClick={() => onClickGap(gap)}
+                                        onMouseEnter={() => onHoverGap(gap)}
+                                        onMouseLeave={clearHoverArrow}
+                                        sx={{ cursor: 'pointer' }}
+                                    >
                                         <TableCell>{gap.san}</TableCell>
                                         <TableCell align='right'>
                                             {gap.percent.toFixed(1)}%
                                         </TableCell>
+                                        <TableCell sx={{ minWidth: 120 }}>
+                                            <ResultGraph
+                                                totalGames={gap.games}
+                                                resultCount={{
+                                                    white: gap.white,
+                                                    draws: gap.draws,
+                                                    black: gap.black,
+                                                    analysis: 0,
+                                                }}
+                                            />
+                                        </TableCell>
                                         <TableCell align='right'>
-                                            <Button size='small' onClick={() => dismiss(gap)}>
+                                            <Button
+                                                size='small'
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    dismiss(gap);
+                                                }}
+                                            >
                                                 Dismiss
                                             </Button>
                                         </TableCell>

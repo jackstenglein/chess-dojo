@@ -39,5 +39,9 @@ describe('coverage at 2.Nf3 position', () => {
         const sans = gaps.map((g) => g.san);
         expect(sans).toEqual(expect.arrayContaining(['Nc6', 'd6', 'Nf6']));
         expect(sans).not.toContain('Bc5');
+        const nc6 = gaps.find((g) => g.san === 'Nc6');
+        expect(nc6?.white).toBe(90_000_000);
+        expect(nc6?.draws).toBe(26_000_000);
+        expect(nc6?.black).toBe(30_000_000);
     });
 });

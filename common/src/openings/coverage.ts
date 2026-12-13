@@ -29,6 +29,10 @@ export interface CoverageGap {
     ply: number;
     /** Ignored-gap key `${fen}|${san}`. */
     key: string;
+    /** Lichess WDL counts for this move (for explorer-style results bar). */
+    white: number;
+    black: number;
+    draws: number;
 }
 
 /** An opponent-to-move node in a repertoire tree. */
@@ -106,6 +110,9 @@ export function detectGapsAtPosition(params: {
             games,
             ply: params.ply,
             key,
+            white: move.white,
+            black: move.black,
+            draws: move.draws,
         });
     }
 
