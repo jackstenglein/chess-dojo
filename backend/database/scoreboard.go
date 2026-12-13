@@ -35,6 +35,9 @@ type ScoreboardSummary struct {
 	// A map from a time period to the number of minutes the user has spent on
 	// tasks in that time period.
 	MinutesSpent map[string]int `dynamodbav:"minutesSpent" json:"minutesSpent"`
+
+	// The user's time management rating.
+	TimeManagementRating *TimeManagementRating `dynamodbav:"timeManagementRating,omitempty" json:"timeManagementRating,omitempty"`
 }
 
 type ScoreboardSummaryLister interface {
@@ -85,7 +88,7 @@ func (repo *dynamoRepository) ListScoreboardSummaries(startKey string) ([]Scoreb
 	return summaries, lastKey, nil
 }
 
-const scoreboardSummaryProjection = "username, displayName, graduationCohorts, ratingSystem, ratings, dojoCohort, totalDojoScore, minutesSpent"
+const scoreboardSummaryProjection = "username, displayName, graduationCohorts, ratingSystem, ratings, dojoCohort, totalDojoScore, minutesSpent, timeManagementRating"
 
 // GetScoreboardSummaries returns a list of ScoreboardSummaries matching the provided usernames.
 // Up to 100 usernames can be specified at a time.
