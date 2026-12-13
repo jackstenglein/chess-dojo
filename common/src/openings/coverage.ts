@@ -44,6 +44,33 @@ export interface CoverageGap {
     draws: number;
 }
 
+/** Whether a qualifying opponent move is already in the repertoire. */
+export type CoverageMoveKind = 'gap' | 'covered';
+
+/**
+ * Table row for the current position: a gap or a covered opponent move,
+ * with Chessbook-style subtree completion (0–1).
+ */
+export interface CoverageMoveRow extends CoverageGap {
+    kind: CoverageMoveKind;
+    /**
+     * Subtree coverage ratio (0–1): covered weight / target weight among
+     * qualifying opponent moves deeper in this move's line.
+     * Gaps are 0; covered with an empty target is 1.
+     */
+    completion: number;
+}
+
+/** Weights used to compute subtree completion. */
+export interface SubtreeCompletion {
+    /** Sum of cumulative % for qualifying deeper opponent moves that are in book. */
+    coveredWeight: number;
+    /** Sum of cumulative % for all qualifying deeper opponent moves (dismissed excluded). */
+    targetWeight: number;
+    /** coveredWeight / targetWeight, or 1 when targetWeight is 0. */
+    completion: number;
+}
+
 /** An opponent-to-move node in a repertoire tree. */
 export interface OpponentNode {
     fen: string;
@@ -168,6 +195,231 @@ export function detectGapsAtPosition(params: {
     }
 
     return gaps.sort((a, b) => b.percent - a.percent || b.games - a.games);
+}
+
+/**
+ * Qualifying opponent moves at a position (threshold + min games), both book and missing.
+ * Dismissed keys are omitted. Sorted by cumulative % descending.
+ */
+export function listQualifyingOpponentMoves(params: {
+    fen: string;
+    ply: number;
+    bookSans: Iterable<string>;
+    explorerMoves: CoverageExplorerMove[];
+    ignoredGaps?: Iterable<string>;
+    xPercent?: number;
+    minGames?: number;
+    positionGames?: number;
+    pathReach?: number;
+}): Array<CoverageGap & { kind: CoverageMoveKind }> {
+    const xPercent = params.xPercent ?? COVERAGE_X_PERCENT;
+    const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
+    const pathReach = params.pathReach ?? 1;
+    const book = new Set(params.bookSans);
+    const ignored = new Set(params.ignoredGaps ?? []);
+    const fen = normalizeOpeningFen(params.fen);
+    const total = explorerPositionGames(params.explorerMoves, params.positionGames);
+
+    if (total <= 0) {
+        return [];
+    }
+
+    const rows: Array<CoverageGap & { kind: CoverageMoveKind }> = [];
+    for (const move of params.explorerMoves) {
+        const games = explorerMoveGames(move);
+        if (games < minGames) {
+            continue;
+        }
+        const localPercent = (100 * games) / total;
+        const percent = cumulativeGapPercent(pathReach, localPercent);
+        if (percent < xPercent) {
+            continue;
+        }
+        const key = ignoredGapKey(fen, move.san);
+        if (ignored.has(key)) {
+            continue;
+        }
+        const inBook = book.has(move.san);
+        rows.push({
+            fen,
+            san: move.san,
+            percent,
+            localPercent,
+            games,
+            ply: params.ply,
+            key,
+            white: move.white,
+            black: move.black,
+            draws: move.draws,
+            kind: inBook ? 'covered' : 'gap',
+        });
+    }
+
+    return rows.sort((a, b) => b.percent - a.percent || b.games - a.games);
+}
+
+/**
+ * Locates the repertoire move that was played from `fen` with SAN `san`.
+ */
+function findMoveFromFen(chess: Chess, fen: string, san: string): Move | null {
+    const target = normalizeOpeningFen(fen);
+    const search = (parent: Move | null): Move | null => {
+        const here =
+            parent === null
+                ? normalizeOpeningFen(chess.setUpFen())
+                : normalizeOpeningFen(parent.fen);
+        const siblings = siblingMoves(chess, parent);
+        if (here === target) {
+            return siblings.find((move) => move.san === san) ?? null;
+        }
+        for (const move of siblings) {
+            const hit = search(move);
+            if (hit) {
+                return hit;
+            }
+        }
+        return null;
+    };
+    return search(null);
+}
+
+/**
+ * Subtree coverage after playing covered opponent move `san` at `fen`.
+ *
+ * Target = every qualifying opponent move (≥ X% cumulative, ≥ min games, not
+ * dismissed) in the repertoire subtree under that move (descendants only).
+ * Covered = the subset already in the repertoire. Weights are cumulative %.
+ * Empty target → completion 1 (nothing below needs covering).
+ */
+export function subtreeCompletion(params: {
+    pgn: string;
+    color: OpeningColor;
+    fen: string;
+    san: string;
+    /** Ply of the opponent-to-move position where `san` is played. */
+    ply: number;
+    maxPly: number;
+    explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
+    positionGamesByFen?: ReadonlyMap<string, number>;
+    pathReachByFen: ReadonlyMap<string, number>;
+    bookSansByFen: ReadonlyMap<string, readonly string[]>;
+    ignoredGaps?: Iterable<string>;
+    xPercent?: number;
+    minGames?: number;
+}): SubtreeCompletion {
+    const trimmed = params.pgn.trim();
+    if (!trimmed || params.maxPly <= 0) {
+        return { coveredWeight: 0, targetWeight: 0, completion: 1 };
+    }
+
+    const chess = new Chess({ pgn: trimmed });
+    const root = findMoveFromFen(chess, params.fen, params.san);
+    if (!root) {
+        return { coveredWeight: 0, targetWeight: 0, completion: 1 };
+    }
+
+    const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
+    const xPercent = params.xPercent ?? COVERAGE_X_PERCENT;
+    const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
+    const ignored = new Set(params.ignoredGaps ?? []);
+    let coveredWeight = 0;
+    let targetWeight = 0;
+
+    const walk = (parent: Move, ply: number) => {
+        if (ply >= params.maxPly) {
+            return;
+        }
+
+        const fen = normalizeOpeningFen(parent.fen);
+        const sideToMove = fen.split(' ')[1];
+        const isOpponent = sideToMove !== ourSide;
+        const children = siblingMoves(chess, parent);
+
+        if (isOpponent) {
+            const explorerMoves = params.explorerByFen.get(fen) ?? [];
+            const positionGames = params.positionGamesByFen?.get(fen);
+            const pathReach = params.pathReachByFen.get(fen) ?? 0;
+            const bookSans = params.bookSansByFen.get(fen) ?? [];
+            const qualifying = listQualifyingOpponentMoves({
+                fen,
+                ply,
+                bookSans,
+                explorerMoves,
+                ignoredGaps: ignored,
+                xPercent,
+                minGames,
+                positionGames,
+                pathReach,
+            });
+            for (const row of qualifying) {
+                targetWeight += row.percent;
+                if (row.kind === 'covered') {
+                    coveredWeight += row.percent;
+                }
+            }
+        }
+
+        for (const child of children) {
+            walk(child, ply + 1);
+        }
+    };
+
+    // Start from the position *after* the covered opponent move (our turn).
+    walk(root, params.ply + 1);
+
+    if (targetWeight <= 0) {
+        return { coveredWeight: 0, targetWeight: 0, completion: 1 };
+    }
+    return {
+        coveredWeight,
+        targetWeight,
+        completion: coveredWeight / targetWeight,
+    };
+}
+
+/**
+ * Gaps + covered qualifying moves at one position, with subtree completion on covered rows.
+ */
+export function listCoverageMovesAtPosition(params: {
+    fen: string;
+    ply: number;
+    bookSans: Iterable<string>;
+    explorerMoves: CoverageExplorerMove[];
+    ignoredGaps?: Iterable<string>;
+    xPercent?: number;
+    minGames?: number;
+    positionGames?: number;
+    pathReach?: number;
+    /** Tree context for covered-row completion bars. */
+    subtree?: {
+        pgn: string;
+        color: OpeningColor;
+        maxPly: number;
+        explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
+        positionGamesByFen?: ReadonlyMap<string, number>;
+        pathReachByFen: ReadonlyMap<string, number>;
+        bookSansByFen: ReadonlyMap<string, readonly string[]>;
+    };
+}): CoverageMoveRow[] {
+    const rows = listQualifyingOpponentMoves(params);
+    return rows.map((row) => {
+        if (row.kind === 'gap') {
+            return { ...row, completion: 0 };
+        }
+        if (!params.subtree) {
+            return { ...row, completion: 1 };
+        }
+        const sub = subtreeCompletion({
+            ...params.subtree,
+            fen: params.fen,
+            san: row.san,
+            ply: params.ply,
+            ignoredGaps: params.ignoredGaps,
+            xPercent: params.xPercent,
+            minGames: params.minGames,
+        });
+        return { ...row, completion: sub.completion };
+    });
 }
 
 /**

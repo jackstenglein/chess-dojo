@@ -17,8 +17,10 @@ import {
     annotateOpponentNodesWithPathReach,
     collectOpponentNodesForCohort,
     detectGapsAtPosition,
+    listCoverageMovesAtPosition,
     type CoverageExplorerMove,
     type CoverageGap,
+    type CoverageMoveRow,
 } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
 import {
     pickBiggestGapPosition,
@@ -33,6 +35,7 @@ import {
 import { Chess, EventType, Move, type Event } from '@jackstenglein/chess';
 import {
     Button,
+    LinearProgress,
     Stack,
     Tab,
     Table,
@@ -240,12 +243,15 @@ export default function CoveragePanel({
         user?.dojoCohort,
     ]);
 
-    const positions: CoveragePosition[] = useMemo(() => {
+    const treeMaps = useMemo(() => {
         if (scan.length === 0 || !repertoire.pgn.trim()) {
-            return [];
+            return null;
         }
         const explorerByFen = new Map(
             scan.map((node) => [node.fen, node.explorerMoves] as const),
+        );
+        const positionGamesByFen = new Map(
+            scan.map((node) => [node.fen, node.positionGames] as const),
         );
         const annotated = annotateOpponentNodesWithPathReach({
             pgn: repertoire.pgn,
@@ -253,9 +259,25 @@ export default function CoveragePanel({
             maxPly,
             explorerByFen,
         });
+        const pathReachByFen = new Map(annotated.map((n) => [n.fen, n.pathReach] as const));
+        const bookSansByFen = new Map(annotated.map((n) => [n.fen, n.bookSans] as const));
         const scanByFen = new Map(scan.map((node) => [node.fen, node]));
-        return annotated.map((node, order) => {
-            const scanned = scanByFen.get(node.fen);
+        return {
+            explorerByFen,
+            positionGamesByFen,
+            pathReachByFen,
+            bookSansByFen,
+            annotated,
+            scanByFen,
+        };
+    }, [scan, repertoire.pgn, repertoire.color, maxPly]);
+
+    const positions: CoveragePosition[] = useMemo(() => {
+        if (!treeMaps) {
+            return [];
+        }
+        return treeMaps.annotated.map((node, order) => {
+            const scanned = treeMaps.scanByFen.get(node.fen);
             const gaps = detectGapsAtPosition({
                 fen: node.fen,
                 ply: node.ply,
@@ -274,11 +296,52 @@ export default function CoveragePanel({
                 gaps,
             };
         });
-    }, [scan, dismissed, xPercent, repertoire.pgn, repertoire.color, maxPly]);
+    }, [treeMaps, dismissed, xPercent]);
 
     const normalizedFen = fen.trim() ? normalizeOpeningFen(fen) : '';
     const current = positions.find((p) => p.fen === normalizedFen);
     const gaps = isOpponentToMove ? (current?.gaps ?? []) : [];
+
+    const coverageRows: CoverageMoveRow[] = useMemo(() => {
+        if (!isOpponentToMove || !treeMaps || !normalizedFen) {
+            return [];
+        }
+        const node = treeMaps.annotated.find((n) => n.fen === normalizedFen);
+        const scanned = treeMaps.scanByFen.get(normalizedFen);
+        if (!node || !scanned) {
+            return [];
+        }
+        return listCoverageMovesAtPosition({
+            fen: node.fen,
+            ply: node.ply,
+            bookSans: node.bookSans,
+            explorerMoves: scanned.explorerMoves,
+            ignoredGaps: dismissed,
+            xPercent,
+            minGames: COVERAGE_MIN_GAMES,
+            positionGames: scanned.positionGames,
+            pathReach: node.pathReach,
+            subtree: {
+                pgn: repertoire.pgn,
+                color: repertoire.color,
+                maxPly,
+                explorerByFen: treeMaps.explorerByFen,
+                positionGamesByFen: treeMaps.positionGamesByFen,
+                pathReachByFen: treeMaps.pathReachByFen,
+                bookSansByFen: treeMaps.bookSansByFen,
+            },
+        });
+    }, [
+        isOpponentToMove,
+        treeMaps,
+        normalizedFen,
+        dismissed,
+        xPercent,
+        repertoire.pgn,
+        repertoire.color,
+        maxPly,
+    ]);
+
     const positionGames = isOpponentToMove
         ? scan.find((n) => n.fen === normalizedFen)?.positionGames
         : undefined;
@@ -323,23 +386,24 @@ export default function CoveragePanel({
             .catch((err) => request.onFailure(err));
     };
 
-    const onClickGap = (gap: CoverageGap) => {
+    const onClickRow = (row: CoverageMoveRow) => {
         if (!chess) {
             return;
         }
         clearHoverArrow();
-        const played = chess.move(gap.san);
+        // Gaps: play onto the board (autosave / budget may add). Covered: follow the book line.
+        const played = chess.move(row.san);
         if (played) {
             reconcile();
         }
     };
 
-    const onHoverGap = (gap: CoverageGap) => {
+    const onHoverRow = (row: CoverageMoveRow) => {
         if (!chess || !board) {
             return;
         }
         const legal = chess.moves();
-        const match = legal.find((m) => m.san === gap.san);
+        const match = legal.find((m) => m.san === row.san);
         if (!match) {
             return;
         }
@@ -363,7 +427,10 @@ export default function CoveragePanel({
                 {scanning ? ' · scanning repertoire…' : ''}
             </Typography>
             <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 36 }}>
-                <Tab value='gaps' label={`Gaps (${gaps.length})`} />
+                <Tab
+                    value='gaps'
+                    label={`Coverage (${coverageRows.length}${gaps.length ? ` · ${gaps.length} gaps` : ''})`}
+                />
                 <Tab value='dismissed' label={`Dismissed (${dismissed.length})`} />
             </Tabs>
 
@@ -371,16 +438,18 @@ export default function CoveragePanel({
                 <Stack spacing={1}>
                     {!isOpponentToMove && (
                         <Typography variant='body2' color='text.secondary'>
-                            Step to a position where your opponent is to move to see coverage gaps.
+                            Step to a position where your opponent is to move to see coverage.
                         </Typography>
                     )}
                     {isOpponentToMove && scanning && !current && (
-                        <Typography variant='body2'>Loading gaps…</Typography>
+                        <Typography variant='body2'>Loading coverage…</Typography>
                     )}
-                    {isOpponentToMove && !scanning && gaps.length === 0 && (
-                        <Typography color='text.secondary'>No coverage gaps here.</Typography>
+                    {isOpponentToMove && !scanning && coverageRows.length === 0 && (
+                        <Typography color='text.secondary'>
+                            No qualifying opponent moves here.
+                        </Typography>
                     )}
-                    {isOpponentToMove && gaps.length > 0 && (
+                    {isOpponentToMove && coverageRows.length > 0 && (
                         <Table size='small'>
                             <TableHead>
                                 <TableRow>
@@ -396,47 +465,64 @@ export default function CoveragePanel({
                                         </Tooltip>
                                     </TableCell>
                                     <TableCell>Results</TableCell>
+                                    <TableCell sx={{ minWidth: 100 }}>
+                                        <Tooltip title='Share of qualifying deeper opponent moves that already have a repertoire reply'>
+                                            <span>Line</span>
+                                        </Tooltip>
+                                    </TableCell>
                                     <TableCell align='right' />
                                 </TableRow>
                             </TableHead>
                             <TableBody>
-                                {gaps.map((gap) => (
+                                {coverageRows.map((row) => (
                                     <TableRow
-                                        key={gap.key}
+                                        key={row.key}
                                         hover
-                                        onClick={() => onClickGap(gap)}
-                                        onMouseEnter={() => onHoverGap(gap)}
+                                        onClick={() => onClickRow(row)}
+                                        onMouseEnter={() => onHoverRow(row)}
                                         onMouseLeave={clearHoverArrow}
                                         sx={{ cursor: 'pointer' }}
                                     >
-                                        <TableCell>{gap.san}</TableCell>
+                                        <TableCell>{row.san}</TableCell>
                                         <TableCell align='right'>
-                                            {gap.percent.toFixed(1)}%
+                                            {row.percent.toFixed(1)}%
                                         </TableCell>
                                         <TableCell align='right'>
-                                            {gap.localPercent.toFixed(1)}%
+                                            {row.localPercent.toFixed(1)}%
                                         </TableCell>
                                         <TableCell sx={{ minWidth: 120 }}>
                                             <ResultGraph
-                                                totalGames={gap.games}
+                                                totalGames={row.games}
                                                 resultCount={{
-                                                    white: gap.white,
-                                                    draws: gap.draws,
-                                                    black: gap.black,
+                                                    white: row.white,
+                                                    draws: row.draws,
+                                                    black: row.black,
                                                     analysis: 0,
                                                 }}
                                             />
                                         </TableCell>
+                                        <TableCell sx={{ minWidth: 100 }}>
+                                            <CompletionCell row={row} />
+                                        </TableCell>
                                         <TableCell align='right'>
-                                            <Button
-                                                size='small'
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    dismiss(gap);
-                                                }}
-                                            >
-                                                Dismiss
-                                            </Button>
+                                            {row.kind === 'gap' ? (
+                                                <Button
+                                                    size='small'
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        dismiss(row);
+                                                    }}
+                                                >
+                                                    Dismiss
+                                                </Button>
+                                            ) : (
+                                                <Typography
+                                                    variant='caption'
+                                                    color='text.secondary'
+                                                >
+                                                    Covered
+                                                </Typography>
+                                            )}
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -506,6 +592,34 @@ export default function CoveragePanel({
                 </Stack>
             )}
         </Stack>
+    );
+}
+
+function CompletionCell({ row }: { row: CoverageMoveRow }) {
+    if (row.kind === 'gap') {
+        return (
+            <Tooltip title='Not in repertoire'>
+                <Typography variant='caption' color='error.main'>
+                    Uncovered
+                </Typography>
+            </Tooltip>
+        );
+    }
+    const pct = Math.round(row.completion * 100);
+    return (
+        <Tooltip title={`${pct}% of qualifying deeper opponent moves are covered`}>
+            <Stack spacing={0.25} sx={{ minWidth: 72 }}>
+                <Typography variant='caption' color='text.secondary'>
+                    {pct}%
+                </Typography>
+                <LinearProgress
+                    variant='determinate'
+                    value={pct}
+                    color={pct >= 100 ? 'success' : pct >= 50 ? 'primary' : 'warning'}
+                    sx={{ height: 6, borderRadius: 1 }}
+                />
+            </Stack>
+        </Tooltip>
     );
 }
 
