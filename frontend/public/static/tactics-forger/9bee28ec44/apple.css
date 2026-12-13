@@ -809,6 +809,8 @@ input, textarea { caret-color: var(--accent); }
   .hub-board .lb th:nth-child(n+3), .hub-board .lb td:nth-child(n+3) { width: 48px; text-align: right; }
   .hub-board .lb td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hub-board .lb .you { font-size: 10px; }
+  /* No room for the accuracy columns too: they'd squeeze the names to nothing */
+  .hub-board .lb .lb-acc { display: none !important; }
 }
 @media (max-width: 640px) {
   /* Full leaderboard: every column, scroll sideways with the name pinned */

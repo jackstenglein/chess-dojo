@@ -2424,9 +2424,16 @@ function showAccountLoading() {
   $app.replaceChildren(el('<div class="empty-card account-loading">Loading your account…</div>'));
 }
 // ---- Choose your specialty (Openings) -------------------------------------------------
+// Records repertoire picks with when each slot was picked, so the latest pick wins when two devices'
+// progress is merged (not whichever device happened to save last).
+function pickSpecialty(picks) {
+  const now = Date.now();
+  progress.specialty = { ...(progress.specialty || {}), ...picks };
+  progress.specialtyAt = { ...(progress.specialtyAt || {}), ...Object.fromEntries(Object.keys(picks).map((k) => [k, now])) };
+}
 // Set one slot of your specialty (or all of them) and refresh everything that depends on it.
 function setSpecialty(slot, key) {
-  progress.specialty = { ...(progress.specialty || {}), [slot]: key };
+  pickSpecialty({ [slot]: key });
   saveProgress();
   refreshSpecialty();
   ringView.openings = undefined;
@@ -2696,7 +2703,7 @@ function showSpecialtyPicker(opts = {}) {
           </div>
           <button type="button" class="link-btn" id="pickBlack">or choose my Black openings now</button></div>`;
       const saveWhite = () => {
-        progress.specialty = { ...(progress.specialty || {}), white: t.key };
+        pickSpecialty({ white: t.key });
         saveProgress();
         refreshSpecialty();
         ringView.openings = undefined;
@@ -2782,7 +2789,7 @@ function showSpecialtyPicker(opts = {}) {
         burst(optColor(t));
         if (focus === t.slot) {
           // Picked the one we asked for: save it and carry on to where you were going.
-          progress.specialty = { ...(progress.specialty || {}), [t.slot]: t.key };
+          pickSpecialty({ [t.slot]: t.key });
           saveProgress();
           refreshSpecialty();
           ringView.openings = undefined;
@@ -2817,7 +2824,7 @@ function showSpecialtyPicker(opts = {}) {
     const lock = page.querySelector('#lockIn');
     if (lock) {
       lock.onclick = () => {
-        progress.specialty = Object.fromEntries(slots.map((k) => [k, pick[k]]));
+        pickSpecialty(Object.fromEntries(slots.map((k) => [k, pick[k]])));
         saveProgress();
         refreshSpecialty();
         ringView.openings = undefined;
@@ -6413,10 +6420,23 @@ function mergeProgress(a, b) {
   const reach = (v) => (v === -1 ? Infinity : v ?? 0); // -1 = all done
   const bf = Math.max(reach(a.trainingBackfill), reach(b.trainingBackfill));
   if (bf) out.trainingBackfill = bf === Infinity ? -1 : bf;
-  // Openings specialty: slot by slot (the newer copy's pick wins), so a copy that has only some
-  // slots picked (e.g. a new browser where you picked White before your account loaded) can't
-  // wipe the others. An empty slot hides the Openings rating.
-  if (a.specialty || b.specialty) out.specialty = { ...older.specialty, ...newer.specialty };
+  // Openings specialty: slot by slot, so a copy that has only some slots picked (e.g. a new browser
+  // where you picked White before your account loaded) can't wipe the others. Each slot keeps the
+  // latest pick (specialtyAt); a slot with no pick time falls back to the newer copy.
+  // An empty slot hides the Openings rating.
+  if (a.specialty || b.specialty) {
+    out.specialty = { ...older.specialty, ...newer.specialty };
+    const at = {};
+    for (const k of Object.keys(out.specialty)) {
+      const ta = a.specialtyAt?.[k], tb = b.specialtyAt?.[k];
+      const src = ta == null && tb == null ? null : (ta ?? -1) >= (tb ?? -1) ? a : b;
+      if (!src || src.specialty?.[k] == null) continue;
+      out.specialty[k] = src.specialty[k];
+      at[k] = src.specialtyAt[k];
+    }
+    if (Object.keys(at).length) out.specialtyAt = at;
+    else delete out.specialtyAt;
+  }
   // Latest set clears for the news feed: both copies', newest 5.
   const rc = new Map([...(a.recentClears ?? []), ...(b.recentClears ?? [])].map((c) => [`${c.track}|${c.name}|${c.set}`, c]));
   if (rc.size) out.recentClears = [...rc.values()].sort((x, y) => x.at - y.at).slice(-5);
