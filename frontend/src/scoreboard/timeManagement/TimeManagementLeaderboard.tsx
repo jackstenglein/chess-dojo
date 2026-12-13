@@ -52,9 +52,7 @@ export interface TimeManagementLeaderboardEntry {
     area: number;
 }
 
-function getTimeManagementRating(
-    row: User | ScoreboardSummary,
-): TimeManagementRating | undefined {
+function getTimeManagementRating(row: User | ScoreboardSummary): TimeManagementRating | undefined {
     if ('timeManagementRating' in row) {
         return row.timeManagementRating;
     }
@@ -155,9 +153,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
     const router = useRouter();
     const dataRequest = useRequest<(User | ScoreboardSummary)[]>();
 
-    const defaultCohort = dojoCohorts.includes(user.dojoCohort)
-        ? user.dojoCohort
-        : dojoCohorts[0];
+    const defaultCohort = dojoCohorts.includes(user.dojoCohort) ? user.dojoCohort : dojoCohorts[0];
     const isFullDojo = type === 'dojo';
     const isValidType = Boolean(type && (isFullDojo || dojoCohorts.includes(type)));
     const selectedCohort = isFullDojo ? defaultCohort : type || defaultCohort;
@@ -202,6 +198,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
     }
 
     const userGames = user.timeManagementRating?.numGames ?? 0;
+    const remainingGames = TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES - userGames;
     const showEligibilityNotice =
         !isFreeTier &&
         (isFullDojo || type === user.dojoCohort) &&
@@ -231,8 +228,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                         Time Management Leaderboard
                     </Typography>
                     <Typography variant='body2' sx={{ color: 'text.secondary', mt: 0.5 }}>
-                        Active subscribers with at least {TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES}{' '}
-                        rated games with clock timestamps.
+                        {`Active subscribers with at least ${TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES} rated games with clock timestamps.`}
                     </Typography>
                 </Box>
 
@@ -290,11 +286,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
 
             {showEligibilityNotice && (
                 <Alert severity='info' sx={{ mb: 2 }}>
-                    You currently have {userGames} / {TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES} rated
-                    games in your My Games folder. Add{' '}
-                    {TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES - userGames} more game
-                    {TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES - userGames === 1 ? '' : 's'} with
-                    clock timestamps to qualify for the leaderboard.
+                    {`You currently have ${userGames} / ${TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES} rated games in your My Games folder. Add ${remainingGames} more ${remainingGames === 1 ? 'game' : 'games'} with clock timestamps to qualify for the leaderboard.`}
                 </Alert>
             )}
 
@@ -306,8 +298,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                 ) : entries.length === 0 ? (
                     <Stack sx={{ alignItems: 'center', py: 6, px: 2 }}>
                         <Typography variant='body1' sx={{ color: 'text.secondary' }}>
-                            No active subscribers {isFullDojo ? 'in the Dojo' : `in ${type}`} have{' '}
-                            {TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES}+ rated games yet.
+                            {`No active subscribers ${isFullDojo ? 'in the Dojo' : `in ${type}`} have ${TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES}+ rated games yet.`}
                         </Typography>
                     </Stack>
                 ) : (
