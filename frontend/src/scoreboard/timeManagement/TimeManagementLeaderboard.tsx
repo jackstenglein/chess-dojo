@@ -32,6 +32,8 @@ import {
     TableHead,
     TableRow,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Typography,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
@@ -156,7 +158,9 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
     const defaultCohort = dojoCohorts.includes(user.dojoCohort)
         ? user.dojoCohort
         : dojoCohorts[0];
-    const isValidCohort = Boolean(type && dojoCohorts.includes(type));
+    const isFullDojo = type === 'dojo';
+    const isValidType = Boolean(type && (isFullDojo || dojoCohorts.includes(type)));
+    const selectedCohort = isFullDojo ? defaultCohort : type || defaultCohort;
 
     useEffect(() => {
         if (!type) {
@@ -172,7 +176,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
     }, [type, dataReset]);
 
     useEffect(() => {
-        if (type && isValidCohort && !dataRequest.isSent()) {
+        if (type && isValidType && !dataRequest.isSent()) {
             dataRequest.onStart();
             api.getScoreboard(type)
                 .then((data) => {
@@ -182,7 +186,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                     dataRequest.onFailure(err);
                 });
         }
-    }, [type, isValidCohort, dataRequest, api]);
+    }, [type, isValidType, dataRequest, api]);
 
     const entries = useMemo(
         () => getTimeManagementLeaderboardEntries(dataRequest.data ?? []),
@@ -193,14 +197,14 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
         return null;
     }
 
-    if (!isValidCohort) {
+    if (!isValidType) {
         return <NotFoundPage />;
     }
 
     const userGames = user.timeManagementRating?.numGames ?? 0;
     const showEligibilityNotice =
         !isFreeTier &&
-        type === user.dojoCohort &&
+        (isFullDojo || type === user.dojoCohort) &&
         userGames < TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES;
 
     return (
@@ -232,28 +236,56 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                     </Typography>
                 </Box>
 
-                <TextField
-                    select
-                    size='small'
-                    label='Cohort'
-                    value={type}
-                    onChange={(e) =>
-                        router.push(`/scoreboard/time-management/${e.target.value}`)
-                    }
-                    sx={{ minWidth: 200 }}
+                <Stack
+                    direction='row'
+                    spacing={1.5}
+                    sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                 >
-                    {dojoCohorts.map((cohort) => (
-                        <MenuItem key={cohort} value={cohort}>
-                            <CohortIcon
-                                cohort={cohort}
-                                sx={{ marginRight: '0.6em', verticalAlign: 'middle' }}
-                                tooltip=''
-                                size={22}
-                            />{' '}
-                            {cohort}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                    <ToggleButtonGroup
+                        size='small'
+                        exclusive
+                        value={isFullDojo ? 'dojo' : 'cohort'}
+                        onChange={(_e, next: 'cohort' | 'dojo' | null) => {
+                            if (!next) {
+                                return;
+                            }
+                            if (next === 'dojo') {
+                                router.push('/scoreboard/time-management/dojo');
+                            } else {
+                                router.push(`/scoreboard/time-management/${selectedCohort}`);
+                            }
+                        }}
+                        aria-label='Leaderboard scope'
+                    >
+                        <ToggleButton value='cohort'>Cohort</ToggleButton>
+                        <ToggleButton value='dojo'>Full Dojo</ToggleButton>
+                    </ToggleButtonGroup>
+
+                    {!isFullDojo && (
+                        <TextField
+                            select
+                            size='small'
+                            label='Cohort'
+                            value={selectedCohort}
+                            onChange={(e) =>
+                                router.push(`/scoreboard/time-management/${e.target.value}`)
+                            }
+                            sx={{ minWidth: 180 }}
+                        >
+                            {dojoCohorts.map((cohort) => (
+                                <MenuItem key={cohort} value={cohort}>
+                                    <CohortIcon
+                                        cohort={cohort}
+                                        sx={{ marginRight: '0.6em', verticalAlign: 'middle' }}
+                                        tooltip=''
+                                        size={22}
+                                    />{' '}
+                                    {cohort}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    )}
+                </Stack>
             </Stack>
 
             {showEligibilityNotice && (
@@ -274,7 +306,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                 ) : entries.length === 0 ? (
                     <Stack sx={{ alignItems: 'center', py: 6, px: 2 }}>
                         <Typography variant='body1' sx={{ color: 'text.secondary' }}>
-                            No active subscribers in {type} have{' '}
+                            No active subscribers {isFullDojo ? 'in the Dojo' : `in ${type}`} have{' '}
                             {TIME_MANAGEMENT_LEADERBOARD_MIN_GAMES}+ rated games yet.
                         </Typography>
                     </Stack>
@@ -284,6 +316,9 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                             <TableRow>
                                 <TableCell sx={{ width: 72, fontWeight: 600 }}>Rank</TableCell>
                                 <TableCell sx={{ fontWeight: 600 }}>Player</TableCell>
+                                {isFullDojo && (
+                                    <TableCell sx={{ fontWeight: 600 }}>Cohort</TableCell>
+                                )}
                                 <TableCell sx={{ fontWeight: 600 }}>
                                     Time Management Rating
                                 </TableCell>
@@ -330,6 +365,24 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                                                 </Link>
                                             </Stack>
                                         </TableCell>
+                                        {isFullDojo && (
+                                            <TableCell>
+                                                <Stack
+                                                    direction='row'
+                                                    spacing={0.75}
+                                                    sx={{ alignItems: 'center' }}
+                                                >
+                                                    <CohortIcon
+                                                        cohort={entry.dojoCohort}
+                                                        tooltip=''
+                                                        size={20}
+                                                    />
+                                                    <Typography variant='body2'>
+                                                        {entry.dojoCohort}
+                                                    </Typography>
+                                                </Stack>
+                                            </TableCell>
+                                        )}
                                         <TableCell>
                                             <Stack
                                                 direction='row'
