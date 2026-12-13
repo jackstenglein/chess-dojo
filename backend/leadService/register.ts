@@ -5,6 +5,7 @@ import {
     RegisterLeadRequest,
     registerLeadRequestSchema,
 } from '@jackstenglein/chess-dojo-common/src/lead/api';
+import { TACTICS_COUPON } from '@jackstenglein/chess-dojo-common/src/lead/tactics';
 import { WC_LOCK_AT_UTC } from '@jackstenglein/chess-dojo-common/src/lead/worldChampionship';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import { LiveClassLeadId } from '../../common/src/lead/api';
@@ -37,6 +38,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
             case LeadType.enum.WC_RESULTS:
                 return await handleWcResultsSignup(request);
+
+            case LeadType.enum.TACTICS_ASSESSMENT:
+                return await handleTacticsAssessmentLead(request);
 
             default:
                 throw new ApiError({
@@ -238,6 +242,60 @@ async function handleWcResultsSignup(request: RegisterLeadRequest) {
                 { removeUndefinedValues: true },
             ),
         }),
+    );
+
+    return success(null);
+}
+
+/**
+ * Saves the email of a visitor who took the tactics test on the /tactics page and
+ * emails them the tactics guide and their code. The record is keyed by the
+ * lowercased email, so asking again updates it and sends the email again. As with
+ * the Rush lead, the email is the point of the request: if it cannot be sent the
+ * request fails, and the page does not unlock the guide.
+ * @param request The request to register a lead.
+ */
+async function handleTacticsAssessmentLead(request: RegisterLeadRequest) {
+    const { email, tactics, attribution } = request;
+
+    if (!tactics) {
+        throw new ApiError({
+            statusCode: 400,
+            publicMessage: `Invalid ${LeadType.enum.TACTICS_ASSESSMENT} lead: no ratings set`,
+        });
+    }
+
+    await dynamo.send(
+        new PutItemCommand({
+            TableName: leadTable,
+            Item: marshall(
+                {
+                    hash: LeadType.enum.TACTICS_ASSESSMENT,
+                    range: email.toLowerCase(),
+                    leadType: LeadType.enum.TACTICS_ASSESSMENT,
+                    createdAt: new Date().toISOString(),
+                    email,
+                    ...tactics,
+                    code: TACTICS_COUPON.code,
+                    attribution,
+                },
+                { removeUndefinedValues: true },
+            ),
+        }),
+    );
+
+    await sendEmailTemplate(
+        'tacticsAssessment/guide',
+        {
+            code: TACTICS_COUPON.code,
+            percentOff: `${TACTICS_COUPON.percentOff}`,
+            overall: `${tactics.overall}`,
+            opening: `${tactics.opening}`,
+            middlegame: `${tactics.middlegame}`,
+            endgame: `${tactics.endgame}`,
+        },
+        [email],
+        'ChessDojo <chessdojo@chessdojo.club>',
     );
 
     return success(null);
