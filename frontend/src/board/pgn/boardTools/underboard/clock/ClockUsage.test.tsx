@@ -95,7 +95,11 @@ describe('ClockUsage ideal line', () => {
 
     it('draws a declining second-stage curve through move 90', () => {
         const ideal = renderClock('40/5400+30:1800+30');
-        expect(ideal[0]).toEqual({ moveNumber: 5, seconds: 5400 });
+        expect(ideal[0]).toEqual({ moveNumber: 0, seconds: 5400 });
+        expect(ideal.find((datum) => datum.moveNumber === 5)).toEqual({
+            moveNumber: 5,
+            seconds: 5400,
+        });
         expect(ideal.find((datum) => datum.moveNumber === 40)).toEqual({
             moveNumber: 40,
             seconds: 2181,
@@ -105,19 +109,19 @@ describe('ClockUsage ideal line', () => {
             seconds: 635,
         });
         expect(ideal.at(-1)).toEqual({ moveNumber: 90, seconds: 120 });
-        expect(ideal).toHaveLength(86);
+        expect(ideal).toHaveLength(91);
     });
 
     it('preserves the single-control cutoff at move 50', () => {
         const ideal = renderClock('5400+30');
         expect(ideal.at(-1)).toEqual({ moveNumber: 50, seconds: 120 });
-        expect(ideal).toHaveLength(46);
+        expect(ideal).toHaveLength(51);
     });
 
     it('only draws the second stage up to the moves actually played', () => {
         const ideal = renderClock('40/5400+30:1800+30', 41);
         expect(ideal.at(-1)?.moveNumber).toBe(41);
-        expect(ideal).toHaveLength(37);
+        expect(ideal).toHaveLength(42);
     });
 
     it('anchors the ideal line to the first move where either player spends 90 seconds', () => {
@@ -146,8 +150,11 @@ describe('ClockUsage ideal line', () => {
             data: { moveNumber: number; seconds: number }[];
         }[];
         const ideal = series.find((item) => item.label === 'Ideal')?.data ?? [];
-        expect(ideal[0]).toEqual({ moveNumber: 10, seconds: 5400 });
-        expect(ideal).toHaveLength(11);
+        expect(ideal[0]).toEqual({ moveNumber: 0, seconds: 5400 });
+        expect(ideal[9]).toEqual({ moveNumber: 9, seconds: 5400 });
+        expect(ideal[10]).toEqual({ moveNumber: 10, seconds: 5400 });
+        expect(ideal[11].seconds).toBeLessThan(5400);
+        expect(ideal).toHaveLength(21);
     });
 
     it('does not render overlay evaluation or ideal pace zone toggles', () => {
@@ -166,8 +173,8 @@ describe('ClockUsage ideal line', () => {
 
 describe('getPaceZoneBounds', () => {
     it('computes symmetric margin-of-error bounds clamped at zero', () => {
-        expect(getPaceZoneBounds(3600, 3600)).toEqual({ upper: 4140, lower: 3060 });
-        expect(getPaceZoneBounds(120, 3600)).toEqual({ upper: 242, lower: 0 });
+        expect(getPaceZoneBounds(3600, 3600)).toEqual({ upper: 3960, lower: 3240 });
+        expect(getPaceZoneBounds(60, 3600)).toEqual({ upper: 137, lower: 0 });
     });
 });
 
