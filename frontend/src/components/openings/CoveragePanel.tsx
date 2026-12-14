@@ -6,12 +6,14 @@ import { useAuth } from '@/auth/Auth';
 import { useReconcile } from '@/board/Board';
 import { ResultGraph } from '@/board/pgn/explorer/Database';
 import { useChess } from '@/board/pgn/PgnBoard';
+import { Link } from '@/components/navigation/Link';
 import useGame from '@/context/useGame';
 import {
     COVERAGE_MIN_GAMES,
     COVERAGE_X_PERCENT,
     coverageMaxPlyForCohort,
     ignoredGapKey,
+    OpeningCallerRole,
     OpeningRepertoire,
 } from '@/database/openings';
 import {
@@ -35,6 +37,7 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 import { Chess, EventType, Move, type Event } from '@jackstenglein/chess';
 import {
+    Alert,
     Button,
     LinearProgress,
     Stack,
@@ -56,6 +59,15 @@ interface CoveragePanelProps {
     onUpdated: (repertoire: OpeningRepertoire) => void;
     /** Lichess explorer moves for a FEN (cohort rating brackets; cached by caller). */
     fetchExplorerMoves: (fen: string) => Promise<CoverageExplorerMove[]>;
+    /** Color-budget totals shown in the repertoire header. */
+    colorMoveCount: number;
+    colorCap: number | null;
+    accessRole?: OpeningCallerRole;
+    isOwner: boolean;
+    /** Highlight Cover when deep-linked with ?mode=cover. */
+    coverActive?: boolean;
+    onShare: () => void;
+    onFromCourse: () => void;
 }
 
 type NodeScan = {
@@ -121,13 +133,20 @@ export function mainlineOpponentFensAfterCurrent(
 }
 
 /**
- * Coverage gaps for the **current board position** (underboard tab), plus repertoire-wide
- * gap navigation that reuses a cached full-tree scan.
+ * Repertoire underboard tab: actions + coverage gaps for the current position,
+ * plus repertoire-wide gap navigation that reuses a cached full-tree scan.
  */
 export default function CoveragePanel({
     repertoire,
     onUpdated,
     fetchExplorerMoves,
+    colorMoveCount,
+    colorCap,
+    accessRole,
+    isOwner,
+    coverActive,
+    onShare,
+    onFromCourse,
 }: CoveragePanelProps) {
     const api = useApi();
     const { user } = useAuth();
@@ -452,6 +471,68 @@ export default function CoveragePanel({
     return (
         <Stack spacing={1.5} sx={{ p: 1.5, height: 1, overflow: 'auto' }}>
             <RequestSnackbar request={request} />
+
+            <Stack spacing={0.5}>
+                <Typography variant='h6'>{repertoire.name}</Typography>
+                <Typography variant='body2' color='text.secondary'>
+                    {repertoire.color} · {repertoire.moveCount} moves
+                    {colorCap === null
+                        ? ` · color total ${colorMoveCount} (unlimited)`
+                        : ` · color ${colorMoveCount}/${colorCap}`}
+                    {accessRole ? ` · ${accessRole}` : ''}
+                    {canEdit ? ' · autosaves' : ''}
+                </Typography>
+            </Stack>
+
+            <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
+                <Button component={Link} href='/openings' variant='outlined' size='small'>
+                    All openings
+                </Button>
+                <Button
+                    component={Link}
+                    href={`/openings/${repertoire.owner}/${repertoire.id}?mode=cover`}
+                    variant={coverActive ? 'contained' : 'outlined'}
+                    size='small'
+                >
+                    Cover
+                </Button>
+                <Button
+                    component={Link}
+                    href={`/openings/drill?owner=${repertoire.owner}&id=${repertoire.id}`}
+                    variant='outlined'
+                    size='small'
+                >
+                    Drill
+                </Button>
+                <Button
+                    component={Link}
+                    href={`/openings/${repertoire.owner}/${repertoire.id}/practice`}
+                    variant='outlined'
+                    size='small'
+                >
+                    Practice
+                </Button>
+                <Button
+                    variant='outlined'
+                    size='small'
+                    disabled={!isOwner}
+                    onClick={onShare}
+                >
+                    Share
+                </Button>
+                {canEdit && (
+                    <Button variant='outlined' size='small' onClick={onFromCourse}>
+                        From course
+                    </Button>
+                )}
+            </Stack>
+
+            {!canEdit && (
+                <Alert severity='info'>
+                    View-only. Owner and Editors can edit moves, comments, and NAGs.
+                </Alert>
+            )}
+
             <Typography variant='subtitle1'>Coverage</Typography>
             <Stack
                 direction={{ xs: 'column', sm: 'row' }}
@@ -495,7 +576,7 @@ export default function CoveragePanel({
             <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 36 }}>
                 <Tab
                     value='gaps'
-                    label={`Coverage (${coverageRows.length}${gaps.length ? ` · ${gaps.length} gaps` : ''})`}
+                    label={`Gaps (${coverageRows.length}${gaps.length ? ` · ${gaps.length} gaps` : ''})`}
                 />
                 <Tab value='dismissed' label={`Dismissed (${dismissed.length})`} />
             </Tabs>

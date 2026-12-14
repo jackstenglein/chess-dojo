@@ -9,7 +9,6 @@ import {
 } from '@/board/pgn/boardTools/underboard/underboardTabs';
 import PgnBoard from '@/board/pgn/PgnBoard';
 import { useSidePanelTabs } from '@/board/pgn/sidePanelTabs';
-import { Link } from '@/components/navigation/Link';
 import { GameContext } from '@/context/useGame';
 import {
     OpeningCallerRole,
@@ -19,8 +18,8 @@ import {
 import PgnErrorBoundary from '@/games/view/PgnErrorBoundary';
 import LoadingPage from '@/loading/LoadingPage';
 import { FEN } from '@jackstenglein/chess';
-import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
-import { Alert, Box, Button, Stack, Typography } from '@mui/material';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
+import { Alert, Box } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CoveragePanel from './CoveragePanel';
@@ -54,9 +53,8 @@ const editorTabs = [
 ];
 
 /**
- * Line view for a repertoire — Edit / Cover / Drill / Practice / Share.
- * Owner + Editors annotate; PGN autosaves like the game editor (no Save button).
- * Coverage lives in an underboard tab for the current position.
+ * Line view for a repertoire. Owner + Editors annotate; PGN autosaves like the
+ * game editor (no Save button). Actions + coverage live in the Repertoire underboard tab.
  */
 export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const api = useApi();
@@ -134,30 +132,45 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         [canEdit],
     );
 
-    const coverageTab: CustomUnderboardTab | undefined = useMemo(() => {
+    const repertoireTab: CustomUnderboardTab | undefined = useMemo(() => {
         if (!repertoire) {
             return undefined;
         }
         return {
-            name: 'coverage',
-            tooltip: 'Coverage gaps',
-            icon: <HealthAndSafetyIcon fontSize='small' />,
+            name: 'repertoire',
+            tooltip: 'Repertoire',
+            icon: <MenuBookIcon fontSize='small' />,
             element: (
                 <CoveragePanel
                     repertoire={repertoire}
                     onUpdated={onRepertoireMetaUpdated}
                     fetchExplorerMoves={fetchExplorerMoves}
+                    colorMoveCount={colorMoveCount}
+                    colorCap={colorCap}
+                    accessRole={accessRole}
+                    isOwner={isOwner}
+                    coverActive={openCover}
+                    onShare={() => setShareOpen(true)}
+                    onFromCourse={() => setFromCourseOpen(true)}
                 />
             ),
         };
-    }, [repertoire, fetchExplorerMoves]);
+    }, [
+        repertoire,
+        fetchExplorerMoves,
+        colorMoveCount,
+        colorCap,
+        accessRole,
+        isOwner,
+        openCover,
+    ]);
 
     const underboardTabs = useMemo(() => {
-        if (!coverageTab) {
+        if (!repertoireTab) {
             return leftTabs;
         }
-        return [...leftTabs, coverageTab];
-    }, [leftTabs, coverageTab]);
+        return [...leftTabs, repertoireTab];
+    }, [leftTabs, repertoireTab]);
 
     if (authStatus === AuthStatus.Loading || (request.isLoading() && !repertoire)) {
         return <LoadingPage />;
@@ -184,81 +197,6 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         <Box sx={{ pt: 2, pb: 4, px: { xs: 1, md: 2 } }}>
             <RequestSnackbar request={request} />
 
-            <Stack
-                direction={{ xs: 'column', md: 'row' }}
-                spacing={2}
-                sx={{
-                    mb: 2,
-                    px: 1,
-                    justifyContent: 'space-between',
-                    alignItems: { xs: 'stretch', md: 'center' },
-                }}
-            >
-                <Stack spacing={0.5}>
-                    <Typography variant='h5'>{repertoire.name}</Typography>
-                    <Typography variant='body2' color='text.secondary'>
-                        {repertoire.color} · {repertoire.moveCount} moves
-                        {colorCap === null
-                            ? ` · color total ${colorMoveCount} (unlimited)`
-                            : ` · color ${colorMoveCount}/${colorCap}`}
-                        {accessRole ? ` · ${accessRole}` : ''}
-                        {canEdit ? ' · autosaves' : ''}
-                    </Typography>
-                </Stack>
-                <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
-                    <Button component={Link} href='/openings' variant='outlined' size='small'>
-                        All openings
-                    </Button>
-                    <Button
-                        component={Link}
-                        href={`/openings/${owner}/${id}?mode=cover`}
-                        variant={openCover ? 'contained' : 'outlined'}
-                        size='small'
-                    >
-                        Cover
-                    </Button>
-                    <Button
-                        component={Link}
-                        href={`/openings/drill?owner=${owner}&id=${id}`}
-                        variant='outlined'
-                        size='small'
-                    >
-                        Drill
-                    </Button>
-                    <Button
-                        component={Link}
-                        href={`/openings/${owner}/${id}/practice`}
-                        variant='outlined'
-                        size='small'
-                    >
-                        Practice
-                    </Button>
-                    <Button
-                        variant='outlined'
-                        size='small'
-                        disabled={!isOwner}
-                        onClick={() => setShareOpen(true)}
-                    >
-                        Share
-                    </Button>
-                    {canEdit && (
-                        <Button
-                            variant='outlined'
-                            size='small'
-                            onClick={() => setFromCourseOpen(true)}
-                        >
-                            From course
-                        </Button>
-                    )}
-                </Stack>
-            </Stack>
-
-            {!canEdit && (
-                <Alert severity='info' sx={{ mb: 2, mx: 1 }}>
-                    View-only. Owner and Editors can edit moves, comments, and NAGs.
-                </Alert>
-            )}
-
             <PgnErrorBoundary pgn={boardPgn}>
                 <GameContext.Provider value={gameContext}>
                     <PgnBoard
@@ -268,7 +206,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                         underboardTabs={underboardTabs}
                         rightTabs={rightTabs}
                         sidePanelTabs={editorTabs}
-                        initialUnderboardTab={openCover ? 'coverage' : undefined}
+                        initialUnderboardTab={openCover ? 'repertoire' : undefined}
                         allowMoveDeletion={canEdit}
                         allowDeleteBefore={canEdit}
                         disableEngine={!canEdit}
