@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/Auth';
 import { useReconcile } from '@/board/Board';
 import { ResultGraph } from '@/board/pgn/explorer/Database';
 import { useChess } from '@/board/pgn/PgnBoard';
+import useGame from '@/context/useGame';
 import {
     COVERAGE_MIN_GAMES,
     COVERAGE_X_PERCENT,
@@ -44,6 +45,7 @@ import {
     TableHead,
     TableRow,
     Tabs,
+    TextField,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -130,6 +132,7 @@ export default function CoveragePanel({
     const api = useApi();
     const { user } = useAuth();
     const { chess, board } = useChess();
+    const { isOwner: canEdit } = useGame();
     const reconcile = useReconcile();
     const request = useRequest();
     const [tab, setTab] = useState<'gaps' | 'dismissed'>('gaps');
@@ -144,6 +147,11 @@ export default function CoveragePanel({
     const isOpponentToMove = Boolean(fen) && sideToMove !== ourSide;
     const maxPly = repertoire.coverage?.maxPly ?? coverageMaxPlyForCohort(user?.dojoCohort);
     const xPercent = repertoire.coverage?.xPercent ?? COVERAGE_X_PERCENT;
+    const [thresholdDraft, setThresholdDraft] = useState(String(xPercent));
+
+    useEffect(() => {
+        setThresholdDraft(String(xPercent));
+    }, [xPercent]);
 
     useEffect(() => {
         if (!chess) {
@@ -376,6 +384,33 @@ export default function CoveragePanel({
             .catch((err) => request.onFailure(err));
     };
 
+    const saveThreshold = () => {
+        const parsed = Number(thresholdDraft);
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+            setThresholdDraft(String(xPercent));
+            return;
+        }
+        // Avoid float noise; store one decimal place max.
+        const next = Math.round(parsed * 10) / 10;
+        if (next === xPercent) {
+            setThresholdDraft(String(xPercent));
+            return;
+        }
+        request.onStart();
+        api.updateOpening(repertoire.owner, repertoire.id, {
+            coverage: { ...repertoire.coverage, xPercent: next },
+            expectedUpdatedAt: repertoire.updatedAt,
+        })
+            .then((resp) => {
+                onUpdated(resp.data.repertoire);
+                request.onSuccess();
+            })
+            .catch((err) => {
+                setThresholdDraft(String(xPercent));
+                request.onFailure(err);
+            });
+    };
+
     const restore = (key: string) => {
         request.onStart();
         api.updateIgnoredGaps(repertoire.owner, repertoire.id, { remove: [key] })
@@ -418,14 +453,45 @@ export default function CoveragePanel({
         <Stack spacing={1.5} sx={{ p: 1.5, height: 1, overflow: 'auto' }}>
             <RequestSnackbar request={request} />
             <Typography variant='subtitle1'>Coverage</Typography>
-            <Typography variant='body2' color='text.secondary'>
-                Lichess @ your level · cumulative ≥{COVERAGE_X_PERCENT}% from start · ≥
-                {COVERAGE_MIN_GAMES} games/position · max ply {maxPly}
-                {positionGames !== undefined
-                    ? ` · ${positionGames.toLocaleString()} games here`
-                    : ''}
-                {scanning ? ' · scanning repertoire…' : ''}
-            </Typography>
+            <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1}
+                sx={{ alignItems: { sm: 'center' }, flexWrap: 'wrap' }}
+            >
+                <Typography variant='body2' color='text.secondary' sx={{ flex: 1 }}>
+                    Lichess @ your level · cumulative ≥{xPercent}% from start · ≥
+                    {COVERAGE_MIN_GAMES} games/position · max ply {maxPly}
+                    {positionGames !== undefined
+                        ? ` · ${positionGames.toLocaleString()} games here`
+                        : ''}
+                    {scanning ? ' · scanning repertoire…' : ''}
+                </Typography>
+                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                    <Tooltip title='Minimum cumulative % of games (from the start position) for a move to count as a gap or affect completion'>
+                        <TextField
+                            size='small'
+                            label='Gap threshold %'
+                            type='number'
+                            value={thresholdDraft}
+                            disabled={!canEdit || request.isLoading()}
+                            onChange={(e) => setThresholdDraft(e.target.value)}
+                            onBlur={saveThreshold}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    (e.target as HTMLInputElement).blur();
+                                }
+                            }}
+                            slotProps={{ htmlInput: { min: 0, max: 100, step: 0.5 } }}
+                            sx={{ width: 140 }}
+                        />
+                    </Tooltip>
+                    {canEdit && Number(thresholdDraft) !== xPercent && (
+                        <Button size='small' onClick={saveThreshold} disabled={request.isLoading()}>
+                            Apply
+                        </Button>
+                    )}
+                </Stack>
+            </Stack>
             <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 36 }}>
                 <Tab
                     value='gaps'
