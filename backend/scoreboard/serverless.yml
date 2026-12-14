@@ -55,5 +55,9 @@ functions:
                 - '/index/ScoreboardSummaryIdx'
           - Fn::Join:
               - ''
+              - - ${param:UsersTableArn}
+                - '/index/TimeManagementIdx'
+          - Fn::Join:
+              - ''
               - - ${param:FollowersTableArn}
                 - '/index/FollowingIndex'
