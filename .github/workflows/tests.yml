@@ -125,7 +125,7 @@ jobs:
 
       - name: Save Playwright Report
         uses: actions/upload-artifact@v5
-        if: ${{ !cancelled() }} && steps.filter.outputs.frontend == 'true'
+        if: ${{ !cancelled() && steps.filter.outputs.frontend == 'true' }}
         with:
           name: playwright-report
           path: frontend/playwright-report/
