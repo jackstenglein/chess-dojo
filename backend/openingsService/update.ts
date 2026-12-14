@@ -40,7 +40,7 @@ const updateRequestSchema = UpdateOpeningRepertoireSchema.and(
 );
 
 /**
- * Updates metadata / PGN / active / visibility. Owner or Editor.
+ * Updates metadata / PGN / active / visibility / coverage. Owner or Editor.
  * Visibility and budget rules apply to the owner’s entitlements.
  */
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
@@ -122,6 +122,7 @@ export async function updateRepertoire(
         .set('visibility', request.visibility)
         .set('pgn', request.pgn)
         .set('moveCount', request.pgn !== undefined ? nextMoveCount : undefined)
+        .set('coverage', request.coverage)
         .condition(condition)
         .table(repertoiresTable)
         .return('ALL_NEW');
