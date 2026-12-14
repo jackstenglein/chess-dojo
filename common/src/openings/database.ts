@@ -43,6 +43,24 @@ export const OpeningCoverageOverridesSchema = z.object({
 /** Optional per-repertoire coverage overrides. */
 export type OpeningCoverageOverrides = z.infer<typeof OpeningCoverageOverridesSchema>;
 
+/**
+ * Cached overall coverage stats for list pages — written when the editor
+ * finishes a Lichess scan so /openings does not re-fetch explorer data.
+ */
+export const OpeningCoverageSummarySchema = z.object({
+    /** Overall covered weight / target weight as a percent (0–100). */
+    completionPercent: z.number().min(0).max(100),
+    /** Gap threshold used when this summary was computed. */
+    xPercent: z.number().min(0).max(100),
+    /** `moveCount` of the repertoire when computed (staleness signal). */
+    moveCount: z.number().int().nonnegative(),
+    /** ISO-8601 time the summary was computed. */
+    computedAt: z.iso.datetime(),
+});
+
+/** Cached overall coverage stats for list pages. */
+export type OpeningCoverageSummary = z.infer<typeof OpeningCoverageSummarySchema>;
+
 const provenanceSchema = z.discriminatedUnion('type', [
     z.object({
         type: z.literal('course'),
@@ -107,6 +125,9 @@ export const OpeningRepertoireSchema = z.object({
     /** Optional coverage overrides for this repertoire. */
     coverage: OpeningCoverageOverridesSchema.optional(),
 
+    /** Cached overall coverage completion for list pages (no live explorer). */
+    coverageSummary: OpeningCoverageSummarySchema.optional(),
+
     /** Optional last-snapshot / add provenance. */
     provenance: provenanceSchema.optional(),
 
@@ -135,6 +156,8 @@ export const OpeningRepertoireSummarySchema = OpeningRepertoireSchema.pick({
     active: true,
     visibility: true,
     moveCount: true,
+    coverage: true,
+    coverageSummary: true,
     createdAt: true,
     updatedAt: true,
 });
