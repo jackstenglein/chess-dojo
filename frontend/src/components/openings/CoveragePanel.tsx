@@ -453,7 +453,7 @@ export default function CoveragePanel({
                         <Table size='small'>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell>Opponent&apos;s move</TableCell>
+                                    <TableCell>Move</TableCell>
                                     <TableCell align='right'>
                                         <Tooltip title='Share of all games from the starting position (path probability × local share)'>
                                             <span>Cumulative %</span>
