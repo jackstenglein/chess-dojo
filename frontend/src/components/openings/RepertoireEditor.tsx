@@ -22,7 +22,7 @@ import { FEN } from '@jackstenglein/chess';
 import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import CoveragePanel from './CoveragePanel';
 import FromCourseDialog from './FromCourseDialog';
 import RepertoireAutosave from './RepertoireAutosave';
@@ -32,6 +32,17 @@ import { useCoverageExplorerFetch } from './useCoverageExplorerFetch';
 interface RepertoireEditorProps {
     owner: string;
     id: string;
+}
+
+/** Initial PGN/FEN fed to PgnBoard — must stay stable across autosaves. */
+type BoardSource = { pgn?: string; fen?: string };
+
+function boardSourceFromPgn(pgn: string | undefined): BoardSource {
+    const hasPgn = Boolean(pgn?.trim());
+    return {
+        pgn: hasPgn ? pgn : undefined,
+        fen: hasPgn ? undefined : FEN.start,
+    };
 }
 
 const editorTabs = [
@@ -58,6 +69,9 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const [colorMoveCount, setColorMoveCount] = useState(0);
     const [shareOpen, setShareOpen] = useState(searchParams.get('mode') === 'share');
     const [fromCourseOpen, setFromCourseOpen] = useState(false);
+    /** Stable PgnBoard input — only set on load / intentional PGN replace, never autosave. */
+    const [boardSource, setBoardSource] = useState<BoardSource | null>(null);
+    const boardSourceKeyRef = useRef('');
     const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
     const fetchExplorerMoves = useCoverageExplorerFetch(user?.dojoCohort);
     const openCover = searchParams.get('mode') === 'cover';
@@ -75,6 +89,13 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                 setAccessRole(resp.data.accessRole);
                 setColorCap(resp.data.colorCap);
                 setColorMoveCount(resp.data.colorMoveCount);
+                // Feed PgnBoard only on first successful load for this owner/id.
+                // Autosave must not change this — Board reloads + seek(null) when pgn changes.
+                const key = `${owner}/${id}`;
+                if (boardSourceKeyRef.current !== key) {
+                    boardSourceKeyRef.current = key;
+                    setBoardSource(boardSourceFromPgn(resp.data.repertoire.pgn));
+                }
                 request.onSuccess(resp.data);
             })
             .catch((err) => request.onFailure(err));
@@ -85,14 +106,25 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         accessRole === OpeningCallerRole.enum.EDITOR;
     const isOwner = accessRole === OpeningCallerRole.enum.OWNER;
 
+    /** Metadata-only updates (autosave, dismiss gaps, share) — do not touch boardSource. */
+    const onRepertoireMetaUpdated = (next: OpeningRepertoire) => {
+        setRepertoire(next);
+    };
+
     const onAutosaved = (data: {
         repertoire: OpeningRepertoire;
         colorMoveCount: number;
         colorCap: number | null;
     }) => {
-        setRepertoire(data.repertoire);
+        onRepertoireMetaUpdated(data.repertoire);
         setColorMoveCount(data.colorMoveCount);
         setColorCap(data.colorCap);
+    };
+
+    /** Full PGN replace (e.g. from course) — remount board on the new tree. */
+    const onRepertoirePgnReplaced = (next: OpeningRepertoire) => {
+        setRepertoire(next);
+        setBoardSource(boardSourceFromPgn(next.pgn));
     };
 
     const gameContext = useMemo(
@@ -113,7 +145,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
             element: (
                 <CoveragePanel
                     repertoire={repertoire}
-                    onUpdated={(next) => setRepertoire(next)}
+                    onUpdated={onRepertoireMetaUpdated}
                     fetchExplorerMoves={fetchExplorerMoves}
                 />
             ),
@@ -141,9 +173,12 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     }
 
     // New repertoires have empty PGN — PgnBoard requires pgn or fen or it spins forever.
-    const hasPgn = Boolean(repertoire.pgn?.trim());
-    const boardPgn = hasPgn ? repertoire.pgn : undefined;
-    const boardFen = hasPgn ? undefined : FEN.start;
+    // boardSource is frozen after load so autosave response PGN does not remount/seek(null).
+    if (!boardSource) {
+        return <LoadingPage />;
+    }
+    const boardPgn = boardSource.pgn;
+    const boardFen = boardSource.fen;
 
     return (
         <Box sx={{ pt: 2, pb: 4, px: { xs: 1, md: 2 } }}>
@@ -260,7 +295,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     repertoire={repertoire}
                     open={shareOpen}
                     onClose={() => setShareOpen(false)}
-                    onUpdated={(next) => setRepertoire(next)}
+                    onUpdated={onRepertoireMetaUpdated}
                     requiresUpsell={colorCap !== null}
                 />
             )}
@@ -269,7 +304,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     repertoire={repertoire}
                     open={fromCourseOpen}
                     onClose={() => setFromCourseOpen(false)}
-                    onUpdated={(next) => setRepertoire(next)}
+                    onUpdated={onRepertoirePgnReplaced}
                 />
             )}
         </Box>
