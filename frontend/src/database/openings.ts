@@ -42,3 +42,8 @@ export {
     coverageMaxPlyForCohort,
     lichessBracketsForCohort,
 } from '@jackstenglein/chess-dojo-common/src/openings/config';
+
+export {
+    isOpeningsCorePlus,
+    moveCapForUser,
+} from '@jackstenglein/chess-dojo-common/src/openings/entitlements';

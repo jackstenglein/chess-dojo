@@ -498,9 +498,7 @@ export default function CoveragePanel({
                 <Typography variant='h6'>{repertoire.name}</Typography>
                 <Typography variant='body2' color='text.secondary'>
                     {repertoire.color} · {repertoire.moveCount} moves
-                    {colorCap === null
-                        ? ` · color total ${colorMoveCount} (unlimited)`
-                        : ` · color ${colorMoveCount}/${colorCap}`}
+                    {colorCap !== null ? ` · color ${colorMoveCount}/${colorCap}` : ''}
                     {accessRole ? ` · ${accessRole}` : ''}
                     {canEdit ? ' · autosaves' : ''}
                 </Typography>
@@ -753,6 +751,7 @@ export default function CoveragePanel({
                 open={fromCourseOpen}
                 onClose={() => setFromCourseOpen(false)}
                 onUpdated={onFromCourseMerged}
+                colorCap={colorCap}
             />
         )}
         </>

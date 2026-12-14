@@ -30,6 +30,8 @@ interface FromCourseDialogProps {
         colorMoveCount: number;
         colorCap: number | null;
     }) => void;
+    /** When set (free tier), mention the per-color move budget in the dialog copy. */
+    colorCap?: number | null;
 }
 
 /**
@@ -40,6 +42,7 @@ export default function FromCourseDialog({
     open,
     onClose,
     onUpdated,
+    colorCap = null,
 }: FromCourseDialogProps) {
     const api = useApi();
     const coursesRequest = useRequest<Course[]>();
@@ -127,8 +130,10 @@ export default function FromCourseDialog({
                     <Stack spacing={2} sx={{ mt: 1 }}>
                         <Typography variant='body2' color='text.secondary'>
                             Merges entitled course chapter PGNs into “{repertoire.name}” (keeps your
-                            existing moves and adds new variations). Free accounts still respect the
-                            per-color move budget.
+                            existing moves and adds new variations).
+                            {colorCap !== null
+                                ? ' Free accounts still respect the per-color move budget.'
+                                : ''}
                         </Typography>
                         <FormControl fullWidth>
                             <InputLabel id='course-select'>Course</InputLabel>

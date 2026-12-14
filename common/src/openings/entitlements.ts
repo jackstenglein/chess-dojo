@@ -16,10 +16,12 @@ export type OpeningsEntitlementUser = Pick<User, 'subscriptionStatus' | 'subscri
  * (subscribed with tier at least Basic).
  */
 export function isOpeningsCorePlus(user?: OpeningsEntitlementUser): boolean {
-    if (getSubscriptionStatus(user) !== SubscriptionStatus.Subscribed) {
+    // OpeningsEntitlementUser is a Pick<> of User; status helpers take the full User type.
+    const u = user as User | undefined;
+    if (getSubscriptionStatus(u) !== SubscriptionStatus.Subscribed) {
         return false;
     }
-    const tier = getSubscriptionTier(user);
+    const tier = getSubscriptionTier(u);
     return (
         tier === SubscriptionTier.Basic ||
         tier === SubscriptionTier.Lecture ||

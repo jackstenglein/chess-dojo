@@ -7,9 +7,9 @@ import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import {
-    FREE_MOVE_CAP_PER_COLOR,
     OpeningColor,
     OpeningRepertoireSummary,
+    moveCapForUser,
 } from '@/database/openings';
 import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
 import {
@@ -31,7 +31,8 @@ import MoveBudgetMeter from './MoveBudgetMeter';
 import RepertoireListByColor from './RepertoireListByColor';
 
 /**
- * Openings home — repertoires grouped by White/Black with active toggles and budget meters.
+ * Openings home — repertoires grouped by White/Black with active toggles.
+ * Move-budget meters only for free users (Core+ has no limit UI).
  */
 export default function OpeningsHome() {
     const api = useApi();
@@ -43,10 +44,16 @@ export default function OpeningsHome() {
     const [color, setColor] = useState<OpeningColor>('white');
     const [visibility, setVisibility] = useState<'public' | 'private'>('public');
     const [upsellAction, setUpsellAction] = useState<string | null>(null);
+    const entitlementsCap = moveCapForUser(user);
     const [colorCaps, setColorCaps] = useState<{
         white: number | null;
         black: number | null;
-    }>({ white: FREE_MOVE_CAP_PER_COLOR, black: FREE_MOVE_CAP_PER_COLOR });
+    }>({ white: entitlementsCap, black: entitlementsCap });
+
+    useEffect(() => {
+        const cap = moveCapForUser(user);
+        setColorCaps({ white: cap, black: cap });
+    }, [user]);
 
     const refresh = useCallback(() => {
         if (!user) {
@@ -184,18 +191,20 @@ export default function OpeningsHome() {
                 </Stack>
             </Stack>
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} sx={{ mb: 4 }}>
-                <MoveBudgetMeter
-                    color='white'
-                    colorMoveCount={whiteCount}
-                    colorCap={colorCaps.white}
-                />
-                <MoveBudgetMeter
-                    color='black'
-                    colorMoveCount={blackCount}
-                    colorCap={colorCaps.black}
-                />
-            </Stack>
+            {(colorCaps.white !== null || colorCaps.black !== null) && (
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} sx={{ mb: 4 }}>
+                    <MoveBudgetMeter
+                        color='white'
+                        colorMoveCount={whiteCount}
+                        colorCap={colorCaps.white}
+                    />
+                    <MoveBudgetMeter
+                        color='black'
+                        colorMoveCount={blackCount}
+                        colorCap={colorCaps.black}
+                    />
+                </Stack>
+            )}
 
             <Stack spacing={4}>
                 <RepertoireListByColor

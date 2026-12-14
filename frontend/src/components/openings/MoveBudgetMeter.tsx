@@ -6,28 +6,26 @@ import { LinearProgress, Stack, Typography } from '@mui/material';
 interface MoveBudgetMeterProps {
     color: OpeningColor;
     colorMoveCount: number;
-    /** `null` = unlimited (Core+). */
+    /**
+     * Cap for this color. `null` = unlimited (Core+) — meter is hidden.
+     * Matches `moveCapForUser` / API `colorCap`.
+     */
     colorCap: number | null;
 }
 
 /**
- * Per-color move budget meter for free users. Core+ shows unlimited.
+ * Per-color move budget meter for free users. Hidden for Core+ (unlimited).
  */
 export default function MoveBudgetMeter({
     color,
     colorMoveCount,
     colorCap,
 }: MoveBudgetMeterProps) {
-    const label = color === 'white' ? 'White' : 'Black';
-
     if (colorCap === null) {
-        return (
-            <Typography variant='body2' color='text.secondary'>
-                {label}: {colorMoveCount} moves · unlimited
-            </Typography>
-        );
+        return null;
     }
 
+    const label = color === 'white' ? 'White' : 'Black';
     const cap = colorCap || FREE_MOVE_CAP_PER_COLOR;
     const pct = Math.min(100, Math.round((colorMoveCount / cap) * 100));
 
