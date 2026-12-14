@@ -2,7 +2,7 @@ import useGame from '@/context/useGame';
 import { useWindowSizeEffect } from '@/style/useWindowSizeEffect';
 import { Color } from '@lichess-org/chessground/types';
 import { Stack } from '@mui/material';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import 'react-resizable/css/styles.css';
 import { onInitializeFunc } from '../Board';
 import KeyboardHandler from './KeyboardHandler';
@@ -10,6 +10,7 @@ import ResizableBoardArea from './ResizableBoardArea';
 import NagControls, { NAG_CONTROLS_HEIGHT } from './boardTools/underboard/NagControls';
 import Underboard, { UnderboardApi } from './boardTools/underboard/Underboard';
 import { DefaultUnderboardTab, UnderboardTab } from './boardTools/underboard/underboardTabs';
+import { restoreManualSizes, useManualSizesRef } from './manualSizes';
 import { PgnTextBanners, ResizablePgnText } from './pgnText/PgnText';
 import {
     AreaSizes,
@@ -93,40 +94,55 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     /** A board size the user chose while the bars are hidden; null means as big as fits. */
     const [hiddenBoardSize, setHiddenBoardSize] = useState<number | null>(null);
 
-    const calcSizes = useCallback(() => {
-        const parentWidth = getParentWidth();
+    const calcSizes = useCallback(
+        (saved?: AreaSizes) => {
+            const parentWidth = getParentWidth();
 
-        // Visibility only changes which panels occupy the layout, not their saved dimensions.
-        const options = {
-            hideBoardButtons,
-            extraControlsHeight,
-            showPgn: hasRightPanel,
+            // Hiding a panel should preserve its saved dimensions.
+            const options = {
+                hideBoardButtons,
+                extraControlsHeight,
+                showPgn: hasRightPanel,
+                showPanelControls,
+                largeBoard,
+            };
+            // getNewSizes includes side panel space in the board's drag limit.
+            const measured = getNewSizes(
+                getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, options),
+                !showPlayerHeaders,
+                options,
+            );
+            return restoreManualSizes(measured, saved, !showPlayerHeaders, options);
+        },
+        [
+            hasLeftPanel,
+            showPlayerHeaders,
+            hasRightPanel,
             showPanelControls,
             largeBoard,
-        };
-        // getNewSizes sets how far the board can be dragged, which includes the side panels' room.
-        return getNewSizes(
-            getSizes(parentWidth, hasLeftPanel, !showPlayerHeaders, options),
-            !showPlayerHeaders,
-            options,
-        );
-    }, [
-        hasLeftPanel,
-        showPlayerHeaders,
-        hasRightPanel,
-        showPanelControls,
-        largeBoard,
-        hideBoardButtons,
-        extraControlsHeight,
-    ]);
+            hideBoardButtons,
+            extraControlsHeight,
+        ],
+    );
+
+    const manualSizesRef = useManualSizesRef();
+    const dragged = useRef(false);
+
+    const measure = useCallback(() => {
+        setSizes(calcSizes(manualSizesRef?.current));
+    }, [calcSizes, manualSizesRef]);
 
     const onWindowResize = useCallback(() => {
-        setSizes(calcSizes());
-    }, [setSizes, calcSizes]);
+        dragged.current = false;
+        if (manualSizesRef) manualSizesRef.current = undefined;
+        measure();
+    }, [measure, manualSizesRef]);
+
+    useLayoutEffect(measure, [measure]);
 
     useEffect(() => {
-        onWindowResize();
-    }, [setSizes, calcSizes, onWindowResize]);
+        if (sizes && dragged.current && manualSizesRef) manualSizesRef.current = sizes;
+    }, [sizes, manualSizesRef]);
 
     useWindowSizeEffect(onWindowResize);
 
@@ -136,6 +152,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                 setHiddenBoardSize(width);
                 return;
             }
+            dragged.current = true;
             setSizes((sizes) => {
                 if (!sizes) {
                     sizes = calcSizes();

@@ -437,6 +437,8 @@ function DetailsDialog({
             {isOwner && (
                 <TaskDialogFooter
                     view={TaskDialogView.Details}
+                    task={task}
+                    onClose={onClose}
                     setView={starterMode ? undefined : setView}
                     extra={
                         // Check-off tasks are just done or not, so there's no time to track.
@@ -466,9 +468,6 @@ function DetailsDialog({
                         )
                     }
                 >
-                    <Button color='inherit' onClick={onClose} sx={{ textTransform: 'none' }}>
-                        {tCommon('cancel')}
-                    </Button>
                     {task.category === RequirementCategory.Opening && (
                         <Button
                             component={Link}

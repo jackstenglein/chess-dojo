@@ -2,6 +2,7 @@ import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { useReconcile } from '@/board/Board';
+import { exportBlocked } from '@/components/profile/trainingPlan/study/copies';
 import useGame from '@/context/useGame';
 import { HIGHLIGHT_ENGINE_LINES } from '@/stockfish/engine/engine';
 import { StockfishIcon } from '@/style/ChessIcons';
@@ -24,7 +25,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import React, { forwardRef, useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import React, { forwardRef, use, useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { LongPressEventType, LongPressReactEvents, useLongPress } from 'use-long-press';
 import { useLocalStorage } from 'usehooks-ts';
 import { formatTime } from '../boardTools/underboard/clock/ClockUsage';
@@ -43,6 +44,7 @@ import { compareNags, getStandardNag, nags } from '../Nag';
 import { nagIcons } from '../NagIcon';
 import { useChess } from '../PgnBoard';
 import { forceVariation } from '../variationEditing';
+import { MoveTextSlot } from './MoveTextSlot';
 
 export function getTextColor(move: Move, inline?: boolean, highlightEngineLines?: boolean): string {
     if (highlightEngineLines && move.commentDiag?.dojoEngine) {
@@ -249,6 +251,7 @@ const MoveMenu = ({ anchor, move, onClose }: MoveMenuProps) => {
     const api = useApi();
     const saveVariationRequest = useRequest();
     const t = useTranslations('analysisBoard.pgnText');
+    const allowExport = !exportBlocked(config, game?.headers);
     const canDeleteMove = config?.allowMoveDeletion || isVariationSuggestor(user?.username, move);
 
     if (!chess) {
@@ -375,12 +378,14 @@ const MoveMenu = ({ anchor, move, onClose }: MoveMenuProps) => {
                         </MenuItem>,
                     ]}
 
-                    <MenuItem onClick={() => setShowMerge(true)}>
-                        <ListItemIcon>
-                            <Merge />
-                        </ListItemIcon>
-                        <ListItemText>{t('mergeLineIntoGame')}</ListItemText>
-                    </MenuItem>
+                    {allowExport && (
+                        <MenuItem onClick={() => setShowMerge(true)}>
+                            <ListItemIcon>
+                                <Merge />
+                            </ListItemIcon>
+                            <ListItemText>{t('mergeLineIntoGame')}</ListItemText>
+                        </MenuItem>
+                    )}
 
                     {slots?.moveMenuItems && <slots.moveMenuItems move={move} onClose={onClose} />}
 
@@ -403,7 +408,9 @@ const MoveMenu = ({ anchor, move, onClose }: MoveMenuProps) => {
             </Menu>
 
             {deleteAction && <DeletePrompt deleteAction={deleteAction} onClose={onCloseDelete} />}
-            <MergeLineDialog open={showMerge} onClose={() => setShowMerge(false)} move={move} />
+            {allowExport && (
+                <MergeLineDialog open={showMerge} onClose={() => setShowMerge(false)} move={move} />
+            )}
         </>
     );
 };
@@ -429,6 +436,7 @@ const MoveButton: React.FC<MoveButtonProps> = ({
     const reconcile = useReconcile();
     const ref = useRef<HTMLButtonElement>(null);
     const [isCurrentMove, setIsCurrentMove] = useState(chess?.currentMove() === move);
+    const editingText = Boolean(use(MoveTextSlot));
     const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement>();
     const [, setForceRender] = useState(0);
 
@@ -479,7 +487,12 @@ const MoveButton: React.FC<MoveButtonProps> = ({
                         setForceRender((v) => v + 1);
                     }
 
-                    if (event.move === move || (firstMove && event.move === null)) {
+                    // A lesson prompt emits a command on each keystroke. Keep the caret in view.
+                    const typing =
+                        editingText &&
+                        event.type === EventType.UpdateCommand &&
+                        document.activeElement instanceof HTMLTextAreaElement;
+                    if (!typing && (event.move === move || (firstMove && event.move === null))) {
                         handleScroll(ref.current);
                     }
                 },
@@ -488,7 +501,16 @@ const MoveButton: React.FC<MoveButtonProps> = ({
             chess.addObserver(observer);
             return () => chess.removeObserver(observer);
         }
-    }, [chess, move, firstMove, handleScroll, setIsCurrentMove, setForceRender, showMoveTimes]);
+    }, [
+        chess,
+        move,
+        firstMove,
+        handleScroll,
+        setIsCurrentMove,
+        setForceRender,
+        showMoveTimes,
+        editingText,
+    ]);
 
     useEffect(() => {
         setIsCurrentMove(chess?.currentMove() === move);

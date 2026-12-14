@@ -32,7 +32,7 @@ const BoardButtons = ({
 }) => {
     const t = useTranslations('analysisBoard.boardButtons');
     const light = useLightMode();
-    const { game, isOwner: isGameOwner, unsaved } = useGame();
+    const { game, isOwner: isGameOwner, unsaved, silentUnsaved } = useGame();
     const { chess, slots } = useChess();
 
     return (
@@ -97,11 +97,12 @@ const BoardButtons = ({
                         </Stack>
                     ) : slots?.boardStatus ? (
                         slots.boardStatus
-                    ) : unsaved ? (
+                    ) : unsaved && !silentUnsaved ? (
                         <UnsavedGameIcon />
                     ) : (
                         <Box sx={{ width: '40px' }}></Box>
                     )}
+                    {slots?.boardButtons}
                     <PanelToggle side='right' panelControls={panelControls} />
                 </Stack>
             </Stack>

@@ -20,6 +20,7 @@ interface PuzzleBoardProps {
     sx?: SxProps<Theme>;
     hideHeader?: boolean;
     playBothSides?: boolean;
+    disableExport?: boolean;
     onComplete: () => void;
     onNextPuzzle?: () => void;
 }
@@ -30,6 +31,7 @@ const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
     sx,
     hideHeader = false,
     playBothSides = false,
+    disableExport,
     onComplete: onCompletePuzzle,
     onNextPuzzle,
 }) => {
@@ -213,7 +215,7 @@ const PuzzleBoard: React.FC<PuzzleBoardProps> = ({
                 </Typography>
             )}
 
-            <ChessContext.Provider value={{ chess, board }}>
+            <ChessContext.Provider value={{ chess, board, config: { disableExport } }}>
                 <Box
                     sx={{
                         gridArea: 'board',

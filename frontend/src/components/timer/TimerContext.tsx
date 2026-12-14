@@ -5,16 +5,27 @@ import { useRequirement } from '@/api/cache/requirements';
 import { useAuth } from '@/auth/Auth';
 import { formatTime } from '@/board/pgn/boardTools/underboard/clock/ClockUsage';
 import { CustomTask, Requirement } from '@/database/requirement';
-import { User } from '@/database/user';
 import { useTranslations } from 'next-intl';
-import { createContext, ReactNode, useEffect, useEffectEvent, useState } from 'react';
+import { createContext, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    CHECK_IN_MS,
+    checkIn,
+    clear,
+    Clock,
+    clockFrom,
+    elapsedSeconds,
+    isExpired,
+    pause,
+    sameClock,
+    start,
+    toUserFields,
+} from './clock';
 
 /** Regex which matches the timer in the title of the page */
 const TIMER_TITLE_REGEX = /^[\d:]+ - /;
 
-/** The details of the work timer. */
-export interface Timer {
-    timerSeconds: number;
+/** Consumers of the controls alone skip the timer's per-second updates. */
+export interface TimerControls {
     isRunning: boolean;
     isPaused: boolean;
     task?: Requirement | CustomTask;
@@ -24,9 +35,27 @@ export interface Timer {
     onPause: (taskId?: string, showDialog?: boolean) => void;
     onToggle: (taskId?: string) => void;
     onClear: () => void;
+    /** The clock for this render changes only when the user's timer fields change. */
+    clock: Clock;
+    /** Resolves when the save request finishes. */
+    setClock: (next: Clock) => Promise<void>;
+    /** Returns the latest clock, including changes made since the last render. */
+    getClock: () => Clock;
+    /**
+     * Fetches the user record, applies it and returns its clock. Returns undefined if the fetch
+     * fails or the local clock changes during the request.
+     */
+    reconcile: () => Promise<Clock | undefined>;
+}
+
+/** Includes elapsed seconds and updates every second while the timer runs. */
+export interface Timer extends TimerControls {
+    timerSeconds: number;
+    /** Returns the task's button label using the elapsed seconds for this render. */
     getLabel: (taskId?: string) => string;
 }
 
+export const TimerControlsContext = createContext<TimerControls>(null as unknown as TimerControls);
 export const TimerContext = createContext<Timer>(null as unknown as Timer);
 
 /**
@@ -37,128 +66,181 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
     const t = useTranslations('timer');
     const { user, updateUser } = useAuth();
     const api = useApi();
-    const [timerSeconds, setTimerSeconds] = useState(() => getTimerSeconds(user));
+    const [now, setNow] = useState(() => Date.now());
     const [showTask, setShowTask] = useState(false);
-    const [initialized, setInitialized] = useState(false);
     const { requirement } = useRequirement(user?.timerTaskId);
     const customTask = user?.customTasks?.find((ct) => ct.id === user.timerTaskId);
+    const task = customTask || requirement;
 
-    const [isRunning, setIsRunning] = useState(Boolean(user?.timerStartedAt));
-    const isPaused = !isRunning && Boolean(user?.timerSeconds);
+    const { timerSeconds: seconds, timerStartedAt: startedAt, timerTaskId } = user ?? {};
+    const clock = useMemo(
+        () => clockFrom({ timerSeconds: seconds, timerStartedAt: startedAt, timerTaskId }),
+        [seconds, startedAt, timerTaskId],
+    );
+    const expired = isExpired(clock, now);
+    const isRunning = clock.kind === 'running' && !expired;
+    // Show an expired clock as paused to keep the timer from flickering during the update.
+    const isPaused = (clock.kind === 'paused' && clock.seconds > 0) || expired;
+    const timerSeconds = elapsedSeconds(clock, now);
+    const since = clock.kind === 'running' ? clock.since : undefined;
 
-    const onInitialize = useEffectEvent(() => {
-        setInitialized(true);
-        setTimerSeconds(getTimerSeconds(user));
-        setIsRunning(Boolean(user?.timerStartedAt));
-    });
+    // Callbacks must see pending writes before React commits the next render.
+    const latest = useRef({ clock, isRunning, task, api, dirty: false });
     useEffect(() => {
-        if (!initialized && user) {
-            onInitialize();
-        }
-    }, [user, initialized]);
-
-    const onTick = useEffectEvent(() => {
-        const seconds = getTimerSeconds(user);
-        setTimerSeconds(seconds);
-        document.title =
-            formatTime(seconds) + ` - ` + document.title.replace(TIMER_TITLE_REGEX, '');
+        const { clock: written, dirty } = latest.current;
+        latest.current = { clock: dirty ? written : clock, isRunning, task, api, dirty: false };
     });
 
+    // Send writes one at a time so the server applies them in order.
+    const chain = useRef<Promise<void>>(Promise.resolve());
+    const generation = useRef(0);
+    const lastWritten = useRef<Clock | undefined>(undefined);
+    const ops = useMemo(() => {
+        const getClock = () => latest.current.clock;
+        const write = (next: Clock) => {
+            const fields = toUserFields(next);
+            latest.current.clock = next;
+            latest.current.dirty = true;
+            lastWritten.current = next;
+            setNow(Date.now());
+            updateUser(fields);
+            const gen = ++generation.current;
+            // The API applies each response to the user record, even after a newer local write.
+            const onDone = () => {
+                if (gen !== generation.current && lastWritten.current) {
+                    updateUser(toUserFields(lastWritten.current));
+                }
+            };
+            // Use keepalive so the Reader can save a pause during page unload.
+            chain.current = chain.current
+                .then(() => latest.current.api.updateUser(fields, undefined, { keepalive: true }))
+                .then(onDone, () => undefined);
+            return chain.current;
+        };
+        const onOtherTask = (taskId?: string) => {
+            const clock = getClock();
+            return clock.kind !== 'idle' && !!clock.taskId && taskId !== clock.taskId;
+        };
+        const onStart = (taskId?: string) => void write(start(getClock(), taskId, Date.now()));
+        const onPause = (taskId?: string, openDialog?: boolean) => {
+            void write(pause(getClock(), Date.now(), taskId));
+            if (openDialog && latest.current.task) {
+                setShowTask(true);
+            }
+        };
+        const reconcile = async () => {
+            const before = getClock();
+            await chain.current;
+            const fetched = await latest.current.api.getUser().catch(() => undefined);
+            if (!fetched || !sameClock(getClock(), before)) {
+                return undefined;
+            }
+            updateUser(fetched.data);
+            return clockFrom(fetched.data);
+        };
+        return {
+            onStart,
+            onPause,
+            onToggle: (taskId?: string) => {
+                if (!onOtherTask(taskId) && latest.current.isRunning) {
+                    onPause(taskId, true);
+                } else {
+                    onStart(taskId);
+                }
+            },
+            onClear: () => void write(clear()),
+            setClock: write,
+            getClock,
+            reconcile,
+        };
+    }, [updateUser]);
+
+    // Another tab may have paused, reset or switched tasks since the last check-in.
+    const renew = useCallback(async () => {
+        const clock = await ops.reconcile();
+        if (clock?.kind === 'running') {
+            void ops.setClock(checkIn(clock, Date.now()));
+        }
+    }, [ops]);
+
     useEffect(() => {
-        if (isRunning) {
-            onTick();
-            const id = setInterval(onTick, 1000);
-            return () => clearInterval(id);
-        } else {
-            document.title = document.title.replace(TIMER_TITLE_REGEX, '');
+        if (!isRunning) {
+            return;
         }
-    }, [isRunning, setTimerSeconds, user]);
+        const tick = () => setNow(Date.now());
+        tick();
+        const id = setInterval(tick, 1000);
+        return () => clearInterval(id);
+    }, [isRunning, since]);
 
-    const onStart = (taskId?: string) => {
-        const timerStartedAt = new Date().toISOString();
-        const update: Partial<User> = { timerStartedAt, timerTaskId: taskId || user?.timerTaskId };
+    useEffect(() => {
+        const title = document.title.replace(TIMER_TITLE_REGEX, '');
+        document.title = isRunning ? `${formatTime(timerSeconds)} - ${title}` : title;
+    }, [isRunning, timerSeconds]);
 
-        if (user?.timerTaskId && taskId && user.timerTaskId !== taskId) {
-            update.timerSeconds = 0;
-            setTimerSeconds(0);
+    // Keep the check-in schedule across reloads. Retry until `since` changes.
+    useEffect(() => {
+        if (!isRunning || since === undefined) {
+            return;
         }
+        let retry: ReturnType<typeof setInterval> | undefined;
+        const id = setTimeout(
+            () => {
+                void renew();
+                retry = setInterval(() => void renew(), CHECK_IN_MS);
+            },
+            Math.max(0, CHECK_IN_MS - (Date.now() - since)),
+        );
+        return () => {
+            clearTimeout(id);
+            clearInterval(retry);
+        };
+    }, [isRunning, since, renew]);
 
-        setIsRunning(true);
-        updateUser(update);
-        void api.updateUser(update);
-    };
-
-    const onPause = (taskId?: string, openDialog?: boolean) => {
-        const timerSeconds = getTimerSeconds(user);
-        setIsRunning(false);
-        updateUser({ timerSeconds, timerStartedAt: '', timerTaskId: taskId || user?.timerTaskId });
-        void api.updateUser({ timerSeconds, timerStartedAt: '', timerTaskId: taskId });
-        if (openDialog && (customTask || requirement)) {
-            setShowTask(true);
+    // The same expired record can load twice. Save the pause only once per start time.
+    const repaired = useRef<number | undefined>(undefined);
+    useEffect(() => {
+        if (!expired || since === undefined || repaired.current === since) {
+            return;
         }
-    };
+        repaired.current = since;
+        // A child's effect in this commit may have started the clock already.
+        const current = ops.getClock();
+        if (!isExpired(current, Date.now())) {
+            return;
+        }
+        void ops.setClock(checkIn(current, Date.now()));
+    }, [expired, since, ops]);
 
-    const onClear = () => {
-        setIsRunning(false);
-        updateUser({ timerSeconds: 0, timerStartedAt: '', timerTaskId: '' });
-        void api.updateUser({ timerSeconds: 0, timerStartedAt: '', timerTaskId: '' });
-        setTimerSeconds(0);
-    };
-
-    const getLabel = (taskId?: string) => {
-        if (!user?.timerTaskId || taskId === user?.timerTaskId) {
+    const controls = useMemo<TimerControls>(
+        () => ({ ...ops, clock, isRunning, isPaused, task, showTask, setShowTask }),
+        [ops, clock, isRunning, isPaused, task, showTask],
+    );
+    // Build the label from this render's clock so it matches the displayed time.
+    const held = clock.kind === 'idle' ? '' : clock.taskId;
+    const getLabel = useCallback(
+        (taskId?: string) => {
+            if (held && taskId !== held) {
+                return t('clearAndRestart');
+            }
             if (isRunning) {
                 return t('pauseTimer', { time: formatTime(timerSeconds) });
             }
-            if (user?.timerSeconds) {
+            if (timerSeconds) {
                 return t('resumeTimer', { time: formatTime(timerSeconds) });
             }
             return t('startTimer');
-        }
-
-        return t('clearAndRestart');
-    };
-
-    const onToggle = (taskId?: string) => {
-        if ((!user?.timerTaskId || taskId === user?.timerTaskId) && isRunning) {
-            onPause(taskId, true);
-        } else {
-            onStart(taskId);
-        }
-    };
+        },
+        [held, isRunning, timerSeconds, t],
+    );
+    const timer = useMemo<Timer>(
+        () => ({ ...controls, timerSeconds, getLabel }),
+        [controls, timerSeconds, getLabel],
+    );
 
     return (
-        <TimerContext
-            value={{
-                timerSeconds,
-                isRunning,
-                isPaused,
-                task: customTask || requirement,
-                showTask,
-                setShowTask,
-                onStart,
-                onPause,
-                onClear,
-                getLabel,
-                onToggle,
-            }}
-        >
-            {children}
-        </TimerContext>
+        <TimerControlsContext value={controls}>
+            <TimerContext value={timer}>{children}</TimerContext>
+        </TimerControlsContext>
     );
-}
-
-/**
- * Returns the number of seconds on the given user's work timer.
- * @param user The user to get the work timer for.
- * @returns The number of seconds on the user's work timer.
- */
-function getTimerSeconds(user: Pick<User, 'timerSeconds' | 'timerStartedAt'> | undefined): number {
-    let timerSeconds = user?.timerSeconds ?? 0;
-    if (user?.timerStartedAt) {
-        const now = Date.now();
-        const startedAt = new Date(user.timerStartedAt).getTime();
-        timerSeconds += (now - startedAt) / 1000;
-    }
-    return Math.floor(timerSeconds);
 }

@@ -11,27 +11,37 @@ import {
 import { renderWithIntl } from '@/i18n/intl.test';
 import { RatingSystem, User } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { use } from 'react';
+import { use, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TimerContext, TimerContextProvider } from './TimerContext';
+import { Clock, start } from './clock';
+import {
+    TimerContext,
+    TimerContextProvider,
+    TimerControls,
+    TimerControlsContext,
+} from './TimerContext';
 
 const apiUpdateUser = vi.fn();
+const apiGetUser = vi.fn();
 
 const authState = vi.hoisted(() => ({
     user: null as User | null,
     status: 'Authenticated' as AuthStatus,
+    listeners: new Set<() => void>(),
 }));
 
+// Re-render on user updates as AuthProvider does. The timer reads the user record on each render.
 const updateUserImpl = vi.hoisted(() =>
     vi.fn((partial: Partial<User>) => {
         if (authState.user) {
             authState.user = { ...authState.user, ...partial };
+            authState.listeners.forEach((notify) => notify());
         }
     }),
 );
 
 vi.mock('@/api/Api', () => ({
-    useApi: () => ({ updateUser: apiUpdateUser }),
+    useApi: () => ({ updateUser: apiUpdateUser, getUser: apiGetUser }),
 }));
 
 vi.mock('@/api/cache/requirements', () => ({
@@ -40,10 +50,17 @@ vi.mock('@/api/cache/requirements', () => ({
 
 vi.mock('@/auth/Auth', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/auth/Auth')>();
+    const { useSyncExternalStore } = await import('react');
+    const subscribe = (notify: () => void) => {
+        authState.listeners.add(notify);
+        return () => {
+            authState.listeners.delete(notify);
+        };
+    };
     return {
         ...actual,
         useAuth: () => ({
-            user: authState.user,
+            user: useSyncExternalStore(subscribe, () => authState.user),
             status: authState.status,
             updateUser: updateUserImpl,
         }),
@@ -121,6 +138,47 @@ function renderTimer(taskId?: string) {
     );
 }
 
+let grabbed: TimerControls | undefined;
+function Grab() {
+    grabbed = use(TimerControlsContext);
+    return null;
+}
+
+function renderTimerWithControls(taskId?: string) {
+    renderWithIntl(
+        <TimerContextProvider>
+            <TimerConsumer taskId={taskId} />
+            <Grab />
+        </TimerContextProvider>,
+    );
+    if (!grabbed) {
+        throw new Error('the provider rendered no controls');
+    }
+    return grabbed;
+}
+
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((res) => {
+        resolve = res;
+    });
+    return { promise, resolve };
+}
+
+const KEEPALIVE = { keepalive: true };
+const written = (...fields: object[]) => fields.map((f) => [f, undefined, KEEPALIVE]);
+
+const advance = (ms: number) =>
+    act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+    });
+
+const RUNNING_SINCE_11_59 = {
+    timerSeconds: 0,
+    timerStartedAt: '2026-05-27T11:59:00.000Z',
+    timerTaskId: 'task-a',
+};
+
 describe('TimerContextProvider', () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -129,6 +187,9 @@ describe('TimerContextProvider', () => {
         authState.user = makeUser();
         authState.status = AuthStatus.Authenticated;
         apiUpdateUser.mockReset();
+        grabbed = undefined;
+        apiGetUser.mockReset();
+        apiGetUser.mockImplementation(() => Promise.resolve({ data: authState.user }));
         updateUserImpl.mockClear();
         vi.mocked(useRequirement).mockReturnValue({ requirement: undefined } as ReturnType<
             typeof useRequirement
@@ -205,9 +266,17 @@ describe('TimerContextProvider', () => {
         expect(screen.getByTestId('label')).toHaveTextContent('Clear and Restart Timer');
     });
 
-    it('starts the timer and persists to the API', () => {
+    it('returns Resume Timer label right after a pause', () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        renderTimer('task-a');
+        fireEvent.click(screen.getByTestId('pause'));
+        expect(screen.getByTestId('label')).toHaveTextContent('Resume Timer (01:00)');
+    });
+
+    it('starts the timer and persists to the API', async () => {
         renderTimer();
         fireEvent.click(screen.getByTestId('start'));
+        await advance(0);
 
         expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
         expect(updateUserImpl).toHaveBeenCalledWith(
@@ -221,10 +290,12 @@ describe('TimerContextProvider', () => {
                 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                 timerStartedAt: expect.any(String),
             }),
+            undefined,
+            KEEPALIVE,
         );
     });
 
-    it('resets elapsed seconds when starting a different task', () => {
+    it('resets elapsed seconds when starting a different task', async () => {
         authState.user = makeUser({
             timerTaskId: 'task-a',
             timerSeconds: 120,
@@ -232,6 +303,7 @@ describe('TimerContextProvider', () => {
         });
         renderTimer('task-b');
         fireEvent.click(screen.getByTestId('start'));
+        await advance(0);
 
         expect(screen.getByTestId('seconds')).toHaveTextContent('0');
         expect(updateUserImpl).toHaveBeenCalledWith(
@@ -239,10 +311,12 @@ describe('TimerContextProvider', () => {
         );
         expect(apiUpdateUser).toHaveBeenCalledWith(
             expect.objectContaining({ timerSeconds: 0, timerTaskId: 'task-b' }),
+            undefined,
+            KEEPALIVE,
         );
     });
 
-    it('pauses the timer and saves elapsed seconds', () => {
+    it('pauses the timer and saves elapsed seconds', async () => {
         const startedAt = new Date('2026-05-27T11:59:00Z').toISOString();
         authState.user = makeUser({
             timerSeconds: 0,
@@ -251,6 +325,7 @@ describe('TimerContextProvider', () => {
         });
         renderTimer();
         fireEvent.click(screen.getByTestId('pause'));
+        await advance(0);
 
         expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
         expect(updateUserImpl).toHaveBeenCalledWith(
@@ -264,15 +339,18 @@ describe('TimerContextProvider', () => {
             expect.objectContaining({
                 timerSeconds: 60,
                 timerStartedAt: '',
-                timerTaskId: undefined,
+                timerTaskId: 'task-a',
             }),
+            undefined,
+            KEEPALIVE,
         );
     });
 
-    it('clears the timer', () => {
+    it('clears the timer', async () => {
         authState.user = makeUser({ timerSeconds: 90, timerStartedAt: '' });
         renderTimer();
         fireEvent.click(screen.getByTestId('clear'));
+        await advance(0);
 
         expect(screen.getByTestId('seconds')).toHaveTextContent('0');
         expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
@@ -281,11 +359,11 @@ describe('TimerContextProvider', () => {
             timerStartedAt: '',
             timerTaskId: '',
         });
-        expect(apiUpdateUser).toHaveBeenCalledWith({
-            timerSeconds: 0,
-            timerStartedAt: '',
-            timerTaskId: '',
-        });
+        expect(apiUpdateUser).toHaveBeenCalledWith(
+            { timerSeconds: 0, timerStartedAt: '', timerTaskId: '' },
+            undefined,
+            KEEPALIVE,
+        );
     });
 
     it('toggles pause when the same task is running', () => {
@@ -324,6 +402,380 @@ describe('TimerContextProvider', () => {
             vi.advanceTimersByTime(1000);
         });
         expect(screen.getByTestId('seconds')).toHaveTextContent('61');
+    });
+
+    it('avoids re-rendering consumers of timer controls on each tick', () => {
+        const startedAt = new Date('2026-05-27T11:59:00Z').toISOString();
+        authState.user = makeUser({ timerSeconds: 0, timerStartedAt: startedAt });
+        const renders = vi.fn();
+        function ControlsConsumer() {
+            use(TimerControlsContext);
+            renders();
+            return null;
+        }
+        renderWithIntl(
+            <TimerContextProvider>
+                <TimerConsumer />
+                <ControlsConsumer />
+            </TimerContextProvider>,
+        );
+        const rendersBefore = renders.mock.calls.length;
+
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
+        expect(screen.getByTestId('seconds')).toHaveTextContent('63');
+        expect(renders).toHaveBeenCalledTimes(rendersBefore);
+    });
+
+    it('updates the clock on the controls when the timer pauses', () => {
+        authState.user = makeUser({ ...RUNNING_SINCE_11_59, timerSeconds: 30 });
+        const seen: unknown[] = [];
+        function ControlsConsumer() {
+            seen.push(use(TimerControlsContext).clock);
+            return null;
+        }
+        renderWithIntl(
+            <TimerContextProvider>
+                <TimerConsumer taskId='task-a' />
+                <ControlsConsumer />
+            </TimerContextProvider>,
+        );
+        expect(seen.at(-1)).toEqual({
+            kind: 'running',
+            taskId: 'task-a',
+            base: 30,
+            since: Date.parse('2026-05-27T11:59:00.000Z'),
+        });
+
+        fireEvent.click(screen.getByTestId('pause'));
+        expect(seen.at(-1)).toEqual({ kind: 'paused', taskId: 'task-a', seconds: 90 });
+    });
+
+    it('checks in five minutes after the last check-in while running', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        renderTimer();
+
+        await advance(4 * 60_000);
+        const first = {
+            timerSeconds: 300,
+            timerStartedAt: '2026-05-27T12:04:00.000Z',
+            timerTaskId: 'task-a',
+        };
+        expect(apiUpdateUser.mock.calls).toEqual(written(first));
+        expect(screen.getByTestId('seconds')).toHaveTextContent('300');
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+
+        await advance(5 * 60_000);
+        expect(apiUpdateUser.mock.calls).toEqual(
+            written(first, {
+                ...first,
+                timerSeconds: 600,
+                timerStartedAt: '2026-05-27T12:09:00.000Z',
+            }),
+        );
+    });
+
+    it('checks in immediately if five minutes have elapsed since the last check-in', async () => {
+        authState.user = makeUser({
+            ...RUNNING_SINCE_11_59,
+            timerStartedAt: '2026-05-27T11:53:00.000Z',
+        });
+        renderTimer();
+
+        await advance(0);
+        expect(apiUpdateUser.mock.calls).toEqual(
+            written({
+                timerSeconds: 420,
+                timerStartedAt: '2026-05-27T12:00:00.000Z',
+                timerTaskId: 'task-a',
+            }),
+        );
+        expect(screen.getByTestId('seconds')).toHaveTextContent('420');
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+    });
+
+    it('adopts a pause from the server at the check-in instead of renewing', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        apiGetUser.mockResolvedValueOnce({
+            data: { ...authState.user, timerStartedAt: '', timerSeconds: 200 },
+        });
+        renderTimer();
+
+        await advance(4 * 60_000);
+        expect(apiUpdateUser).not.toHaveBeenCalled();
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
+        expect(screen.getByTestId('isPaused')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('200');
+    });
+
+    it('adopts another task from the server at the check-in instead of renewing', async () => {
+        authState.user = makeUser({
+            ...RUNNING_SINCE_11_59,
+            customTasks: [{ id: 'task-b', name: 'Task B' } as CustomTask],
+        });
+        apiGetUser.mockResolvedValueOnce({
+            data: {
+                ...authState.user,
+                timerTaskId: 'task-b',
+                timerSeconds: 30,
+                timerStartedAt: '',
+            },
+        });
+        renderTimer();
+
+        await advance(4 * 60_000);
+        expect(apiUpdateUser).not.toHaveBeenCalled();
+        expect(screen.getByTestId('taskName')).toHaveTextContent('Task B');
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('30');
+    });
+
+    it('keeps a pause made while the check-in fetch was in flight', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        const fetch = deferred<{ data: User }>();
+        apiGetUser.mockImplementationOnce(() => fetch.promise);
+        renderTimer();
+        await advance(4 * 60_000);
+        expect(apiGetUser).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByTestId('pause'));
+        await advance(0);
+        const paused = { timerSeconds: 300, timerStartedAt: '', timerTaskId: 'task-a' };
+        expect(apiUpdateUser.mock.calls).toEqual(written(paused));
+
+        // The server answers with the copy from before the pause.
+        await act(async () => {
+            fetch.resolve({ data: makeUser(RUNNING_SINCE_11_59) });
+            await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(apiUpdateUser.mock.calls).toEqual(written(paused));
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
+        expect(screen.getByTestId('isPaused')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('300');
+    });
+
+    it('keeps running and checks in five minutes later when the fetch fails', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        apiGetUser.mockRejectedValueOnce(new Error('offline'));
+        renderTimer();
+
+        await advance(4 * 60_000);
+        expect(apiUpdateUser).not.toHaveBeenCalled();
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('300');
+
+        await advance(5 * 60_000);
+        expect(apiUpdateUser.mock.calls).toEqual(
+            written({
+                timerSeconds: 600,
+                timerStartedAt: '2026-05-27T12:09:00.000Z',
+                timerTaskId: 'task-a',
+            }),
+        );
+    });
+
+    it('shows zero elapsed seconds for a start time in the future', () => {
+        renderTimer();
+        act(() => {
+            updateUserImpl({ ...RUNNING_SINCE_11_59, timerStartedAt: '2026-05-27T12:00:05.000Z' });
+        });
+        expect(screen.getByTestId('seconds').textContent).toBe('0');
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+        expect(document.title).toBe('00:00 - ChessDojo');
+
+        act(() => {
+            vi.advanceTimersByTime(6000);
+        });
+        expect(screen.getByTestId('seconds').textContent).toBe('1');
+    });
+
+    it('writes an expired running clock as paused on load', async () => {
+        const startedAt = new Date('2026-05-27T11:49:00Z').toISOString();
+        authState.user = makeUser({
+            timerSeconds: 600,
+            timerStartedAt: startedAt,
+            timerTaskId: 'task-a',
+        });
+        renderTimer();
+        await advance(0);
+
+        expect(apiUpdateUser.mock.calls).toEqual(
+            written({ timerSeconds: 600, timerStartedAt: '', timerTaskId: 'task-a' }),
+        );
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
+        expect(screen.getByTestId('isPaused')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('600');
+    });
+
+    it('pauses an expired clock only once if the record loads twice', async () => {
+        const expired = {
+            timerSeconds: 600,
+            timerStartedAt: new Date('2026-05-27T11:49:00Z').toISOString(),
+            timerTaskId: 'task-a',
+        };
+        authState.user = makeUser(expired);
+        renderTimer();
+        await advance(0);
+        expect(apiUpdateUser).toHaveBeenCalledTimes(1);
+
+        // A second user request returns the expired clock after the first update.
+        act(() => {
+            updateUserImpl(expired);
+        });
+        await advance(0);
+        expect(apiUpdateUser).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
+        expect(screen.getByTestId('isPaused')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('600');
+    });
+
+    it('skips the expiry update if a child starts the clock in the same commit', async () => {
+        authState.user = makeUser({
+            timerSeconds: 600,
+            timerStartedAt: new Date('2026-05-27T11:49:00Z').toISOString(),
+            timerTaskId: 'task-a',
+        });
+        function Opener() {
+            const { setClock, getClock } = use(TimerControlsContext);
+            useEffect(() => {
+                void setClock(start(getClock(), 'task-a', Date.now()));
+            }, [setClock, getClock]);
+            return null;
+        }
+        renderWithIntl(
+            <TimerContextProvider>
+                <TimerConsumer taskId='task-a' />
+                <Opener />
+            </TimerContextProvider>,
+        );
+        await advance(0);
+
+        expect(apiUpdateUser.mock.calls).toEqual(
+            written({
+                timerSeconds: 600,
+                timerStartedAt: '2026-05-27T12:00:00.000Z',
+                timerTaskId: 'task-a',
+            }),
+        );
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('600');
+    });
+
+    it('orders writes and keeps the latest clock when an older response arrives', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        const first = deferred<undefined>();
+        let sent = 0;
+        // The API updates the auth context with the server record after each write.
+        apiUpdateUser.mockImplementation((fields: Partial<User>) => {
+            sent += 1;
+            const gate = sent === 1 ? first.promise : Promise.resolve();
+            return gate.then(() => {
+                updateUserImpl(fields);
+                return { data: fields };
+            });
+        });
+        renderTimer('task-a');
+        fireEvent.click(screen.getByTestId('pause'));
+        fireEvent.click(screen.getByTestId('start'));
+        await advance(0);
+        const paused = { timerSeconds: 60, timerStartedAt: '', timerTaskId: 'task-a' };
+        const running = {
+            timerSeconds: 60,
+            timerStartedAt: '2026-05-27T12:00:00.000Z',
+            timerTaskId: 'task-a',
+        };
+        expect(apiUpdateUser.mock.calls).toEqual(written(paused));
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+
+        await act(async () => {
+            first.resolve(undefined);
+            await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(apiUpdateUser.mock.calls).toEqual(written(paused, running));
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('60');
+    });
+
+    it('waits for the API response before resolving setClock', async () => {
+        const response = deferred<{ data: Partial<User> }>();
+        apiUpdateUser.mockImplementation(() => response.promise);
+        const controls = renderTimerWithControls();
+        let settled = false;
+        act(() => {
+            void controls.setClock({ kind: 'paused', taskId: 'task-a', seconds: 30 }).then(() => {
+                settled = true;
+            });
+        });
+        await advance(0);
+        expect(apiUpdateUser).toHaveBeenCalledTimes(1);
+        expect(settled).toBe(false);
+
+        await act(async () => {
+            response.resolve({ data: {} });
+            await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(settled).toBe(true);
+    });
+
+    it('reconcile waits for a write in flight before it reads the record', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        const first = deferred<{ data: Partial<User> }>();
+        apiUpdateUser.mockImplementationOnce(() => first.promise);
+        const controls = renderTimerWithControls('task-a');
+        fireEvent.click(screen.getByTestId('pause'));
+        await advance(0);
+        expect(apiUpdateUser).toHaveBeenCalledTimes(1);
+        act(() => {
+            void controls.reconcile();
+        });
+        await advance(0);
+        expect(apiGetUser).not.toHaveBeenCalled();
+
+        await act(async () => {
+            first.resolve({ data: { ...authState.user, timerSeconds: 60, timerStartedAt: '' } });
+            await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(apiGetUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('reconcile adopts the fetched record and returns its clock', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        apiGetUser.mockResolvedValueOnce({
+            data: { ...authState.user, timerStartedAt: '', timerSeconds: 200 },
+        });
+        const controls = renderTimerWithControls();
+        let fetched: Clock | undefined;
+        await act(async () => {
+            fetched = await controls.reconcile();
+        });
+        expect(fetched).toEqual({ kind: 'paused', taskId: 'task-a', seconds: 200 });
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('false');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('200');
+        expect(apiUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it('reconcile returns undefined and keeps the local clock when the member acted during the fetch', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        const fetch = deferred<{ data: User }>();
+        apiGetUser.mockImplementationOnce(() => fetch.promise);
+        const controls = renderTimerWithControls('task-a');
+        let fetched: Clock | undefined = { kind: 'idle' };
+        act(() => {
+            void controls.reconcile().then((clock) => {
+                fetched = clock;
+            });
+        });
+        fireEvent.click(screen.getByTestId('pause'));
+
+        // The server answers with the copy from before the pause.
+        await act(async () => {
+            fetch.resolve({ data: makeUser(RUNNING_SINCE_11_59) });
+            await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(fetched).toBeUndefined();
+        expect(screen.getByTestId('isPaused')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds')).toHaveTextContent('60');
     });
 
     it('updates document title while running and restores it when stopped', () => {
