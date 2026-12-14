@@ -174,7 +174,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
     useEffect(() => {
         if (type && isValidType && !dataRequest.isSent()) {
             dataRequest.onStart();
-            api.getScoreboard(type)
+            api.getScoreboard(isFullDojo ? 'time-management' : type)
                 .then((data) => {
                     dataRequest.onSuccess(data);
                 })
@@ -182,7 +182,7 @@ function AuthTimeManagementLeaderboardPage({ user, type }: { user: User; type?: 
                     dataRequest.onFailure(err);
                 });
         }
-    }, [type, isValidType, dataRequest, api]);
+    }, [type, isFullDojo, isValidType, dataRequest, api]);
 
     const entries = useMemo(
         () => getTimeManagementLeaderboardEntries(dataRequest.data ?? []),
