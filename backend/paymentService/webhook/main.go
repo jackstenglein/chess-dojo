@@ -426,7 +426,11 @@ func handleSubscriptionDeletion(event *stripe.Event) api.Response {
 		SubscriptionTier:   stripe.String(string(database.SubscriptionTier_Free)),
 	}
 
-	user, err := repository.UpdateUser(username, &update)
+	user, err := repository.GetUser(username)
+	if err != nil {
+		return api.Failure(err)
+	}
+	user, err = repository.UpdateUser(username, database.PreserveStripeUpdateDuringOverride(user, &update, time.Now()))
 	if err != nil {
 		return api.Failure(err)
 	}
@@ -472,10 +476,14 @@ func handleSubscriptionUpdated(event *stripe.Event) api.Response {
 		SubscriptionTier:   new(string(tier)),
 	}
 
+	user, err := repository.GetUser(username)
+	if err != nil {
+		return api.Failure(err)
+	}
 	user, shouldSendGameReviewSignup, err := updateSubscriptionAndDetectGameReviewSignup(
 		repository,
 		username,
-		&update,
+		database.PreserveStripeUpdateDuringOverride(user, &update, time.Now()),
 	)
 	if err != nil {
 		return api.Failure(err)
