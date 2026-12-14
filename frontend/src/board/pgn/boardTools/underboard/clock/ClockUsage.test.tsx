@@ -1,6 +1,7 @@
 import { Chess } from '@jackstenglein/chess';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '~/messages/en.json';
 import ClockUsage, {
@@ -17,6 +18,14 @@ const mocks = vi.hoisted(() => ({ chess: undefined as Chess | undefined }));
 
 vi.mock('@/board/pgn/PgnBoard', () => ({
     useChess: () => ({ chess: mocks.chess }),
+}));
+vi.mock('@/auth/Auth', () => ({
+    useAuth: () => ({ user: { dojoCohort: '2300-2400' } }),
+}));
+vi.mock('@/components/navigation/Link', () => ({
+    Link: ({ href, children }: { href?: string; children?: ReactNode }) => (
+        <a href={href}>{children}</a>
+    ),
 }));
 vi.mock('@/board/Board', () => ({ useReconcile: () => vi.fn() }));
 vi.mock('@/style/useLightMode', () => ({ useLightMode: () => false }));
@@ -153,6 +162,12 @@ describe('ClockUsage ideal line', () => {
         expect(screen.queryByText(/overlay evaluation/i)).toBeNull();
         expect(screen.queryByText(/ideal pace zone/i)).toBeNull();
         expect(screen.queryByRole('switch')).toBeNull();
+    });
+
+    it('links to the user cohort time management leaderboard', () => {
+        renderClock('5400+30', 20);
+        const link = screen.getByRole('link', { name: /leaderboard/i });
+        expect(link).toHaveAttribute('href', '/scoreboard/time-management/2300-2400');
     });
 });
 
