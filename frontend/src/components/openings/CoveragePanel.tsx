@@ -467,10 +467,9 @@ export default function CoveragePanel({
                                     <TableCell>Results</TableCell>
                                     <TableCell sx={{ minWidth: 100 }}>
                                         <Tooltip title='Share of qualifying deeper opponent moves that already have a repertoire reply'>
-                                            <span>Line</span>
+                                            <span>Completion</span>
                                         </Tooltip>
                                     </TableCell>
-                                    <TableCell align='right' />
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -502,27 +501,10 @@ export default function CoveragePanel({
                                             />
                                         </TableCell>
                                         <TableCell sx={{ minWidth: 100 }}>
-                                            <CompletionCell row={row} />
-                                        </TableCell>
-                                        <TableCell align='right'>
-                                            {row.kind === 'gap' ? (
-                                                <Button
-                                                    size='small'
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        dismiss(row);
-                                                    }}
-                                                >
-                                                    Dismiss
-                                                </Button>
-                                            ) : (
-                                                <Typography
-                                                    variant='caption'
-                                                    color='text.secondary'
-                                                >
-                                                    Covered
-                                                </Typography>
-                                            )}
+                                            <CompletionCell
+                                                row={row}
+                                                onDismiss={() => dismiss(row)}
+                                            />
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -595,14 +577,24 @@ export default function CoveragePanel({
     );
 }
 
-function CompletionCell({ row }: { row: CoverageMoveRow }) {
+function CompletionCell({
+    row,
+    onDismiss,
+}: {
+    row: CoverageMoveRow;
+    onDismiss: () => void;
+}) {
     if (row.kind === 'gap') {
         return (
-            <Tooltip title='Not in repertoire'>
-                <Typography variant='caption' color='error.main'>
-                    Uncovered
-                </Typography>
-            </Tooltip>
+            <Button
+                size='small'
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onDismiss();
+                }}
+            >
+                Dismiss
+            </Button>
         );
     }
     const pct = Math.round(row.completion * 100);
