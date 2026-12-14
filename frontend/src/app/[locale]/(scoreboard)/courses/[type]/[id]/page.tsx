@@ -7,6 +7,7 @@ import { Suspense } from 'react';
 import { CoursePage } from './[chapter]/[module]/CoursePage';
 import { courseLandingMetadata, getPublicCourse, publicCourseView } from './courseLanding';
 import { PublicCourseLanding } from './PublicCourseLanding';
+import { redirectReaderCourse } from './readerCourse';
 
 // Auth cookies choose the member viewer vs the public landing, so this cannot
 // be a static shell. Logged-out responses include the course HTML.
@@ -25,8 +26,11 @@ export async function generateMetadata({
     return courseLandingMetadata(response.course);
 }
 
-export default async function Page(props: { params: Promise<{ type: string; id: string }> }) {
+export default async function Page(props: {
+    params: Promise<{ locale: string; type: string; id: string }>;
+}) {
     const params = await props.params;
+    redirectReaderCourse(params);
 
     if (await hasAuthSession()) {
         return (
@@ -41,5 +45,6 @@ export default async function Page(props: { params: Promise<{ type: string; id: 
         notFound();
     }
 
+    redirectReaderCourse(params, response.course);
     return <PublicCourseLanding course={publicCourseView(response.course)} />;
 }

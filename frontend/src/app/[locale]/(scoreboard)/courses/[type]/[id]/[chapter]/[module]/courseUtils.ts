@@ -1,4 +1,14 @@
-import { Course } from '@/database/course';
+import { Course, canExportCourse, hasStudentSettings } from '@/database/course';
+import { User } from '@/database/user';
+
+/** Legacy game modules blocked copies of entire games but allowed exercises and line tools. */
+export function getModuleExportControls(user: User | undefined, course: Course) {
+    const disableGameCopy = !canExportCourse(user, course);
+    return {
+        disableGameCopy,
+        disableExport: disableGameCopy && hasStudentSettings(course),
+    };
+}
 
 /**
  * Gets the adjacent module by chapter and module index.

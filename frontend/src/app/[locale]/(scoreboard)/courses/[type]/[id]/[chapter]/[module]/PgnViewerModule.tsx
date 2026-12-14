@@ -1,10 +1,13 @@
+import { useAuth } from '@/auth/Auth';
 import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboardTabs';
 import PgnBoard from '@/board/pgn/PgnBoard';
 import { Box } from '@mui/material';
 import { useState } from 'react';
+import { getModuleExportControls } from './courseUtils';
 import { ModuleProps } from './Module';
 
-const PgnViewerModule: React.FC<ModuleProps> = ({ module }) => {
+const PgnViewerModule: React.FC<ModuleProps> = ({ module, course }) => {
+    const { user } = useAuth();
     const [pgnWithMoves, setPgnWithMoves] = useState<string>();
     const pgn = module.pgns?.[0];
     if (pgn === undefined) {
@@ -28,6 +31,7 @@ const PgnViewerModule: React.FC<ModuleProps> = ({ module }) => {
                 startOrientation={module.boardOrientation}
                 underboardTabs={tabs}
                 disableNullMoves={false}
+                {...getModuleExportControls(user, course)}
                 initialUnderboardTab={
                     showExplorer ? DefaultUnderboardTab.Explorer : DefaultUnderboardTab.Settings
                 }

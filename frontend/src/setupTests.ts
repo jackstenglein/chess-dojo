@@ -20,6 +20,8 @@ function restoreDescriptor(
 ) {
     if (descriptor) {
         Object.defineProperty(target, property, descriptor);
+    } else {
+        Reflect.deleteProperty(target, property);
     }
 }
 

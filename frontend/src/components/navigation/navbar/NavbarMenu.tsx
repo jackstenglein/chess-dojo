@@ -34,6 +34,7 @@ import {
     ImportContacts,
     Info,
     LocalFireDepartment,
+    LocalLibrary,
     Logout,
     MenuBook,
     Menu as MenuIcon,
@@ -252,6 +253,12 @@ function allStartItems(
                     name: t('openings'),
                     icon: <AccountTree />,
                     href: '/openings',
+                },
+                {
+                    id: 'reader',
+                    name: t('reader'),
+                    icon: <LocalLibrary />,
+                    href: '/study',
                 },
                 {
                     id: 'books',
