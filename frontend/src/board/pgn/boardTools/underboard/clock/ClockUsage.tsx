@@ -85,7 +85,7 @@ export function getPaceZoneBounds(
     idealSeconds: number,
     initialSeconds: number,
 ): { upper: number; lower: number } {
-    const margin = Math.round(0.12 * idealSeconds + 0.03 * initialSeconds);
+    const margin = Math.round(0.08 * idealSeconds + 0.02 * initialSeconds);
     return {
         upper: idealSeconds + margin,
         lower: Math.max(0, idealSeconds - margin),
@@ -291,6 +291,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 timeRatingEnabled: false,
                 initialTimeControl: 0,
                 incrementSeconds: 0,
+                startMove: MIN_MOVE,
                 whiteClock: [],
                 blackClock: [],
                 idealClock: [],
@@ -435,16 +436,24 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             ? getTimeRatingStartMove(tcs, whiteClockDisplay, blackClockDisplay)
             : MIN_MOVE;
 
-        if (initialTimeControl >= MIN_TIME_CONTROL) {
+        if (initialTimeControl >= MIN_TIME_CONTROL && moves.length > 0) {
+            perfectLine.push({
+                moveNumber: 0,
+                move: null,
+                seconds: initialTimeControl,
+            });
             for (let i = 0; i < moves.length; i += 2) {
                 const moveNumber = i / 2 + 1;
-                if (moveNumber < startMove || moveNumber > maxRatedMove) {
+                if (moveNumber > maxRatedMove) {
                     continue;
                 }
                 perfectLine.push({
                     moveNumber,
                     move: moves[i],
-                    seconds: getPerfectLineSeconds(tcs, moveNumber, startMove),
+                    seconds:
+                        moveNumber < startMove
+                            ? initialTimeControl
+                            : getPerfectLineSeconds(tcs, moveNumber, startMove),
                 });
             }
         }
@@ -468,6 +477,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             timeRatingEnabled: whiteClockRating >= 0 || blackClockRating >= 0,
             initialTimeControl,
             incrementSeconds,
+            startMove,
             whiteClock: whiteClockDisplay,
             blackClock: blackClockDisplay,
             idealClock: perfectLine,
@@ -651,6 +661,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                     <PaceZoneOverlay
                                         idealClock={data.idealClock}
                                         initialSeconds={data.initialTimeControl}
+                                        startMove={data.startMove}
                                         light={light}
                                         idealLabel={paceZoneLabel}
                                     />
@@ -824,11 +835,13 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
 function PaceZoneOverlay({
     idealClock,
     initialSeconds,
+    startMove,
     light,
     idealLabel,
 }: {
     idealClock: Datum[];
     initialSeconds: number;
+    startMove: number;
     light: boolean;
     idealLabel: string;
 }) {
@@ -847,14 +860,14 @@ function PaceZoneOverlay({
     const { left, top, width, height } = drawingArea;
     const bottom = top + height;
 
-    const points: { x: number; yUpper: number; yLower: number }[] = [];
+    const points: { moveNumber: number; x: number; yUpper: number; yLower: number }[] = [];
     for (const datum of idealClock) {
         const { upper, lower } = getPaceZoneBounds(datum.seconds, initialSeconds);
         const x = xOf(datum.moveNumber);
         const yUpper = yOf(upper);
         const yLower = yOf(lower);
         if (Number.isFinite(x) && Number.isFinite(yUpper) && Number.isFinite(yLower)) {
-            points.push({ x, yUpper, yLower });
+            points.push({ moveNumber: datum.moveNumber, x, yUpper, yLower });
         }
     }
 
@@ -862,8 +875,8 @@ function PaceZoneOverlay({
         return null;
     }
 
-    const first = points[0];
-    const last = points[points.length - 1];
+    const ratedPoints = points.filter((p) => p.moveNumber >= startMove);
+    const hasRatedZones = ratedPoints.length >= 2;
 
     const upperLine = points
         .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yUpper.toFixed(1)}`)
@@ -876,17 +889,25 @@ function PaceZoneOverlay({
         .map((p) => `L${p.x.toFixed(1)},${p.yLower.toFixed(1)}`)
         .join(' ');
 
-    const firstX = first.x.toFixed(1);
-    const lastX = last.x.toFixed(1);
+    const ratedUpperLine = ratedPoints
+        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yUpper.toFixed(1)}`)
+        .join(' ');
+    const ratedLowerLine = ratedPoints
+        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yLower.toFixed(1)}`)
+        .join(' ');
+
+    const ratedFirstX = hasRatedZones ? ratedPoints[0].x.toFixed(1) : '0';
+    const ratedLastX = hasRatedZones ? ratedPoints[ratedPoints.length - 1].x.toFixed(1) : '0';
     const topY = top.toFixed(1);
     const bottomY = bottom.toFixed(1);
 
-    const tooFastPath = `${upperLine} L${lastX},${topY} L${firstX},${topY} Z`;
+    const tooFastPath = `${ratedUpperLine} L${ratedLastX},${topY} L${ratedFirstX},${topY} Z`;
     const idealBandPath = `${upperLine} ${lowerReverse} Z`;
-    const tooSlowPath = `${lowerLine} L${lastX},${bottomY} L${firstX},${bottomY} Z`;
+    const tooSlowPath = `${ratedLowerLine} L${ratedLastX},${bottomY} L${ratedFirstX},${bottomY} Z`;
 
-    const midPoint = points[Math.floor(points.length * 0.52)];
-    const bandLabelPoint = points[Math.floor(points.length * 0.48)];
+    const midPoint = hasRatedZones ? ratedPoints[Math.floor(ratedPoints.length * 0.52)] : undefined;
+    const labelPoints = hasRatedZones ? ratedPoints : points;
+    const bandLabelPoint = labelPoints[Math.floor(labelPoints.length * 0.48)];
 
     const palette = light
         ? {
@@ -916,13 +937,17 @@ function PaceZoneOverlay({
                 </clipPath>
             </defs>
             <g clipPath={`url(#${clipId})`}>
-                <path d={tooFastPath} fill={palette.fastFill} />
-                <path d={tooSlowPath} fill={palette.slowFill} />
+                {hasRatedZones && midPoint && (
+                    <>
+                        <path d={tooFastPath} fill={palette.fastFill} />
+                        <path d={tooSlowPath} fill={palette.slowFill} />
+                    </>
+                )}
                 <path d={idealBandPath} fill={palette.idealFill} />
                 <path d={upperLine} fill='none' stroke={palette.idealStroke} strokeWidth={1} />
                 <path d={lowerLine} fill='none' stroke={palette.idealStroke} strokeWidth={1} />
 
-                {midPoint.yUpper - top > 28 && (
+                {hasRatedZones && midPoint && midPoint.yUpper - top > 28 && (
                     <text
                         x={midPoint.x}
                         y={Math.max(top + 16, (top + midPoint.yUpper) / 2)}
@@ -948,7 +973,7 @@ function PaceZoneOverlay({
                     </text>
                 )}
 
-                {bottom - midPoint.yLower > 28 && (
+                {hasRatedZones && midPoint && bottom - midPoint.yLower > 28 && (
                     <text
                         x={midPoint.x}
                         y={Math.min(bottom - 10, (midPoint.yLower + bottom) / 2 + 4)}
