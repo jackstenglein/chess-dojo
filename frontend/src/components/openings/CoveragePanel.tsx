@@ -16,6 +16,7 @@ import {
     OpeningCallerRole,
     OpeningRepertoire,
 } from '@/database/openings';
+import { restorePgn } from '@/board/pgn/restorePgn';
 import {
     annotateOpponentNodesWithPathReach,
     collectOpponentNodesForCohort,
@@ -53,10 +54,13 @@ import {
     Typography,
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FromCourseDialog from './FromCourseDialog';
 
 interface CoveragePanelProps {
     repertoire: OpeningRepertoire;
     onUpdated: (repertoire: OpeningRepertoire) => void;
+    /** Called after from-course merge so the parent can refresh move-budget totals. */
+    onBudgetUpdated?: (data: { colorMoveCount: number; colorCap: number | null }) => void;
     /** Lichess explorer moves for a FEN (cohort rating brackets; cached by caller). */
     fetchExplorerMoves: (fen: string) => Promise<CoverageExplorerMove[]>;
     /** Color-budget totals shown in the repertoire header. */
@@ -67,7 +71,6 @@ interface CoveragePanelProps {
     /** Highlight Cover when deep-linked with ?mode=cover. */
     coverActive?: boolean;
     onShare: () => void;
-    onFromCourse: () => void;
 }
 
 type NodeScan = {
@@ -139,6 +142,7 @@ export function mainlineOpponentFensAfterCurrent(
 export default function CoveragePanel({
     repertoire,
     onUpdated,
+    onBudgetUpdated,
     fetchExplorerMoves,
     colorMoveCount,
     colorCap,
@@ -146,7 +150,6 @@ export default function CoveragePanel({
     isOwner,
     coverActive,
     onShare,
-    onFromCourse,
 }: CoveragePanelProps) {
     const api = useApi();
     const { user } = useAuth();
@@ -158,6 +161,7 @@ export default function CoveragePanel({
     const [fen, setFen] = useState(() => chess?.fen() ?? '');
     const [scan, setScan] = useState<NodeScan[]>([]);
     const [scanning, setScanning] = useState(false);
+    const [fromCourseOpen, setFromCourseOpen] = useState(false);
     const scanKeyRef = useRef('');
 
     const dismissed = useMemo(() => repertoire.ignoredGaps ?? [], [repertoire.ignoredGaps]);
@@ -430,6 +434,23 @@ export default function CoveragePanel({
             });
     };
 
+    /** Apply server-merged PGN to the live board without jumping to the start. */
+    const onFromCourseMerged = (data: {
+        repertoire: OpeningRepertoire;
+        colorMoveCount: number;
+        colorCap: number | null;
+    }) => {
+        if (chess && data.repertoire.pgn?.trim()) {
+            restorePgn(chess, data.repertoire.pgn);
+            reconcile();
+        }
+        onUpdated(data.repertoire);
+        onBudgetUpdated?.({
+            colorMoveCount: data.colorMoveCount,
+            colorCap: data.colorCap,
+        });
+    };
+
     const restore = (key: string) => {
         request.onStart();
         api.updateIgnoredGaps(repertoire.owner, repertoire.id, { remove: [key] })
@@ -469,6 +490,7 @@ export default function CoveragePanel({
     };
 
     return (
+        <>
         <Stack spacing={1.5} sx={{ p: 1.5, height: 1, overflow: 'auto' }}>
             <RequestSnackbar request={request} />
 
@@ -521,7 +543,11 @@ export default function CoveragePanel({
                     Share
                 </Button>
                 {canEdit && (
-                    <Button variant='outlined' size='small' onClick={onFromCourse}>
+                    <Button
+                        variant='outlined'
+                        size='small'
+                        onClick={() => setFromCourseOpen(true)}
+                    >
                         From course
                     </Button>
                 )}
@@ -721,6 +747,15 @@ export default function CoveragePanel({
                 </Stack>
             )}
         </Stack>
+        {canEdit && (
+            <FromCourseDialog
+                repertoire={repertoire}
+                open={fromCourseOpen}
+                onClose={() => setFromCourseOpen(false)}
+                onUpdated={onFromCourseMerged}
+            />
+        )}
+        </>
     );
 }
 

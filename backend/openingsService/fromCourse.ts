@@ -13,7 +13,10 @@ import {
     OpeningRepertoireResponse,
 } from '@jackstenglein/chess-dojo-common/src/openings/api';
 import { OpeningRepertoireSchema } from '@jackstenglein/chess-dojo-common/src/openings/database';
-import { countMovesInPgn } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import {
+    mergeOpeningPgns,
+    OpeningPgnMergeError,
+} from '@jackstenglein/chess-dojo-common/src/openings/mergePgn';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
     ApiError,
@@ -46,9 +49,9 @@ interface CourseRecord {
 }
 
 /**
- * Snapshots entitled course chapter/module PGNs into a repertoire.
- * Allowed for free or Core+ when the caller is entitled to the course;
- * free still respects the 150/color move budget via update.
+ * Merges entitled course chapter/module PGNs into a repertoire tree.
+ * Existing moves/comments/NAGs are kept; new course branches are added.
+ * Free tier still respects the 150/color move budget via updateRepertoire.
  */
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
@@ -116,34 +119,30 @@ async function fromCourse(
     if (pgnParts.length === 0) {
         throw new ApiError({
             statusCode: 400,
-            publicMessage: 'Selected course content has no PGNs to snapshot',
+            publicMessage: 'Selected course content has no PGNs to merge',
         });
     }
 
-    let snapshotPgn = pgnParts[0];
-    for (const candidate of pgnParts) {
-        try {
-            countMovesInPgn(candidate);
-            snapshotPgn = candidate;
-            break;
-        } catch {
-            // try next
-        }
-    }
-
-    const nextPgn = existing.pgn.trim()
-        ? `${existing.pgn.trim()}\n\n${snapshotPgn}`
-        : snapshotPgn;
-
-    let pgnToWrite = snapshotPgn;
+    let mergedPgn: string;
     try {
-        countMovesInPgn(nextPgn);
-        pgnToWrite = nextPgn;
-    } catch {
-        pgnToWrite = snapshotPgn;
+        mergedPgn = mergeOpeningPgns(existing.pgn, pgnParts);
+    } catch (cause) {
+        if (cause instanceof OpeningPgnMergeError) {
+            throw new ApiError({
+                statusCode: 400,
+                publicMessage: cause.message,
+                cause,
+            });
+        }
+        throw new ApiError({
+            statusCode: 400,
+            publicMessage: 'Unable to merge course PGNs into this repertoire',
+            cause,
+        });
     }
 
-    const response = await updateRepertoire(owner, id, callerUsername, { pgn: pgnToWrite });
+    // Budget is enforced inside updateRepertoire (403 if free cap would be exceeded).
+    const response = await updateRepertoire(owner, id, callerUsername, { pgn: mergedPgn });
 
     await dynamo.send(
         new UpdateItemBuilder()

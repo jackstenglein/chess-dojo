@@ -25,11 +25,15 @@ interface FromCourseDialogProps {
     repertoire: OpeningRepertoire;
     open: boolean;
     onClose: () => void;
-    onUpdated: (repertoire: OpeningRepertoire) => void;
+    onUpdated: (data: {
+        repertoire: OpeningRepertoire;
+        colorMoveCount: number;
+        colorCap: number | null;
+    }) => void;
 }
 
 /**
- * Snapshot an entitled course chapter into the current repertoire.
+ * Merge an entitled course chapter's PGN tree into the current repertoire.
  */
 export default function FromCourseDialog({
     repertoire,
@@ -40,7 +44,7 @@ export default function FromCourseDialog({
     const api = useApi();
     const coursesRequest = useRequest<Course[]>();
     const detailRequest = useRequest<Course>();
-    const snapshotRequest = useRequest();
+    const mergeRequest = useRequest();
     const [courseKey, setCourseKey] = useState('');
     const [chapterIndex, setChapterIndex] = useState(0);
     const [upsellOpen, setUpsellOpen] = useState(false);
@@ -71,7 +75,7 @@ export default function FromCourseDialog({
             .then((resp) => {
                 if (resp.data.isBlocked) {
                     setUpsellMessage(
-                        'Purchase or unlock this course to snapshot it into your repertoire.',
+                        'Purchase or unlock this course to merge it into your repertoire.',
                     );
                     setUpsellOpen(true);
                     detailRequest.onFailure(new Error('Course blocked'));
@@ -85,11 +89,11 @@ export default function FromCourseDialog({
 
     const selected = detailRequest.data;
 
-    const onSnapshot = async () => {
+    const onMerge = async () => {
         if (!selectedSummary || !selected) {
             return;
         }
-        snapshotRequest.onStart();
+        mergeRequest.onStart();
         try {
             const resp = await api.fromCourse(repertoire.owner, repertoire.id, {
                 courseType: selectedSummary.type,
@@ -101,11 +105,15 @@ export default function FromCourseDialog({
                 courseId: selectedSummary.id,
                 chapterIndex,
             });
-            onUpdated(resp.data.repertoire);
-            snapshotRequest.onSuccess();
+            onUpdated({
+                repertoire: resp.data.repertoire,
+                colorMoveCount: resp.data.colorMoveCount,
+                colorCap: resp.data.colorCap,
+            });
+            mergeRequest.onSuccess();
             onClose();
         } catch (err) {
-            snapshotRequest.onFailure(err);
+            mergeRequest.onFailure(err);
         }
     };
 
@@ -115,11 +123,12 @@ export default function FromCourseDialog({
                 <DialogTitle>Add from course</DialogTitle>
                 <DialogContent>
                     <RequestSnackbar request={coursesRequest} />
-                    <RequestSnackbar request={snapshotRequest} />
+                    <RequestSnackbar request={mergeRequest} />
                     <Stack spacing={2} sx={{ mt: 1 }}>
                         <Typography variant='body2' color='text.secondary'>
-                            Copies entitled course chapter PGNs into “{repertoire.name}”. Free
-                            accounts still respect the per-color move budget.
+                            Merges entitled course chapter PGNs into “{repertoire.name}” (keeps your
+                            existing moves and adds new variations). Free accounts still respect the
+                            per-color move budget.
                         </Typography>
                         <FormControl fullWidth>
                             <InputLabel id='course-select'>Course</InputLabel>
@@ -160,10 +169,10 @@ export default function FromCourseDialog({
                     <Button onClick={onClose}>Cancel</Button>
                     <Button
                         variant='contained'
-                        onClick={onSnapshot}
-                        disabled={!selected || snapshotRequest.isLoading()}
+                        onClick={onMerge}
+                        disabled={!selected || mergeRequest.isLoading()}
                     >
-                        Snapshot
+                        Merge
                     </Button>
                 </DialogActions>
             </Dialog>

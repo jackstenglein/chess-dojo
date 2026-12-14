@@ -23,7 +23,6 @@ import { Alert, Box } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CoveragePanel from './CoveragePanel';
-import FromCourseDialog from './FromCourseDialog';
 import RepertoireAutosave from './RepertoireAutosave';
 import ShareInviteModal from './ShareInviteModal';
 import { useCoverageExplorerFetch } from './useCoverageExplorerFetch';
@@ -66,8 +65,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const [colorCap, setColorCap] = useState<number | null>(null);
     const [colorMoveCount, setColorMoveCount] = useState(0);
     const [shareOpen, setShareOpen] = useState(searchParams.get('mode') === 'share');
-    const [fromCourseOpen, setFromCourseOpen] = useState(false);
-    /** Stable PgnBoard input — only set on load / intentional PGN replace, never autosave. */
+    /** Stable PgnBoard input — only set on load; autosave / from-course must not remount. */
     const [boardSource, setBoardSource] = useState<BoardSource | null>(null);
     const boardSourceKeyRef = useRef('');
     const { leftTabs, rightTabs } = useSidePanelTabs(editorTabs);
@@ -119,12 +117,6 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         setColorCap(data.colorCap);
     };
 
-    /** Full PGN replace (e.g. from course) — remount board on the new tree. */
-    const onRepertoirePgnReplaced = (next: OpeningRepertoire) => {
-        setRepertoire(next);
-        setBoardSource(boardSourceFromPgn(next.pgn));
-    };
-
     const gameContext = useMemo(
         () => ({
             isOwner: canEdit,
@@ -144,6 +136,10 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                 <CoveragePanel
                     repertoire={repertoire}
                     onUpdated={onRepertoireMetaUpdated}
+                    onBudgetUpdated={({ colorMoveCount: nextCount, colorCap: nextCap }) => {
+                        setColorMoveCount(nextCount);
+                        setColorCap(nextCap);
+                    }}
                     fetchExplorerMoves={fetchExplorerMoves}
                     colorMoveCount={colorMoveCount}
                     colorCap={colorCap}
@@ -151,7 +147,6 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     isOwner={isOwner}
                     coverActive={openCover}
                     onShare={() => setShareOpen(true)}
-                    onFromCourse={() => setFromCourseOpen(true)}
                 />
             ),
         };
@@ -235,14 +230,6 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     onClose={() => setShareOpen(false)}
                     onUpdated={onRepertoireMetaUpdated}
                     requiresUpsell={colorCap !== null}
-                />
-            )}
-            {canEdit && (
-                <FromCourseDialog
-                    repertoire={repertoire}
-                    open={fromCourseOpen}
-                    onClose={() => setFromCourseOpen(false)}
-                    onUpdated={onRepertoirePgnReplaced}
                 />
             )}
         </Box>
