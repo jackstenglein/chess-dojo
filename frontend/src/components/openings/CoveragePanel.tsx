@@ -2,7 +2,6 @@
 
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
-import { useAuth } from '@/auth/Auth';
 import { useReconcile } from '@/board/Board';
 import { ResultGraph } from '@/board/pgn/explorer/Database';
 import { useChess } from '@/board/pgn/PgnBoard';
@@ -11,18 +10,16 @@ import useGame from '@/context/useGame';
 import {
     COVERAGE_MIN_GAMES,
     COVERAGE_X_PERCENT,
-    coverageMaxPlyForCohort,
     ignoredGapKey,
     OpeningCallerRole,
     OpeningRepertoire,
 } from '@/database/openings';
 import { restorePgn } from '@/board/pgn/restorePgn';
 import {
-    annotateOpponentNodesWithPathReach,
-    collectOpponentNodesForCohort,
     computeRepertoireCoverageCompletion,
     detectGapsAtPosition,
     listCoverageMovesAtPosition,
+    scanOpponentCoverageTree,
     type CoverageExplorerMove,
     type CoverageGap,
     type CoverageMoveRow,
@@ -81,6 +78,7 @@ type NodeScan = {
     bookSans: string[];
     explorerMoves: CoverageExplorerMove[];
     positionGames: number;
+    pathReach: number;
 };
 
 /**
@@ -153,7 +151,6 @@ export default function CoveragePanel({
     onShare,
 }: CoveragePanelProps) {
     const api = useApi();
-    const { user } = useAuth();
     const { chess, board } = useChess();
     const { isOwner: canEdit } = useGame();
     const reconcile = useReconcile();
@@ -169,7 +166,6 @@ export default function CoveragePanel({
     const ourSide = repertoire.color === 'white' ? 'w' : 'b';
     const sideToMove = fen.split(' ')[1];
     const isOpponentToMove = Boolean(fen) && sideToMove !== ourSide;
-    const maxPly = repertoire.coverage?.maxPly ?? coverageMaxPlyForCohort(user?.dojoCohort);
     const xPercent = repertoire.coverage?.xPercent ?? COVERAGE_X_PERCENT;
     const [thresholdDraft, setThresholdDraft] = useState(String(xPercent));
 
@@ -200,9 +196,10 @@ export default function CoveragePanel({
         clearHoverArrow();
     }, [fen, clearHoverArrow]);
 
-    // Full-repertoire scan (explorer fetches are cached by fetchExplorerMoves).
+    // Full-repertoire scan: unlimited ply; stops on cumulative % / min-games.
+    // Explorer fetches are sequential + cached by fetchExplorerMoves.
     useEffect(() => {
-        const key = `${repertoire.owner}/${repertoire.id}|${repertoire.pgn}|${maxPly}|${xPercent}`;
+        const key = `${repertoire.owner}/${repertoire.id}|${repertoire.pgn}|${xPercent}|${COVERAGE_MIN_GAMES}`;
         if (!repertoire.pgn.trim()) {
             scanKeyRef.current = key;
             setScan([]);
@@ -219,35 +216,28 @@ export default function CoveragePanel({
 
         void (async () => {
             try {
-                const nodes = collectOpponentNodesForCohort({
+                const nodes = await scanOpponentCoverageTree({
                     pgn: repertoire.pgn,
                     color: repertoire.color,
-                    cohort: user?.dojoCohort,
-                    maxPlyOverride: maxPly,
+                    fetchExplorerMoves,
+                    xPercent,
+                    minGames: COVERAGE_MIN_GAMES,
+                    shouldCancel: () => cancelled,
                 });
-                const next: NodeScan[] = [];
-                for (let i = 0; i < nodes.length; i++) {
-                    const node = nodes[i];
-                    const explorerMoves = await fetchExplorerMoves(node.fen);
-                    if (cancelled) {
-                        return;
-                    }
-                    const positionGames = explorerMoves.reduce(
-                        (sum, m) => sum + m.white + m.black + m.draws,
-                        0,
-                    );
-                    next.push({
+                if (cancelled) {
+                    return;
+                }
+                setScan(
+                    nodes.map((node, order) => ({
                         fen: node.fen,
                         ply: node.ply,
-                        order: i,
+                        order,
                         bookSans: node.bookSans,
-                        explorerMoves,
-                        positionGames,
-                    });
-                }
-                if (!cancelled) {
-                    setScan(next);
-                }
+                        explorerMoves: node.explorerMoves,
+                        positionGames: node.positionGames,
+                        pathReach: node.pathReach,
+                    })),
+                );
             } catch {
                 if (!cancelled) {
                     setScan([]);
@@ -264,16 +254,7 @@ export default function CoveragePanel({
         };
         // Intentionally omit `scan` — key + empty check gates refetch.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [
-        repertoire.owner,
-        repertoire.id,
-        repertoire.pgn,
-        repertoire.color,
-        maxPly,
-        xPercent,
-        fetchExplorerMoves,
-        user?.dojoCohort,
-    ]);
+    }, [repertoire.owner, repertoire.id, repertoire.pgn, repertoire.color, xPercent, fetchExplorerMoves]);
 
     const treeMaps = useMemo(() => {
         if (scan.length === 0 || !repertoire.pgn.trim()) {
@@ -285,12 +266,12 @@ export default function CoveragePanel({
         const positionGamesByFen = new Map(
             scan.map((node) => [node.fen, node.positionGames] as const),
         );
-        const annotated = annotateOpponentNodesWithPathReach({
-            pgn: repertoire.pgn,
-            color: repertoire.color,
-            maxPly,
-            explorerByFen,
-        });
+        const annotated = scan.map((node) => ({
+            fen: node.fen,
+            ply: node.ply,
+            bookSans: node.bookSans,
+            pathReach: node.pathReach,
+        }));
         const pathReachByFen = new Map(annotated.map((n) => [n.fen, n.pathReach] as const));
         const bookSansByFen = new Map(annotated.map((n) => [n.fen, n.bookSans] as const));
         const scanByFen = new Map(scan.map((node) => [node.fen, node]));
@@ -302,7 +283,7 @@ export default function CoveragePanel({
             annotated,
             scanByFen,
         };
-    }, [scan, repertoire.pgn, repertoire.color, maxPly]);
+    }, [scan, repertoire.pgn]);
 
     const positions: CoveragePosition[] = useMemo(() => {
         if (!treeMaps) {
@@ -413,7 +394,6 @@ export default function CoveragePanel({
             subtree: {
                 pgn: repertoire.pgn,
                 color: repertoire.color,
-                maxPly,
                 explorerByFen: treeMaps.explorerByFen,
                 positionGamesByFen: treeMaps.positionGamesByFen,
                 pathReachByFen: treeMaps.pathReachByFen,
@@ -428,7 +408,6 @@ export default function CoveragePanel({
         xPercent,
         repertoire.pgn,
         repertoire.color,
-        maxPly,
     ]);
 
     const positionGames = isOpponentToMove
@@ -623,7 +602,7 @@ export default function CoveragePanel({
             >
                 <Typography variant='body2' color='text.secondary' sx={{ flex: 1 }}>
                     Lichess @ your level · cumulative ≥{xPercent}% from start · ≥
-                    {COVERAGE_MIN_GAMES} games/position · max ply {maxPly}
+                    {COVERAGE_MIN_GAMES} games/position · full repertoire depth
                     {positionGames !== undefined
                         ? ` · ${positionGames.toLocaleString()} games here`
                         : ''}

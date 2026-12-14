@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     annotateOpponentNodesWithPathReach,
     cumulativeGapPercent,
     detectGapsAtPosition,
     explorerMoveShare,
+    scanOpponentCoverageTree,
     type CoverageExplorerMove,
 } from './coverage';
 import { OpeningColor } from './database';
@@ -111,5 +112,68 @@ describe('path multiplication (cumulative coverage)', () => {
         expect(localOnly.map((g) => g.san)).toEqual(['Nf6']);
         expect(localOnly[0].percent).toBe(10);
         expect(localOnly[0].localPercent).toBe(10);
+    });
+});
+
+describe('scanOpponentCoverageTree', () => {
+    it('skips explorer fetches when cumulative reach is already below xPercent', async () => {
+        const afterE4 = normalizeOpeningFen(
+            'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+        );
+        const afterNf3 = normalizeOpeningFen(
+            'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 1',
+        );
+        const fetchExplorerMoves = vi.fn(async (fen: string) => {
+            if (fen === afterE4) {
+                // Rare book move: 1% share → nextReach = 0.01 → below 5%
+                return [
+                    { san: 'e5', white: 1, black: 0, draws: 0 },
+                    { san: 'c5', white: 99, black: 0, draws: 0 },
+                ] satisfies CoverageExplorerMove[];
+            }
+            if (fen === afterNf3) {
+                return [
+                    { san: 'Nc6', white: 50, black: 0, draws: 0 },
+                ] satisfies CoverageExplorerMove[];
+            }
+            return [];
+        });
+
+        const nodes = await scanOpponentCoverageTree({
+            pgn: '1. e4 e5 2. Nf3 *',
+            color: OpeningColor.white,
+            fetchExplorerMoves,
+            xPercent: 5,
+            minGames: 1,
+        });
+
+        expect(nodes.map((n) => n.fen)).toEqual([afterE4]);
+        expect(fetchExplorerMoves).toHaveBeenCalledTimes(1);
+        expect(fetchExplorerMoves).toHaveBeenCalledWith(afterE4);
+    });
+
+    it('stops descending when position sample is below minGames', async () => {
+        const afterE4 = normalizeOpeningFen(
+            'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+        );
+        const fetchExplorerMoves = vi.fn(async (fen: string) => {
+            if (fen === afterE4) {
+                return [{ san: 'e5', white: 10, black: 5, draws: 5 }] satisfies CoverageExplorerMove[];
+            }
+            return [{ san: 'Nc6', white: 100, black: 0, draws: 0 }];
+        });
+
+        const nodes = await scanOpponentCoverageTree({
+            pgn: '1. e4 e5 2. Nf3 *',
+            color: OpeningColor.white,
+            fetchExplorerMoves,
+            xPercent: 5,
+            minGames: 50,
+        });
+
+        expect(nodes).toHaveLength(1);
+        expect(nodes[0].fen).toBe(afterE4);
+        expect(nodes[0].positionGames).toBe(20);
+        expect(fetchExplorerMoves).toHaveBeenCalledTimes(1);
     });
 });

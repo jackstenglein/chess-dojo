@@ -104,24 +104,24 @@ describe('subtreeCompletion', () => {
     });
 
     it('returns 100% when nothing below the threshold needs covering', () => {
-        // Leaf: 3.Bb5 with no book replies and all deep moves dismissed / below threshold.
+        // Leaf: 3.Bb5 — dismiss the only qualifying deep gap (a6); Nf6@Bb5 is below minGames.
         const { pathReachByFen, bookSansByFen } = maps();
         const leafPgn = '1. e4 e5 2. Nf3 Nc6 3. Bb5 *';
+        const a6Key = `${afterBb5}|a6`;
         const result = subtreeCompletion({
             pgn: leafPgn,
             color: OpeningColor.white,
             fen: afterNf3,
             san: 'Nc6',
             ply: 3,
-            maxPly: 4, // stop before collecting Bb5 opponent node (ply 5)
             explorerByFen,
             positionGamesByFen,
             pathReachByFen,
             bookSansByFen,
+            ignoredGaps: [a6Key],
             xPercent: 5,
             minGames: 50,
         });
-        // After Nc6 ply becomes 4 (our Bb5); walk enters Bb5 at ply 5 >= maxPly 4 → no targets
         expect(result).toEqual({ coveredWeight: 0, targetWeight: 0, completion: 1 });
     });
 

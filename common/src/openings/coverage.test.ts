@@ -121,18 +121,21 @@ describe('collectOpponentNodes', () => {
         expect(nodes.every((n) => n.fen.split(' ')[1] === 'b')).toBe(true);
     });
 
-    it('respects maxPly', () => {
+    it('optional maxPly still limits walks when provided', () => {
         const shallow = collectOpponentNodes({
             pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 *',
             color: 'white',
             maxPly: 1,
         });
-        expect(shallow.every((n) => n.ply < 1)).toBe(true);
-        // ply 0 is start (white) — skipped; no opponent node reached within maxPly 1
-        // After e4 ply becomes 1, which is not < maxPly for further walk, but the node at ply 1
-        // is collected when ply (0) < maxPly before walking into e4... Actually:
-        // walk(null, 0): ply 0 < 1, siblings=[e4], side=w not opponent, walk(e4, 1):
-        // walk(e4, 1): ply 1 >= 1, return. So no opponent nodes.
         expect(shallow).toEqual([]);
+    });
+
+    it('omitting maxPly walks the full repertoire tree', () => {
+        const nodes = collectOpponentNodes({
+            pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *',
+            color: 'white',
+        });
+        expect(nodes.some((n) => n.ply === 5)).toBe(true);
+        expect(nodes.every((n) => n.fen.split(' ')[1] === 'b')).toBe(true);
     });
 });

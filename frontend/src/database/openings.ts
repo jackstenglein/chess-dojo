@@ -40,7 +40,6 @@ export {
     FREE_MOVE_CAP_PER_COLOR,
     COVERAGE_MIN_GAMES,
     COVERAGE_X_PERCENT,
-    coverageMaxPlyForCohort,
     lichessBracketsForCohort,
 } from '@jackstenglein/chess-dojo-common/src/openings/config';
 

@@ -1,11 +1,17 @@
 import { Chess, Move } from '@jackstenglein/chess';
-import {
-    COVERAGE_MIN_GAMES,
-    COVERAGE_X_PERCENT,
-    coverageMaxPlyForCohort,
-} from './config';
+import { COVERAGE_MIN_GAMES, COVERAGE_X_PERCENT } from './config';
 import { ignoredGapKey, OpeningColor } from './database';
 import { normalizeOpeningFen, siblingMoves } from './pgnStats';
+
+/** True when an optional ply cap is set and this ply is at/past it. */
+function pastMaxPly(ply: number, maxPly: number | undefined): boolean {
+    return maxPly !== undefined && ply >= maxPly;
+}
+
+/** True when an optional ply cap is explicitly disabled (≤0). */
+function maxPlyDisabled(maxPly: number | undefined): boolean {
+    return maxPly !== undefined && maxPly <= 0;
+}
 
 /** Lichess explorer move counts needed for gap detection. */
 export interface CoverageExplorerMove {
@@ -298,7 +304,11 @@ export function subtreeCompletion(params: {
     san: string;
     /** Ply of the opponent-to-move position where `san` is played. */
     ply: number;
-    maxPly: number;
+    /**
+     * Optional depth limit for tests. Omit for unlimited (production):
+     * walks stop only via qualifying thresholds on the caller side.
+     */
+    maxPly?: number;
     explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
     positionGamesByFen?: ReadonlyMap<string, number>;
     pathReachByFen: ReadonlyMap<string, number>;
@@ -308,7 +318,7 @@ export function subtreeCompletion(params: {
     minGames?: number;
 }): SubtreeCompletion {
     const trimmed = params.pgn.trim();
-    if (!trimmed || params.maxPly <= 0) {
+    if (!trimmed || maxPlyDisabled(params.maxPly)) {
         return { coveredWeight: 0, targetWeight: 0, completion: 1 };
     }
 
@@ -326,7 +336,7 @@ export function subtreeCompletion(params: {
     let targetWeight = 0;
 
     const walk = (parent: Move, ply: number) => {
-        if (ply >= params.maxPly) {
+        if (pastMaxPly(ply, params.maxPly)) {
             return;
         }
 
@@ -444,7 +454,8 @@ export function listCoverageMovesAtPosition(params: {
     subtree?: {
         pgn: string;
         color: OpeningColor;
-        maxPly: number;
+        /** Optional; omit for unlimited depth. */
+        maxPly?: number;
         explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
         positionGamesByFen?: ReadonlyMap<string, number>;
         pathReachByFen: ReadonlyMap<string, number>;
@@ -476,16 +487,18 @@ export function listCoverageMovesAtPosition(params: {
  * Walks the repertoire and annotates each opponent-to-move node with `pathReach`.
  * At opponent nodes, multiplies by the explorer share of each book continuation;
  * at our nodes, multiplies by 1. Same FEN via multiple paths keeps the max reach.
+ * Omit `maxPly` for an unlimited walk of the repertoire book.
  */
 export function annotateOpponentNodesWithPathReach(params: {
     pgn: string;
     color: OpeningColor;
-    maxPly: number;
+    /** Optional depth limit for tests. Omit for unlimited. */
+    maxPly?: number;
     /** Explorer moves keyed by normalized FEN. */
     explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
 }): Array<OpponentNode & { pathReach: number }> {
     const trimmed = params.pgn.trim();
-    if (!trimmed || params.maxPly <= 0) {
+    if (!trimmed || maxPlyDisabled(params.maxPly)) {
         return [];
     }
 
@@ -497,7 +510,7 @@ export function annotateOpponentNodesWithPathReach(params: {
     >();
 
     const walk = (parent: Move | null, ply: number, reach: number) => {
-        if (ply >= params.maxPly) {
+        if (pastMaxPly(ply, params.maxPly)) {
             return;
         }
 
@@ -549,16 +562,18 @@ export function annotateOpponentNodesWithPathReach(params: {
 }
 
 /**
- * Walks a repertoire tree and collects unique opponent-to-move nodes up to `maxPly`.
+ * Walks a repertoire tree and collects unique opponent-to-move nodes.
  * For a white repertoire, opponent nodes are positions with black to move (and vice versa).
+ * Omit `maxPly` to walk the entire book; pass it only for tests or drill helpers.
  */
 export function collectOpponentNodes(params: {
     pgn: string;
     color: OpeningColor;
-    maxPly: number;
+    /** Optional depth limit. Omit for unlimited (full repertoire tree). */
+    maxPly?: number;
 }): OpponentNode[] {
     const trimmed = params.pgn.trim();
-    if (!trimmed || params.maxPly <= 0) {
+    if (!trimmed || maxPlyDisabled(params.maxPly)) {
         return [];
     }
 
@@ -567,7 +582,7 @@ export function collectOpponentNodes(params: {
     const byFen = new Map<string, OpponentNode & { book: Set<string> }>();
 
     const walk = (parent: Move | null, ply: number) => {
-        if (ply >= params.maxPly) {
+        if (pastMaxPly(ply, params.maxPly)) {
             return;
         }
 
@@ -610,20 +625,154 @@ export function collectOpponentNodes(params: {
 }
 
 /**
- * Convenience: opponent nodes for a cohort using the shared coverage max-ply table.
+ * Opponent nodes for coverage. Walks the full repertoire (no cohort ply cap).
+ * `cohort` is unused (ratings stay cohort-based at the explorer fetch layer).
+ * Pass `maxPlyOverride` only for tests.
  */
 export function collectOpponentNodesForCohort(params: {
     pgn: string;
     color: OpeningColor;
-    cohort: string | undefined;
+    cohort?: string | undefined;
     maxPlyOverride?: number;
 }): OpponentNode[] {
-    const maxPly = params.maxPlyOverride ?? coverageMaxPlyForCohort(params.cohort);
     return collectOpponentNodes({
         pgn: params.pgn,
         color: params.color,
-        maxPly,
+        maxPly: params.maxPlyOverride,
     });
+}
+
+/** One scanned opponent node with explorer data and cumulative path reach. */
+export type ScannedOpponentNode = OpponentNode & {
+    explorerMoves: CoverageExplorerMove[];
+    positionGames: number;
+    pathReach: number;
+};
+
+/**
+ * Walks the repertoire book, fetching explorer data for opponent nodes.
+ * Stops descending a branch when cumulative path reach falls below `xPercent`
+ * or when the position sample is below `minGames` (nothing deeper can qualify).
+ * Fetches are sequential; callers should supply a cached `fetchExplorerMoves`.
+ */
+export function scanOpponentCoverageTree(params: {
+    pgn: string;
+    color: OpeningColor;
+    fetchExplorerMoves: (fen: string) => Promise<CoverageExplorerMove[]>;
+    xPercent?: number;
+    minGames?: number;
+    /** Optional depth limit for tests. Omit for unlimited. */
+    maxPly?: number;
+    shouldCancel?: () => boolean;
+}): Promise<ScannedOpponentNode[]> {
+    const trimmed = params.pgn.trim();
+    if (!trimmed || maxPlyDisabled(params.maxPly)) {
+        return Promise.resolve([]);
+    }
+
+    const xPercent = params.xPercent ?? COVERAGE_X_PERCENT;
+    const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
+    const chess = new Chess({ pgn: trimmed });
+    const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
+    const byFen = new Map<
+        string,
+        ScannedOpponentNode & { book: Set<string> }
+    >();
+
+    const walk = async (parent: Move | null, ply: number, reach: number): Promise<void> => {
+        if (params.shouldCancel?.() || pastMaxPly(ply, params.maxPly)) {
+            return;
+        }
+
+        const fen =
+            parent === null
+                ? normalizeOpeningFen(chess.setUpFen())
+                : normalizeOpeningFen(parent.fen);
+        const sideToMove = fen.split(' ')[1];
+        const isOpponent = sideToMove !== ourSide;
+        const siblings = siblingMoves(chess, parent);
+
+        if (!isOpponent) {
+            for (const move of siblings) {
+                await walk(move, ply + 1, reach);
+                if (params.shouldCancel?.()) {
+                    return;
+                }
+            }
+            return;
+        }
+
+        // Cumulative % cannot recover deeper in this branch.
+        if (reach * 100 < xPercent) {
+            return;
+        }
+
+        const existing = byFen.get(fen);
+        if (existing && reach <= existing.pathReach) {
+            // Already explored this position with equal/better reach — still merge books.
+            for (const move of siblings) {
+                existing.book.add(move.san);
+            }
+            existing.bookSans = [...existing.book];
+            return;
+        }
+
+        const explorerMoves = existing?.explorerMoves ?? (await params.fetchExplorerMoves(fen));
+        if (params.shouldCancel?.()) {
+            return;
+        }
+        const positionGames =
+            existing?.positionGames ??
+            explorerMoves.reduce((sum, m) => sum + m.white + m.black + m.draws, 0);
+
+        if (existing) {
+            for (const move of siblings) {
+                existing.book.add(move.san);
+            }
+            existing.bookSans = [...existing.book];
+            existing.pathReach = Math.max(existing.pathReach, reach);
+        } else {
+            const book = new Set(siblings.map((move) => move.san));
+            byFen.set(fen, {
+                fen,
+                ply,
+                book,
+                bookSans: [...book],
+                explorerMoves,
+                positionGames,
+                pathReach: reach,
+            });
+        }
+
+        // Sample only shrinks along a line — nothing deeper can meet minGames.
+        if (positionGames < minGames) {
+            return;
+        }
+
+        for (const move of siblings) {
+            const nextReach = reach * explorerMoveShare(explorerMoves, move.san, positionGames);
+            if (nextReach * 100 < xPercent) {
+                continue;
+            }
+            await walk(move, ply + 1, nextReach);
+            if (params.shouldCancel?.()) {
+                return;
+            }
+        }
+    };
+
+    return walk(null, 0, 1).then(() =>
+        [...byFen.values()].map(
+            ({ fen, ply, bookSans, explorerMoves, positionGames, pathReach }) => ({
+                fen,
+                ply,
+                bookSans,
+                explorerMoves,
+                positionGames,
+                pathReach,
+            }),
+        ),
+    );
 }
 
 /**
