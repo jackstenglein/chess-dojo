@@ -4,6 +4,7 @@ import {
     OpeningCallerRole,
     OpeningColor,
     OpeningCoverageOverridesSchema,
+    OpeningCoverageSummarySchema,
     OpeningRepertoireSchema,
     OpeningRepertoireSummarySchema,
     OpeningVisibility,
@@ -35,6 +36,8 @@ export const UpdateOpeningRepertoireSchema = z
         pgn: z.string().optional(),
         /** Per-repertoire coverage overrides (e.g. gap cumulative % threshold). */
         coverage: OpeningCoverageOverridesSchema.optional(),
+        /** Cached overall coverage completion for list pages. */
+        coverageSummary: OpeningCoverageSummarySchema.optional(),
         /** Optimistic concurrency — must match current `updatedAt`. */
         expectedUpdatedAt: z.iso.datetime().optional(),
     })
@@ -44,7 +47,8 @@ export const UpdateOpeningRepertoireSchema = z
             val.active !== undefined ||
             val.visibility !== undefined ||
             val.pgn !== undefined ||
-            val.coverage !== undefined,
+            val.coverage !== undefined ||
+            val.coverageSummary !== undefined,
         { message: 'At least one field to update is required' },
     );
 
