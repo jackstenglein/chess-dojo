@@ -2022,7 +2022,7 @@ function route() {
   if (view === 'standing') return (location.hash = '#/leaderboard'); // old name
   if (view === 'practice') return (location.hash = '#/custom'); // old name
   const nav = isHub ? 'home' : view === 'weekly' ? 'stats'
-    : ['sessions', 'leaderboard', 'custom', 'review', 'stats', 'about', 'info', 'top', 'feed'].includes(view) ? view
+    : ['next', 'sessions', 'leaderboard', 'custom', 'review', 'stats', 'about', 'info', 'top', 'feed'].includes(view) ? view
     : ['placement', 'calibrate', 'placed'].includes(view) && TRACKS[key] ? key : tr; // placement: light up the tab being placed
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
   activeNav = nav; // the tab ratings in the top bar and side panel light up only on that tab's pages
@@ -2045,6 +2045,7 @@ function route() {
   if (view === 'stats') return showStats();
   if (view === 'weekly') return (location.hash = '#/stats/weekly'); // old address
   if (view === 'custom') return showPractice();
+  if (view === 'next') return startNextRun();
   if (view === 'review') return showReview();
   if (view === 'placement' || view === 'calibrate') return showCalibration(key || 'tactics');
   if (view === 'placement-history') return showPlacementHistory();
@@ -2847,6 +2848,137 @@ function showSpecialtyPicker(opts = {}) {
   };
   render();
   $app.replaceChildren(page);
+}
+
+// ---- Next up (route #/next): one tap to keep going -------------------------------------------
+// Ten puzzles picked for you, a healthy mix of Openings, Middlegames and Endgames. Each comes from
+// where you are on a ladder (your next set there), and weaker tabs and weaker themes come up more.
+const NEXT_TRACKS = ['openings', 'tactics', 'endgames'];
+const wPick = (xs, w) => {
+  const ws = xs.map(w);
+  let r = Math.random() * sum(ws);
+  for (let i = 0; i < xs.length; i++) if ((r -= ws[i]) < 0) return xs[i];
+  return xs.at(-1);
+};
+// The tabs Next up mixes: the ones you've been placed in (placement puzzles don't come from ladders).
+const nextTracks = () => NEXT_TRACKS.filter((tr) => indexes[tr] && calibrationStatus(tr).done && !tabLocked(tr));
+// The themes Next up draws from in one tab: your repertoire for Openings, else the stage you're on.
+function nextThemes(tr) {
+  const was = track;
+  setTrack(tr);
+  try {
+    catchUpPlacement(tr); // ladders start where your rating put you
+    const all = tr === 'openings'
+      ? [...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))
+      : stageProgress(activeStage()).keys;
+    const open = all.filter((k) => clearedCount(k) < themeMeta(k).sets);
+    return open.length ? open : all;
+  } finally {
+    setTrack(was);
+  }
+}
+// More puzzles from a tab the further its rating is below your average: 1x at or above it, up to 3x.
+function nextTrackWeights(trs) {
+  const r = Object.fromEntries(trs.map((tr) => [tr, trackRating(tr)]));
+  const rated = trs.filter((tr) => r[tr].calibrated);
+  const mean = rated.length ? sum(rated.map((tr) => r[tr].exact)) / rated.length : 0;
+  return Object.fromEntries(trs.map((tr) => [tr, r[tr].calibrated ? 1 + Math.min(2, Math.max(0, (mean - r[tr].exact) / 100)) : 1]));
+}
+// A theme's weight from its strength score (0 weak to 100 strong): 2.4x for the weakest, 0.4x for
+// the strongest, a bit over 1x for themes without enough puzzles yet to tell.
+const nextThemeWeight = (st) => (st?.score == null ? 1.2 : 0.4 + (100 - st.score) / 50);
+// One unsolved puzzle from the theme's next set (or the two after it), not already in this run.
+async function nextPuzzleIn(tr, key, taken) {
+  const theme = await loadTheme(key, tr);
+  const total = theme.sets.length;
+  const tp = store(tr)[key];
+  // Never played: start at the first set around your rating in this tab.
+  const rating = trackRating(tr).rating;
+  const from = tp ? nextFlat(tp, total) : Math.max(0, theme.sets.findIndex((st) => st.max > rating - 100));
+  for (let f = from; f < Math.min(total, from + 3); f++) {
+    const p = livePuzzles(theme.sets[f].puzzles).find((q) => !isSolved(q.id) && !taken.has(q.id));
+    if (p) return { ...p, key, track: tr };
+  }
+  return null;
+}
+async function nextPuzzles() {
+  const themes = Object.fromEntries(nextTracks().map((tr) => [tr, nextThemes(tr)]));
+  let live = Object.keys(themes).filter((tr) => themes[tr].length);
+  if (!live.length) return [];
+  const tw = nextTrackWeights(live);
+  // At least two from each tab, the rest by weight.
+  const slots = Object.fromEntries(live.map((tr) => [tr, live.length > 1 ? 2 : 0]));
+  for (let left = SET_SIZE - sum(Object.values(slots)); left > 0; left--) slots[wPick(live, (tr) => tw[tr])]++;
+  const taken = new Set();
+  const byTrack = {};
+  for (const tr of live) {
+    const st = strengths(tr);
+    const uses = {};
+    const cap = Math.max(2, Math.ceil(slots[tr] / themes[tr].length)); // spread over the themes
+    const out = (byTrack[tr] = []);
+    while (out.length < slots[tr]) {
+      const cands = themes[tr].filter((k) => (uses[k] ?? 0) < cap);
+      if (!cands.length) break;
+      const key = wPick(cands, (k) => nextThemeWeight(st[k]));
+      const p = await nextPuzzleIn(tr, key, taken);
+      if (!p) { themes[tr] = themes[tr].filter((k) => k !== key); continue; }
+      taken.add(p.id);
+      uses[key] = (uses[key] ?? 0) + 1;
+      out.push(p);
+    }
+  }
+  // Rotate the tabs: never the same tab twice in a row while another still has puzzles.
+  const run = [];
+  let last = null;
+  live = live.filter((tr) => byTrack[tr].length);
+  while (live.length) {
+    const others = live.filter((tr) => tr !== last);
+    const tr = wPick(others.length ? others : live, (t) => byTrack[t].length);
+    run.push(byTrack[tr].shift());
+    last = tr;
+    live = live.filter((t) => byTrack[t].length);
+  }
+  return run;
+}
+async function startNextRun() {
+  const trs = nextTracks();
+  // Not placed anywhere yet: keep going means the next placement.
+  if (!trs.length) {
+    const tr = NEXT_TRACKS.find((t) => indexes[t] && !calibrationStatus(t).done) ?? 'openings';
+    return void location.replace(`#/placement/${tr}`);
+  }
+  $app.replaceChildren(el('<div class="loading">Picking your next puzzles…</div>'));
+  const pick = await nextPuzzles().catch(() => []);
+  if (location.hash !== '#/next') return; // went somewhere else while loading
+  if (!pick.length) {
+    toast('Nothing left to pick right now. Choose a ladder to keep going.');
+    return void location.replace('#');
+  }
+  cleanupBoard();
+  const tabs = [...new Set(pick.map((p) => p.track))].map((tr) => TRACKS[tr].label);
+  playRun({
+    mode: 'practice',
+    puzzles: pick,
+    backHref: '#',
+    backLabel: 'Dashboard',
+    head: `<h2>Next up</h2><div class="set-sub">${esc(tabs.join(' · '))} · more of your weaker areas</div>`,
+    rule: 'A mix from your ladders, weighted toward what you find hardest. Solving one marks it done in its ladder set too.',
+    finish: (sum) => runResult(sum, pick, {
+      title: 'Next up done',
+      again: ['Next 10', () => startNextRun()],
+      back: ['Dashboard', () => (location.hash = '#')],
+    }),
+  });
+}
+// Dashboard: the one button to keep going.
+function nextUpCard() {
+  if (!NEXT_TRACKS.some((tr) => indexes[tr])) return '';
+  const placed = nextTracks().length > 0;
+  return `<section class="next-card">
+    <div><h3>Next up</h3><p>${placed ? '10 puzzles, a mix of Openings, Middlegames and Endgames, with more of your weaker areas.' : 'Keep going with your placement puzzles.'}</p></div>
+    <a class="btn primary" href="#/next">▶ ${placed ? 'Keep going' : 'Continue placement'}</a>
+  </section>
+  <a class="next-fab" href="#/next" aria-label="Next up">▶ Next up</a>`;
 }
 
 // ---- Custom (route #/custom): random puzzles from a range you choose ----------------
@@ -3756,6 +3888,7 @@ async function showHub() {
   const page = el(`<div class="hub">
     <h1 class="sr-only">Dashboard</h1>
     ${warmupCard()}
+    ${nextUpCard()}
     ${done ? ratingsPanel() : welcomePanel(cal)}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
