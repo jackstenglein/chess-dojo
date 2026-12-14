@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     annotateOpponentNodesWithPathReach,
+    computeRepertoireCoverageCompletion,
     listCoverageMovesAtPosition,
     listQualifyingOpponentMoves,
     subtreeCompletion,
@@ -197,5 +198,41 @@ describe('listCoverageMovesAtPosition', () => {
         expect(e5?.completion).toBeCloseTo(25 / 70, 5);
         expect(c5?.kind).toBe('gap');
         expect(c5?.completion).toBe(0);
+    });
+});
+
+describe('computeRepertoireCoverageCompletion', () => {
+    it('sums qualifying moves across the whole tree (root-level completion)', () => {
+        const pgn = '1. e4 e5 2. Nf3 Nc6 3. Bb5 *';
+        const explorerByFen = new Map([
+            [afterE4, e4Moves],
+            [afterNf3, nf3Moves],
+            [afterBb5, bb5Moves],
+        ]);
+        const positionGamesByFen = new Map([
+            [afterE4, 400],
+            [afterNf3, 400],
+            [afterBb5, 200],
+        ]);
+        const annotated = annotateOpponentNodesWithPathReach({
+            pgn,
+            color: OpeningColor.white,
+            maxPly: 10,
+            explorerByFen,
+        });
+
+        const result = computeRepertoireCoverageCompletion({
+            nodes: annotated,
+            explorerByFen,
+            positionGamesByFen,
+            xPercent: 5,
+            minGames: 50,
+        });
+
+        // afterE4: e5 50 covered + c5 50 gap; afterNf3: Nc6 25 + Nf6 25; afterBb5: a6 20
+        // target 170, covered 75 → 75/170
+        expect(result.targetWeight).toBeCloseTo(170, 5);
+        expect(result.coveredWeight).toBeCloseTo(75, 5);
+        expect(result.completion).toBeCloseTo(75 / 170, 5);
     });
 });

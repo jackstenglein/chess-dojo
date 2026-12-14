@@ -122,6 +122,8 @@ export async function updateRepertoire(
         .set('visibility', request.visibility)
         .set('pgn', request.pgn)
         .set('moveCount', request.pgn !== undefined ? nextMoveCount : undefined)
+        .set('coverage', request.coverage)
+        .set('coverageSummary', request.coverageSummary)
         .condition(condition)
         .table(repertoiresTable)
         .return('ALL_NEW');

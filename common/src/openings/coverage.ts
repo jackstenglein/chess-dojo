@@ -378,6 +378,56 @@ export function subtreeCompletion(params: {
 }
 
 /**
+ * Overall repertoire coverage: sum of qualifying opponent moves across the tree
+ * (same weights as per-move completion bars). Empty target → 100%.
+ */
+export function computeRepertoireCoverageCompletion(params: {
+    nodes: Array<{
+        fen: string;
+        ply: number;
+        bookSans: Iterable<string>;
+        pathReach: number;
+    }>;
+    explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
+    positionGamesByFen?: ReadonlyMap<string, number>;
+    ignoredGaps?: Iterable<string>;
+    xPercent?: number;
+    minGames?: number;
+}): SubtreeCompletion {
+    let coveredWeight = 0;
+    let targetWeight = 0;
+
+    for (const node of params.nodes) {
+        const qualifying = listQualifyingOpponentMoves({
+            fen: node.fen,
+            ply: node.ply,
+            bookSans: node.bookSans,
+            explorerMoves: params.explorerByFen.get(node.fen) ?? [],
+            ignoredGaps: params.ignoredGaps,
+            xPercent: params.xPercent,
+            minGames: params.minGames,
+            positionGames: params.positionGamesByFen?.get(node.fen),
+            pathReach: node.pathReach,
+        });
+        for (const row of qualifying) {
+            targetWeight += row.percent;
+            if (row.kind === 'covered') {
+                coveredWeight += row.percent;
+            }
+        }
+    }
+
+    if (targetWeight <= 0) {
+        return { coveredWeight: 0, targetWeight: 0, completion: 1 };
+    }
+    return {
+        coveredWeight,
+        targetWeight,
+        completion: coveredWeight / targetWeight,
+    };
+}
+
+/**
  * Gaps + covered qualifying moves at one position, with subtree completion on covered rows.
  */
 export function listCoverageMovesAtPosition(params: {

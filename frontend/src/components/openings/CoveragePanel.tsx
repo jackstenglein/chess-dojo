@@ -20,6 +20,7 @@ import { restorePgn } from '@/board/pgn/restorePgn';
 import {
     annotateOpponentNodesWithPathReach,
     collectOpponentNodesForCohort,
+    computeRepertoireCoverageCompletion,
     detectGapsAtPosition,
     listCoverageMovesAtPosition,
     type CoverageExplorerMove,
@@ -328,6 +329,63 @@ export default function CoveragePanel({
             };
         });
     }, [treeMaps, dismissed, xPercent]);
+
+    // Persist overall completion after a successful repertoire scan (for /openings list).
+    const summarySaveKeyRef = useRef('');
+    useEffect(() => {
+        if (!canEdit || !treeMaps || scanning) {
+            return;
+        }
+        const overall = computeRepertoireCoverageCompletion({
+            nodes: treeMaps.annotated,
+            explorerByFen: treeMaps.explorerByFen,
+            positionGamesByFen: treeMaps.positionGamesByFen,
+            ignoredGaps: dismissed,
+            xPercent,
+            minGames: COVERAGE_MIN_GAMES,
+        });
+        const completionPercent = Math.round(overall.completion * 1000) / 10;
+        const existing = repertoire.coverageSummary;
+        if (
+            existing &&
+            existing.moveCount === repertoire.moveCount &&
+            existing.xPercent === xPercent &&
+            Math.abs(existing.completionPercent - completionPercent) < 0.15
+        ) {
+            return;
+        }
+        const key = `${repertoire.owner}/${repertoire.id}|${repertoire.moveCount}|${xPercent}|${completionPercent}`;
+        if (summarySaveKeyRef.current === key) {
+            return;
+        }
+        summarySaveKeyRef.current = key;
+        void api
+            .updateOpening(repertoire.owner, repertoire.id, {
+                coverageSummary: {
+                    completionPercent,
+                    xPercent,
+                    moveCount: repertoire.moveCount,
+                    computedAt: new Date().toISOString(),
+                },
+            })
+            .then((resp) => onUpdated(resp.data.repertoire))
+            .catch(() => {
+                // Allow a retry on the next effect pass.
+                summarySaveKeyRef.current = '';
+            });
+    }, [
+        api,
+        canEdit,
+        treeMaps,
+        scanning,
+        dismissed,
+        xPercent,
+        repertoire.owner,
+        repertoire.id,
+        repertoire.moveCount,
+        repertoire.coverageSummary,
+        onUpdated,
+    ]);
 
     const normalizedFen = fen.trim() ? normalizeOpeningFen(fen) : '';
     const current = positions.find((p) => p.fen === normalizedFen);

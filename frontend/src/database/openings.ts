@@ -11,6 +11,7 @@ export {
     repertoireShareKey,
     srsPartitionKey,
     type OpeningCoverageOverrides,
+    type OpeningCoverageSummary,
     type OpeningProvenance,
     type OpeningRepertoire,
     type OpeningRepertoireSummary,

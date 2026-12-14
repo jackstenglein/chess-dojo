@@ -2,9 +2,11 @@
 
 import { Link } from '@/components/navigation/Link';
 import {
+    COVERAGE_X_PERCENT,
     OpeningColor,
     OpeningRepertoireSummary,
 } from '@/database/openings';
+import { Delete } from '@mui/icons-material';
 import {
     FormControlLabel,
     IconButton,
@@ -16,7 +18,6 @@ import {
     Switch,
     Typography,
 } from '@mui/material';
-import { Delete } from '@mui/icons-material';
 
 interface RepertoireListByColorProps {
     color: OpeningColor;
@@ -24,6 +25,25 @@ interface RepertoireListByColorProps {
     onToggleActive: (rep: OpeningRepertoireSummary, active: boolean) => void;
     onDelete?: (rep: OpeningRepertoireSummary) => void;
     busyId?: string;
+}
+
+function coverageSecondary(rep: OpeningRepertoireSummary): string {
+    const xPercent = rep.coverage?.xPercent ?? COVERAGE_X_PERCENT;
+    const target = `Targets moves in ≥${xPercent}% of games`;
+    const summary = rep.coverageSummary;
+    if (!summary) {
+        return `${rep.moveCount} moves · ${rep.visibility} · ${target} · Coverage not computed yet`;
+    }
+    const stale =
+        summary.moveCount !== rep.moveCount || summary.xPercent !== xPercent;
+    const covered = stale
+        ? `Coverage ${formatPercent(summary.completionPercent)}% (stale — open to refresh)`
+        : `Coverage ${formatPercent(summary.completionPercent)}%`;
+    return `${rep.moveCount} moves · ${rep.visibility} · ${target} · ${covered}`;
+}
+
+function formatPercent(value: number): string {
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 /**
@@ -92,7 +112,7 @@ export default function RepertoireListByColor({
                         >
                             <ListItemText
                                 primary={rep.name}
-                                secondary={`${rep.moveCount} moves · ${rep.visibility}`}
+                                secondary={coverageSecondary(rep)}
                             />
                         </ListItemButton>
                     </ListItem>
