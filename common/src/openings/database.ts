@@ -32,7 +32,8 @@ export const OpeningCallerRole = z.enum(['OWNER', 'VIEWER', 'EDITOR']);
 
 export type OpeningCallerRole = z.infer<typeof OpeningCallerRole>;
 
-const coverageOverridesSchema = z.object({
+/** Optional per-repertoire coverage overrides (threshold / depth). */
+export const OpeningCoverageOverridesSchema = z.object({
     /** Override for COVERAGE_X_PERCENT (0–100). */
     xPercent: z.number().min(0).max(100).optional(),
     /** Override for per-cohort max ply. */
@@ -40,7 +41,7 @@ const coverageOverridesSchema = z.object({
 });
 
 /** Optional per-repertoire coverage overrides. */
-export type OpeningCoverageOverrides = z.infer<typeof coverageOverridesSchema>;
+export type OpeningCoverageOverrides = z.infer<typeof OpeningCoverageOverridesSchema>;
 
 const provenanceSchema = z.discriminatedUnion('type', [
     z.object({
@@ -104,7 +105,7 @@ export const OpeningRepertoireSchema = z.object({
     ignoredGaps: z.string().array().optional(),
 
     /** Optional coverage overrides for this repertoire. */
-    coverage: coverageOverridesSchema.optional(),
+    coverage: OpeningCoverageOverridesSchema.optional(),
 
     /** Optional last-snapshot / add provenance. */
     provenance: provenanceSchema.optional(),
