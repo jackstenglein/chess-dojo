@@ -33,7 +33,7 @@ export function getTimeZonedDate(
     timezone?: string,
     direction: 'forward' | 'backward' = 'backward',
 ) {
-    if (!timezone || !timezoneOffsets[timezone]) {
+    if (!timezone || timezoneOffsets[timezone] === undefined) {
         return date;
     }
 
