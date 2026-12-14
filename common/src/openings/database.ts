@@ -32,11 +32,14 @@ export const OpeningCallerRole = z.enum(['OWNER', 'VIEWER', 'EDITOR']);
 
 export type OpeningCallerRole = z.infer<typeof OpeningCallerRole>;
 
-/** Optional per-repertoire coverage overrides (threshold / depth). */
+/** Optional per-repertoire coverage overrides (threshold). */
 export const OpeningCoverageOverridesSchema = z.object({
     /** Override for COVERAGE_X_PERCENT (0–100). */
     xPercent: z.number().min(0).max(100).optional(),
-    /** Override for per-cohort max ply. */
+    /**
+     * Deprecated / ignored. Coverage no longer uses a ply depth cap;
+     * walks stop on min-games / cumulative % only. Kept for stored docs.
+     */
     maxPly: z.number().int().positive().optional(),
 });
 

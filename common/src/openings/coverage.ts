@@ -1,11 +1,17 @@
 import { Chess, Move } from '@jackstenglein/chess';
-import {
-    COVERAGE_MIN_GAMES,
-    COVERAGE_X_PERCENT,
-    coverageMaxPlyForCohort,
-} from './config';
+import { COVERAGE_MIN_GAMES, COVERAGE_X_PERCENT } from './config';
 import { ignoredGapKey, OpeningColor } from './database';
 import { normalizeOpeningFen, siblingMoves } from './pgnStats';
+
+/** True when an optional ply cap is set and this ply is at/past it. */
+function pastMaxPly(ply: number, maxPly: number | undefined): boolean {
+    return maxPly !== undefined && ply >= maxPly;
+}
+
+/** True when an optional ply cap is explicitly disabled (≤0). */
+function maxPlyDisabled(maxPly: number | undefined): boolean {
+    return maxPly !== undefined && maxPly <= 0;
+}
 
 /** Lichess explorer move counts needed for gap detection. */
 export interface CoverageExplorerMove {
@@ -113,16 +119,18 @@ export function detectGapsAtPosition(params: {
 }
 
 /**
- * Walks a repertoire tree and collects unique opponent-to-move nodes up to `maxPly`.
+ * Walks a repertoire tree and collects unique opponent-to-move nodes.
  * For a white repertoire, opponent nodes are positions with black to move (and vice versa).
+ * Omit `maxPly` to walk the entire book; pass it only for tests.
  */
 export function collectOpponentNodes(params: {
     pgn: string;
     color: OpeningColor;
-    maxPly: number;
+    /** Optional depth limit. Omit for unlimited (full repertoire tree). */
+    maxPly?: number;
 }): OpponentNode[] {
     const trimmed = params.pgn.trim();
-    if (!trimmed || params.maxPly <= 0) {
+    if (!trimmed || maxPlyDisabled(params.maxPly)) {
         return [];
     }
 
@@ -131,7 +139,7 @@ export function collectOpponentNodes(params: {
     const byFen = new Map<string, OpponentNode & { book: Set<string> }>();
 
     const walk = (parent: Move | null, ply: number) => {
-        if (ply >= params.maxPly) {
+        if (pastMaxPly(ply, params.maxPly)) {
             return;
         }
 
@@ -176,18 +184,19 @@ export function collectOpponentNodes(params: {
 }
 
 /**
- * Convenience: opponent nodes for a cohort using the shared coverage max-ply table.
+ * Opponent nodes for coverage. Walks the full repertoire (no cohort ply cap).
+ * `cohort` is unused (ratings stay cohort-based at the explorer fetch layer).
+ * Pass `maxPlyOverride` only for tests.
  */
 export function collectOpponentNodesForCohort(params: {
     pgn: string;
     color: OpeningColor;
-    cohort: string | undefined;
+    cohort?: string | undefined;
     maxPlyOverride?: number;
 }): OpponentNode[] {
-    const maxPly = params.maxPlyOverride ?? coverageMaxPlyForCohort(params.cohort);
     return collectOpponentNodes({
         pgn: params.pgn,
         color: params.color,
-        maxPly,
+        maxPly: params.maxPlyOverride,
     });
 }
