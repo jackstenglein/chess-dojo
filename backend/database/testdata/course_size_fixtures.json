@@ -1,0 +1,124 @@
+[
+  {
+    "name": "member-minimal",
+    "course": {
+      "type": "MEMBER",
+      "id": "8f0c2a4e-5d1b-4c3a-9e7f-1a2b3c4d5e6f",
+      "owner": "memberA",
+      "ownerDisplayName": "Member A",
+      "name": "My first course",
+      "color": "None",
+      "status": "DRAFT"
+    }
+  },
+  {
+    "name": "member-unicode-pgns",
+    "course": {
+      "type": "MEMBER",
+      "id": "0e4d7b9a-3c2f-4a1e-8b6d-5f4e3d2c1b0a",
+      "owner": "memberA",
+      "ownerDisplayName": "Mëmber Ä",
+      "name": "Königsindisch — Grundideen",
+      "description": "",
+      "color": "Black",
+      "status": "PUBLISHED",
+      "allowExport": true,
+      "defaultMode": "solve",
+      "kind": "opening",
+      "chapters": [
+        {
+          "name": "Hauptvariante",
+          "thumbnailFen": "",
+          "thumbnailOrientation": "black",
+          "modules": [
+            {
+              "id": "sec-1",
+              "name": "Hauptvariante",
+              "type": "PGN_VIEWER",
+              "description": "",
+              "postscript": "",
+              "videoUrls": null,
+              "pgns": [
+                "[Event \"Königsindisch 1\"]\n[StudyItem \"a1b2\"]\n[StudyMode \"solve\"]\n[FEN \"rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3\"]\n\n3. Nc3 Bg7 { [%dojoHint \"Fianchetto zuerst ♗\"] } 4. e4 d6 { Ein Klassiker — schwarz wartet. } *",
+                "[Event \"Königsindisch 2\"]\n[StudyItem \"c3d4\"]\n\n1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 { [%dojoWrong \"exd5? verliert Zeit 😬\"] } *"
+              ],
+              "coach": "",
+              "positions": null,
+              "boardOrientation": "black"
+            },
+            {
+              "id": "sec-1-b",
+              "name": "",
+              "type": "EXERCISES",
+              "description": "",
+              "postscript": "",
+              "videoUrls": [],
+              "pgns": ["[Event \"Übung\"]\n\n1. d4 Nf6 2. c4 g6 *"],
+              "coach": "JESSE",
+              "positions": [],
+              "boardOrientation": ""
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "dojo-catalogue",
+    "course": {
+      "type": "OPENING",
+      "id": "dojo-sicilian",
+      "owner": "jesse",
+      "ownerDisplayName": "Jesse",
+      "stripeId": "acct_1234567890",
+      "name": "Sicilian Najdorf",
+      "description": "A complete repertoire against 1. e4 for 1500-1900.",
+      "whatsIncluded": ["40 model games", "12 hours of video"],
+      "color": "Black",
+      "cohorts": ["1500-1600", "1600-1700", "1700-1800", "1800-1900"],
+      "cohortRange": "1500-1900",
+      "includedWithSubscription": false,
+      "availableForFreeUsers": true,
+      "purchaseOptions": [
+        {
+          "name": "Full course",
+          "fullPrice": 10000,
+          "currentPrice": 7999,
+          "sellingPoints": [{ "description": "Lifetime access", "included": true }],
+          "courseIds": ["dojo-sicilian", "dojo-sicilian-2"]
+        }
+      ],
+      "chapters": [
+        {
+          "name": "6. Bg5",
+          "thumbnailFen": "rnbqkb1r/1p2pppp/p2p1n2/6B1/3NP3/2N5/PPP2PPP/R2QKB1R b KQkq - 1 6",
+          "thumbnailOrientation": "black",
+          "modules": [
+            {
+              "id": "bg5-1",
+              "name": "Sparring",
+              "type": "SPARRING_POSITIONS",
+              "description": "Play these out.",
+              "postscript": "",
+              "videoUrls": ["https://youtu.be/abc"],
+              "pgns": [],
+              "coach": "",
+              "positions": [
+                {
+                  "title": "Poisoned pawn",
+                  "fen": "rnb1kb1r/1p3ppp/p2ppn2/6B1/3NPP2/1qN5/P1PQ2PP/R3KB1R w KQkq - 0 9",
+                  "limitSeconds": 600,
+                  "incrementSeconds": 5,
+                  "result": ""
+                }
+              ],
+              "boardOrientation": "black"
+            }
+          ]
+        }
+      ],
+      "imageUrl": "https://example.com/najdorf.png",
+      "status": "PUBLISHED"
+    }
+  }
+]

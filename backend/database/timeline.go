@@ -89,6 +89,9 @@ type TimelineEntry struct {
 	// The info on game submission, if this timeline entry is for a game submission
 	GameInfo *TimelineGameInfo `dynamodbav:"gameInfo,omitempty" json:"gameInfo,omitempty"`
 
+	// The study items in this entry if the study page created or edited it
+	StudyInfo *TimelineStudyInfo `dynamodbav:"studyInfo,omitempty" json:"studyInfo,omitempty"`
+
 	// The notes the user left on the timeline entry
 	Notes string `dynamodbav:"notes,omitempty" json:"notes"`
 
@@ -128,6 +131,32 @@ type TimelineGameInfo struct {
 
 	// The headers of the game
 	Headers map[string]string `dynamodbav:"headers" json:"headers"`
+}
+
+// TimelineStudyInfo lists the study items in a progress entry that the study
+// page created or edited.
+type TimelineStudyInfo struct {
+	Items []TimelineStudyItem `dynamodbav:"items,omitempty" json:"items,omitempty"`
+	// The last mark was counted, uncounted, or already undone.
+	LastMark string `dynamodbav:"lastMark,omitempty" json:"lastMark,omitempty"`
+	// Single-item entries written before daily study records.
+	ItemKey  string `dynamodbav:"itemKey,omitempty" json:"itemKey,omitempty"`
+	ItemName string `dynamodbav:"itemName,omitempty" json:"itemName,omitempty"`
+}
+
+// One study item marked done in a progress entry
+type TimelineStudyItem struct {
+	// The key of the item within the task's material
+	Key string `dynamodbav:"key" json:"key"`
+
+	// The display name of the item
+	Name string `dynamodbav:"name" json:"name"`
+
+	// The number of whole minutes recorded for this item
+	Minutes int `dynamodbav:"minutes" json:"minutes"`
+
+	// The time the user marked the item done, in RFC 3339 format
+	At string `dynamodbav:"at" json:"at"`
 }
 
 type Reaction struct {
