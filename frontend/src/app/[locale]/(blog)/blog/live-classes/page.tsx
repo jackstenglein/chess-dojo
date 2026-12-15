@@ -396,21 +396,21 @@ export default function Page() {
                     sparring partners.
                     <br />
                     <br />
-                    The first impetus then to start the Sensei Review as a permanent tier
-                    was the regret I had in leaving someone behind as I climbed up the ladder. They
-                    were part of a great group, and I felt I should facilitate that group’s
-                    continuation. It was also clear that the above two improvements would fill in
-                    the gaps for many Dojoers. Because in our original program, it was only the
-                    power users who could consistently find the courage and discipline to power
-                    through their annotations all by themselves. And it was the socially confident
-                    few who had found a training partner.
+                    The first impetus then to start the Sensei Review as a permanent tier was the
+                    regret I had in leaving someone behind as I climbed up the ladder. They were
+                    part of a great group, and I felt I should facilitate that group’s continuation.
+                    It was also clear that the above two improvements would fill in the gaps for
+                    many Dojoers. Because in our original program, it was only the power users who
+                    could consistently find the courage and discipline to power through their
+                    annotations all by themselves. And it was the socially confident few who had
+                    found a training partner.
                     <br />
                     <br />
-                    The Sensei Review group from 0 all the way to 800 has become something
-                    of a family. They watch over each other’s progress, know everyone’s strengths
-                    and weaknesses, know what I am going to yell at them for, and have celebrations
-                    when someone plays a great move. Many of these players have made the effort to
-                    meet in real life.
+                    The Sensei Review group from 0 all the way to 800 has become something of a
+                    family. They watch over each other’s progress, know everyone’s strengths and
+                    weaknesses, know what I am going to yell at them for, and have celebrations when
+                    someone plays a great move. Many of these players have made the effort to meet
+                    in real life.
                     <br />
                     <br />
                     <br />
@@ -427,14 +427,14 @@ export default function Page() {
                     <br />
                     <br />
                     This has been the story of how we came to launch our new venture on January 1st.
-                    The Sensei Review will cost $200/month and the workshops classes will
-                    cost $75/month. The more players that subscribe, the easier it will be to add
-                    time slots, tighter rating ranges and more classes – especially classes with
-                    famous instructors. Our biggest hurdle is certainly finding times that work best
-                    for as many players as possible. While participants will be able to watch videos
-                    of sessions they miss, we of course want you to make as many sessions as
-                    possible. So while our initial schedule is fixed, we will add more slots if the
-                    demand is there.
+                    The Sensei Review will cost $200/month and the workshops classes will cost
+                    $75/month. The more players that subscribe, the easier it will be to add time
+                    slots, tighter rating ranges and more classes – especially classes with famous
+                    instructors. Our biggest hurdle is certainly finding times that work best for as
+                    many players as possible. While participants will be able to watch videos of
+                    sessions they miss, we of course want you to make as many sessions as possible.
+                    So while our initial schedule is fixed, we will add more slots if the demand is
+                    there.
                     <br />
                     <br />
                     Signing up early guarantees you a spot and if you do so for Black Friday (until
