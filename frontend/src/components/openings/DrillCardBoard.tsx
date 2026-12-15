@@ -325,39 +325,29 @@ export default function DrillCardBoard({
                     </Stack>
                 )}
 
-                {status === Status.CorrectMove && (
+                {status === Status.CorrectMove && effectivePause && (
                     <Stack spacing={1}>
                         <Typography color='success.main'>
                             {revealed
                                 ? `Revealed: ${move?.san ?? bookSans[0]}`
                                 : `Correct: ${move?.san}`}
                         </Typography>
-                        {effectivePause && comment && (
-                            <Box
-                                sx={{
-                                    px: 1.5,
-                                    py: 1.25,
-                                    borderRadius: 2,
-                                    bgcolor: 'action.hover',
-                                    whiteSpace: 'pre-wrap',
-                                }}
-                            >
-                                <Typography variant='caption' color='text.secondary' fontWeight={600}>
-                                    Comment
-                                </Typography>
-                                <Typography variant='body2'>{comment}</Typography>
-                            </Box>
-                        )}
-                        {effectivePause && (
-                            <Button
-                                variant='contained'
-                                color='success'
-                                onClick={() => finish(move?.san, revealed)}
-                            >
-                                Next position
-                            </Button>
-                        )}
+                        <Button
+                            variant='contained'
+                            color='success'
+                            onClick={() => finish(move?.san, revealed)}
+                        >
+                            Next position
+                        </Button>
                     </Stack>
+                )}
+
+                {status === Status.CorrectMove && !effectivePause && (
+                    <Typography color='success.main'>
+                        {revealed
+                            ? `Revealed: ${move?.san ?? bookSans[0]}`
+                            : `Correct: ${move?.san}`}
+                    </Typography>
                 )}
 
                 {animatingReply && (

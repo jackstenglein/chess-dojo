@@ -412,10 +412,46 @@ export default function DrillSession() {
                     sx={{
                         display: 'grid',
                         gap: { xs: 2, md: 3 },
-                        gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(280px, 360px)' },
+                        gridTemplateColumns: {
+                            xs: '1fr',
+                            md: 'minmax(0, 1fr) minmax(280px, 360px)',
+                            lg: 'minmax(160px, 280px) minmax(0, 1fr) minmax(280px, 360px)',
+                        },
                         alignItems: 'start',
                     }}
                 >
+                    <Box
+                        sx={{
+                            display: { xs: 'none', lg: 'block' },
+                            minWidth: 0,
+                            pt: 0.5,
+                        }}
+                    >
+                        {boardStatus.effectivePause &&
+                            boardStatus.comment &&
+                            (boardStatus.status === Status.CorrectMove ||
+                                boardStatus.status === Status.Complete) && (
+                                <Box
+                                    sx={{
+                                        px: 1.5,
+                                        py: 1.25,
+                                        borderRadius: 2,
+                                        bgcolor: 'action.hover',
+                                        whiteSpace: 'pre-wrap',
+                                    }}
+                                >
+                                    <Typography
+                                        variant='caption'
+                                        color='text.secondary'
+                                        fontWeight={600}
+                                    >
+                                        Comment
+                                    </Typography>
+                                    <Typography variant='body2'>{boardStatus.comment}</Typography>
+                                </Box>
+                            )}
+                    </Box>
+
                     <Box>
                         {current && (
                             <DrillCardBoard
@@ -556,26 +592,45 @@ export default function DrillSession() {
                                           ? 'error.light'
                                           : 'text.primary',
                                 display: 'flex',
-                                alignItems: 'center',
-                                gap: 1.25,
+                                flexDirection: 'column',
+                                alignItems: 'stretch',
+                                gap: 1,
                                 minHeight: 52,
                             }}
                         >
-                            {statusCard.tone === 'neutral' && (
-                                <Box
-                                    sx={{
-                                        width: 14,
-                                        height: 14,
-                                        borderRadius: '50%',
-                                        border: 2,
-                                        borderColor: 'text.secondary',
-                                        flexShrink: 0,
-                                    }}
-                                />
-                            )}
-                            <Typography fontWeight={600} color='inherit'>
-                                {statusCard.text}
-                            </Typography>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                                {statusCard.tone === 'neutral' && (
+                                    <Box
+                                        sx={{
+                                            width: 14,
+                                            height: 14,
+                                            borderRadius: '50%',
+                                            border: 2,
+                                            borderColor: 'text.secondary',
+                                            flexShrink: 0,
+                                        }}
+                                    />
+                                )}
+                                <Typography fontWeight={600} color='inherit'>
+                                    {statusCard.text}
+                                </Typography>
+                            </Box>
+                            {boardStatus.effectivePause &&
+                                boardStatus.comment &&
+                                (boardStatus.status === Status.CorrectMove ||
+                                    boardStatus.status === Status.Complete) && (
+                                    <Typography
+                                        variant='body2'
+                                        color='inherit'
+                                        sx={{
+                                            display: { xs: 'block', lg: 'none' },
+                                            whiteSpace: 'pre-wrap',
+                                            opacity: 0.95,
+                                        }}
+                                    >
+                                        {boardStatus.comment}
+                                    </Typography>
+                                )}
                         </Box>
 
                         <Box
