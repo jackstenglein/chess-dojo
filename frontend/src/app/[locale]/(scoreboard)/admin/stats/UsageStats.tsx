@@ -198,10 +198,10 @@ export function UsageStats({ period }: { period: Period }) {
                 {filters}
                 <Typography variant='body2' sx={{ color: 'text.secondary' }}>
                     From every progress update on the training plan since{' '}
-                    {formatPeriod(usage.firstDay, 'day', true)}, rebuilt nightly (last{' '}
-                    {new Date(usage.builtAt).toLocaleString()}). Members are counted by what their
-                    account is now, so progress a member logged while free counts as paying once
-                    they subscribe. Days are in UTC.
+                    {formatPeriod(usage.firstDay, 'day', true)}, rebuilt nightly (counted through{' '}
+                    {formatPeriod(usage.builtAt.slice(0, 10), 'day', true)}). Members are counted by
+                    what their account is now, so progress a member logged while free counts as
+                    paying once they subscribe. Days are in UTC.
                 </Typography>
                 {loading && <LinearProgress />}
                 {error && <Alert severity='error'>Could not load the usage stats.</Alert>}

@@ -4,6 +4,7 @@ import {
     decodeFacts,
     emptyUsage,
     encodeFacts,
+    endOfLastFullDay,
     periodKey,
     queryUsage,
     toEpochDay,
@@ -124,6 +125,17 @@ describe('periodKey', () => {
     });
 });
 
+describe('endOfLastFullDay', () => {
+    it('ends at the last moment of the day before', () => {
+        expect(endOfLastFullDay(new Date('2026-12-15T00:15:00Z')).toISOString()).toBe(
+            '2026-12-14T23:59:59.999Z',
+        );
+        expect(endOfLastFullDay(new Date('2026-12-15T00:00:00Z')).toISOString()).toBe(
+            '2026-12-14T23:59:59.999Z',
+        );
+    });
+});
+
 describe('UsageFactsBuilder', () => {
     it('keeps task progress and skips the rest', () => {
         const { builder, facts } = build();
@@ -158,6 +170,16 @@ describe('UsageFactsBuilder', () => {
         const decoded = decodeFacts(encodeFacts(facts));
         expect(decoded).toEqual(facts);
         expect(queryUsage(decoded, query(), now)).toEqual(queryUsage(facts, query(), now));
+    });
+
+    it('leaves out days after the build counts through', () => {
+        const through = endOfLastFullDay(new Date('2026-12-15T00:15:00Z'));
+        const builder = new UsageFactsBuilder(kinds, cohorts, requirements, through);
+        builder.add(entry({ date: '2026-12-14T23:00:00Z' }));
+        builder.add(entry({ date: '2026-12-15T00:05:00Z' }));
+        const facts = builder.build();
+        expect(facts.rows).toBe(1);
+        expect(facts.startDay + facts.day[0]).toBe(toEpochDay('2026-12-14'));
     });
 
     it('builds with no entries', () => {
