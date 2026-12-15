@@ -16,6 +16,11 @@ import { Move } from '@jackstenglein/chess';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
+import {
+    findOpponentReplyToFen,
+    OPPONENT_REPLY_ANIM_MS,
+    OPPONENT_REPLY_DELAY_MS,
+} from './drillTransition';
 
 export type DrillBoardOrientation = 'white' | 'black';
 
@@ -44,12 +49,16 @@ interface DrillCardBoardProps {
      * When false, auto-advance shortly after a successful resolve.
      */
     pauseAfterEach?: boolean;
+    /** FEN of the next drill card, if any — used to animate a same-line opponent reply. */
+    nextFen?: string;
     onStatusChange?: (info: DrillBoardStatusInfo) => void;
 }
 
 /**
  * Single-position drill board patterned after course PuzzleBoard:
  * play the repertoire move, retry on miss, or reveal then continue.
+ * When the next card continues the same line, animates the opponent reply
+ * before advancing.
  */
 export default function DrillCardBoard({
     fen,
@@ -57,6 +66,7 @@ export default function DrillCardBoard({
     bookSans,
     onGraded,
     pauseAfterEach = true,
+    nextFen,
     onStatusChange,
 }: DrillCardBoardProps) {
     const [board, setBoard] = useState<BoardApi>();
@@ -64,6 +74,7 @@ export default function DrillCardBoard({
     const [status, setStatus] = useState<Status>(Status.WaitingForMove);
     const [move, setMove] = useState<Move | null>(null);
     const [revealed, setRevealed] = useState(false);
+    const [animatingReply, setAnimatingReply] = useState(false);
     const attemptsRef = useRef(0);
     const gradedRef = useRef(false);
     const book = useMemo(() => new Set(bookSans), [bookSans]);
@@ -89,6 +100,7 @@ export default function DrillCardBoard({
             setStatus(Status.WaitingForMove);
             setMove(null);
             setRevealed(false);
+            setAnimatingReply(false);
             gradedRef.current = false;
         },
         [fen, orientation],
@@ -135,9 +147,45 @@ export default function DrillCardBoard({
                 rating = 3;
             }
             setStatus(Status.Complete);
-            onGraded({ rating, revealed: wasRevealed, attempts, san });
+
+            const grade: DrillGrade = {
+                rating,
+                revealed: wasRevealed,
+                attempts,
+                san,
+            };
+            const advance = () => onGraded(grade);
+
+            // Animate opponent reply when the next card continues this line.
+            const reply =
+                nextFen && board ? findOpponentReplyToFen(chess.fen(), nextFen) : null;
+            if (!reply || !board) {
+                advance();
+                return;
+            }
+
+            setAnimatingReply(true);
+            window.setTimeout(() => {
+                const played = chess.move(reply.san);
+                if (!played) {
+                    setAnimatingReply(false);
+                    advance();
+                    return;
+                }
+                playSound(played, chess.isCheck());
+                board.set({
+                    fen: chess.fen(),
+                    turnColor: toColor(chess),
+                    lastMove: [played.from, played.to],
+                    movable: { color: undefined, dests: new Map() },
+                });
+                window.setTimeout(() => {
+                    setAnimatingReply(false);
+                    advance();
+                }, OPPONENT_REPLY_ANIM_MS);
+            }, OPPONENT_REPLY_DELAY_MS);
         },
-        [onGraded, revealed],
+        [onGraded, revealed, nextFen, board, chess, playSound],
     );
 
     // Auto-advance when pause-after is off and the position is resolved.
@@ -280,6 +328,10 @@ export default function DrillCardBoard({
                             ? `Revealed: ${move?.san ?? bookSans[0]}`
                             : `Correct: ${move?.san}`}
                     </Typography>
+                )}
+
+                {animatingReply && (
+                    <Typography color='text.secondary'>Opponent replies…</Typography>
                 )}
             </Stack>
         </ChessContext.Provider>

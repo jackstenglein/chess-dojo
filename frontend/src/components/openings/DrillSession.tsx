@@ -415,6 +415,7 @@ export default function DrillSession() {
                                 bookSans={current.bookSans}
                                 onGraded={onGraded}
                                 pauseAfterEach={pauseAfterEach}
+                                nextFen={cards[index + 1]?.fen}
                                 onStatusChange={onStatusChange}
                             />
                         )}
