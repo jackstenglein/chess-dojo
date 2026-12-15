@@ -2850,7 +2850,7 @@ function showSpecialtyPicker(opts = {}) {
   $app.replaceChildren(page);
 }
 
-// ---- Next up (route #/next): one tap to keep going -------------------------------------------
+// ---- Keep training (route #/next): one tap to keep going -------------------------------------------
 // Ten puzzles picked for you, a healthy mix of Openings, Middlegames and Endgames. Each comes from
 // where you are on a ladder (your next set there), and weaker tabs and weaker themes come up more.
 const NEXT_TRACKS = ['openings', 'tactics', 'endgames'];
@@ -2860,9 +2860,9 @@ const wPick = (xs, w) => {
   for (let i = 0; i < xs.length; i++) if ((r -= ws[i]) < 0) return xs[i];
   return xs.at(-1);
 };
-// The tabs Next up mixes: the ones you've been placed in (placement puzzles don't come from ladders).
+// The tabs Keep training mixes: the ones you've been placed in (placement puzzles don't come from ladders).
 const nextTracks = () => NEXT_TRACKS.filter((tr) => indexes[tr] && calibrationStatus(tr).done && !tabLocked(tr));
-// The themes Next up draws from in one tab: your repertoire for Openings, else the stage you're on.
+// The themes Keep training draws from in one tab: your repertoire for Openings, else the stage you're on.
 function nextThemes(tr) {
   const was = track;
   setTrack(tr);
@@ -2955,30 +2955,29 @@ async function startNextRun() {
     return void location.replace('#');
   }
   cleanupBoard();
-  const tabs = [...new Set(pick.map((p) => p.track))].map((tr) => TRACKS[tr].label);
   playRun({
     mode: 'practice',
     puzzles: pick,
     backHref: '#',
     backLabel: 'Dashboard',
-    head: `<h2>Next up</h2><div class="set-sub">${esc(tabs.join(' · '))} · more of your weaker areas</div>`,
-    rule: 'A mix from your ladders, weighted toward what you find hardest. Solving one marks it done in its ladder set too.',
+    head: '<h2>Keep training</h2>',
     finish: (sum) => runResult(sum, pick, {
-      title: 'Next up done',
-      again: ['Next 10', () => startNextRun()],
+      title: 'Set done',
+      again: ['Keep training', () => startNextRun()],
       back: ['Dashboard', () => (location.hash = '#')],
     }),
   });
 }
-// Dashboard: the one button to keep going.
-function nextUpCard() {
-  if (!NEXT_TRACKS.some((tr) => indexes[tr])) return '';
+// Dashboard, under the ratings: Warm-up and Keep training side by side (Keep training alone
+// when nothing is due), plus a floating Keep training button on phones.
+function hubActions() {
+  if (!NEXT_TRACKS.some((tr) => indexes[tr])) return warmupCard();
   const placed = nextTracks().length > 0;
-  return `<section class="next-card">
-    <div><h3>Next up</h3><p>${placed ? '10 puzzles, a mix of Openings, Middlegames and Endgames, with more of your weaker areas.' : 'Keep going with your placement puzzles.'}</p></div>
-    <a class="btn primary" href="#/next">▶ ${placed ? 'Keep going' : 'Continue placement'}</a>
-  </section>
-  <a class="next-fab" href="#/next" aria-label="Next up">▶ Next up</a>`;
+  const label = placed ? 'Keep training' : 'Continue placement';
+  const warm = warmupCard();
+  return `<div class="hub-actions${warm ? '' : ' solo'}">${warm}
+    <section class="next-card"><a class="btn primary next-go" href="#/next">▶ ${label}</a></section></div>
+  <a class="next-fab" href="#/next">▶ ${label}</a>`;
 }
 
 // ---- Custom (route #/custom): random puzzles from a range you choose ----------------
@@ -3722,7 +3721,7 @@ function catCard(tr, i, next) {
   };
   const status = c.done ? '' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
   const href = c.done ? hrefHome(tr) : calHref(tr, c);
-  const label = c.done ? 'Keep training' : c.missingRep && !c.open ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
+  const label = c.done ? 'Continue solving' : c.missingRep && !c.open ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
       <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3>${c.done ? '' : `<small>Step ${i + 1} · ${c.total} puzzles</small>`}${status ? `<small>${status}</small>` : ''}</div></div>
@@ -3836,11 +3835,13 @@ document.addEventListener('click', (e) => {
   saveProgress();
   box.remove();
 });
-function ratingsPanel() {
-  return `${weeklyUpdateCard()}<section class="hub-ratings">
+// actions: the Warm-up / Keep training row, right under the overall rating so it's on the first screen.
+function ratingsPanel(actions = '') {
+  return `<section class="hub-ratings">
     <div class="hb-head hr-head">
       <h2>Ratings</h2>${weeklyNote()}</div>
     ${overallHero()}
+    ${actions}
     <div class="cat-cards">${Object.keys(TRACKS).map((tr, i) => catCard(tr, i, null)).join('')}</div>
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
@@ -3887,9 +3888,8 @@ async function showHub() {
   const done = Object.values(cal).every((c) => c.done);
   const page = el(`<div class="hub">
     <h1 class="sr-only">Dashboard</h1>
-    ${warmupCard()}
-    ${nextUpCard()}
-    ${done ? ratingsPanel() : welcomePanel(cal)}
+    ${done ? ratingsPanel(hubActions()) : welcomePanel(cal) + hubActions()}
+    ${done ? weeklyUpdateCard() : ''}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
   </div>`);
@@ -4281,8 +4281,8 @@ function warmupCard() {
   const n = dueIds().length;
   if (!n || progress.warmupDay === today()) return '';
   return `<section class="warmup-card">
-    <div><h3>Warm-up</h3><p>${n.toLocaleString()} puzzle${n === 1 ? '' : 's'} due for review. Start with ${Math.min(WARMUP_SIZE, n)}.</p></div>
-    <div class="warmup-go"><button type="button" class="btn ghost" id="wuSkip">Skip today</button><button type="button" class="btn primary" id="wuStart">Start warm-up</button></div>
+    <div><h3>Warm-up</h3><p>${n.toLocaleString()} due for review</p></div>
+    <div class="warmup-go"><button type="button" class="btn ghost" id="wuSkip">Skip</button><button type="button" class="btn primary" id="wuStart">Start</button></div>
   </section>`;
 }
 function wireWarmup(page) {
