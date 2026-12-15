@@ -8,11 +8,14 @@ import Board, {
     toColor,
     toDests,
 } from '@/board/Board';
+import { PieceSounds } from '@/board/pgn/boardTools/underboard/settings/ViewerSettings';
 import { ChessContext } from '@/board/pgn/PgnBoard';
 import { Status } from '@/board/puzzle/PuzzleBoard';
+import { useBoardSound } from '@/board/sounds/useBoardSound';
 import { Move } from '@jackstenglein/chess';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalStorage } from 'usehooks-ts';
 
 export type DrillBoardOrientation = 'white' | 'black';
 
@@ -64,6 +67,9 @@ export default function DrillCardBoard({
     const attemptsRef = useRef(0);
     const gradedRef = useRef(false);
     const book = useMemo(() => new Set(bookSans), [bookSans]);
+    // Board only plays sounds via defaultOnMove; a custom onMove must call playSound itself.
+    const [pieceSoundsEnabled] = useLocalStorage<boolean>(PieceSounds.key, PieceSounds.default);
+    const { playSound } = useBoardSound(pieceSoundsEnabled);
 
     const applyStartPosition = useCallback(
         (boardApi: BoardApi | undefined, chessApi: Chess) => {
@@ -160,6 +166,7 @@ export default function DrillCardBoard({
             }
             attemptsRef.current += 1;
             const isCorrect = book.has(played.san);
+            playSound(played, chessApi.isCheck());
 
             if (isCorrect) {
                 reconcile(chessApi, boardApi);
@@ -183,7 +190,7 @@ export default function DrillCardBoard({
             setMove(played);
             setStatus(Status.IncorrectMove);
         },
-        [book, status],
+        [book, status, playSound],
     );
 
     const onRetry = () => {
@@ -203,6 +210,7 @@ export default function DrillCardBoard({
             finish(targetSan, true);
             return;
         }
+        playSound(played, chess.isCheck());
         board?.set({
             fen: chess.fen(),
             turnColor: toColor(chess),
