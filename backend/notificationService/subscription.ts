@@ -33,7 +33,7 @@ export async function handleSubscriptionCreated(event: SubscriptionCreatedEvent)
 }
 
 /**
- * Sends Discord DM notifications to senseis when a user signs up for Game & Profile Review.
+ * Sends Discord DM notifications to senseis when a user signs up for Sensei Review.
  * @param event The event to send the notification for.
  */
 export async function handleGameReviewSignup(event: GameReviewSignupEvent) {
@@ -61,7 +61,7 @@ export async function handleGameReviewSignup(event: GameReviewSignupEvent) {
     );
 }
 
-/** Returns the Discord message text for a Game & Profile Review signup notification. */
+/** Returns the Discord message text for a Sensei Review signup notification. */
 export function gameReviewSignupMessage(
     user: Pick<
         PartialUser,
@@ -73,9 +73,9 @@ export function gameReviewSignupMessage(
     const discord = user.discordId ? `<@${user.discordId}>` : user.discordUsername || 'Not linked';
     const frontendHost = process.env.frontendHost || '';
 
-    return `**New Game & Profile Review signup**
+    return `**New Sensei Review signup**
 
-${displayName} (${user.username}) needs to be assigned to a Game & Profile Review group.
+${displayName} (${user.username}) needs to be assigned to a Sensei Review group.
 Dojo cohort: ${dojoCohort}
 Discord: ${discord}
 

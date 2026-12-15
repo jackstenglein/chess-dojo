@@ -56,7 +56,7 @@ export function GameReview({
                     <Box sx={revealSx}>
                         <VideoPlayer
                             youtubeId='p98XXb2d8i4'
-                            title='Game & Profile Review with GM Jesse Kraai'
+                            title='Sensei Review with GM Jesse Kraai'
                             poster={REVIEW_POSTER}
                             playing={playing}
                             onPlay={() => onPlay(ClassId.enum.GAME_REVIEW)}

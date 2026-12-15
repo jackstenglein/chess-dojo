@@ -27,7 +27,7 @@ export enum RestrictedAction {
     SubscriberChat = 'Access the subscriber-only chat',
     TacticsExams = 'Take all tactics exams',
     ViewGroupClassRecording = 'Access recordings of live group classes',
-    ViewGameAndProfileReviewRecording = 'Access Game & Profile Review class recordings',
+    ViewGameAndProfileReviewRecording = 'Access Sensei Review class recordings',
 }
 
 const defaultBulletPoints = [

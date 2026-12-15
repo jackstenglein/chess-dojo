@@ -210,7 +210,7 @@ function SessionDetail({ session }: { session: LocalSession }) {
                             fontSize: '0.85rem',
                         }}
                     >
-                        {session.kind === 'workshop' ? 'Workshop' : 'Game & Profile Review'}
+                        {session.kind === 'workshop' ? 'Workshop' : 'Sensei Review'}
                     </Box>
                     <Typography variant='body2' sx={{ color: MUTED }}>
                         {session.day} at {session.time} · 1 hour

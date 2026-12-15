@@ -178,7 +178,7 @@ export default function Page() {
                                         fontWeight: 'bold',
                                     }}
                                 >
-                                    Game & Profile Reviews
+                                    Sensei Reviews
                                 </Typography>
                                 <Typography
                                     variant='h6'
@@ -355,7 +355,7 @@ export default function Page() {
                     <br />
                     <br />
                     <br />
-                    <strong>Game and Profile Reviews</strong>
+                    <strong>Sensei Reviews</strong>
                     <br />
                     <br /> A primary motivation of the Dojo was to offer serious chess training for
                     an affordable price. Personal lessons are wildly more expensive than the Dojo’s
@@ -396,7 +396,7 @@ export default function Page() {
                     sparring partners.
                     <br />
                     <br />
-                    The first impetus then to start the Game and Profile Review as a permanent tier
+                    The first impetus then to start the Sensei Review as a permanent tier
                     was the regret I had in leaving someone behind as I climbed up the ladder. They
                     were part of a great group, and I felt I should facilitate that group’s
                     continuation. It was also clear that the above two improvements would fill in
@@ -406,7 +406,7 @@ export default function Page() {
                     few who had found a training partner.
                     <br />
                     <br />
-                    The Game and Profile Review group from 0 all the way to 800 has become something
+                    The Sensei Review group from 0 all the way to 800 has become something
                     of a family. They watch over each other’s progress, know everyone’s strengths
                     and weaknesses, know what I am going to yell at them for, and have celebrations
                     when someone plays a great move. Many of these players have made the effort to
@@ -427,7 +427,7 @@ export default function Page() {
                     <br />
                     <br />
                     This has been the story of how we came to launch our new venture on January 1st.
-                    The Game and Profile Review will cost $200/month and the workshops classes will
+                    The Sensei Review will cost $200/month and the workshops classes will
                     cost $75/month. The more players that subscribe, the easier it will be to add
                     time slots, tighter rating ranges and more classes – especially classes with
                     famous instructors. Our biggest hurdle is certainly finding times that work best
