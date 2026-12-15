@@ -24,12 +24,11 @@ import {
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocalStorage } from 'usehooks-ts';
 import DrillCardBoard, {
     type DrillBoardStatusInfo,
     type DrillGrade,
 } from './DrillCardBoard';
-import DrillSettings, { DRILL_PAUSE_AFTER_KEY } from './DrillSettings';
+import DrillSettings, { useDrillPauseMode } from './DrillSettings';
 import {
     drillGradeIsCorrect,
     drillXpForGrade,
@@ -47,6 +46,8 @@ type DrillItem = {
     color: OpeningColor;
     fen: string;
     bookSans: string[];
+    /** Full repertoire PGN for comment lookup / pause-if-comments. */
+    pgn: string;
 };
 
 type GradedItem = OpeningSrsReviewItem & {
@@ -88,12 +89,14 @@ export default function DrillSession() {
     const [boardStatus, setBoardStatus] = useState<DrillBoardStatusInfo>({
         status: Status.WaitingForMove,
         revealed: false,
+        effectivePause: true,
+        comment: null,
     });
-    const [pauseAfterEach, setPauseAfterEach] = useLocalStorage(DRILL_PAUSE_AFTER_KEY, true);
+    const [pauseMode, setPauseMode] = useDrillPauseMode();
 
     const startedAt = useRef(Date.now());
     const positionStartedAt = useRef(Date.now());
-    /** Wall-clock when the position timer was frozen (pause-after-each + solved). */
+    /** Wall-clock when the position timer was frozen (effective pause + solved). */
     const positionFrozenAt = useRef<number | null>(null);
     const pgnCache = useRef(new Map<string, OpeningRepertoire>());
     const [nowMs, setNowMs] = useState(() => Date.now());
@@ -109,20 +112,25 @@ export default function DrillSession() {
     useEffect(() => {
         positionStartedAt.current = Date.now();
         positionFrozenAt.current = null;
-        setBoardStatus({ status: Status.WaitingForMove, revealed: false });
+        setBoardStatus({
+            status: Status.WaitingForMove,
+            revealed: false,
+            effectivePause: true,
+            comment: null,
+        });
     }, [index]);
 
-    // Freeze the position clock once solved when pause-after-each is on.
+    // Freeze the position clock once solved when effective pause is on.
     useEffect(() => {
         const solved =
             boardStatus.status === Status.CorrectMove || boardStatus.status === Status.Complete;
-        if (pauseAfterEach && solved && positionFrozenAt.current === null) {
+        if (boardStatus.effectivePause && solved && positionFrozenAt.current === null) {
             positionFrozenAt.current = Date.now();
         }
-        if (!pauseAfterEach) {
+        if (!boardStatus.effectivePause) {
             positionFrozenAt.current = null;
         }
-    }, [boardStatus.status, pauseAfterEach]);
+    }, [boardStatus.status, boardStatus.effectivePause]);
 
     useEffect(() => {
         if (!user || setupRequest.isSent()) {
@@ -169,6 +177,7 @@ export default function DrillSession() {
                         color: (card.color ?? rep.color) as OpeningColor,
                         fen: card.fen,
                         bookSans,
+                        pgn: rep.pgn,
                     });
                     if (items.length >= MAX_SESSION_CARDS) {
                         break;
@@ -200,6 +209,7 @@ export default function DrillSession() {
                                 color: rep.color,
                                 fen: node.fen,
                                 bookSans: node.bookSans,
+                                pgn: rep.pgn,
                             });
                             if (items.length >= MAX_SESSION_CARDS) {
                                 break;
@@ -414,7 +424,8 @@ export default function DrillSession() {
                                 orientation={current.color === 'black' ? 'black' : 'white'}
                                 bookSans={current.bookSans}
                                 onGraded={onGraded}
-                                pauseAfterEach={pauseAfterEach}
+                                pauseMode={pauseMode}
+                                repertoirePgn={current.pgn}
                                 nextFen={cards[index + 1]?.fen}
                                 onStatusChange={onStatusChange}
                             />
@@ -648,10 +659,7 @@ export default function DrillSession() {
                             </Box>
                         </Box>
 
-                        <DrillSettings
-                            pauseAfterEach={pauseAfterEach}
-                            onPauseAfterEachChange={setPauseAfterEach}
-                        />
+                        <DrillSettings pauseMode={pauseMode} onPauseModeChange={setPauseMode} />
                     </Stack>
                 </Box>
             )}

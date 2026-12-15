@@ -11,13 +11,23 @@ import {
     AccordionDetails,
     AccordionSummary,
     FormControlLabel,
+    MenuItem,
     Stack,
     Switch,
+    TextField,
     Typography,
 } from '@mui/material';
+import { useEffect } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
+import {
+    DRILL_PAUSE_AFTER_KEY,
+    DRILL_PAUSE_MODE_DEFAULT,
+    DRILL_PAUSE_MODE_OPTIONS,
+    type DrillPauseMode,
+    migrateDrillPauseMode,
+} from './drillPause';
 
-export const DRILL_PAUSE_AFTER_KEY = 'openingsDrill.pauseAfterEach';
+export { DRILL_PAUSE_AFTER_KEY, type DrillPauseMode } from './drillPause';
 
 const BOARD_SETTINGS = {
     [ViewerSetting.BoardStyle]: true,
@@ -25,18 +35,14 @@ const BOARD_SETTINGS = {
 };
 
 interface DrillSettingsProps {
-    pauseAfterEach: boolean;
-    onPauseAfterEachChange: (value: boolean) => void;
+    pauseMode: DrillPauseMode;
+    onPauseModeChange: (value: DrillPauseMode) => void;
 }
 
 /**
- * Collapsible Settings matching Tactics Forger: board/piece theme (shared
- * ViewerSettings keys), piece sounds, and pause-after-each-position.
+ * Collapsible Settings: board/piece theme, sounds, and Pause After Solving mode.
  */
-export default function DrillSettings({
-    pauseAfterEach,
-    onPauseAfterEachChange,
-}: DrillSettingsProps) {
+export default function DrillSettings({ pauseMode, onPauseModeChange }: DrillSettingsProps) {
     const [sounds, setSounds] = useLocalStorage<boolean>(PieceSounds.key, PieceSounds.default);
 
     return (
@@ -77,17 +83,41 @@ export default function DrillSettings({
                         }
                         label='Sounds'
                     />
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                checked={pauseAfterEach}
-                                onChange={(e) => onPauseAfterEachChange(e.target.checked)}
-                            />
-                        }
-                        label='Pause after each position'
-                    />
+                    <TextField
+                        select
+                        size='small'
+                        fullWidth
+                        label='Pause After Solving'
+                        value={pauseMode}
+                        onChange={(e) => onPauseModeChange(e.target.value as DrillPauseMode)}
+                    >
+                        {DRILL_PAUSE_MODE_OPTIONS.map((opt) => (
+                            <MenuItem key={opt.value} value={opt.value}>
+                                {opt.label}
+                            </MenuItem>
+                        ))}
+                    </TextField>
                 </Stack>
             </AccordionDetails>
         </Accordion>
     );
+}
+
+/**
+ * Reads/writes pause mode, migrating the legacy boolean toggle in place.
+ */
+export function useDrillPauseMode(): [DrillPauseMode, (mode: DrillPauseMode) => void] {
+    const [raw, setRaw] = useLocalStorage<boolean | DrillPauseMode>(
+        DRILL_PAUSE_AFTER_KEY,
+        DRILL_PAUSE_MODE_DEFAULT,
+    );
+    const mode = migrateDrillPauseMode(raw);
+
+    useEffect(() => {
+        if (typeof raw === 'boolean' || raw === 'true' || raw === 'false') {
+            setRaw(migrateDrillPauseMode(raw));
+        }
+    }, [raw, setRaw]);
+
+    return [mode, setRaw];
 }

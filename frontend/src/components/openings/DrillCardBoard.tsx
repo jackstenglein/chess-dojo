@@ -17,6 +17,11 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import {
+    type DrillPauseMode,
+    repertoireCommentsForMove,
+    shouldPauseAfterSolve,
+} from './drillPause';
+import {
     findOpponentReplyToFen,
     OPPONENT_REPLY_ANIM_MS,
     OPPONENT_REPLY_DELAY_MS,
@@ -37,6 +42,10 @@ export type DrillBoardStatusInfo = {
     status: Status;
     san?: string;
     revealed: boolean;
+    /** Whether this solve should pause before advancing (mode + comments). */
+    effectivePause: boolean;
+    /** Repertoire comment for the solved move, if any. */
+    comment: string | null;
 };
 
 interface DrillCardBoardProps {
@@ -44,11 +53,10 @@ interface DrillCardBoardProps {
     orientation: DrillBoardOrientation;
     bookSans: string[];
     onGraded: (grade: DrillGrade) => void;
-    /**
-     * When true, wait for Next after a correct/revealed answer.
-     * When false, auto-advance shortly after a successful resolve.
-     */
-    pauseAfterEach?: boolean;
+    /** Pause After Solving mode from Settings. */
+    pauseMode?: DrillPauseMode;
+    /** Full repertoire PGN for comment lookup. */
+    repertoirePgn?: string;
     /** FEN of the next drill card, if any — used to animate a same-line opponent reply. */
     nextFen?: string;
     onStatusChange?: (info: DrillBoardStatusInfo) => void;
@@ -65,7 +73,8 @@ export default function DrillCardBoard({
     orientation,
     bookSans,
     onGraded,
-    pauseAfterEach = true,
+    pauseMode = 'always',
+    repertoirePgn = '',
     nextFen,
     onStatusChange,
 }: DrillCardBoardProps) {
@@ -81,6 +90,15 @@ export default function DrillCardBoard({
     // Board only plays sounds via defaultOnMove; a custom onMove must call playSound itself.
     const [pieceSoundsEnabled] = useLocalStorage<boolean>(PieceSounds.key, PieceSounds.default);
     const { playSound } = useBoardSound(pieceSoundsEnabled);
+
+    const solvedSan = move?.san ?? (revealed ? bookSans[0] : undefined);
+    const comment = useMemo(() => {
+        if (!solvedSan || !repertoirePgn.trim()) {
+            return null;
+        }
+        return repertoireCommentsForMove(repertoirePgn, fen, solvedSan);
+    }, [repertoirePgn, fen, solvedSan]);
+    const effectivePause = shouldPauseAfterSolve(pauseMode, Boolean(comment));
 
     const applyStartPosition = useCallback(
         (boardApi: BoardApi | undefined, chessApi: Chess) => {
@@ -130,8 +148,10 @@ export default function DrillCardBoard({
             status,
             san: move?.san,
             revealed,
+            effectivePause,
+            comment,
         });
-    }, [status, move, revealed, onStatusChange]);
+    }, [status, move, revealed, effectivePause, comment, onStatusChange]);
 
     const finish = useCallback(
         (san?: string, wasRevealed = revealed) => {
@@ -188,16 +208,16 @@ export default function DrillCardBoard({
         [onGraded, revealed, nextFen, board, chess, playSound],
     );
 
-    // Auto-advance when pause-after is off and the position is resolved.
+    // Auto-advance when effective pause is off and the position is resolved.
     useEffect(() => {
-        if (pauseAfterEach || status !== Status.CorrectMove) {
+        if (effectivePause || status !== Status.CorrectMove) {
             return;
         }
         const t = window.setTimeout(() => {
             finish(move?.san, revealed);
         }, 450);
         return () => window.clearTimeout(t);
-    }, [pauseAfterEach, status, move, revealed, finish]);
+    }, [effectivePause, status, move, revealed, finish]);
 
     const onMove = useCallback(
         (boardApi: BoardApi, chessApi: Chess, primMove: PrimitiveMove) => {
@@ -305,29 +325,39 @@ export default function DrillCardBoard({
                     </Stack>
                 )}
 
-                {status === Status.CorrectMove && pauseAfterEach && (
+                {status === Status.CorrectMove && (
                     <Stack spacing={1}>
                         <Typography color='success.main'>
                             {revealed
                                 ? `Revealed: ${move?.san ?? bookSans[0]}`
                                 : `Correct: ${move?.san}`}
                         </Typography>
-                        <Button
-                            variant='contained'
-                            color='success'
-                            onClick={() => finish(move?.san, revealed)}
-                        >
-                            Next position
-                        </Button>
+                        {effectivePause && comment && (
+                            <Box
+                                sx={{
+                                    px: 1.5,
+                                    py: 1.25,
+                                    borderRadius: 2,
+                                    bgcolor: 'action.hover',
+                                    whiteSpace: 'pre-wrap',
+                                }}
+                            >
+                                <Typography variant='caption' color='text.secondary' fontWeight={600}>
+                                    Comment
+                                </Typography>
+                                <Typography variant='body2'>{comment}</Typography>
+                            </Box>
+                        )}
+                        {effectivePause && (
+                            <Button
+                                variant='contained'
+                                color='success'
+                                onClick={() => finish(move?.san, revealed)}
+                            >
+                                Next position
+                            </Button>
+                        )}
                     </Stack>
-                )}
-
-                {status === Status.CorrectMove && !pauseAfterEach && (
-                    <Typography color='success.main'>
-                        {revealed
-                            ? `Revealed: ${move?.san ?? bookSans[0]}`
-                            : `Correct: ${move?.san}`}
-                    </Typography>
                 )}
 
                 {animatingReply && (
