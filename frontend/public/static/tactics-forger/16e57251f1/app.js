@@ -2019,10 +2019,11 @@ function route() {
   cleanupBoard();
   mirrorPageToSite();
   document.documentElement.classList.remove('panel-off');
+  document.documentElement.classList.toggle('on-hub', isHub); // the dashboard shows your ratings itself
   if (view === 'standing') return (location.hash = '#/leaderboard'); // old name
   if (view === 'practice') return (location.hash = '#/custom'); // old name
-  const nav = isHub ? 'home' : view === 'weekly' ? 'stats'
-    : ['next', 'sessions', 'leaderboard', 'custom', 'review', 'stats', 'about', 'info', 'top', 'feed'].includes(view) ? view
+  const nav = isHub || view === 'next' ? 'home' : view === 'weekly' ? 'stats'
+    : ['sessions', 'leaderboard', 'custom', 'review', 'stats', 'about', 'info', 'top', 'feed'].includes(view) ? view
     : ['placement', 'calibrate', 'placed'].includes(view) && TRACKS[key] ? key : tr; // placement: light up the tab being placed
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
   activeNav = nav; // the tab ratings in the top bar and side panel light up only on that tab's pages
@@ -2851,8 +2852,10 @@ function showSpecialtyPicker(opts = {}) {
 }
 
 // ---- Keep training (route #/next): one tap to keep going -------------------------------------------
-// Ten puzzles picked for you, a healthy mix of Openings, Middlegames and Endgames. Each comes from
-// where you are on a ladder (your next set there), and weaker tabs and weaker themes come up more.
+// Ten puzzles picked for you, a healthy mix of Openings, Middlegames and Endgames, plus up to two
+// puzzles due for review. Each ladder puzzle is from the set around your rating in its theme (or
+// further up, where you've already climbed), and weaker tabs and weaker themes come up more.
+// Solving enough of a set here clears it on its ladder (clearFromRun).
 const NEXT_TRACKS = ['openings', 'tactics', 'endgames'];
 const wPick = (xs, w) => {
   const ws = xs.map(w);
@@ -2862,15 +2865,19 @@ const wPick = (xs, w) => {
 };
 // The tabs Keep training mixes: the ones you've been placed in (placement puzzles don't come from ladders).
 const nextTracks = () => NEXT_TRACKS.filter((tr) => indexes[tr] && calibrationStatus(tr).done && !tabLocked(tr));
-// The themes Keep training draws from in one tab: your repertoire for Openings, else the stage you're on.
+// The themes Keep training draws from in one tab: your repertoire for Openings; for Middlegames the
+// tier for your rating (Basic under 1000, Intermediate to 1500, Advanced above), whatever tier your
+// ladder started in; for Endgames every theme.
 function nextThemes(tr) {
   const was = track;
   setTrack(tr);
   try {
     catchUpPlacement(tr); // ladders start where your rating put you
+    const r = trackRating(tr).rating ?? 0;
     const all = tr === 'openings'
       ? [...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))
-      : stageProgress(activeStage()).keys;
+      : tr === 'tactics' ? stageKeys(r < 1000 ? 0 : r < 1500 ? 1 : 2)
+      : STAGES.flatMap((_, si) => stageKeys(si));
     const open = all.filter((k) => clearedCount(k) < themeMeta(k).sets);
     return open.length ? open : all;
   } finally {
@@ -2887,29 +2894,71 @@ function nextTrackWeights(trs) {
 // A theme's weight from its strength score (0 weak to 100 strong): 2.4x for the weakest, 0.4x for
 // the strongest, a bit over 1x for themes without enough puzzles yet to tell.
 const nextThemeWeight = (st) => (st?.score == null ? 1.2 : 0.4 + (100 - st.score) / 50);
-// One unsolved puzzle from the theme's next set (or the two after it), not already in this run.
+// One unsolved puzzle from this theme, not already in this run: from the set around your rating in
+// it (puzzles up to 50 below it; your tab rating until you've played the theme), or your ladder's
+// next set when that's higher. Then the sets above, then the ones below.
 async function nextPuzzleIn(tr, key, taken) {
   const theme = await loadTheme(key, tr);
   const total = theme.sets.length;
   const tp = store(tr)[key];
-  // Never played: start at the first set around your rating in this tab.
-  const rating = trackRating(tr).rating;
-  const from = tp ? nextFlat(tp, total) : Math.max(0, theme.sets.findIndex((st) => st.max > rating - 100));
-  for (let f = from; f < Math.min(total, from + 3); f++) {
+  const eng = ratingEngine();
+  const u = unitOf(tr, key);
+  const target = eng.units[u]?.games.length ? eng.estOf(u) : trackRating(tr).rating ?? 0;
+  let near = theme.sets.findIndex((st) => st.max > target - 50);
+  if (near < 0) near = total - 1; // above the whole theme: its top set
+  const from = Math.max(near, tp ? nextFlat(tp, total) : 0);
+  const order = [...Array(total - from).keys()].map((i) => from + i).concat([...Array(from).keys()].reverse());
+  for (const f of order) {
     const p = livePuzzles(theme.sets[f].puzzles).find((q) => !isSolved(q.id) && !taken.has(q.id));
-    if (p) return { ...p, key, track: tr };
+    if (p) return { ...p, key, track: tr, flat: f };
   }
   return null;
 }
+// After a Keep training run: a set counts as cleared once PASS_SCORE of its puzzles are solved first
+// try (here or anywhere), the same bar as playing it on its ladder, so the ladder moves up. Returns
+// the sets cleared, for the result screen.
+async function clearFromRun(puzzles) {
+  const done = [];
+  const seen = new Set();
+  for (const p of puzzles) {
+    if (p.flat == null || seen.has(`${p.track}:${p.key}:${p.flat}`)) continue;
+    seen.add(`${p.track}:${p.key}:${p.flat}`);
+    const theme = await loadTheme(p.key, p.track);
+    const set = theme.sets[p.flat];
+    const live = livePuzzles(set.puzzles);
+    const score = live.filter((q) => isSolved(q.id)).length + (set.puzzles.length - live.length);
+    const stars = starsFor(score);
+    const tp = (store(p.track)[p.key] ??= { frontier: 0, stars: {}, start: 0 });
+    const prev = tp.stars[p.flat] || 0;
+    if (stars <= prev) continue;
+    tp.stars[p.flat] = stars;
+    if (tp.failed) delete tp.failed[p.flat];
+    tp.frontier = lowestUncleared(tp, theme.sets.length);
+    let bonus = 0;
+    if (prev === 0) {
+      bonus += SET_CLEAR_XP;
+      tp.at = p.flat;
+      done.push(`${theme.name} ${p.flat + 1}`);
+      progress.recentClears = [...(progress.recentClears ?? []), { name: theme.name, track: p.track, set: p.flat + 1, stars, at: Date.now() }].slice(-5);
+    }
+    if (stars === 3) bonus += PERFECT_XP;
+    recordSet(sessionKey(p.key, p.track), p.flat, set.min, score, stars, bonus);
+  }
+  return done;
+}
+// Up to two puzzles due for review (longest overdue first) go into each run, so the review queue
+// keeps moving without a separate warm-up.
+const NEXT_REVIEWS = 2;
 async function nextPuzzles() {
   const themes = Object.fromEntries(nextTracks().map((tr) => [tr, nextThemes(tr)]));
   let live = Object.keys(themes).filter((tr) => themes[tr].length);
   if (!live.length) return [];
+  const due = livePuzzles((await Promise.all(dueIds().slice(0, NEXT_REVIEWS * 3).map(findPuzzle))).filter(Boolean)).slice(0, NEXT_REVIEWS);
   const tw = nextTrackWeights(live);
   // At least two from each tab, the rest by weight.
   const slots = Object.fromEntries(live.map((tr) => [tr, live.length > 1 ? 2 : 0]));
-  for (let left = SET_SIZE - sum(Object.values(slots)); left > 0; left--) slots[wPick(live, (tr) => tw[tr])]++;
-  const taken = new Set();
+  for (let left = SET_SIZE - due.length - sum(Object.values(slots)); left > 0; left--) slots[wPick(live, (tr) => tw[tr])]++;
+  const taken = new Set(due.map((p) => p.id));
   const byTrack = {};
   for (const tr of live) {
     const st = strengths(tr);
@@ -2938,6 +2987,7 @@ async function nextPuzzles() {
     last = tr;
     live = live.filter((t) => byTrack[t].length);
   }
+  due.forEach((p, i) => run.splice(Math.min(run.length, 1 + i * 4), 0, p)); // 2nd and 6th
   return run;
 }
 async function startNextRun() {
@@ -2961,23 +3011,24 @@ async function startNextRun() {
     backHref: '#',
     backLabel: 'Dashboard',
     head: '<h2>Keep training</h2>',
-    finish: (sum) => runResult(sum, pick, {
-      title: 'Set done',
-      again: ['Keep training', () => startNextRun()],
-      back: ['Dashboard', () => (location.hash = '#')],
-    }),
+    finish: async (sum) => {
+      const cleared = await clearFromRun(pick).catch(() => []);
+      renderStats();
+      runResult(sum, pick, {
+        title: 'Set done',
+        again: ['Keep training', () => startNextRun()],
+        back: ['Dashboard', () => (location.hash = '#')],
+        extra: cleared.length ? `<div class="solved-note">Cleared on your ladder: ${cleared.map(esc).join(', ')}</div>` : '',
+      });
+    },
   });
 }
-// Dashboard, under the ratings: Warm-up and Keep training side by side (Keep training alone
-// when nothing is due), plus a floating Keep training button on phones.
+// Dashboard, under the ratings: the one Keep training button (floating on phones). Due reviews come
+// inside it. Not until you're placed in a tab: until then the welcome panel's buttons start placement.
 function hubActions() {
-  if (!NEXT_TRACKS.some((tr) => indexes[tr])) return warmupCard();
-  const placed = nextTracks().length > 0;
-  const label = placed ? 'Keep training' : 'Continue placement';
-  const warm = warmupCard();
-  return `<div class="hub-actions${warm ? '' : ' solo'}">${warm}
-    <section class="next-card"><a class="btn primary next-go" href="#/next">▶ ${label}</a></section></div>
-  <a class="next-fab" href="#/next">▶ ${label}</a>`;
+  if (!nextTracks().length) return '';
+  return `<div class="hub-actions solo"><section class="next-card"><a class="btn primary next-go" href="#/next">▶ Keep training</a></section></div>
+  <a class="next-fab" href="#/next">▶ Keep training</a>`;
 }
 
 // ---- Custom (route #/custom): random puzzles from a range you choose ----------------
@@ -3018,7 +3069,7 @@ function practiceScopes() {
   out.push({ id: 'tall', label: 'All tactics', track: 'tactics', keys: allT, range: range('tactics', allT) });
   if (indexes.openings?.themes.length) {
     const keys = indexes.openings.themes.map((t) => t.key);
-    out.push({ id: 'o-spec', label: 'Your specialty', track: 'openings', keys, range: range('openings', keys) });
+    out.push({ id: 'o-spec', label: 'Your repertoire', track: 'openings', keys, range: range('openings', keys) });
   }
   if (catalogs.openings?.themes.length) {
     const all = catalogs.openings.themes.map((t) => t.key);
@@ -5890,7 +5941,7 @@ function alignStatus(page) {
 const PANEL_OFF_KEY = 'tacticsLadder.panelOff';
 const panelOff = () => {
   try {
-    return localStorage.getItem(PANEL_OFF_KEY) === '1';
+    return localStorage.getItem(PANEL_OFF_KEY) !== '0'; // off unless you turned it back on
   } catch {
     return false;
   }
