@@ -36,11 +36,6 @@ function isRush(task: WeekTask): boolean {
     return task.title.includes('Dojo Rush');
 }
 
-/** The review tier is being renamed, so its old name is swapped where it shows. */
-function planName(category: string): string {
-    return category === 'Game & Profile Review' ? 'Sensei Review' : category;
-}
-
 function minutesFor(task: WeekTask): number {
     return WEEK_MINUTES[task.short] ?? 30;
 }
@@ -394,7 +389,7 @@ function TaskCard({
                             lineHeight: 1.2,
                         }}
                     >
-                        {planName(task.category)}
+                        {task.category}
                     </Typography>
                 </Stack>
                 {plan && (

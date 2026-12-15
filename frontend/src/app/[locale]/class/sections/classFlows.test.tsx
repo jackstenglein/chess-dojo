@@ -88,7 +88,7 @@ describe('OfferSection', () => {
     it('sends a logged-out buyer to sign up and remembers the plan', () => {
         render(<OfferSection />);
 
-        fireEvent.click(screen.getByRole('radio', { name: /Game & Profile Review/ }));
+        fireEvent.click(screen.getByRole('radio', { name: /Sensei Review/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Join a review team' }));
 
         expect(mocks.push).toHaveBeenCalledWith('/signup?redirectUri=%2Fclass');
