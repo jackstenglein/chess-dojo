@@ -1,6 +1,6 @@
-import { useRequirements } from '@/api/cache/requirements';
 import { Link } from '@/components/navigation/Link';
-import { ALL_COHORTS, User } from '@/database/user';
+import { usePuzzleRushBests } from '@/components/puzzles/rush/usePuzzleRushBests';
+import { User } from '@/database/user';
 import { calculateTacticsRating } from '@/exams/view/exam';
 import { MilitaryTech, ZoomOutMap } from '@mui/icons-material';
 import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from '@mui/material';
@@ -21,15 +21,15 @@ export const BadgeCard = ({ user }: { user: User }) => {
     const t = useTranslations('profile.info.badge');
     const [selectedBadge, setSelectedBadge] = useState<Badge>();
     const [isViewAllModalOpen, setIsViewAllModalOpen] = useState(false);
-    const { requirements, request: requirementsRequest } = useRequirements(ALL_COHORTS, true);
+    const dojoRushBests = usePuzzleRushBests(user.username);
     const { entries: timeline, request: timelineRequest } = useTimelineContext();
 
     const [allBadges, earnedBadges] = useMemo(() => {
-        const tacticsRating = calculateTacticsRating(user, requirements);
+        const tacticsRating = calculateTacticsRating(user, dojoRushBests.data?.allTime?.score);
         const allBadges = getBadges(user, tacticsRating, timeline);
         const earnedBadges = allBadges.filter((badge) => badge.isEarned && !badge.isPreviousLevel);
         return [allBadges, earnedBadges];
-    }, [user, requirements, timeline]);
+    }, [user, dojoRushBests.data?.allTime?.score, timeline]);
 
     const [previousEarnedBadges, setPreviousEarnedBadges] = useState<Badge[]>();
     const badges: JSX.Element[] = [];
@@ -43,9 +43,9 @@ export const BadgeCard = ({ user }: { user: User }) => {
     };
 
     const dataFullyLoaded =
-        requirements.length > 0 &&
         timeline.length > 0 &&
-        !requirementsRequest.isLoading() &&
+        dojoRushBests.isSent() &&
+        !dojoRushBests.isLoading() &&
         !timelineRequest.isLoading();
 
     useEffect(() => {
