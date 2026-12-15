@@ -25,11 +25,23 @@ export type DrillGrade = {
     san?: string;
 };
 
+export type DrillBoardStatusInfo = {
+    status: Status;
+    san?: string;
+    revealed: boolean;
+};
+
 interface DrillCardBoardProps {
     fen: string;
     orientation: DrillBoardOrientation;
     bookSans: string[];
     onGraded: (grade: DrillGrade) => void;
+    /**
+     * When true, wait for Next after a correct/revealed answer.
+     * When false, auto-advance shortly after a successful resolve.
+     */
+    pauseAfterEach?: boolean;
+    onStatusChange?: (info: DrillBoardStatusInfo) => void;
 }
 
 /**
@@ -41,6 +53,8 @@ export default function DrillCardBoard({
     orientation,
     bookSans,
     onGraded,
+    pauseAfterEach = true,
+    onStatusChange,
 }: DrillCardBoardProps) {
     const [board, setBoard] = useState<BoardApi>();
     const [chess] = useState(() => new Chess());
@@ -48,6 +62,7 @@ export default function DrillCardBoard({
     const [move, setMove] = useState<Move | null>(null);
     const [revealed, setRevealed] = useState(false);
     const attemptsRef = useRef(0);
+    const gradedRef = useRef(false);
     const book = useMemo(() => new Set(bookSans), [bookSans]);
 
     const applyStartPosition = useCallback(
@@ -68,6 +83,7 @@ export default function DrillCardBoard({
             setStatus(Status.WaitingForMove);
             setMove(null);
             setRevealed(false);
+            gradedRef.current = false;
         },
         [fen, orientation],
     );
@@ -83,6 +99,7 @@ export default function DrillCardBoard({
 
     useEffect(() => {
         attemptsRef.current = 0;
+        gradedRef.current = false;
         if (board && chess) {
             applyStartPosition(board, chess);
         }
@@ -90,8 +107,20 @@ export default function DrillCardBoard({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fen, bookSans, board, chess, applyStartPosition]);
 
+    useEffect(() => {
+        onStatusChange?.({
+            status,
+            san: move?.san,
+            revealed,
+        });
+    }, [status, move, revealed, onStatusChange]);
+
     const finish = useCallback(
         (san?: string, wasRevealed = revealed) => {
+            if (gradedRef.current) {
+                return;
+            }
+            gradedRef.current = true;
             const attempts = Math.max(1, attemptsRef.current);
             let rating: DrillGrade['rating'] = 4;
             if (wasRevealed) {
@@ -104,6 +133,17 @@ export default function DrillCardBoard({
         },
         [onGraded, revealed],
     );
+
+    // Auto-advance when pause-after is off and the position is resolved.
+    useEffect(() => {
+        if (pauseAfterEach || status !== Status.CorrectMove) {
+            return;
+        }
+        const t = window.setTimeout(() => {
+            finish(move?.san, revealed);
+        }, 450);
+        return () => window.clearTimeout(t);
+    }, [pauseAfterEach, status, move, revealed, finish]);
 
     const onMove = useCallback(
         (boardApi: BoardApi, chessApi: Chess, primMove: PrimitiveMove) => {
@@ -182,7 +222,7 @@ export default function DrillCardBoard({
     return (
         <ChessContext.Provider value={chessContext}>
             <Stack spacing={2}>
-                <Box sx={{ aspectRatio: 1, width: 1, maxWidth: 480, mx: 'auto' }}>
+                <Box sx={{ aspectRatio: 1, width: 1, maxWidth: 560, mx: 'auto' }}>
                     <Board
                         key={fen}
                         onInitialize={onInitialize}
@@ -190,13 +230,6 @@ export default function DrillCardBoard({
                         config={{ fen, orientation }}
                     />
                 </Box>
-
-                {status === Status.WaitingForMove && (
-                    <Typography color='text.secondary'>
-                        Play your repertoire move
-                        {bookSans.length > 1 ? ' (any book alternative counts)' : ''}.
-                    </Typography>
-                )}
 
                 {status === Status.IncorrectMove && (
                     <Stack spacing={1}>
@@ -216,7 +249,7 @@ export default function DrillCardBoard({
                     </Stack>
                 )}
 
-                {status === Status.CorrectMove && (
+                {status === Status.CorrectMove && pauseAfterEach && (
                     <Stack spacing={1}>
                         <Typography color='success.main'>
                             {revealed
@@ -228,9 +261,17 @@ export default function DrillCardBoard({
                             color='success'
                             onClick={() => finish(move?.san, revealed)}
                         >
-                            Next
+                            Next position
                         </Button>
                     </Stack>
+                )}
+
+                {status === Status.CorrectMove && !pauseAfterEach && (
+                    <Typography color='success.main'>
+                        {revealed
+                            ? `Revealed: ${move?.san ?? bookSans[0]}`
+                            : `Correct: ${move?.san}`}
+                    </Typography>
                 )}
             </Stack>
         </ChessContext.Provider>

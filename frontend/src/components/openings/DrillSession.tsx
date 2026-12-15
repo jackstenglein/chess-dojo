@@ -6,6 +6,7 @@ import type { OpeningSrsDueResponse } from '@/api/openingsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
+import { Status } from '@/board/puzzle/PuzzleBoard';
 import {
     OpeningColor,
     OpeningRepertoire,
@@ -16,14 +17,26 @@ import { collectOurNodes } from '@jackstenglein/chess-dojo-common/src/openings/c
 import { bookSansAtFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 import {
     Alert,
+    Box,
     Button,
-    Container,
     Stack,
     Typography,
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import DrillCardBoard, { type DrillGrade } from './DrillCardBoard';
+import { useLocalStorage } from 'usehooks-ts';
+import DrillCardBoard, {
+    type DrillBoardStatusInfo,
+    type DrillGrade,
+} from './DrillCardBoard';
+import DrillSettings, { DRILL_PAUSE_AFTER_KEY } from './DrillSettings';
+import {
+    drillGradeIsCorrect,
+    drillXpForGrade,
+    formatPositionClock,
+    formatRunClock,
+    formatSessionMinutes,
+} from './drillXp';
 
 type DueCard = OpeningSrsDueResponse['cards'][number];
 
@@ -40,12 +53,21 @@ type GradedItem = OpeningSrsReviewItem & {
     revealed: boolean;
     attempts: number;
     san?: string;
+    xp: number;
 };
 
 const MAX_SESSION_CARDS = 20;
 
+type PipResult = 'ok' | 'bad' | null;
+
+function sideToPlayLabel(fen: string): string {
+    const turn = fen.split(' ')[1];
+    return turn === 'b' ? 'Black to play' : 'White to play';
+}
+
 /**
  * Interactive SRS drill: board + move grading + review API + session summary.
+ * Layout mirrors Tactics Forger (board left, session panel right).
  * Deep-link: /openings/drill?requirementId=...&owner=...&id=...
  */
 export default function DrillSession() {
@@ -63,8 +85,29 @@ export default function DrillSession() {
     const [index, setIndex] = useState(0);
     const [graded, setGraded] = useState<GradedItem[]>([]);
     const [phase, setPhase] = useState<'drill' | 'summary'>('drill');
+    const [boardStatus, setBoardStatus] = useState<DrillBoardStatusInfo>({
+        status: Status.WaitingForMove,
+        revealed: false,
+    });
+    const [pauseAfterEach, setPauseAfterEach] = useLocalStorage(DRILL_PAUSE_AFTER_KEY, true);
+
     const startedAt = useRef(Date.now());
+    const positionStartedAt = useRef(Date.now());
     const pgnCache = useRef(new Map<string, OpeningRepertoire>());
+    const [nowMs, setNowMs] = useState(() => Date.now());
+
+    useEffect(() => {
+        if (phase !== 'drill') {
+            return;
+        }
+        const id = window.setInterval(() => setNowMs(Date.now()), 200);
+        return () => window.clearInterval(id);
+    }, [phase]);
+
+    useEffect(() => {
+        positionStartedAt.current = Date.now();
+        setBoardStatus({ status: Status.WaitingForMove, revealed: false });
+    }, [index]);
 
     useEffect(() => {
         if (!user || setupRequest.isSent()) {
@@ -72,6 +115,7 @@ export default function DrillSession() {
         }
         setupRequest.onStart();
         startedAt.current = Date.now();
+        positionStartedAt.current = Date.now();
 
         void (async () => {
             try {
@@ -170,7 +214,6 @@ export default function DrillSession() {
                 1,
                 Math.round((Date.now() - startedAt.current) / 60000) || 1,
             );
-            // Prefer at least 1 minute for short sessions so progress still records.
             const minutes = Math.max(1, minutesSpent);
             completeRequest.onStart();
             api.completeOpeningSession({
@@ -179,7 +222,6 @@ export default function DrillSession() {
                 cohort: user.dojoCohort,
                 minutesSpent: minutes,
                 countIncrement: Math.max(1, items.length),
-                // SRS already applied via review API — do not double-schedule.
             })
                 .then((resp) => {
                     trackEvent(EventType.OpeningDrillComplete, {
@@ -209,6 +251,7 @@ export default function DrillSession() {
                 revealed: grade.revealed,
                 attempts: grade.attempts,
                 san: grade.san,
+                xp: drillXpForGrade(grade),
             };
             const nextGraded = [...graded, item];
             setGraded(nextGraded);
@@ -225,7 +268,6 @@ export default function DrillSession() {
                 })
                 .catch((err) => {
                     reviewRequest.onFailure(err);
-                    // Still advance so a transient review error does not brick the session.
                     if (index + 1 < cards.length) {
                         setIndex((i) => i + 1);
                     } else {
@@ -236,17 +278,56 @@ export default function DrillSession() {
         [api, current, graded, index, cards.length, reviewRequest, finishSession],
     );
 
-    const summary = useMemo(() => {
-        const correct = graded.filter((g) => !g.revealed && g.rating >= 3).length;
-        const revealed = graded.filter((g) => g.revealed).length;
-        return { correct, revealed, total: graded.length };
+    const onStatusChange = useCallback((info: DrillBoardStatusInfo) => {
+        setBoardStatus(info);
+    }, []);
+
+    const pipResults: PipResult[] = useMemo(() => {
+        return cards.map((_, i) => {
+            const g = graded[i];
+            if (!g) {
+                return null;
+            }
+            return drillGradeIsCorrect(g) ? 'ok' : 'bad';
+        });
+    }, [cards, graded]);
+
+    const sessionStats = useMemo(() => {
+        const correct = graded.filter(drillGradeIsCorrect).length;
+        const xp = graded.reduce((sum, g) => sum + g.xp, 0);
+        const accuracy = graded.length === 0 ? null : Math.round((100 * correct) / graded.length);
+        return { correct, xp, accuracy, total: graded.length };
     }, [graded]);
+
+    const runMs = nowMs - startedAt.current;
+    const positionMs = nowMs - positionStartedAt.current;
+
+    const statusCard = useMemo(() => {
+        if (!current) {
+            return { tone: 'neutral' as const, text: 'Loading…' };
+        }
+        if (boardStatus.status === Status.CorrectMove) {
+            return {
+                tone: 'good' as const,
+                text: boardStatus.revealed
+                    ? `Revealed: ${boardStatus.san ?? '—'}`
+                    : `Correct: ${boardStatus.san ?? '—'}`,
+            };
+        }
+        if (boardStatus.status === Status.IncorrectMove) {
+            return { tone: 'bad' as const, text: 'Incorrect — try again or reveal' };
+        }
+        if (boardStatus.status === Status.Complete) {
+            return { tone: 'good' as const, text: 'Position complete' };
+        }
+        return { tone: 'neutral' as const, text: sideToPlayLabel(current.fen) };
+    }, [current, boardStatus]);
 
     if (!user) {
         return (
-            <Container maxWidth='sm' sx={{ py: 4 }}>
+            <Box sx={{ p: 4, maxWidth: 480, mx: 'auto' }}>
                 <Alert severity='info'>Sign in to drill openings.</Alert>
-            </Container>
+            </Box>
         );
     }
 
@@ -254,71 +335,308 @@ export default function DrillSession() {
         return <LoadingPage />;
     }
 
+    const showSummary =
+        phase === 'summary' || (completeRequest.isSent() && !completeRequest.isFailure());
+
     return (
-        <Container maxWidth='md' sx={{ py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 3 }, py: { xs: 2, md: 3 }, maxWidth: 1200, mx: 'auto' }}>
             <RequestSnackbar request={setupRequest} />
             <RequestSnackbar request={reviewRequest} />
             <RequestSnackbar request={completeRequest} showSuccess />
 
-            <Stack spacing={2}>
-                <Typography variant='h4'>Openings drill</Typography>
-                {requirementId && (
-                    <Typography variant='body2' color='text.secondary'>
-                        Linked requirement: {requirementId}
+            {showSummary ? (
+                <Stack spacing={2} sx={{ maxWidth: 560 }}>
+                    <Alert severity='success'>
+                        Session complete — progress and minutes credited
+                        {requirementId ? ' to your training plan' : ''}.
+                    </Alert>
+                    <Typography variant='h5' fontWeight={700}>
+                        Session summary
                     </Typography>
-                )}
-                <Button component={Link} href='/openings' size='small'>
-                    ← Openings home
-                </Button>
-
-                {phase === 'summary' ||
-                (completeRequest.isSent() && !completeRequest.isFailure()) ? (
-                    <Stack spacing={2}>
-                        <Alert severity='success'>
-                            Session complete — progress and minutes credited
-                            {requirementId ? ' to your training plan' : ''}.
-                        </Alert>
-                        <Typography variant='h6'>Summary</Typography>
-                        <Typography>
-                            {summary.total} cards · {summary.correct} recalled ·{' '}
-                            {summary.revealed} revealed
-                        </Typography>
-                        <Stack spacing={0.5}>
-                            {graded.map((g, i) => (
-                                <Typography key={`${g.fen}-${i}`} variant='body2'>
-                                    {i + 1}. {g.san ?? '(no move)'} — rating {g.rating}
-                                    {g.revealed ? ' (revealed)' : ''} · {g.attempts} attempt
-                                    {g.attempts === 1 ? '' : 's'}
-                                </Typography>
-                            ))}
-                        </Stack>
-                        <Button component={Link} href='/openings/drill' variant='contained'>
-                            Drill again
-                        </Button>
+                    <Typography>
+                        {sessionStats.total} positions · {sessionStats.correct} recalled ·{' '}
+                        {sessionStats.xp} XP · {formatSessionMinutes(runMs)}
+                    </Typography>
+                    <Stack spacing={0.5}>
+                        {graded.map((g, i) => (
+                            <Typography key={`${g.fen}-${i}`} variant='body2'>
+                                {i + 1}. {g.san ?? '(no move)'} — rating {g.rating}
+                                {g.revealed ? ' (revealed)' : ''} · {g.attempts} attempt
+                                {g.attempts === 1 ? '' : 's'} · +{g.xp} XP
+                            </Typography>
+                        ))}
                     </Stack>
-                ) : cards.length === 0 ? (
+                    <Button component={Link} href='/openings/drill' variant='contained'>
+                        Drill again
+                    </Button>
+                </Stack>
+            ) : cards.length === 0 ? (
+                <Stack spacing={2} sx={{ maxWidth: 560 }}>
+                    <Button component={Link} href='/openings' size='small' sx={{ alignSelf: 'start' }}>
+                        ← Openings
+                    </Button>
                     <Alert severity='info'>
                         No drill positions yet. Add and save lines in an active repertoire, then
                         drill again.
                     </Alert>
-                ) : current ? (
-                    <>
-                        <Typography>
-                            Card {index + 1} / {cards.length}
+                </Stack>
+            ) : (
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: { xs: 2, md: 3 },
+                        gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(280px, 360px)' },
+                        alignItems: 'start',
+                    }}
+                >
+                    <Box>
+                        {current && (
+                            <DrillCardBoard
+                                key={`${current.repertoireId}-${current.fen}-${index}`}
+                                fen={current.fen}
+                                orientation={current.color === 'black' ? 'black' : 'white'}
+                                bookSans={current.bookSans}
+                                onGraded={onGraded}
+                                pauseAfterEach={pauseAfterEach}
+                                onStatusChange={onStatusChange}
+                            />
+                        )}
+                    </Box>
+
+                    <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+                        <Typography
+                            component={Link}
+                            href='/openings'
+                            variant='body2'
+                            color='primary'
+                            sx={{ textDecoration: 'none', fontWeight: 500, width: 'fit-content' }}
+                        >
+                            ← Openings
                         </Typography>
-                        <Typography variant='body2' color='text.secondary'>
-                            {current.repertoireName} · {current.color}
+
+                        <Box>
+                            <Typography variant='h5' fontWeight={700} sx={{ lineHeight: 1.2 }}>
+                                Openings drill
+                            </Typography>
+                            <Typography variant='body2' color='text.secondary' sx={{ mt: 0.5 }}>
+                                Positions {Math.min(index + 1, cards.length)}–{cards.length}
+                                {current ? ` · ${current.repertoireName}` : ''}
+                                {requirementId ? ' · linked to training plan' : ''}
+                            </Typography>
+                        </Box>
+
+                        <Box
+                            sx={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(${Math.min(10, Math.max(cards.length, 1))}, 1fr)`,
+                                gap: 0.75,
+                            }}
+                        >
+                            {cards.map((_, i) => {
+                                const result = pipResults[i];
+                                const isCurrent = i === index;
+                                return (
+                                    <Box
+                                        key={i}
+                                        sx={{
+                                            height: 30,
+                                            borderRadius: 1,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            fontSize: 12,
+                                            fontWeight: 600,
+                                            bgcolor:
+                                                result === 'ok'
+                                                    ? 'success.main'
+                                                    : result === 'bad'
+                                                      ? 'error.main'
+                                                      : 'action.hover',
+                                            color:
+                                                result === 'ok' || result === 'bad'
+                                                    ? 'common.white'
+                                                    : 'text.secondary',
+                                            boxShadow: isCurrent
+                                                ? (theme) =>
+                                                      `inset 0 0 0 2px ${theme.palette.primary.main}`
+                                                : undefined,
+                                        }}
+                                    >
+                                        {i + 1}
+                                    </Box>
+                                );
+                            })}
+                        </Box>
+
+                        <Typography variant='body2' color='text.secondary' textAlign='right'>
+                            Accuracy{' '}
+                            {sessionStats.accuracy === null ? '–' : `${sessionStats.accuracy}%`}
                         </Typography>
-                        <DrillCardBoard
-                            key={`${current.repertoireId}-${current.fen}-${index}`}
-                            fen={current.fen}
-                            orientation={current.color === 'black' ? 'black' : 'white'}
-                            bookSans={current.bookSans}
-                            onGraded={onGraded}
+
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                px: 1.5,
+                                py: 1.25,
+                                borderRadius: 2,
+                                bgcolor: 'action.hover',
+                                fontVariantNumeric: 'tabular-nums',
+                            }}
+                        >
+                            <Typography variant='body2' color='text.secondary'>
+                                Run{' '}
+                                <Box component='span' sx={{ color: 'text.primary', fontWeight: 700 }}>
+                                    {formatRunClock(runMs)}
+                                </Box>
+                            </Typography>
+                            <Typography variant='body2' color='text.secondary'>
+                                Position{' '}
+                                <Box component='span' sx={{ color: 'text.primary', fontWeight: 700 }}>
+                                    {formatPositionClock(positionMs)}
+                                </Box>
+                            </Typography>
+                        </Box>
+
+                        <Box
+                            sx={{
+                                px: 2,
+                                py: 1.75,
+                                borderRadius: 2,
+                                bgcolor: (theme) =>
+                                    statusCard.tone === 'good'
+                                        ? theme.palette.mode === 'dark'
+                                            ? 'rgba(46, 125, 50, 0.25)'
+                                            : 'rgba(46, 125, 50, 0.12)'
+                                        : statusCard.tone === 'bad'
+                                          ? theme.palette.mode === 'dark'
+                                              ? 'rgba(211, 47, 47, 0.25)'
+                                              : 'rgba(211, 47, 47, 0.12)'
+                                          : theme.palette.background.paper,
+                                border: 1,
+                                borderColor:
+                                    statusCard.tone === 'good'
+                                        ? 'success.main'
+                                        : statusCard.tone === 'bad'
+                                          ? 'error.main'
+                                          : 'divider',
+                                color:
+                                    statusCard.tone === 'good'
+                                        ? 'success.light'
+                                        : statusCard.tone === 'bad'
+                                          ? 'error.light'
+                                          : 'text.primary',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 1.25,
+                                minHeight: 52,
+                            }}
+                        >
+                            {statusCard.tone === 'neutral' && (
+                                <Box
+                                    sx={{
+                                        width: 14,
+                                        height: 14,
+                                        borderRadius: '50%',
+                                        border: 2,
+                                        borderColor: 'text.secondary',
+                                        flexShrink: 0,
+                                    }}
+                                />
+                            )}
+                            <Typography fontWeight={600} color='inherit'>
+                                {statusCard.text}
+                            </Typography>
+                        </Box>
+
+                        <Box
+                            sx={{
+                                p: 2,
+                                borderRadius: 2,
+                                bgcolor: 'action.hover',
+                            }}
+                        >
+                            <Box
+                                sx={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    mb: 1,
+                                }}
+                            >
+                                <Typography
+                                    variant='caption'
+                                    sx={{
+                                        textTransform: 'uppercase',
+                                        letterSpacing: 0.6,
+                                        color: 'text.secondary',
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    This session
+                                </Typography>
+                                <Typography
+                                    component={Link}
+                                    href='/openings'
+                                    variant='body2'
+                                    color='primary'
+                                    sx={{ textDecoration: 'none', fontWeight: 500 }}
+                                >
+                                    History →
+                                </Typography>
+                            </Box>
+                            <Box
+                                sx={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(4, 1fr)',
+                                    gap: 1,
+                                    textAlign: 'center',
+                                }}
+                            >
+                                <Box>
+                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                        {sessionStats.total}
+                                    </Typography>
+                                    <Typography variant='caption' color='text.secondary'>
+                                        positions
+                                    </Typography>
+                                </Box>
+                                <Box>
+                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                        {sessionStats.accuracy === null
+                                            ? '–'
+                                            : `${sessionStats.accuracy}%`}
+                                    </Typography>
+                                    <Typography variant='caption' color='text.secondary'>
+                                        accuracy
+                                    </Typography>
+                                </Box>
+                                <Box>
+                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                        {formatSessionMinutes(runMs)}
+                                    </Typography>
+                                    <Typography variant='caption' color='text.secondary'>
+                                        time
+                                    </Typography>
+                                </Box>
+                                <Box>
+                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                        +{sessionStats.xp}
+                                    </Typography>
+                                    <Typography variant='caption' color='text.secondary'>
+                                        XP
+                                    </Typography>
+                                </Box>
+                            </Box>
+                        </Box>
+
+                        <DrillSettings
+                            pauseAfterEach={pauseAfterEach}
+                            onPauseAfterEachChange={setPauseAfterEach}
                         />
-                    </>
-                ) : null}
-            </Stack>
-        </Container>
+                    </Stack>
+                </Box>
+            )}
+        </Box>
     );
 }
