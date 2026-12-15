@@ -300,24 +300,18 @@ export default function DrillSession() {
             const nextGraded = [...graded, item];
             setGraded(nextGraded);
 
+            // Advance immediately so same-line reply handoffs can reuse the board
+            // and start the position timer without waiting on the SRS write.
+            if (index + 1 < cards.length) {
+                setIndex((i) => i + 1);
+            } else {
+                finishSession(nextGraded);
+            }
+
             reviewRequest.onStart();
             api.reviewSrs({ items: [item] })
-                .then(() => {
-                    reviewRequest.onSuccess();
-                    if (index + 1 < cards.length) {
-                        setIndex((i) => i + 1);
-                    } else {
-                        finishSession(nextGraded);
-                    }
-                })
-                .catch((err) => {
-                    reviewRequest.onFailure(err);
-                    if (index + 1 < cards.length) {
-                        setIndex((i) => i + 1);
-                    } else {
-                        finishSession(nextGraded);
-                    }
-                });
+                .then(() => reviewRequest.onSuccess())
+                .catch((err) => reviewRequest.onFailure(err));
         },
         [api, current, graded, index, cards.length, reviewRequest, finishSession],
     );
@@ -484,7 +478,8 @@ export default function DrillSession() {
                     <Box sx={{ minWidth: 0, width: boardSize, maxWidth: 1 }}>
                         {current && (
                             <DrillCardBoard
-                                key={`${current.repertoireId}-${current.fen}-${index}`}
+                                // Stable key: same-line opponent replies reuse this instance
+                                // (no remount flash). Unrelated jumps re-set fen in-place.
                                 fen={current.fen}
                                 orientation={current.color === 'black' ? 'black' : 'white'}
                                 bookSans={current.bookSans}

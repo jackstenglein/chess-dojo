@@ -49,6 +49,18 @@ export function findOpponentReplyToFen(
     return null;
 }
 
+/**
+ * True when the board already shows the next card's position (e.g. after an
+ * animated opponent reply). Callers should reuse the board instance and skip
+ * re-setting the FEN.
+ */
+export function isSameDrillBoardPosition(boardFen: string, cardFen: string): boolean {
+    if (!boardFen.trim() || !cardFen.trim()) {
+        return false;
+    }
+    return normalizeOpeningFen(boardFen) === normalizeOpeningFen(cardFen);
+}
+
 /** Brief pause before the opponent reply appears (thinking beat). */
 export const OPPONENT_REPLY_DELAY_MS = 400;
 /** Time to let chessground finish the reply animation before advancing. */

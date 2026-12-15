@@ -15,6 +15,7 @@ import { useBoardSound } from '@/board/sounds/useBoardSound';
 import { Move } from '@jackstenglein/chess';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocalStorage } from 'usehooks-ts';
 import {
     type DrillPauseMode,
@@ -23,6 +24,7 @@ import {
 } from './drillPause';
 import {
     findOpponentReplyToFen,
+    isSameDrillBoardPosition,
     OPPONENT_REPLY_ANIM_MS,
     OPPONENT_REPLY_DELAY_MS,
 } from './drillTransition';
@@ -68,7 +70,7 @@ interface DrillCardBoardProps {
  * Single-position drill board patterned after course PuzzleBoard:
  * play the repertoire move, retry on miss, or reveal then continue.
  * When the next card continues the same line, animates the opponent reply
- * before advancing.
+ * and reuses the same board instance (no remount / fen re-set).
  */
 export default function DrillCardBoard({
     fen,
@@ -87,6 +89,11 @@ export default function DrillCardBoard({
     const [move, setMove] = useState<Move | null>(null);
     const [revealed, setRevealed] = useState(false);
     const [animatingReply, setAnimatingReply] = useState(false);
+    /**
+     * FEN passed to Board config. Only updates on unrelated jumps so chessground
+     * does not re-init after an animated same-line reply.
+     */
+    const [configFen, setConfigFen] = useState(fen);
     const attemptsRef = useRef(0);
     const gradedRef = useRef(false);
     const book = useMemo(() => new Set(bookSans), [bookSans]);
@@ -103,9 +110,24 @@ export default function DrillCardBoard({
     }, [repertoirePgn, fen, solvedSan]);
     const effectivePause = shouldPauseAfterSolve(pauseMode, Boolean(comment));
 
+    const enablePlay = useCallback(
+        (boardApi: BoardApi, chessApi: Chess) => {
+            boardApi.set({
+                turnColor: toColor(chessApi),
+                movable: {
+                    color: toColor(chessApi),
+                    dests: toDests(chessApi),
+                    free: false,
+                },
+                premovable: { enabled: false },
+            });
+        },
+        [],
+    );
+
     const applyStartPosition = useCallback(
-        (boardApi: BoardApi | undefined, chessApi: Chess) => {
-            chessApi.load(fen);
+        (boardApi: BoardApi | undefined, chessApi: Chess, startFen: string) => {
+            chessApi.load(startFen);
             boardApi?.set({
                 fen: chessApi.fen(),
                 turnColor: toColor(chessApi),
@@ -124,27 +146,40 @@ export default function DrillCardBoard({
             setAnimatingReply(false);
             gradedRef.current = false;
         },
-        [fen, orientation],
+        [orientation],
     );
 
     const onInitialize = useCallback(
         (boardApi: BoardApi, chessApi: Chess) => {
             attemptsRef.current = 0;
-            applyStartPosition(boardApi, chessApi);
+            applyStartPosition(boardApi, chessApi, fen);
             setBoard(boardApi);
         },
-        [applyStartPosition],
+        [applyStartPosition, fen],
     );
 
     useEffect(() => {
         attemptsRef.current = 0;
         gradedRef.current = false;
-        if (board && chess) {
-            applyStartPosition(board, chess);
+        if (!board) {
+            return;
         }
-        // Reset when the card identity changes (fen / allowed answers).
+
+        // Same-line handoff: board already shows this card after the opponent reply.
+        if (isSameDrillBoardPosition(chess.fen(), fen)) {
+            enablePlay(board, chess);
+            setStatus(Status.WaitingForMove);
+            setMove(null);
+            setRevealed(false);
+            setAnimatingReply(false);
+            return;
+        }
+
+        // Unrelated jump: re-set the position (Board config fen update re-inits ground).
+        setConfigFen(fen);
+        applyStartPosition(board, chess, fen);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [fen, bookSans, board, chess, applyStartPosition]);
+    }, [fen, bookSans, board, chess, applyStartPosition, enablePlay]);
 
     useEffect(() => {
         onStatusChange?.({
@@ -200,15 +235,28 @@ export default function DrillCardBoard({
                     fen: chess.fen(),
                     turnColor: toColor(chess),
                     lastMove: [played.from, played.to],
+                    // Keep non-interactive until the reply animation settles.
                     movable: { color: undefined, dests: new Map() },
                 });
                 window.setTimeout(() => {
                     setAnimatingReply(false);
-                    advance();
+                    // Advance card props first so bookSans/fen match the visible board,
+                    // then enable moves in the same turn (no remount / fen re-set).
+                    flushSync(() => {
+                        advance();
+                    });
+                    if (isSameDrillBoardPosition(chess.fen(), nextFen ?? '')) {
+                        gradedRef.current = false;
+                        attemptsRef.current = 0;
+                        enablePlay(board, chess);
+                        setStatus(Status.WaitingForMove);
+                        setMove(null);
+                        setRevealed(false);
+                    }
                 }, OPPONENT_REPLY_ANIM_MS);
             }, OPPONENT_REPLY_DELAY_MS);
         },
-        [onGraded, revealed, nextFen, board, chess, playSound],
+        [onGraded, revealed, nextFen, board, chess, playSound, enablePlay],
     );
 
     // Auto-advance when effective pause is off and the position is resolved.
@@ -265,7 +313,7 @@ export default function DrillCardBoard({
     );
 
     const onRetry = () => {
-        applyStartPosition(board, chess);
+        applyStartPosition(board, chess, fen);
     };
 
     const onReveal = () => {
@@ -311,10 +359,9 @@ export default function DrillCardBoard({
                     }}
                 >
                     <Board
-                        key={fen}
                         onInitialize={onInitialize}
                         onMove={onMove}
-                        config={{ fen, orientation }}
+                        config={{ fen: configFen, orientation }}
                     />
                 </Box>
 

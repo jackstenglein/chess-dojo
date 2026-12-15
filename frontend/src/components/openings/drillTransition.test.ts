@@ -1,7 +1,7 @@
 import { Chess } from '@jackstenglein/chess';
 import { normalizeOpeningFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 import { describe, expect, it } from 'vitest';
-import { findOpponentReplyToFen } from './drillTransition';
+import { findOpponentReplyToFen, isSameDrillBoardPosition } from './drillTransition';
 
 describe('findOpponentReplyToFen', () => {
     it('finds the opponent reply that reaches the next card fen', () => {
@@ -37,5 +37,22 @@ describe('findOpponentReplyToFen', () => {
         afterE4.move('e4');
         const fen = afterE4.fen();
         expect(findOpponentReplyToFen(fen, fen)).toBeNull();
+    });
+});
+
+describe('isSameDrillBoardPosition', () => {
+    it('is true when board already shows the next card (post-reply)', () => {
+        const afterE4 = new Chess();
+        afterE4.move('e4');
+        const afterE5 = new Chess({ fen: afterE4.fen() });
+        afterE5.move('e5');
+        expect(isSameDrillBoardPosition(afterE5.fen(), afterE5.fen())).toBe(true);
+    });
+
+    it('is false for unrelated positions', () => {
+        const start = new Chess().fen();
+        const afterE4 = new Chess();
+        afterE4.move('e4');
+        expect(isSameDrillBoardPosition(start, afterE4.fen())).toBe(false);
     });
 });
