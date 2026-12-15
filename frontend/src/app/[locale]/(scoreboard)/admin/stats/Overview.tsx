@@ -658,8 +658,8 @@ export function RangeControls({
                 </ToggleButtonGroup>
             </Stack>
             <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                Built {formatPeriodLong(builtAt.slice(0, 10), 'day')}; rebuilt every night. Days are
-                in UTC.
+                Counted through {formatPeriodLong(builtAt.slice(0, 10), 'day')}; rebuilt every
+                night. Days are in UTC.
             </Typography>
         </Stack>
     );
