@@ -36,6 +36,7 @@ import {
     formatRunClock,
     formatSessionMinutes,
 } from './drillXp';
+import { useDrillBoardSize } from './useDrillBoardSize';
 
 type DueCard = OpeningSrsDueResponse['cards'][number];
 
@@ -93,6 +94,8 @@ export default function DrillSession() {
         comment: null,
     });
     const [pauseMode, setPauseMode] = useDrillPauseMode();
+    const [boardColumnEl, setBoardColumnEl] = useState<HTMLElement | null>(null);
+    const boardSize = useDrillBoardSize(boardColumnEl);
 
     const startedAt = useRef(Date.now());
     const positionStartedAt = useRef(Date.now());
@@ -366,7 +369,15 @@ export default function DrillSession() {
         phase === 'summary' || (completeRequest.isSent() && !completeRequest.isFailure());
 
     return (
-        <Box sx={{ px: { xs: 1.5, md: 3 }, py: { xs: 2, md: 3 }, maxWidth: 1200, mx: 'auto' }}>
+        <Box
+            sx={{
+                px: { xs: 1.5, md: 3 },
+                py: { xs: 2, md: 3 },
+                maxWidth: showSummary || cards.length === 0 ? 1200 : '100%',
+                mx: 'auto',
+                boxSizing: 'border-box',
+            }}
+        >
             <RequestSnackbar request={setupRequest} />
             <RequestSnackbar request={reviewRequest} />
             <RequestSnackbar request={completeRequest} showSuccess />
@@ -452,7 +463,7 @@ export default function DrillSession() {
                             )}
                     </Box>
 
-                    <Box>
+                    <Box ref={setBoardColumnEl} sx={{ minWidth: 0, width: 1 }}>
                         {current && (
                             <DrillCardBoard
                                 key={`${current.repertoireId}-${current.fen}-${index}`}
@@ -463,12 +474,13 @@ export default function DrillSession() {
                                 pauseMode={pauseMode}
                                 repertoirePgn={current.pgn}
                                 nextFen={cards[index + 1]?.fen}
+                                boardSize={boardSize}
                                 onStatusChange={onStatusChange}
                             />
                         )}
                     </Box>
 
-                    <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+                    <Stack spacing={1.5} sx={{ minWidth: 0, width: { md: 360 }, maxWidth: 1 }}>
                         <Typography
                             component={Link}
                             href='/openings'

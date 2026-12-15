@@ -59,6 +59,8 @@ interface DrillCardBoardProps {
     repertoirePgn?: string;
     /** FEN of the next drill card, if any — used to animate a same-line opponent reply. */
     nextFen?: string;
+    /** Square board size in px (fills available column / viewport). */
+    boardSize?: number;
     onStatusChange?: (info: DrillBoardStatusInfo) => void;
 }
 
@@ -76,6 +78,7 @@ export default function DrillCardBoard({
     pauseMode = 'always',
     repertoirePgn = '',
     nextFen,
+    boardSize,
     onStatusChange,
 }: DrillCardBoardProps) {
     const [board, setBoard] = useState<BoardApi>();
@@ -298,7 +301,15 @@ export default function DrillCardBoard({
     return (
         <ChessContext.Provider value={chessContext}>
             <Stack spacing={2}>
-                <Box sx={{ aspectRatio: 1, width: 1, maxWidth: 560, mx: 'auto' }}>
+                <Box
+                    sx={{
+                        width: boardSize ?? '100%',
+                        height: boardSize ?? 'auto',
+                        maxWidth: 1,
+                        aspectRatio: boardSize ? undefined : 1,
+                        mx: boardSize ? 0 : 'auto',
+                    }}
+                >
                     <Board
                         key={fen}
                         onInitialize={onInitialize}
