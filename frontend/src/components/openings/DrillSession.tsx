@@ -93,6 +93,8 @@ export default function DrillSession() {
 
     const startedAt = useRef(Date.now());
     const positionStartedAt = useRef(Date.now());
+    /** Wall-clock when the position timer was frozen (pause-after-each + solved). */
+    const positionFrozenAt = useRef<number | null>(null);
     const pgnCache = useRef(new Map<string, OpeningRepertoire>());
     const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -106,8 +108,21 @@ export default function DrillSession() {
 
     useEffect(() => {
         positionStartedAt.current = Date.now();
+        positionFrozenAt.current = null;
         setBoardStatus({ status: Status.WaitingForMove, revealed: false });
     }, [index]);
+
+    // Freeze the position clock once solved when pause-after-each is on.
+    useEffect(() => {
+        const solved =
+            boardStatus.status === Status.CorrectMove || boardStatus.status === Status.Complete;
+        if (pauseAfterEach && solved && positionFrozenAt.current === null) {
+            positionFrozenAt.current = Date.now();
+        }
+        if (!pauseAfterEach) {
+            positionFrozenAt.current = null;
+        }
+    }, [boardStatus.status, pauseAfterEach]);
 
     useEffect(() => {
         if (!user || setupRequest.isSent()) {
@@ -116,6 +131,7 @@ export default function DrillSession() {
         setupRequest.onStart();
         startedAt.current = Date.now();
         positionStartedAt.current = Date.now();
+        positionFrozenAt.current = null;
 
         void (async () => {
             try {
@@ -300,7 +316,8 @@ export default function DrillSession() {
     }, [graded]);
 
     const runMs = nowMs - startedAt.current;
-    const positionMs = nowMs - positionStartedAt.current;
+    const positionMs =
+        (positionFrozenAt.current ?? nowMs) - positionStartedAt.current;
 
     const statusCard = useMemo(() => {
         if (!current) {

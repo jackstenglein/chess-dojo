@@ -34,7 +34,8 @@ describe('clock formatters', () => {
     it('formats run and position clocks', () => {
         expect(formatRunClock(48_000)).toBe('0:48');
         expect(formatRunClock(125_000)).toBe('2:05');
-        expect(formatPositionClock(16_500)).toBe('16.5s');
+        expect(formatPositionClock(16_500)).toBe('0:16');
+        expect(formatPositionClock(65_000)).toBe('1:05');
         expect(formatSessionMinutes(45_000)).toBe('0 min');
         expect(formatSessionMinutes(125_000)).toBe('2 min');
     });

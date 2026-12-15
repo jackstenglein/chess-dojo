@@ -29,10 +29,9 @@ export function formatRunClock(ms: number): string {
     return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-/** Format ms as N.Ns for the per-position clock. */
+/** Format ms as m:ss for the per-position clock (same as the run clock). */
 export function formatPositionClock(ms: number): string {
-    const sec = Math.max(0, ms / 1000);
-    return `${sec.toFixed(1)}s`;
+    return formatRunClock(ms);
 }
 
 /** Compact session duration for the This Session card (whole minutes). */
