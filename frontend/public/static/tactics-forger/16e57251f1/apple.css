@@ -1703,8 +1703,9 @@ a.fd-who:hover { text-decoration: underline; }
   .news-feed.min .fd-title { font-size: 14px; }
 }
 
-/* Under the ratings: Warm-up and Keep training side by side, centered (Keep training alone when
-   nothing is due). On phones Keep training floats instead. */
+/* Under the ratings: the Keep training button, centered. On phones it floats instead. */
+/* The dashboard has your ratings in its own box: no second copy in the top bar or side panel. */
+html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
 .hub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 760px; margin: 0 auto 14px; }
 .hub-actions.solo { grid-template-columns: minmax(0, 380px); justify-content: center; }
 .hub-actions .warmup-card { margin: 0; }
