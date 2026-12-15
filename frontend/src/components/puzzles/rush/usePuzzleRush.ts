@@ -1,5 +1,6 @@
 'use client';
 
+import { useApi } from '@/api/Api';
 import { getPuzzleRushPuzzle, submitPuzzleRushSession } from '@/api/puzzleApi';
 import { Request, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
@@ -26,6 +27,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCountdown } from 'usehooks-ts';
 import { puzzleRushTimeZone } from './usePuzzleRushBests';
+
+/** The Training Plan requirement ID for Dojo Rush. */
+export const DOJO_RUSH_REQUIREMENT_ID = 'c37efdff-1b0c-415d-a311-6ff6aaedfebe';
 
 /** The phase of a puzzle rush run. */
 export type PuzzleRushPhase = 'idle' | 'countdown' | 'loading' | 'running' | 'finished';
@@ -123,6 +127,7 @@ async function fetchPuzzle(
  */
 export function usePuzzleRush(): UsePuzzleRushResponse {
     const { user } = useAuth();
+    const api = useApi();
     const timeZone = puzzleRushTimeZone(user?.timezoneOverride);
     const [phase, setPhase] = useState<PuzzleRushPhase>('idle');
     const [attempts, setAttempts] = useState<PuzzleRushAttempt[]>([]);
@@ -167,18 +172,48 @@ export function usePuzzleRush(): UsePuzzleRushResponse {
 
     const submit = useCallback(
         (state: RunState, reason: PuzzleRushEndReason) => {
+            const totalTimeSeconds = PUZZLE_RUSH_DURATION_SECONDS - secondsRef.current;
             submitRequest.onStart();
             submitPuzzleRushSession({
                 attempts: state.attempts,
-                totalTimeSeconds: PUZZLE_RUSH_DURATION_SECONDS - secondsRef.current,
+                totalTimeSeconds,
                 endReason: reason,
                 createdAt: state.createdAt,
                 timeZone,
             })
-                .then((response) => submitRequest.onSuccess(response.data))
+                .then((response) => {
+                    submitRequest.onSuccess(response.data);
+                    if (!user?.dojoCohort) {
+                        return;
+                    }
+
+                    const score = response.data.session.correctCount;
+                    const previousCount =
+                        user.progress[DOJO_RUSH_REQUIREMENT_ID]?.counts?.ALL_COHORTS ?? 0;
+                    const newCount = Math.max(previousCount, score);
+                    const incrementalMinutesSpent = Math.round(totalTimeSeconds / 60);
+
+                    if (newCount === previousCount && incrementalMinutesSpent === 0) {
+                        return;
+                    }
+
+                    void api
+                        .updateUserProgress({
+                            cohort: user.dojoCohort,
+                            requirementId: DOJO_RUSH_REQUIREMENT_ID,
+                            previousCount,
+                            newCount,
+                            incrementalMinutesSpent,
+                            date: null,
+                            notes: `Scored ${score} on Dojo Rush.`,
+                        })
+                        .catch((err: unknown) => {
+                            logger.error('Failed to update Dojo Rush task progress: ', err);
+                        });
+                })
                 .catch((err: unknown) => submitRequest.onFailure(err));
         },
-        [submitRequest, timeZone],
+        [api, submitRequest, timeZone, user],
     );
 
     const finish = useCallback(
