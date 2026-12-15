@@ -319,7 +319,7 @@ export default function DrillCardBoard({
                 </Box>
 
                 {status === Status.IncorrectMove && (
-                    <Stack spacing={1}>
+                    <Stack spacing={1} sx={{ width: boardSize ?? 1, maxWidth: 1 }}>
                         <Typography color='error'>Incorrect — try again or reveal.</Typography>
                         <Stack direction='row' spacing={1}>
                             <Button variant='contained' color='error' onClick={onRetry}>
@@ -337,32 +337,21 @@ export default function DrillCardBoard({
                 )}
 
                 {status === Status.CorrectMove && effectivePause && (
-                    <Stack spacing={1}>
-                        <Typography color='success.main'>
-                            {revealed
-                                ? `Revealed: ${move?.san ?? bookSans[0]}`
-                                : `Correct: ${move?.san}`}
-                        </Typography>
-                        <Button
-                            variant='contained'
-                            color='success'
-                            onClick={() => finish(move?.san, revealed)}
-                        >
-                            Next position
-                        </Button>
-                    </Stack>
-                )}
-
-                {status === Status.CorrectMove && !effectivePause && (
-                    <Typography color='success.main'>
-                        {revealed
-                            ? `Revealed: ${move?.san ?? bookSans[0]}`
-                            : `Correct: ${move?.san}`}
-                    </Typography>
+                    <Button
+                        variant='contained'
+                        color='success'
+                        fullWidth
+                        onClick={() => finish(move?.san, revealed)}
+                        sx={{ width: boardSize ?? 1, maxWidth: 1 }}
+                    >
+                        Next position
+                    </Button>
                 )}
 
                 {animatingReply && (
-                    <Typography color='text.secondary'>Opponent replies…</Typography>
+                    <Typography color='text.secondary' sx={{ width: boardSize ?? 1 }}>
+                        Opponent replies…
+                    </Typography>
                 )}
             </Stack>
         </ChessContext.Provider>

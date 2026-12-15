@@ -21,6 +21,8 @@ import {
     Button,
     Stack,
     Typography,
+    useMediaQuery,
+    useTheme,
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,7 +38,11 @@ import {
     formatRunClock,
     formatSessionMinutes,
 } from './drillXp';
-import { useDrillBoardSize } from './useDrillBoardSize';
+import {
+    DRILL_MIN_LEFT_PX,
+    DRILL_MIN_RIGHT_PX,
+    useDrillBoardSize,
+} from './useDrillBoardSize';
 
 type DueCard = OpeningSrsDueResponse['cards'][number];
 
@@ -94,8 +100,17 @@ export default function DrillSession() {
         comment: null,
     });
     const [pauseMode, setPauseMode] = useDrillPauseMode();
-    const [boardColumnEl, setBoardColumnEl] = useState<HTMLElement | null>(null);
-    const boardSize = useDrillBoardSize(boardColumnEl);
+    const theme = useTheme();
+    const isMdUp = useMediaQuery(theme.breakpoints.up('md'));
+    const isLgUp = useMediaQuery(theme.breakpoints.up('lg'));
+    const [layoutEl, setLayoutEl] = useState<HTMLElement | null>(null);
+    /** Tighter gap between board and side panels (theme spacing unit → px). */
+    const layoutGapPx = isMdUp ? parseFloat(String(theme.spacing(1))) || 8 : 16;
+    const boardSize = useDrillBoardSize(layoutEl, {
+        hasLeftColumn: isLgUp,
+        hasRightColumn: isMdUp,
+        gapPx: layoutGapPx,
+    });
 
     const startedAt = useRef(Date.now());
     const positionStartedAt = useRef(Date.now());
@@ -420,13 +435,16 @@ export default function DrillSession() {
                 </Stack>
             ) : (
                 <Box
+                    ref={setLayoutEl}
                     sx={{
                         display: 'grid',
-                        gap: { xs: 2, md: 3 },
+                        gap: { xs: 2, md: 1 },
                         gridTemplateColumns: {
                             xs: '1fr',
-                            md: 'minmax(0, 1fr) minmax(280px, 360px)',
-                            lg: 'minmax(160px, 280px) minmax(0, 1fr) minmax(280px, 360px)',
+                            // Board column is fixed to the square size; leftover width
+                            // goes to the right panel (and left comment at lg+).
+                            md: `${boardSize}px minmax(${DRILL_MIN_RIGHT_PX}px, 1fr)`,
+                            lg: `minmax(${DRILL_MIN_LEFT_PX}px, 1fr) ${boardSize}px minmax(${DRILL_MIN_RIGHT_PX}px, 1fr)`,
                         },
                         alignItems: 'start',
                     }}
@@ -463,7 +481,7 @@ export default function DrillSession() {
                             )}
                     </Box>
 
-                    <Box ref={setBoardColumnEl} sx={{ minWidth: 0, width: 1 }}>
+                    <Box sx={{ minWidth: 0, width: boardSize, maxWidth: 1 }}>
                         {current && (
                             <DrillCardBoard
                                 key={`${current.repertoireId}-${current.fen}-${index}`}
@@ -480,7 +498,7 @@ export default function DrillSession() {
                         )}
                     </Box>
 
-                    <Stack spacing={1.5} sx={{ minWidth: 0, width: { md: 360 }, maxWidth: 1 }}>
+                    <Stack spacing={1.5} sx={{ minWidth: 0, width: 1, maxWidth: 1 }}>
                         <Typography
                             component={Link}
                             href='/openings'
