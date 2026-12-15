@@ -125,14 +125,20 @@ export function submitPuzzleRushSession(
 }
 
 /**
- * Fetches the current user's puzzle rush bests.
+ * Fetches a user's puzzle rush bests. When `username` is provided, uses the
+ * public endpoint so any profile's Dojo Rush best score can be displayed.
  * @param timeZone IANA timezone used to decide which week and day are current.
+ * @param username Optional username to fetch bests for; defaults to the calling user.
  * @returns The all-time, weekly, and daily best solved-puzzle counts.
  */
 export function getPuzzleRushSummary(
     timeZone: string,
+    username?: string,
 ): Promise<AxiosResponse<GetPuzzleRushSummaryResponse>> {
-    return axiosService.get<GetPuzzleRushSummaryResponse>(`/puzzle/rush/summary`, {
+    const url = username
+        ? `/public/puzzle/rush/summary/${encodeURIComponent(username)}`
+        : `/puzzle/rush/summary`;
+    return axiosService.get<GetPuzzleRushSummaryResponse>(url, {
         params: { timeZone },
         functionName: 'getPuzzleRushSummary',
     });
