@@ -1702,3 +1702,25 @@ a.fd-who:hover { text-decoration: underline; }
   .news-feed.min:hover { background: var(--panel-2); }
   .news-feed.min .fd-title { font-size: 14px; }
 }
+
+/* Under the ratings: the Keep training button, centered. On phones it floats instead. */
+/* The dashboard has your ratings in its own box: no second copy in the top bar or side panel. */
+html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
+.hub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 760px; margin: 0 auto 14px; }
+.hub-actions.solo { grid-template-columns: minmax(0, 380px); justify-content: center; }
+.hub-actions .warmup-card { margin: 0; }
+.hub-ratings .hub-actions { width: 100%; margin-bottom: 0; }
+.hub-ratings .warmup-card, .hub-ratings .next-card { background: var(--panel-2); }
+.next-card { display: grid; place-items: center; padding: 16px 22px; border-radius: var(--r-xl); background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.next-card .next-go { font-size: 17px; padding: 12px 28px; }
+.next-fab { display: none; }
+@media (max-width: 640px) {
+  .next-card { display: none; } /* the floating button does its job */
+  .hub-actions { grid-template-columns: 1fr; }
+  .next-fab { display: flex; align-items: center; gap: 6px; position: fixed; z-index: 30;
+    right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 14px 22px; border-radius: 999px;
+    background: var(--accent); color: #111; font-weight: 700; font-size: 16px; text-decoration: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .hub { padding-bottom: 80px; } /* room to scroll past the button */
+}
