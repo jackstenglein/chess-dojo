@@ -252,4 +252,3 @@ export interface GetPuzzleRushLeaderboardResponse {
      */
     complete: boolean;
 }
-
