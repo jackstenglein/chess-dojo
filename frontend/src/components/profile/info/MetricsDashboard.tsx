@@ -1,11 +1,5 @@
-import { useRequirements } from '@/api/cache/requirements';
-import {
-    ALL_COHORTS,
-    RatingSystem,
-    User,
-    formatRatingSystem,
-    getSystemCurrentRating,
-} from '@/database/user';
+import { usePuzzleRushBests } from '@/components/puzzles/rush/usePuzzleRushBests';
+import { RatingSystem, User, formatRatingSystem, getSystemCurrentRating } from '@/database/user';
 import { calculateTacticsRating } from '@/exams/view/exam';
 import { Help } from '@mui/icons-material';
 import { Card, CardContent, Grid, Stack, SxProps, Tooltip, Typography } from '@mui/material';
@@ -17,9 +11,10 @@ interface MetricsDashboardProps {
 }
 
 const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ user, sx }) => {
-    const { requirements } = useRequirements(ALL_COHORTS, true);
+    const dojoRushBests = usePuzzleRushBests(user.username);
     const t = useTranslations('profile.info');
     const tRating = useTranslations('enums.ratingSystem');
+    const tacticsRating = calculateTacticsRating(user, dojoRushBests.data?.allTime?.score);
 
     return (
         <Card variant='outlined' sx={sx}>
@@ -64,9 +59,7 @@ const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ user, sx }) => {
                                     fontWeight: 'bold',
                                 }}
                             >
-                                {Math.round(
-                                    10 * calculateTacticsRating(user, requirements).overall,
-                                ) / 10}
+                                {Math.round(10 * tacticsRating.overall) / 10}
                             </Typography>
                         </Stack>
                     </Grid>
