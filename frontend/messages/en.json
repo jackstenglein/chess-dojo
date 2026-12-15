@@ -1252,6 +1252,7 @@
         "profile": "Profile",
         "settings": "Settings",
         "coachPortal": "Coach Portal",
+        "dojoAi": "DojoAI",
         "signOut": "Sign Out",
         "signIn": "Sign In",
         "signUp": "Sign Up",
@@ -1633,12 +1634,17 @@
             "profanityWarning": "[SYSTEM] ⚠️ Please avoid using offensive language. Let's keep the chat respectful.",
             "errorMessage": "[SYSTEM] ⚠️ Failed to generate response. Please contact support if this problem persists.",
             "thinking": "Thinking...",
-            "signedInQuestion0": "What is DojoAI capable of?",
+            "signedInQuestion0": "What should I focus on this week on my Training Plan?",
             "signedInQuestion1": "How do I setup Discord?",
             "signedInQuestion2": "How do I schedule a sparring session?",
             "signedOutQuestion0": "What is ChessDojo?",
             "signedOutQuestion1": "How do I get a ChessDojo subscription?",
-            "signedOutQuestion2": "How can the ChessDojo Training Plan help me?"
+            "signedOutQuestion2": "How can the ChessDojo Training Plan help me?",
+            "helpful": "Helpful",
+            "notHelpful": "Not helpful",
+            "feedbackThanks": "Thanks for the feedback!",
+            "openFullPage": "Open full page",
+            "rateLimitError": "[SYSTEM] ⚠️ You have reached the daily DojoAI message limit. Please try again tomorrow."
         },
         "support": {
             "title": "Contact Support",
