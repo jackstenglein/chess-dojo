@@ -1650,8 +1650,8 @@ a.fd-who:hover { text-decoration: underline; }
 @media (min-width: 861px) {
   /* The newsfeed sits centred between the menu and the logo: the same visible space above
      ("Leaderboard" to "Newsfeed", both padded) as below (its tabs to the logo). */
-  .side-nav { --side-gap: 18px; }
-  .side-nav:has(.news-feed:not([hidden]):not(.min)) .news-feed { margin-top: 0; }
+  .side-nav { --side-gap: 24px; }
+  .side-nav:has(.news-feed:not([hidden]):not(.min)) .news-feed { margin-top: 6px; }
   .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-mini-brand { display: block; flex: none; min-height: 56px; margin: var(--side-gap) 0 -16px; text-decoration: none; color: var(--text); container-type: size; }
   .smb-in { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; height: 100%; }
   .smb-in img { width: auto; height: min(calc(100cqh - 24px), 74cqw); object-fit: contain; }
@@ -1701,4 +1701,147 @@ a.fd-who:hover { text-decoration: underline; }
   .news-feed.min .fd-head { cursor: pointer; }
   .news-feed.min:hover { background: var(--panel-2); }
   .news-feed.min .fd-title { font-size: 14px; }
+}
+
+/* Under the ratings: the Keep training button, centered. On phones it floats instead. */
+/* The dashboard has your ratings in its own box: no second copy in the top bar or side panel. */
+html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
+.hub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 760px; margin: 0 auto 14px; }
+.hub-actions.solo { grid-template-columns: minmax(0, 380px); justify-content: center; }
+.hub-actions .warmup-card { margin: 0; }
+.hub-ratings .hub-actions { width: 100%; margin-bottom: 0; }
+.hub-ratings .warmup-card, .hub-ratings .next-card { background: var(--panel-2); }
+.next-card { display: grid; place-items: center; padding: 16px 22px; border-radius: var(--r-xl); background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.next-card .next-go { font-size: 17px; padding: 12px 28px; }
+.next-fab { display: none; }
+@media (max-width: 640px) {
+  .next-card { display: none; } /* the floating button does its job */
+  .hub-actions { grid-template-columns: 1fr; }
+  .next-fab { display: flex; align-items: center; gap: 6px; position: fixed; z-index: 30;
+    right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 14px 22px; border-radius: 999px;
+    background: var(--accent); color: #111; font-weight: 700; font-size: 16px; text-decoration: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .hub { padding-bottom: 80px; } /* room to scroll past the button */
+}
+
+/* Set results: this session's totals under the set's, then the buttons with room above them. */
+.result-session { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.result-session .rs-head { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.result-card > .controls { margin-top: 24px; }
+.clock[hidden] { display: none; }
+/* Dashboard: the next-update line sits at the bottom of the overall rating card. */
+.ov-hero .hr-next { margin: 8px 0 0; text-align: center; white-space: normal; cursor: auto; }
+.hub-ratings > .ov-hero:first-child { margin-top: 0; }
+/* Openings rank card: one tile per repertoire slot, tinted with the opening's style color. */
+.op-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.op-tile { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px 12px; border-radius: 14px; text-decoration: none; color: var(--text);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 16%, transparent), color-mix(in srgb, var(--c) 4%, transparent));
+  border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); transition: transform .15s, border-color .15s; }
+.op-tile:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+.opt-slot { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.opt-slot i { font-style: normal; font-size: 15px; color: var(--c); letter-spacing: 0; }
+.opt-name { font-size: 14px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt-r { font-family: ui-rounded, "SF Pro Rounded", var(--font-display); font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--c); font-variant-numeric: tabular-nums; }
+.opt-d { font-size: 12px; color: var(--muted); }
+.opt-d.up { color: var(--good-ink, #30d158); }
+.opt-d.down { color: #ff9f0a; }
+.rank-road .op-tiles { border-top: 0; padding-top: 0; margin: 0 0 16px; }
+.op-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 520px) { .op-tiles { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .op-tiles { grid-template-columns: 1fr; } }
+.op-tile { padding: 12px 14px 10px; }
+.opt-d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Openings rank card, top: your Openings rating, then each repertoire slot, one clean strip. */
+.op-ratings { display: grid; grid-template-columns: 1.15fr repeat(3, minmax(0, 1fr)); margin: -4px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--sep); }
+.op-ratings > * { display: flex; flex-direction: column; gap: 2px; padding: 2px 18px; min-width: 0; text-decoration: none; color: var(--text); }
+.op-ratings > * + * { border-left: 1px solid var(--sep); }
+.op-ratings > :first-child { padding-left: 0; }
+.op-ratings small { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.op-ratings b { font-family: ui-rounded, "SF Pro Rounded", var(--font-display); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ors-main b { font-size: 40px; color: var(--good); }
+.ors-col b { font-size: 26px; color: var(--c); margin-top: 6px; }
+.ors-col span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ors-col:hover span { color: var(--text); }
+@media (max-width: 640px) {
+  .op-ratings { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+  .ors-main { grid-column: 1 / -1; padding: 0 !important; }
+  .op-ratings > :nth-child(2) { border-left: 0; padding-left: 0; }
+}
+/* The rating strip now sits in a wrapper (Endgames adds its full list under it). */
+.op-ratings-wrap { margin: -4px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--sep); }
+.op-ratings { margin: 0; padding-bottom: 0; border-bottom: 0; }
+.ors-all { margin-top: 14px; }
+/* The full rank ladder is folded away under "All ranks" (your rank, next rank and XP stay visible). */
+.rr-all { margin-top: 12px; }
+.rr-all > summary { cursor: pointer; list-style: none; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rr-all > summary::-webkit-details-marker { display: none; }
+.rr-all > summary::after { content: ' ›'; }
+.rr-all[open] > summary::after { content: ' ⌄'; }
+.rr-all > summary:hover { color: var(--text); }
+.rr-all .rr-steps { margin-top: 10px; }
+/* Rank card: your rank and XP on the left, Next up on the right. */
+.rr-main { display: flex; align-items: center; gap: 18px 28px; }
+.rr-left { flex: 1 1 auto; min-width: 0; }
+.rr-up { flex: 0 0 260px; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 16px;
+  background: color-mix(in srgb, var(--cat) 10%, transparent); border: 1px solid color-mix(in srgb, var(--cat) 30%, transparent); }
+.rr-up small { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rr-up b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-up span { font-size: 13px; color: var(--muted); }
+.rr-up .btn.primary { margin-top: 10px; justify-content: center; background: var(--cat); border-color: var(--cat); color: #000; }
+@media (max-width: 760px) { .rr-main { flex-direction: column; align-items: stretch; } .rr-up { flex-basis: auto; } }
+.rr-main { flex-wrap: wrap; }
+.rr-left { flex: 1 1 420px; }
+.rr-up { flex: 1 0 240px; max-width: 320px; }
+/* Progress/Strengths card: the switch on the left, Starting point on the right, one row. */
+.ring-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; flex: 1 1 100%; order: -1; }
+.ring-hero > .ring-top { order: -1; }
+.ring-top .start-link { padding: 0; margin-left: auto; }
+.rr-main { align-items: flex-start; }
+/* Rank card balance: the XP bar fills its column; Next up is a slim box centered beside it. */
+.rr-left .reqs { grid-template-columns: 1fr; margin-bottom: 0; }
+.rr-main { align-items: center; }
+.rr-up { flex: 0 0 300px; max-width: 300px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; }
+.rr-up small { grid-column: 1 / -1; }
+.rr-up b { grid-column: 1; }
+.rr-up span { grid-column: 1; }
+.rr-up .btn.primary { grid-column: 2; grid-row: 2 / span 2; margin-top: 0; min-width: 0; padding-inline: 16px; }
+.rank-road .rr-all { margin-top: 16px; }
+@media (max-width: 760px) { .rr-up { flex-basis: auto; max-width: none; } }
+.rr-up { flex-basis: 340px; max-width: 340px; }
+.rr-up span { white-space: nowrap; }
+@media (max-width: 760px) { .rr-up { flex-basis: auto; max-width: none; } }
+.rr-left { flex-basis: 260px; }
+/* Next up fills the height of the rank info beside it. */
+.rr-main { align-items: stretch; }
+.rr-up { align-content: center; padding: 16px 18px; row-gap: 4px; }
+/* Phones: rank card stacks cleanly. No empty gap, full-width Continue button, and All ranks opens
+   to a grid (the compact phone card hides the rank row otherwise). */
+@media (max-width: 760px) {
+  .rr-main { flex-direction: column; align-items: stretch; gap: 12px; }
+  .rr-left { flex: none; }
+  .rr-up { flex: none; max-width: none; display: flex; flex-direction: column; align-items: stretch; padding: 14px 16px; }
+  .rr-up .btn.primary { margin-top: 10px; width: 100%; }
+  .rank-road .rr-all[open] .rr-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; }
+  .op-ratings > * { padding: 2px 14px; }
+}
+@media (max-width: 760px) { .op-ratings small { font-size: 9.5px; letter-spacing: .05em; } .op-ratings > :nth-child(2) { padding-right: 10px; } }
+/* Phones: the top bar never pushes the page sideways. Download/Offline shrinks to its icon,
+   and the row wraps if it still doesn't fit. */
+@media (max-width: 430px) {
+  .topbar .stats { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+  .topbar .offline-chip b { display: none; }
+}
+.req-top .xp-togo { color: var(--text); font-weight: 600; }
+/* Rating strip: Accuracy and Performance boxes (as on the dashboard cards) at its right end. */
+.op-ratings { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 14px; }
+.op-ratings > .ors-main, .op-ratings > .ors-col { flex: 1 1 0; min-width: 112px; }
+.op-ratings > .ors-main { flex-grow: 1.2; }
+.op-ratings > .ors-ap { flex: 0 0 auto; margin-left: auto; align-self: center; display: grid; grid-template-columns: auto auto; gap: 8px; padding: 0 0 0 18px; }
+.op-ratings > .ors-ap > div { min-width: 92px; padding: 8px 12px; }
+.op-ratings > .ors-ap small { font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.op-ratings > .ors-ap b { font-family: inherit; font-size: 18px; font-weight: 700; letter-spacing: 0; line-height: 1.1; color: var(--text); }
+@media (max-width: 760px) {
+  .op-ratings > .ors-main { flex-basis: 100%; }
+  .op-ratings > .ors-ap { flex-basis: 100%; margin-left: 0; padding: 0; border-left: 0 !important; grid-template-columns: 1fr 1fr; }
 }

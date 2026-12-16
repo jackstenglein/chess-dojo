@@ -1136,20 +1136,23 @@ function rankRoad(trk = track) {
   const rp = rankProgress(trk);
   const ri = RANKS.indexOf(rp.rank);
   return `<div class="rank-road">
+    ${tr.calibrated ? unitSummary(trk) : ''}
+    <div class="rr-main"><div class="rr-left">
     <div class="rr-head">
       <span class="rank-icon" title="${rp.rank[2]}: ${rp.rank[3]}">${rankIcon(rp.rank[1], 40)}</span>
       <div class="rr-title"><small>Your ${L} rank</small><b>${rp.rank[2]}</b></div>
-      <div class="rr-rating" title="${ratingHelp(trk)}">
-        <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>
+      ${tr.calibrated ? '' : `<div class="rr-rating" title="${ratingHelp(trk)}">
+        <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>`}
       <div class="rr-next">${rp.next
         ? `<span title="${rp.toGo.toLocaleString()} XP to go"><small>Next rank</small><b class="inline-rank">${rankIcon(rp.next[1], 22)} ${rp.next[2]}</b></span>`
         : '<b>Top rank reached</b>'}</div>
     </div>
     ${rp.next ? `<div class="reqs">
-      <div class="pp-wrap" tabindex="0">${reqBar(`${L} XP → ${rp.next[2]} <span class="pp-i" aria-hidden="true">ⓘ</span>`, Math.round(rp.xp), rp.need, rp.frac, false)}${xpHelp(L)}</div>
+      <div class="pp-wrap" tabindex="0">${reqBar(`<b class="xp-togo">${rp.toGo.toLocaleString()} XP</b> to ${rp.next[2]} <span class="pp-i" aria-hidden="true">ⓘ</span>`, Math.round(rp.xp), rp.need, rp.frac, false)}${xpHelp(L)}</div>
     </div>` : ''}
-    <div class="rr-steps">${RANKS.map((rk, i) => rankStep(rk, i, ri, trk)).join('')}</div>
-    ${tr.calibrated ? unitSummary(trk) : ''}
+    </div>${trk === track ? nextUpBox() : ''}</div>
+    <details class="rr-all" data-tr="${trk}" ${lsGet(`${ALL_RANKS_KEY}.${trk}`) === '1' ? 'open' : ''}><summary>All ranks</summary>
+      <div class="rr-steps">${RANKS.map((rk, i) => rankStep(rk, i, ri, trk)).join('')}</div></details>
   </div>`;
 }
 // What XP is, for the hover card on the rank bar.
@@ -2019,9 +2022,10 @@ function route() {
   cleanupBoard();
   mirrorPageToSite();
   document.documentElement.classList.remove('panel-off');
+  document.documentElement.classList.toggle('on-hub', isHub); // the dashboard shows your ratings itself
   if (view === 'standing') return (location.hash = '#/leaderboard'); // old name
   if (view === 'practice') return (location.hash = '#/custom'); // old name
-  const nav = isHub ? 'home' : view === 'weekly' ? 'stats'
+  const nav = isHub || view === 'next' ? 'home' : view === 'weekly' ? 'stats'
     : ['sessions', 'leaderboard', 'custom', 'review', 'stats', 'about', 'info', 'top', 'feed'].includes(view) ? view
     : ['placement', 'calibrate', 'placed'].includes(view) && TRACKS[key] ? key : tr; // placement: light up the tab being placed
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === nav));
@@ -2044,7 +2048,9 @@ function route() {
   if (view === 'stats' && key === 'weekly') return showWeekly(flat ? Number(flat) : null);
   if (view === 'stats') return showStats();
   if (view === 'weekly') return (location.hash = '#/stats/weekly'); // old address
-  if (view === 'custom') return showPractice();
+  // Custom shows your last settings, which come with your account: wait for it.
+  if (view === 'custom') return HOSTED && !cloud.ready && !cloud.loadTried ? showAccountLoading() : showPractice();
+  if (view === 'next') return startNextRun();
   if (view === 'review') return showReview();
   if (view === 'placement' || view === 'calibrate') return showCalibration(key || 'tactics');
   if (view === 'placement-history') return showPlacementHistory();
@@ -2121,14 +2127,51 @@ function strengths(tr = track) {
 }
 // Red (weak) -> amber -> green (strong).
 const strengthColor = (score) => `hsl(${Math.round(Math.min(100, Math.max(0, score)) * 1.2)} 62% 52%)`;
-// The next set to play in this tab: the first uncleared set in the stage you're working on.
+// The next set to play in this tab. Once the tab is rated: the first theme with an uncleared set
+// at your level (from the set around your rating in it, like Keep training), in the tier for your
+// rating; before that, the first uncleared set in the stage you're working on.
 function nextUp() {
+  const rt = trackRating(track);
+  if (track === 'openings' && !rt.calibrated) return null;
+  if (rt.calibrated) {
+    const eng = ratingEngine();
+    const r = rt.rating ?? 0;
+    const want = track === 'tactics' ? (r < 1000 ? 0 : r < 1500 ? 1 : 2) : 0;
+    // Openings: your repertoire, weakest opening first.
+    const est = (k) => (eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : r);
+    const groups = track === 'openings'
+      ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k)).sort((a, b) => est(a) - est(b))]
+      : [...STAGES.keys()].filter((si) => si >= want).concat([...STAGES.keys()].filter((si) => si < want).reverse()).map((si) => stageProgress(si).keys);
+    for (const keys of groups) {
+      for (const key of keys) {
+        const meta = themeMeta(key);
+        const tp = store()[key];
+        const u = unitOf(track, key);
+        const target = eng.units[u]?.games.length ? eng.estOf(u) : r;
+        let f = 0;
+        for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+        f = Math.min(Math.max(f, tp?.at ?? 0), meta.sets - 1);
+        while (f < meta.sets && (tp?.stars[f] > 0 || waitLeft(tp, f) > 0)) f++;
+        if (f < meta.sets) return { key, flat: f, meta, band: bandOfFlat(meta, f) };
+      }
+    }
+  }
   const si = activeStage();
   const key = stageProgress(si).keys.find((k) => clearedCount(k) < themeMeta(k).sets);
   if (!key) return null;
   const meta = themeMeta(key);
   const flat = nextFlat(store()[key], meta.sets);
   return { key, flat, meta, band: bandOfFlat(meta, flat) };
+}
+// In each tab's rank card, right of your rank and XP: the next set, one button to play it.
+function nextUpBox() {
+  if (!trackRating(track).calibrated) return '';
+  const n = nextUp();
+  if (!n) return '';
+  return `<div class="rr-up" style="--cat:${CAT_LOOK[track].color}">
+    <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span>
+    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">Continue solving</a>
+  </div>`;
 }
 // Top of the Middlegames / Endgames page: one button that picks up where you left off.
 function continueBar() {
@@ -2173,8 +2216,7 @@ function showHome() {
       ${locked ? '' : startCard(track)}
       ${calibrationCard(track)}
       ${rankRoad()}
-      ${locked ? '' : continueBar()}
-      ${locked ? '' : startLink(track)}
+      ${locked || trackRating(track).calibrated ? '' : continueBar()}
       <div class="ring-hero"></div>
       ${locked ? `<div class="lock-cta">${ICON.lock}<b>Unlocks after your placement</b><span>Your result sets where your ladder starts, so you skip puzzles that are too easy.</span></div>` : ''}
       <div class="dash">
@@ -2245,10 +2287,11 @@ function showHome() {
       </div>`;
     }).join('');
     hero.innerHTML = `
+      <div class="ring-top">
       <div class="ring-mode seg-tabs small" role="tablist" aria-label="Ring shows">
         <button type="button" data-mode="progress" class="${strong ? '' : 'on'}">Progress</button>
         <button type="button" data-mode="strengths" class="${strong ? 'on' : ''}">Strengths</button>
-      </div>
+      </div>${tabLocked(track) ? '' : startLink(track)}</div>
       <div class="ring-tabs" role="tablist">
         ${STAGES.map((st, i) => {
           const p2 = stageProgress(i);
@@ -2485,9 +2528,13 @@ function showOpeningsHome() {
   const sp = progress.specialty || {};
   const mine = cat.slots.map((sl) => sp[sl.key] && cat.themes.find((t) => t.key === sp[sl.key])).filter(Boolean);
   const page = el(`<div class="home openings-home">
+    <header class="page-head"><h1>Openings</h1><p>Clear a set with ${PASS_SCORE}/${SET_SIZE} first-try solves to unlock the next one.</p></header>
+    ${startCard('openings')}
+    ${calibrationCard('openings')}
+    ${rankRoad()}
     <section class="rep-hero">
       <div class="rep-head">
-        <div><div class="rep-kicker">Your specialty</div><h1>Your repertoire ${teamStyle(mine)}</h1>
+        <div><h1>Your repertoire ${teamStyle(mine)}</h1>
           <p>Tactics from real games in the openings you play, from your side of the board. Get <b>${PASS_SCORE}/${SET_SIZE}</b> first try to clear a set.</p></div>
         <a class="btn ghost" href="#/o/choose">⇄ Change repertoire</a>
       </div>
@@ -2496,9 +2543,6 @@ function showOpeningsHome() {
         return t ? repCard(t, slot) : emptyRepCard(slot);
       }).join('')}</div>
     </section>
-    ${startCard('openings')}
-    ${calibrationCard('openings')}
-    ${rankRoad()}
     ${startLink('openings')}
     <section class="try-others">
       <div class="try-head"><h2>Try other openings</h2>
@@ -2849,6 +2893,180 @@ function showSpecialtyPicker(opts = {}) {
   $app.replaceChildren(page);
 }
 
+// ---- Keep training (route #/next): one tap to keep going -------------------------------------------
+// Ten puzzles picked for you, a healthy mix of Openings, Middlegames and Endgames, plus up to two
+// puzzles due for review. Each ladder puzzle is from the set around your rating in its theme (or
+// further up, where you've already climbed), and weaker tabs and weaker themes come up more.
+// Solving enough of a set here clears it on its ladder (clearFromRun).
+const NEXT_TRACKS = ['openings', 'tactics', 'endgames'];
+const wPick = (xs, w) => {
+  const ws = xs.map(w);
+  let r = Math.random() * sum(ws);
+  for (let i = 0; i < xs.length; i++) if ((r -= ws[i]) < 0) return xs[i];
+  return xs.at(-1);
+};
+// The tabs Keep training mixes: the ones you've been placed in (placement puzzles don't come from ladders).
+const nextTracks = () => NEXT_TRACKS.filter((tr) => indexes[tr] && calibrationStatus(tr).done && !tabLocked(tr));
+// The themes Keep training draws from in one tab: your repertoire for Openings; for Middlegames the
+// tier for your rating (Basic under 1000, Intermediate to 1500, Advanced above), whatever tier your
+// ladder started in; for Endgames every theme.
+function nextThemes(tr) {
+  const was = track;
+  setTrack(tr);
+  try {
+    catchUpPlacement(tr); // ladders start where your rating put you
+    const r = trackRating(tr).rating ?? 0;
+    const all = tr === 'openings'
+      ? [...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))
+      : tr === 'tactics' ? stageKeys(r < 1000 ? 0 : r < 1500 ? 1 : 2)
+      : STAGES.flatMap((_, si) => stageKeys(si));
+    const open = all.filter((k) => clearedCount(k) < themeMeta(k).sets);
+    return open.length ? open : all;
+  } finally {
+    setTrack(was);
+  }
+}
+// More puzzles from a tab the further its rating is below your average: 1x at or above it, up to 3x.
+function nextTrackWeights(trs) {
+  const r = Object.fromEntries(trs.map((tr) => [tr, trackRating(tr)]));
+  const rated = trs.filter((tr) => r[tr].calibrated);
+  const mean = rated.length ? sum(rated.map((tr) => r[tr].exact)) / rated.length : 0;
+  return Object.fromEntries(trs.map((tr) => [tr, r[tr].calibrated ? 1 + Math.min(2, Math.max(0, (mean - r[tr].exact) / 100)) : 1]));
+}
+// A theme's weight from its strength score (0 weak to 100 strong): 2.4x for the weakest, 0.4x for
+// the strongest, a bit over 1x for themes without enough puzzles yet to tell.
+const nextThemeWeight = (st) => (st?.score == null ? 1.2 : 0.4 + (100 - st.score) / 50);
+// One unsolved puzzle from this theme, not already in this run: from the set around your rating in
+// it (puzzles up to 50 below it; your tab rating until you've played the theme), or your ladder's
+// next set when that's higher. Then the sets above, then the ones below.
+async function nextPuzzleIn(tr, key, taken) {
+  const theme = await loadTheme(key, tr);
+  const total = theme.sets.length;
+  const tp = store(tr)[key];
+  const eng = ratingEngine();
+  const u = unitOf(tr, key);
+  const target = eng.units[u]?.games.length ? eng.estOf(u) : trackRating(tr).rating ?? 0;
+  let near = theme.sets.findIndex((st) => st.max > target - 50);
+  if (near < 0) near = total - 1; // above the whole theme: its top set
+  const from = Math.max(near, tp ? nextFlat(tp, total) : 0);
+  const order = [...Array(total - from).keys()].map((i) => from + i).concat([...Array(from).keys()].reverse());
+  for (const f of order) {
+    const p = livePuzzles(theme.sets[f].puzzles).find((q) => !isSolved(q.id) && !taken.has(q.id));
+    if (p) return { ...p, key, track: tr, flat: f };
+  }
+  return null;
+}
+// After a Keep training run: a set counts as cleared once PASS_SCORE of its puzzles are solved first
+// try (here or anywhere), the same bar as playing it on its ladder, so the ladder moves up. Returns
+// the sets cleared, for the result screen.
+async function clearFromRun(puzzles) {
+  const done = [];
+  const seen = new Set();
+  for (const p of puzzles) {
+    if (p.flat == null || seen.has(`${p.track}:${p.key}:${p.flat}`)) continue;
+    seen.add(`${p.track}:${p.key}:${p.flat}`);
+    const theme = await loadTheme(p.key, p.track);
+    const set = theme.sets[p.flat];
+    const live = livePuzzles(set.puzzles);
+    const score = live.filter((q) => isSolved(q.id)).length + (set.puzzles.length - live.length);
+    const stars = starsFor(score);
+    const tp = (store(p.track)[p.key] ??= { frontier: 0, stars: {}, start: 0 });
+    const prev = tp.stars[p.flat] || 0;
+    if (stars <= prev) continue;
+    tp.stars[p.flat] = stars;
+    if (tp.failed) delete tp.failed[p.flat];
+    tp.frontier = lowestUncleared(tp, theme.sets.length);
+    let bonus = 0;
+    if (prev === 0) {
+      bonus += SET_CLEAR_XP;
+      tp.at = p.flat;
+      done.push(`${theme.name} ${p.flat + 1}`);
+      progress.recentClears = [...(progress.recentClears ?? []), { name: theme.name, track: p.track, set: p.flat + 1, stars, at: Date.now() }].slice(-5);
+    }
+    if (stars === 3) bonus += PERFECT_XP;
+    recordSet(sessionKey(p.key, p.track), p.flat, set.min, score, stars, bonus);
+  }
+  return done;
+}
+// Up to two puzzles due for review (longest overdue first) go into each run, so the review queue
+// keeps moving without a separate warm-up.
+const NEXT_REVIEWS = 2;
+async function nextPuzzles() {
+  const themes = Object.fromEntries(nextTracks().map((tr) => [tr, nextThemes(tr)]));
+  let live = Object.keys(themes).filter((tr) => themes[tr].length);
+  if (!live.length) return [];
+  const due = livePuzzles((await Promise.all(dueIds().slice(0, NEXT_REVIEWS * 3).map(findPuzzle))).filter(Boolean)).slice(0, NEXT_REVIEWS);
+  const tw = nextTrackWeights(live);
+  // At least two from each tab, the rest by weight.
+  const slots = Object.fromEntries(live.map((tr) => [tr, live.length > 1 ? 2 : 0]));
+  for (let left = SET_SIZE - due.length - sum(Object.values(slots)); left > 0; left--) slots[wPick(live, (tr) => tw[tr])]++;
+  const taken = new Set(due.map((p) => p.id));
+  const byTrack = {};
+  for (const tr of live) {
+    const st = strengths(tr);
+    const uses = {};
+    const cap = Math.max(2, Math.ceil(slots[tr] / themes[tr].length)); // spread over the themes
+    const out = (byTrack[tr] = []);
+    while (out.length < slots[tr]) {
+      const cands = themes[tr].filter((k) => (uses[k] ?? 0) < cap);
+      if (!cands.length) break;
+      const key = wPick(cands, (k) => nextThemeWeight(st[k]));
+      const p = await nextPuzzleIn(tr, key, taken);
+      if (!p) { themes[tr] = themes[tr].filter((k) => k !== key); continue; }
+      taken.add(p.id);
+      uses[key] = (uses[key] ?? 0) + 1;
+      out.push(p);
+    }
+  }
+  // Rotate the tabs: never the same tab twice in a row while another still has puzzles.
+  const run = [];
+  let last = null;
+  live = live.filter((tr) => byTrack[tr].length);
+  while (live.length) {
+    const others = live.filter((tr) => tr !== last);
+    const tr = wPick(others.length ? others : live, (t) => byTrack[t].length);
+    run.push(byTrack[tr].shift());
+    last = tr;
+    live = live.filter((t) => byTrack[t].length);
+  }
+  due.forEach((p, i) => run.splice(Math.min(run.length, 1 + i * 4), 0, p)); // 2nd and 6th
+  return run;
+}
+async function startNextRun() {
+  const trs = nextTracks();
+  // Not placed anywhere yet: keep going means the next placement.
+  if (!trs.length) {
+    const tr = NEXT_TRACKS.find((t) => indexes[t] && !calibrationStatus(t).done) ?? 'openings';
+    return void location.replace(`#/placement/${tr}`);
+  }
+  $app.replaceChildren(el('<div class="loading">Picking your next puzzles…</div>'));
+  const pick = await nextPuzzles().catch(() => []);
+  if (location.hash !== '#/next') return; // went somewhere else while loading
+  if (!pick.length) {
+    toast('Nothing left to pick right now. Choose a ladder to keep going.');
+    return void location.replace('#');
+  }
+  cleanupBoard();
+  playRun({
+    mode: 'practice',
+    puzzles: pick,
+    backHref: '#',
+    backLabel: 'Dashboard',
+    head: '<h2>Keep training</h2>',
+    finish: async (sum) => {
+      const cleared = await clearFromRun(pick).catch(() => []);
+      renderStats();
+      runResult(sum, pick, {
+        title: 'Set done',
+        session: true,
+        again: ['Keep training', () => startNextRun()],
+        back: ['Dashboard', () => (location.hash = '#')],
+        extra: cleared.length ? `<div class="solved-note">Cleared on your ladder: ${cleared.map(esc).join(', ')}</div>` : '',
+      });
+    },
+  });
+}
+
 // ---- Custom (route #/custom): random puzzles from a range you choose ----------------
 // Scopes: each tactics tier, all tactics, each openings group, all openings.
 function practiceScopes() {
@@ -2887,7 +3105,7 @@ function practiceScopes() {
   out.push({ id: 'tall', label: 'All tactics', track: 'tactics', keys: allT, range: range('tactics', allT) });
   if (indexes.openings?.themes.length) {
     const keys = indexes.openings.themes.map((t) => t.key);
-    out.push({ id: 'o-spec', label: 'Your specialty', track: 'openings', keys, range: range('openings', keys) });
+    out.push({ id: 'o-spec', label: 'Your repertoire', track: 'openings', keys, range: range('openings', keys) });
   }
   if (catalogs.openings?.themes.length) {
     const all = catalogs.openings.themes.map((t) => t.key);
@@ -2956,13 +3174,18 @@ async function showPractice() {
       </div>
       <label class="check"><input id="pUnsolved" type="checkbox"> Only puzzles I haven't solved yet</label>
       <div class="pool-count" id="pCount">Counting puzzles…</div>
-      <div class="controls"><button class="btn primary" id="pStart" disabled>Start 10 random puzzles</button></div>
+      <div class="controls"><button class="btn primary" id="pStart" disabled>Start solving</button></div>
     </section>
   </div>`);
   $app.replaceChildren(page);
   const $scope = page.querySelector('#pScope');
   const $themes = page.querySelector('#pThemes');
   let chosen = new Set();
+  let touched = false;
+  // Any change you make (range, themes, ratings, the unsolved box) marks the settings to keep.
+  const form = page.querySelector('.practice-form');
+  for (const ev of ['input', 'change']) form.addEventListener(ev, () => (touched = true), true);
+  form.addEventListener('click', (e) => { if (e.target.closest('#pThemes button')) touched = true; }, true);
   const $min = page.querySelector('#pMin');
   const $max = page.querySelector('#pMax');
   const $uns = page.querySelector('#pUnsolved');
@@ -3065,7 +3288,9 @@ async function showPractice() {
     const done = inRange.length - inRange.filter((p) => !isSolved(p.id)).length;
     $count.innerHTML = `<b>${inRange.length.toLocaleString()}</b> puzzles in range · <b>${done.toLocaleString()}</b> solved · <b>${(inRange.length - done).toLocaleString()}</b> to go`;
     $start.disabled = filtered.length === 0;
-    $start.textContent = filtered.length ? `Start ${Math.min(SET_SIZE, filtered.length)} random puzzles` : 'Nothing left in this range';
+    $start.textContent = filtered.length ? 'Start solving' : 'Nothing left in this range';
+    // Saved only once you change something, so opening the page never overwrites your last choice.
+    if (!touched) return;
     Object.assign(ps, { scope: $scope.value, themes: [...chosen], min: lo, max: hi, unsolved: $uns.checked });
     delete ps.theme;
     saveProgress();
@@ -3121,7 +3346,7 @@ function startPracticeRun(scope, candidates) {
   });
 }
 // Result panel for Practice and Review runs.
-function runResult(r, puzzles, { title, again, back, extra = '' }) {
+function runResult(r, puzzles, { title, again, back, extra = '', session = false }) {
   cleanupBoard();
   const score = r.results.filter(Boolean).length;
   const xpb = xpBar(r.snapAtStart);
@@ -3133,16 +3358,14 @@ function runResult(r, puzzles, { title, again, back, extra = '' }) {
       <div class="result-score"><b>${score}</b>/${puzzles.length}</div>
       <div class="pips big">${r.results.map((x) => `<span class="pip ${x ? 'ok' : 'bad'}"></span>`).join('')}</div>
       <div class="result-time">
-        <div><b>${fmtClock(r.runMs)}</b><small>run time</small></div>
+        <div><b>${fmtClock(r.runMs)}</b><small>set time</small></div>
         <div><b>${fmtSec(sum(r.puzzleMs) / Math.max(1, r.puzzleMs.length))}</b><small>avg / puzzle</small></div>
         <div><b>${r.newlySolved}</b><small>new solves</small></div>
-        <div><b>${r.newBests}</b><small>new bests</small></div>
       </div>
       ${xpb.html}
-      <div class="solved-note">${solvedCount().toLocaleString()} unique puzzles solved</div>
       ${changes}
       ${extra}
-      ${voteButtons(puzzles.at(-1))}
+      ${session ? sessionResultHtml() : ''}
       <div class="controls center"></div>
     </div>
   </div>`);
@@ -3154,6 +3377,23 @@ function runResult(r, puzzles, { title, again, back, extra = '' }) {
   }
   $app.replaceChildren(panel);
   xpb.play(panel);
+}
+// Under a set's results: the whole session so far (30+ minutes idle starts a new one).
+function sessionResultHtml() {
+  const s = currentSession(false);
+  if (!s?.attempts.length) return '';
+  const a = s.attempts;
+  const ok = a.filter((x) => x[2]).length;
+  const sets = new Set(a.map((x) => x[5]?.run).filter(Boolean)).size;
+  return `<div class="result-session">
+      <div class="rs-head">This session</div>
+      <div class="result-time">
+        <div><b>${sets}</b><small>${sets === 1 ? 'set' : 'sets'}</small></div>
+        <div><b>${a.length}</b><small>puzzles</small></div>
+        <div><b>${Math.round((ok / a.length) * 100)}%</b><small>first try</small></div>
+        <div><b>${fmtClock(s.end - s.start)}</b><small>time</small></div>
+      </div>
+    </div>`;
 }
 
 // ---- Placement test (route #/placement) ------------------------------------------------
@@ -3405,25 +3645,60 @@ function unitChips(tr) {
 }
 // Section ratings under a rated tab's rank card. Up to three: each as a small stat. More
 // (Endgames' nine): your strongest and weakest, with the full list one click away.
+// Top of a rated tab's rank card: the tab rating, then its sections, one strip. Openings: one column
+// per repertoire slot in the opening's style color. Middlegames: tactical themes and checkmates.
+// Endgames (nine sections): strongest and weakest, with the full list one click away.
+// A tab's Accuracy (last 100) and Performance (since the last update), as on its dashboard card.
+function tabAccPerf(tr) {
+  const su = sinceUpdate(tr), d = su.n ? su.perf - trackRating(tr).rating : 0;
+  return `<div class="cc-stats">
+    ${(() => {
+      const acc = recentAccuracy(tr), prev = previousAccuracy(tr);
+      const pts = acc != null && prev != null ? Math.round((acc - prev) * 100) : 0;
+      const tip = `Average score over your last ${RECENT_N} ${TRACKS[tr].label} puzzles. It changes after every puzzle; the rating changes weekly.${prev != null ? ` The ${RECENT_N} before: ${(prev * 100).toFixed(1)}%.` : ''}`;
+      return `<div title="${tip}"><small>Accuracy</small><b>${pctText(acc)}${pts ? `<span class="${pts > 0 ? 'up' : 'down'}">${pts > 0 ? '▲' : '▼'}${Math.abs(pts)}</span>` : ''}</b><em>last ${RECENT_N}</em></div>`;
+    })()}
+    <div title="The rating your ${su.n.toLocaleString()} new puzzle${su.n === 1 ? '' : 's'} point to. At the next weekly update they're added to your rating. As more Dojoers play, ratings will also be calibrated against everyone's results, so they may shift a little."><small>Performance</small><b>${su.n ? su.perf : '–'}${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}</b><em>${su.n.toLocaleString()} new</em></div>
+  </div>`;
+}
+// "All 9 sections" and "All ranks" stay open (or closed) the way you left it, across tabs and visits.
+const ALL_SECTIONS_KEY = 'tacticsLadder.allSections';
+const ALL_RANKS_KEY = 'tacticsLadder.allRanks'; // "All ranks": remembered per tab
+document.addEventListener('toggle', (e) => {
+  if (e.target.classList?.contains('ors-all')) lsSet(ALL_SECTIONS_KEY, e.target.open ? '1' : '0');
+  if (e.target.classList?.contains('rr-all')) lsSet(`${ALL_RANKS_KEY}.${e.target.dataset.tr}`, e.target.open ? '1' : '0');
+}, true);
 function unitSummary(tr) {
   const units = ratingEngine().state[tr].units.filter((x) => x.unit);
-  if (units.length < 2) return '';
-  // Openings/Endgames units are single themes: link each to its ladder page.
+  if (!units.length) return '';
+  const L = TRACKS[tr].label;
+  const main = Math.round(tr === 'openings' ? sum(units.map((u) => u.est)) / units.length : trackRating(tr).exact);
   const link = (x) => (tr === 'tactics' ? '' : hrefTheme(x.unit.split(':')[1], tr));
-  const tag = (x, cls, inner) => (link(x) ? `<a class="${cls}" href="${link(x)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`);
   const name = (x) => esc(unitShort(tr, unitName(x.unit)));
-  const stat = (label, x, cls = '') => tag(x, `us-stat ${cls}`, `<small>${label}</small><b>${Math.round(x.est)}</b><span>${name(x)}</span>`);
-  const style = `style="--cat:${CAT_LOOK[tr].color}"`;
-  if (units.length <= 3) {
-    return `<div class="unit-summary" ${style}>${units.map((x) => tag(x, 'us-stat', `<small>${name(x)}</small><b>${Math.round(x.est)}</b>`)).join('')}</div>`;
+  const col = (x, label, sub, color) => {
+    const inner = `<small>${label}</small><b>${Math.round(x.est)}</b>${sub ? `<span>${sub}</span>` : ''}`;
+    return link(x) ? `<a class="ors-col" href="${link(x)}" style="--c:${color}">${inner}</a>` : `<div class="ors-col" style="--c:${color}">${inner}</div>`;
+  };
+  let cols = '';
+  let more = '';
+  if (tr === 'openings' && catalogs.openings) {
+    const cat = catalogs.openings;
+    cols = cat.slots.map((slot) => {
+      const x = units.find((u) => cat.themes.find((t) => `openings:${t.key}` === u.unit)?.slot === slot.key);
+      const t = x && cat.themes.find((th) => `openings:${th.key}` === x.unit);
+      return t ? col(x, esc(slot.name), esc(t.opening), optColor(t)) : '';
+    }).join('');
+  } else if (units.length <= 3) {
+    cols = units.map((x) => col(x, name(x), '', CAT_LOOK[tr].color)).join('');
+  } else {
+    const sorted = [...units].sort((a, b) => b.est - a.est);
+    cols = col(sorted[0], 'Strongest', name(sorted[0]), 'var(--good-ink, #30d158)') + col(sorted.at(-1), 'Weakest', name(sorted.at(-1)), '#ff9f0a');
+    more = `<details class="us-all ors-all" style="--cat:${CAT_LOOK[tr].color}" ${lsGet(ALL_SECTIONS_KEY) === '1' ? 'open' : ''}><summary>All ${units.length} sections</summary>
+      <ul class="pl-units">${sorted.map((x) => `<li class="ok">${link(x) ? `<a class="us-row" href="${link(x)}">` : '<div class="us-row">'}<span>${name(x)}</span><b>${Math.round(x.est)}</b>${link(x) ? '</a>' : '</div>'}</li>`).join('')}</ul>
+    </details>`;
   }
-  const sorted = [...units].sort((a, b) => b.est - a.est);
-  return `<div class="unit-summary" ${style}>
-    ${stat('Strongest', sorted[0], 'best')}${stat('Weakest', sorted.at(-1), 'worst')}
-    <details class="us-all"><summary>All ${units.length} sections</summary>
-      <ul class="pl-units">${sorted.map((x) => `<li class="ok">${tag(x, 'us-row', `<span>${name(x)}</span><b>${Math.round(x.est)}</b>`)}</li>`).join('')}</ul>
-    </details>
-  </div>`;
+  return `<div class="op-ratings-wrap"><div class="op-ratings" title="${ratingHelp(tr)}">
+    <div class="ors-main"><small>${L} rating</small><b>${main}</b></div>${cols}${tabAccPerf(tr).replace('class="cc-stats"', 'class="cc-stats ors-ap"')}</div>${more}</div>`;
 }
 // Pieces on the board other than kings and pawns, both sides together.
 const endgamePieces = (fen) => (fen.split(' ')[0].match(/[qrbnQRBN]/g) || []).length;
@@ -3590,25 +3865,14 @@ function catCard(tr, i, next) {
   };
   const status = c.done ? '' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
   const href = c.done ? hrefHome(tr) : calHref(tr, c);
-  const label = c.done ? 'Keep training' : c.missingRep && !c.open ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
+  const label = c.done ? 'Continue solving' : c.missingRep && !c.open ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
       <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3>${c.done ? '' : `<small>Step ${i + 1} · ${c.total} puzzles</small>`}${status ? `<small>${status}</small>` : ''}</div></div>
     ${c.done ? `<b class="cc-rating">${trackRating(tr).rating}</b>` : ''}
     ${c.done ? '' : `<div class="cc-ring">${catRing(c.have / c.total)}
       <div class="cc-center"><b>${c.have}</b><small>of ${c.total}</small></div></div>`}
-    ${c.done ? (() => {
-      const su = sinceUpdate(tr), d = su.n ? su.perf - trackRating(tr).rating : 0;
-      return `<div class="cc-stats">
-        ${(() => {
-          const acc = recentAccuracy(tr), prev = previousAccuracy(tr);
-          const pts = acc != null && prev != null ? Math.round((acc - prev) * 100) : 0;
-          const tip = `Average score over your last ${RECENT_N} ${TRACKS[tr].label} puzzles. It changes after every puzzle; the rating changes weekly.${prev != null ? ` The ${RECENT_N} before: ${(prev * 100).toFixed(1)}%.` : ''}`;
-          return `<div title="${tip}"><small>Accuracy</small><b>${pctText(acc)}${pts ? `<span class="${pts > 0 ? 'up' : 'down'}">${pts > 0 ? '▲' : '▼'}${Math.abs(pts)}</span>` : ''}</b><em>last ${RECENT_N}</em></div>`;
-        })()}
-        <div title="The rating your ${su.n.toLocaleString()} new puzzle${su.n === 1 ? '' : 's'} point to. At the next weekly update they're added to your rating. As more Dojoers play, ratings will also be calibrated against everyone's results, so they may shift a little."><small>Performance</small><b>${su.n ? su.perf : '–'}${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}</b><em>${su.n.toLocaleString()} new</em></div>
-      </div>`;
-    })() : ''}
+    ${c.done ? tabAccPerf(tr) : ''}
     <ul class="cc-units">${rows.map(([name, n, note, u, slot]) => {
       const rated = n >= c.need;
       // Rated cards: each row opens its ladder (Middlegames units span many ladders: the tab's page).
@@ -3632,10 +3896,9 @@ function welcomePanel(cal) {
     <div class="hw-head"><img class="hw-logo" src="brand/logo-128.png" width="64" height="64" alt="" aria-hidden="true">
       <div><h2>${have ? 'Rating Placement' : 'Welcome to the Tactics Forger'}</h2>
       <p>Solve ${total} puzzles to get your initial rating. Go at your own pace — your progress is saved.</p></div></div>
-    <div class="hw-total"><span><b>${have}</b> / ${total} rating puzzles</span>
+    <div class="hw-total"><span><b>${have}</b> / ${total} puzzles attempted</span>
       <div class="rr-bar"><div style="width:${have ? Math.max(1.5, (have / total) * 100) : 0}%"></div></div></div>
     <div class="cat-cards">${tabs.map((tr, i) => catCard(tr, i, next)).join('')}</div>
-    <p class="hw-browse"><a href="${hrefHome(next)}">All puzzles ${ICON.chevron}</a></p>
   </section>`;
 }
 // Your rank in each section, under its card: emblem, rank, and XP toward the next one.
@@ -3649,12 +3912,13 @@ function catRank(tr) {
 }
 // Overall rating as a green badge; hover explains it's the average of the three ratings.
 // The overall rating as the dashboard's headline: one big number, with the three it averages under it.
-function overallHero() {
+// note: the next-update line, shown at the bottom of the card (the dashboard has no Ratings heading).
+function overallHero(note = '') {
   const ov = overallRating();
   const part = (tr) => `<span><span class="ovh-name">${TRACKS[tr].label}</span> <b style="color:${CAT_LOOK[tr].color}">${trackRating(tr).calibrated ? trackRating(tr).rating : '–'}</b></span>`;
   return `<div class="ov-hero" title="Overall rating: the average of your three tab ratings">
     <small>Overall rating</small><b class="ovh-num">${ov ?? '–'}</b>
-    <div class="ovh-parts">${Object.keys(TRACKS).map(part).join('<i>·</i>')}</div></div>`;
+    <div class="ovh-parts">${Object.keys(TRACKS).map(part).join('<i>·</i>')}</div>${note}</div>`;
 }
 // "Ratings update every Friday morning · next in 3 days · 42 puzzles count then".
 function weeklyNote() {
@@ -3704,11 +3968,10 @@ document.addEventListener('click', (e) => {
   saveProgress();
   box.remove();
 });
+// actions: the Warm-up / Keep training row, right under the overall rating so it's on the first screen.
 function ratingsPanel() {
-  return `${weeklyUpdateCard()}<section class="hub-ratings">
-    <div class="hb-head hr-head">
-      <h2>Ratings</h2>${weeklyNote()}</div>
-    ${overallHero()}
+  return `<section class="hub-ratings">
+    ${overallHero(weeklyNote())}
     <div class="cat-cards">${Object.keys(TRACKS).map((tr, i) => catCard(tr, i, null)).join('')}</div>
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
@@ -3755,8 +4018,8 @@ async function showHub() {
   const done = Object.values(cal).every((c) => c.done);
   const page = el(`<div class="hub">
     <h1 class="sr-only">Dashboard</h1>
-    ${warmupCard()}
     ${done ? ratingsPanel() : welcomePanel(cal)}
+    ${done ? weeklyUpdateCard() : ''}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
   </div>`);
@@ -4148,8 +4411,8 @@ function warmupCard() {
   const n = dueIds().length;
   if (!n || progress.warmupDay === today()) return '';
   return `<section class="warmup-card">
-    <div><h3>Warm-up</h3><p>${n.toLocaleString()} puzzle${n === 1 ? '' : 's'} due for review. Start with ${Math.min(WARMUP_SIZE, n)}.</p></div>
-    <div class="warmup-go"><button type="button" class="btn ghost" id="wuSkip">Skip today</button><button type="button" class="btn primary" id="wuStart">Start warm-up</button></div>
+    <div><h3>Warm-up</h3><p>${n.toLocaleString()} due for review</p></div>
+    <div class="warmup-go"><button type="button" class="btn ghost" id="wuSkip">Skip</button><button type="button" class="btn primary" id="wuStart">Start</button></div>
   </section>`;
 }
 function wireWarmup(page) {
@@ -4931,11 +5194,13 @@ function setStats(tr) {
   }
   return bySet;
 }
-// ---- Stats graphs: accuracy and rating over sessions --------------------------------------
+// ---- Stats graphs: accuracy and performance over sessions ---------------------------------
 // One point per session (the sessions list, oldest first). Accuracy is first-try accuracy over
-// the last ACC_WINDOW sessions that had puzzles in that tab (weighted by puzzles). Ratings are
-// your rating at the end of each session, from the moment that tab's placement is done.
+// the last ACC_WINDOW sessions that had puzzles in that tab (weighted by puzzles). Performance is
+// what each session's rating puzzles point to (the graph); ratings at the end of each session
+// (snaps) feed the Today box and the period tables. Both start once that tab's placement is done.
 const ACC_WINDOW = 5;
+const PERF_MIN = 5; // rating puzzles in a tab before a session gets a performance point
 let historyMemo = { n: -1 };
 function sessionHistory() {
   const eng = ratingEngine();
@@ -4980,13 +5245,18 @@ function sessionHistory() {
   const rated = (t) => lists[t].length > 0 && lists[t].every((u) => u && (units[u]?.games.length ?? 0) >= CAL.need[t]);
   const rating = Object.fromEntries([...tabs, 'all'].map((t) => [t, []]));
   const snaps = Object.fromEntries(tabs.map((t) => [t, []])); // { t: session time, r: rating } once rated
+  // Performance: what that session's rating puzzles alone point to, per tab (shrunk toward your
+  // rating then, so a short session can't swing wildly), once you have PERF_MIN of them.
+  const perf = Object.fromEntries([...tabs, 'all'].map((t) => [t, []]));
   let ri = 0;
   const rows = eng.rows;
   for (let i = 0; i < S; i++) {
     let touched = false;
+    const played = Object.fromEntries(tabs.map((t) => [t, []]));
     for (; ri < rows.length && rows[ri].si === i; ri++) {
       const r = rows[ri];
       if (!r.counts) continue;
+      played[r.tr]?.push(r.wt === 1 ? [r.a[1], r.a[2] ? 1 : 0] : [r.a[1], r.a[2] ? 1 : 0, r.wt]);
       const us = (units[r.unit] ??= { games: [], est: eng.prior, dirty: false });
       us.games.push(r.wt === 1 ? [r.a[1], r.a[2] ? 1 : 0] : [r.a[1], r.a[2] ? 1 : 0, r.wt]);
       us.dirty = true;
@@ -4998,8 +5268,17 @@ function sessionHistory() {
     const when = progress.sessions[i].end ?? progress.sessions[i].start;
     for (const t of tabs) if (now[t] != null) { rating[t].push([i, now[t]]); snaps[t].push({ t: when, r: Math.round(now[t]) }); }
     if (tabs.every((t) => now[t] != null)) rating.all.push([i, sum(tabs.map((t) => now[t])) / tabs.length]);
+    let pn = 0, psum = 0;
+    for (const t of tabs) {
+      const g = played[t];
+      if (now[t] == null || g.length < PERF_MIN) continue;
+      const v = estimateRating(g, now[t]);
+      perf[t].push([i, v]);
+      pn += g.length; psum += v * g.length;
+    }
+    if (pn) perf.all.push([i, psum / pn]);
   }
-  const value = { S, acc, rating, snaps };
+  const value = { S, acc, rating, snaps, perf };
   historyMemo = { n, value };
   return value;
 }
@@ -5061,7 +5340,7 @@ function statsGraphs(tr) {
     ...tabs.map((t) => ({ name: TRACKS[t].label, color: CAT_LOOK[t].color, pts: src[t] })),
   ];
   const accSeries = ser(h.acc, 'All');
-  const ratSeries = ser(h.rating, 'Overall');
+  const ratSeries = ser(h.perf, 'Overall');
   const rv = ratSeries.flatMap((s) => s.pts.map((p) => p[1]));
   const lo = rv.length ? Math.floor((Math.min(...rv) - 50) / 100) * 100 : 0;
   const hi = rv.length ? Math.ceil((Math.max(...rv) + 50) / 100) * 100 : 100;
@@ -5076,7 +5355,7 @@ function statsGraphs(tr) {
   for (let v = 100; v >= aLo; v -= aStep) aTicks.unshift(v);
   const sec = el(`<section class="panel stats-graphs">
     <div class="sg-card"><h2>Accuracy <span class="h2-meta">first try · average of your last ${ACC_WINDOW} sessions</span></h2><div class="sg-acc"></div></div>
-    <div class="sg-card"><h2>Rating <span class="h2-meta">at the end of each session</span></h2><div class="sg-rat"></div></div>
+    <div class="sg-card"><h2>Performance <span class="h2-meta">rating per session · your weekly rating is in the Weekly report</span></h2><div class="sg-rat"></div></div>
   </section>`);
   sec.querySelector('.sg-acc').append(lineChart({
     series: accSeries, xMax, yMin: aLo, yMax: 100, yTicks: aTicks,
@@ -5085,7 +5364,7 @@ function statsGraphs(tr) {
   sec.querySelector('.sg-rat').append(lineChart({
     series: ratSeries, xMax, yMin: lo, yMax: hi, yTicks: rTicks,
     yFmt: (v) => `${Math.round(v)}`, tipFmt: (v) => `${Math.round(v)}`,
-    empty: `Your rating graph starts once you finish ${tr === 'all' ? 'a' : `the ${TRACKS[tr].label}`} placement.`,
+    empty: `Your performance graph starts once you finish ${tr === 'all' ? 'a' : `the ${TRACKS[tr].label}`} placement (sessions with ${PERF_MIN}+ rating puzzles).`,
   }));
   return sec;
 }
@@ -5527,7 +5806,9 @@ function openReview(p, n) {
   node.querySelectorAll('.rv-mv').forEach((b) => (b.onclick = () => show(Number(b.dataset.i))));
   node.querySelector('.rv-x').onclick = closeReview;
   node.querySelector('.rv-close').onclick = closeReview;
-  node.onclick = (e) => e.target === node && closeReview();
+  // A click on the backdrop closes it. (No return value: returning false from onclick would cancel
+  // every other click in the window, like Open on Lichess.)
+  node.onclick = (e) => { if (e.target === node) closeReview(); };
   node.querySelector('#rvAnalyze')?.addEventListener('click', () => {
     askHost('analyze', { fen: p.fen, moves: p.moves, orientation: solver, title: `Puzzle ${p.id} · ${p.rating}` }).catch(() => toast('Couldn’t open the analysis board'));
   });
@@ -5757,7 +6038,7 @@ function alignStatus(page) {
 const PANEL_OFF_KEY = 'tacticsLadder.panelOff';
 const panelOff = () => {
   try {
-    return localStorage.getItem(PANEL_OFF_KEY) === '1';
+    return localStorage.getItem(PANEL_OFF_KEY) !== '0'; // off unless you turned it back on
   } catch {
     return false;
   }
@@ -5877,7 +6158,7 @@ function playRun(run) {
       ${run.progress || ''}
       <div class="pips"></div>
       <div class="combo" id="combo"></div>
-      <div class="clock" id="clock"></div>
+      <div class="clock" id="clock" ${progress.settings.hideTimer ? 'hidden' : ''}></div>
       <div class="status" id="status"></div>
       <div class="puzzle-meta" id="pmeta"></div>
       <div class="vote-slot" id="voteSlot"></div>
@@ -5890,6 +6171,7 @@ function playRun(run) {
         <label class="ps-row"><span>Pieces</span><select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <div class="ps-row"><span id="lblSound">Sound</span><button class="ps-switch" id="setSound" type="button" role="switch" aria-labelledby="lblSound"></button></div>
         <div class="ps-row" title="Stop after each puzzle so you can review it before the next one"><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
+        <div class="ps-row" title="Hide the run and puzzle timer while you solve (times are still recorded)"><span id="lblTimer">Hide timer</span><button class="ps-switch" id="setTimer" type="button" role="switch" aria-labelledby="lblTimer"></button></div>
       </details>
     </aside>
   </div>`);
@@ -5923,6 +6205,14 @@ function playRun(run) {
   };
   pauseLabel();
   $setPause.onclick = () => { progress.settings.pauseAfter = !progress.settings.pauseAfter; saveProgress(); pauseLabel(); };
+  // Hide timer: the clock above the board goes away; times are still recorded for your stats.
+  const $setTimer = page.querySelector('#setTimer');
+  const timerLabel = () => {
+    $setTimer.setAttribute('aria-checked', String(!!progress.settings.hideTimer));
+    page.querySelector('#clock').hidden = !!progress.settings.hideTimer;
+  };
+  timerLabel();
+  $setTimer.onclick = () => { progress.settings.hideTimer = !progress.settings.hideTimer; saveProgress(); timerLabel(); };
 
   const $live = page.querySelector('#liveSession');
   const renderLive = () => {
@@ -5972,7 +6262,7 @@ function playRun(run) {
     $pips.querySelectorAll('.pip.rv').forEach((pip) => {
       const go = () => openReview(run.puzzles[Number(pip.dataset.i)], Number(pip.dataset.i) + 1);
       pip.onclick = go;
-      pip.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go());
+      pip.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     });
   };
   const status = (cls, html) => {
