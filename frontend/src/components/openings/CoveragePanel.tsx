@@ -656,43 +656,43 @@ export default function CoveragePanel({
 
             <Typography variant='subtitle1'>Coverage</Typography>
             <Stack
-                direction={{ xs: 'column', sm: 'row' }}
+                direction='row'
                 spacing={1}
-                sx={{ alignItems: { sm: 'center' }, flexWrap: 'wrap' }}
+                sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
             >
-                <Typography variant='body2' color='text.secondary' sx={{ flex: 1 }}>
-                    Lichess @ your level · cumulative ≥{xPercent}% from start · ≥
-                    {COVERAGE_MIN_GAMES} games/position · full repertoire depth
-                    {positionGames !== undefined
-                        ? ` · ${positionGames.toLocaleString()} games here`
-                        : ''}
-                    {scanning ? ' · scanning repertoire…' : ''}
-                </Typography>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-                    <Tooltip title='Minimum cumulative % of games (from the start position) for a move to count as a gap or affect completion'>
-                        <TextField
-                            size='small'
-                            label='Gap threshold %'
-                            type='number'
-                            value={thresholdDraft}
-                            disabled={!canEdit || request.isLoading()}
-                            onChange={(e) => setThresholdDraft(e.target.value)}
-                            onBlur={saveThreshold}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                    (e.target as HTMLInputElement).blur();
-                                }
-                            }}
-                            slotProps={{ htmlInput: { min: 0, max: 100, step: 0.5 } }}
-                            sx={{ width: 140 }}
-                        />
-                    </Tooltip>
-                    {canEdit && Number(thresholdDraft) !== xPercent && (
-                        <Button size='small' onClick={saveThreshold} disabled={request.isLoading()}>
-                            Apply
-                        </Button>
-                    )}
-                </Stack>
+                <Typography variant='body2'>Cover positions I will play in at least</Typography>
+                <Tooltip title='Minimum cumulative % of games (from the start position) for a move to count as a gap or affect completion'>
+                    <TextField
+                        size='small'
+                        variant='standard'
+                        type='number'
+                        value={thresholdDraft}
+                        disabled={!canEdit || request.isLoading()}
+                        onChange={(e) => setThresholdDraft(e.target.value)}
+                        onBlur={saveThreshold}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                (e.target as HTMLInputElement).blur();
+                            }
+                        }}
+                        slotProps={{
+                            htmlInput: {
+                                min: 0,
+                                max: 100,
+                                step: 0.5,
+                                'aria-label': 'Coverage threshold percent',
+                                style: { textAlign: 'center' },
+                            },
+                        }}
+                        sx={{ width: 56 }}
+                    />
+                </Tooltip>
+                <Typography variant='body2'>percent of games</Typography>
+                {canEdit && Number(thresholdDraft) !== xPercent && (
+                    <Button size='small' onClick={saveThreshold} disabled={request.isLoading()}>
+                        Apply
+                    </Button>
+                )}
             </Stack>
             <Stack spacing={1}>
                 {!isOpponentToMove && (
@@ -793,6 +793,15 @@ export default function CoveragePanel({
                             ))}
                         </TableBody>
                     </Table>
+                )}
+
+                {(positionGames !== undefined || scanning) && (
+                    <Typography variant='caption' color='text.secondary'>
+                        {positionGames !== undefined
+                            ? `${positionGames.toLocaleString()} games · Lichess Database`
+                            : ''}
+                        {scanning ? `${positionGames !== undefined ? ' · ' : ''}scanning repertoire…` : ''}
+                    </Typography>
                 )}
 
                 <Stack spacing={1} sx={{ pt: 1 }}>
