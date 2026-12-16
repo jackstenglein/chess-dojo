@@ -2,14 +2,13 @@
 
 import { QueryCommand, QueryCommandOutput } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
-import { OpeningSrsCardSchema, srsPartitionKey } from '@jackstenglein/chess-dojo-common/src/openings/database';
+import {
+    OpeningSrsCardSchema,
+    srsPartitionKey,
+} from '@jackstenglein/chess-dojo-common/src/openings/database';
 import { defaultSrsModule } from '@jackstenglein/chess-dojo-common/src/openings/srs';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
-import {
-    errToApiGatewayProxyResultV2,
-    requireUserInfo,
-    success,
-} from '../directoryService/api';
+import { errToApiGatewayProxyResultV2, requireUserInfo, success } from '../directoryService/api';
 import { dynamo, listOwnedRepertoires, srsTable } from './database';
 
 /**
@@ -24,7 +23,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
         for (const rep of repertoires) {
             const pk = srsPartitionKey(rep.owner, rep.id);
-            let startKey: Record<string, unknown> | undefined;
+            let startKey: QueryCommandOutput['LastEvaluatedKey'];
             do {
                 const output: QueryCommandOutput = await dynamo.send(
                     new QueryCommand({

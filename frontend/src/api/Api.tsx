@@ -1,7 +1,6 @@
 'use client';
 
 import {
-    CompleteOpeningSessionRequest,
     CreateOpeningRepertoireRequest,
     FromGameRequest,
     OpeningColor,
@@ -152,7 +151,6 @@ import {
 } from './notificationApi';
 import {
     OpeningsApiContextType,
-    completeOpeningSession,
     createOpening,
     deleteOpening,
     fromGame,
@@ -523,8 +521,6 @@ export function ApiProvider({ children }: { children: ReactNode }) {
             fromGame: (request: FromGameRequest) => fromGame(idToken, request),
             listSrsDue: () => listSrsDue(idToken),
             reviewSrs: (request: OpeningSrsReviewRequest) => reviewSrs(idToken, request),
-            completeOpeningSession: (request: CompleteOpeningSessionRequest) =>
-                completeOpeningSession(idToken, request),
         };
     }, [idToken, auth.user, auth.updateUser]);
 

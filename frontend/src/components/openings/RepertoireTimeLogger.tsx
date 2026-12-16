@@ -10,9 +10,9 @@ import {
     OpeningRepertoire,
     resolveSuggestionRequirement,
 } from '@/database/openings';
-import { getCurrentCount, ScoreboardDisplay } from '@/database/requirement';
 import { useEffect, useRef } from 'react';
 import { EditTimeTracker } from './editTimeTracker';
+import { buildOpeningProgressUpdate } from './openingProgress';
 
 const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 const FLUSH_CHECK_INTERVAL_MS = 60_000;
@@ -59,21 +59,16 @@ export default function RepertoireTimeLogger({ repertoire }: RepertoireTimeLogge
                 return;
             }
 
-            const progress = user.progress?.[requirement.id];
-            const previousCount = getCurrentCount({ cohort, requirement, progress });
-            const previousTime = progress?.minutesSpent?.[cohort] ?? 0;
-            const isMinutes = requirement.scoreboardDisplay === ScoreboardDisplay.Minutes;
-
             try {
-                await api.updateUserProgress({
-                    cohort,
-                    requirementId: requirement.id,
-                    previousCount,
-                    newCount: isMinutes ? previousTime + minutes : previousCount,
-                    incrementalMinutesSpent: minutes,
-                    date: null,
-                    notes: `Repertoire editing: ${repertoire.name}`,
-                });
+                await api.updateUserProgress(
+                    buildOpeningProgressUpdate({
+                        cohort,
+                        requirement,
+                        progress: user.progress?.[requirement.id],
+                        minutes,
+                        notes: `Repertoire editing: ${repertoire.name}`,
+                    }),
+                );
                 trackEvent(EventType.UpdateProgress, {
                     requirement_id: requirement.id,
                     requirement_name: requirement.name,

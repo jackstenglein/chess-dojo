@@ -20,7 +20,6 @@ export {
 } from '@jackstenglein/chess-dojo-common/src/openings/database';
 
 export type {
-    CompleteOpeningSessionRequest,
     CompareOpeningsRequest,
     CreateOpeningRepertoireRequest,
     FromGameRequest,

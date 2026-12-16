@@ -1,5 +1,4 @@
 import {
-    CompleteOpeningSessionRequest,
     CreateOpeningRepertoireRequest,
     FromGameRequest,
     OpeningBudgetResponse,
@@ -11,7 +10,6 @@ import {
     UpdateIgnoredGapsRequest,
     UpdateOpeningRepertoireRequest,
 } from '@/database/openings';
-import { User } from '@/database/user';
 import { OpeningSrsCard } from '@jackstenglein/chess-dojo-common/src/openings/database';
 import { AxiosResponse } from 'axios';
 import { axiosService } from './axiosService';
@@ -26,12 +24,6 @@ export interface OpeningSrsDueResponse {
             color?: OpeningColor;
         }
     >;
-}
-
-/** Response from session complete. */
-export interface CompleteOpeningSessionResponse {
-    user: User;
-    repertoireSummaries?: OpeningRepertoireListResponse['repertoires'];
 }
 
 /**
@@ -67,9 +59,6 @@ export interface OpeningsApiContextType {
     fromGame: (request: FromGameRequest) => Promise<AxiosResponse<OpeningRepertoireResponse>>;
     listSrsDue: () => Promise<AxiosResponse<OpeningSrsDueResponse>>;
     reviewSrs: (request: OpeningSrsReviewRequest) => Promise<AxiosResponse<OpeningSrsDueResponse>>;
-    completeOpeningSession: (
-        request: CompleteOpeningSessionRequest,
-    ) => Promise<AxiosResponse<CompleteOpeningSessionResponse>>;
 }
 
 function authHeaders(idToken: string) {
@@ -191,15 +180,4 @@ export function reviewSrs(idToken: string, request: OpeningSrsReviewRequest) {
         headers: authHeaders(idToken),
         functionName: 'reviewSrs',
     });
-}
-
-export function completeOpeningSession(idToken: string, request: CompleteOpeningSessionRequest) {
-    return axiosService.post<CompleteOpeningSessionResponse>(
-        '/openings/sessions/complete',
-        request,
-        {
-            headers: authHeaders(idToken),
-            functionName: 'completeOpeningSession',
-        },
-    );
 }

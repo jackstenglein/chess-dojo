@@ -2,34 +2,20 @@
 
 import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
+import { useRequirements } from '@/api/cache/requirements';
 import type { OpeningSrsDueResponse } from '@/api/openingsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
-import { Link } from '@/components/navigation/Link';
 import { Status } from '@/board/puzzle/PuzzleBoard';
-import {
-    OpeningColor,
-    OpeningRepertoire,
-    OpeningSrsReviewItem,
-} from '@/database/openings';
+import { Link } from '@/components/navigation/Link';
+import { OpeningColor, OpeningRepertoire, OpeningSrsReviewItem } from '@/database/openings';
 import LoadingPage from '@/loading/LoadingPage';
 import { collectOurNodes } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
 import { bookSansAtFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
-import {
-    Alert,
-    Box,
-    Button,
-    Stack,
-    Typography,
-    useMediaQuery,
-    useTheme,
-} from '@mui/material';
+import { Alert, Box, Button, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import DrillCardBoard, {
-    type DrillBoardStatusInfo,
-    type DrillGrade,
-} from './DrillCardBoard';
+import DrillCardBoard, { type DrillBoardStatusInfo, type DrillGrade } from './DrillCardBoard';
 import DrillSettings, { useDrillPauseMode } from './DrillSettings';
 import {
     drillGradeIsCorrect,
@@ -38,11 +24,8 @@ import {
     formatRunClock,
     formatSessionMinutes,
 } from './drillXp';
-import {
-    DRILL_MIN_LEFT_PX,
-    DRILL_MIN_RIGHT_PX,
-    useDrillBoardSize,
-} from './useDrillBoardSize';
+import { buildOpeningProgressUpdate } from './openingProgress';
+import { DRILL_MIN_LEFT_PX, DRILL_MIN_RIGHT_PX, useDrillBoardSize } from './useDrillBoardSize';
 
 type DueCard = OpeningSrsDueResponse['cards'][number];
 
@@ -80,7 +63,8 @@ function sideToPlayLabel(fen: string): string {
  */
 export default function DrillSession() {
     const api = useApi();
-    const { user, updateUser } = useAuth();
+    const { user } = useAuth();
+    const { requirements } = useRequirements(user?.dojoCohort ?? '', false);
     const searchParams = useSearchParams();
     const requirementId = searchParams.get('requirementId') ?? undefined;
     const filterOwner = searchParams.get('owner') ?? undefined;
@@ -260,26 +244,37 @@ export default function DrillSession() {
             );
             const minutes = Math.max(1, minutesSpent);
             completeRequest.onStart();
-            api.completeOpeningSession({
-                kind: 'drill',
-                requirementId,
-                cohort: user.dojoCohort,
-                minutesSpent: minutes,
-                countIncrement: Math.max(1, items.length),
-            })
-                .then((resp) => {
+            const logTime = async () => {
+                if (!requirementId) {
+                    return;
+                }
+                const requirement =
+                    requirements.find((r) => r.id === requirementId) ??
+                    (await api.getRequirement(requirementId)).data;
+                await api.updateUserProgress(
+                    buildOpeningProgressUpdate({
+                        cohort: user.dojoCohort,
+                        requirement,
+                        progress: user.progress?.[requirementId],
+                        minutes,
+                        countIncrement: Math.max(1, items.length),
+                        notes: 'Openings drill',
+                    }),
+                );
+            };
+            logTime()
+                .then(() => {
                     trackEvent(EventType.OpeningDrillComplete, {
                         requirementId,
                         cards: items.length,
                         minutesSpent: minutes,
                     });
-                    updateUser(resp.data.user);
                     completeRequest.onSuccess();
                     setPhase('summary');
                 })
                 .catch((err) => completeRequest.onFailure(err));
         },
-        [api, user, requirementId, completeRequest, updateUser],
+        [api, user, requirementId, requirements, completeRequest],
     );
 
     const onGraded = useCallback(
@@ -338,8 +333,7 @@ export default function DrillSession() {
     }, [graded]);
 
     const runMs = nowMs - startedAt.current;
-    const positionMs =
-        (positionFrozenAt.current ?? nowMs) - positionStartedAt.current;
+    const positionMs = (positionFrozenAt.current ?? nowMs) - positionStartedAt.current;
 
     const statusCard = useMemo(() => {
         if (!current) {
@@ -419,7 +413,12 @@ export default function DrillSession() {
                 </Stack>
             ) : cards.length === 0 ? (
                 <Stack spacing={2} sx={{ maxWidth: 560 }}>
-                    <Button component={Link} href='/openings' size='small' sx={{ alignSelf: 'start' }}>
+                    <Button
+                        component={Link}
+                        href='/openings'
+                        size='small'
+                        sx={{ alignSelf: 'start' }}
+                    >
                         ← Openings
                     </Button>
                     <Alert severity='info'>
@@ -576,13 +575,19 @@ export default function DrillSession() {
                         >
                             <Typography variant='body2' color='text.secondary'>
                                 Run{' '}
-                                <Box component='span' sx={{ color: 'text.primary', fontWeight: 700 }}>
+                                <Box
+                                    component='span'
+                                    sx={{ color: 'text.primary', fontWeight: 700 }}
+                                >
                                     {formatRunClock(runMs)}
                                 </Box>
                             </Typography>
                             <Typography variant='body2' color='text.secondary'>
                                 Position{' '}
-                                <Box component='span' sx={{ color: 'text.primary', fontWeight: 700 }}>
+                                <Box
+                                    component='span'
+                                    sx={{ color: 'text.primary', fontWeight: 700 }}
+                                >
                                     {formatPositionClock(positionMs)}
                                 </Box>
                             </Typography>

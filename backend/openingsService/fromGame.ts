@@ -60,7 +60,10 @@ async function fromGame(
     let gameSans: string[];
     try {
         const gameChess = new Chess({ pgn: gamePgn });
-        gameSans = gameChess.history().slice(0, request.throughPly);
+        gameSans = gameChess
+            .history()
+            .slice(0, request.throughPly)
+            .map((move) => move.san);
     } catch (cause) {
         throw new ApiError({
             statusCode: 400,
@@ -131,9 +134,7 @@ function gameLinkComment(request: FromGameRequest): string {
  * otherwise adds a new move/variation. Attaches the game-link comment on the last ply.
  */
 function mergeSansIntoTree(existingPgn: string, sans: string[], comment: string): string {
-    const chess = existingPgn.trim()
-        ? new Chess({ pgn: existingPgn.trim() })
-        : new Chess();
+    const chess = existingPgn.trim() ? new Chess({ pgn: existingPgn.trim() }) : new Chess();
     chess.seek(null);
     let parent = null as ReturnType<Chess['currentMove']>;
 

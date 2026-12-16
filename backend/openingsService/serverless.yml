@@ -287,25 +287,6 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
-  sessionComplete:
-    handler: sessionComplete.handler
-    events:
-      - httpApi:
-          path: /openings/sessions/complete
-          method: post
-          authorizer:
-            type: jwt
-            id: ${param:apiAuthorizer}
-    iamRoleStatements:
-      - Effect: Allow
-        Action:
-          - dynamodb:GetItem
-          - dynamodb:PutItem
-          - dynamodb:UpdateItem
-        Resource:
-          - !GetAtt OpeningsSrsTable.Arn
-          - ${param:UsersTableArn}
-
   fromGame:
     handler: fromGame.handler
     events:

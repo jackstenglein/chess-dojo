@@ -142,21 +142,6 @@ export const OpeningSrsReviewSchema = z.object({
 /** A batch SRS review request. */
 export type OpeningSrsReviewRequest = z.infer<typeof OpeningSrsReviewSchema>;
 
-/** Verifies a session-complete request (drill/cover/practice → progress). */
-export const CompleteOpeningSessionSchema = z.object({
-    kind: z.enum(['drill', 'cover', 'practice']),
-    /** Deep-linked Opening requirement id, when completing from the training plan. */
-    requirementId: z.string().optional(),
-    cohort: z.string().min(1),
-    minutesSpent: z.number().nonnegative(),
-    /** Increment for unitScore progress. */
-    countIncrement: z.number().int().positive().optional(),
-    srsReviews: OpeningSrsReviewItemSchema.array().optional(),
-});
-
-/** A request to complete an Openings session. */
-export type CompleteOpeningSessionRequest = z.infer<typeof CompleteOpeningSessionSchema>;
-
 /** Verifies an optional server-assist first-deviation compare request. */
 export const CompareOpeningsSchema = z.object({
     color: colorSchema,
