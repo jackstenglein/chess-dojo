@@ -7,10 +7,10 @@ import { AREAS } from '../assessment/model';
 import { AREA_LABELS, HERO } from '../content';
 
 /**
- * An opening puzzle from the test's pack (updnY, rated 781), after
- * Black's 9...Bf5. White wins a piece with 10.Nxf6+ and 11.Qxf5.
+ * A tactical-theme puzzle from the test's pack (kVF6T, rated 705), after Black's
+ * 22...Qg6. White wins the queen with the fork 23.Ne7+ Kh8 24.Nxg6+.
  */
-const HERO_FEN = 'rn1q1rk1/pp2bppp/2p2n2/5b2/3PN3/5N2/PPQ2PPP/R1B1KB1R w KQ - 1 10';
+const HERO_FEN = 'r1b3k1/6pp/p1n3q1/1pBNn3/1P6/8/P1P3PP/R2Q2K1 w - - 3 23';
 
 /** What a visitor sees before taking the test. */
 export function Hero({ onStart, loadFailed }: { onStart: () => void; loadFailed: boolean }) {
@@ -62,7 +62,9 @@ export function Hero({ onStart, loadFailed }: { onStart: () => void; loadFailed:
                             fontSize: { xs: '1rem', md: '1.1rem' },
                         }}
                     >
-                        {HERO.reward}
+                        {HERO.reward.before}
+                        <strong>{HERO.reward.guide}</strong>
+                        {HERO.reward.after}
                     </Typography>
 
                     <Box id={TOP_ACTION_ID} sx={{ mt: 2.5 }}>
@@ -101,7 +103,7 @@ export function Hero({ onStart, loadFailed }: { onStart: () => void; loadFailed:
                             mt: 1.5,
                             pt: 1.5,
                             borderTop: `1px solid ${HAIRLINE}`,
-                            justifyContent: 'space-between',
+                            justifyContent: 'space-around',
                         }}
                     >
                         {AREAS.map((area) => (

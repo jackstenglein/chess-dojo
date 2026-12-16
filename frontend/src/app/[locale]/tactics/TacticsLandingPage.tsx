@@ -6,12 +6,17 @@ import { Box, GlobalStyles } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rememberAttribution } from '../class/classLead';
 import { ProofBand } from '../class/sections/ProofBand';
+import { RatingMoves } from '../class/sections/RatingMoves';
 import { pageSx } from '../class/sections/shared';
+import { Faq } from '../rush/sections/Closing';
+import { DojoWeek } from '../rush/sections/DojoWeek';
 import { pressSx } from '../rush/sections/motion';
+import { Plans } from '../rush/sections/Plans';
 import { Senseis } from '../rush/sections/TheDojo';
 import { loadCohortRatings } from './assessment/cohorts';
 import { AssessmentResponse, estimate } from './assessment/model';
-import { GuideSection, HowItWorks, JoinSection } from './sections/Below';
+import { FAQ, FAQ_HEADING, FORGER_TASK, PROGRAM_WEEK, programPlans } from './content';
+import { GuideSection, HowItWorks } from './sections/Below';
 import { ForgerComparison, ForgerFeatures, ForgerHelps, ForgerIntro } from './sections/Forger';
 import { Hero } from './sections/Hero';
 import { PuzzleReview } from './sections/PuzzleReview';
@@ -126,8 +131,21 @@ export function TacticsLandingPage() {
             <ForgerComparison />
             <HowItWorks />
             <GuideSection unlocked={guideUnlocked} finished={!!result} onStart={onStart} />
+            <DojoWeek copy={PROGRAM_WEEK} featured={FORGER_TASK} />
+            <RatingMoves />
             <Senseis />
-            <JoinSection finished={!!result} />
+            <Plans
+                unlocked={false}
+                copy={programPlans(!!result)}
+                onOfferClick={(plan, interval) =>
+                    trackEvent(EventType.TacticsTestOfferClick, {
+                        placement: 'plans',
+                        tier: plan.offer.tier,
+                        interval,
+                    })
+                }
+            />
+            <Faq heading={FAQ_HEADING} items={FAQ} />
         </Box>
     );
 }

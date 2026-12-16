@@ -6,12 +6,12 @@
  * public/static/tactics-forger/<version>/data (Lichess puzzles, CC0). This script
  * only reads it. The Forger's own source is the separate tactics-forger repo.
  *
- * The test rates three areas, and each puzzle goes to one of them:
- *   - opening:    a Forger Openings ladder puzzle whose first move for the solver
- *                 comes before move 15 of the source game,
- *   - middlegame: a Forger Tactics ladder puzzle from move 15 on, with more than
- *                 six pieces besides kings and pawns on the board,
- *   - endgame:    a Forger Endgames ladder puzzle.
+ * The test rates middlegame tactics in two areas, the two halves of the Forger's
+ * Middlegames tab, and each puzzle goes to one of them:
+ *   - themes: a Forger tactical-theme ladder puzzle (forks, pins, deflections...),
+ *   - mates:  a Forger checkmate ladder puzzle (mate in 1-4, back-rank mate...).
+ * Both only take puzzles from move 15 on, with more than six pieces besides kings and
+ * pawns on the board, so they are middlegame positions.
  * Every puzzle has at most three moves for the solver, so the test stays short.
  *
  * Each area keeps up to PER_BAND puzzles per 100-point band. Puzzles enough Dojoers
@@ -56,8 +56,8 @@ function referenceSeconds(id) {
 const BAND = 100;
 const PER_BAND = 12;
 const MAX_SOLVER_MOVES = 3;
-/** Opening puzzles must start before this move of the source game. */
-const OPENING_BEFORE_MOVE = 15;
+/** Middlegame puzzles start at this move of the source game or later. */
+const MIDDLEGAME_FROM_MOVE = 15;
 /** Pieces besides kings and pawns. More than this is a middlegame. */
 const ENDGAME_MAX_PIECES = 6;
 
@@ -75,10 +75,18 @@ function solverMoves(moves) {
     return Math.floor(moves.split(' ').length / 2);
 }
 
-function readLadders(folder) {
+/** The Forger's checkmate ladders: mateIn1-4 and the named mates (backRankMate...). */
+function isMateLadder(file) {
+    return /^mateIn\d\.json$|Mate\.json$/.test(file);
+}
+
+function readLadders(folder, keep = () => true) {
     return readdirSync(folder)
         .filter(
-            (file) => file.endsWith('.json') && !['index.json', 'layout-v1.json'].includes(file),
+            (file) =>
+                file.endsWith('.json') &&
+                !['index.json', 'layout-v1.json'].includes(file) &&
+                keep(file),
         )
         .flatMap((file) => {
             const ladder = JSON.parse(readFileSync(path.join(folder, file), 'utf8'));
@@ -124,6 +132,12 @@ function sample(puzzles, used) {
     );
 }
 
+function isMiddlegame([, fen]) {
+    return solverMoveNumber(fen) >= MIDDLEGAME_FROM_MOVE && pieceCount(fen) > ENDGAME_MAX_PIECES;
+}
+
+const mates = readLadders(DATA, isMateLadder);
+const mateIds = new Set(mates.map(([id]) => id));
 const used = new Set();
 const pack = {
     source: `tactics-forger/${VERSION}`,
@@ -132,30 +146,18 @@ const pack = {
         : null,
     /** Median solve time per move at 1500 and its doubling, fitted to Dojoers' solves. */
     timeCurve: stats?.curve ?? null,
-    opening: sample(
-        readLadders(path.join(DATA, 'openings')).filter(
-            ([, fen]) => solverMoveNumber(fen) < OPENING_BEFORE_MOVE,
+    // A puzzle on a mate ladder is a mate, even when a theme ladder has it too.
+    themes: sample(
+        readLadders(DATA, (file) => !isMateLadder(file)).filter(
+            (puzzle) => isMiddlegame(puzzle) && !mateIds.has(puzzle[0]),
         ),
         used,
     ),
-    middlegame: sample(
-        readLadders(DATA).filter(
-            ([, fen]) =>
-                solverMoveNumber(fen) >= OPENING_BEFORE_MOVE &&
-                pieceCount(fen) > ENDGAME_MAX_PIECES,
-        ),
-        used,
-    ),
-    endgame: sample(
-        readLadders(path.join(DATA, 'endgames')).filter(
-            ([, fen]) => pieceCount(fen) <= ENDGAME_MAX_PIECES,
-        ),
-        used,
-    ),
+    mates: sample(mates.filter(isMiddlegame), used),
 };
 
 writeFileSync(OUTPUT, JSON.stringify(pack) + '\n');
-for (const area of ['opening', 'middlegame', 'endgame']) {
+for (const area of ['themes', 'mates']) {
     const ratings = pack[area].map((puzzle) => puzzle[3]);
     const withStats = pack[area].filter((puzzle) => puzzle[4] !== undefined).length;
     console.log(

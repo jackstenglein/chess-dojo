@@ -1,20 +1,16 @@
 import { TacticsGuide } from '@/components/guides/TacticsGuide';
-import { Link } from '@/components/navigation/Link';
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Button, Stack } from '@mui/material';
 import {
     Body,
     Condensed,
     HAIRLINE,
     Heading,
     INK_RAISED,
-    MUTED,
-    OFFER_ELEMENT_ID,
     ORANGE,
     Section,
 } from '../../class/sections/shared';
-import { primaryButtonSx } from '../../rush/sections/parts';
 import { AREAS } from '../assessment/model';
-import { AREA_DESCRIPTIONS, AREA_LABELS, COUPON, HOW_IT_WORKS } from '../content';
+import { AREA_DESCRIPTIONS, AREA_LABELS, HOW_IT_WORKS } from '../content';
 import { GUIDE_ELEMENT_ID } from './Results';
 
 export function HowItWorks() {
@@ -24,7 +20,7 @@ export function HowItWorks() {
             <Box
                 sx={{
                     display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+                    gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
                     gap: { xs: 2, md: 3 },
                 }}
             >
@@ -119,35 +115,5 @@ export function GuideSection({
                 </Stack>
             )}
         </Section>
-    );
-}
-
-export function JoinSection({ finished }: { finished: boolean }) {
-    return (
-        <Box id={OFFER_ELEMENT_ID} sx={{ borderTop: `1px solid ${HAIRLINE}`, bgcolor: INK_RAISED }}>
-            <Section maxWidth='md' sx={{ py: { xs: '4rem', md: '6rem' }, textAlign: 'center' }}>
-                <Heading
-                    center
-                    description='Every plan comes with a training plan for your rating, the full Tactics Forger with ladders for every theme, opening and endgame, and a community that trains together.'
-                >
-                    Train tactics the Dojo way
-                </Heading>
-                <Button
-                    component={Link}
-                    href='/prices'
-                    variant='contained'
-                    color='dojoOrange'
-                    size='large'
-                    sx={{ ...primaryButtonSx, minWidth: 260 }}
-                >
-                    See the plans
-                </Button>
-                {finished && (
-                    <Typography variant='body2' sx={{ mt: 1.5, color: MUTED }}>
-                        Use code {COUPON.code} at checkout for {COUPON.percentOff}% off.
-                    </Typography>
-                )}
-            </Section>
-        </Box>
     );
 }

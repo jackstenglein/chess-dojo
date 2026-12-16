@@ -2,7 +2,7 @@ Your tactics guide is here
 
 Hi there,
 
-Thanks for taking the ChessDojo tactics test. Your provisional tactics rating is {{overall}}: {{opening}} in opening tactics, {{middlegame}} in the middlegame and {{endgame}} in the endgame.
+Thanks for taking the ChessDojo tactics test. Your provisional {{ratingName}} is {{overall}}: {{breakdown}}.
 
 Read the Guide to Tactics: https://www.chessdojo.club/learn/guides
 

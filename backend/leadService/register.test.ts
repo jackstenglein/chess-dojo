@@ -234,7 +234,7 @@ describe('register live class lead', () => {
 });
 
 describe('register tactics test lead', () => {
-    const tactics = { overall: 1450, opening: 1380, middlegame: 1520, endgame: 1410 };
+    const tactics = { overall: 1450, themes: 1380, mates: 1520 };
 
     it('saves the ratings under the lowercased email and emails the guide and code', async () => {
         const result = await register({
@@ -250,7 +250,8 @@ describe('register tactics test lead', () => {
         expect(Item.hash).toEqual({ S: 'TACTICS_ASSESSMENT' });
         expect(Item.range).toEqual({ S: 'player@example.com' });
         expect(Item.overall).toEqual({ N: '1450' });
-        expect(Item.endgame).toEqual({ N: '1410' });
+        expect(Item.themes).toEqual({ N: '1380' });
+        expect(Item.mates).toEqual({ N: '1520' });
         expect(Item.code).toEqual({ S: 'TACTICS20' });
         expect(Item.ttl).toBeUndefined();
 
@@ -260,13 +261,43 @@ describe('register tactics test lead', () => {
                 code: 'TACTICS20',
                 percentOff: '20',
                 overall: '1450',
-                opening: '1380',
-                middlegame: '1520',
-                endgame: '1410',
+                ratingName: 'middlegame tactics rating',
+                breakdown: '1380 in tactical themes and 1520 in checkmates',
             },
             ['Player@Example.com'],
             'ChessDojo <chessdojo@chessdojo.club>',
         );
+    });
+
+    it('still takes a result of the earlier three-area test', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1450, opening: 1380, middlegame: 1520, endgame: 1410 },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            expect.objectContaining({
+                ratingName: 'tactics rating',
+                breakdown:
+                    '1380 in opening tactics, 1520 in the middlegame and 1410 in the endgame',
+            }),
+            ['player@example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
+    it('refuses ratings with neither the two areas nor the three', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1450, themes: 1380 },
+        });
+
+        expect(result.statusCode).toBe(400);
+        expect(mocks.dynamoSend).not.toHaveBeenCalled();
     });
 
     it('refuses a lead without ratings', async () => {
