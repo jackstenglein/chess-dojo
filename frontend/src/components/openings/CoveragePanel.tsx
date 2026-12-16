@@ -19,6 +19,7 @@ import {
     computeRepertoireCoverageCompletion,
     detectGapsAtPosition,
     listCoverageMovesAtPosition,
+    listQualifyingOpponentMoves,
     scanOpponentCoverageTree,
     type CoverageExplorerMove,
     type CoverageGap,
@@ -40,13 +41,11 @@ import {
     Button,
     LinearProgress,
     Stack,
-    Tab,
     Table,
     TableBody,
     TableCell,
     TableHead,
     TableRow,
-    Tabs,
     TextField,
     Tooltip,
     Typography,
@@ -152,7 +151,6 @@ export default function CoveragePanel({
     const { isOwner: canEdit } = useGame();
     const reconcile = useReconcile();
     const request = useRequest();
-    const [tab, setTab] = useState<'gaps' | 'dismissed'>('gaps');
     const [fen, setFen] = useState(() => chess?.fen() ?? '');
     const [scan, setScan] = useState<NodeScan[]>([]);
     const [scanning, setScanning] = useState(false);
@@ -367,7 +365,6 @@ export default function CoveragePanel({
 
     const normalizedFen = fen.trim() ? normalizeOpeningFen(fen) : '';
     const current = positions.find((p) => p.fen === normalizedFen);
-    const gaps = isOpponentToMove ? (current?.gaps ?? []) : [];
 
     const coverageRows: CoverageMoveRow[] = useMemo(() => {
         if (!isOpponentToMove || !treeMaps || !normalizedFen) {
@@ -406,6 +403,39 @@ export default function CoveragePanel({
         repertoire.pgn,
         repertoire.color,
     ]);
+
+    /** Dismissed moves at this position (still qualifying), shown below the active rows. */
+    const dismissedRows: CoverageMoveRow[] = useMemo(() => {
+        if (!isOpponentToMove || !treeMaps || !normalizedFen || dismissed.length === 0) {
+            return [];
+        }
+        const node = treeMaps.annotated.find((n) => n.fen === normalizedFen);
+        const scanned = treeMaps.scanByFen.get(normalizedFen);
+        if (!node || !scanned) {
+            return [];
+        }
+        const dismissedKeys = new Set(dismissed);
+        return listQualifyingOpponentMoves({
+            fen: node.fen,
+            ply: node.ply,
+            bookSans: node.bookSans,
+            explorerMoves: scanned.explorerMoves,
+            xPercent,
+            minGames: COVERAGE_MIN_GAMES,
+            positionGames: scanned.positionGames,
+            pathReach: node.pathReach,
+        })
+            .filter((row) => dismissedKeys.has(row.key))
+            .map((row) => ({ ...row, completion: 0 }));
+    }, [isOpponentToMove, treeMaps, normalizedFen, dismissed, xPercent]);
+
+    const tableRows = useMemo(
+        () => [
+            ...coverageRows.map((row) => ({ row, isDismissed: false })),
+            ...dismissedRows.map((row) => ({ row, isDismissed: true })),
+        ],
+        [coverageRows, dismissedRows],
+    );
 
     const positionGames = isOpponentToMove
         ? scan.find((n) => n.fen === normalizedFen)?.positionGames
@@ -623,153 +653,140 @@ export default function CoveragePanel({
                     )}
                 </Stack>
             </Stack>
-            <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 36 }}>
-                <Tab
-                    value='gaps'
-                    label={`Gaps (${coverageRows.length}${gaps.length ? ` · ${gaps.length} gaps` : ''})`}
-                />
-                <Tab value='dismissed' label={`Dismissed (${dismissed.length})`} />
-            </Tabs>
-
-            {tab === 'gaps' && (
-                <Stack spacing={1}>
-                    {!isOpponentToMove && (
-                        <Typography variant='body2' color='text.secondary'>
-                            Step to a position where your opponent is to move to see coverage.
-                        </Typography>
-                    )}
-                    {isOpponentToMove && scanning && !current && (
-                        <Typography variant='body2'>Loading coverage…</Typography>
-                    )}
-                    {isOpponentToMove && !scanning && coverageRows.length === 0 && (
+            <Stack spacing={1}>
+                {!isOpponentToMove && (
+                    <Typography variant='body2' color='text.secondary'>
+                        Step to a position where your opponent is to move to see coverage.
+                    </Typography>
+                )}
+                {isOpponentToMove && scanning && !current && (
+                    <Typography variant='body2'>Loading coverage…</Typography>
+                )}
+                {isOpponentToMove &&
+                    !scanning &&
+                    coverageRows.length === 0 &&
+                    dismissedRows.length === 0 && (
                         <Typography color='text.secondary'>
                             No qualifying opponent moves here.
                         </Typography>
                     )}
-                    {isOpponentToMove && coverageRows.length > 0 && (
-                        <Table size='small'>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>Move</TableCell>
+                {isOpponentToMove && (coverageRows.length > 0 || dismissedRows.length > 0) && (
+                    <Table size='small'>
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Move</TableCell>
+                                <TableCell align='right'>
+                                    <Tooltip title='Share of all games from the starting position (path probability × local share)'>
+                                        <span>Cumulative %</span>
+                                    </Tooltip>
+                                </TableCell>
+                                <TableCell align='right'>
+                                    <Tooltip title='Share of games within this position only'>
+                                        <span>Here %</span>
+                                    </Tooltip>
+                                </TableCell>
+                                <TableCell>Results</TableCell>
+                                <TableCell sx={{ minWidth: 100 }}>
+                                    <Tooltip title='Share of qualifying deeper opponent moves that already have a repertoire reply'>
+                                        <span>Completion</span>
+                                    </Tooltip>
+                                </TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {tableRows.map(({ row, isDismissed }) => (
+                                <TableRow
+                                    key={row.key}
+                                    hover
+                                    onClick={() => onClickRow(row)}
+                                    onMouseEnter={() => onHoverRow(row)}
+                                    onMouseLeave={clearHoverArrow}
+                                    sx={{
+                                        cursor: 'pointer',
+                                        ...(isDismissed && {
+                                            '& .MuiTableCell-root': { color: 'text.disabled' },
+                                        }),
+                                    }}
+                                >
+                                    <TableCell>{row.san}</TableCell>
                                     <TableCell align='right'>
-                                        <Tooltip title='Share of all games from the starting position (path probability × local share)'>
-                                            <span>Cumulative %</span>
-                                        </Tooltip>
+                                        {row.percent.toFixed(1)}%
                                     </TableCell>
                                     <TableCell align='right'>
-                                        <Tooltip title='Share of games within this position only'>
-                                            <span>Here %</span>
-                                        </Tooltip>
+                                        {row.localPercent.toFixed(1)}%
                                     </TableCell>
-                                    <TableCell>Results</TableCell>
+                                    <TableCell sx={{ minWidth: 120, opacity: isDismissed ? 0.5 : 1 }}>
+                                        <ResultGraph
+                                            totalGames={row.games}
+                                            resultCount={{
+                                                white: row.white,
+                                                draws: row.draws,
+                                                black: row.black,
+                                                analysis: 0,
+                                            }}
+                                        />
+                                    </TableCell>
                                     <TableCell sx={{ minWidth: 100 }}>
-                                        <Tooltip title='Share of qualifying deeper opponent moves that already have a repertoire reply'>
-                                            <span>Completion</span>
-                                        </Tooltip>
-                                    </TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {coverageRows.map((row) => (
-                                    <TableRow
-                                        key={row.key}
-                                        hover
-                                        onClick={() => onClickRow(row)}
-                                        onMouseEnter={() => onHoverRow(row)}
-                                        onMouseLeave={clearHoverArrow}
-                                        sx={{ cursor: 'pointer' }}
-                                    >
-                                        <TableCell>{row.san}</TableCell>
-                                        <TableCell align='right'>
-                                            {row.percent.toFixed(1)}%
-                                        </TableCell>
-                                        <TableCell align='right'>
-                                            {row.localPercent.toFixed(1)}%
-                                        </TableCell>
-                                        <TableCell sx={{ minWidth: 120 }}>
-                                            <ResultGraph
-                                                totalGames={row.games}
-                                                resultCount={{
-                                                    white: row.white,
-                                                    draws: row.draws,
-                                                    black: row.black,
-                                                    analysis: 0,
+                                        {isDismissed ? (
+                                            <Button
+                                                size='small'
+                                                disabled={request.isLoading()}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    restore(row.key);
                                                 }}
-                                            />
-                                        </TableCell>
-                                        <TableCell sx={{ minWidth: 100 }}>
+                                            >
+                                                Restore
+                                            </Button>
+                                        ) : (
                                             <CompletionCell
                                                 row={row}
                                                 onDismiss={() => dismiss(row)}
                                             />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    )}
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                )}
 
-                    <Stack spacing={1} sx={{ pt: 1 }}>
-                        <NavButton
-                            label='Go to biggest gap in repertoire'
-                            disabledReason={
-                                scanning
-                                    ? 'Scanning repertoire…'
-                                    : !biggest
-                                      ? 'No undismissed gaps in this repertoire'
-                                      : undefined
-                            }
-                            onClick={() => goTo(biggest)}
-                        />
-                        <NavButton
-                            label='Go to next gap in this line'
-                            disabledReason={
-                                scanning
-                                    ? 'Scanning repertoire…'
-                                    : !nextInLine
-                                      ? 'No further gap in this line'
-                                      : undefined
-                            }
-                            onClick={() => goTo(nextInLine)}
-                        />
-                        <NavButton
-                            label='Go to first gap in repertoire'
-                            disabledReason={
-                                scanning
-                                    ? 'Scanning repertoire…'
-                                    : !first
-                                      ? 'No undismissed gaps in this repertoire'
-                                      : undefined
-                            }
-                            onClick={() => goTo(first)}
-                        />
-                    </Stack>
+                <Stack spacing={1} sx={{ pt: 1 }}>
+                    <NavButton
+                        label='Go to biggest gap in repertoire'
+                        disabledReason={
+                            scanning
+                                ? 'Scanning repertoire…'
+                                : !biggest
+                                  ? 'No undismissed gaps in this repertoire'
+                                  : undefined
+                        }
+                        onClick={() => goTo(biggest)}
+                    />
+                    <NavButton
+                        label='Go to next gap in this line'
+                        disabledReason={
+                            scanning
+                                ? 'Scanning repertoire…'
+                                : !nextInLine
+                                  ? 'No further gap in this line'
+                                  : undefined
+                        }
+                        onClick={() => goTo(nextInLine)}
+                    />
+                    <NavButton
+                        label='Go to first gap in repertoire'
+                        disabledReason={
+                            scanning
+                                ? 'Scanning repertoire…'
+                                : !first
+                                  ? 'No undismissed gaps in this repertoire'
+                                  : undefined
+                        }
+                        onClick={() => goTo(first)}
+                    />
                 </Stack>
-            )}
-
-            {tab === 'dismissed' && (
-                <Stack spacing={1}>
-                    {dismissed.length === 0 ? (
-                        <Typography color='text.secondary'>No dismissed gaps.</Typography>
-                    ) : (
-                        dismissed.map((key) => {
-                            const [, san] = key.split('|');
-                            return (
-                                <Stack
-                                    key={key}
-                                    direction='row'
-                                    sx={{ justifyContent: 'space-between', alignItems: 'center' }}
-                                >
-                                    <Typography variant='body2'>{san || key}</Typography>
-                                    <Button size='small' onClick={() => restore(key)}>
-                                        Restore
-                                    </Button>
-                                </Stack>
-                            );
-                        })
-                    )}
-                </Stack>
-            )}
+            </Stack>
         </Stack>
         {canEdit && (
             <FromCourseDialog
