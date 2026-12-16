@@ -1780,3 +1780,68 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
 .rr-all[open] > summary::after { content: ' ⌄'; }
 .rr-all > summary:hover { color: var(--text); }
 .rr-all .rr-steps { margin-top: 10px; }
+/* Rank card: your rank and XP on the left, Next up on the right. */
+.rr-main { display: flex; align-items: center; gap: 18px 28px; }
+.rr-left { flex: 1 1 auto; min-width: 0; }
+.rr-up { flex: 0 0 260px; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 16px;
+  background: color-mix(in srgb, var(--cat) 10%, transparent); border: 1px solid color-mix(in srgb, var(--cat) 30%, transparent); }
+.rr-up small { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rr-up b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-up span { font-size: 13px; color: var(--muted); }
+.rr-up .btn.primary { margin-top: 10px; justify-content: center; background: var(--cat); border-color: var(--cat); color: #000; }
+@media (max-width: 760px) { .rr-main { flex-direction: column; align-items: stretch; } .rr-up { flex-basis: auto; } }
+.rr-main { flex-wrap: wrap; }
+.rr-left { flex: 1 1 420px; }
+.rr-up { flex: 1 0 240px; max-width: 320px; }
+/* Progress/Strengths card: the switch on the left, Starting point on the right, one row. */
+.ring-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; flex: 1 1 100%; order: -1; }
+.ring-hero > .ring-top { order: -1; }
+.ring-top .start-link { padding: 0; margin-left: auto; }
+.rr-main { align-items: flex-start; }
+/* Rank card balance: the XP bar fills its column; Next up is a slim box centered beside it. */
+.rr-left .reqs { grid-template-columns: 1fr; margin-bottom: 0; }
+.rr-main { align-items: center; }
+.rr-up { flex: 0 0 300px; max-width: 300px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; }
+.rr-up small { grid-column: 1 / -1; }
+.rr-up b { grid-column: 1; }
+.rr-up span { grid-column: 1; }
+.rr-up .btn.primary { grid-column: 2; grid-row: 2 / span 2; margin-top: 0; min-width: 0; padding-inline: 16px; }
+.rank-road .rr-all { margin-top: 16px; }
+@media (max-width: 760px) { .rr-up { flex-basis: auto; max-width: none; } }
+.rr-up { flex-basis: 340px; max-width: 340px; }
+.rr-up span { white-space: nowrap; }
+@media (max-width: 760px) { .rr-up { flex-basis: auto; max-width: none; } }
+.rr-left { flex-basis: 260px; }
+/* Next up fills the height of the rank info beside it. */
+.rr-main { align-items: stretch; }
+.rr-up { align-content: center; padding: 16px 18px; row-gap: 4px; }
+/* Phones: rank card stacks cleanly. No empty gap, full-width Continue button, and All ranks opens
+   to a grid (the compact phone card hides the rank row otherwise). */
+@media (max-width: 760px) {
+  .rr-main { flex-direction: column; align-items: stretch; gap: 12px; }
+  .rr-left { flex: none; }
+  .rr-up { flex: none; max-width: none; display: flex; flex-direction: column; align-items: stretch; padding: 14px 16px; }
+  .rr-up .btn.primary { margin-top: 10px; width: 100%; }
+  .rank-road .rr-all[open] .rr-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; }
+  .op-ratings > * { padding: 2px 14px; }
+}
+@media (max-width: 760px) { .op-ratings small { font-size: 9.5px; letter-spacing: .05em; } .op-ratings > :nth-child(2) { padding-right: 10px; } }
+/* Phones: the top bar never pushes the page sideways. Download/Offline shrinks to its icon,
+   and the row wraps if it still doesn't fit. */
+@media (max-width: 430px) {
+  .topbar .stats { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+  .topbar .offline-chip b { display: none; }
+}
+.req-top .xp-togo { color: var(--text); font-weight: 600; }
+/* Rating strip: Accuracy and Performance boxes (as on the dashboard cards) at its right end. */
+.op-ratings { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 14px; }
+.op-ratings > .ors-main, .op-ratings > .ors-col { flex: 1 1 0; min-width: 112px; }
+.op-ratings > .ors-main { flex-grow: 1.2; }
+.op-ratings > .ors-ap { flex: 0 0 auto; margin-left: auto; align-self: center; display: grid; grid-template-columns: auto auto; gap: 8px; padding: 0 0 0 18px; }
+.op-ratings > .ors-ap > div { min-width: 92px; padding: 8px 12px; }
+.op-ratings > .ors-ap small { font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.op-ratings > .ors-ap b { font-family: inherit; font-size: 18px; font-weight: 700; letter-spacing: 0; line-height: 1.1; color: var(--text); }
+@media (max-width: 760px) {
+  .op-ratings > .ors-main { flex-basis: 100%; }
+  .op-ratings > .ors-ap { flex-basis: 100%; margin-left: 0; padding: 0; border-left: 0 !important; grid-template-columns: 1fr 1fr; }
+}
