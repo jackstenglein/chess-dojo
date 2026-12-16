@@ -1136,11 +1136,12 @@ function rankRoad(trk = track) {
   const rp = rankProgress(trk);
   const ri = RANKS.indexOf(rp.rank);
   return `<div class="rank-road">
+    ${trk === 'openings' && tr.calibrated ? unitSummary(trk) : ''}
     <div class="rr-head">
       <span class="rank-icon" title="${rp.rank[2]}: ${rp.rank[3]}">${rankIcon(rp.rank[1], 40)}</span>
       <div class="rr-title"><small>Your ${L} rank</small><b>${rp.rank[2]}</b></div>
-      <div class="rr-rating" title="${ratingHelp(trk)}">
-        <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>
+      ${trk === 'openings' && tr.calibrated ? '' : `<div class="rr-rating" title="${ratingHelp(trk)}">
+        <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>`}
       <div class="rr-next">${rp.next
         ? `<span title="${rp.toGo.toLocaleString()} XP to go"><small>Next rank</small><b class="inline-rank">${rankIcon(rp.next[1], 22)} ${rp.next[2]}</b></span>`
         : '<b>Top rank reached</b>'}</div>
@@ -1149,7 +1150,7 @@ function rankRoad(trk = track) {
       <div class="pp-wrap" tabindex="0">${reqBar(`${L} XP → ${rp.next[2]} <span class="pp-i" aria-hidden="true">ⓘ</span>`, Math.round(rp.xp), rp.need, rp.frac, false)}${xpHelp(L)}</div>
     </div>` : ''}
     <div class="rr-steps">${RANKS.map((rk, i) => rankStep(rk, i, ri, trk)).join('')}</div>
-    ${tr.calibrated ? unitSummary(trk) : ''}
+    ${trk !== 'openings' && tr.calibrated ? unitSummary(trk) : ''}
   </div>`;
 }
 // What XP is, for the hover card on the rank bar.
@@ -3635,6 +3636,23 @@ function unitSummary(tr) {
   const name = (x) => esc(unitShort(tr, unitName(x.unit)));
   const stat = (label, x, cls = '') => tag(x, `us-stat ${cls}`, `<small>${label}</small><b>${Math.round(x.est)}</b><span>${name(x)}</span>`);
   const style = `style="--cat:${CAT_LOOK[tr].color}"`;
+  // Openings: one tile per repertoire slot (As White / vs 1.e4 / vs 1.d4), in the opening's style color.
+  if (tr === 'openings' && catalogs.openings) {
+    const cat = catalogs.openings;
+    const avg = Math.round(sum(units.map((u) => u.est)) / units.length); // your Openings rating
+    const cols = cat.slots.map((slot) => {
+      const x = units.find((u) => cat.themes.find((t) => `openings:${t.key}` === u.unit)?.slot === slot.key);
+      if (!x) return '';
+      const t = cat.themes.find((th) => `openings:${th.key}` === x.unit);
+      return `<a class="ors-col" href="${hrefTheme(t.key, tr)}" style="--c:${optColor(t)}">
+        <small>${esc(slot.name)}</small>
+        <b>${Math.round(x.est)}</b>
+        <span>${esc(t.opening)}</span>
+      </a>`;
+    }).join('');
+    if (cols) return `<div class="op-ratings" title="${ratingHelp(tr)}">
+      <div class="ors-main"><small>Openings rating</small><b>${avg}</b></div>${cols}</div>`;
+  }
   if (units.length <= 3) {
     return `<div class="unit-summary" ${style}>${units.map((x) => tag(x, 'us-stat', `<small>${name(x)}</small><b>${Math.round(x.est)}</b>`)).join('')}</div>`;
   }
@@ -3869,12 +3887,13 @@ function catRank(tr) {
 }
 // Overall rating as a green badge; hover explains it's the average of the three ratings.
 // The overall rating as the dashboard's headline: one big number, with the three it averages under it.
-function overallHero() {
+// note: the next-update line, shown at the bottom of the card (the dashboard has no Ratings heading).
+function overallHero(note = '') {
   const ov = overallRating();
   const part = (tr) => `<span><span class="ovh-name">${TRACKS[tr].label}</span> <b style="color:${CAT_LOOK[tr].color}">${trackRating(tr).calibrated ? trackRating(tr).rating : '–'}</b></span>`;
   return `<div class="ov-hero" title="Overall rating: the average of your three tab ratings">
     <small>Overall rating</small><b class="ovh-num">${ov ?? '–'}</b>
-    <div class="ovh-parts">${Object.keys(TRACKS).map(part).join('<i>·</i>')}</div></div>`;
+    <div class="ovh-parts">${Object.keys(TRACKS).map(part).join('<i>·</i>')}</div>${note}</div>`;
 }
 // "Ratings update every Friday morning · next in 3 days · 42 puzzles count then".
 function weeklyNote() {
@@ -3927,9 +3946,7 @@ document.addEventListener('click', (e) => {
 // actions: the Warm-up / Keep training row, right under the overall rating so it's on the first screen.
 function ratingsPanel() {
   return `<section class="hub-ratings">
-    <div class="hb-head hr-head">
-      <h2>Ratings</h2>${weeklyNote()}</div>
-    ${overallHero()}
+    ${overallHero(weeklyNote())}
     <div class="cat-cards">${Object.keys(TRACKS).map((tr, i) => catCard(tr, i, null)).join('')}</div>
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
