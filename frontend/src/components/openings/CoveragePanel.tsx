@@ -53,6 +53,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listMutedCoverageRows } from './coverageTableRows';
 import FromCourseDialog from './FromCourseDialog';
 
+/** Wait for a burst of editor moves to settle before rescanning coverage. */
+const LIVE_PGN_DEBOUNCE_MS = 400;
+
 interface CoveragePanelProps {
     repertoire: OpeningRepertoire;
     onUpdated: (repertoire: OpeningRepertoire) => void;
@@ -154,6 +157,10 @@ export default function CoveragePanel({
     const [fen, setFen] = useState(() => chess?.fen() ?? '');
     const [scan, setScan] = useState<NodeScan[]>([]);
     const [scanning, setScanning] = useState(false);
+    /** Live editor tree (debounced), so coverage does not wait for autosave. */
+    const [livePgn, setLivePgn] = useState(repertoire.pgn);
+    /** PGN the current `scan` was computed from. */
+    const [scannedPgn, setScannedPgn] = useState('');
     const [fromCourseOpen, setFromCourseOpen] = useState(false);
     const scanKeyRef = useRef('');
 
@@ -183,6 +190,30 @@ export default function CoveragePanel({
         return () => chess.removeObserver(observer);
     }, [chess]);
 
+    useEffect(() => {
+        if (!chess) {
+            return;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const observer = {
+            types: [
+                EventType.NewVariation,
+                EventType.DeleteMove,
+                EventType.DeleteBeforeMove,
+                EventType.PromoteVariation,
+            ],
+            handler: (_event: Event) => {
+                clearTimeout(timer);
+                timer = setTimeout(() => setLivePgn(chess.renderPgn()), LIVE_PGN_DEBOUNCE_MS);
+            },
+        };
+        chess.addObserver(observer);
+        return () => {
+            clearTimeout(timer);
+            chess.removeObserver(observer);
+        };
+    }, [chess]);
+
     const clearHoverArrow = useCallback(() => {
         reconcile();
     }, [reconcile]);
@@ -191,13 +222,16 @@ export default function CoveragePanel({
         clearHoverArrow();
     }, [fen, clearHoverArrow]);
 
-    // Full-repertoire scan: unlimited ply; stops on cumulative % / min-games.
-    // Explorer fetches are sequential + cached by fetchExplorerMoves.
+    // Full-repertoire scan of the live editor tree (not the persisted pgn): unlimited
+    // ply; stops on cumulative % / min-games. Explorer fetches are sequential + cached
+    // by fetchExplorerMoves, so rescans after an edit only fetch genuinely new positions.
+    // The previous scan stays visible until the new one completes.
     useEffect(() => {
-        const key = `${repertoire.owner}/${repertoire.id}|${repertoire.pgn}|${xPercent}|${COVERAGE_MIN_GAMES}`;
-        if (!repertoire.pgn.trim()) {
+        const key = `${repertoire.owner}/${repertoire.id}|${livePgn}|${xPercent}|${COVERAGE_MIN_GAMES}`;
+        if (!livePgn.trim()) {
             scanKeyRef.current = key;
             setScan([]);
+            setScannedPgn('');
             setScanning(false);
             return;
         }
@@ -206,13 +240,12 @@ export default function CoveragePanel({
         }
         let cancelled = false;
         scanKeyRef.current = key;
-        setScan([]);
         setScanning(true);
 
         void (async () => {
             try {
                 const nodes = await scanOpponentCoverageTree({
-                    pgn: repertoire.pgn,
+                    pgn: livePgn,
                     color: repertoire.color,
                     fetchExplorerMoves,
                     xPercent,
@@ -233,9 +266,11 @@ export default function CoveragePanel({
                         pathReach: node.pathReach,
                     })),
                 );
+                setScannedPgn(livePgn);
             } catch {
                 if (!cancelled) {
                     setScan([]);
+                    setScannedPgn('');
                 }
             } finally {
                 if (!cancelled) {
@@ -249,10 +284,10 @@ export default function CoveragePanel({
         };
         // Intentionally omit `scan` — key + empty check gates refetch.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [repertoire.owner, repertoire.id, repertoire.pgn, repertoire.color, xPercent, fetchExplorerMoves]);
+    }, [repertoire.owner, repertoire.id, livePgn, repertoire.color, xPercent, fetchExplorerMoves]);
 
     const treeMaps = useMemo(() => {
-        if (scan.length === 0 || !repertoire.pgn.trim()) {
+        if (scan.length === 0 || !scannedPgn.trim()) {
             return null;
         }
         const explorerByFen = new Map(
@@ -278,7 +313,7 @@ export default function CoveragePanel({
             annotated,
             scanByFen,
         };
-    }, [scan, repertoire.pgn]);
+    }, [scan, scannedPgn]);
 
     const positions: CoveragePosition[] = useMemo(() => {
         if (!treeMaps) {
@@ -309,7 +344,9 @@ export default function CoveragePanel({
     // Persist overall completion after a successful repertoire scan (for /openings list).
     const summarySaveKeyRef = useRef('');
     useEffect(() => {
-        if (!canEdit || !treeMaps || scanning) {
+        // Only persist once the scan matches the saved pgn, so the stored completion
+        // and moveCount describe the same tree and never race an in-flight autosave.
+        if (!canEdit || !treeMaps || scanning || scannedPgn.trim() !== repertoire.pgn.trim()) {
             return;
         }
         const overall = computeRepertoireCoverageCompletion({
@@ -354,6 +391,8 @@ export default function CoveragePanel({
         canEdit,
         treeMaps,
         scanning,
+        scannedPgn,
+        repertoire.pgn,
         dismissed,
         xPercent,
         repertoire.owner,
@@ -386,7 +425,7 @@ export default function CoveragePanel({
             positionGames: scanned.positionGames,
             pathReach: node.pathReach,
             subtree: {
-                pgn: repertoire.pgn,
+                pgn: scannedPgn,
                 color: repertoire.color,
                 explorerByFen: treeMaps.explorerByFen,
                 positionGamesByFen: treeMaps.positionGamesByFen,
@@ -400,7 +439,7 @@ export default function CoveragePanel({
         normalizedFen,
         dismissed,
         xPercent,
-        repertoire.pgn,
+        scannedPgn,
         repertoire.color,
     ]);
 
@@ -507,6 +546,7 @@ export default function CoveragePanel({
     }) => {
         if (chess && data.repertoire.pgn?.trim()) {
             restorePgn(chess, data.repertoire.pgn);
+            setLivePgn(data.repertoire.pgn);
             reconcile();
         }
         onUpdated(data.repertoire);
