@@ -12,6 +12,7 @@ import { Senseis } from '../rush/sections/TheDojo';
 import { loadCohortRatings } from './assessment/cohorts';
 import { AssessmentResponse, estimate } from './assessment/model';
 import { GuideSection, HowItWorks, JoinSection } from './sections/Below';
+import { ForgerComparison, ForgerFeatures, ForgerHelps, ForgerIntro } from './sections/Forger';
 import { Hero } from './sections/Hero';
 import { PuzzleReview } from './sections/PuzzleReview';
 import { Results } from './sections/Results';
@@ -119,6 +120,10 @@ export function TacticsLandingPage() {
                 <Hero onStart={onStart} loadFailed={test.loadFailed} />
             )}
             <ProofBand />
+            <ForgerIntro onStart={onStart} />
+            <ForgerFeatures />
+            <ForgerHelps />
+            <ForgerComparison />
             <HowItWorks />
             <GuideSection unlocked={guideUnlocked} finished={!!result} onStart={onStart} />
             <Senseis />
