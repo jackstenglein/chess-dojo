@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { OpeningTrainingPlanLinkSchema } from './suggestions';
 
 const openingColor = z.enum(['white', 'black']);
 
@@ -134,6 +135,12 @@ export const OpeningRepertoireSchema = z.object({
     /** Optional last-snapshot / add provenance. */
     provenance: provenanceSchema.optional(),
 
+    /**
+     * Set when the repertoire was created from a suggested training plan task. Editing
+     * time is logged to this task. Survives renames; removed only by deleting the repertoire.
+     */
+    trainingPlan: OpeningTrainingPlanLinkSchema.optional(),
+
     /** GSI1 HASH: `${owner}#${color}`. */
     ownerColor: z.string().optional(),
 
@@ -161,6 +168,7 @@ export const OpeningRepertoireSummarySchema = OpeningRepertoireSchema.pick({
     moveCount: true,
     coverage: true,
     coverageSummary: true,
+    trainingPlan: true,
     createdAt: true,
     updatedAt: true,
 });

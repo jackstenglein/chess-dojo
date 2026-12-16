@@ -1,13 +1,10 @@
 'use client';
 
 import { Link } from '@/components/navigation/Link';
-import {
-    COVERAGE_X_PERCENT,
-    OpeningColor,
-    OpeningRepertoireSummary,
-} from '@/database/openings';
+import { COVERAGE_X_PERCENT, OpeningColor, OpeningRepertoireSummary } from '@/database/openings';
 import { Delete } from '@mui/icons-material';
 import {
+    Chip,
     FormControlLabel,
     IconButton,
     List,
@@ -34,8 +31,7 @@ function coverageSecondary(rep: OpeningRepertoireSummary): string {
     if (!summary) {
         return `${rep.moveCount} moves · ${rep.visibility} · ${target} · Coverage not computed yet`;
     }
-    const stale =
-        summary.moveCount !== rep.moveCount || summary.xPercent !== xPercent;
+    const stale = summary.moveCount !== rep.moveCount || summary.xPercent !== xPercent;
     const covered = stale
         ? `Coverage ${formatPercent(summary.completionPercent)}% (stale — open to refresh)`
         : `Coverage ${formatPercent(summary.completionPercent)}%`;
@@ -82,9 +78,7 @@ export default function RepertoireListByColor({
                                             size='small'
                                             checked={rep.active}
                                             disabled={busyId === rep.id}
-                                            onChange={(_, checked) =>
-                                                onToggleActive(rep, checked)
-                                            }
+                                            onChange={(_, checked) => onToggleActive(rep, checked)}
                                         />
                                     }
                                     label='Active'
@@ -106,12 +100,24 @@ export default function RepertoireListByColor({
                         disablePadding
                         sx={{ pr: onDelete ? 22 : 16 }}
                     >
-                        <ListItemButton
-                            component={Link}
-                            href={`/openings/${rep.owner}/${rep.id}`}
-                        >
+                        <ListItemButton component={Link} href={`/openings/${rep.owner}/${rep.id}`}>
                             <ListItemText
-                                primary={rep.name}
+                                primary={
+                                    <Stack
+                                        direction='row'
+                                        spacing={1}
+                                        sx={{ alignItems: 'center' }}
+                                    >
+                                        <span>{rep.name}</span>
+                                        {rep.trainingPlan && (
+                                            <Chip
+                                                label='Training plan'
+                                                size='small'
+                                                variant='outlined'
+                                            />
+                                        )}
+                                    </Stack>
+                                }
                                 secondary={coverageSecondary(rep)}
                             />
                         </ListItemButton>

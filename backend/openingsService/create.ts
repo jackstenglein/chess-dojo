@@ -18,6 +18,7 @@ import {
     moveCapForUser,
 } from '@jackstenglein/chess-dojo-common/src/openings/entitlements';
 import { countMovesInPgn } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import { getOpeningSuggestion } from '@jackstenglein/chess-dojo-common/src/openings/suggestions';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -28,7 +29,7 @@ import {
     success,
 } from '../directoryService/api';
 import { colorCapFor, loadEntitlementUser } from './access';
-import { dynamo, repertoiresTable, sumColorMoveCount } from './database';
+import { dynamo, listOwnedRepertoires, repertoiresTable, sumColorMoveCount } from './database';
 
 /**
  * Creates a repertoire owned by the caller.
@@ -51,6 +52,27 @@ async function createRepertoire(
     request: CreateOpeningRepertoireRequest,
 ): Promise<OpeningRepertoireResponse> {
     const user = await loadEntitlementUser(username);
+
+    const trainingPlan = request.trainingPlan;
+    const suggestion = trainingPlan ? getOpeningSuggestion(trainingPlan.task) : undefined;
+    if (trainingPlan && suggestion) {
+        const existing = await listOwnedRepertoires(username);
+        if (existing.some((r) => r.trainingPlan?.task === trainingPlan.task)) {
+            throw new ApiError({
+                statusCode: 409,
+                publicMessage: `You already have a repertoire for “${suggestion.name}”`,
+            });
+        }
+        if (request.color !== suggestion.color) {
+            throw new ApiError({
+                statusCode: 400,
+                publicMessage: `Invalid request: “${suggestion.name}” must be a ${suggestion.color} repertoire`,
+            });
+        }
+    }
+
+    const color = suggestion?.color ?? request.color;
+    const pgn = suggestion ? suggestion.pgn : (request.pgn ?? '');
     const visibility = request.visibility ?? OpeningVisibility.public;
 
     if (!canSetVisibility(visibility, user)) {
@@ -62,7 +84,7 @@ async function createRepertoire(
 
     let moveCount: number;
     try {
-        moveCount = countMovesInPgn(request.pgn);
+        moveCount = countMovesInPgn(pgn);
     } catch (cause) {
         throw new ApiError({
             statusCode: 400,
@@ -71,11 +93,11 @@ async function createRepertoire(
         });
     }
 
-    const colorMoveCount = await sumColorMoveCount(username, request.color);
+    const colorMoveCount = await sumColorMoveCount(username, color);
     if (exceedsMoveBudget(colorMoveCount, moveCount, user)) {
         throw new ApiError({
             statusCode: 403,
-            publicMessage: `Free move budget exceeded for ${request.color} (cap ${moveCapForUser(user)}). Upgrade to Core for unlimited moves.`,
+            publicMessage: `Free move budget exceeded for ${color} (cap ${moveCapForUser(user)}). Upgrade to Core for unlimited moves.`,
         });
     }
 
@@ -84,12 +106,13 @@ async function createRepertoire(
         owner: username,
         id: uuidv4(),
         name: request.name,
-        color: request.color,
+        color,
         active: request.active ?? true,
         visibility,
-        pgn: request.pgn ?? '',
+        pgn,
         moveCount,
-        ownerColor: ownerColorKey(username, request.color),
+        ownerColor: ownerColorKey(username, color),
+        trainingPlan,
         createdAt: now,
         updatedAt: now,
         schemaVersion: 1,

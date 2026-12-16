@@ -43,6 +43,17 @@ export {
 } from '@jackstenglein/chess-dojo-common/src/openings/config';
 
 export {
+    EDIT_TIME_FLUSH_MINUTES,
+    EDIT_TIME_IDLE_CUTOFF_SECONDS,
+    OPENING_SUGGESTIONS,
+    getOpeningSuggestion,
+    resolveSuggestionRequirement,
+    type OpeningSuggestion,
+    type OpeningSuggestionTask,
+    type OpeningTrainingPlanLink,
+} from '@jackstenglein/chess-dojo-common/src/openings/suggestions';
+
+export {
     isOpeningsCorePlus,
     moveCapForUser,
 } from '@jackstenglein/chess-dojo-common/src/openings/entitlements';

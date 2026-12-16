@@ -3,6 +3,7 @@
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { BoardApi } from '@/board/Board';
 import {
     CustomUnderboardTab,
     DefaultUnderboardTab,
@@ -17,13 +18,14 @@ import {
 } from '@/database/openings';
 import PgnErrorBoundary from '@/games/view/PgnErrorBoundary';
 import LoadingPage from '@/loading/LoadingPage';
-import { FEN } from '@jackstenglein/chess';
+import { Chess, FEN } from '@jackstenglein/chess';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 import { Alert, Box } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CoveragePanel from './CoveragePanel';
 import RepertoireAutosave from './RepertoireAutosave';
+import RepertoireTimeLogger from './RepertoireTimeLogger';
 import ShareInviteModal from './ShareInviteModal';
 import { useCoverageExplorerFetch } from './useCoverageExplorerFetch';
 
@@ -79,27 +81,24 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         }
         request.onStart();
         const load = user ? api.getOpening(owner, id) : api.getPublicOpening(owner, id);
-        load
-            .then((resp) => {
-                setRepertoire(resp.data.repertoire);
-                setAccessRole(resp.data.accessRole);
-                setColorCap(resp.data.colorCap);
-                setColorMoveCount(resp.data.colorMoveCount);
-                // Feed PgnBoard only on first successful load for this owner/id.
-                // Autosave must not change this — Board reloads + seek(null) when pgn changes.
-                const key = `${owner}/${id}`;
-                if (boardSourceKeyRef.current !== key) {
-                    boardSourceKeyRef.current = key;
-                    setBoardSource(boardSourceFromPgn(resp.data.repertoire.pgn));
-                }
-                request.onSuccess(resp.data);
-            })
-            .catch((err) => request.onFailure(err));
+        load.then((resp) => {
+            setRepertoire(resp.data.repertoire);
+            setAccessRole(resp.data.accessRole);
+            setColorCap(resp.data.colorCap);
+            setColorMoveCount(resp.data.colorMoveCount);
+            // Feed PgnBoard only on first successful load for this owner/id.
+            // Autosave must not change this — Board reloads + seek(null) when pgn changes.
+            const key = `${owner}/${id}`;
+            if (boardSourceKeyRef.current !== key) {
+                boardSourceKeyRef.current = key;
+                setBoardSource(boardSourceFromPgn(resp.data.repertoire.pgn));
+            }
+            request.onSuccess(resp.data);
+        }).catch((err) => request.onFailure(err));
     }, [api, owner, id, user, authStatus, request]);
 
     const canEdit =
-        accessRole === OpeningCallerRole.enum.OWNER ||
-        accessRole === OpeningCallerRole.enum.EDITOR;
+        accessRole === OpeningCallerRole.enum.OWNER || accessRole === OpeningCallerRole.enum.EDITOR;
     const isOwner = accessRole === OpeningCallerRole.enum.OWNER;
 
     /** Metadata-only updates (autosave, dismiss gaps, share) — do not touch boardSource. */
@@ -149,14 +148,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                 />
             ),
         };
-    }, [
-        repertoire,
-        fetchExplorerMoves,
-        colorMoveCount,
-        colorCap,
-        accessRole,
-        isOwner,
-    ]);
+    }, [repertoire, fetchExplorerMoves, colorMoveCount, colorCap, accessRole, isOwner]);
 
     const underboardTabs = useMemo(() => {
         if (!repertoireTab) {
@@ -164,6 +156,19 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         }
         return [repertoireTab, ...leftTabs];
     }, [leftTabs, repertoireTab]);
+
+    const hasTrainingPlan = Boolean(repertoire?.trainingPlan);
+    // Stable so the board does not re-initialize on every render. A response repertoire starts
+    // with white's first move already played, so open the board after it.
+    const onBoardInitialize = useCallback(
+        (_: BoardApi, chess: Chess) => {
+            const [first] = chess.history();
+            if (hasTrainingPlan && first && !first.next) {
+                chess.seek(first);
+            }
+        },
+        [hasTrainingPlan],
+    );
 
     if (authStatus === AuthStatus.Loading || (request.isLoading() && !repertoire)) {
         return <LoadingPage />;
@@ -201,6 +206,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                         rightTabs={rightTabs}
                         sidePanelTabs={editorTabs}
                         initialUnderboardTab={openCover ? 'repertoire' : undefined}
+                        onInitialize={onBoardInitialize}
                         allowMoveDeletion={canEdit}
                         allowDeleteBefore={canEdit}
                         disableEngine={!canEdit}
@@ -221,6 +227,8 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     />
                 </GameContext.Provider>
             </PgnErrorBoundary>
+
+            {isOwner && repertoire.trainingPlan && <RepertoireTimeLogger repertoire={repertoire} />}
 
             {isOwner && (
                 <ShareInviteModal

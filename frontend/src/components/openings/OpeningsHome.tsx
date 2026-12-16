@@ -5,12 +5,15 @@ import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
-import LoadingPage from '@/loading/LoadingPage';
 import {
     OpeningColor,
     OpeningRepertoireSummary,
+    OpeningSuggestion,
     moveCapForUser,
 } from '@/database/openings';
+import { Requirement } from '@/database/requirement';
+import { useRouter } from '@/i18n/navigation';
+import LoadingPage from '@/loading/LoadingPage';
 import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
 import {
     Alert,
@@ -29,6 +32,7 @@ import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import MoveBudgetMeter from './MoveBudgetMeter';
 import RepertoireListByColor from './RepertoireListByColor';
+import SuggestedRepertoires from './SuggestedRepertoires';
 
 /**
  * Openings home — repertoires grouped by White/Black with active toggles.
@@ -36,6 +40,7 @@ import RepertoireListByColor from './RepertoireListByColor';
  */
 export default function OpeningsHome() {
     const api = useApi();
+    const router = useRouter();
     const { user } = useAuth();
     const listRequest = useRequest<OpeningRepertoireSummary[]>();
     const mutateRequest = useRequest();
@@ -138,25 +143,48 @@ export default function OpeningsHome() {
                 setVisibility('public');
                 refresh();
             })
+            .catch(onCreateFailure);
+    };
+
+    const onCreateFailure = (err: unknown) => {
+        const message = isAxiosError(err) ? String(err.response?.data?.publicMessage ?? '') : '';
+        if (message.toLowerCase().includes('budget') || message.toLowerCase().includes('cap')) {
+            setUpsellAction(RestrictedAction.OpeningsMoveCap);
+        } else if (message.toLowerCase().includes('private')) {
+            setUpsellAction(RestrictedAction.OpeningsPrivate);
+        }
+        mutateRequest.onFailure(err);
+    };
+
+    /** Public, so it works on the free tier; the server also applies the move cap. */
+    const onCreateSuggestion = (suggestion: OpeningSuggestion, requirement: Requirement) => {
+        mutateRequest.onStart();
+        api.createOpening({
+            name: suggestion.name,
+            color: suggestion.color,
+            active: true,
+            visibility: 'public',
+            trainingPlan: { task: suggestion.task, requirementId: requirement.id },
+        })
+            .then((resp) => {
+                trackEvent(EventType.CreateOpeningRepertoire, {
+                    color: suggestion.color,
+                    visibility: 'public',
+                    suggestion: suggestion.task,
+                });
+                mutateRequest.onSuccess();
+                router.push(`/openings/${resp.data.repertoire.owner}/${resp.data.repertoire.id}`);
+            })
             .catch((err) => {
-                const message = isAxiosError(err)
-                    ? String(err.response?.data?.publicMessage ?? '')
-                    : '';
-                if (message.toLowerCase().includes('budget') || message.toLowerCase().includes('cap')) {
-                    setUpsellAction(RestrictedAction.OpeningsMoveCap);
-                } else if (message.toLowerCase().includes('private')) {
-                    setUpsellAction(RestrictedAction.OpeningsPrivate);
-                }
-                mutateRequest.onFailure(err);
+                onCreateFailure(err);
+                refresh();
             });
     };
 
     if (!user) {
         return (
             <Container maxWidth='md' sx={{ py: 4 }}>
-                <Alert severity='info'>
-                    Sign in to build and drill your opening repertoires.
-                </Alert>
+                <Alert severity='info'>Sign in to build and drill your opening repertoires.</Alert>
             </Container>
         );
     }
@@ -206,6 +234,12 @@ export default function OpeningsHome() {
                 </Stack>
             )}
 
+            <SuggestedRepertoires
+                repertoires={listRequest.data ?? []}
+                onCreate={onCreateSuggestion}
+                disabled={mutateRequest.isLoading()}
+            />
+
             <Stack spacing={4}>
                 <RepertoireListByColor
                     color='white'
@@ -248,9 +282,7 @@ export default function OpeningsHome() {
                             select
                             label='Visibility'
                             value={visibility}
-                            onChange={(e) =>
-                                setVisibility(e.target.value as 'public' | 'private')
-                            }
+                            onChange={(e) => setVisibility(e.target.value as 'public' | 'private')}
                             fullWidth
                         >
                             <MenuItem value='public'>Public</MenuItem>

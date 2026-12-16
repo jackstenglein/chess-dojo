@@ -9,6 +9,7 @@ import {
     OpeningRepertoireSummarySchema,
     OpeningVisibility,
 } from './database';
+import { OpeningTrainingPlanLinkSchema } from './suggestions';
 
 const colorSchema = z.enum(OpeningColor);
 const visibilitySchema = z.enum(OpeningVisibility);
@@ -21,6 +22,11 @@ export const CreateOpeningRepertoireSchema = z.object({
     active: z.boolean().optional(),
     pgn: z.string().optional(),
     visibility: visibilitySchema.optional(),
+    /**
+     * Creates the repertoire for a suggested training plan task. The server then uses the
+     * suggestion's color and starting PGN, and allows one repertoire per task.
+     */
+    trainingPlan: OpeningTrainingPlanLinkSchema.optional(),
 });
 
 /** A request to create a repertoire. */

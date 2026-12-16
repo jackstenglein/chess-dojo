@@ -136,6 +136,9 @@ export function toSummary(repertoire: OpeningRepertoire): OpeningRepertoireSumma
         active: repertoire.active,
         visibility: repertoire.visibility,
         moveCount: repertoire.moveCount,
+        coverage: repertoire.coverage,
+        coverageSummary: repertoire.coverageSummary,
+        trainingPlan: repertoire.trainingPlan,
         createdAt: repertoire.createdAt,
         updatedAt: repertoire.updatedAt,
     };
