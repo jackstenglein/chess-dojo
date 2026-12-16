@@ -534,35 +534,17 @@ export default function CoveragePanel({
             });
     };
 
-    /** Apply server-merged PGN to the live board without jumping to the start. */
-    const onFromCourseMerged = (data: {
-        repertoire: OpeningRepertoire;
-        colorMoveCount: number;
-        colorCap: number | null;
-    }) => {
-        if (chess && data.repertoire.pgn?.trim()) {
-            restorePgn(chess, data.repertoire.pgn);
-            setLivePgn(data.repertoire.pgn);
-            reconcile();
-        }
-        onUpdated(data.repertoire);
-        onBudgetUpdated?.({
-            colorMoveCount: data.colorMoveCount,
-            colorCap: data.colorCap,
-        });
-    };
-
     /**
-     * Merges PGN text into the live editor tree (not the last autosave, so unsaved edits are
+     * Merges PGNs (pasted, uploaded or from a course) into the live editor tree (not the last autosave, so unsaved edits are
      * kept), then saves it. The board is rolled back if the save is rejected, e.g. by the free
      * move cap.
      */
-    const onImportPgn = async (text: string) => {
+    const onImportPgn = async (texts: string[], options?: { skipEmpty?: boolean }) => {
         if (!chess) {
             throw new Error('The board is not ready yet');
         }
         const previousPgn = chess.renderPgn();
-        const { pgn, games } = mergeImportedPgns(previousPgn, text);
+        const { pgn, games } = mergeImportedPgns(previousPgn, texts, options);
 
         restorePgn(chess, pgn);
         setLivePgn(pgn);
@@ -874,7 +856,6 @@ export default function CoveragePanel({
                     repertoire={repertoire}
                     open={importOpen}
                     onClose={() => setImportOpen(false)}
-                    onUpdated={onFromCourseMerged}
                     onImportPgn={onImportPgn}
                     colorCap={colorCap}
                 />

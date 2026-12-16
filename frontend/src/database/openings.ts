@@ -23,7 +23,6 @@ export type {
     CompleteOpeningSessionRequest,
     CompareOpeningsRequest,
     CreateOpeningRepertoireRequest,
-    FromCourseRequest,
     FromGameRequest,
     OpeningBudgetResponse,
     OpeningRepertoireListResponse,

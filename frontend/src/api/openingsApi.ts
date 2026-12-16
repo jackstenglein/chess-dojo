@@ -1,7 +1,6 @@
 import {
     CompleteOpeningSessionRequest,
     CreateOpeningRepertoireRequest,
-    FromCourseRequest,
     FromGameRequest,
     OpeningBudgetResponse,
     OpeningColor,
@@ -49,9 +48,7 @@ export interface OpeningsApiContextType {
         owner: string,
         id: string,
     ) => Promise<AxiosResponse<OpeningRepertoireResponse>>;
-    listPublicOpenings: (
-        owner: string,
-    ) => Promise<AxiosResponse<OpeningRepertoireListResponse>>;
+    listPublicOpenings: (owner: string) => Promise<AxiosResponse<OpeningRepertoireListResponse>>;
     updateOpening: (
         owner: string,
         id: string,
@@ -61,19 +58,11 @@ export interface OpeningsApiContextType {
     shareOpening: (
         request: ShareOpeningRepertoireRequest,
     ) => Promise<AxiosResponse<OpeningRepertoireResponse>>;
-    getOpeningBudget: (
-        owner: string,
-        id: string,
-    ) => Promise<AxiosResponse<OpeningBudgetResponse>>;
+    getOpeningBudget: (owner: string, id: string) => Promise<AxiosResponse<OpeningBudgetResponse>>;
     updateIgnoredGaps: (
         owner: string,
         id: string,
         request: UpdateIgnoredGapsRequest,
-    ) => Promise<AxiosResponse<OpeningRepertoireResponse>>;
-    fromCourse: (
-        owner: string,
-        id: string,
-        request: FromCourseRequest,
     ) => Promise<AxiosResponse<OpeningRepertoireResponse>>;
     fromGame: (request: FromGameRequest) => Promise<AxiosResponse<OpeningRepertoireResponse>>;
     listSrsDue: () => Promise<AxiosResponse<OpeningSrsDueResponse>>;
@@ -149,14 +138,10 @@ export function deleteOpening(idToken: string, owner: string, id: string) {
 
 export function shareOpening(idToken: string, request: ShareOpeningRepertoireRequest) {
     const { owner, id, ...body } = request;
-    return axiosService.put<OpeningRepertoireResponse>(
-        `/openings/${owner}/${id}/share`,
-        body,
-        {
-            headers: authHeaders(idToken),
-            functionName: 'shareOpening',
-        },
-    );
+    return axiosService.put<OpeningRepertoireResponse>(`/openings/${owner}/${id}/share`, body, {
+        headers: authHeaders(idToken),
+        functionName: 'shareOpening',
+    });
 }
 
 export function getOpeningBudget(idToken: string, owner: string, id: string) {
@@ -178,22 +163,6 @@ export function updateIgnoredGaps(
         {
             headers: authHeaders(idToken),
             functionName: 'updateIgnoredGaps',
-        },
-    );
-}
-
-export function fromCourse(
-    idToken: string,
-    owner: string,
-    id: string,
-    request: FromCourseRequest,
-) {
-    return axiosService.post<OpeningRepertoireResponse>(
-        `/openings/${owner}/${id}/from-course`,
-        request,
-        {
-            headers: authHeaders(idToken),
-            functionName: 'fromCourse',
         },
     );
 }

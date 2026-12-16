@@ -36,16 +36,15 @@ interface ImportDialogProps {
     repertoire: OpeningRepertoire;
     open: boolean;
     onClose: () => void;
-    onUpdated: (data: {
-        repertoire: OpeningRepertoire;
-        colorMoveCount: number;
-        colorCap: number | null;
-    }) => void;
     /**
-     * Merges pasted or uploaded PGN text into the live repertoire and saves it. Throws
-     * OpeningPgnMergeError for unusable PGNs and the API error if saving fails.
+     * Merges PGN texts (pasted, uploaded or from a course chapter) into the live repertoire
+     * and saves it. Throws OpeningPgnMergeError for unusable PGNs and the API error if saving
+     * fails.
      */
-    onImportPgn: (pgnText: string) => Promise<{ games: number }>;
+    onImportPgn: (
+        pgnTexts: string[],
+        options?: { skipEmpty?: boolean },
+    ) => Promise<{ games: number }>;
     /** When set (free tier), mention the per-color move budget in the dialog copy. */
     colorCap?: number | null;
 }
@@ -57,7 +56,6 @@ export default function ImportDialog({
     repertoire,
     open,
     onClose,
-    onUpdated,
     onImportPgn,
     colorCap = null,
 }: ImportDialogProps) {
@@ -123,7 +121,7 @@ export default function ImportDialog({
         mergeRequest.onStart();
         try {
             const text = file ? await file.text() : pgnText;
-            const { games } = await onImportPgn(text);
+            const { games } = await onImportPgn([text]);
             trackEvent(EventType.OpeningImportPgn, {
                 games,
                 method: file ? 'file' : 'paste',
@@ -143,25 +141,24 @@ export default function ImportDialog({
     };
 
     const onMerge = async () => {
-        if (!selectedSummary || !selected) {
+        const chapter = selected?.chapters?.[chapterIndex];
+        if (!selectedSummary || !chapter) {
+            return;
+        }
+        const pgns = (chapter.modules ?? []).flatMap((module) =>
+            (module.pgns ?? []).filter((pgn) => pgn.trim()),
+        );
+        if (pgns.length === 0) {
+            mergeRequest.onFailure(new Error('This chapter has no PGNs to import'));
             return;
         }
         mergeRequest.onStart();
         try {
-            const resp = await api.fromCourse(repertoire.owner, repertoire.id, {
-                courseType: selectedSummary.type,
-                courseId: selectedSummary.id,
-                chapterIndex,
-            });
+            await onImportPgn(pgns, { skipEmpty: true });
             trackEvent(EventType.OpeningFromCourse, {
                 courseType: selectedSummary.type,
                 courseId: selectedSummary.id,
                 chapterIndex,
-            });
-            onUpdated({
-                repertoire: resp.data.repertoire,
-                colorMoveCount: resp.data.colorMoveCount,
-                colorCap: resp.data.colorCap,
             });
             mergeRequest.onSuccess();
             onClose();

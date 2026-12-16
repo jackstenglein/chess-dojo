@@ -58,6 +58,28 @@ describe('mergeImportedPgns', () => {
         expect(pgn).toContain('$1');
     });
 
+    it('merges a list of course PGNs, each as its own game', () => {
+        const { pgn, games } = mergeImportedPgns('1. e4 e5 *', [
+            '1. e4 e5 2. Nf3 *',
+            '1. d4 d5 *',
+            '1. e4 c5 *',
+        ]);
+        expect(games).toBe(3);
+        expect(pgn).toContain('Nf3');
+        expect(pgn).toContain('d4');
+        expect(pgn).toContain('c5');
+    });
+
+    it('skips games without moves when asked to', () => {
+        const { games } = mergeImportedPgns('1. e4 *', ['[Event "x"]\n\n*', '1. e4 e5 *'], {
+            skipEmpty: true,
+        });
+        expect(games).toBe(1);
+        expect(() =>
+            mergeImportedPgns('1. e4 *', ['[Event "x"]\n\n*'], { skipEmpty: true }),
+        ).toThrow(/no moves to import/);
+    });
+
     it('rejects a game with no moves', () => {
         expect(() => mergeImportedPgns('1. e4 *', '[Event "x"]\n\n*')).toThrow(/no moves/);
     });

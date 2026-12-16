@@ -1,5 +1,15 @@
 'use client';
 
+import {
+    CompleteOpeningSessionRequest,
+    CreateOpeningRepertoireRequest,
+    FromGameRequest,
+    OpeningColor,
+    OpeningSrsReviewRequest,
+    ShareOpeningRepertoireRequest,
+    UpdateIgnoredGapsRequest,
+    UpdateOpeningRepertoireRequest,
+} from '@/database/openings';
 import { DiscordAuthRequest } from '@jackstenglein/chess-dojo-common/src/auth/discord';
 import {
     AddDirectoryItemsRequestV2,
@@ -12,17 +22,6 @@ import {
     ShareDirectoryRequest,
     UpdateDirectoryRequestV2,
 } from '@jackstenglein/chess-dojo-common/src/database/directory';
-import {
-    CompleteOpeningSessionRequest,
-    CreateOpeningRepertoireRequest,
-    FromCourseRequest,
-    FromGameRequest,
-    OpeningColor,
-    OpeningSrsReviewRequest,
-    ShareOpeningRepertoireRequest,
-    UpdateIgnoredGapsRequest,
-    UpdateOpeningRepertoireRequest,
-} from '@/database/openings';
 import { ExamAttempt, ExamType } from '@jackstenglein/chess-dojo-common/src/database/exam';
 import {
     CreateGameRequest,
@@ -63,25 +62,6 @@ import {
     requestToJoinClub,
     updateClub,
 } from './clubApi';
-import {
-    OpeningsApiContextType,
-    completeOpeningSession,
-    createOpening,
-    deleteOpening,
-    fromCourse,
-    fromGame,
-    getOpening,
-    getOpeningBudget,
-    getPublicOpening,
-    listOpenings,
-    listPublicOpenings,
-    listSharedOpenings,
-    listSrsDue,
-    reviewSrs,
-    shareOpening,
-    updateIgnoredGaps,
-    updateOpening,
-} from './openingsApi';
 import {
     CourseApiContextType,
     getCourse,
@@ -170,6 +150,24 @@ import {
     deleteNotification,
     listNotifications,
 } from './notificationApi';
+import {
+    OpeningsApiContextType,
+    completeOpeningSession,
+    createOpening,
+    deleteOpening,
+    fromGame,
+    getOpening,
+    getOpeningBudget,
+    getPublicOpening,
+    listOpenings,
+    listPublicOpenings,
+    listSharedOpenings,
+    listSrsDue,
+    reviewSrs,
+    shareOpening,
+    updateIgnoredGaps,
+    updateOpening,
+} from './openingsApi';
 import {
     PaymentApiContextType,
     SubscriptionCheckoutRequest,
@@ -514,23 +512,14 @@ export function ApiProvider({ children }: { children: ReactNode }) {
             getOpening: (owner: string, id: string) => getOpening(idToken, owner, id),
             getPublicOpening,
             listPublicOpenings,
-            updateOpening: (
-                owner: string,
-                id: string,
-                request: UpdateOpeningRepertoireRequest,
-            ) => updateOpening(idToken, owner, id, request),
+            updateOpening: (owner: string, id: string, request: UpdateOpeningRepertoireRequest) =>
+                updateOpening(idToken, owner, id, request),
             deleteOpening: (owner: string, id: string) => deleteOpening(idToken, owner, id),
             shareOpening: (request: ShareOpeningRepertoireRequest) =>
                 shareOpening(idToken, request),
-            getOpeningBudget: (owner: string, id: string) =>
-                getOpeningBudget(idToken, owner, id),
-            updateIgnoredGaps: (
-                owner: string,
-                id: string,
-                request: UpdateIgnoredGapsRequest,
-            ) => updateIgnoredGaps(idToken, owner, id, request),
-            fromCourse: (owner: string, id: string, request: FromCourseRequest) =>
-                fromCourse(idToken, owner, id, request),
+            getOpeningBudget: (owner: string, id: string) => getOpeningBudget(idToken, owner, id),
+            updateIgnoredGaps: (owner: string, id: string, request: UpdateIgnoredGapsRequest) =>
+                updateIgnoredGaps(idToken, owner, id, request),
             fromGame: (request: FromGameRequest) => fromGame(idToken, request),
             listSrsDue: () => listSrsDue(idToken),
             reviewSrs: (request: OpeningSrsReviewRequest) => reviewSrs(idToken, request),

@@ -66,17 +66,6 @@ export const ShareOpeningRepertoireSchema = z.object({
 /** A request to share a repertoire. */
 export type ShareOpeningRepertoireRequest = z.infer<typeof ShareOpeningRepertoireSchema>;
 
-/** Verifies a request to snapshot a course chapter into a repertoire. */
-export const FromCourseSchema = z.object({
-    courseType: z.string().min(1),
-    courseId: z.string().min(1),
-    chapterIndex: z.number().int().nonnegative(),
-    moduleIndexes: z.number().int().nonnegative().array().optional(),
-});
-
-/** A request to snapshot course content into a repertoire. */
-export type FromCourseRequest = z.infer<typeof FromCourseSchema>;
-
 const fromGameSourceSchema = z.union([
     z.object({
         cohort: z.string().min(1),

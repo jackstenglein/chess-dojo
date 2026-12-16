@@ -33,8 +33,7 @@ function countTreeMoves(moves: Move[]): number {
     );
 }
 
-function parseError(label: string, cause: unknown) {
-    console.error('Failed to parse imported PGN', cause);
+function parseError(label: string) {
     return new OpeningPgnMergeError(
         `${label} could not be parsed. Check that it is valid PGN text.`,
     );
@@ -48,38 +47,51 @@ function requireAllMovesLegal(game: string, parsed: Chess, label: string) {
     let expected: number;
     try {
         expected = countParsedMoves(parse(game, { startRule: 'game' }).moves);
-    } catch (cause) {
-        throw parseError(label, cause);
+    } catch {
+        throw parseError(label);
     }
     if (countTreeMoves(parsed.history()) < expected) {
         throw new OpeningPgnMergeError(`${label} contains an illegal move.`);
     }
 }
 
+export interface MergeImportedPgnsOptions {
+    /** Skip games without moves (e.g. empty course modules) instead of failing. */
+    skipEmpty?: boolean;
+}
+
 /**
- * Merges every game in `text` (a pasted PGN or the contents of a .pgn file) into `basePgn`
- * using the same merge as the course import. Throws OpeningPgnMergeError with a user-facing
+ * Merges every game in `texts` (pasted PGN text, the contents of a .pgn file, or the PGNs of
+ * a course chapter) into `basePgn`. Throws OpeningPgnMergeError with a user-facing
  * message if any game cannot be parsed, has no moves, or starts from a different position.
  * Nothing is partially applied: the result is only returned if all games merged.
  */
-export function mergeImportedPgns(basePgn: string, text: string): ImportedPgnResult {
-    const games = splitPgnFile(text);
+export function mergeImportedPgns(
+    basePgn: string,
+    texts: string | string[],
+    { skipEmpty = false }: MergeImportedPgnsOptions = {},
+): ImportedPgnResult {
+    const games = (Array.isArray(texts) ? texts : [texts]).flatMap((text) => splitPgnFile(text));
     if (games.length === 0) {
         throw new OpeningPgnMergeError('Enter or upload a PGN to import.');
     }
 
     let merged = basePgn;
+    let mergedGames = 0;
     games.forEach((game, index) => {
         const label = games.length > 1 ? `Game ${index + 1}` : 'The PGN';
 
         let parsed: Chess;
         try {
             parsed = new Chess({ pgn: game });
-        } catch (cause) {
-            throw parseError(label, cause);
+        } catch {
+            throw parseError(label);
         }
         requireAllMovesLegal(game, parsed, label);
         if (parsed.history().length === 0) {
+            if (skipEmpty) {
+                return;
+            }
             throw new OpeningPgnMergeError(`${label} has no moves.`);
         }
 
@@ -93,7 +105,12 @@ export function mergeImportedPgns(basePgn: string, text: string): ImportedPgnRes
             }
             throw cause;
         }
+        mergedGames++;
     });
 
-    return { pgn: merged, games: games.length };
+    if (mergedGames === 0) {
+        throw new OpeningPgnMergeError('There are no moves to import.');
+    }
+
+    return { pgn: merged, games: mergedGames };
 }
