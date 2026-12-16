@@ -19,7 +19,6 @@ import {
     computeRepertoireCoverageCompletion,
     detectGapsAtPosition,
     listCoverageMovesAtPosition,
-    listQualifyingOpponentMoves,
     scanOpponentCoverageTree,
     type CoverageExplorerMove,
     type CoverageGap,
@@ -51,6 +50,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { listMutedCoverageRows } from './coverageTableRows';
 import FromCourseDialog from './FromCourseDialog';
 
 interface CoveragePanelProps {
@@ -404,37 +404,38 @@ export default function CoveragePanel({
         repertoire.color,
     ]);
 
-    /** Dismissed moves at this position (still qualifying), shown below the active rows. */
-    const dismissedRows: CoverageMoveRow[] = useMemo(() => {
-        if (!isOpponentToMove || !treeMaps || !normalizedFen || dismissed.length === 0) {
-            return [];
+    /** Moves under the filters, plus every dismissed move; display-only, never gaps. */
+    const mutedRows = useMemo(() => {
+        const empty = { belowThreshold: [], dismissed: [] };
+        if (!isOpponentToMove || !treeMaps || !normalizedFen) {
+            return empty;
         }
         const node = treeMaps.annotated.find((n) => n.fen === normalizedFen);
         const scanned = treeMaps.scanByFen.get(normalizedFen);
         if (!node || !scanned) {
-            return [];
+            return empty;
         }
-        const dismissedKeys = new Set(dismissed);
-        return listQualifyingOpponentMoves({
+        return listMutedCoverageRows({
             fen: node.fen,
             ply: node.ply,
             bookSans: node.bookSans,
             explorerMoves: scanned.explorerMoves,
+            dismissedKeys: dismissed,
             xPercent,
             minGames: COVERAGE_MIN_GAMES,
             positionGames: scanned.positionGames,
             pathReach: node.pathReach,
-        })
-            .filter((row) => dismissedKeys.has(row.key))
-            .map((row) => ({ ...row, completion: 0 }));
+        });
     }, [isOpponentToMove, treeMaps, normalizedFen, dismissed, xPercent]);
 
+    /** Active rows first, then below-threshold, then dismissed. */
     const tableRows = useMemo(
         () => [
-            ...coverageRows.map((row) => ({ row, isDismissed: false })),
-            ...dismissedRows.map((row) => ({ row, isDismissed: true })),
+            ...coverageRows.map((row) => ({ row, state: 'active' as const })),
+            ...mutedRows.belowThreshold.map((row) => ({ row, state: 'belowThreshold' as const })),
+            ...mutedRows.dismissed.map((row) => ({ row, state: 'dismissed' as const })),
         ],
-        [coverageRows, dismissedRows],
+        [coverageRows, mutedRows],
     );
 
     const positionGames = isOpponentToMove
@@ -662,15 +663,12 @@ export default function CoveragePanel({
                 {isOpponentToMove && scanning && !current && (
                     <Typography variant='body2'>Loading coverage…</Typography>
                 )}
-                {isOpponentToMove &&
-                    !scanning &&
-                    coverageRows.length === 0 &&
-                    dismissedRows.length === 0 && (
+                {isOpponentToMove && !scanning && tableRows.length === 0 && (
                         <Typography color='text.secondary'>
                             No qualifying opponent moves here.
                         </Typography>
                     )}
-                {isOpponentToMove && (coverageRows.length > 0 || dismissedRows.length > 0) && (
+                {isOpponentToMove && tableRows.length > 0 && (
                     <Table size='small'>
                         <TableHead>
                             <TableRow>
@@ -694,7 +692,7 @@ export default function CoveragePanel({
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {tableRows.map(({ row, isDismissed }) => (
+                            {tableRows.map(({ row, state }) => (
                                 <TableRow
                                     key={row.key}
                                     hover
@@ -703,7 +701,7 @@ export default function CoveragePanel({
                                     onMouseLeave={clearHoverArrow}
                                     sx={{
                                         cursor: 'pointer',
-                                        ...(isDismissed && {
+                                        ...(state !== 'active' && {
                                             '& .MuiTableCell-root': { color: 'text.disabled' },
                                         }),
                                     }}
@@ -715,7 +713,7 @@ export default function CoveragePanel({
                                     <TableCell align='right'>
                                         {row.localPercent.toFixed(1)}%
                                     </TableCell>
-                                    <TableCell sx={{ minWidth: 120, opacity: isDismissed ? 0.5 : 1 }}>
+                                    <TableCell sx={{ minWidth: 120, opacity: state === 'active' ? 1 : 0.5 }}>
                                         <ResultGraph
                                             totalGames={row.games}
                                             resultCount={{
@@ -727,7 +725,7 @@ export default function CoveragePanel({
                                         />
                                     </TableCell>
                                     <TableCell sx={{ minWidth: 100 }}>
-                                        {isDismissed ? (
+                                        {state === 'dismissed' ? (
                                             <Button
                                                 size='small'
                                                 disabled={request.isLoading()}
@@ -738,6 +736,12 @@ export default function CoveragePanel({
                                             >
                                                 Restore
                                             </Button>
+                                        ) : state === 'belowThreshold' ? (
+                                            <Tooltip
+                                                title={`Below the ${xPercent}% / ${COVERAGE_MIN_GAMES}-game filters; not counted as a gap or in completion`}
+                                            >
+                                                <span>—</span>
+                                            </Tooltip>
                                         ) : (
                                             <CompletionCell
                                                 row={row}
