@@ -1650,8 +1650,8 @@ a.fd-who:hover { text-decoration: underline; }
 @media (min-width: 861px) {
   /* The newsfeed sits centred between the menu and the logo: the same visible space above
      ("Leaderboard" to "Newsfeed", both padded) as below (its tabs to the logo). */
-  .side-nav { --side-gap: 18px; }
-  .side-nav:has(.news-feed:not([hidden]):not(.min)) .news-feed { margin-top: 0; }
+  .side-nav { --side-gap: 24px; }
+  .side-nav:has(.news-feed:not([hidden]):not(.min)) .news-feed { margin-top: 6px; }
   .side-nav:has(.news-feed:not([hidden]):not(.min)) .side-mini-brand { display: block; flex: none; min-height: 56px; margin: var(--side-gap) 0 -16px; text-decoration: none; color: var(--text); container-type: size; }
   .smb-in { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; height: 100%; }
   .smb-in img { width: auto; height: min(calc(100cqh - 24px), 74cqw); object-fit: contain; }
@@ -1724,3 +1724,9 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
     box-shadow: 0 8px 24px rgba(0,0,0,.45); }
   .hub { padding-bottom: 80px; } /* room to scroll past the button */
 }
+
+/* Set results: this session's totals under the set's, then the buttons with room above them. */
+.result-session { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.result-session .rs-head { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.result-card > .controls { margin-top: 24px; }
+.clock[hidden] { display: none; }
