@@ -36,7 +36,7 @@ import {
 } from '../../rush/sections/parts';
 import { closestCohort, CohortRow, cohortRows, placeAmongCohorts } from '../assessment/cohorts';
 import { AREAS, AssessmentEstimate, AssessmentResponse } from '../assessment/model';
-import { AREA_LABELS, CHECKOUT_HINT, COUPON, provisionalLabel } from '../content';
+import { AREA_LABELS, CHECKOUT_HINT, COUPON, OVERALL_LABEL, provisionalLabel } from '../content';
 import { submitTacticsLead, tacticsLeadSchema } from '../tacticsLead';
 import { formatSeconds } from './PuzzleReview';
 import { useCopyCode } from './useCopyCode';
@@ -85,7 +85,7 @@ export function Results({
                             textTransform: 'uppercase',
                         }}
                     >
-                        Your provisional tactics rating
+                        Your provisional middlegame tactics rating
                     </Condensed>
                     <Stack direction='row' sx={{ alignItems: 'baseline', gap: 2 }}>
                         <Display>{result.overall.rating}</Display>
@@ -143,13 +143,13 @@ function AreaTiles({ result }: { result: AssessmentEstimate }) {
     return (
         <Box
             component='ul'
-            aria-label='Your rating by area'
+            aria-label='Your rating for themes and checkmates'
             sx={{
                 m: 0,
                 mt: 3,
                 p: 0,
                 display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                 gap: { xs: 1.5, md: 2 },
                 maxWidth: '36rem',
             }}
@@ -283,7 +283,7 @@ function CohortComparison({
                 How you stack up against Dojoers
             </Condensed>
             <Body sx={{ mt: 0.5, fontSize: '1rem' }}>
-                Median Tactics Forger ratings of ChessDojo members, by Dojo cohort.{' '}
+                Median Tactics Forger Middlegames ratings of ChessDojo members, by Dojo cohort.{' '}
                 {below && above ? (
                     <>
                         You fall between the <strong>{below.cohort}</strong> and{' '}
@@ -321,9 +321,7 @@ function CohortComparison({
                 <thead>
                     <tr>
                         <th>Cohort</th>
-                        {AREAS.map((area) => (
-                            <th key={area}>{AREA_LABELS[area]}</th>
-                        ))}
+                        <th>{OVERALL_LABEL}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -338,9 +336,7 @@ function CohortComparison({
                                     sx={{ color: ORANGE, fontWeight: 700 }}
                                 >
                                     <td>You</td>
-                                    {AREAS.map((area) => (
-                                        <td key={area}>{result.areas[area].rating}</td>
-                                    ))}
+                                    <td>{result.overall.rating}</td>
                                 </Box>
                             ) : (
                                 <tr key={line.row.cohort}>
@@ -353,9 +349,7 @@ function CohortComparison({
                                             ({line.row.players})
                                         </Box>
                                     </td>
-                                    {AREAS.map((area) => (
-                                        <td key={area}>{cell(line.row.medians[area])}</td>
-                                    ))}
+                                    <td>{cell(line.row.overall)}</td>
                                 </tr>
                             ),
                         )}
@@ -458,9 +452,8 @@ function GuideForm({
             consent,
             ratings: {
                 overall: result.overall.rating,
-                opening: result.areas.opening.rating,
-                middlegame: result.areas.middlegame.rating,
-                endgame: result.areas.endgame.rating,
+                themes: result.areas.themes.rating,
+                mates: result.areas.mates.rating,
             },
             attribution: getAttribution(),
             website,

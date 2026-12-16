@@ -1,4 +1,9 @@
 import { TACTICS_COUPON } from '@jackstenglein/chess-dojo-common/src/lead/tactics';
+import { DOJO_WEEK, WeekTask } from '../class/content';
+import { PLANS as RUSH_PLANS, RushPlan } from '../rush/content';
+import { FaqItem } from '../rush/sections/Closing';
+import { WeekCopy } from '../rush/sections/DojoWeek';
+import { PlansCopy } from '../rush/sections/Plans';
 import { Area, PUZZLES_PER_AREA, TOTAL_PUZZLES } from './assessment/model';
 
 export const TACTICS_PAGE_PATH = '/tactics';
@@ -12,30 +17,36 @@ export const COUPON = {
 export const CHECKOUT_HINT = 'On the Stripe checkout page it goes under “Add promotion code”.';
 
 export const AREA_LABELS: Record<Area, string> = {
-    opening: 'Opening tactics',
-    middlegame: 'Middlegame',
-    endgame: 'Endgame',
+    themes: 'Tactical themes',
+    mates: 'Checkmates',
 };
 
 export const AREA_DESCRIPTIONS: Record<Area, string> = {
-    opening: 'Shots from real games before move 15: traps, early forks, punishing a loose piece.',
-    middlegame: 'The heart of the game: forks, pins, sacrifices and attacks on the king.',
-    endgame: 'Few pieces left: promotion races, mating nets and endgame tricks.',
+    themes: 'Forks, pins, deflections, discovered attacks and more, from real middlegames.',
+    mates: 'Mate in one to four, back-rank and smothered mates, and the classic mating patterns.',
 };
+
+/** The rating the whole test gives. */
+export const OVERALL_LABEL = 'Middlegame tactics';
 
 export const HERO = {
     eyebrow: 'Dojo Tactics Forger',
-    headline: 'What is your real tactics rating?',
-    sub: `${TOTAL_PUZZLES} puzzles, about ten minutes. Get a provisional rating for opening tactics, the middlegame and the endgame, and see where you stand among Dojoers.`,
-    reward: `Finish the test and get ${COUPON.percentOff}% off a ChessDojo membership, plus the Dojo’s Guide to Tactics.`,
+    headline: 'What is your middlegame tactics rating?',
+    sub: `${TOTAL_PUZZLES} middlegame puzzles, about eight minutes: ${PUZZLES_PER_AREA} on tactical themes and ${PUZZLES_PER_AREA} on checkmates. Get a provisional middlegame tactics rating, a rating for each, and see where you stand among Dojoers.`,
+    /** The reward, with the guide's name set in bold between the two parts. */
+    reward: {
+        before: `Finish the test and get ${COUPON.percentOff}% off a ChessDojo membership, plus the `,
+        guide: 'Dojo’s Guide to Tactics',
+        after: '.',
+    },
     microcopy: 'No account needed. Works on your phone.',
     start: 'Start the test',
 };
 
 export const HOW_IT_WORKS = {
     heading: 'How the test works',
-    description: `${PUZZLES_PER_AREA} puzzles in each of three areas, taken in turn. The test adapts as you go: solve one, especially quickly, and the next is harder; miss one and it eases off. Speed counts, but a miss costs more than a slow solve, so don’t guess.`,
-    source: 'Every puzzle comes from the Tactics Forger, built from real games in the Lichess puzzle database, and is rated on the same scale as your Forger ratings.',
+    description: `${PUZZLES_PER_AREA} puzzles on tactical themes and ${PUZZLES_PER_AREA} on checkmates, taken in turn, all from the middlegame. The test adapts as you go: solve one, especially quickly, and the next is harder; miss one and it eases off. Speed counts, but a miss costs more than a slow solve, so don’t guess.`,
+    source: 'Every puzzle comes from the Tactics Forger’s Middlegames tab, built from real games in the Lichess puzzle database, and is rated on the same scale as your Forger ratings.',
 };
 
 export function provisionalLabel(sd: number): string {
@@ -100,13 +111,6 @@ export const FEATURES: ForgerFeature[] = [
         alt: 'The Openings page with a repertoire of 1.e4, 1...e5 and the Queen’s Gambit Declined',
     },
     {
-        title: 'Keep training: one button',
-        body: 'Not sure what to solve? Keep training picks your next 10 puzzles: mostly from your weaker areas, at your level, with puzzles you missed mixed back in. Clear a set this way and it counts on your ladder.',
-        image: `${MEDIA}/forger-puzzle.webp`,
-        phoneImage: `${MEDIA}/forger-puzzle-phone.webp`,
-        alt: 'A puzzle on a large board during a Keep training run',
-    },
-    {
         title: 'Stats that show your progress',
         body: 'Daily, weekly, monthly and yearly totals, your accuracy and ratings over time, and a log of every session with the themes you trained and your time per puzzle.',
         image: `${MEDIA}/forger-stats.webp`,
@@ -169,7 +173,7 @@ export const HELPS = {
         },
         {
             title: 'Your weak spots, found',
-            body: 'Separate ratings for each phase and a strengths view for every theme show where you lose points. Keep training sends you there.',
+            body: 'Separate ratings for each phase and a strengths view for every theme show where you lose points, so you know what to train next.',
         },
         {
             title: 'Calculate, don’t guess',
@@ -226,3 +230,79 @@ export const COMPARISON = {
         },
     ],
 };
+
+/** The Dojo program, the same sections as /rush with the Forger in Rush's place. */
+const RUSH_TASK = DOJO_WEEK.flatMap((day) => day.tasks).find((task) =>
+    task.title.includes('Dojo Rush'),
+);
+
+export const FORGER_TASK: WeekTask = {
+    title: 'One Tactics Forger set, then your reviews',
+    short: 'Tactics Forger',
+    category: 'Tactics',
+    color: RUSH_TASK?.color ?? '#7FD66B',
+    description: 'Ten puzzles on your next theme, then the misses that came back today.',
+};
+
+export const PROGRAM_WEEK: WeekCopy = {
+    heading: 'The Forger is one part of a full training plan',
+    body: 'ChessDojo members get a plan for their rating, from 0 to 2400+, with daily tasks, a cohort of players at their level and, on the higher plans, live classes with GMs and IMs.',
+    caption:
+        'An example week. Team reviews come with the Sensei Review plan, and live workshops start with Workshops.',
+    rushNote: 'The Tactics Forger sits here',
+};
+
+/** Rush's plans, with the Forger as the point every plan has. */
+const PROGRAM_PLANS: RushPlan[] = RUSH_PLANS.map((plan) => ({
+    ...plan,
+    points: plan.points.map((point) =>
+        point.startsWith('Dojo Rush')
+            ? 'The Tactics Forger, with a ladder for every theme, opening and endgame'
+            : point,
+    ),
+}));
+
+export function programPlans(finished: boolean): PlansCopy {
+    return {
+        heading: 'The Tactics Forger comes with every plan',
+        body: `Every plan includes the training plan for your rating and the full Tactics Forger. Live classes start with Workshops.${
+            finished ? ` Use code ${COUPON.code} at checkout for ${COUPON.percentOff}% off.` : ''
+        }`,
+        plans: PROGRAM_PLANS,
+        pagePath: TACTICS_PAGE_PATH,
+        highlight: 'Tactics Forger',
+    };
+}
+
+export const FAQ_HEADING = 'Questions about the test';
+
+export const FAQ: FaqItem[] = [
+    {
+        question: 'Do I need an account?',
+        answer: 'No. The test runs on this page, and your result stays in this browser.',
+    },
+    {
+        question: 'How long does it take?',
+        answer: `${TOTAL_PUZZLES} puzzles, about eight minutes. There is no time limit, but speed counts toward your rating.`,
+    },
+    {
+        question: 'How is my rating worked out?',
+        answer: 'Each puzzle has a rating from millions of Lichess solves. Solving a harder puzzle, or solving quickly, counts for more, and a miss counts against you. The test adapts after every puzzle, so it soon finds your level.',
+    },
+    {
+        question: 'Why only middlegame tactics?',
+        answer: 'Most games are won and lost on a tactic in the middlegame, so that is what the test measures. Members train opening and endgame tactics too, each with its own rating, in the Tactics Forger.',
+    },
+    {
+        question: 'Is it the same as a Tactics Forger rating?',
+        answer: 'It is on the same scale as the Forger’s Middlegames rating, which is also split into tactical themes and checkmates. The test gives a quick provisional rating; in the Forger it comes from every puzzle you solve.',
+    },
+    {
+        question: 'What do I get at the end?',
+        answer: `Your provisional ratings, how they compare with Dojoers, a code for ${COUPON.percentOff}% off a ChessDojo membership and, for your email, the full Guide to Tactics.`,
+    },
+    {
+        question: 'Does it work on a phone?',
+        answer: 'Yes.',
+    },
+];

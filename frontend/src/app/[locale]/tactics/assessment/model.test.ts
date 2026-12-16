@@ -24,7 +24,7 @@ function answer(
     rating: number,
     solved: boolean,
     seconds: number,
-    area: Area = 'middlegame',
+    area: Area = 'themes',
     solverMoves = 1,
 ): AssessmentResponse {
     return { area, puzzleId: `p${rating}`, rating, solverMoves, solved, seconds };
@@ -72,12 +72,12 @@ function simulate(trueRatings: Record<Area, number>, seed: number): AssessmentRe
 }
 
 describe('test length', () => {
-    it('gives five puzzles in each area, one area after another', () => {
-        expect(TOTAL_PUZZLES).toBe(15);
+    it('gives six puzzles in each area, one area after another', () => {
+        expect(TOTAL_PUZZLES).toBe(12);
         for (const area of AREAS) {
             expect(AREA_ORDER.filter((entry) => entry === area)).toHaveLength(PUZZLES_PER_AREA);
         }
-        expect(AREA_ORDER.slice(0, 3)).toEqual(['opening', 'middlegame', 'endgame']);
+        expect(AREA_ORDER.slice(0, 4)).toEqual(['themes', 'mates', 'themes', 'mates']);
     });
 });
 
@@ -115,7 +115,7 @@ describe('estimate', () => {
     });
 
     it('rates two visitors with the same answers and times the same', () => {
-        const a = [answer(800, true, 4, 'opening'), answer(1000, false, 30, 'middlegame')];
+        const a = [answer(800, true, 4, 'themes'), answer(1000, false, 30, 'mates')];
         const b = a.map((response) => ({ ...response, puzzleId: `${response.puzzleId}-other` }));
         expect(estimate(a)).toEqual(estimate(b));
     });
@@ -123,7 +123,7 @@ describe('estimate', () => {
     it('rates a fast solve above a slow solve, and a slow solve above a miss', () => {
         const typical = referenceSeconds(800, 1);
         const rate = (solved: boolean, seconds: number) =>
-            estimate([answer(800, solved, seconds)]).areas.middlegame.rating;
+            estimate([answer(800, solved, seconds)]).areas.themes.rating;
         expect(rate(true, typical / 2)).toBeGreaterThan(rate(true, typical));
         expect(rate(true, typical)).toBeGreaterThan(rate(true, typical * 2));
         expect(rate(true, typical * 2)).toBeGreaterThan(rate(false, typical));
@@ -133,39 +133,42 @@ describe('estimate', () => {
         // Dojoers took 30 seconds on this one, far more than the curve gives it.
         const slowPuzzle = { ...answer(800, true, 20), referenceSeconds: 30 };
         const curveOnly = answer(800, true, 20);
-        expect(estimate([slowPuzzle]).areas.middlegame.rating).toBeGreaterThan(
-            estimate([curveOnly]).areas.middlegame.rating,
+        expect(estimate([slowPuzzle]).areas.themes.rating).toBeGreaterThan(
+            estimate([curveOnly]).areas.themes.rating,
         );
     });
 
-    it('moves the area that was answered most, and the others a little with it', () => {
+    it('moves the area that was answered most, and the other a little with it', () => {
         const responses = [
-            answer(1400, true, 10, 'endgame'),
-            answer(1600, true, 12, 'endgame'),
-            answer(1800, true, 15, 'endgame'),
+            answer(1400, true, 10, 'mates'),
+            answer(1600, true, 12, 'mates'),
+            answer(1800, true, 15, 'mates'),
         ];
         const result = estimate(responses);
-        expect(result.areas.endgame.rating).toBeGreaterThan(result.areas.opening.rating);
-        expect(result.areas.opening.rating).toBeGreaterThan(1200);
-        expect(result.areas.opening.rating).toEqual(result.areas.middlegame.rating);
+        expect(result.areas.mates.rating).toBeGreaterThan(result.areas.themes.rating);
+        expect(result.areas.themes.rating).toBeGreaterThan(1200);
     });
 
-    it('tells a strong endgame player from a weak opening player', () => {
+    it('tells a strong mates player from a weak themes player', () => {
         const responses = [
-            ...[900, 1000, 1100, 1200, 1300].map((rating) => answer(rating, false, 40, 'opening')),
-            ...[1500, 1600, 1700, 1800, 1900].map((rating) => answer(rating, true, 20, 'endgame')),
+            ...[900, 1000, 1100, 1200, 1300, 1400].map((rating) =>
+                answer(rating, false, 40, 'themes'),
+            ),
+            ...[1500, 1600, 1700, 1800, 1900, 2000].map((rating) =>
+                answer(rating, true, 20, 'mates'),
+            ),
         ];
         const result = estimate(responses);
-        expect(result.areas.endgame.rating - result.areas.opening.rating).toBeGreaterThan(400);
-        expect(result.overall.rating).toBeGreaterThan(result.areas.opening.rating);
-        expect(result.overall.rating).toBeLessThan(result.areas.endgame.rating);
+        expect(result.areas.mates.rating - result.areas.themes.rating).toBeGreaterThan(400);
+        expect(result.overall.rating).toBeGreaterThan(result.areas.themes.rating);
+        expect(result.overall.rating).toBeLessThan(result.areas.mates.rating);
     });
 
     it('narrows the estimate as answers come in', () => {
-        const few = estimate([answer(1000, true, 20)]).areas.middlegame.sd;
+        const few = estimate([answer(1000, true, 20)]).areas.themes.sd;
         const many = estimate(
             [1000, 1100, 1200, 1300, 1400].map((rating) => answer(rating, true, 20)),
-        ).areas.middlegame.sd;
+        ).areas.themes.sd;
         expect(many).toBeLessThan(few);
     });
 });
@@ -176,8 +179,8 @@ describe('nextPuzzleRating', () => {
     });
 
     it('steps up after a fast solve and down after a miss, never by more than MAX_STEP', () => {
-        const up = nextPuzzleRating([answer(800, true, 2, 'opening')]);
-        const down = nextPuzzleRating([answer(800, false, 20, 'opening')]);
+        const up = nextPuzzleRating([answer(800, true, 2, 'themes')]);
+        const down = nextPuzzleRating([answer(800, false, 20, 'themes')]);
         expect(up).toBeGreaterThan(800);
         expect(up).toBeLessThanOrEqual(800 + MAX_STEP);
         expect(down).toBeLessThan(800);
@@ -185,8 +188,8 @@ describe('nextPuzzleRating', () => {
     });
 
     it('gives a faster solver a harder next puzzle than a slower one', () => {
-        const fast = nextPuzzleRating([answer(1200, true, 8, 'opening')]);
-        const slow = nextPuzzleRating([answer(1200, true, 60, 'opening')]);
+        const fast = nextPuzzleRating([answer(1200, true, 8, 'themes')]);
+        const slow = nextPuzzleRating([answer(1200, true, 60, 'themes')]);
         expect(fast).toBeGreaterThan(slow);
     });
 });
@@ -196,9 +199,7 @@ describe('a whole test', () => {
         const errors: number[] = [];
         for (const level of [700, 1200, 1700, 2200]) {
             for (let seed = 1; seed <= 12; seed++) {
-                const result = estimate(
-                    simulate({ opening: level, middlegame: level, endgame: level }, seed),
-                );
+                const result = estimate(simulate({ themes: level, mates: level }, seed));
                 errors.push(Math.abs(result.overall.rating - level));
             }
         }
@@ -206,8 +207,19 @@ describe('a whole test', () => {
         expect(mean).toBeLessThan(150);
     });
 
+    it('gives a middlegame rating good to about ±180 after the twelve puzzles', () => {
+        const sds = [700, 1200, 1700, 2200].flatMap((level) =>
+            [1, 2, 3, 4, 5, 6].map(
+                (seed) => estimate(simulate({ themes: level, mates: level }, seed)).overall.sd,
+            ),
+        );
+        const mean = sds.reduce((sum, sd) => sum + sd, 0) / sds.length;
+        expect(mean).toBeGreaterThan(140);
+        expect(mean).toBeLessThan(210);
+    });
+
     it('never moves the puzzle rating by more than MAX_STEP', () => {
-        const responses = simulate({ opening: 2300, middlegame: 2300, endgame: 2300 }, 7);
+        const responses = simulate({ themes: 2300, mates: 2300 }, 7);
         expect(responses[0].rating).toBeLessThan(FIRST_PUZZLE_RATING + 60);
         for (let i = 1; i < responses.length; i++) {
             // The pack has gaps, so the puzzle given may sit up to 50 points off the target.
@@ -222,11 +234,14 @@ describe('a whole test', () => {
 describe('the puzzle pack', () => {
     const typed = pack as unknown as AssessmentPack;
 
-    it('takes opening puzzles only from before move 15 of the game', () => {
-        for (const entry of typed.opening) {
-            const [, side, , , , fullmove] = entry[1].split(' ');
-            const solverMove = side === 'w' ? Number(fullmove) : Number(fullmove) + 1;
-            expect(solverMove).toBeLessThan(15);
+    it('takes only middlegame puzzles: move 15 on, more than six pieces', () => {
+        for (const area of AREAS) {
+            for (const entry of typed[area]) {
+                const [board, side, , , , fullmove] = entry[1].split(' ');
+                const solverMove = side === 'w' ? Number(fullmove) : Number(fullmove) + 1;
+                expect(solverMove).toBeGreaterThanOrEqual(15);
+                expect((board.match(/[nbrqNBRQ]/g) ?? []).length).toBeGreaterThan(6);
+            }
         }
     });
 
@@ -244,16 +259,16 @@ describe('the puzzle pack', () => {
     it('never gives the same puzzle twice', () => {
         const ids = AREAS.flatMap((area) => typed[area].map((entry) => entry[0]));
         expect(new Set(ids).size).toBe(ids.length);
-        const first = pickPuzzle(typed, 'opening', 800, [], () => 0);
-        const second = pickPuzzle(typed, 'opening', 800, [first?.id ?? ''], () => 0);
+        const first = pickPuzzle(typed, 'themes', 800, [], () => 0);
+        const second = pickPuzzle(typed, 'themes', 800, [first?.id ?? ''], () => 0);
         expect(first).toBeDefined();
         expect(second?.id).not.toBe(first?.id);
     });
 
     it('gives a puzzle its Dojoer median time, or the pack curve without one', () => {
-        const [id, fen, moves, rating] = typed.opening[0];
-        expect(toPuzzle('opening', [id, fen, moves, rating, 17.5]).referenceSeconds).toBe(17.5);
-        const fromCurve = toPuzzle('opening', [id, fen, moves, rating], {
+        const [id, fen, moves, rating] = typed.themes[0];
+        expect(toPuzzle('themes', [id, fen, moves, rating, 17.5]).referenceSeconds).toBe(17.5);
+        const fromCurve = toPuzzle('themes', [id, fen, moves, rating], {
             moveMs: 6000,
             doubleEvery: 400,
         });
@@ -282,25 +297,6 @@ describe('reported ratings', () => {
 });
 
 describe('cohorts', () => {
-    it('finds the cohort whose Forger medians are closest', () => {
-        const rows = cohortRows([
-            {
-                cohort: '800-900',
-                players: 20,
-                median: { tactics: 1100, openings: 1000, endgames: null },
-            },
-            {
-                cohort: '1400-1500',
-                players: 12,
-                median: { tactics: 1600, openings: 1500, endgames: 1550 },
-            },
-        ]);
-        expect(rows[0].overall).toBe(1050);
-        expect(rows[0].medians.middlegame).toBe(1100);
-        expect(closestCohort(rows, 1450)?.cohort).toBe('1400-1500');
-        expect(closestCohort([], 1450)).toBeUndefined();
-    });
-
     // The prod cohorts when the test went to beta, with 3 or more Forger players.
     const prod = cohortRows([
         {
@@ -319,11 +315,6 @@ describe('cohorts', () => {
             median: { tactics: 2042, openings: 1892, endgames: 1788 },
         },
         {
-            cohort: '1400-1500',
-            players: 3,
-            median: { tactics: 2068, openings: null, endgames: null },
-        },
-        {
             cohort: '1500-1600',
             players: 5,
             median: { tactics: 1690, openings: null, endgames: 1885 },
@@ -335,16 +326,18 @@ describe('cohorts', () => {
         },
     ]);
 
-    it('compares a cohort only when it has medians in two areas', () => {
-        expect(prod.map((row) => row.overall)).toEqual([1343, 1615, 1907, null, 1788, null]);
-        // A single opening median of 2522 once made a 2300 player "closest" to 1800-1900.
-        expect(closestCohort(prod, 2300)?.cohort).toBe('1200-1300');
+    it('compares with the Forger Middlegames median only', () => {
+        expect(prod.map((row) => row.overall)).toEqual([1412, 1718, 2042, 1690, null]);
+        expect(closestCohort(prod, 1700)?.cohort).toBe('1500-1600');
+        // A cohort with no Middlegames median is never the closest.
+        expect(closestCohort(prod, 2500)?.cohort).toBe('1200-1300');
+        expect(closestCohort([], 1450)).toBeUndefined();
     });
 
     it('places a rating between cohorts, or above or below them all', () => {
         const between = placeAmongCohorts(prod, 1700);
-        expect(between.below?.cohort).toBe('900-1000');
-        expect(between.above?.cohort).toBe('1500-1600');
+        expect(between.below?.cohort).toBe('1500-1600');
+        expect(between.above?.cohort).toBe('900-1000');
         const top = placeAmongCohorts(prod, 2300);
         expect(top.below?.cohort).toBe('1200-1300');
         expect(top.above).toBeUndefined();

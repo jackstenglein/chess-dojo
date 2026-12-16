@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { AssessmentResponse } from './assessment/model';
 
-const RESULT_KEY = 'tacticsAssessment.v1';
+/** v2: the 12-puzzle middlegame test. A v1 result (three areas) is left unread. */
+const RESULT_KEY = 'tacticsAssessment.v2';
 const GUIDE_KEY = 'tacticsAssessment.guideUnlocked';
 
 export interface SavedAssessment {

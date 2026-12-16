@@ -1,11 +1,14 @@
 /**
  * The rating model behind the tactics test on /tactics.
  *
- * The test rates three areas. Each puzzle is scored on the Tactics Forger's own
- * scale, the Lichess puzzle rating, which comes from millions of Lichess solves.
+ * The test rates middlegame tactics in two areas, the two halves of the Tactics
+ * Forger's Middlegames tab: tactical themes and checkmates. Each puzzle is scored on
+ * the Forger's own scale, the Lichess puzzle rating, which comes from millions of
+ * Lichess solves.
  *
  * How a rating is found:
- *   - Each area has a rating, and the three areas share an overall rating. An area
+ *   - Each area has a rating, and the two areas share an overall rating, the
+ *     middlegame tactics rating. An area
  *     starts at the overall rating and is allowed to differ from it by about
  *     AREA_SD, so a few puzzles in one area are enough because the other areas
  *     inform it too. The overall rating starts at PRIOR_MEAN, give or take PRIOR_SD.
@@ -17,18 +20,17 @@
  *   - The ratings are worked out exactly on a grid of ratings (a Bayesian estimate),
  *     with no running state: the same answers always give the same result.
  *
- * How many puzzles: PUZZLES_PER_AREA (5) per area, 15 in all, about ten minutes.
- * After five puzzles an area's provisional rating is good to about ±155 points (one
- * standard deviation), against about ±200 after three, where one slip can move an area
- * a whole level. Eight would only bring it to about ±125 for nine more puzzles, six
- * more minutes, which is where a free test loses people. Five is where another puzzle
- * stops paying for itself.
+ * How many puzzles: PUZZLES_PER_AREA (6) per area, 12 in all, about eight minutes,
+ * taken in turn. In simulated tests each area's provisional rating is good to about
+ * ±170 points (one standard deviation) and the middlegame rating to about ±180,
+ * which is wider because it allows for the two areas differing. Its actual error in
+ * those simulations averages about 110 points.
  */
 
-export const AREAS = ['opening', 'middlegame', 'endgame'] as const;
+export const AREAS = ['themes', 'mates'] as const;
 export type Area = (typeof AREAS)[number];
 
-export const PUZZLES_PER_AREA = 5;
+export const PUZZLES_PER_AREA = 6;
 export const TOTAL_PUZZLES = PUZZLES_PER_AREA * AREAS.length;
 
 /** The order of the areas: one of each in turn, so a slow start does not sink one area. */

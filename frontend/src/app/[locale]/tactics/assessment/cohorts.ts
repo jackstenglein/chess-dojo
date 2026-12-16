@@ -1,47 +1,23 @@
 import { TacticsForgerCohortRatings } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
-import { Area } from './model';
-
-/** The Tactics Forger tab each test area is compared with. */
-export const AREA_TABS: Record<Area, keyof TacticsForgerCohortRatings['median']> = {
-    opening: 'openings',
-    middlegame: 'tactics',
-    endgame: 'endgames',
-};
 
 export interface CohortRow {
     cohort: string;
     players: number;
-    /** The cohort's median Forger rating for each area, or null without enough players. */
-    medians: Record<Area, number | null>;
     /**
-     * The average of the cohort's medians, compared with the visitor's overall, or null
-     * when it has fewer than MIN_AREAS_FOR_OVERALL: one area alone says little.
+     * The cohort's median Forger Middlegames rating, compared with the visitor's
+     * middlegame tactics rating, or null without enough players. The Forger rates
+     * themes and mates together in that tab, so there is one median, not one per area.
      */
     overall: number | null;
 }
 
-/** A cohort is compared with the visitor's overall only with medians in this many areas. */
-export const MIN_AREAS_FOR_OVERALL = 2;
-
-/** Turns the cohort ratings into rows by area, in cohort order. */
+/** Turns the cohort ratings into rows, in cohort order. */
 export function cohortRows(cohorts: TacticsForgerCohortRatings[]): CohortRow[] {
-    return cohorts.map(({ cohort, players, median }) => {
-        const medians = {
-            opening: median[AREA_TABS.opening],
-            middlegame: median[AREA_TABS.middlegame],
-            endgame: median[AREA_TABS.endgame],
-        };
-        const known = Object.values(medians).filter((value): value is number => value !== null);
-        return {
-            cohort,
-            players,
-            medians,
-            overall:
-                known.length >= MIN_AREAS_FOR_OVERALL
-                    ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length)
-                    : null,
-        };
-    });
+    return cohorts.map(({ cohort, players, median }) => ({
+        cohort,
+        players,
+        overall: median.tactics,
+    }));
 }
 
 /**

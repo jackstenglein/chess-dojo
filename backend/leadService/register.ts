@@ -5,7 +5,10 @@ import {
     RegisterLeadRequest,
     registerLeadRequestSchema,
 } from '@jackstenglein/chess-dojo-common/src/lead/api';
-import { TACTICS_COUPON } from '@jackstenglein/chess-dojo-common/src/lead/tactics';
+import {
+    describeTacticsResult,
+    TACTICS_COUPON,
+} from '@jackstenglein/chess-dojo-common/src/lead/tactics';
 import { WC_LOCK_AT_UTC } from '@jackstenglein/chess-dojo-common/src/lead/worldChampionship';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import { LiveClassLeadId } from '../../common/src/lead/api';
@@ -290,9 +293,7 @@ async function handleTacticsAssessmentLead(request: RegisterLeadRequest) {
             code: TACTICS_COUPON.code,
             percentOff: `${TACTICS_COUPON.percentOff}`,
             overall: `${tactics.overall}`,
-            opening: `${tactics.opening}`,
-            middlegame: `${tactics.middlegame}`,
-            endgame: `${tactics.endgame}`,
+            ...describeTacticsResult(tactics),
         },
         [email],
         'ChessDojo <chessdojo@chessdojo.club>',
