@@ -145,7 +145,6 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     colorCap={colorCap}
                     accessRole={accessRole}
                     isOwner={isOwner}
-                    coverActive={openCover}
                     onShare={() => setShareOpen(true)}
                 />
             ),
@@ -157,14 +156,13 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
         colorCap,
         accessRole,
         isOwner,
-        openCover,
     ]);
 
     const underboardTabs = useMemo(() => {
         if (!repertoireTab) {
             return leftTabs;
         }
-        return [...leftTabs, repertoireTab];
+        return [repertoireTab, ...leftTabs];
     }, [leftTabs, repertoireTab]);
 
     if (authStatus === AuthStatus.Loading || (request.isLoading() && !repertoire)) {

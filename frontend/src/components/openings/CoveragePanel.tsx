@@ -66,8 +66,6 @@ interface CoveragePanelProps {
     colorCap: number | null;
     accessRole?: OpeningCallerRole;
     isOwner: boolean;
-    /** Highlight Cover when deep-linked with ?mode=cover. */
-    coverActive?: boolean;
     onShare: () => void;
 }
 
@@ -147,7 +145,6 @@ export default function CoveragePanel({
     colorCap,
     accessRole,
     isOwner,
-    coverActive,
     onShare,
 }: CoveragePanelProps) {
     const api = useApi();
@@ -547,14 +544,6 @@ export default function CoveragePanel({
                 </Button>
                 <Button
                     component={Link}
-                    href={`/openings/${repertoire.owner}/${repertoire.id}?mode=cover`}
-                    variant={coverActive ? 'contained' : 'outlined'}
-                    size='small'
-                >
-                    Cover
-                </Button>
-                <Button
-                    component={Link}
                     href={`/openings/drill?owner=${repertoire.owner}&id=${repertoire.id}`}
                     variant='outlined'
                     size='small'
@@ -567,7 +556,7 @@ export default function CoveragePanel({
                     variant='outlined'
                     size='small'
                 >
-                    Practice
+                    Spar
                 </Button>
                 <Button
                     variant='outlined'
