@@ -187,12 +187,13 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const boardFen = boardSource.fen;
 
     return (
-        <Box sx={{ pt: 2, pb: 4, px: { xs: 1, md: 2 } }}>
+        <Box sx={{ pt: 2, pb: { xs: 4, md: 0 }, px: { xs: 1, md: 2 } }}>
             <RequestSnackbar request={request} />
 
             <PgnErrorBoundary pgn={boardPgn}>
                 <GameContext.Provider value={gameContext}>
                     <PgnBoard
+                        allowPanelHiding
                         key={`${owner}/${id}`}
                         pgn={boardPgn}
                         fen={boardFen}
