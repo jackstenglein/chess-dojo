@@ -2045,7 +2045,8 @@ function route() {
   if (view === 'stats' && key === 'weekly') return showWeekly(flat ? Number(flat) : null);
   if (view === 'stats') return showStats();
   if (view === 'weekly') return (location.hash = '#/stats/weekly'); // old address
-  if (view === 'custom') return showPractice();
+  // Custom shows your last settings, which come with your account: wait for it.
+  if (view === 'custom') return HOSTED && !cloud.ready && !cloud.loadTried ? showAccountLoading() : showPractice();
   if (view === 'next') return startNextRun();
   if (view === 'review') return showReview();
   if (view === 'placement' || view === 'calibrate') return showCalibration(key || 'tactics');
@@ -2123,8 +2124,30 @@ function strengths(tr = track) {
 }
 // Red (weak) -> amber -> green (strong).
 const strengthColor = (score) => `hsl(${Math.round(Math.min(100, Math.max(0, score)) * 1.2)} 62% 52%)`;
-// The next set to play in this tab: the first uncleared set in the stage you're working on.
+// The next set to play in this tab. Once the tab is rated: the first theme with an uncleared set
+// at your level (from the set around your rating in it, like Keep training), in the tier for your
+// rating; before that, the first uncleared set in the stage you're working on.
 function nextUp() {
+  const rt = trackRating(track);
+  if (rt.calibrated) {
+    const eng = ratingEngine();
+    const r = rt.rating ?? 0;
+    const want = track === 'tactics' ? (r < 1000 ? 0 : r < 1500 ? 1 : 2) : 0;
+    const order = [...STAGES.keys()].filter((si) => si >= want).concat([...STAGES.keys()].filter((si) => si < want).reverse());
+    for (const si of order) {
+      for (const key of stageProgress(si).keys) {
+        const meta = themeMeta(key);
+        const tp = store()[key];
+        const u = unitOf(track, key);
+        const target = eng.units[u]?.games.length ? eng.estOf(u) : r;
+        let f = 0;
+        for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+        f = Math.min(Math.max(f, tp?.at ?? 0), meta.sets - 1);
+        while (f < meta.sets && (tp?.stars[f] > 0 || waitLeft(tp, f) > 0)) f++;
+        if (f < meta.sets) return { key, flat: f, meta, band: bandOfFlat(meta, f) };
+      }
+    }
+  }
   const si = activeStage();
   const key = stageProgress(si).keys.find((k) => clearedCount(k) < themeMeta(k).sets);
   if (!key) return null;
@@ -2487,9 +2510,12 @@ function showOpeningsHome() {
   const sp = progress.specialty || {};
   const mine = cat.slots.map((sl) => sp[sl.key] && cat.themes.find((t) => t.key === sp[sl.key])).filter(Boolean);
   const page = el(`<div class="home openings-home">
+    ${startCard('openings')}
+    ${calibrationCard('openings')}
+    ${rankRoad()}
     <section class="rep-hero">
       <div class="rep-head">
-        <div><div class="rep-kicker">Your specialty</div><h1>Your repertoire ${teamStyle(mine)}</h1>
+        <div><h1>Your repertoire ${teamStyle(mine)}</h1>
           <p>Tactics from real games in the openings you play, from your side of the board. Get <b>${PASS_SCORE}/${SET_SIZE}</b> first try to clear a set.</p></div>
         <a class="btn ghost" href="#/o/choose">⇄ Change repertoire</a>
       </div>
@@ -2498,9 +2524,6 @@ function showOpeningsHome() {
         return t ? repCard(t, slot) : emptyRepCard(slot);
       }).join('')}</div>
     </section>
-    ${startCard('openings')}
-    ${calibrationCard('openings')}
-    ${rankRoad()}
     ${startLink('openings')}
     <section class="try-others">
       <div class="try-head"><h2>Try other openings</h2>
@@ -3016,19 +3039,13 @@ async function startNextRun() {
       renderStats();
       runResult(sum, pick, {
         title: 'Set done',
+        session: true,
         again: ['Keep training', () => startNextRun()],
         back: ['Dashboard', () => (location.hash = '#')],
         extra: cleared.length ? `<div class="solved-note">Cleared on your ladder: ${cleared.map(esc).join(', ')}</div>` : '',
       });
     },
   });
-}
-// Dashboard, under the ratings: the one Keep training button (floating on phones). Due reviews come
-// inside it. Not until you're placed in a tab: until then the welcome panel's buttons start placement.
-function hubActions() {
-  if (!nextTracks().length) return '';
-  return `<div class="hub-actions solo"><section class="next-card"><a class="btn primary next-go" href="#/next">▶ Keep training</a></section></div>
-  <a class="next-fab" href="#/next">▶ Keep training</a>`;
 }
 
 // ---- Custom (route #/custom): random puzzles from a range you choose ----------------
@@ -3138,13 +3155,18 @@ async function showPractice() {
       </div>
       <label class="check"><input id="pUnsolved" type="checkbox"> Only puzzles I haven't solved yet</label>
       <div class="pool-count" id="pCount">Counting puzzles…</div>
-      <div class="controls"><button class="btn primary" id="pStart" disabled>Start 10 random puzzles</button></div>
+      <div class="controls"><button class="btn primary" id="pStart" disabled>Start solving</button></div>
     </section>
   </div>`);
   $app.replaceChildren(page);
   const $scope = page.querySelector('#pScope');
   const $themes = page.querySelector('#pThemes');
   let chosen = new Set();
+  let touched = false;
+  // Any change you make (range, themes, ratings, the unsolved box) marks the settings to keep.
+  const form = page.querySelector('.practice-form');
+  for (const ev of ['input', 'change']) form.addEventListener(ev, () => (touched = true), true);
+  form.addEventListener('click', (e) => { if (e.target.closest('#pThemes button')) touched = true; }, true);
   const $min = page.querySelector('#pMin');
   const $max = page.querySelector('#pMax');
   const $uns = page.querySelector('#pUnsolved');
@@ -3247,7 +3269,9 @@ async function showPractice() {
     const done = inRange.length - inRange.filter((p) => !isSolved(p.id)).length;
     $count.innerHTML = `<b>${inRange.length.toLocaleString()}</b> puzzles in range · <b>${done.toLocaleString()}</b> solved · <b>${(inRange.length - done).toLocaleString()}</b> to go`;
     $start.disabled = filtered.length === 0;
-    $start.textContent = filtered.length ? `Start ${Math.min(SET_SIZE, filtered.length)} random puzzles` : 'Nothing left in this range';
+    $start.textContent = filtered.length ? 'Start solving' : 'Nothing left in this range';
+    // Saved only once you change something, so opening the page never overwrites your last choice.
+    if (!touched) return;
     Object.assign(ps, { scope: $scope.value, themes: [...chosen], min: lo, max: hi, unsolved: $uns.checked });
     delete ps.theme;
     saveProgress();
@@ -3303,7 +3327,7 @@ function startPracticeRun(scope, candidates) {
   });
 }
 // Result panel for Practice and Review runs.
-function runResult(r, puzzles, { title, again, back, extra = '' }) {
+function runResult(r, puzzles, { title, again, back, extra = '', session = false }) {
   cleanupBoard();
   const score = r.results.filter(Boolean).length;
   const xpb = xpBar(r.snapAtStart);
@@ -3315,16 +3339,14 @@ function runResult(r, puzzles, { title, again, back, extra = '' }) {
       <div class="result-score"><b>${score}</b>/${puzzles.length}</div>
       <div class="pips big">${r.results.map((x) => `<span class="pip ${x ? 'ok' : 'bad'}"></span>`).join('')}</div>
       <div class="result-time">
-        <div><b>${fmtClock(r.runMs)}</b><small>run time</small></div>
+        <div><b>${fmtClock(r.runMs)}</b><small>set time</small></div>
         <div><b>${fmtSec(sum(r.puzzleMs) / Math.max(1, r.puzzleMs.length))}</b><small>avg / puzzle</small></div>
         <div><b>${r.newlySolved}</b><small>new solves</small></div>
-        <div><b>${r.newBests}</b><small>new bests</small></div>
       </div>
       ${xpb.html}
-      <div class="solved-note">${solvedCount().toLocaleString()} unique puzzles solved</div>
       ${changes}
       ${extra}
-      ${voteButtons(puzzles.at(-1))}
+      ${session ? sessionResultHtml() : ''}
       <div class="controls center"></div>
     </div>
   </div>`);
@@ -3336,6 +3358,23 @@ function runResult(r, puzzles, { title, again, back, extra = '' }) {
   }
   $app.replaceChildren(panel);
   xpb.play(panel);
+}
+// Under a set's results: the whole session so far (30+ minutes idle starts a new one).
+function sessionResultHtml() {
+  const s = currentSession(false);
+  if (!s?.attempts.length) return '';
+  const a = s.attempts;
+  const ok = a.filter((x) => x[2]).length;
+  const sets = new Set(a.map((x) => x[5]?.run).filter(Boolean)).size;
+  return `<div class="result-session">
+      <div class="rs-head">This session</div>
+      <div class="result-time">
+        <div><b>${sets}</b><small>${sets === 1 ? 'set' : 'sets'}</small></div>
+        <div><b>${a.length}</b><small>puzzles</small></div>
+        <div><b>${Math.round((ok / a.length) * 100)}%</b><small>first try</small></div>
+        <div><b>${fmtClock(s.end - s.start)}</b><small>time</small></div>
+      </div>
+    </div>`;
 }
 
 // ---- Placement test (route #/placement) ------------------------------------------------
@@ -3814,10 +3853,9 @@ function welcomePanel(cal) {
     <div class="hw-head"><img class="hw-logo" src="brand/logo-128.png" width="64" height="64" alt="" aria-hidden="true">
       <div><h2>${have ? 'Rating Placement' : 'Welcome to the Tactics Forger'}</h2>
       <p>Solve ${total} puzzles to get your initial rating. Go at your own pace — your progress is saved.</p></div></div>
-    <div class="hw-total"><span><b>${have}</b> / ${total} rating puzzles</span>
+    <div class="hw-total"><span><b>${have}</b> / ${total} puzzles attempted</span>
       <div class="rr-bar"><div style="width:${have ? Math.max(1.5, (have / total) * 100) : 0}%"></div></div></div>
     <div class="cat-cards">${tabs.map((tr, i) => catCard(tr, i, next)).join('')}</div>
-    <p class="hw-browse"><a href="${hrefHome(next)}">All puzzles ${ICON.chevron}</a></p>
   </section>`;
 }
 // Your rank in each section, under its card: emblem, rank, and XP toward the next one.
@@ -3887,12 +3925,11 @@ document.addEventListener('click', (e) => {
   box.remove();
 });
 // actions: the Warm-up / Keep training row, right under the overall rating so it's on the first screen.
-function ratingsPanel(actions = '') {
+function ratingsPanel() {
   return `<section class="hub-ratings">
     <div class="hb-head hr-head">
       <h2>Ratings</h2>${weeklyNote()}</div>
     ${overallHero()}
-    ${actions}
     <div class="cat-cards">${Object.keys(TRACKS).map((tr, i) => catCard(tr, i, null)).join('')}</div>
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
@@ -3939,7 +3976,7 @@ async function showHub() {
   const done = Object.values(cal).every((c) => c.done);
   const page = el(`<div class="hub">
     <h1 class="sr-only">Dashboard</h1>
-    ${done ? ratingsPanel(hubActions()) : welcomePanel(cal) + hubActions()}
+    ${done ? ratingsPanel() : welcomePanel(cal)}
     ${done ? weeklyUpdateCard() : ''}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
@@ -5115,11 +5152,13 @@ function setStats(tr) {
   }
   return bySet;
 }
-// ---- Stats graphs: accuracy and rating over sessions --------------------------------------
+// ---- Stats graphs: accuracy and performance over sessions ---------------------------------
 // One point per session (the sessions list, oldest first). Accuracy is first-try accuracy over
-// the last ACC_WINDOW sessions that had puzzles in that tab (weighted by puzzles). Ratings are
-// your rating at the end of each session, from the moment that tab's placement is done.
+// the last ACC_WINDOW sessions that had puzzles in that tab (weighted by puzzles). Performance is
+// what each session's rating puzzles point to (the graph); ratings at the end of each session
+// (snaps) feed the Today box and the period tables. Both start once that tab's placement is done.
 const ACC_WINDOW = 5;
+const PERF_MIN = 5; // rating puzzles in a tab before a session gets a performance point
 let historyMemo = { n: -1 };
 function sessionHistory() {
   const eng = ratingEngine();
@@ -5164,13 +5203,18 @@ function sessionHistory() {
   const rated = (t) => lists[t].length > 0 && lists[t].every((u) => u && (units[u]?.games.length ?? 0) >= CAL.need[t]);
   const rating = Object.fromEntries([...tabs, 'all'].map((t) => [t, []]));
   const snaps = Object.fromEntries(tabs.map((t) => [t, []])); // { t: session time, r: rating } once rated
+  // Performance: what that session's rating puzzles alone point to, per tab (shrunk toward your
+  // rating then, so a short session can't swing wildly), once you have PERF_MIN of them.
+  const perf = Object.fromEntries([...tabs, 'all'].map((t) => [t, []]));
   let ri = 0;
   const rows = eng.rows;
   for (let i = 0; i < S; i++) {
     let touched = false;
+    const played = Object.fromEntries(tabs.map((t) => [t, []]));
     for (; ri < rows.length && rows[ri].si === i; ri++) {
       const r = rows[ri];
       if (!r.counts) continue;
+      played[r.tr]?.push(r.wt === 1 ? [r.a[1], r.a[2] ? 1 : 0] : [r.a[1], r.a[2] ? 1 : 0, r.wt]);
       const us = (units[r.unit] ??= { games: [], est: eng.prior, dirty: false });
       us.games.push(r.wt === 1 ? [r.a[1], r.a[2] ? 1 : 0] : [r.a[1], r.a[2] ? 1 : 0, r.wt]);
       us.dirty = true;
@@ -5182,8 +5226,17 @@ function sessionHistory() {
     const when = progress.sessions[i].end ?? progress.sessions[i].start;
     for (const t of tabs) if (now[t] != null) { rating[t].push([i, now[t]]); snaps[t].push({ t: when, r: Math.round(now[t]) }); }
     if (tabs.every((t) => now[t] != null)) rating.all.push([i, sum(tabs.map((t) => now[t])) / tabs.length]);
+    let pn = 0, psum = 0;
+    for (const t of tabs) {
+      const g = played[t];
+      if (now[t] == null || g.length < PERF_MIN) continue;
+      const v = estimateRating(g, now[t]);
+      perf[t].push([i, v]);
+      pn += g.length; psum += v * g.length;
+    }
+    if (pn) perf.all.push([i, psum / pn]);
   }
-  const value = { S, acc, rating, snaps };
+  const value = { S, acc, rating, snaps, perf };
   historyMemo = { n, value };
   return value;
 }
@@ -5245,7 +5298,7 @@ function statsGraphs(tr) {
     ...tabs.map((t) => ({ name: TRACKS[t].label, color: CAT_LOOK[t].color, pts: src[t] })),
   ];
   const accSeries = ser(h.acc, 'All');
-  const ratSeries = ser(h.rating, 'Overall');
+  const ratSeries = ser(h.perf, 'Overall');
   const rv = ratSeries.flatMap((s) => s.pts.map((p) => p[1]));
   const lo = rv.length ? Math.floor((Math.min(...rv) - 50) / 100) * 100 : 0;
   const hi = rv.length ? Math.ceil((Math.max(...rv) + 50) / 100) * 100 : 100;
@@ -5260,7 +5313,7 @@ function statsGraphs(tr) {
   for (let v = 100; v >= aLo; v -= aStep) aTicks.unshift(v);
   const sec = el(`<section class="panel stats-graphs">
     <div class="sg-card"><h2>Accuracy <span class="h2-meta">first try · average of your last ${ACC_WINDOW} sessions</span></h2><div class="sg-acc"></div></div>
-    <div class="sg-card"><h2>Rating <span class="h2-meta">at the end of each session</span></h2><div class="sg-rat"></div></div>
+    <div class="sg-card"><h2>Performance <span class="h2-meta">rating per session · your weekly rating is in the Weekly report</span></h2><div class="sg-rat"></div></div>
   </section>`);
   sec.querySelector('.sg-acc').append(lineChart({
     series: accSeries, xMax, yMin: aLo, yMax: 100, yTicks: aTicks,
@@ -5269,7 +5322,7 @@ function statsGraphs(tr) {
   sec.querySelector('.sg-rat').append(lineChart({
     series: ratSeries, xMax, yMin: lo, yMax: hi, yTicks: rTicks,
     yFmt: (v) => `${Math.round(v)}`, tipFmt: (v) => `${Math.round(v)}`,
-    empty: `Your rating graph starts once you finish ${tr === 'all' ? 'a' : `the ${TRACKS[tr].label}`} placement.`,
+    empty: `Your performance graph starts once you finish ${tr === 'all' ? 'a' : `the ${TRACKS[tr].label}`} placement (sessions with ${PERF_MIN}+ rating puzzles).`,
   }));
   return sec;
 }
@@ -6061,7 +6114,7 @@ function playRun(run) {
       ${run.progress || ''}
       <div class="pips"></div>
       <div class="combo" id="combo"></div>
-      <div class="clock" id="clock"></div>
+      <div class="clock" id="clock" ${progress.settings.hideTimer ? 'hidden' : ''}></div>
       <div class="status" id="status"></div>
       <div class="puzzle-meta" id="pmeta"></div>
       <div class="vote-slot" id="voteSlot"></div>
@@ -6074,6 +6127,7 @@ function playRun(run) {
         <label class="ps-row"><span>Pieces</span><select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <div class="ps-row"><span id="lblSound">Sound</span><button class="ps-switch" id="setSound" type="button" role="switch" aria-labelledby="lblSound"></button></div>
         <div class="ps-row" title="Stop after each puzzle so you can review it before the next one"><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
+        <div class="ps-row" title="Hide the run and puzzle timer while you solve (times are still recorded)"><span id="lblTimer">Hide timer</span><button class="ps-switch" id="setTimer" type="button" role="switch" aria-labelledby="lblTimer"></button></div>
       </details>
     </aside>
   </div>`);
@@ -6107,6 +6161,14 @@ function playRun(run) {
   };
   pauseLabel();
   $setPause.onclick = () => { progress.settings.pauseAfter = !progress.settings.pauseAfter; saveProgress(); pauseLabel(); };
+  // Hide timer: the clock above the board goes away; times are still recorded for your stats.
+  const $setTimer = page.querySelector('#setTimer');
+  const timerLabel = () => {
+    $setTimer.setAttribute('aria-checked', String(!!progress.settings.hideTimer));
+    page.querySelector('#clock').hidden = !!progress.settings.hideTimer;
+  };
+  timerLabel();
+  $setTimer.onclick = () => { progress.settings.hideTimer = !progress.settings.hideTimer; saveProgress(); timerLabel(); };
 
   const $live = page.querySelector('#liveSession');
   const renderLive = () => {
