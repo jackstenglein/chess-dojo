@@ -1768,3 +1768,15 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
   .ors-main { grid-column: 1 / -1; padding: 0 !important; }
   .op-ratings > :nth-child(2) { border-left: 0; padding-left: 0; }
 }
+/* The rating strip now sits in a wrapper (Endgames adds its full list under it). */
+.op-ratings-wrap { margin: -4px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--sep); }
+.op-ratings { margin: 0; padding-bottom: 0; border-bottom: 0; }
+.ors-all { margin-top: 14px; }
+/* The full rank ladder is folded away under "All ranks" (your rank, next rank and XP stay visible). */
+.rr-all { margin-top: 12px; }
+.rr-all > summary { cursor: pointer; list-style: none; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rr-all > summary::-webkit-details-marker { display: none; }
+.rr-all > summary::after { content: ' ›'; }
+.rr-all[open] > summary::after { content: ' ⌄'; }
+.rr-all > summary:hover { color: var(--text); }
+.rr-all .rr-steps { margin-top: 10px; }

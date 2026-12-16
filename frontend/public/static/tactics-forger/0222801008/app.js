@@ -1136,11 +1136,11 @@ function rankRoad(trk = track) {
   const rp = rankProgress(trk);
   const ri = RANKS.indexOf(rp.rank);
   return `<div class="rank-road">
-    ${trk === 'openings' && tr.calibrated ? unitSummary(trk) : ''}
+    ${tr.calibrated ? unitSummary(trk) : ''}
     <div class="rr-head">
       <span class="rank-icon" title="${rp.rank[2]}: ${rp.rank[3]}">${rankIcon(rp.rank[1], 40)}</span>
       <div class="rr-title"><small>Your ${L} rank</small><b>${rp.rank[2]}</b></div>
-      ${trk === 'openings' && tr.calibrated ? '' : `<div class="rr-rating" title="${ratingHelp(trk)}">
+      ${tr.calibrated ? '' : `<div class="rr-rating" title="${ratingHelp(trk)}">
         <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>`}
       <div class="rr-next">${rp.next
         ? `<span title="${rp.toGo.toLocaleString()} XP to go"><small>Next rank</small><b class="inline-rank">${rankIcon(rp.next[1], 22)} ${rp.next[2]}</b></span>`
@@ -1149,8 +1149,8 @@ function rankRoad(trk = track) {
     ${rp.next ? `<div class="reqs">
       <div class="pp-wrap" tabindex="0">${reqBar(`${L} XP → ${rp.next[2]} <span class="pp-i" aria-hidden="true">ⓘ</span>`, Math.round(rp.xp), rp.need, rp.frac, false)}${xpHelp(L)}</div>
     </div>` : ''}
-    <div class="rr-steps">${RANKS.map((rk, i) => rankStep(rk, i, ri, trk)).join('')}</div>
-    ${trk !== 'openings' && tr.calibrated ? unitSummary(trk) : ''}
+    <details class="rr-all"><summary>All ranks</summary>
+      <div class="rr-steps">${RANKS.map((rk, i) => rankStep(rk, i, ri, trk)).join('')}</div></details>
   </div>`;
 }
 // What XP is, for the hover card on the rank bar.
@@ -2511,6 +2511,7 @@ function showOpeningsHome() {
   const sp = progress.specialty || {};
   const mine = cat.slots.map((sl) => sp[sl.key] && cat.themes.find((t) => t.key === sp[sl.key])).filter(Boolean);
   const page = el(`<div class="home openings-home">
+    <header class="page-head"><h1>Openings</h1><p>Clear a set with ${PASS_SCORE}/${SET_SIZE} first-try solves to unlock the next one.</p></header>
     ${startCard('openings')}
     ${calibrationCard('openings')}
     ${rankRoad()}
@@ -3627,42 +3628,40 @@ function unitChips(tr) {
 }
 // Section ratings under a rated tab's rank card. Up to three: each as a small stat. More
 // (Endgames' nine): your strongest and weakest, with the full list one click away.
+// Top of a rated tab's rank card: the tab rating, then its sections, one strip. Openings: one column
+// per repertoire slot in the opening's style color. Middlegames: tactical themes and checkmates.
+// Endgames (nine sections): strongest and weakest, with the full list one click away.
 function unitSummary(tr) {
   const units = ratingEngine().state[tr].units.filter((x) => x.unit);
-  if (units.length < 2) return '';
-  // Openings/Endgames units are single themes: link each to its ladder page.
+  if (!units.length) return '';
+  const L = TRACKS[tr].label;
+  const main = Math.round(tr === 'openings' ? sum(units.map((u) => u.est)) / units.length : trackRating(tr).exact);
   const link = (x) => (tr === 'tactics' ? '' : hrefTheme(x.unit.split(':')[1], tr));
-  const tag = (x, cls, inner) => (link(x) ? `<a class="${cls}" href="${link(x)}">${inner}</a>` : `<div class="${cls}">${inner}</div>`);
   const name = (x) => esc(unitShort(tr, unitName(x.unit)));
-  const stat = (label, x, cls = '') => tag(x, `us-stat ${cls}`, `<small>${label}</small><b>${Math.round(x.est)}</b><span>${name(x)}</span>`);
-  const style = `style="--cat:${CAT_LOOK[tr].color}"`;
-  // Openings: one tile per repertoire slot (As White / vs 1.e4 / vs 1.d4), in the opening's style color.
+  const col = (x, label, sub, color) => {
+    const inner = `<small>${label}</small><b>${Math.round(x.est)}</b>${sub ? `<span>${sub}</span>` : ''}`;
+    return link(x) ? `<a class="ors-col" href="${link(x)}" style="--c:${color}">${inner}</a>` : `<div class="ors-col" style="--c:${color}">${inner}</div>`;
+  };
+  let cols = '';
+  let more = '';
   if (tr === 'openings' && catalogs.openings) {
     const cat = catalogs.openings;
-    const avg = Math.round(sum(units.map((u) => u.est)) / units.length); // your Openings rating
-    const cols = cat.slots.map((slot) => {
+    cols = cat.slots.map((slot) => {
       const x = units.find((u) => cat.themes.find((t) => `openings:${t.key}` === u.unit)?.slot === slot.key);
-      if (!x) return '';
-      const t = cat.themes.find((th) => `openings:${th.key}` === x.unit);
-      return `<a class="ors-col" href="${hrefTheme(t.key, tr)}" style="--c:${optColor(t)}">
-        <small>${esc(slot.name)}</small>
-        <b>${Math.round(x.est)}</b>
-        <span>${esc(t.opening)}</span>
-      </a>`;
+      const t = x && cat.themes.find((th) => `openings:${th.key}` === x.unit);
+      return t ? col(x, esc(slot.name), esc(t.opening), optColor(t)) : '';
     }).join('');
-    if (cols) return `<div class="op-ratings" title="${ratingHelp(tr)}">
-      <div class="ors-main"><small>Openings rating</small><b>${avg}</b></div>${cols}</div>`;
+  } else if (units.length <= 3) {
+    cols = units.map((x) => col(x, name(x), '', CAT_LOOK[tr].color)).join('');
+  } else {
+    const sorted = [...units].sort((a, b) => b.est - a.est);
+    cols = col(sorted[0], 'Strongest', name(sorted[0]), 'var(--good-ink, #30d158)') + col(sorted.at(-1), 'Weakest', name(sorted.at(-1)), '#ff9f0a');
+    more = `<details class="us-all ors-all" style="--cat:${CAT_LOOK[tr].color}"><summary>All ${units.length} sections</summary>
+      <ul class="pl-units">${sorted.map((x) => `<li class="ok">${link(x) ? `<a class="us-row" href="${link(x)}">` : '<div class="us-row">'}<span>${name(x)}</span><b>${Math.round(x.est)}</b>${link(x) ? '</a>' : '</div>'}</li>`).join('')}</ul>
+    </details>`;
   }
-  if (units.length <= 3) {
-    return `<div class="unit-summary" ${style}>${units.map((x) => tag(x, 'us-stat', `<small>${name(x)}</small><b>${Math.round(x.est)}</b>`)).join('')}</div>`;
-  }
-  const sorted = [...units].sort((a, b) => b.est - a.est);
-  return `<div class="unit-summary" ${style}>
-    ${stat('Strongest', sorted[0], 'best')}${stat('Weakest', sorted.at(-1), 'worst')}
-    <details class="us-all"><summary>All ${units.length} sections</summary>
-      <ul class="pl-units">${sorted.map((x) => `<li class="ok">${tag(x, 'us-row', `<span>${name(x)}</span><b>${Math.round(x.est)}</b>`)}</li>`).join('')}</ul>
-    </details>
-  </div>`;
+  return `<div class="op-ratings-wrap"><div class="op-ratings" title="${ratingHelp(tr)}">
+    <div class="ors-main"><small>${L} rating</small><b>${main}</b></div>${cols}</div>${more}</div>`;
 }
 // Pieces on the board other than kings and pawns, both sides together.
 const endgamePieces = (fen) => (fen.split(' ')[0].match(/[qrbnQRBN]/g) || []).length;
