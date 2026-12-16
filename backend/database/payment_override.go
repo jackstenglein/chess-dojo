@@ -3,6 +3,8 @@ package database
 import (
 	"strings"
 	"time"
+
+	"github.com/aws/aws-sdk-go/aws"
 )
 
 const (
@@ -110,4 +112,20 @@ func ExpirePaymentOverrideIfNeeded(repo UserUpdater, username string, user *User
 		return user, err
 	}
 	return newUser, nil
+}
+
+// PreserveStripeUpdateDuringOverride returns update unchanged unless the user is on an active OVERRIDE.
+// In that case, it saves the Stripe billing in the preserved fields instead, which keeps the complimentary
+// access and lets the up-to-date Stripe subscription be restored when the override ends.
+func PreserveStripeUpdateDuringOverride(user *User, update *UserUpdate, now time.Time) *UserUpdate {
+	if user == nil || update.PaymentInfo == nil || !IsPaymentOverrideActive(user.PaymentInfo, now) {
+		return update
+	}
+
+	pi := *user.PaymentInfo
+	pi.PreservedCustomerId = update.PaymentInfo.CustomerId
+	pi.PreservedSubscriptionId = update.PaymentInfo.SubscriptionId
+	pi.PreservedSubscriptionStatus = aws.StringValue(update.SubscriptionStatus)
+	pi.PreservedSubscriptionTier = aws.StringValue(update.SubscriptionTier)
+	return &UserUpdate{PaymentInfo: &pi}
 }
