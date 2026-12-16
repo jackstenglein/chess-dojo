@@ -1730,3 +1730,41 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
 .result-session .rs-head { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
 .result-card > .controls { margin-top: 24px; }
 .clock[hidden] { display: none; }
+/* Dashboard: the next-update line sits at the bottom of the overall rating card. */
+.ov-hero .hr-next { margin: 8px 0 0; text-align: center; white-space: normal; cursor: auto; }
+.hub-ratings > .ov-hero:first-child { margin-top: 0; }
+/* Openings rank card: one tile per repertoire slot, tinted with the opening's style color. */
+.op-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.op-tile { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px 12px; border-radius: 14px; text-decoration: none; color: var(--text);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 16%, transparent), color-mix(in srgb, var(--c) 4%, transparent));
+  border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); transition: transform .15s, border-color .15s; }
+.op-tile:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+.opt-slot { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.opt-slot i { font-style: normal; font-size: 15px; color: var(--c); letter-spacing: 0; }
+.opt-name { font-size: 14px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt-r { font-family: ui-rounded, "SF Pro Rounded", var(--font-display); font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--c); font-variant-numeric: tabular-nums; }
+.opt-d { font-size: 12px; color: var(--muted); }
+.opt-d.up { color: var(--good-ink, #30d158); }
+.opt-d.down { color: #ff9f0a; }
+.rank-road .op-tiles { border-top: 0; padding-top: 0; margin: 0 0 16px; }
+.op-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 520px) { .op-tiles { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .op-tiles { grid-template-columns: 1fr; } }
+.op-tile { padding: 12px 14px 10px; }
+.opt-d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Openings rank card, top: your Openings rating, then each repertoire slot, one clean strip. */
+.op-ratings { display: grid; grid-template-columns: 1.15fr repeat(3, minmax(0, 1fr)); margin: -4px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--sep); }
+.op-ratings > * { display: flex; flex-direction: column; gap: 2px; padding: 2px 18px; min-width: 0; text-decoration: none; color: var(--text); }
+.op-ratings > * + * { border-left: 1px solid var(--sep); }
+.op-ratings > :first-child { padding-left: 0; }
+.op-ratings small { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.op-ratings b { font-family: ui-rounded, "SF Pro Rounded", var(--font-display); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ors-main b { font-size: 40px; color: var(--good); }
+.ors-col b { font-size: 26px; color: var(--c); margin-top: 6px; }
+.ors-col span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ors-col:hover span { color: var(--text); }
+@media (max-width: 640px) {
+  .op-ratings { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+  .ors-main { grid-column: 1 / -1; padding: 0 !important; }
+  .op-ratings > :nth-child(2) { border-left: 0; padding-left: 0; }
+}
