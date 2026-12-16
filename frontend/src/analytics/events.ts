@@ -103,6 +103,7 @@ export enum EventType {
     OpeningDrillComplete = 'opening_drill_complete',
     OpeningAddFromGame = 'opening_add_from_game',
     OpeningFromCourse = 'opening_from_course',
+    OpeningImportPgn = 'opening_import_pgn',
 
     /** Signifies a user has begun a checkout. */
     BeginCheckout = 'begin_checkout',

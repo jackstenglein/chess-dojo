@@ -5,6 +5,7 @@ import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useReconcile } from '@/board/Board';
 import { ResultGraph } from '@/board/pgn/explorer/Database';
 import { useChess } from '@/board/pgn/PgnBoard';
+import { restorePgn } from '@/board/pgn/restorePgn';
 import { Link } from '@/components/navigation/Link';
 import useGame from '@/context/useGame';
 import {
@@ -14,7 +15,7 @@ import {
     OpeningCallerRole,
     OpeningRepertoire,
 } from '@/database/openings';
-import { restorePgn } from '@/board/pgn/restorePgn';
+import { Chess, EventType, Move, type Event } from '@jackstenglein/chess';
 import {
     computeRepertoireCoverageCompletion,
     detectGapsAtPosition,
@@ -34,7 +35,6 @@ import {
     normalizeOpeningFen,
     siblingMoves,
 } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
-import { Chess, EventType, Move, type Event } from '@jackstenglein/chess';
 import {
     Alert,
     Button,
@@ -51,7 +51,8 @@ import {
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listMutedCoverageRows } from './coverageTableRows';
-import FromCourseDialog from './FromCourseDialog';
+import ImportDialog from './ImportDialog';
+import { mergeImportedPgns } from './importPgn';
 
 /** Wait for a burst of editor moves to settle before rescanning coverage. */
 const LIVE_PGN_DEBOUNCE_MS = 400;
@@ -117,10 +118,7 @@ export function seekToCoverageFen(chess: Chess, targetFen: string): boolean {
  * Opponent-to-move FENs along the mainline continuation after the current move
  * (excludes the current position).
  */
-export function mainlineOpponentFensAfterCurrent(
-    chess: Chess,
-    ourSide: 'w' | 'b',
-): string[] {
+export function mainlineOpponentFensAfterCurrent(chess: Chess, ourSide: 'w' | 'b'): string[] {
     const fens: string[] = [];
     let cursor: Move | null =
         chess.currentMove() === null ? chess.firstMove() : (chess.currentMove()?.next ?? null);
@@ -161,7 +159,7 @@ export default function CoveragePanel({
     const [livePgn, setLivePgn] = useState(repertoire.pgn);
     /** PGN the current `scan` was computed from. */
     const [scannedPgn, setScannedPgn] = useState('');
-    const [fromCourseOpen, setFromCourseOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const scanKeyRef = useRef('');
 
     const dismissed = useMemo(() => repertoire.ignoredGaps ?? [], [repertoire.ignoredGaps]);
@@ -290,9 +288,7 @@ export default function CoveragePanel({
         if (scan.length === 0 || !scannedPgn.trim()) {
             return null;
         }
-        const explorerByFen = new Map(
-            scan.map((node) => [node.fen, node.explorerMoves] as const),
-        );
+        const explorerByFen = new Map(scan.map((node) => [node.fen, node.explorerMoves] as const));
         const positionGamesByFen = new Map(
             scan.map((node) => [node.fen, node.positionGames] as const),
         );
@@ -556,6 +552,40 @@ export default function CoveragePanel({
         });
     };
 
+    /**
+     * Merges PGN text into the live editor tree (not the last autosave, so unsaved edits are
+     * kept), then saves it. The board is rolled back if the save is rejected, e.g. by the free
+     * move cap.
+     */
+    const onImportPgn = async (text: string) => {
+        if (!chess) {
+            throw new Error('The board is not ready yet');
+        }
+        const previousPgn = chess.renderPgn();
+        const { pgn, games } = mergeImportedPgns(previousPgn, text);
+
+        restorePgn(chess, pgn);
+        setLivePgn(pgn);
+        reconcile();
+        try {
+            const resp = await api.updateOpening(repertoire.owner, repertoire.id, {
+                pgn,
+                expectedUpdatedAt: repertoire.updatedAt,
+            });
+            onUpdated(resp.data.repertoire);
+            onBudgetUpdated?.({
+                colorMoveCount: resp.data.colorMoveCount,
+                colorCap: resp.data.colorCap,
+            });
+        } catch (err) {
+            restorePgn(chess, previousPgn);
+            setLivePgn(previousPgn);
+            reconcile();
+            throw err;
+        }
+        return { games };
+    };
+
     const restore = (key: string) => {
         request.onStart();
         api.updateIgnoredGaps(repertoire.owner, repertoire.id, { remove: [key] })
@@ -596,271 +626,264 @@ export default function CoveragePanel({
 
     return (
         <>
-        <Stack spacing={1.5} sx={{ p: 1.5, height: 1, overflow: 'auto' }}>
-            <RequestSnackbar request={request} />
+            <Stack spacing={1.5} sx={{ p: 1.5, height: 1, overflow: 'auto' }}>
+                <RequestSnackbar request={request} />
 
-            <Stack spacing={0.5}>
-                <Typography variant='h6'>{repertoire.name}</Typography>
-                <Typography variant='body2' color='text.secondary'>
-                    {repertoire.color} · {repertoire.moveCount} moves
-                    {colorCap !== null ? ` · color ${colorMoveCount}/${colorCap}` : ''}
-                    {accessRole ? ` · ${accessRole}` : ''}
-                    {canEdit ? ' · autosaves' : ''}
-                </Typography>
-            </Stack>
+                <Stack spacing={0.5}>
+                    <Typography variant='h6'>{repertoire.name}</Typography>
+                    <Typography variant='body2' color='text.secondary'>
+                        {repertoire.color} · {repertoire.moveCount} moves
+                        {colorCap !== null ? ` · color ${colorMoveCount}/${colorCap}` : ''}
+                        {accessRole ? ` · ${accessRole}` : ''}
+                        {canEdit ? ' · autosaves' : ''}
+                    </Typography>
+                </Stack>
 
-            <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
-                <Button component={Link} href='/openings' variant='outlined' size='small'>
-                    All openings
-                </Button>
-                <Button
-                    component={Link}
-                    href={`/openings/drill?owner=${repertoire.owner}&id=${repertoire.id}`}
-                    variant='outlined'
-                    size='small'
-                >
-                    Drill
-                </Button>
-                <Button
-                    component={Link}
-                    href={`/openings/${repertoire.owner}/${repertoire.id}/practice`}
-                    variant='outlined'
-                    size='small'
-                >
-                    Spar
-                </Button>
-                <Button
-                    variant='outlined'
-                    size='small'
-                    disabled={!isOwner}
-                    onClick={onShare}
-                >
-                    Share
-                </Button>
-                {canEdit && (
+                <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
+                    <Button component={Link} href='/openings' variant='outlined' size='small'>
+                        All openings
+                    </Button>
                     <Button
+                        component={Link}
+                        href={`/openings/drill?owner=${repertoire.owner}&id=${repertoire.id}`}
                         variant='outlined'
                         size='small'
-                        onClick={() => setFromCourseOpen(true)}
                     >
-                        From course
+                        Drill
                     </Button>
-                )}
-            </Stack>
-
-            {!canEdit && (
-                <Alert severity='info'>
-                    View-only. Owner and Editors can edit moves, comments, and NAGs.
-                </Alert>
-            )}
-
-            <Typography variant='subtitle1'>Coverage</Typography>
-            <Stack
-                direction='row'
-                spacing={1}
-                sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
-            >
-                <Typography variant='body2'>Cover positions I will play in at least</Typography>
-                <Tooltip title='Minimum cumulative % of games (from the start position) for a move to count as a gap or affect completion'>
-                    <TextField
+                    <Button
+                        component={Link}
+                        href={`/openings/${repertoire.owner}/${repertoire.id}/practice`}
+                        variant='outlined'
                         size='small'
-                        variant='standard'
-                        type='number'
-                        value={thresholdDraft}
-                        disabled={!canEdit || request.isLoading()}
-                        onChange={(e) => setThresholdDraft(e.target.value)}
-                        onBlur={saveThreshold}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                (e.target as HTMLInputElement).blur();
-                            }
-                        }}
-                        slotProps={{
-                            htmlInput: {
-                                min: 0,
-                                max: 100,
-                                step: 0.5,
-                                'aria-label': 'Coverage threshold percent',
-                                style: { textAlign: 'center' },
-                            },
-                        }}
-                        sx={{ width: 56 }}
-                    />
-                </Tooltip>
-                <Typography variant='body2'>percent of games</Typography>
-                {canEdit && Number(thresholdDraft) !== xPercent && (
-                    <Button size='small' onClick={saveThreshold} disabled={request.isLoading()}>
-                        Apply
+                    >
+                        Spar
                     </Button>
+                    <Button variant='outlined' size='small' disabled={!isOwner} onClick={onShare}>
+                        Share
+                    </Button>
+                    {canEdit && (
+                        <Button variant='outlined' size='small' onClick={() => setImportOpen(true)}>
+                            Import
+                        </Button>
+                    )}
+                </Stack>
+
+                {!canEdit && (
+                    <Alert severity='info'>
+                        View-only. Owner and Editors can edit moves, comments, and NAGs.
+                    </Alert>
                 )}
-            </Stack>
-            <Stack spacing={1}>
-                {!isOpponentToMove && (
-                    <Typography variant='body2' color='text.secondary'>
-                        Step to a position where your opponent is to move to see coverage.
-                    </Typography>
-                )}
-                {isOpponentToMove && scanning && !current && (
-                    <Typography variant='body2'>Loading coverage…</Typography>
-                )}
-                {isOpponentToMove && !scanning && tableRows.length === 0 && (
+
+                <Typography variant='subtitle1'>Coverage</Typography>
+                <Stack
+                    direction='row'
+                    spacing={1}
+                    sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
+                >
+                    <Typography variant='body2'>Cover positions I will play in at least</Typography>
+                    <Tooltip title='Minimum cumulative % of games (from the start position) for a move to count as a gap or affect completion'>
+                        <TextField
+                            size='small'
+                            variant='standard'
+                            type='number'
+                            value={thresholdDraft}
+                            disabled={!canEdit || request.isLoading()}
+                            onChange={(e) => setThresholdDraft(e.target.value)}
+                            onBlur={saveThreshold}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    (e.target as HTMLInputElement).blur();
+                                }
+                            }}
+                            slotProps={{
+                                htmlInput: {
+                                    min: 0,
+                                    max: 100,
+                                    step: 0.5,
+                                    'aria-label': 'Coverage threshold percent',
+                                    style: { textAlign: 'center' },
+                                },
+                            }}
+                            sx={{ width: 56 }}
+                        />
+                    </Tooltip>
+                    <Typography variant='body2'>percent of games</Typography>
+                    {canEdit && Number(thresholdDraft) !== xPercent && (
+                        <Button size='small' onClick={saveThreshold} disabled={request.isLoading()}>
+                            Apply
+                        </Button>
+                    )}
+                </Stack>
+                <Stack spacing={1}>
+                    {!isOpponentToMove && (
+                        <Typography variant='body2' color='text.secondary'>
+                            Step to a position where your opponent is to move to see coverage.
+                        </Typography>
+                    )}
+                    {isOpponentToMove && scanning && !current && (
+                        <Typography variant='body2'>Loading coverage…</Typography>
+                    )}
+                    {isOpponentToMove && !scanning && tableRows.length === 0 && (
                         <Typography color='text.secondary'>
                             No qualifying opponent moves here.
                         </Typography>
                     )}
-                {isOpponentToMove && tableRows.length > 0 && (
-                    <Table size='small'>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Move</TableCell>
-                                <TableCell align='right'>
-                                    <Tooltip title='Share of all games from the starting position (path probability × local share)'>
-                                        <span>Cumulative %</span>
-                                    </Tooltip>
-                                </TableCell>
-                                <TableCell align='right'>
-                                    <Tooltip title='Share of games within this position only'>
-                                        <span>Here %</span>
-                                    </Tooltip>
-                                </TableCell>
-                                <TableCell>Results</TableCell>
-                                <TableCell sx={{ minWidth: 100 }}>
-                                    <Tooltip title='Share of qualifying deeper opponent moves that already have a repertoire reply'>
-                                        <span>Completion</span>
-                                    </Tooltip>
-                                </TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {tableRows.map(({ row, state }) => (
-                                <TableRow
-                                    key={row.key}
-                                    hover
-                                    onClick={() => onClickRow(row)}
-                                    onMouseEnter={() => onHoverRow(row)}
-                                    onMouseLeave={clearHoverArrow}
-                                    sx={{
-                                        cursor: 'pointer',
-                                        ...(state !== 'active' && {
-                                            '& .MuiTableCell-root': { color: 'text.disabled' },
-                                        }),
-                                    }}
-                                >
-                                    <TableCell>{row.san}</TableCell>
+                    {isOpponentToMove && tableRows.length > 0 && (
+                        <Table size='small'>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>Move</TableCell>
                                     <TableCell align='right'>
-                                        {row.percent.toFixed(1)}%
+                                        <Tooltip title='Share of all games from the starting position (path probability × local share)'>
+                                            <span>Cumulative %</span>
+                                        </Tooltip>
                                     </TableCell>
                                     <TableCell align='right'>
-                                        {row.localPercent.toFixed(1)}%
+                                        <Tooltip title='Share of games within this position only'>
+                                            <span>Here %</span>
+                                        </Tooltip>
                                     </TableCell>
-                                    <TableCell sx={{ minWidth: 120, opacity: state === 'active' ? 1 : 0.5 }}>
-                                        <ResultGraph
-                                            totalGames={row.games}
-                                            resultCount={{
-                                                white: row.white,
-                                                draws: row.draws,
-                                                black: row.black,
-                                                analysis: 0,
-                                            }}
-                                        />
-                                    </TableCell>
+                                    <TableCell>Results</TableCell>
                                     <TableCell sx={{ minWidth: 100 }}>
-                                        {state === 'dismissed' ? (
-                                            <Button
-                                                size='small'
-                                                disabled={request.isLoading()}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    restore(row.key);
-                                                }}
-                                            >
-                                                Restore
-                                            </Button>
-                                        ) : state === 'belowThreshold' ? (
-                                            <Tooltip
-                                                title={`Below the ${xPercent}% / ${COVERAGE_MIN_GAMES}-game filters; not counted as a gap or in completion`}
-                                            >
-                                                <span>—</span>
-                                            </Tooltip>
-                                        ) : (
-                                            <CompletionCell
-                                                row={row}
-                                                onDismiss={() => dismiss(row)}
-                                            />
-                                        )}
+                                        <Tooltip title='Share of qualifying deeper opponent moves that already have a repertoire reply'>
+                                            <span>Completion</span>
+                                        </Tooltip>
                                     </TableCell>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                )}
+                            </TableHead>
+                            <TableBody>
+                                {tableRows.map(({ row, state }) => (
+                                    <TableRow
+                                        key={row.key}
+                                        hover
+                                        onClick={() => onClickRow(row)}
+                                        onMouseEnter={() => onHoverRow(row)}
+                                        onMouseLeave={clearHoverArrow}
+                                        sx={{
+                                            cursor: 'pointer',
+                                            ...(state !== 'active' && {
+                                                '& .MuiTableCell-root': { color: 'text.disabled' },
+                                            }),
+                                        }}
+                                    >
+                                        <TableCell>{row.san}</TableCell>
+                                        <TableCell align='right'>
+                                            {row.percent.toFixed(1)}%
+                                        </TableCell>
+                                        <TableCell align='right'>
+                                            {row.localPercent.toFixed(1)}%
+                                        </TableCell>
+                                        <TableCell
+                                            sx={{
+                                                minWidth: 120,
+                                                opacity: state === 'active' ? 1 : 0.5,
+                                            }}
+                                        >
+                                            <ResultGraph
+                                                totalGames={row.games}
+                                                resultCount={{
+                                                    white: row.white,
+                                                    draws: row.draws,
+                                                    black: row.black,
+                                                    analysis: 0,
+                                                }}
+                                            />
+                                        </TableCell>
+                                        <TableCell sx={{ minWidth: 100 }}>
+                                            {state === 'dismissed' ? (
+                                                <Button
+                                                    size='small'
+                                                    disabled={request.isLoading()}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        restore(row.key);
+                                                    }}
+                                                >
+                                                    Restore
+                                                </Button>
+                                            ) : state === 'belowThreshold' ? (
+                                                <Tooltip
+                                                    title={`Below the ${xPercent}% / ${COVERAGE_MIN_GAMES}-game filters; not counted as a gap or in completion`}
+                                                >
+                                                    <span>—</span>
+                                                </Tooltip>
+                                            ) : (
+                                                <CompletionCell
+                                                    row={row}
+                                                    onDismiss={() => dismiss(row)}
+                                                />
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
 
-                {(positionGames !== undefined || scanning) && (
-                    <Typography variant='caption' color='text.secondary'>
-                        {positionGames !== undefined
-                            ? `${positionGames.toLocaleString()} games · Lichess Database`
-                            : ''}
-                        {scanning ? `${positionGames !== undefined ? ' · ' : ''}scanning repertoire…` : ''}
-                    </Typography>
-                )}
+                    {(positionGames !== undefined || scanning) && (
+                        <Typography variant='caption' color='text.secondary'>
+                            {positionGames !== undefined
+                                ? `${positionGames.toLocaleString()} games · Lichess Database`
+                                : ''}
+                            {scanning
+                                ? `${positionGames !== undefined ? ' · ' : ''}scanning repertoire…`
+                                : ''}
+                        </Typography>
+                    )}
 
-                <Stack spacing={1} sx={{ pt: 1 }}>
-                    <NavButton
-                        label='Go to biggest gap in repertoire'
-                        disabledReason={
-                            scanning
-                                ? 'Scanning repertoire…'
-                                : !biggest
-                                  ? 'No undismissed gaps in this repertoire'
-                                  : undefined
-                        }
-                        onClick={() => goTo(biggest)}
-                    />
-                    <NavButton
-                        label='Go to next gap in this line'
-                        disabledReason={
-                            scanning
-                                ? 'Scanning repertoire…'
-                                : !nextInLine
-                                  ? 'No further gap in this line'
-                                  : undefined
-                        }
-                        onClick={() => goTo(nextInLine)}
-                    />
-                    <NavButton
-                        label='Go to first gap in repertoire'
-                        disabledReason={
-                            scanning
-                                ? 'Scanning repertoire…'
-                                : !first
-                                  ? 'No undismissed gaps in this repertoire'
-                                  : undefined
-                        }
-                        onClick={() => goTo(first)}
-                    />
+                    <Stack spacing={1} sx={{ pt: 1 }}>
+                        <NavButton
+                            label='Go to biggest gap in repertoire'
+                            disabledReason={
+                                scanning
+                                    ? 'Scanning repertoire…'
+                                    : !biggest
+                                      ? 'No undismissed gaps in this repertoire'
+                                      : undefined
+                            }
+                            onClick={() => goTo(biggest)}
+                        />
+                        <NavButton
+                            label='Go to next gap in this line'
+                            disabledReason={
+                                scanning
+                                    ? 'Scanning repertoire…'
+                                    : !nextInLine
+                                      ? 'No further gap in this line'
+                                      : undefined
+                            }
+                            onClick={() => goTo(nextInLine)}
+                        />
+                        <NavButton
+                            label='Go to first gap in repertoire'
+                            disabledReason={
+                                scanning
+                                    ? 'Scanning repertoire…'
+                                    : !first
+                                      ? 'No undismissed gaps in this repertoire'
+                                      : undefined
+                            }
+                            onClick={() => goTo(first)}
+                        />
+                    </Stack>
                 </Stack>
             </Stack>
-        </Stack>
-        {canEdit && (
-            <FromCourseDialog
-                repertoire={repertoire}
-                open={fromCourseOpen}
-                onClose={() => setFromCourseOpen(false)}
-                onUpdated={onFromCourseMerged}
-                colorCap={colorCap}
-            />
-        )}
+            {canEdit && (
+                <ImportDialog
+                    repertoire={repertoire}
+                    open={importOpen}
+                    onClose={() => setImportOpen(false)}
+                    onUpdated={onFromCourseMerged}
+                    onImportPgn={onImportPgn}
+                    colorCap={colorCap}
+                />
+            )}
         </>
     );
 }
 
-function CompletionCell({
-    row,
-    onDismiss,
-}: {
-    row: CoverageMoveRow;
-    onDismiss: () => void;
-}) {
+function CompletionCell({ row, onDismiss }: { row: CoverageMoveRow; onDismiss: () => void }) {
     if (row.kind === 'gap') {
         return (
             <Button
