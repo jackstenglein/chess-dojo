@@ -16,6 +16,7 @@ import { Alert, Box, Button, Stack, Typography, useMediaQuery, useTheme } from '
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DrillCardBoard, { type DrillBoardStatusInfo, type DrillGrade } from './DrillCardBoard';
+import { planDrillCredits } from './drillCredit';
 import DrillSettings, { useDrillPauseMode } from './DrillSettings';
 import {
     drillGradeIsCorrect,
@@ -245,22 +246,48 @@ export default function DrillSession() {
             const minutes = Math.max(1, minutesSpent);
             completeRequest.onStart();
             const logTime = async () => {
-                if (!requirementId) {
+                if (requirementId) {
+                    const requirement =
+                        requirements.find((r) => r.id === requirementId) ??
+                        (await api.getRequirement(requirementId)).data;
+                    await api.updateUserProgress(
+                        buildOpeningProgressUpdate({
+                            cohort: user.dojoCohort,
+                            requirement,
+                            progress: user.progress?.[requirementId],
+                            minutes,
+                            countIncrement: Math.max(1, items.length),
+                            notes: 'Openings drill',
+                        }),
+                    );
                     return;
                 }
-                const requirement =
-                    requirements.find((r) => r.id === requirementId) ??
-                    (await api.getRequirement(requirementId)).data;
-                await api.updateUserProgress(
-                    buildOpeningProgressUpdate({
-                        cohort: user.dojoCohort,
-                        requirement,
-                        progress: user.progress?.[requirementId],
-                        minutes,
-                        countIncrement: Math.max(1, items.length),
-                        notes: 'Openings drill',
-                    }),
-                );
+
+                const cardsByRepertoire = new Map<string, number>();
+                for (const item of items) {
+                    const key = `${item.repertoireOwner}/${item.repertoireId}`;
+                    cardsByRepertoire.set(key, (cardsByRepertoire.get(key) ?? 0) + 1);
+                }
+                const credits = planDrillCredits({
+                    username: user.username,
+                    cohort: user.dojoCohort,
+                    minutes,
+                    cardsByRepertoire,
+                    repertoires: pgnCache.current,
+                    requirements,
+                });
+                for (const credit of credits) {
+                    await api.updateUserProgress(
+                        buildOpeningProgressUpdate({
+                            cohort: user.dojoCohort,
+                            requirement: credit.requirement,
+                            progress: user.progress?.[credit.requirement.id],
+                            minutes: credit.minutes,
+                            countIncrement: credit.cards,
+                            notes: `Openings drill: ${credit.repertoireName}`,
+                        }),
+                    );
+                }
             };
             logTime()
                 .then(() => {
