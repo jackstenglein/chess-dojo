@@ -5764,7 +5764,9 @@ function openReview(p, n) {
   node.querySelectorAll('.rv-mv').forEach((b) => (b.onclick = () => show(Number(b.dataset.i))));
   node.querySelector('.rv-x').onclick = closeReview;
   node.querySelector('.rv-close').onclick = closeReview;
-  node.onclick = (e) => e.target === node && closeReview();
+  // A click on the backdrop closes it. (No return value: returning false from onclick would cancel
+  // every other click in the window, like Open on Lichess.)
+  node.onclick = (e) => { if (e.target === node) closeReview(); };
   node.querySelector('#rvAnalyze')?.addEventListener('click', () => {
     askHost('analyze', { fen: p.fen, moves: p.moves, orientation: solver, title: `Puzzle ${p.id} · ${p.rating}` }).catch(() => toast('Couldn’t open the analysis board'));
   });
@@ -6218,7 +6220,7 @@ function playRun(run) {
     $pips.querySelectorAll('.pip.rv').forEach((pip) => {
       const go = () => openReview(run.puzzles[Number(pip.dataset.i)], Number(pip.dataset.i) + 1);
       pip.onclick = go;
-      pip.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go());
+      pip.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     });
   };
   const status = (cls, html) => {
