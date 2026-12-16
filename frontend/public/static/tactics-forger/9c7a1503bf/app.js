@@ -1137,6 +1137,7 @@ function rankRoad(trk = track) {
   const ri = RANKS.indexOf(rp.rank);
   return `<div class="rank-road">
     ${tr.calibrated ? unitSummary(trk) : ''}
+    <div class="rr-main"><div class="rr-left">
     <div class="rr-head">
       <span class="rank-icon" title="${rp.rank[2]}: ${rp.rank[3]}">${rankIcon(rp.rank[1], 40)}</span>
       <div class="rr-title"><small>Your ${L} rank</small><b>${rp.rank[2]}</b></div>
@@ -1147,9 +1148,10 @@ function rankRoad(trk = track) {
         : '<b>Top rank reached</b>'}</div>
     </div>
     ${rp.next ? `<div class="reqs">
-      <div class="pp-wrap" tabindex="0">${reqBar(`${L} XP → ${rp.next[2]} <span class="pp-i" aria-hidden="true">ⓘ</span>`, Math.round(rp.xp), rp.need, rp.frac, false)}${xpHelp(L)}</div>
+      <div class="pp-wrap" tabindex="0">${reqBar(`<b class="xp-togo">${rp.toGo.toLocaleString()} XP</b> to ${rp.next[2]} <span class="pp-i" aria-hidden="true">ⓘ</span>`, Math.round(rp.xp), rp.need, rp.frac, false)}${xpHelp(L)}</div>
     </div>` : ''}
-    <details class="rr-all"><summary>All ranks</summary>
+    </div>${trk === track ? nextUpBox() : ''}</div>
+    <details class="rr-all" data-tr="${trk}" ${lsGet(`${ALL_RANKS_KEY}.${trk}`) === '1' ? 'open' : ''}><summary>All ranks</summary>
       <div class="rr-steps">${RANKS.map((rk, i) => rankStep(rk, i, ri, trk)).join('')}</div></details>
   </div>`;
 }
@@ -2130,13 +2132,18 @@ const strengthColor = (score) => `hsl(${Math.round(Math.min(100, Math.max(0, sco
 // rating; before that, the first uncleared set in the stage you're working on.
 function nextUp() {
   const rt = trackRating(track);
+  if (track === 'openings' && !rt.calibrated) return null;
   if (rt.calibrated) {
     const eng = ratingEngine();
     const r = rt.rating ?? 0;
     const want = track === 'tactics' ? (r < 1000 ? 0 : r < 1500 ? 1 : 2) : 0;
-    const order = [...STAGES.keys()].filter((si) => si >= want).concat([...STAGES.keys()].filter((si) => si < want).reverse());
-    for (const si of order) {
-      for (const key of stageProgress(si).keys) {
+    // Openings: your repertoire, weakest opening first.
+    const est = (k) => (eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : r);
+    const groups = track === 'openings'
+      ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k)).sort((a, b) => est(a) - est(b))]
+      : [...STAGES.keys()].filter((si) => si >= want).concat([...STAGES.keys()].filter((si) => si < want).reverse()).map((si) => stageProgress(si).keys);
+    for (const keys of groups) {
+      for (const key of keys) {
         const meta = themeMeta(key);
         const tp = store()[key];
         const u = unitOf(track, key);
@@ -2155,6 +2162,16 @@ function nextUp() {
   const meta = themeMeta(key);
   const flat = nextFlat(store()[key], meta.sets);
   return { key, flat, meta, band: bandOfFlat(meta, flat) };
+}
+// In each tab's rank card, right of your rank and XP: the next set, one button to play it.
+function nextUpBox() {
+  if (!trackRating(track).calibrated) return '';
+  const n = nextUp();
+  if (!n) return '';
+  return `<div class="rr-up" style="--cat:${CAT_LOOK[track].color}">
+    <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span>
+    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">Continue solving</a>
+  </div>`;
 }
 // Top of the Middlegames / Endgames page: one button that picks up where you left off.
 function continueBar() {
@@ -2199,8 +2216,7 @@ function showHome() {
       ${locked ? '' : startCard(track)}
       ${calibrationCard(track)}
       ${rankRoad()}
-      ${locked ? '' : continueBar()}
-      ${locked ? '' : startLink(track)}
+      ${locked || trackRating(track).calibrated ? '' : continueBar()}
       <div class="ring-hero"></div>
       ${locked ? `<div class="lock-cta">${ICON.lock}<b>Unlocks after your placement</b><span>Your result sets where your ladder starts, so you skip puzzles that are too easy.</span></div>` : ''}
       <div class="dash">
@@ -2271,10 +2287,11 @@ function showHome() {
       </div>`;
     }).join('');
     hero.innerHTML = `
+      <div class="ring-top">
       <div class="ring-mode seg-tabs small" role="tablist" aria-label="Ring shows">
         <button type="button" data-mode="progress" class="${strong ? '' : 'on'}">Progress</button>
         <button type="button" data-mode="strengths" class="${strong ? 'on' : ''}">Strengths</button>
-      </div>
+      </div>${tabLocked(track) ? '' : startLink(track)}</div>
       <div class="ring-tabs" role="tablist">
         ${STAGES.map((st, i) => {
           const p2 = stageProgress(i);
@@ -3631,6 +3648,26 @@ function unitChips(tr) {
 // Top of a rated tab's rank card: the tab rating, then its sections, one strip. Openings: one column
 // per repertoire slot in the opening's style color. Middlegames: tactical themes and checkmates.
 // Endgames (nine sections): strongest and weakest, with the full list one click away.
+// A tab's Accuracy (last 100) and Performance (since the last update), as on its dashboard card.
+function tabAccPerf(tr) {
+  const su = sinceUpdate(tr), d = su.n ? su.perf - trackRating(tr).rating : 0;
+  return `<div class="cc-stats">
+    ${(() => {
+      const acc = recentAccuracy(tr), prev = previousAccuracy(tr);
+      const pts = acc != null && prev != null ? Math.round((acc - prev) * 100) : 0;
+      const tip = `Average score over your last ${RECENT_N} ${TRACKS[tr].label} puzzles. It changes after every puzzle; the rating changes weekly.${prev != null ? ` The ${RECENT_N} before: ${(prev * 100).toFixed(1)}%.` : ''}`;
+      return `<div title="${tip}"><small>Accuracy</small><b>${pctText(acc)}${pts ? `<span class="${pts > 0 ? 'up' : 'down'}">${pts > 0 ? '▲' : '▼'}${Math.abs(pts)}</span>` : ''}</b><em>last ${RECENT_N}</em></div>`;
+    })()}
+    <div title="The rating your ${su.n.toLocaleString()} new puzzle${su.n === 1 ? '' : 's'} point to. At the next weekly update they're added to your rating. As more Dojoers play, ratings will also be calibrated against everyone's results, so they may shift a little."><small>Performance</small><b>${su.n ? su.perf : '–'}${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}</b><em>${su.n.toLocaleString()} new</em></div>
+  </div>`;
+}
+// "All 9 sections" and "All ranks" stay open (or closed) the way you left it, across tabs and visits.
+const ALL_SECTIONS_KEY = 'tacticsLadder.allSections';
+const ALL_RANKS_KEY = 'tacticsLadder.allRanks'; // "All ranks": remembered per tab
+document.addEventListener('toggle', (e) => {
+  if (e.target.classList?.contains('ors-all')) lsSet(ALL_SECTIONS_KEY, e.target.open ? '1' : '0');
+  if (e.target.classList?.contains('rr-all')) lsSet(`${ALL_RANKS_KEY}.${e.target.dataset.tr}`, e.target.open ? '1' : '0');
+}, true);
 function unitSummary(tr) {
   const units = ratingEngine().state[tr].units.filter((x) => x.unit);
   if (!units.length) return '';
@@ -3656,12 +3693,12 @@ function unitSummary(tr) {
   } else {
     const sorted = [...units].sort((a, b) => b.est - a.est);
     cols = col(sorted[0], 'Strongest', name(sorted[0]), 'var(--good-ink, #30d158)') + col(sorted.at(-1), 'Weakest', name(sorted.at(-1)), '#ff9f0a');
-    more = `<details class="us-all ors-all" style="--cat:${CAT_LOOK[tr].color}"><summary>All ${units.length} sections</summary>
+    more = `<details class="us-all ors-all" style="--cat:${CAT_LOOK[tr].color}" ${lsGet(ALL_SECTIONS_KEY) === '1' ? 'open' : ''}><summary>All ${units.length} sections</summary>
       <ul class="pl-units">${sorted.map((x) => `<li class="ok">${link(x) ? `<a class="us-row" href="${link(x)}">` : '<div class="us-row">'}<span>${name(x)}</span><b>${Math.round(x.est)}</b>${link(x) ? '</a>' : '</div>'}</li>`).join('')}</ul>
     </details>`;
   }
   return `<div class="op-ratings-wrap"><div class="op-ratings" title="${ratingHelp(tr)}">
-    <div class="ors-main"><small>${L} rating</small><b>${main}</b></div>${cols}</div>${more}</div>`;
+    <div class="ors-main"><small>${L} rating</small><b>${main}</b></div>${cols}${tabAccPerf(tr).replace('class="cc-stats"', 'class="cc-stats ors-ap"')}</div>${more}</div>`;
 }
 // Pieces on the board other than kings and pawns, both sides together.
 const endgamePieces = (fen) => (fen.split(' ')[0].match(/[qrbnQRBN]/g) || []).length;
@@ -3835,18 +3872,7 @@ function catCard(tr, i, next) {
     ${c.done ? `<b class="cc-rating">${trackRating(tr).rating}</b>` : ''}
     ${c.done ? '' : `<div class="cc-ring">${catRing(c.have / c.total)}
       <div class="cc-center"><b>${c.have}</b><small>of ${c.total}</small></div></div>`}
-    ${c.done ? (() => {
-      const su = sinceUpdate(tr), d = su.n ? su.perf - trackRating(tr).rating : 0;
-      return `<div class="cc-stats">
-        ${(() => {
-          const acc = recentAccuracy(tr), prev = previousAccuracy(tr);
-          const pts = acc != null && prev != null ? Math.round((acc - prev) * 100) : 0;
-          const tip = `Average score over your last ${RECENT_N} ${TRACKS[tr].label} puzzles. It changes after every puzzle; the rating changes weekly.${prev != null ? ` The ${RECENT_N} before: ${(prev * 100).toFixed(1)}%.` : ''}`;
-          return `<div title="${tip}"><small>Accuracy</small><b>${pctText(acc)}${pts ? `<span class="${pts > 0 ? 'up' : 'down'}">${pts > 0 ? '▲' : '▼'}${Math.abs(pts)}</span>` : ''}</b><em>last ${RECENT_N}</em></div>`;
-        })()}
-        <div title="The rating your ${su.n.toLocaleString()} new puzzle${su.n === 1 ? '' : 's'} point to. At the next weekly update they're added to your rating. As more Dojoers play, ratings will also be calibrated against everyone's results, so they may shift a little."><small>Performance</small><b>${su.n ? su.perf : '–'}${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}</b><em>${su.n.toLocaleString()} new</em></div>
-      </div>`;
-    })() : ''}
+    ${c.done ? tabAccPerf(tr) : ''}
     <ul class="cc-units">${rows.map(([name, n, note, u, slot]) => {
       const rated = n >= c.need;
       // Rated cards: each row opens its ladder (Middlegames units span many ladders: the tab's page).
