@@ -1,7 +1,9 @@
 import { _Object } from '@aws-sdk/client-s3';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
+import { APIGatewayProxyEventV2 } from 'aws-lambda';
 import { describe, expect, it } from 'vitest';
-import { getLiveClasses } from './listRecordings';
+import { gunzipSync } from 'zlib';
+import { getLiveClasses, jsonResponse } from './listRecordings';
 import type { MeetingInfo } from './meetingInfo';
 
 const mockLectureInfo: MeetingInfo = {
@@ -126,5 +128,27 @@ describe('getLiveClasses', () => {
             { date: '2025-03-05', s3Key: 'LECTURE/test-lecture/Test (2025-03-05).mp4' },
             { date: '2025-02-27', s3Key: 'LECTURE/test-lecture/Test (2025-02-27).mp4' },
         ]);
+    });
+});
+
+describe('jsonResponse', () => {
+    const value = { classes: [{ name: 'Test Lecture' }] };
+
+    it('gzips when the client accepts it', () => {
+        const event = { headers: { 'accept-encoding': 'gzip, deflate, br' } };
+        const resp = jsonResponse(event as unknown as APIGatewayProxyEventV2, value);
+        if (typeof resp === 'string') throw new Error('expected a structured response');
+        expect(resp.headers?.['Content-Encoding']).toBe('gzip');
+        expect(resp.isBase64Encoded).toBe(true);
+        const body = gunzipSync(Buffer.from(resp.body ?? '', 'base64')).toString();
+        expect(JSON.parse(body)).toEqual(value);
+    });
+
+    it('returns plain JSON otherwise', () => {
+        const event = { headers: {} };
+        const resp = jsonResponse(event as unknown as APIGatewayProxyEventV2, value);
+        if (typeof resp === 'string') throw new Error('expected a structured response');
+        expect(resp.headers?.['Content-Encoding']).toBeUndefined();
+        expect(JSON.parse(resp.body ?? '')).toEqual(value);
     });
 });
