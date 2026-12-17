@@ -3,8 +3,13 @@ import { _Object, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { SubscriptionTier, User } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { LiveClass } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
-import { APIGatewayProxyEventV2, APIGatewayProxyHandlerV2 } from 'aws-lambda';
-import { errToApiGatewayProxyResultV2, getUserInfo, success } from '../directoryService/api';
+import {
+    APIGatewayProxyEventV2,
+    APIGatewayProxyHandlerV2,
+    APIGatewayProxyResultV2,
+} from 'aws-lambda';
+import { gzipSync } from 'zlib';
+import { errToApiGatewayProxyResultV2, getUserInfo } from '../directoryService/api';
 import {
     dynamo,
     GetItemBuilder,
@@ -20,6 +25,12 @@ const DATE_REGEX = /\d{4}-\d{2}-\d{2}/;
 
 var meetingInfos: MeetingInfo[] = [];
 
+/** How long a warm lambda reuses the class list before reading S3 and Dynamo again. */
+const CLASSES_CACHE_MS = 5 * 60 * 1000;
+
+/** The class list, before redaction, cached for the lifetime of the lambda context. */
+let cachedClasses: { fetchedAt: number; classes: LiveClass[] } | undefined;
+
 /**
  * Returns a list of class recordings found in S3.
  * @param event The event that triggered the lambda.
@@ -28,18 +39,56 @@ var meetingInfos: MeetingInfo[] = [];
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         console.log('Event: ', event);
-        const dynamoClasses: LiveClass[] = await fetchFromDynamo();
-        const meetingInfos = getMeetingInfos();
-        const command = new ListObjectsV2Command({ Bucket: S3_BUCKET });
-        const response = await S3_CLIENT.send(command);
-        const classes = getLiveClasses(response.Contents ?? [], meetingInfos);
-        classes.push(...dynamoClasses);
-        await redactRecordings(event, classes);
-        return success({ classes });
+        const [allClasses, tier] = await Promise.all([fetchClasses(), getSubscriptionTier(event)]);
+        // Redaction changes the classes, so it works on a copy of the cached list.
+        const classes = structuredClone(allClasses);
+        redactRecordings(tier, classes);
+        return jsonResponse(event, { classes });
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }
 };
+
+/**
+ * A 200 JSON response, gzipped when the client accepts it: the list of every class and
+ * recording is a few hundred KB, and API Gateway does not compress responses. Unlike
+ * success(), the body is not logged.
+ */
+export function jsonResponse(
+    event: APIGatewayProxyEventV2,
+    value: unknown,
+): APIGatewayProxyResultV2 {
+    const body = JSON.stringify(value);
+    const acceptEncoding = event.headers?.['accept-encoding'] ?? '';
+    if (/\bgzip\b/.test(acceptEncoding)) {
+        return {
+            statusCode: 200,
+            headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+            isBase64Encoded: true,
+            body: gzipSync(body).toString('base64'),
+        };
+    }
+    return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body };
+}
+
+/**
+ * Returns every live class, from S3 and Dynamo, reusing the list for a few minutes in
+ * a warm lambda.
+ */
+async function fetchClasses(): Promise<LiveClass[]> {
+    if (cachedClasses && Date.now() - cachedClasses.fetchedAt < CLASSES_CACHE_MS) {
+        return cachedClasses.classes;
+    }
+    const fetchedAt = Date.now();
+    const [dynamoClasses, s3Response] = await Promise.all([
+        fetchFromDynamo(),
+        S3_CLIENT.send(new ListObjectsV2Command({ Bucket: S3_BUCKET })),
+    ]);
+    const classes = getLiveClasses(s3Response.Contents ?? [], getMeetingInfos());
+    classes.push(...dynamoClasses);
+    cachedClasses = { fetchedAt, classes };
+    return classes;
+}
 
 async function fetchFromDynamo(): Promise<LiveClass[]> {
     let lastEvaluatedKey: Record<string, AttributeValue> | undefined = undefined;
@@ -76,21 +125,28 @@ const tiersByType: Partial<Record<SubscriptionTier, SubscriptionTier[]>> = {
 };
 
 /**
- * Redacts the recordings URL for public requests or if the user does not have a subscription.
- * The classes are modified in place.
+ * Returns the caller's subscription tier, or free for public requests.
  * @param event The event that triggered the lambda.
+ */
+async function getSubscriptionTier(event: APIGatewayProxyEventV2): Promise<SubscriptionTier> {
+    const username = getUserInfo(event).username;
+    if (!username) {
+        return SubscriptionTier.Free;
+    }
+    const user = await new GetItemBuilder<User>()
+        .key('username', username)
+        .table(USER_TABLE)
+        .send();
+    return user?.subscriptionTier ?? SubscriptionTier.Free;
+}
+
+/**
+ * Redacts the recordings URL for classes the given tier does not include.
+ * The classes are modified in place.
+ * @param tier The caller's subscription tier.
  * @param classes The list of live classes to redact.
  */
-async function redactRecordings(event: APIGatewayProxyEventV2, classes: LiveClass[]) {
-    let tier = SubscriptionTier.Free;
-    if (getUserInfo(event).username) {
-        const user = await new GetItemBuilder<User>()
-            .key('username', getUserInfo(event).username)
-            .table(USER_TABLE)
-            .send();
-        tier = user?.subscriptionTier ?? SubscriptionTier.Free;
-    }
-
+function redactRecordings(tier: SubscriptionTier, classes: LiveClass[]) {
     for (const liveClass of classes) {
         if (!tiersByType[liveClass.type]?.includes(tier)) {
             for (const recording of liveClass.recordings) {
@@ -155,9 +211,8 @@ function processItem(
         return;
     }
     if (meetingInfo.id && meetingInfo.type === SubscriptionTier.Lecture) {
-        console.log(
-            `Meeting info ${meetingInfo.name} is handled outside of S3. Skipping ${item.Key}`,
-        );
+        // Handled outside of S3 (in Dynamo). Not logged: there is one such item per
+        // recording, and logging each one slowed every request.
         return;
     }
 
