@@ -53,6 +53,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { coverageEmptyMessage, listMutedCoverageRows } from './coverageTableRows';
 import ImportDialog from './ImportDialog';
 import { mergeImportedPgns } from './importPgn';
+import { loadOnDemandPosition, type OnDemandPosition } from './onDemandCoverage';
 
 /** Wait for a burst of editor moves to settle before rescanning coverage. */
 const LIVE_PGN_DEBOUNCE_MS = 400;
@@ -157,6 +158,10 @@ export default function CoveragePanel({
     const [scanning, setScanning] = useState(false);
     const [scanFailed, setScanFailed] = useState(false);
     const [scanNonce, setScanNonce] = useState(0);
+    /** The current position's explorer data, when it is outside the bounded scan. */
+    const [onDemand, setOnDemand] = useState<OnDemandPosition | null>(null);
+    const [onDemandFailed, setOnDemandFailed] = useState(false);
+    const [onDemandNonce, setOnDemandNonce] = useState(0);
     /** Live editor tree (debounced), so coverage does not wait for autosave. */
     const [livePgn, setLivePgn] = useState(repertoire.pgn);
     /** PGN the current `scan` was computed from. */
@@ -413,6 +418,56 @@ export default function CoveragePanel({
     const normalizedFen = fen.trim() ? normalizeOpeningFen(fen) : '';
     const current = positions.find((p) => p.fen === normalizedFen);
 
+    const scannedHere = Boolean(treeMaps?.scanByFen.has(normalizedFen));
+    const needsOnDemand = isOpponentToMove && Boolean(treeMaps) && !scanning && !scannedHere;
+    const onDemandHere = onDemand?.fen === normalizedFen ? onDemand : undefined;
+    const onDemandLoading = needsOnDemand && !onDemandHere && !onDemandFailed;
+
+    // Stepping onto a position the bounded scan did not reach (reach under X%, or a
+    // thin sample earlier on the line): fetch just this position with the same cached,
+    // retrying fetcher and show its moves greyed out. Never part of gaps or completion.
+    useEffect(() => {
+        setOnDemandFailed(false);
+        if (!needsOnDemand || !chess || !treeMaps) {
+            return;
+        }
+        let cancelled = false;
+        const line: { fenBefore: string; san: string }[] = [];
+        for (let move = chess.currentMove(); move; move = move.previous) {
+            line.unshift({ fenBefore: move.previous?.fen ?? chess.setUpFen(), san: move.san });
+        }
+        const scanned = new Map(
+            [...treeMaps.scanByFen].map(([fen, node]) => [
+                fen,
+                { explorerMoves: node.explorerMoves, positionGames: node.positionGames },
+            ]),
+        );
+
+        loadOnDemandPosition({
+            fen: chess.fen(),
+            line,
+            ourSide,
+            scanned,
+            fetchExplorerMoves,
+            shouldCancel: () => cancelled,
+        })
+            .then((position) => {
+                if (!cancelled && position) {
+                    setOnDemand(position);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setOnDemandFailed(true);
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+        // `fen` identifies the position; the scan data only seeds the path reach.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [needsOnDemand, normalizedFen, onDemandNonce, fetchExplorerMoves]);
+
     const coverageRows: CoverageMoveRow[] = useMemo(() => {
         if (!isOpponentToMove || !treeMaps || !normalizedFen) {
             return [];
@@ -460,7 +515,21 @@ export default function CoveragePanel({
         const node = treeMaps.annotated.find((n) => n.fen === normalizedFen);
         const scanned = treeMaps.scanByFen.get(normalizedFen);
         if (!node || !scanned) {
-            return empty;
+            if (!onDemandHere || !chess) {
+                return empty;
+            }
+            // Outside the scan: every move is shown greyed out, none can qualify.
+            return listMutedCoverageRows({
+                fen: onDemandHere.fen,
+                ply: chess.currentMove() ? chess.history().length : 0,
+                bookSans: siblingMoves(chess, chess.currentMove()).map((m) => m.san),
+                explorerMoves: onDemandHere.explorerMoves,
+                dismissedKeys: dismissed,
+                xPercent: Infinity,
+                minGames: Infinity,
+                positionGames: onDemandHere.positionGames,
+                pathReach: onDemandHere.pathReach,
+            });
         }
         return listMutedCoverageRows({
             fen: node.fen,
@@ -473,7 +542,9 @@ export default function CoveragePanel({
             positionGames: scanned.positionGames,
             pathReach: node.pathReach,
         });
-    }, [isOpponentToMove, treeMaps, normalizedFen, dismissed, xPercent]);
+        // livePgn: the book moves at an outside-the-scan position come from the live tree.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpponentToMove, treeMaps, normalizedFen, dismissed, xPercent, onDemandHere, livePgn]);
 
     /** Active rows first, then below-threshold, then dismissed. */
     const tableRows = useMemo(
@@ -486,7 +557,7 @@ export default function CoveragePanel({
     );
 
     const positionGames = isOpponentToMove
-        ? scan.find((n) => n.fen === normalizedFen)?.positionGames
+        ? (scan.find((n) => n.fen === normalizedFen)?.positionGames ?? onDemandHere?.positionGames)
         : undefined;
 
     const biggest = useMemo(() => pickBiggestGapPosition(positions), [positions]);
@@ -718,22 +789,36 @@ export default function CoveragePanel({
                     {isOpponentToMove && scanning && !current && (
                         <Typography variant='body2'>Loading coverage…</Typography>
                     )}
-                    {isOpponentToMove && !scanning && tableRows.length === 0 && (
-                        <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-                            <Typography color='text.secondary'>
-                                {coverageEmptyMessage({
-                                    scanFailed,
-                                    positionGames,
-                                    xPercent,
-                                })}
-                            </Typography>
-                            {scanFailed && (
-                                <Button size='small' onClick={() => setScanNonce((n) => n + 1)}>
-                                    Retry
-                                </Button>
-                            )}
-                        </Stack>
+                    {isOpponentToMove && onDemandLoading && tableRows.length === 0 && (
+                        <Typography variant='body2'>
+                            Loading Lichess data for this position…
+                        </Typography>
                     )}
+                    {isOpponentToMove &&
+                        !scanning &&
+                        !onDemandLoading &&
+                        tableRows.length === 0 && (
+                            <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+                                <Typography color='text.secondary'>
+                                    {coverageEmptyMessage({
+                                        failed: scanFailed || onDemandFailed,
+                                        positionGames,
+                                    })}
+                                </Typography>
+                                {(scanFailed || onDemandFailed) && (
+                                    <Button
+                                        size='small'
+                                        onClick={() =>
+                                            scanFailed
+                                                ? setScanNonce((n) => n + 1)
+                                                : setOnDemandNonce((n) => n + 1)
+                                        }
+                                    >
+                                        Retry
+                                    </Button>
+                                )}
+                            </Stack>
+                        )}
                     {isOpponentToMove && tableRows.length > 0 && (
                         <Table size='small'>
                             <TableHead>
@@ -809,7 +894,11 @@ export default function CoveragePanel({
                                                 </Button>
                                             ) : state === 'belowThreshold' ? (
                                                 <Tooltip
-                                                    title={`Below the ${xPercent}% / ${COVERAGE_MIN_GAMES}-game filters; not counted as a gap or in completion`}
+                                                    title={
+                                                        scannedHere
+                                                            ? `Below the ${xPercent}% / ${COVERAGE_MIN_GAMES}-game filters; not counted as a gap or in completion`
+                                                            : 'Outside the repertoire scan; not counted as a gap or in completion'
+                                                    }
                                                 >
                                                     <span>—</span>
                                                 </Tooltip>

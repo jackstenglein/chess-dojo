@@ -55,26 +55,20 @@ describe('listMutedCoverageRows', () => {
 });
 
 describe('coverageEmptyMessage', () => {
-    it('blames the explorer, not the position, when the scan failed', () => {
-        expect(
-            coverageEmptyMessage({ scanFailed: true, positionGames: undefined, xPercent: 5 }),
-        ).toMatch(/Could not load Lichess data/);
-    });
-
-    it('says the position is outside the scan when it was never scanned', () => {
-        expect(
-            coverageEmptyMessage({ scanFailed: false, positionGames: undefined, xPercent: 5 }),
-        ).toMatch(/not scanned.*under 5%/);
+    it('blames the explorer, not the position, when loading failed', () => {
+        expect(coverageEmptyMessage({ failed: true, positionGames: undefined })).toMatch(
+            /Could not load Lichess data/,
+        );
     });
 
     it('says there are no games when the explorer returned none', () => {
-        expect(coverageEmptyMessage({ scanFailed: false, positionGames: 0, xPercent: 5 })).toMatch(
+        expect(coverageEmptyMessage({ failed: false, positionGames: 0 })).toMatch(
             /no games for this position/,
         );
     });
 
     it('keeps the plain message otherwise', () => {
-        expect(coverageEmptyMessage({ scanFailed: false, positionGames: 500, xPercent: 5 })).toBe(
+        expect(coverageEmptyMessage({ failed: false, positionGames: 500 })).toBe(
             'No qualifying opponent moves here.',
         );
     });
