@@ -19,108 +19,8 @@ export const sections: BookSection[] = [
         title: 'Main Recommendations',
         cohorts: [
             {
-                cohort: '0-300',
-                books: [
-                    {
-                        title: "Everyone's First Chess Workbook Part 1",
-                        author: 'Peter Giannatos',
-                        link: 'https://amzn.to/3ZQSRVa',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
-                    },
-                ],
-            },
-            {
-                cohort: '300-400',
-                books: [
-                    {
-                        title: "Everyone's First Chess Workbook through Exercise 218 (end of Skewer chapter)",
-                        author: 'Peter Giannatos',
-                        link: 'https://amzn.to/3ZQSRVa',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
-                    },
-                ],
-            },
-            {
-                cohort: '400-500',
-                books: [
-                    {
-                        title: "Everyone's First Chess Workbook through Exercise 323 (end of Decoy chapter)",
-                        author: 'Peter Giannatos',
-                        link: 'https://amzn.to/3ZQSRVa',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
-                    },
-                ],
-            },
-            {
-                cohort: '500-600',
-                books: [
-                    {
-                        title: "Everyone's First Chess Workbook Parts 1-2",
-                        author: 'Peter Giannatos',
-                        link: 'https://amzn.to/3ZQSRVa',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
-                    },
-                ],
-            },
-            {
-                cohort: '600-700',
-                books: [
-                    {
-                        title: "Everyone's First Chess Workbook",
-                        author: 'Peter Giannatos',
-                        link: 'https://amzn.to/3ZQSRVa',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
-                    },
-                ],
-            },
-            {
-                cohort: '700-800',
-                books: [
-                    {
-                        title: 'Chess Tactics for Kids',
-                        author: 'Murray Chandler',
-                        link: 'https://amzn.to/3UFp7Le',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
-                    },
-                ],
-            },
-            {
                 cohort: '800-900',
                 books: [
-                    {
-                        title: 'How to Beat Your Dad at Chess',
-                        author: 'Murray Chandler',
-                        link: 'https://amzn.to/44lLZlX',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
-                    },
                     {
                         title: "It's About Time",
                         author: 'Jesse Kraai',
@@ -132,19 +32,9 @@ export const sections: BookSection[] = [
                 cohort: '900-1000',
                 books: [
                     {
-                        title: 'Learn Chess the Right Way: Book 3',
-                        author: 'Susan Polgar',
-                        link: 'https://amzn.to/49WWVYt',
-                    },
-                    {
-                        title: 'First Book of Morphy',
-                        author: 'Frisco Del Rosario',
-                        link: 'https://amzn.to/3mpoG8X',
-                    },
-                    {
-                        title: 'Chess: 5334 Problems, Combinations & Games',
-                        author: 'Laszlo Polgar',
-                        link: 'https://amzn.to/3lwCsGN',
+                        title: 'Logical Chess: Move by Move',
+                        author: 'Irving Chernev',
+                        link: 'https://amzn.to/41XE8ta',
                     },
                 ],
             },
@@ -160,6 +50,11 @@ export const sections: BookSection[] = [
                         title: 'Mastering Time in Chess',
                         author: 'Jesse Kraai',
                         link: 'https://www.chessable.com/mastering-time-in-chess/course/277570/',
+                    },
+                    {
+                        title: 'Morphy Simulator | Play Like the Legend (Lichess Study)',
+                        author: 'NoseKnowsAll',
+                        link: 'https://lichess.org/study/LAV8k5kM/4eFoEFm5',
                     },
                 ],
             },
@@ -475,7 +370,7 @@ export const sections: BookSection[] = [
                         link: 'https://amzn.to/3L7S0LB',
                     },
                     {
-                        title: `Alekhine's Best Games`,
+                        title: "Alekhine's Best Games",
                         author: 'Alexander Alekhine',
                         link: 'https://amzn.to/3HPCMbF',
                     },
@@ -514,7 +409,7 @@ export const sections: BookSection[] = [
                         link: 'https://amzn.to/3kZ9OOm',
                     },
                     {
-                        title: `Alekhine's Best Games`,
+                        title: "Alekhine's Best Games",
                         author: 'Alexander Alekhine',
                         link: 'https://amzn.to/3HPCMbF',
                     },
@@ -525,6 +420,125 @@ export const sections: BookSection[] = [
     {
         title: 'Tactics',
         cohorts: [
+            {
+                cohort: '0-300',
+                books: [
+                    {
+                        title: "Everyone's First Chess Workbook (through Exercise 114)",
+                        author: 'Peter Giannatos',
+                        link: 'https://amzn.to/3ZQSRVa',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
+            {
+                cohort: '300-400',
+                books: [
+                    {
+                        title: "Everyone's First Chess Workbook (through Exercise 218)",
+                        author: 'Peter Giannatos',
+                        link: 'https://amzn.to/3ZQSRVa',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
+            {
+                cohort: '400-500',
+                books: [
+                    {
+                        title: "Everyone's First Chess Workbook (through Exercise 323)",
+                        author: 'Peter Giannatos',
+                        link: 'https://amzn.to/3ZQSRVa',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
+            {
+                cohort: '500-600',
+                books: [
+                    {
+                        title: "Everyone's First Chess Workbook (through Exercise 738)",
+                        author: 'Peter Giannatos',
+                        link: 'https://amzn.to/3ZQSRVa',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
+            {
+                cohort: '600-700',
+                books: [
+                    {
+                        title: 'Typical Tactical Tricks: 500 Ways to Win',
+                        link: 'https://www.chessable.com/typical-tactical-tricks-500-ways-to-win/course/77784/',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
+            {
+                cohort: '700-800',
+                books: [
+                    {
+                        title: 'Chess Tactics for Kids',
+                        author: 'Murray Chandler',
+                        link: 'https://amzn.to/3UFp7Le',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
+            {
+                cohort: '800-900',
+                books: [
+                    {
+                        title: 'How to Beat Your Dad at Chess',
+                        author: 'Murray Chandler',
+                        link: 'https://amzn.to/44lLZlX',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
+            {
+                cohort: '900-1000',
+                books: [
+                    {
+                        title: 'Learn Chess the Right Way: Book 3 - Defense',
+                        author: 'Susan Polgar',
+                        link: 'https://amzn.to/49WWVYt',
+                    },
+                    {
+                        title: 'Chess: 5334 Problems, Combinations & Games',
+                        author: 'Laszlo Polgar',
+                        link: 'https://amzn.to/3lwCsGN',
+                    },
+                ],
+            },
             {
                 cohort: '1000-1100',
                 books: [
@@ -549,9 +563,9 @@ export const sections: BookSection[] = [
                         link: 'https://amzn.to/3lwCsGN',
                     },
                     {
-                        title: '1001 Chess Exercises for Beginners',
-                        author: 'Franco Masetti',
-                        link: 'https://amzn.to/3wpO5ol',
+                        title: '1001 Chess Endgame Exercises for Beginners',
+                        author: 'Thomas Willemze',
+                        link: 'https://amzn.to/4vpwohJ',
                     },
                 ],
             },
@@ -594,9 +608,9 @@ export const sections: BookSection[] = [
                         link: 'https://amzn.to/3lwCsGN',
                     },
                     {
-                        title: '1001 Chess Exercises for Club Players',
-                        author: 'Frank Erwich',
-                        link: 'https://amzn.to/3Ue8AMA',
+                        title: '1001 Chess Exercises for Beginners',
+                        author: 'Franco Masetti & Roberto Messa',
+                        link: 'https://amzn.to/3PY1n5d',
                     },
                 ],
             },
@@ -629,9 +643,9 @@ export const sections: BookSection[] = [
                         link: 'https://www.chessable.com/the-checkmate-patterns-manual/course/243265/',
                     },
                     {
-                        title: 'Quality Chess Puzzle Book',
-                        author: 'John Shaw',
-                        link: 'https://qualitychess.co.uk/products/opening/50/quality_chess_puzzle_book_-_by_john_shaw/',
+                        title: 'The Woodpecker Method',
+                        author: 'Axel Smith & Hans Tikkanen',
+                        link: 'https://amzn.to/3FuI0bR',
                     },
                 ],
             },
@@ -689,6 +703,11 @@ export const sections: BookSection[] = [
                         link: 'https://amzn.to/3lwCsGN',
                     },
                     {
+                        title: 'The Woodpecker Method',
+                        author: 'Axel Smith & Hans Tikkanen',
+                        link: 'https://amzn.to/3FuI0bR',
+                    },
+                    {
                         title: 'Think Like a Super-GM',
                         author: 'Michael Adams & Philip Hurtado',
                         link: 'https://amzn.to/3Fbr61x',
@@ -697,11 +716,6 @@ export const sections: BookSection[] = [
                         title: 'How to Calculate Chess Tactics',
                         author: 'Valeri Beim',
                         link: 'https://amzn.to/42V1YIO',
-                    },
-                    {
-                        title: 'Chess Tactics for Advanced Players',
-                        author: 'Yuri Averbakh',
-                        link: 'https://amzn.to/4kjV2uD',
                     },
                 ],
             },
@@ -714,14 +728,14 @@ export const sections: BookSection[] = [
                         link: 'https://amzn.to/3lwCsGN',
                     },
                     {
-                        title: 'Woodpecker Method',
-                        author: 'Axel Smith & Hans Tikkanen',
-                        link: 'https://amzn.to/3FuI0bR',
-                    },
-                    {
                         title: 'Think Like a Super-GM',
                         author: 'Michael Adams & Philip Hurtado',
                         link: 'https://amzn.to/3Fbr61x',
+                    },
+                    {
+                        title: 'Chess Tactics for Advanced Players',
+                        author: 'Yuri Averbakh',
+                        link: 'https://amzn.to/4kjV2uD',
                     },
                     {
                         title: 'Excelling at Combinational Play',
@@ -732,6 +746,11 @@ export const sections: BookSection[] = [
                         title: 'Chess Calculation Training',
                         author: 'Romain Edouard',
                         link: 'https://amzn.to/3SHnTNr',
+                    },
+                    {
+                        title: 'Chess Studies: Solve to Evolve',
+                        author: 'Tatev Abrahamyan',
+                        link: 'https://www.chessable.com/chess-studies-solve-to-evolve/course/300770/',
                     },
                 ],
             },
@@ -785,13 +804,18 @@ export const sections: BookSection[] = [
                     },
                     {
                         title: 'Turbo-Charge Your Tactics 1',
-                        author: 'Mykhaylo Oleksiyenko and Vladimir Grabinsky',
+                        author: 'Mykhaylo Oleksiyenko & Vladimir Grabinsky',
                         link: 'https://www.amazon.com/Turbo-Charge-Your-Tactics-Drive-Improvement/dp/B0CPHYPGCQ',
                     },
                     {
                         title: 'Think Like a Super-GM',
                         author: 'Michael Adams & Philip Hurtado',
                         link: 'https://amzn.to/3Fbr61x',
+                    },
+                    {
+                        title: '1001 Exercises for Advanced Club Players',
+                        author: 'Frank Erwich',
+                        link: 'https://amzn.to/3St2RFr',
                     },
                     {
                         title: 'Calculation!',
@@ -830,7 +854,7 @@ export const sections: BookSection[] = [
                     },
                     {
                         title: 'Turbo-Charge Your Tactics 1',
-                        author: 'Mykhaylo Oleksiyenko and Vladimir Grabinsky',
+                        author: 'Mykhaylo Oleksiyenko & Vladimir Grabinsky',
                         link: 'https://www.amazon.com/Turbo-Charge-Your-Tactics-Drive-Improvement/dp/B0CPHYPGCQ',
                     },
                     {
@@ -880,7 +904,7 @@ export const sections: BookSection[] = [
                     },
                     {
                         title: 'Turbo-Charge Your Tactics 1',
-                        author: 'Mykhaylo Oleksiyenko and Vladimir Grabinsky',
+                        author: 'Mykhaylo Oleksiyenko & Vladimir Grabinsky',
                         link: 'https://www.amazon.com/Turbo-Charge-Your-Tactics-Drive-Improvement/dp/B0CPHYPGCQ',
                     },
                     {
@@ -921,14 +945,6 @@ export const sections: BookSection[] = [
         title: 'Endgames',
         cohorts: [
             {
-                cohort: '0-1000',
-                books: [
-                    {
-                        title: 'No Books',
-                    },
-                ],
-            },
-            {
                 cohort: '1000-1100',
                 books: [
                     {
@@ -952,7 +968,7 @@ export const sections: BookSection[] = [
                 cohort: '1200-1300',
                 books: [
                     {
-                        title: "Silman's Complete Endgame Course Parts 1-3, Part 4 through pg. 120",
+                        title: "Silman's Complete Endgame Course Parts 2-3, Part 4 through pg. 120",
                         author: 'Jeremy Silman',
                         link: 'https://amzn.to/3Yt3goN',
                     },
@@ -962,7 +978,7 @@ export const sections: BookSection[] = [
                 cohort: '1300-1400',
                 books: [
                     {
-                        title: "Silman's Complete Endgame Course Parts 1-4",
+                        title: "Silman's Complete Endgame Course Parts 2-4",
                         author: 'Jeremy Silman',
                         link: 'https://amzn.to/3Yt3goN',
                     },
@@ -992,7 +1008,7 @@ export const sections: BookSection[] = [
                         link: 'https://amzn.to/3V36NKg',
                     },
                     {
-                        title: "Silman's Complete Endgame Course Parts 3-4",
+                        title: "Silman's Complete Endgame Course Part 4",
                         author: 'Jeremy Silman',
                         link: 'https://amzn.to/3Yt3goN',
                     },
