@@ -91,9 +91,7 @@ async function handleRequest(request: SetGameReviewCohortsRequest) {
             };
         }
 
-        const senseis = (cohort.senseis ?? [])
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0);
+        const senseis = (cohort.senseis ?? []).map((s) => s.trim()).filter((s) => s.length > 0);
 
         const builder = new UpdateItemBuilder<GameReviewCohort>()
             .key('type', 'GAME_REVIEW_COHORT')
