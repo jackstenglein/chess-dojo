@@ -67,15 +67,15 @@ export const FORGER_INTRO = {
         },
         {
             value: 'Openings',
-            detail: 'Tactics from the 18 openings you can pick, from your side of the board: the traps and early shots you’ll actually meet.',
+            detail: 'Choose your openings, then solve tactics from real games played in them.',
         },
         {
             value: 'Middlegames',
-            detail: '50 tactical and checkmate themes, from forks and pins to back-rank mates, each its own ladder.',
+            detail: '50 themes, from tactical patterns like forks and pins to checkmates.',
         },
         {
             value: 'Endgames',
-            detail: 'Pawn, knight, bishop, rook and queen endings, each a ladder from easy to hard.',
+            detail: '9 separate ladders, from pawn endings to queen endings.',
         },
     ] as { value: string; label?: string; detail: string }[],
     video: {
