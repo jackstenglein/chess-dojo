@@ -3,8 +3,13 @@ import { _Object, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { SubscriptionTier, User } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { LiveClass } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
-import { APIGatewayProxyEventV2, APIGatewayProxyHandlerV2 } from 'aws-lambda';
-import { errToApiGatewayProxyResultV2, getUserInfo, success } from '../directoryService/api';
+import {
+    APIGatewayProxyEventV2,
+    APIGatewayProxyHandlerV2,
+    APIGatewayProxyResultV2,
+} from 'aws-lambda';
+import { gzipSync } from 'zlib';
+import { errToApiGatewayProxyResultV2, getUserInfo } from '../directoryService/api';
 import {
     dynamo,
     GetItemBuilder,
@@ -38,11 +43,33 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         // Redaction changes the classes, so it works on a copy of the cached list.
         const classes = structuredClone(allClasses);
         redactRecordings(tier, classes);
-        return success({ classes });
+        return jsonResponse(event, { classes });
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }
 };
+
+/**
+ * A 200 JSON response, gzipped when the client accepts it: the list of every class and
+ * recording is a few hundred KB, and API Gateway does not compress responses. Unlike
+ * success(), the body is not logged.
+ */
+export function jsonResponse(
+    event: APIGatewayProxyEventV2,
+    value: unknown,
+): APIGatewayProxyResultV2 {
+    const body = JSON.stringify(value);
+    const acceptEncoding = event.headers?.['accept-encoding'] ?? '';
+    if (/\bgzip\b/.test(acceptEncoding)) {
+        return {
+            statusCode: 200,
+            headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+            isBase64Encoded: true,
+            body: gzipSync(body).toString('base64'),
+        };
+    }
+    return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body };
+}
 
 /**
  * Returns every live class, from S3 and Dynamo, reusing the list for a few minutes in
