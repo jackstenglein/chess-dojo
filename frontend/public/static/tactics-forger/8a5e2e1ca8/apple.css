@@ -1200,22 +1200,8 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 /* Weekly rating updates: the note under the Ratings heading and the once-a-week recap card. */
 .hr-next { margin: 0 0 0 auto; font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
 .hr-next b { color: var(--text); }
-.weekly-update { margin-bottom: 16px; background: var(--panel); border-radius: var(--r-xl); padding: 16px 22px; border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
-.wu-head { display: flex; justify-content: space-between; align-items: center; }
-.wu-head b { font-size: 15px; }
-.wu-close { background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 8px; }
-.wu-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
-.wu-overall { margin: 8px 0 4px; font-size: 14px; }
-.wu-overall b { font-size: 22px; font-weight: 800; color: var(--good); margin: 0 4px; }
-.wu-tabs { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; }
-.wu-tabs li { display: flex; gap: 6px; align-items: baseline; }
-.wu-tabs li span:first-child { color: var(--muted); }
-.wu-why { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
-.weekly-update .up { color: var(--good); font-weight: 700; }
-.weekly-update .down { color: var(--bad); font-weight: 700; }
 
 /* Weekly report (#/weekly). */
-.wu-link { margin-left: auto; margin-right: 6px; font-size: 12.5px; color: var(--good); text-decoration: none; }
 .hr-next a, .h1-link { color: var(--good); text-decoration: none; }
 .h1-link { font-size: 14px; font-weight: 600; margin-left: 10px; vertical-align: middle; }
 .weekly-page .panel { margin-bottom: 16px; }
@@ -1235,7 +1221,7 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .wr-moves { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
 .wr-moves li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
 .wr-moves li > span:first-child { flex: 1; }
-.weekly-page .up, .wu-tabs .up { color: var(--good); font-weight: 700; }
+.weekly-page .up { color: var(--good); font-weight: 700; }
 .weekly-page .down { color: var(--bad); font-weight: 700; }
 .wr-cat summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 15px; list-style: none; }
 .wr-cat summary::-webkit-details-marker { display: none; }
@@ -1759,7 +1745,7 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
 .op-ratings > :first-child { padding-left: 0; }
 .op-ratings small { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .op-ratings b { font-family: ui-rounded, "SF Pro Rounded", var(--font-display); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.ors-main b { font-size: 40px; color: var(--good); }
+.ors-main b { font-size: 40px; color: var(--c, var(--good)); }
 .ors-col b { font-size: 26px; color: var(--c); margin-top: 6px; }
 .ors-col span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ors-col:hover span { color: var(--text); }
@@ -1845,3 +1831,34 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
   .op-ratings > .ors-main { flex-basis: 100%; }
   .op-ratings > .ors-ap { flex-basis: 100%; margin-left: 0; padding: 0; border-left: 0 !important; grid-template-columns: 1fr 1fr; }
 }
+/* Phones: Openings, Middlegames and Endgames share one layout. Your tab rating sits in the top
+   bar on every tab, the section ratings stay in one row, and the ladders below sit in one card. */
+@media (max-width: 760px) {
+  .op-ratings > .ors-col { flex: 1 1 0; min-width: 0; }
+  .op-ratings > .ors-col b { font-size: 24px; }
+  .op-ratings > .ors-col + .ors-col { padding-left: 10px; padding-right: 0; }
+  .rep-hero { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px; }
+  .rep-head { margin: 2px 2px 12px; gap: 6px 12px; align-items: center; }
+  .rep-head h1 { font-size: 20px !important; margin: 0 0 4px; }
+  .rep-head p { font-size: 13px; }
+  .rep-head .btn.ghost { padding: 0; min-height: 0; font-size: 13px; }
+  .rep-grid { gap: 10px; }
+  .rep-card:not(.empty) { background: var(--panel-2); display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; padding: 12px;
+    grid-template-areas: "top top" "board title" "board stage" "board bar" "nums nums" "go go"; }
+  .rep-card:not(.empty) > .rep-top { grid-area: top; min-height: 0; }
+  .rep-card:not(.empty) > .rep-board { grid-area: board; align-self: start; }
+  .rep-card:not(.empty) > .rep-title { grid-area: title; min-height: 0; gap: 8px; }
+  .rep-card:not(.empty) > .rep-stage { grid-area: stage; }
+  .rep-card:not(.empty) > .rep-bar { grid-area: bar; align-self: center; }
+  .rep-card:not(.empty) > .rep-nums { grid-area: nums; }
+  .rep-card:not(.empty) > .rep-go { grid-area: go; }
+  .rep-title .starter-emblem { width: 30px; height: 30px; font-size: 16px; }
+  .rep-name { font-size: 16px; }
+  .rep-card.empty { background: var(--panel-2); }
+}
+/* The top bar stays one line on phones: total solved is on the Dashboard and Stats. */
+@media (max-width: 430px) {
+  html:not(.on-hub) .topbar .solved-stat { display: none; }
+}
+/* Openings: "Starting point" at the top right of the repertoire card, as on the ring card. */
+.rep-hero > .start-link { display: block; margin: 0 0 0 auto; padding: 0 2px 4px; text-align: right; }
