@@ -3646,7 +3646,7 @@ function unitChips(tr) {
 // Section ratings under a rated tab's rank card. Up to three: each as a small stat. More
 // (Endgames' nine): your strongest and weakest, with the full list one click away.
 // Top of a rated tab's rank card: the tab rating, then its sections, one strip. Openings: one column
-// per repertoire slot in the opening's style color. Middlegames: tactical themes and checkmates.
+// per repertoire slot. Middlegames: tactical themes and checkmates. All in the tab's own color.
 // Endgames (nine sections): strongest and weakest, with the full list one click away.
 // A tab's Accuracy (last 100) and Performance (since the last update), as on its dashboard card.
 function tabAccPerf(tr) {
@@ -3686,19 +3686,19 @@ function unitSummary(tr) {
     cols = cat.slots.map((slot) => {
       const x = units.find((u) => cat.themes.find((t) => `openings:${t.key}` === u.unit)?.slot === slot.key);
       const t = x && cat.themes.find((th) => `openings:${th.key}` === x.unit);
-      return t ? col(x, esc(slot.name), esc(t.opening), optColor(t)) : '';
+      return t ? col(x, esc(slot.name), esc(t.opening), CAT_LOOK[tr].color) : '';
     }).join('');
   } else if (units.length <= 3) {
     cols = units.map((x) => col(x, name(x), '', CAT_LOOK[tr].color)).join('');
   } else {
     const sorted = [...units].sort((a, b) => b.est - a.est);
-    cols = col(sorted[0], 'Strongest', name(sorted[0]), 'var(--good-ink, #30d158)') + col(sorted.at(-1), 'Weakest', name(sorted.at(-1)), '#ff9f0a');
+    cols = col(sorted[0], 'Strongest', name(sorted[0]), CAT_LOOK[tr].color) + col(sorted.at(-1), 'Weakest', name(sorted.at(-1)), CAT_LOOK[tr].color);
     more = `<details class="us-all ors-all" style="--cat:${CAT_LOOK[tr].color}" ${lsGet(ALL_SECTIONS_KEY) === '1' ? 'open' : ''}><summary>All ${units.length} sections</summary>
       <ul class="pl-units">${sorted.map((x) => `<li class="ok">${link(x) ? `<a class="us-row" href="${link(x)}">` : '<div class="us-row">'}<span>${name(x)}</span><b>${Math.round(x.est)}</b>${link(x) ? '</a>' : '</div>'}</li>`).join('')}</ul>
     </details>`;
   }
   return `<div class="op-ratings-wrap"><div class="op-ratings" title="${ratingHelp(tr)}">
-    <div class="ors-main"><small>${L} rating</small><b>${main}</b></div>${cols}${tabAccPerf(tr).replace('class="cc-stats"', 'class="cc-stats ors-ap"')}</div>${more}</div>`;
+    <div class="ors-main" style="--c:${CAT_LOOK[tr].color}"><small>${L} rating</small><b>${main}</b></div>${cols}${tabAccPerf(tr).replace('class="cc-stats"', 'class="cc-stats ors-ap"')}</div>${more}</div>`;
 }
 // Pieces on the board other than kings and pawns, both sides together.
 const endgamePieces = (fen) => (fen.split(' ')[0].match(/[qrbnQRBN]/g) || []).length;
@@ -3927,47 +3927,6 @@ function weeklyNote() {
   const first = lastUpdate(now) == null ? `Weekly updates start ${new Date(WEEKLY.start).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}.` : 'Ratings update every Friday morning.';
   return `<p class="hr-next" title="${first} Your puzzles count at the update: new ones in full, repeats at 25% (once per puzzle per week). Ratings stay the same between updates. As more Dojoers play, ratings will also be calibrated against everyone's results.">Next update: <b>${when}</b> · <a href="#/stats/weekly">Weekly report</a></p>`;
 }
-// After each weekly update: what changed since the one before, and why (the components that
-// moved most and how many puzzles counted). Shown once; closing it remembers the update.
-function weeklyUpdateCard() {
-  const upd = lastUpdate();
-  if (upd == null || (progress.seenUpdate ?? 0) >= upd) return '';
-  const now = ratingEngine(), before = ratingEngine(prevUpdate(upd));
-  const trs = Object.keys(TRACKS);
-  const shown = trs.filter((tr) => trackRating(tr, now).calibrated);
-  if (!shown.length) { progress.seenUpdate = upd; return ''; }
-  const delta = (d) => (d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : '<small>no change</small>');
-  const avg = (e) => (trs.every((tr) => trackRating(tr, e).calibrated) ? Math.round(sum(trs.map((tr) => trackRating(tr, e).exact)) / trs.length) : null);
-  const ov = avg(now), ovB = avg(before);
-  const tabs = shown.map((tr) => {
-    const a = trackRating(tr, now), b = trackRating(tr, before);
-    return `<li><span>${TRACKS[tr].label}</span><b>${a.rating}</b>${b.calibrated ? delta(a.rating - b.rating) : '<small>new</small>'}</li>`;
-  });
-  const moves = Object.entries(now.units).map(([u, us]) => ({ u, n: us.games.length - (before.units[u]?.games.length ?? 0), d: Math.round(now.estOf(u) - before.estOf(u)) }))
-    .filter((x) => x.n > 0);
-  const counted = sum(moves.map((x) => x.n));
-  const top = moves.filter((x) => x.d).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
-  // Inactivity decay that changed this week (new, deeper, or fading after you came back).
-  const decayOf = (e) => Object.fromEntries(trs.flatMap((tr) => e.state[tr].units.filter((x) => x.unit).map((x) => [x.unit, x])));
-  const dNow = decayOf(now), dBefore = decayOf(before);
-  const idle = Object.entries(dNow).map(([u, x]) => ({ u, d: Math.round((x.decay ?? 0) - (dBefore[u]?.decay ?? 0)), weeks: x.idleWeeks }))
-    .filter((x) => x.d).sort((a, b) => a.d - b.d);
-  return `<section class="weekly-update" data-upd="${upd}">
-    <div class="wu-head"><b>Weekly rating update</b><a class="wu-link" href="#/stats/weekly">Full report ›</a><button type="button" class="wu-close" aria-label="Close">×</button></div>
-    ${ov != null ? `<p class="wu-overall">Overall <b>${ov}</b> ${ovB != null ? delta(ov - ovB) : ''}</p>` : ''}
-    <ul class="wu-tabs">${tabs.join('')}</ul>
-    <p class="wu-why">${counted ? `<b>${counted.toLocaleString()}</b> puzzle${counted === 1 ? '' : 's'} counted this week.` : 'No puzzles counted this week.'}
-    ${top.length ? ` Biggest moves: ${top.map((x) => `${esc(unitName(x.u))} ${delta(x.d)} <small>(${x.n} puzzle${x.n === 1 ? '' : 's'})</small>`).join(', ')}.` : ''}</p>
-    ${idle.length ? `<p class="wu-why" title="A component you haven't played for 2 weeks slowly moves toward its tab's rating. Playing it again stops this.">Not played lately: ${idle.map((x) => `${esc(unitName(x.u))} ${delta(x.d)}${x.weeks ? ` <small>(${x.weeks} weeks)</small>` : ' <small>(coming back)</small>'}`).join(', ')}.</p>` : ''}
-  </section>`;
-}
-document.addEventListener('click', (e) => {
-  const box = e.target.closest?.('.weekly-update .wu-close')?.closest('.weekly-update');
-  if (!box) return;
-  progress.seenUpdate = Math.max(progress.seenUpdate ?? 0, Number(box.dataset.upd));
-  saveProgress();
-  box.remove();
-});
 // actions: the Warm-up / Keep training row, right under the overall rating so it's on the first screen.
 function ratingsPanel() {
   return `<section class="hub-ratings">
@@ -4019,7 +3978,6 @@ async function showHub() {
   const page = el(`<div class="hub">
     <h1 class="sr-only">Dashboard</h1>
     ${done ? ratingsPanel() : welcomePanel(cal)}
-    ${done ? weeklyUpdateCard() : ''}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
   </div>`);
