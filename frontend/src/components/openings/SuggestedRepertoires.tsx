@@ -9,8 +9,11 @@ import {
     resolveSuggestionRequirement,
 } from '@/database/openings';
 import { Requirement } from '@/database/requirement';
-import { Box, Card, CardActionArea, Chip, Stack, Typography } from '@mui/material';
+import { ArrowForward } from '@mui/icons-material';
+import { Box, Card, CardActionArea, Stack, Typography } from '@mui/material';
 import { useMemo } from 'react';
+import BoardThumbnail from './BoardThumbnail';
+import { suggestionThumbnail } from './suggestionThumbnail';
 
 interface SuggestedRepertoiresProps {
     /** The user's repertoires. Suggestions that already have a linked repertoire are hidden. */
@@ -55,43 +58,111 @@ export default function SuggestedRepertoires({
                     logged to the matching task.
                 </Typography>
             </Box>
-            <Stack direction='row' useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5 }}>
+            <Box
+                sx={{
+                    display: 'grid',
+                    gap: 1.5,
+                    gridTemplateColumns: {
+                        xs: '1fr',
+                        sm: 'repeat(2, minmax(0, 1fr))',
+                    },
+                }}
+            >
                 {suggestions.map(({ suggestion, requirement }) => (
-                    <Card
+                    <SuggestionCard
                         key={suggestion.task}
-                        variant='outlined'
-                        sx={{ width: { xs: 1, sm: 'calc(50% - 6px)' } }}
-                    >
-                        <CardActionArea
-                            disabled={disabled}
-                            onClick={() => onCreate(suggestion, requirement)}
-                            data-testid={`suggested-${suggestion.task}`}
-                            sx={{ p: 1.5, height: 1 }}
-                        >
-                            <Stack
-                                direction='row'
-                                spacing={1}
-                                sx={{ alignItems: 'center', justifyContent: 'space-between' }}
-                            >
-                                <Box sx={{ minWidth: 0 }}>
-                                    <Typography variant='subtitle1' noWrap>
-                                        {suggestion.name}
-                                    </Typography>
-                                    <Typography variant='caption' color='text.secondary'>
-                                        {suggestion.color === 'white' ? 'White' : 'Black'}
-                                        {suggestion.firstMove
-                                            ? ` · starts after 1. ${suggestion.firstMove}`
-                                            : ''}
-                                        {' · '}
-                                        {requirement.name}
-                                    </Typography>
-                                </Box>
-                                <Chip label='Create' size='small' color='primary' />
-                            </Stack>
-                        </CardActionArea>
-                    </Card>
+                        suggestion={suggestion}
+                        requirement={requirement}
+                        disabled={disabled}
+                        onCreate={onCreate}
+                    />
                 ))}
-            </Stack>
+            </Box>
         </Stack>
+    );
+}
+
+function SuggestionCard({
+    suggestion,
+    requirement,
+    disabled,
+    onCreate,
+}: {
+    suggestion: OpeningSuggestion;
+    requirement: Requirement;
+    disabled?: boolean;
+    onCreate: SuggestedRepertoiresProps['onCreate'];
+}) {
+    const { fen, orientation } = suggestionThumbnail(suggestion);
+    const detail =
+        suggestion.color === 'white'
+            ? 'You play White'
+            : `You play Black · after 1. ${suggestion.firstMove}`;
+
+    return (
+        <Card
+            variant='outlined'
+            sx={{
+                transition: (theme) =>
+                    theme.transitions.create(['border-color', 'box-shadow', 'transform'], {
+                        duration: theme.transitions.duration.shorter,
+                    }),
+                '&:hover': disabled
+                    ? undefined
+                    : {
+                          borderColor: 'primary.main',
+                          boxShadow: 3,
+                          transform: 'translateY(-2px)',
+                      },
+                '&:hover [data-start]': { bgcolor: 'primary.dark' },
+                '@media (prefers-reduced-motion: reduce)': {
+                    transition: 'none',
+                    '&:hover': { transform: 'none' },
+                },
+            }}
+        >
+            <CardActionArea
+                disabled={disabled}
+                onClick={() => onCreate(suggestion, requirement)}
+                data-testid={`suggested-${suggestion.task}`}
+                aria-label={`Start ${suggestion.name}`}
+                sx={{ p: 1.5, height: 1, display: 'flex', alignItems: 'stretch', gap: 2 }}
+            >
+                <BoardThumbnail fen={fen} orientation={orientation} size={{ xs: 96, sm: 104 }} />
+                <Stack sx={{ minWidth: 0, flex: 1, justifyContent: 'space-between' }}>
+                    <Box sx={{ minWidth: 0 }}>
+                        <Typography variant='subtitle1' sx={{ fontWeight: 600, lineHeight: 1.25 }}>
+                            {suggestion.name}
+                        </Typography>
+                        <Typography variant='body2' color='text.secondary' sx={{ mt: 0.25 }}>
+                            {requirement.name}
+                        </Typography>
+                        <Typography variant='caption' color='text.secondary'>
+                            {detail}
+                        </Typography>
+                    </Box>
+                    <Box
+                        data-start
+                        sx={{
+                            alignSelf: 'flex-start',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            mt: 1,
+                            px: 1.5,
+                            py: 0.5,
+                            borderRadius: 1,
+                            bgcolor: 'primary.main',
+                            color: 'primary.contrastText',
+                            typography: 'button',
+                            transition: (theme) => theme.transitions.create('background-color'),
+                        }}
+                    >
+                        Start
+                        <ArrowForward fontSize='inherit' />
+                    </Box>
+                </Stack>
+            </CardActionArea>
+        </Card>
     );
 }
