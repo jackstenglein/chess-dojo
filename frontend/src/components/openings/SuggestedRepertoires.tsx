@@ -97,7 +97,7 @@ function SuggestionCard({
     const detail =
         suggestion.color === 'white'
             ? 'You play White'
-            : `You play Black · after 1. ${suggestion.firstMove}`;
+            : `You play Black · after\u00a01.\u00a0${suggestion.firstMove}`;
 
     return (
         <Card
@@ -126,18 +126,21 @@ function SuggestionCard({
                 onClick={() => onCreate(suggestion, requirement)}
                 data-testid={`suggested-${suggestion.task}`}
                 aria-label={`Start ${suggestion.name}`}
-                sx={{ p: 1.5, height: 1, display: 'flex', alignItems: 'stretch', gap: 2 }}
+                sx={{
+                    p: 2,
+                    height: 1,
+                    display: 'flex',
+                    alignItems: 'stretch',
+                    gap: { xs: 2, sm: 2.5 },
+                }}
             >
-                <BoardThumbnail fen={fen} orientation={orientation} size={{ xs: 96, sm: 104 }} />
+                <BoardThumbnail fen={fen} orientation={orientation} size={{ xs: 120, sm: 160 }} />
                 <Stack sx={{ minWidth: 0, flex: 1, justifyContent: 'space-between' }}>
                     <Box sx={{ minWidth: 0 }}>
-                        <Typography variant='subtitle1' sx={{ fontWeight: 600, lineHeight: 1.25 }}>
+                        <Typography variant='h6' sx={{ fontWeight: 600, lineHeight: 1.25 }}>
                             {suggestion.name}
                         </Typography>
-                        <Typography variant='body2' color='text.secondary' sx={{ mt: 0.25 }}>
-                            {requirement.name}
-                        </Typography>
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography variant='body1' color='text.secondary' sx={{ mt: 0.5 }}>
                             {detail}
                         </Typography>
                     </Box>
@@ -148,9 +151,9 @@ function SuggestionCard({
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 0.5,
-                            mt: 1,
-                            px: 1.5,
-                            py: 0.5,
+                            mt: 1.5,
+                            px: 2,
+                            py: 0.75,
                             borderRadius: 1,
                             bgcolor: 'primary.main',
                             color: 'primary.contrastText',
