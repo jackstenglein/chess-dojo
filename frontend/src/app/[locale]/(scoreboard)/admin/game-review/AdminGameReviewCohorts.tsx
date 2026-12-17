@@ -44,6 +44,7 @@ import { groupLectureUsersByCohort } from './groupLectureUsersByCohort';
 
 interface EditableGameReviewCohort extends GameReviewCohort {
     editDiscordChannelId?: string;
+    editSenseis?: string;
     editPeerReviewTime?: DateTime | null;
     peerReviewGoogleMeetUrl?: string;
     editSenseiReviewTime?: DateTime | null;
@@ -91,6 +92,14 @@ export function AdminGameReviewCohorts() {
         setEditor((e) => [
             ...e.slice(0, i),
             { ...e[i], editDiscordChannelId: value },
+            ...e.slice(i + 1),
+        ]);
+    };
+
+    const onChangeSenseis = (i: number, value: string) => {
+        setEditor((e) => [
+            ...e.slice(0, i),
+            { ...e[i], editSenseis: value },
             ...e.slice(i + 1),
         ]);
     };
@@ -219,6 +228,13 @@ export function AdminGameReviewCohorts() {
             gameReviewCohorts: editor.map((item) => ({
                 ...item,
                 discordChannelId: item.editDiscordChannelId || item.discordChannelId,
+                senseis:
+                    item.editSenseis !== undefined
+                        ? item.editSenseis
+                              .split(',')
+                              .map((s) => s.trim())
+                              .filter((s) => s.length > 0)
+                        : item.senseis,
                 peerReviewRrule: item.editPeerReviewTime
                     ? RRule.optionsToString({
                           freq: Frequency.WEEKLY,
@@ -453,6 +469,18 @@ export function AdminGameReviewCohorts() {
                                         />
                                     </>
                                 )}
+
+                                <TextField
+                                    label='Sensei Scoreboard Usernames'
+                                    value={
+                                        grc.editSenseis !== undefined
+                                            ? grc.editSenseis
+                                            : (grc.senseis ?? []).join(', ')
+                                    }
+                                    onChange={(e) => onChangeSenseis(i, e.target.value)}
+                                    helperText='Optional comma-separated Dojo usernames of senseis to show on this group scoreboard (excluded from the student review queue)'
+                                    sx={{ mt: 2 }}
+                                />
                             </Stack>
 
                             <Typography variant='h6' sx={{ mt: 3 }}>
