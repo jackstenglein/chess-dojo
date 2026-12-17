@@ -69,6 +69,8 @@ export interface GameReviewCohort {
     discordChannelId: string;
     /** The members of the cohort. */
     members: Record<string, GameReviewCohortMember>;
+    /** Optional Dojo usernames of senseis to include on the cohort's group scoreboard. */
+    senseis?: string[];
     /** The id of the calendar event for the peer review session. */
     peerReviewEventId: string;
     /** The peer review event. Output only, will not be saved to the database. */
@@ -150,6 +152,8 @@ export const setGameReviewCohortsRequestSchema = z.object({
             discordChannelId: z.string().optional(),
             /** The members of the cohort. */
             members: z.record(z.string(), gameReviewCohortMemberSchema),
+            /** Optional Dojo usernames of senseis to include on the cohort's group scoreboard. */
+            senseis: z.string().array().optional(),
             /**
              * The id of the calendar event for the peer review session. Not included
              * for new cohorts or if a new peer review event is being created.
