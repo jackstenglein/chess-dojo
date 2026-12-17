@@ -1,15 +1,11 @@
 'use client';
 
-import { listRecordings } from '@/api/liveClassesApi';
-import { RequestSnackbar, useRequest } from '@/api/Request';
+import { RequestSnackbar } from '@/api/Request';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import { PresenterIcon } from '@/style/PresenterIcon';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
-import {
-    LiveClass,
-    LiveClassRecording,
-} from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
+import { LiveClassRecording } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import {
     ArrowBack,
     AutoAwesome,
@@ -30,7 +26,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
     findLiveClassBySlug,
     formatRecordingDate,
@@ -38,6 +34,7 @@ import {
 } from '../liveClassUtils';
 import { LiveClassUpsellDialog } from '../LiveClassVideoDialog';
 import { LiveClassVideoPopup } from '../LiveClassVideoPopup';
+import { useLiveClasses } from '../useLiveClasses';
 import { useLiveClassPlayback } from '../useLiveClassPlayback';
 /**
  * Displays a live class's recordings as a list of cards. Clicking a card opens
@@ -45,7 +42,7 @@ import { useLiveClassPlayback } from '../useLiveClassPlayback';
  */
 export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
     const t = useTranslations('learn.liveClasses');
-    const request = useRequest<LiveClass[]>();
+    const { classes, request } = useLiveClasses();
     const [selectedRecording, setSelectedRecording] = useState<LiveClassRecording>();
     const {
         playingUrl,
@@ -56,22 +53,9 @@ export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
         isRecordingLoading,
     } = useLiveClassPlayback();
 
-    useEffect(() => {
-        if (!request.isSent()) {
-            request.onStart();
-            listRecordings()
-                .then((resp) => {
-                    request.onSuccess(resp.data.classes ?? []);
-                })
-                .catch((err: unknown) => {
-                    request.onFailure(err);
-                });
-        }
-    }, [request]);
+    const liveClass = classes ? findLiveClassBySlug(classes, classSlug) : undefined;
 
-    const liveClass = request.data ? findLiveClassBySlug(request.data, classSlug) : undefined;
-
-    if (!request.isSent() || request.isLoading()) {
+    if (!classes && !request.isFailure()) {
         return <LoadingPage />;
     }
 

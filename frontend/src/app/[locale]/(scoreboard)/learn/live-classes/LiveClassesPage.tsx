@@ -1,11 +1,9 @@
 'use client';
 
-import { listRecordings } from '@/api/liveClassesApi';
-import { RequestSnackbar, useRequest } from '@/api/Request';
+import { RequestSnackbar } from '@/api/Request';
 import LoadingPage from '@/loading/LoadingPage';
 import { PresenterIcon } from '@/style/PresenterIcon';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
-import { LiveClass } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import { Search, Troubleshoot, ViewList, ViewModule } from '@mui/icons-material';
 import {
     Button,
@@ -22,7 +20,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { LiveClassesList } from './LiveClassesList';
 import {
     COHORT_LEVELS,
@@ -33,33 +31,21 @@ import {
     matchesTagFilter,
     type CohortLevelValue,
 } from './liveClassUtils';
+import { useLiveClasses } from './useLiveClasses';
 
 export function LiveClassesPage() {
     const t = useTranslations('learn.liveClasses');
-    const request = useRequest<LiveClass[]>();
+    const { classes, request } = useLiveClasses();
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
     const [cohortLevel, setCohortLevel] = useState<CohortLevelValue>('all');
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
-    useEffect(() => {
-        if (!request.isSent()) {
-            request.onStart();
-            listRecordings()
-                .then((resp) => {
-                    request.onSuccess(resp.data.classes ?? []);
-                })
-                .catch((err: unknown) => {
-                    request.onFailure(err);
-                });
-        }
-    });
-
-    if (!request.isSent() || request.isLoading()) {
+    if (!classes && !request.isFailure()) {
         return <LoadingPage />;
     }
 
-    const allClasses = [...(request.data ?? [])].sort(compareLiveClasses);
+    const allClasses = [...(classes ?? [])].sort(compareLiveClasses);
     const filteredClasses = allClasses.filter(
         (c) =>
             matchesSearch(c, searchQuery) &&
