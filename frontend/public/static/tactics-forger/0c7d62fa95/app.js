@@ -2533,6 +2533,7 @@ function showOpeningsHome() {
     ${calibrationCard('openings')}
     ${rankRoad()}
     <section class="rep-hero">
+      ${startLink('openings')}
       <div class="rep-head">
         <div><h1>Your repertoire ${teamStyle(mine)}</h1>
           <p>Tactics from real games in the openings you play, from your side of the board. Get <b>${PASS_SCORE}/${SET_SIZE}</b> first try to clear a set.</p></div>
@@ -2543,7 +2544,6 @@ function showOpeningsHome() {
         return t ? repCard(t, slot) : emptyRepCard(slot);
       }).join('')}</div>
     </section>
-    ${startLink('openings')}
     <section class="try-others">
       <div class="try-head"><h2>Try other openings</h2>
         <p>Play any ladder without changing your repertoire. Progress is kept and counts toward your Openings rating.</p></div>
