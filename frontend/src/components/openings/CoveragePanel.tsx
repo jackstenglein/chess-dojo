@@ -50,7 +50,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { listMutedCoverageRows } from './coverageTableRows';
+import { coverageEmptyMessage, listMutedCoverageRows } from './coverageTableRows';
 import ImportDialog from './ImportDialog';
 import { mergeImportedPgns } from './importPgn';
 
@@ -155,6 +155,8 @@ export default function CoveragePanel({
     const [fen, setFen] = useState(() => chess?.fen() ?? '');
     const [scan, setScan] = useState<NodeScan[]>([]);
     const [scanning, setScanning] = useState(false);
+    const [scanFailed, setScanFailed] = useState(false);
+    const [scanNonce, setScanNonce] = useState(0);
     /** Live editor tree (debounced), so coverage does not wait for autosave. */
     const [livePgn, setLivePgn] = useState(repertoire.pgn);
     /** PGN the current `scan` was computed from. */
@@ -225,7 +227,7 @@ export default function CoveragePanel({
     // by fetchExplorerMoves, so rescans after an edit only fetch genuinely new positions.
     // The previous scan stays visible until the new one completes.
     useEffect(() => {
-        const key = `${repertoire.owner}/${repertoire.id}|${livePgn}|${xPercent}|${COVERAGE_MIN_GAMES}`;
+        const key = `${repertoire.owner}/${repertoire.id}|${livePgn}|${xPercent}|${COVERAGE_MIN_GAMES}|${scanNonce}`;
         if (!livePgn.trim()) {
             scanKeyRef.current = key;
             setScan([]);
@@ -239,6 +241,7 @@ export default function CoveragePanel({
         let cancelled = false;
         scanKeyRef.current = key;
         setScanning(true);
+        setScanFailed(false);
 
         void (async () => {
             try {
@@ -269,6 +272,7 @@ export default function CoveragePanel({
                 if (!cancelled) {
                     setScan([]);
                     setScannedPgn('');
+                    setScanFailed(true);
                 }
             } finally {
                 if (!cancelled) {
@@ -282,7 +286,15 @@ export default function CoveragePanel({
         };
         // Intentionally omit `scan` — key + empty check gates refetch.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [repertoire.owner, repertoire.id, livePgn, repertoire.color, xPercent, fetchExplorerMoves]);
+    }, [
+        repertoire.owner,
+        repertoire.id,
+        livePgn,
+        repertoire.color,
+        xPercent,
+        fetchExplorerMoves,
+        scanNonce,
+    ]);
 
     const treeMaps = useMemo(() => {
         if (scan.length === 0 || !scannedPgn.trim()) {
@@ -707,9 +719,20 @@ export default function CoveragePanel({
                         <Typography variant='body2'>Loading coverage…</Typography>
                     )}
                     {isOpponentToMove && !scanning && tableRows.length === 0 && (
-                        <Typography color='text.secondary'>
-                            No qualifying opponent moves here.
-                        </Typography>
+                        <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+                            <Typography color='text.secondary'>
+                                {coverageEmptyMessage({
+                                    scanFailed,
+                                    positionGames,
+                                    xPercent,
+                                })}
+                            </Typography>
+                            {scanFailed && (
+                                <Button size='small' onClick={() => setScanNonce((n) => n + 1)}>
+                                    Retry
+                                </Button>
+                            )}
+                        </Stack>
                     )}
                     {isOpponentToMove && tableRows.length > 0 && (
                         <Table size='small'>

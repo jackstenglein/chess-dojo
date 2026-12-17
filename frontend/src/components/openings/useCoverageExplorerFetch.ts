@@ -10,7 +10,19 @@ import { useCallback, useMemo, useRef } from 'react';
 const DEFAULT_BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 30_000;
 
+/** Tries per position: the first request plus retries after a 429 or an unavailable explorer. */
+const MAX_ATTEMPTS = 3;
+const UNAVAILABLE_RETRY_MS = 750;
+
 type CacheEntry = CoverageExplorerMove[];
+
+/** The explorer could not return data for a position (as opposed to having no games). */
+export class ExplorerUnavailableError extends Error {
+    constructor() {
+        super('The Lichess explorer is unavailable. Try again in a moment.');
+        this.name = 'ExplorerUnavailableError';
+    }
+}
 
 function sleep(ms: number) {
     return new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -56,48 +68,51 @@ export function useCoverageExplorerFetch(cohort: string | undefined) {
             }
 
             const run = (async () => {
-                const wait = backoffUntilRef.current - Date.now();
-                if (wait > 0) {
-                    await sleep(wait);
-                }
-
                 try {
-                    const resp = await api.getPosition(normalized, { ratings: [...ratings] });
-                    const moves: CoverageExplorerMove[] = (resp.data.lichess?.moves ?? []).map(
-                        (m) => ({
-                            san: m.san,
-                            white: m.white,
-                            black: m.black,
-                            draws: m.draws,
-                        }),
-                    );
-                    cacheRef.current.set(key, moves);
-                    backoffMsRef.current = DEFAULT_BACKOFF_MS;
-                    return moves;
-                } catch (err) {
-                    if (err instanceof AxiosError && err.response?.status === 429) {
-                        const delay = Math.min(
-                            MAX_BACKOFF_MS,
-                            Math.max(retryAfterMs(err), backoffMsRef.current),
-                        );
-                        backoffUntilRef.current = Date.now() + delay;
-                        backoffMsRef.current = Math.min(MAX_BACKOFF_MS, delay * 2);
-                        await sleep(delay);
-                        // Single retry after backoff.
-                        const retry = await api.getPosition(normalized, { ratings: [...ratings] });
-                        const moves: CoverageExplorerMove[] = (retry.data.lichess?.moves ?? []).map(
-                            (m) => ({
-                                san: m.san,
-                                white: m.white,
-                                black: m.black,
-                                draws: m.draws,
-                            }),
-                        );
-                        cacheRef.current.set(key, moves);
-                        backoffMsRef.current = DEFAULT_BACKOFF_MS;
-                        return moves;
+                    for (let attempt = 0; ; attempt++) {
+                        const wait = backoffUntilRef.current - Date.now();
+                        if (wait > 0) {
+                            await sleep(wait);
+                        }
+
+                        try {
+                            const resp = await api.getPosition(normalized, {
+                                ratings: [...ratings],
+                            });
+                            // The Lambda answers `lichess: null` when Lichess timed out or
+                            // failed. That is not "no games here", so it is never cached.
+                            if (!resp.data.lichess) {
+                                throw new ExplorerUnavailableError();
+                            }
+                            const moves: CoverageExplorerMove[] = resp.data.lichess.moves.map(
+                                (m) => ({
+                                    san: m.san,
+                                    white: m.white,
+                                    black: m.black,
+                                    draws: m.draws,
+                                }),
+                            );
+                            cacheRef.current.set(key, moves);
+                            backoffMsRef.current = DEFAULT_BACKOFF_MS;
+                            return moves;
+                        } catch (err) {
+                            if (attempt >= MAX_ATTEMPTS - 1) {
+                                throw err;
+                            }
+                            if (err instanceof AxiosError && err.response?.status === 429) {
+                                const delay = Math.min(
+                                    MAX_BACKOFF_MS,
+                                    Math.max(retryAfterMs(err), backoffMsRef.current),
+                                );
+                                backoffUntilRef.current = Date.now() + delay;
+                                backoffMsRef.current = Math.min(MAX_BACKOFF_MS, delay * 2);
+                            } else if (err instanceof ExplorerUnavailableError) {
+                                await sleep(UNAVAILABLE_RETRY_MS);
+                            } else {
+                                throw err;
+                            }
+                        }
                     }
-                    throw err;
                 } finally {
                     inflightRef.current.delete(key);
                 }

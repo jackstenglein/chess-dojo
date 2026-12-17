@@ -18,6 +18,12 @@ const dynamo = new DynamoDBClient({ region: 'us-east-1' });
 const explorerTable = `${process.env.stage}-explorer`;
 const mastersTable = process.env.stage === 'prod' ? 'prod-masters-explorer' : explorerTable;
 
+/**
+ * Rating-filtered queries (the openings coverage scan) are rarely cached on Lichess's side and
+ * often take longer than the analysis board's budget. A timeout makes the position look empty.
+ */
+const COVERAGE_LICHESS_TIMEOUT_MS = 3000;
+
 const secretsManager = new SecretsManagerClient({ region: 'us-east-1' });
 let lichessToken: string | undefined;
 
@@ -142,7 +148,7 @@ async function fetchFromLichess(
                     ...(ratings && ratings.length > 0 ? { ratings: ratings.join(',') } : {}),
                 },
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 500,
+                timeout: ratings && ratings.length > 0 ? COVERAGE_LICHESS_TIMEOUT_MS : 500,
             },
         );
         return response.data;

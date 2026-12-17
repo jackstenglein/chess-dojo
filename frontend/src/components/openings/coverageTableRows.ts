@@ -85,3 +85,26 @@ export function listMutedCoverageRows(params: {
     result.dismissed.sort(byPercent);
     return result;
 }
+
+/**
+ * What to tell the user when an opponent-to-move position has no rows to show. The cause
+ * differs, and "no qualifying moves" is only true for the last two.
+ */
+export function coverageEmptyMessage(params: {
+    /** The scan of the repertoire failed (explorer unavailable or rate limited). */
+    scanFailed: boolean;
+    /** Games the explorer has at this position, or undefined if the scan did not reach it. */
+    positionGames: number | undefined;
+    xPercent: number;
+}): string {
+    if (params.scanFailed) {
+        return 'Could not load Lichess data for this repertoire. The explorer may be busy or rate limited.';
+    }
+    if (params.positionGames === undefined) {
+        return `This position is not scanned: it is reached in under ${params.xPercent}% of games along this line, or the line was just edited.`;
+    }
+    if (params.positionGames <= 0) {
+        return 'The Lichess explorer has no games for this position at your rating level.';
+    }
+    return 'No qualifying opponent moves here.';
+}

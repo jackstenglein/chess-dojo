@@ -1,6 +1,6 @@
 import { ignoredGapKey } from '@jackstenglein/chess-dojo-common/src/openings/database';
 import { describe, expect, it } from 'vitest';
-import { listMutedCoverageRows } from './coverageTableRows';
+import { coverageEmptyMessage, listMutedCoverageRows } from './coverageTableRows';
 
 const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
@@ -51,5 +51,31 @@ describe('listMutedCoverageRows', () => {
     it('returns nothing when the position has no games', () => {
         const rows = listMutedCoverageRows({ ...base, explorerMoves: [] });
         expect(rows).toEqual({ belowThreshold: [], dismissed: [] });
+    });
+});
+
+describe('coverageEmptyMessage', () => {
+    it('blames the explorer, not the position, when the scan failed', () => {
+        expect(
+            coverageEmptyMessage({ scanFailed: true, positionGames: undefined, xPercent: 5 }),
+        ).toMatch(/Could not load Lichess data/);
+    });
+
+    it('says the position is outside the scan when it was never scanned', () => {
+        expect(
+            coverageEmptyMessage({ scanFailed: false, positionGames: undefined, xPercent: 5 }),
+        ).toMatch(/not scanned.*under 5%/);
+    });
+
+    it('says there are no games when the explorer returned none', () => {
+        expect(coverageEmptyMessage({ scanFailed: false, positionGames: 0, xPercent: 5 })).toMatch(
+            /no games for this position/,
+        );
+    });
+
+    it('keeps the plain message otherwise', () => {
+        expect(coverageEmptyMessage({ scanFailed: false, positionGames: 500, xPercent: 5 })).toBe(
+            'No qualifying opponent moves here.',
+        );
     });
 });

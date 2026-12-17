@@ -1,3 +1,4 @@
+import { Chess } from '@jackstenglein/chess';
 import { describe, expect, it, vi } from 'vitest';
 import {
     annotateOpponentNodesWithPathReach,
@@ -158,7 +159,9 @@ describe('scanOpponentCoverageTree', () => {
         );
         const fetchExplorerMoves = vi.fn(async (fen: string) => {
             if (fen === afterE4) {
-                return [{ san: 'e5', white: 10, black: 5, draws: 5 }] satisfies CoverageExplorerMove[];
+                return [
+                    { san: 'e5', white: 10, black: 5, draws: 5 },
+                ] satisfies CoverageExplorerMove[];
             }
             return [{ san: 'Nc6', white: 100, black: 0, draws: 0 }];
         });
@@ -175,5 +178,83 @@ describe('scanOpponentCoverageTree', () => {
         expect(nodes[0].fen).toBe(afterE4);
         expect(nodes[0].positionGames).toBe(20);
         expect(fetchExplorerMoves).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Caro-Kann line ending in 4...Nf6 (Black repertoire)', () => {
+    const pgn = '1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 *';
+    const caroKann: Record<string, CoverageExplorerMove[]> = {};
+    const position = (moves: Array<[string, number]>): CoverageExplorerMove[] =>
+        moves.map(([san, games]) => ({
+            san,
+            white: games / 2,
+            black: games / 4,
+            draws: games / 4,
+        }));
+
+    // Fixture shares are rough Lichess numbers; only the order of magnitude matters here.
+    const history = new Chess({ pgn }).history();
+    const fens = [
+        normalizeOpeningFen(new Chess().fen()),
+        ...[1, 3, 5, 7].map((i) => normalizeOpeningFen(history[i].fen)),
+    ];
+    caroKann[fens[0]] = position([
+        ['e4', 5300],
+        ['d4', 3000],
+        ['Nf3', 800],
+        ['c4', 600],
+    ]);
+    caroKann[fens[1]] = position([
+        ['d4', 5500],
+        ['Nf3', 1500],
+        ['Nc3', 1000],
+        ['c4', 800],
+    ]);
+    caroKann[fens[2]] = position([
+        ['Nc3', 4500],
+        ['e5', 3000],
+        ['exd5', 2000],
+        ['f3', 500],
+    ]);
+    caroKann[fens[3]] = position([
+        ['Nxe4', 9500],
+        ['Qe2', 100],
+    ]);
+    caroKann[fens[4]] = position([
+        ['Nxf6+', 7000],
+        ['Ng3', 1500],
+        ['Bd3', 800],
+        ['Nxg5', 100],
+    ]);
+
+    it('scans the position after 4...Nf6 and lists 5.Nxf6+ as a gap', async () => {
+        const nodes = await scanOpponentCoverageTree({
+            pgn,
+            color: OpeningColor.black,
+            fetchExplorerMoves: async (fen) => caroKann[normalizeOpeningFen(fen)] ?? [],
+            xPercent: 5,
+            minGames: 50,
+        });
+
+        const last = nodes.find((n) => n.fen === fens[4]);
+        expect(last).toBeDefined();
+        expect(last?.pathReach).toBeGreaterThan(0.1);
+        expect(last?.explorerMoves.map((m) => m.san)).toContain('Nxf6+');
+    });
+
+    it('has no rows at 4...Nf6 only when the explorer returned no moves for it', async () => {
+        const nodes = await scanOpponentCoverageTree({
+            pgn,
+            color: OpeningColor.black,
+            fetchExplorerMoves: async (fen) =>
+                normalizeOpeningFen(fen) === fens[4]
+                    ? []
+                    : (caroKann[normalizeOpeningFen(fen)] ?? []),
+            xPercent: 5,
+            minGames: 50,
+        });
+
+        const last = nodes.find((n) => n.fen === fens[4]);
+        expect(last?.positionGames).toBe(0);
     });
 });
