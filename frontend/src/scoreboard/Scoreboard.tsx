@@ -255,7 +255,7 @@ function getDefaultColumnGroups(t: ScoreboardT): GridColumnGroupingModel {
             groupId: t('groupTimeSpent'),
             children: [
                 { field: 'totalTime' },
-                ...(highlightLast7Days ? [] : [{ field: 'last7DaysTime' }]),
+                { field: 'last7DaysTime' },
                 { field: 'last30DaysTime' },
                 { field: 'last90DaysTime' },
                 { field: 'last365DaysTime' },
@@ -332,7 +332,7 @@ function getSummaryColumnGroups(
             groupId: t('groupTimeSpent'),
             children: [
                 { field: 'totalTime' },
-                { field: 'last7DaysTime' },
+                ...(highlightLast7Days ? [] : [{ field: 'last7DaysTime' }]),
                 { field: 'last30DaysTime' },
                 { field: 'last90DaysTime' },
                 { field: 'last365DaysTime' },
