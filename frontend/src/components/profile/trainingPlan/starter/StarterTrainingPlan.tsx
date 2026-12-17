@@ -23,6 +23,7 @@ import {
     ChevronRight,
     DashboardCustomize,
     EmojiEvents,
+    ExpandMore,
     Flag,
     Lock,
     PlayArrowRounded,
@@ -37,6 +38,7 @@ import {
     CardActions,
     CardContent,
     Chip,
+    Collapse,
     Dialog,
     DialogActions,
     DialogContent,
@@ -552,6 +554,11 @@ function getStageRows(steps: StarterStep[]): StageRow[] {
     }).filter((stage) => stage.steps.length > 0);
 }
 
+/** Returns whether every task in the stage is done. */
+function isStageComplete(stage: StageRow): boolean {
+    return stage.done >= stage.total;
+}
+
 /**
  * The top of the starter plan: its title and intro, Sensei Jesse welcoming the member
  * like a guide at the start of a game, then the plan's progress and its three stages.
@@ -746,7 +753,8 @@ function SenseiGreeting() {
 
 /**
  * A stage of the starter plan: its number on a line joining the stages from top to
- * bottom, its name and progress, and its tasks as cards side by side.
+ * bottom, its name and progress, and its tasks as cards side by side. A finished stage
+ * shrinks to a compact header that opens to show its tasks again.
  */
 function StarterStageRow({
     stage,
@@ -764,7 +772,9 @@ function StarterStageRow({
     onUndoRush: () => void;
 }) {
     const t = useTranslations('profile.trainingPlan.starter');
-    const complete = stage.done >= stage.total;
+    const complete = isStageComplete(stage);
+    const [expanded, setExpanded] = useState(false);
+    const open = !complete || expanded;
     // The welcome stage shows its tasks themselves; the others show a card per step.
     const welcomeTasks = stage.id === 'welcome' ? (stage.steps[0]?.tasks ?? []) : [];
 
@@ -807,16 +817,41 @@ function StarterStageRow({
                 )}
             </Stack>
 
-            <Stack spacing={1.75} sx={{ flexGrow: 1, minWidth: 0, pb: isLast ? 0 : 4 }}>
+            <Stack sx={{ flexGrow: 1, minWidth: 0, pb: isLast ? 0 : complete ? 2 : 4 }}>
                 <Stack
                     direction='row'
+                    role={complete ? 'button' : undefined}
+                    tabIndex={complete ? 0 : undefined}
+                    aria-expanded={complete ? expanded : undefined}
+                    onClick={complete ? () => setExpanded(!expanded) : undefined}
+                    onKeyDown={
+                        complete
+                            ? (e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      setExpanded(!expanded);
+                                  }
+                              }
+                            : undefined
+                    }
+                    data-testid={`starter-stage-${stage.id}`}
                     sx={(theme) => ({
                         alignItems: 'center',
-                        gap: 2,
+                        gap: complete ? 1.5 : 2,
                         flexWrap: 'wrap',
+                        minHeight: complete ? 36 : undefined,
                         px: 2,
-                        py: 1.25,
+                        py: complete ? 0.5 : 1.25,
                         borderRadius: 3,
+                        cursor: complete ? 'pointer' : undefined,
+                        '&:hover': complete
+                            ? {
+                                  backgroundColor: theme.alpha(
+                                      (theme.vars ?? theme).palette.success.main,
+                                      0.12,
+                                  ),
+                              }
+                            : undefined,
                         border: 1,
                         borderColor: complete
                             ? theme.alpha((theme.vars ?? theme).palette.success.main, 0.5)
@@ -839,12 +874,17 @@ function StarterStageRow({
                         >
                             {t('stageNumber', { number })}
                         </Typography>
-                        <Typography variant='h6' sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+                        <Typography
+                            variant={complete ? 'subtitle1' : 'h6'}
+                            sx={{ fontWeight: complete ? 700 : 800, lineHeight: 1.2 }}
+                        >
                             {t(`stages.${stage.id}.title`)}
                         </Typography>
-                        <Typography variant='body2' color='text.secondary'>
-                            {t(`stages.${stage.id}.description`)}
-                        </Typography>
+                        {!complete && (
+                            <Typography variant='body2' color='text.secondary'>
+                                {t(`stages.${stage.id}.description`)}
+                            </Typography>
+                        )}
                     </Stack>
                     <Chip
                         size='small'
@@ -853,26 +893,40 @@ function StarterStageRow({
                         variant={complete ? 'filled' : 'outlined'}
                         sx={{ fontWeight: 600, height: 24 }}
                     />
+                    {complete && (
+                        <ExpandMore
+                            sx={{
+                                color: 'text.secondary',
+                                transition: 'transform 0.2s',
+                                transform: expanded ? 'rotate(180deg)' : undefined,
+                            }}
+                        />
+                    )}
                 </Stack>
 
-                <Grid container columnSpacing={2} rowSpacing={2}>
-                    {stage.id === 'welcome'
-                        ? welcomeTasks.map((stepTask) => (
-                              <Grid key={stepTask.task.id} size={{ xs: 12, sm: 6, md: 4 }}>
-                                  <WelcomeTaskCard
-                                      stepTask={stepTask}
-                                      disabled={handlers.disabled}
-                                      onDetails={handlers.onDetails}
-                                      onUndo={handlers.onUndo}
-                                  />
-                              </Grid>
-                          ))
-                        : stage.steps.map((step) => (
-                              <Grid key={step.id} size={{ xs: 12, md: 12 / stage.steps.length }}>
-                                  <StarterStepCard step={step} {...handlers} />
-                              </Grid>
-                          ))}
-                </Grid>
+                <Collapse in={open} unmountOnExit>
+                    <Grid container columnSpacing={2} rowSpacing={2} sx={{ pt: 1.75 }}>
+                        {stage.id === 'welcome'
+                            ? welcomeTasks.map((stepTask) => (
+                                  <Grid key={stepTask.task.id} size={{ xs: 12, sm: 6, md: 4 }}>
+                                      <WelcomeTaskCard
+                                          stepTask={stepTask}
+                                          disabled={handlers.disabled}
+                                          onDetails={handlers.onDetails}
+                                          onUndo={handlers.onUndo}
+                                      />
+                                  </Grid>
+                              ))
+                            : stage.steps.map((step) => (
+                                  <Grid
+                                      key={step.id}
+                                      size={{ xs: 12, md: 12 / stage.steps.length }}
+                                  >
+                                      <StarterStepCard step={step} {...handlers} />
+                                  </Grid>
+                              ))}
+                    </Grid>
+                </Collapse>
             </Stack>
         </Stack>
     );
