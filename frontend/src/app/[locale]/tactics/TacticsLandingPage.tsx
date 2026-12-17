@@ -124,7 +124,7 @@ export function TacticsLandingPage() {
             ) : (
                 <Hero onStart={onStart} loadFailed={test.loadFailed} />
             )}
-            <ProofBand />
+            <ProofBand source='From the ChessDojo Training Plan' />
             <ForgerIntro onStart={onStart} />
             <ForgerFeatures />
             <ForgerHelps />

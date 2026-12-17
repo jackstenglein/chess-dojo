@@ -46,7 +46,7 @@ export function describeTacticsResult(result: TacticsAssessmentResult): {
 } {
     if (result.themes !== undefined && result.mates !== undefined) {
         return {
-            ratingName: 'middlegame tactics rating',
+            ratingName: 'tactics rating',
             breakdown: `${result.themes} in tactical themes and ${result.mates} in checkmates`,
         };
     }

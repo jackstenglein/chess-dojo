@@ -67,11 +67,25 @@ export function ForgerIntro({ onStart }: { onStart: () => void }) {
                         }}
                     >
                         {FORGER_INTRO.facts.map((fact) => (
-                            <Box key={fact.label} sx={{ ...cardSx, p: 2.5 }}>
+                            <Box key={fact.value} sx={{ ...cardSx, p: 2.5 }}>
                                 <Condensed sx={{ color: ORANGE, fontSize: '2rem' }}>
                                     {fact.value}
                                 </Condensed>
-                                <Body sx={{ mt: 0.5, fontSize: '1rem' }}>{fact.label}</Body>
+                                {fact.label && (
+                                    <Body
+                                        sx={{
+                                            mt: 0.5,
+                                            fontSize: '1.05rem',
+                                            fontWeight: 600,
+                                            color: 'common.white',
+                                        }}
+                                    >
+                                        {fact.label}
+                                    </Body>
+                                )}
+                                <Body sx={{ mt: 0.5, fontSize: '0.95rem', lineHeight: 1.45 }}>
+                                    {fact.detail}
+                                </Body>
                             </Box>
                         ))}
                     </Box>
