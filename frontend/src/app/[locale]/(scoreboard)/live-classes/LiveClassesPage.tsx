@@ -1,7 +1,5 @@
 'use client';
 
-import { listRecordings } from '@/api/liveClassesApi';
-import { useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import { getCurrency } from '@/upsell/locales';
@@ -17,10 +15,11 @@ import {
 import { Box, Button, Container, Grid, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { getLiveClassesFaq } from '../help/liveClasses';
 import { LiveClassesList } from '../learn/live-classes/LiveClassesList';
 import { compareLiveClasses } from '../learn/live-classes/liveClassUtils';
+import { useLiveClasses } from '../learn/live-classes/useLiveClasses';
 import PricingPage from '../prices/PricingPage';
 import { useOnSubscribe } from '../prices/useOnSubscribe';
 import gameReviewImage from './game_review.webp';
@@ -67,24 +66,10 @@ export default function LiveClassesPage() {
         () => 'USD',
     );
 
-    const recordingsRequest = useRequest<LiveClass[]>();
-    useEffect(() => {
-        if (!recordingsRequest.isSent()) {
-            recordingsRequest.onStart();
-            listRecordings()
-                .then((resp) => {
-                    recordingsRequest.onSuccess(resp.data.classes ?? []);
-                })
-                .catch((err: unknown) => {
-                    recordingsRequest.onFailure(err);
-                });
-        }
-    }, [recordingsRequest]);
+    const { classes } = useLiveClasses();
 
     const lectureClasses =
-        recordingsRequest.data
-            ?.filter((c) => c.type === SubscriptionTier.Lecture)
-            .sort(compareLiveClasses) ?? [];
+        classes?.filter((c) => c.type === SubscriptionTier.Lecture).sort(compareLiveClasses) ?? [];
 
     return (
         <Container sx={{ py: 5 }}>
