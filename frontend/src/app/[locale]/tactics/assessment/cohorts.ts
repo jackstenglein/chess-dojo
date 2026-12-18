@@ -1,5 +1,6 @@
 import { dojoCohorts } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { TacticsForgerCohortRatings } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
+import { MAX_REPORTED_RATING } from './model';
 
 export interface CohortRow {
     cohort: string;
@@ -14,10 +15,10 @@ export interface CohortRow {
 }
 
 /**
- * The top cohort's rating on the curve: about the best the test can give (every
- * puzzle solved quickly), so a perfect run places a visitor in the top cohort.
+ * The top cohort's rating on the curve: the best the test can give, so a perfect run
+ * places a visitor in the top cohort.
  */
-export const TOP_COHORT_RATING = 2600;
+export const TOP_COHORT_RATING = MAX_REPORTED_RATING;
 /** Rating points per cohort point, used when the medians are too few to fit one. */
 const DEFAULT_SLOPE = 0.56;
 /** The fitted slope is kept in this range, so a few odd medians cannot flatten it. */

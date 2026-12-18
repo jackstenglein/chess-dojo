@@ -22,9 +22,11 @@
  *
  * How many puzzles: PUZZLES_PER_AREA (6) per area, 12 in all, about eight minutes,
  * taken in turn. In simulated tests each area's provisional rating is good to about
- * ±170 points (one standard deviation) and the middlegame rating to about ±180,
+ * ±170 points (one standard deviation) and the middlegame rating to about ±190,
  * which is wider because it allows for the two areas differing. Its actual error in
- * those simulations averages about 110 points.
+ * those simulations averages about 100 points. The starting guess is wide (PRIOR_SD)
+ * and the first puzzle is at 1000, so strong solvers are not held down by the start;
+ * every rating is capped at MAX_REPORTED_RATING.
  */
 
 export const AREAS = ['themes', 'mates'] as const;
@@ -40,8 +42,12 @@ export const AREA_ORDER: Area[] = Array.from(
 );
 
 /** Everyone starts with the same easy puzzle rating. */
-export const FIRST_PUZZLE_RATING = 800;
-/** The most the puzzle rating moves from one puzzle to the next. */
+export const FIRST_PUZZLE_RATING = 1000;
+/**
+ * The most the puzzle rating moves from one puzzle to the next. A fast solve lets it
+ * climb further, by the solve's speed bonus (see `nextPuzzleRating`), up to
+ * MAX_STEP + FAST_RANGE.
+ */
 export const MAX_STEP = 250;
 /** After a miss the next puzzle is at least this much easier; after a quick solve, harder. */
 export const MIN_STEP = 50;
@@ -52,9 +58,15 @@ export const MAX_PUZZLE_RATING = 2500;
  * which reads as broken and which the lead service rejects.
  */
 export const MIN_REPORTED_RATING = 100;
+/**
+ * The highest rating the test reports. The hardest puzzles are about MAX_PUZZLE_RATING,
+ * so solving them all says the visitor is at least this strong but not how much more;
+ * a perfect run, fast or not, lands here.
+ */
+export const MAX_REPORTED_RATING = 2600;
 
-export const PRIOR_MEAN = 1200;
-export const PRIOR_SD = 400;
+export const PRIOR_MEAN = 1500;
+export const PRIOR_SD = 600;
 export const AREA_SD = 200;
 
 /** The Elo curve's scale: 400 points is a factor of ten in the odds. */
@@ -64,12 +76,16 @@ const SLIP = 0.03;
 /** ...and a weak one sometimes finds a move by luck. */
 const LUCK = 0.03;
 
-/** The most a fast or slow solve moves the puzzle's rating, in points. */
+/** Points a solve's rating moves for each doubling of speed, faster or slower. */
 export const SPEED_RANGE = 150;
+/** The most a fast solve adds: four times as fast as the reference, or quicker. */
+export const FAST_RANGE = 2 * SPEED_RANGE;
+/** The most a slow solve takes off: half as fast, or slower. A slow solve is still a solve. */
+export const SLOW_RANGE = SPEED_RANGE;
 
 /** Wide and centred on PRIOR_MEAN, so the edges never pull the estimate. */
-const GRID_MIN = -800;
-const GRID_MAX = 3200;
+const GRID_MIN = -1500;
+const GRID_MAX = 4500;
 const GRID_STEP = 10;
 const GRID = Array.from(
     { length: (GRID_MAX - GRID_MIN) / GRID_STEP + 1 },
@@ -142,13 +158,14 @@ function responseReference(response: AssessmentResponse): number {
 }
 
 /**
- * Points added to the puzzle's rating for a solve: twice as fast as the reference
- * adds SPEED_RANGE, twice as slow takes it off, and nothing goes past that.
+ * Points added to the puzzle's rating for a solve: SPEED_RANGE for each doubling of
+ * speed against the reference, up to FAST_RANGE (four times as fast) and down to
+ * -SLOW_RANGE (twice as slow).
  */
 export function speedBonus(seconds: number, referenceSecondsValue: number): number {
     const ratio = Math.max(seconds, 0.5) / referenceSecondsValue;
     const bonus = -SPEED_RANGE * Math.log2(ratio);
-    return Math.max(-SPEED_RANGE, Math.min(SPEED_RANGE, bonus));
+    return Math.max(-SLOW_RANGE, Math.min(FAST_RANGE, bonus));
 }
 
 /** The chance that a solver of `rating` solves a puzzle of `puzzleRating`. */
@@ -181,7 +198,7 @@ function summarize(weights: number[]): Estimate {
     const mean = p.reduce((sum, weight, index) => sum + weight * GRID[index], 0);
     const variance = p.reduce((sum, weight, index) => sum + weight * (GRID[index] - mean) ** 2, 0);
     return {
-        rating: Math.max(MIN_REPORTED_RATING, Math.round(mean)),
+        rating: Math.min(MAX_REPORTED_RATING, Math.max(MIN_REPORTED_RATING, Math.round(mean))),
         sd: Math.round(Math.sqrt(variance)),
     };
 }
@@ -246,7 +263,9 @@ function clamp(value: number, min: number, max: number): number {
 /**
  * The rating of the next puzzle to give: the current estimate of its area, but never
  * more than MAX_STEP from the last puzzle, so the test gets harder or easier gradually,
- * and always in the direction of the last answer.
+ * and always in the direction of the last answer. A fast solve escalates more: the
+ * step up is at least MIN_STEP plus the solve's speed bonus, and may reach MAX_STEP
+ * plus it, so a quick solver gets to hard puzzles in fewer moves.
  * The first puzzle is the same easy one for everyone.
  */
 export function nextPuzzleRating(responses: AssessmentResponse[]): number {
@@ -259,14 +278,16 @@ export function nextPuzzleRating(responses: AssessmentResponse[]): number {
     // The estimate can lag behind early on, while it still leans on the starting
     // guess. The visitor should still feel the test answer them: easier after a miss,
     // harder after a solve that was not slow.
+    const bonus = last.solved ? speedBonus(last.seconds, responseReference(last)) : 0;
+    const fast = Math.max(0, bonus);
     if (!last.solved) {
         target = Math.min(target, last.rating - MIN_STEP);
-    } else if (speedBonus(last.seconds, responseReference(last)) >= 0) {
-        target = Math.max(target, last.rating + MIN_STEP);
+    } else if (bonus >= 0) {
+        target = Math.max(target, last.rating + MIN_STEP + fast);
     }
     return Math.round(
         clamp(
-            clamp(target, last.rating - MAX_STEP, last.rating + MAX_STEP),
+            clamp(target, last.rating - MAX_STEP, last.rating + MAX_STEP + fast),
             MIN_PUZZLE_RATING,
             MAX_PUZZLE_RATING,
         ),

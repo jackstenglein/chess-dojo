@@ -6,12 +6,16 @@ import {
     AREAS,
     AssessmentResponse,
     estimate,
+    FAST_RANGE,
     FIRST_PUZZLE_RATING,
+    MAX_REPORTED_RATING,
     MAX_STEP,
     MIN_REPORTED_RATING,
     nextPuzzleRating,
+    PRIOR_MEAN,
     PUZZLES_PER_AREA,
     referenceSeconds,
+    SLOW_RANGE,
     solveChance,
     SPEED_RANGE,
     speedBonus,
@@ -88,9 +92,11 @@ describe('speedBonus', () => {
         expect(speedBonus(20, 20)).toBeCloseTo(0);
     });
 
-    it('stops at the range however fast or slow', () => {
-        expect(speedBonus(0, 20)).toBe(SPEED_RANGE);
-        expect(speedBonus(600, 20)).toBe(-SPEED_RANGE);
+    it('keeps counting up to four times as fast, and stops at half as fast', () => {
+        expect(speedBonus(5, 20)).toBeCloseTo(2 * SPEED_RANGE);
+        expect(speedBonus(0, 20)).toBe(FAST_RANGE);
+        expect(speedBonus(80, 20)).toBe(-SLOW_RANGE);
+        expect(speedBonus(600, 20)).toBe(-SLOW_RANGE);
     });
 
     it("uses the Forger's own typical time until Dojoer times are in", () => {
@@ -108,9 +114,9 @@ describe('speedBonus', () => {
 describe('estimate', () => {
     it('starts every area at the prior with no answers', () => {
         const result = estimate([]);
-        expect(result.overall.rating).toBe(1200);
+        expect(result.overall.rating).toBe(PRIOR_MEAN);
         for (const area of AREAS) {
-            expect(result.areas[area].rating).toBe(1200);
+            expect(result.areas[area].rating).toBe(PRIOR_MEAN);
         }
     });
 
@@ -178,19 +184,30 @@ describe('nextPuzzleRating', () => {
         expect(nextPuzzleRating([])).toBe(FIRST_PUZZLE_RATING);
     });
 
-    it('steps up after a fast solve and down after a miss, never by more than MAX_STEP', () => {
+    it('steps up after a fast solve and down after a miss, never by more than the step limits', () => {
         const up = nextPuzzleRating([answer(800, true, 2, 'themes')]);
         const down = nextPuzzleRating([answer(800, false, 20, 'themes')]);
         expect(up).toBeGreaterThan(800);
-        expect(up).toBeLessThanOrEqual(800 + MAX_STEP);
+        expect(up).toBeLessThanOrEqual(800 + MAX_STEP + FAST_RANGE);
         expect(down).toBeLessThan(800);
         expect(down).toBeGreaterThanOrEqual(800 - MAX_STEP);
     });
 
     it('gives a faster solver a harder next puzzle than a slower one', () => {
-        const fast = nextPuzzleRating([answer(1200, true, 8, 'themes')]);
-        const slow = nextPuzzleRating([answer(1200, true, 60, 'themes')]);
+        const fast = nextPuzzleRating([answer(1800, true, 8, 'themes')]);
+        const slow = nextPuzzleRating([answer(1800, true, 60, 'themes')]);
         expect(fast).toBeGreaterThan(slow);
+    });
+
+    it('climbs further after a very fast solve, up to MAX_STEP plus the speed bonus', () => {
+        // Reference for a 1-move puzzle at 1200: 12 * 2^(-300/400) ≈ 7.1 s.
+        const typical = nextPuzzleRating([answer(1200, true, 7.1, 'themes')]);
+        const twice = nextPuzzleRating([answer(1200, true, 3.55, 'themes')]);
+        const fourTimes = nextPuzzleRating([answer(1200, true, 1.78, 'themes')]);
+        expect(twice).toBeGreaterThan(typical);
+        expect(fourTimes).toBeGreaterThan(twice);
+        expect(twice - 1200).toBeGreaterThanOrEqual(50 + SPEED_RANGE - 1);
+        expect(fourTimes - 1200).toBeLessThanOrEqual(MAX_STEP + FAST_RANGE);
     });
 });
 
@@ -279,6 +296,22 @@ describe('the puzzle pack', () => {
 });
 
 describe('reported ratings', () => {
+    it('never reports above the ceiling, however many hard puzzles are solved fast', () => {
+        const responses: AssessmentResponse[] = AREA_ORDER.map((area, index) => ({
+            area,
+            puzzleId: `top-${index}`,
+            rating: 2500,
+            solverMoves: 2,
+            solved: true,
+            seconds: 1,
+        }));
+        const result = estimate(responses);
+        expect(result.overall.rating).toBe(MAX_REPORTED_RATING);
+        for (const area of AREAS) {
+            expect(result.areas[area].rating).toBeLessThanOrEqual(MAX_REPORTED_RATING);
+        }
+    });
+
     it('never reports a rating below the floor, even after missing everything', () => {
         const responses: AssessmentResponse[] = AREA_ORDER.map((area, index) => ({
             area,
