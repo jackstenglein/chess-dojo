@@ -7,6 +7,7 @@ import {
     GetAdminUsageResponse,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import { DiscordAuthRequest } from '@jackstenglein/chess-dojo-common/src/auth/discord';
+import { LandingPageResultsResponse } from '@jackstenglein/chess-dojo-common/src/lead/admin';
 import { AxiosResponse } from 'axios';
 import { DateTime } from 'luxon';
 import { FollowerEntry } from '../database/follower';
@@ -274,6 +275,16 @@ export function getAdminUser(username: string) {
 export function getAdminStatistics() {
     return axiosService.get<GetAdminStatsResponse>(`/admin/site-stats`, {
         functionName: 'getAdminStatistics',
+    });
+}
+
+/**
+ * Admin-only: returns every landing page's sign-ups and every run of the /tactics test.
+ * @returns An AxiosResponse containing the results.
+ */
+export function getAdminLandingPages() {
+    return axiosService.get<LandingPageResultsResponse>(`/admin/landing-pages`, {
+        functionName: 'getAdminLandingPages',
     });
 }
 
