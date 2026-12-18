@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { rushResultSchema } from './rush';
-import { tacticsAssessmentResultSchema } from './tactics';
+import { tacticsAssessmentResultSchema, tacticsVisitorIdSchema } from './tactics';
 import { WC_MAX_DISPLAY_NAME, wcPicksSchema } from './worldChampionship';
 
 export const LeadType = z.enum([
@@ -31,6 +31,8 @@ export const registerLeadRequestSchema = z.object({
     rush: rushResultSchema.optional(),
     /** The visitor's ratings, if the lead asked for the tactics guide on the /tactics page. */
     tactics: tacticsAssessmentResultSchema.optional(),
+    /** The /tactics page's id for the visitor, which their saved runs also carry. */
+    visitorId: tacticsVisitorIdSchema.optional(),
     /** The attribution of the lead. */
     attribution: z.record(z.string(), z.string().max(200)).optional(),
 });

@@ -13,7 +13,8 @@
  *   - mates:  a Forger checkmate ladder puzzle (mate in 1-4, back-rank mate...).
  * Both only take puzzles from move 15 on, with more than six pieces besides kings and
  * pawns on the board, so they are middlegame positions.
- *   - pack-openings.json, Openings: the Forger's opening puzzles (data/openings),
+ *   - pack-openings.json, Openings: the Forger's opening puzzles (data/openings)
+ *     whose solver moves first before move 15, so they are opening positions,
  *   - pack-endgames.json, Endgames: the Forger's endgame puzzles (data/endgames).
  * Every puzzle has at most three moves for the solver, so the test stays short.
  *
@@ -137,6 +138,10 @@ function sample(puzzles, used, perBand = PER_BAND) {
     );
 }
 
+function isOpening([, fen]) {
+    return solverMoveNumber(fen) < MIDDLEGAME_FROM_MOVE;
+}
+
 function isMiddlegame([, fen]) {
     return solverMoveNumber(fen) >= MIDDLEGAME_FROM_MOVE && pieceCount(fen) > ENDGAME_MAX_PIECES;
 }
@@ -162,13 +167,17 @@ const pack = {
 };
 
 const header = { source: pack.source, stats: pack.stats, timeCurve: pack.timeCurve };
-const single = (area) => ({
+const single = (area, keep = () => true) => ({
     ...header,
-    [area]: sample(readLadders(path.join(DATA, area)), new Set(), PER_BAND_SINGLE),
+    [area]: sample(readLadders(path.join(DATA, area)).filter(keep), new Set(), PER_BAND_SINGLE),
 });
 const packs = [
     [OUTPUT, pack, ['themes', 'mates']],
-    [OUTPUT.replace('pack.json', 'pack-openings.json'), single('openings'), ['openings']],
+    [
+        OUTPUT.replace('pack.json', 'pack-openings.json'),
+        single('openings', isOpening),
+        ['openings'],
+    ],
     [OUTPUT.replace('pack.json', 'pack-endgames.json'), single('endgames'), ['endgames']],
 ];
 for (const [file, contents, areas] of packs) {

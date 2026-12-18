@@ -74,3 +74,49 @@ export function describeTacticsResult(result: TacticsAssessmentResult): {
         breakdown: `from the 12-puzzle ${only.name} test`,
     };
 }
+
+/** A random id the page makes: letters, digits and dashes. */
+const idSchema = z
+    .string()
+    .min(8)
+    .max(64)
+    .regex(/^[A-Za-z0-9-]+$/);
+
+/**
+ * The id the /tactics page keeps for a visitor in their browser. Every run they
+ * finish carries it, and so does their guide request, so their runs can be matched
+ * to their email once they give it.
+ */
+export const tacticsVisitorIdSchema = idSchema;
+
+/** One answer in a run of the tactics test. */
+export const tacticsRunAnswerSchema = z.object({
+    area: z.enum(['openings', 'themes', 'mates', 'endgames']),
+    puzzleId: z.string().max(64),
+    /** The puzzle's rating. */
+    rating: ratingSchema,
+    solverMoves: z.number().int().min(1).max(20),
+    solved: z.boolean(),
+    /** Seconds the visitor took. */
+    seconds: z.number().min(0).max(86400),
+    /** The puzzle's average solve time, in seconds. */
+    referenceSeconds: z.number().min(0).max(86400).optional(),
+});
+
+/** What the /tactics page sends when a visitor finishes a test, email or not. */
+export const tacticsRunSchema = z.object({
+    visitorId: tacticsVisitorIdSchema,
+    /** Made by the page when the run finishes, so sending it twice stores it once. */
+    runId: idSchema,
+    test: z.enum(['openings', 'middlegames', 'endgames']),
+    /** The rating the page showed for the test. */
+    rating: ratingSchema,
+    /** One standard deviation of that rating. */
+    sd: z.number().int().min(0).max(4000),
+    /** The Middlegames test's ratings for themes and for mates. */
+    areas: z.record(z.string().max(20), ratingSchema).optional(),
+    answers: z.array(tacticsRunAnswerSchema).min(1).max(20),
+    attribution: z.record(z.string(), z.string().max(200)).optional(),
+});
+
+export type TacticsRun = z.infer<typeof tacticsRunSchema>;

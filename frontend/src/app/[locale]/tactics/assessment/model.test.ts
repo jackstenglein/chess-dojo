@@ -20,6 +20,7 @@ import {
     MAX_REPORTED_RATING,
     MAX_STEP,
     MIN_REPORTED_RATING,
+    MISS_CEILING_STEP,
     nextArea,
     nextPuzzleRating,
     PRIOR_MEAN,
@@ -375,6 +376,14 @@ describe('the puzzle pack', () => {
         }
     });
 
+    it('takes only opening positions for Openings: the solver moves before move 15', () => {
+        for (const entry of PACKS.openings.openings ?? []) {
+            const [, side, , , , fullmove] = entry[1].split(' ');
+            const solverMove = side === 'w' ? Number(fullmove) : Number(fullmove) + 1;
+            expect(solverMove).toBeLessThan(15);
+        }
+    });
+
     it('has Openings and Endgames puzzles across the range, three moves at most', () => {
         for (const test of ['openings', 'endgames'] as const) {
             const entries = PACKS[test][test] ?? [];
@@ -427,6 +436,26 @@ describe('reported ratings', () => {
         for (const area of TEST_AREAS.middlegames) {
             expect(areaOf(result, area).rating).toBeLessThanOrEqual(MAX_REPORTED_RATING);
         }
+    });
+
+    it('keeps the top for a clean run: each miss lowers the most it can report', () => {
+        const fastRun = (missed: number[]) =>
+            AREA_ORDER.map((area, index) => ({
+                area,
+                puzzleId: `fast-${index}`,
+                rating: 2500,
+                solverMoves: 2,
+                solved: !missed.includes(index),
+                seconds: 1,
+                referenceSeconds: 20,
+            }));
+        expect(estimate(fastRun([])).overall.rating).toBe(MAX_REPORTED_RATING);
+        expect(estimate(fastRun([5, 8, 11])).overall.rating).toBeLessThanOrEqual(
+            MAX_REPORTED_RATING - 3 * MISS_CEILING_STEP,
+        );
+        expect(estimate(fastRun([1])).overall.rating).toBeLessThanOrEqual(
+            MAX_REPORTED_RATING - MISS_CEILING_STEP,
+        );
     });
 
     it('never reports a rating below the floor, even after missing everything', () => {

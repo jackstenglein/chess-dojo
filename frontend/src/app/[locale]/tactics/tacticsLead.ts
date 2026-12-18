@@ -2,6 +2,7 @@ import { axiosService } from '@/api/axiosService';
 import { LeadType, RegisterLeadRequest } from '@jackstenglein/chess-dojo-common/src/lead/api';
 import { tacticsAssessmentResultSchema } from '@jackstenglein/chess-dojo-common/src/lead/tactics';
 import { z } from 'zod';
+import { tacticsVisitorId } from './tacticsRun';
 
 /** What the guide form collects. */
 export const tacticsLeadSchema = z.object({
@@ -26,6 +27,7 @@ export async function submitTacticsLead(lead: TacticsLead): Promise<boolean> {
         email: lead.email,
         tactics: lead.ratings,
         attribution: lead.attribution,
+        visitorId: tacticsVisitorId(),
     };
     try {
         await axiosService.post('/public/lead', request, { functionName: 'registerLead' });
