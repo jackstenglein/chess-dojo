@@ -38,6 +38,7 @@ const publicPaths = [
     /^\/learn\/books$/,
     /^\/learn\/ratings$/,
     /^\/learn\/guides$/,
+    /^\/learn\/guides\/tactics$/,
     /^\/blog\/?.*$/,
     /^\/coaching$/,
     /^\/dojodigest\/unsubscribe$/,
