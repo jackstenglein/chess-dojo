@@ -81,7 +81,7 @@ export interface User {
     >;
 
     tutorials?: Record<string, boolean>;
-    minutesSpent?: Record<MinutesSpentKey, number>;
+    minutesSpent?: Partial<Record<MinutesSpentKey, number>>;
 
     followerCount: number;
     followingCount: number;
@@ -407,12 +407,14 @@ export type MinutesSpentKey =
     | 'LAST_90_DAYS'
     | 'LAST_365_DAYS'
     | 'NON_DOJO'
+    | 'NON_DOJO_LAST_7_DAYS'
     | 'ALL_COHORTS_ALL_TIME'
     | 'ALL_COHORTS_LAST_7_DAYS'
     | 'ALL_COHORTS_LAST_30_DAYS'
     | 'ALL_COHORTS_LAST_90_DAYS'
     | 'ALL_COHORTS_LAST_365_DAYS'
-    | 'ALL_COHORTS_NON_DOJO';
+    | 'ALL_COHORTS_NON_DOJO'
+    | 'ALL_COHORTS_NON_DOJO_LAST_7_DAYS';
 
 export interface Rating {
     username?: string;

@@ -293,7 +293,7 @@ export const ClubDetailsPage = ({ id }: { id: string }) => {
 
                         {request.data?.scoreboard && (
                             <TabPanel value='scoreboard' sx={{ width: 1, px: { xs: 0, sm: 3 } }}>
-                                <ScoreboardTab data={request.data.scoreboard} />
+                                <ScoreboardTab data={request.data.scoreboard} club={club} />
                             </TabPanel>
                         )}
                     </TabContext>
