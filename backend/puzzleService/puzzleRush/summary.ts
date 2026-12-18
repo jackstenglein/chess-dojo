@@ -44,7 +44,7 @@ export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
         console.log('Event: %j', event);
         const userInfo = getUserInfo(event);
         const request = parseEvent(event, getPuzzleRushSummarySchema);
-        const username = request.username || userInfo.username;
+        const username = request.username || event.pathParameters?.username || userInfo.username;
         if (!username) {
             throw new ApiError({
                 statusCode: 400,
