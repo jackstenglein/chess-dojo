@@ -87,9 +87,7 @@ export function detailText(signup: LandingSignup): string {
         .filter(([key]) => key !== 'visitorId' && key !== 'code')
         .map(([key, value]) => {
             const text =
-                typeof value === 'object' && value !== null
-                    ? JSON.stringify(value)
-                    : String(value);
+                typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
             return `${key}: ${text}`;
         })
         .join(' · ');

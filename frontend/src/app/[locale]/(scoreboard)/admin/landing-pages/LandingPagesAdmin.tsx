@@ -41,7 +41,12 @@ const runColumns: GridColDef<SavedTacticsRun>[] = [
         valueFormatter: (value: string) => dateTime(value),
     },
     { field: 'email', headerName: 'Email', flex: 1, minWidth: 200 },
-    { field: 'test', headerName: 'Test', width: 120, valueFormatter: (value: string) => testName(value) },
+    {
+        field: 'test',
+        headerName: 'Test',
+        width: 120,
+        valueFormatter: (value: string) => testName(value),
+    },
     { field: 'rating', headerName: 'Rating', type: 'number', width: 90 },
     { field: 'sd', headerName: '±', type: 'number', width: 70 },
     {
@@ -181,8 +186,8 @@ export function LandingPagesAdmin() {
                         ))}
                     </Grid>
                     <Typography variant='body2' color='text.secondary'>
-                        Click a run to see each puzzle. A run has an email when the visitor
-                        asked for the guide from the same browser.
+                        Click a run to see each puzzle. A run has an email when the visitor asked
+                        for the guide from the same browser.
                     </Typography>
                     <DataGridPro
                         autoHeight
@@ -237,17 +242,23 @@ function RunDialog({ run, onClose }: { run?: SavedTacticsRun; onClose: () => voi
                         <Box component='table' sx={{ width: 1, borderCollapse: 'collapse' }}>
                             <thead>
                                 <tr>
-                                    {['#', 'Area', 'Puzzle', 'Rating', 'Result', 'Time', 'Average'].map(
-                                        (heading) => (
-                                            <Box
-                                                component='th'
-                                                key={heading}
-                                                sx={{ textAlign: 'left', py: 0.5 }}
-                                            >
-                                                {heading}
-                                            </Box>
-                                        ),
-                                    )}
+                                    {[
+                                        '#',
+                                        'Area',
+                                        'Puzzle',
+                                        'Rating',
+                                        'Result',
+                                        'Time',
+                                        'Average',
+                                    ].map((heading) => (
+                                        <Box
+                                            component='th'
+                                            key={heading}
+                                            sx={{ textAlign: 'left', py: 0.5 }}
+                                        >
+                                            {heading}
+                                        </Box>
+                                    ))}
                                 </tr>
                             </thead>
                             <tbody>
@@ -259,7 +270,11 @@ function RunDialog({ run, onClose }: { run?: SavedTacticsRun; onClose: () => voi
                                         <td>{answer.rating}</td>
                                         <Box
                                             component='td'
-                                            sx={{ color: answer.solved ? 'success.main' : 'error.main' }}
+                                            sx={{
+                                                color: answer.solved
+                                                    ? 'success.main'
+                                                    : 'error.main',
+                                            }}
                                         >
                                             {answer.solved ? 'Solved' : 'Missed'}
                                         </Box>

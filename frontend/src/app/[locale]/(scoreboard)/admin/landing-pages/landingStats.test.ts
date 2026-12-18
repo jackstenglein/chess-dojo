@@ -31,7 +31,12 @@ describe('landing page stats', () => {
             run('openings', 1400, 'a@example.com'),
             run('openings', 1601),
         ]);
-        expect(openings).toMatchObject({ runs: 2, withEmail: 1, averageRating: 1501, averageSolved: 6 });
+        expect(openings).toMatchObject({
+            runs: 2,
+            withEmail: 1,
+            averageRating: 1501,
+            averageSolved: 6,
+        });
         expect(middlegames).toMatchObject({ runs: 0, averageRating: undefined });
     });
 
@@ -39,7 +44,9 @@ describe('landing page stats', () => {
         const summaries = pageSummaries({
             generatedAt: '2026-12-18T12:00:00Z',
             signups: {
-                TACTICS_ASSESSMENT: [{ email: 'a@example.com', createdAt: '2026-12-18T00:00:00Z', details: {} }],
+                TACTICS_ASSESSMENT: [
+                    { email: 'a@example.com', createdAt: '2026-12-18T00:00:00Z', details: {} },
+                ],
                 RUSH_DEMO: [],
                 LIVE_CLASS: [],
                 WC_PREDICTION: [],
