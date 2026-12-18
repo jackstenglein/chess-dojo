@@ -290,8 +290,8 @@ function getSummaryColumnGroups(
             ? [
                   {
                       groupId: 'dojoWork7d',
-                      headerName: t('last7DaysColumn'),
-                      children: [{ field: 'last7DaysTime' }],
+                      headerName: 'Dojo Work (7d)',
+                      children: [{ field: 'dojoWork7d' }],
                       renderHeaderGroup: () => (
                           <Stack
                               direction='row'
@@ -332,7 +332,7 @@ function getSummaryColumnGroups(
             groupId: t('groupTimeSpent'),
             children: [
                 { field: 'totalTime' },
-                ...(highlightLast7Days ? [] : [{ field: 'last7DaysTime' }]),
+                { field: 'last7DaysTime' },
                 { field: 'last30DaysTime' },
                 { field: 'last90DaysTime' },
                 { field: 'last365DaysTime' },
@@ -614,22 +614,31 @@ const Scoreboard: React.FC<ScoreboardProps> = ({
 
     const columns = useMemo(() => {
         if (isSummary && highlightLast7Days) {
-            const last7DaysCol = timeSpentColumns.find((c) => c.field === 'last7DaysTime');
-            const otherTimeCols = timeSpentColumns.filter((c) => c.field !== 'last7DaysTime');
+            const dojoWork7dCol: GridColDef<ScoreboardRow> = {
+                field: 'dojoWork7d',
+                headerName: 'Dojo Work (7d)',
+                valueGetter: (_value, row) => getMinutesSpent(row, 'ALL_COHORTS_LAST_7_DAYS'),
+                valueFormatter: (value) => formatTime(value, tCommon),
+                align: 'center',
+                minWidth: 145,
+                headerAlign: 'center',
+            };
+            const senseiTimeCols = timeSpentColumns.map((col) =>
+                col.field === 'last7DaysTime'
+                    ? {
+                          ...col,
+                          valueGetter: (_value: unknown, row: ScoreboardRow) =>
+                              getMinutesSpent(row, 'ALL_COHORTS_LAST_7_DAYS') +
+                              getMinutesSpent(row, 'ALL_COHORTS_NON_DOJO_LAST_7_DAYS'),
+                      }
+                    : col,
+            );
             return [actionColumn].concat(
                 summaryUserInfoColumns,
-                last7DaysCol
-                    ? [
-                          {
-                              ...last7DaysCol,
-                              headerName: 'Dojo Work (7d)',
-                              minWidth: 145,
-                          },
-                      ]
-                    : [],
+                [dojoWork7dCol],
                 ratingsColumns,
                 trainingPlanColumns,
-                otherTimeCols,
+                senseiTimeCols,
                 requirementColumns,
             );
         }
@@ -650,6 +659,7 @@ const Scoreboard: React.FC<ScoreboardProps> = ({
         trainingPlanColumns,
         timeSpentColumns,
         requirementColumns,
+        tCommon,
     ]);
 
     const columnGroups = useMemo(
