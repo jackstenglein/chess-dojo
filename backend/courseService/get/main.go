@@ -13,7 +13,7 @@ import (
 	"github.com/stripe/stripe-go/v81"
 )
 
-var repository database.CourseGetter = database.DynamoDB
+var repository database.ConsistentCourseGetter = database.DynamoDB
 
 type GetCourseResponse struct {
 	// The requested course.
@@ -38,12 +38,20 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 		return api.Failure(errors.New(400, "Invalid request: type and id are required", "")), nil
 	}
 
-	course, err := repository.GetCourse(courseType, id)
+	course, err := database.GetCourseOrConfirmMissing(repository, courseType, id)
+	var aerr *errors.Error
+	if courseType == string(database.Member) && errors.As(err, &aerr) && aerr.Code == 404 {
+		return api.Failure(database.CourseNotFound()), nil
+	}
 	if err != nil {
 		return api.Failure(err), nil
 	}
 
 	info := api.GetUserInfo(event)
+	if course.Type == database.Member {
+		return getMemberCourse(info, course)
+	}
+
 	if info.Username == "" {
 		if !course.IsPublished() {
 			return api.Failure(errors.New(404, "Invalid request: course not found", "")), nil
@@ -78,6 +86,35 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 	}
 
 	return accessDenied(course)
+}
+
+func getMemberCourse(info *api.UserInfo, course *database.Course) (api.Response, error) {
+	var caller *database.User
+	if info.Username != "" {
+		var err error
+		if caller, err = repository.GetUser(info.Username); err != nil {
+			return api.Failure(err), nil
+		}
+	}
+	if err := memberReadAccess(caller, course); err != nil {
+		return api.Failure(err), nil
+	}
+	return accessGranted(course)
+}
+
+// memberReadAccess checks who can read a MEMBER course. A nil caller is
+// anonymous. Owners can still read and export their courses after their
+// subscription ends.
+func memberReadAccess(caller *database.User, course *database.Course) error {
+	switch {
+	case caller == nil:
+		return database.CourseNotFound()
+	case caller.IsAdmin, caller.Username == course.Owner:
+		return nil
+	case caller.IsSubscribed() && course.Status == database.CourseStatusPublished:
+		return nil
+	}
+	return database.CourseNotFound()
 }
 
 func checkAnonymousAccess(event api.Request, course *database.Course) (api.Response, error) {
