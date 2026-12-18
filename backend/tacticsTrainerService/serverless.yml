@@ -99,6 +99,19 @@ functions:
           - dynamodb:Scan
         Resource: !GetAtt TacticsTrainerLeaderboardTable.Arn
 
+  getCohortRatings:
+    handler: cohortRatings.getHandler
+    timeout: 15
+    events:
+      - httpApi:
+          path: /public/tactics-trainer/cohort-ratings
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Scan
+        Resource: !GetAtt TacticsTrainerLeaderboardTable.Arn
+
   votePuzzle:
     handler: votes.voteHandler
     events:
