@@ -40,6 +40,9 @@ export interface Club {
 
     /** The date and time the club info (not members) was last updated. */
     updatedAt: string;
+
+    /** Whether this club backs a Sensei Review (Game & Profile Review) cohort. */
+    isGameReviewCohort?: boolean;
 }
 
 export interface ClubDetails extends Club {
@@ -93,4 +96,17 @@ export enum ClubJoinRequestStatus {
     Pending = 'PENDING',
     Approved = 'APPROVED',
     Rejected = 'REJECTED',
+}
+
+/** Returns whether the given club is a Sensei Review (Game & Profile Review) cohort scoreboard. */
+export function isSenseiReviewClub(club?: Club): boolean {
+    if (!club) {
+        return false;
+    }
+    return Boolean(
+        club.isGameReviewCohort ||
+            (club.owner === 'admin' &&
+                (club.shortDescription?.includes('Sensei Review') ||
+                    club.shortDescription?.includes('Game & Profile Review'))),
+    );
 }
