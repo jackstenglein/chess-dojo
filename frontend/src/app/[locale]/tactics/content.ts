@@ -4,7 +4,7 @@ import { PLANS as RUSH_PLANS, RushPlan } from '../rush/content';
 import { FaqItem } from '../rush/sections/Closing';
 import { WeekCopy } from '../rush/sections/DojoWeek';
 import { PlansCopy } from '../rush/sections/Plans';
-import { Area, PUZZLES_PER_AREA, TOTAL_PUZZLES } from './assessment/model';
+import { Area, TestKind, TOTAL_PUZZLES } from './assessment/model';
 
 export const TACTICS_PAGE_PATH = '/tactics';
 
@@ -17,36 +17,55 @@ export const COUPON = {
 export const CHECKOUT_HINT = 'On the Stripe checkout page it goes under “Add promotion code”.';
 
 export const AREA_LABELS: Record<Area, string> = {
+    openings: 'Openings',
     themes: 'Tactical themes',
     mates: 'Checkmates',
+    endgames: 'Endgames',
 };
 
-export const AREA_DESCRIPTIONS: Record<Area, string> = {
-    themes: 'Forks, pins, deflections, discovered attacks and more, from real games.',
-    mates: 'Mate in one to four, back-rank and smothered mates, and the classic mating patterns.',
+/** Each test's name, colour (its Tactics Forger tab's) and what it covers. */
+export const TEST_LOOK: Record<TestKind, { label: string; color: string; description: string }> = {
+    openings: {
+        label: 'Openings',
+        color: '#FF453A',
+        description: 'Traps, early attacks and punishing mistakes in popular openings.',
+    },
+    middlegames: {
+        label: 'Middlegames',
+        color: '#0A84FF',
+        description: 'Forks, pins, discovered attacks and mating patterns from real games.',
+    },
+    endgames: {
+        label: 'Endgames',
+        color: '#BF5AF2',
+        description: 'Promotions, king walks and winning tactics with few pieces left.',
+    },
 };
 
-/** The rating the whole test gives. */
+/** The rating all three tests give together: the average of the three. */
 export const OVERALL_LABEL = 'Tactics';
+
+/** Each test's length, as the boxes say it. */
+export const TEST_LENGTH = `${TOTAL_PUZZLES} puzzles · about 8 minutes`;
 
 export const HERO = {
     eyebrow: 'Dojo Tactics Forger',
-    headline: 'What is your real tactics rating?',
-    sub: `${TOTAL_PUZZLES} puzzles: ${PUZZLES_PER_AREA} on tactical themes and ${PUZZLES_PER_AREA} on checkmates. Take as long as you want. Get a provisional tactics rating, a rating for each, and see where you stand among Dojoers.`,
+    headline: 'Get your real tactics rating',
+    sub: `See how you compare with others around your level. There are three ${TOTAL_PUZZLES}-puzzle tests: Openings, Middlegames and Endgames. Get a rating for each, and your overall tactics rating once you have done all three.`,
     /** The reward, with the guide's name set in bold between the two parts. */
     reward: {
-        before: `Finish the test and get ${COUPON.percentOff}% off a ChessDojo membership, plus the `,
+        before: `Finish any test and get ${COUPON.percentOff}% off a ChessDojo membership, plus the `,
         guide: 'Dojo’s Guide to Tactics',
         after: '.',
     },
     microcopy: 'No account needed. Works on your phone.',
-    start: 'Start the test',
+    start: 'Start test',
 };
 
 export const HOW_IT_WORKS = {
     heading: 'How the test works',
-    description: `${PUZZLES_PER_AREA} puzzles on tactical themes and ${PUZZLES_PER_AREA} on checkmates, taken in turn. The test adapts as you go: solve one, especially quickly, and the next is harder; miss one and it eases off. Speed counts, but a miss costs more than a slow solve, so don’t guess.`,
-    source: 'Every puzzle comes from the Tactics Forger’s Middlegames tab, built from real games in the Lichess puzzle database, and is rated on the same scale as your Forger ratings.',
+    description: `Three tests of ${TOTAL_PUZZLES} puzzles, one for each phase of the game. Each adapts as you go: solve one, especially quickly, and the next is harder; miss one and it eases off. Speed counts, but a miss costs more than a slow solve, so don’t guess.`,
+    source: 'Every puzzle comes from the Tactics Forger’s Openings, Middlegames and Endgames tabs, built from real games in the Lichess puzzle database, and is rated on the same scale as your Forger ratings.',
 };
 
 export function provisionalLabel(sd: number): string {
@@ -296,7 +315,7 @@ export const FAQ: FaqItem[] = [
     },
     {
         question: 'How long does it take?',
-        answer: `${TOTAL_PUZZLES} puzzles. There is no time limit, so take as long as you want.`,
+        answer: `Each test is ${TOTAL_PUZZLES} puzzles, about eight minutes. There is no time limit, so take as long as you want, and take the tests in any order.`,
     },
     {
         question: 'How is my rating worked out?',
@@ -304,11 +323,11 @@ export const FAQ: FaqItem[] = [
     },
     {
         question: 'Is it the same as a Tactics Forger rating?',
-        answer: 'It is on the same scale as the Forger’s Middlegames rating, which is also split into tactical themes and checkmates. The test gives a quick provisional rating; in the Forger it comes from every puzzle you solve.',
+        answer: 'Each test is on the same scale as the Forger tab it comes from: Openings, Middlegames or Endgames. Your overall rating is the average of the three, like the Forger’s overall rating. The test gives a quick provisional rating; in the Forger it comes from every puzzle you solve.',
     },
     {
         question: 'What do I get at the end?',
-        answer: `Your provisional ratings, how they compare with Dojoers, a code for ${COUPON.percentOff}% off a ChessDojo membership and, for your email, the full Guide to Tactics.`,
+        answer: `After each test: your provisional rating, how it compares with Dojoers, a code for ${COUPON.percentOff}% off a ChessDojo membership and, for your email, the full Guide to Tactics. Finish all three for your overall tactics rating.`,
     },
     {
         question: 'Does it work on a phone?',

@@ -1,4 +1,4 @@
-import { Area, referenceSeconds, TimeCurve } from './model';
+import { Area, referenceSeconds, TestKind, TimeCurve } from './model';
 
 /**
  * A pack puzzle: id, FEN before the opponent's move, moves in UCI (opponent's first),
@@ -12,7 +12,8 @@ export type PackPuzzle = [
     referenceSeconds?: number,
 ];
 
-export type AssessmentPack = Record<Area, PackPuzzle[]> & {
+/** A test's pack: the puzzles of each of its areas. */
+export type AssessmentPack = Partial<Record<Area, PackPuzzle[]>> & {
     source: string;
     /** Dojoers' solve times by rating, when the pack was built with their stats. */
     timeCurve?: TimeCurve | null;
@@ -65,7 +66,7 @@ export function pickPuzzle(
     random: () => number = Math.random,
 ): AssessmentPuzzle | undefined {
     const used = new Set(usedIds);
-    const available = pack[area].filter(([id]) => !used.has(id));
+    const available = (pack[area] ?? []).filter(([id]) => !used.has(id));
     if (available.length === 0) {
         return undefined;
     }
@@ -82,9 +83,14 @@ export function pickPuzzle(
     return toPuzzle(area, closest, pack.timeCurve);
 }
 
-/** Loads the pack, a separate chunk fetched when a visitor starts the test. */
-export async function loadPack(): Promise<AssessmentPack> {
-    const pack = await import('./pack.json');
+/** Loads a test's pack, a separate chunk fetched when a visitor starts that test. */
+export async function loadPack(test: TestKind): Promise<AssessmentPack> {
+    const pack =
+        test === 'openings'
+            ? await import('./pack-openings.json')
+            : test === 'endgames'
+              ? await import('./pack-endgames.json')
+              : await import('./pack.json');
     return pack.default as unknown as AssessmentPack;
 }
 

@@ -4,11 +4,16 @@ import { Condensed, MUTED, ORANGE } from '../../class/sections/shared';
 import { bodyFontSx, DANGER, SUCCESS } from '../../rush/sections/parts';
 import { BoardColumn, FullScreen } from '../../rush/sections/RunScreen';
 import { puzzleToPgn, RushBoard, RushBoardApi } from '../../rush/sections/RushBoard';
-import { TOTAL_PUZZLES } from '../assessment/model';
+import { solveSpeed, TOTAL_PUZZLES } from '../assessment/model';
+import { TEST_LOOK } from '../content';
 import { UseAssessmentResponse } from '../useAssessment';
+import { formatSeconds } from './PuzzleReview';
 
-/** A solve moves on by itself after this long. A miss waits for the visitor. */
-const SOLVED_PAUSE_MS = 900;
+/**
+ * A solve moves on by itself after this long, enough to read the time and speed
+ * bonus. A miss waits for the visitor.
+ */
+const SOLVED_PAUSE_MS = 1600;
 
 export function TestScreen({ test }: { test: UseAssessmentResponse }) {
     const { puzzle, outcome, index, next } = test;
@@ -42,6 +47,7 @@ export function TestScreen({ test }: { test: UseAssessmentResponse }) {
         );
     }
 
+    const speed = test.lastResponse ? solveSpeed(test.lastResponse) : undefined;
     const status =
         outcome === 'solved'
             ? 'Solved'
@@ -83,7 +89,10 @@ export function TestScreen({ test }: { test: UseAssessmentResponse }) {
                             textTransform: 'uppercase',
                         }}
                     >
-                        Puzzle {index + 1} of {TOTAL_PUZZLES}
+                        <Box component='span' sx={{ color: TEST_LOOK[test.test].color }}>
+                            {TEST_LOOK[test.test].label}
+                        </Box>{' '}
+                        · Puzzle {index + 1} of {TOTAL_PUZZLES}
                     </Condensed>
                     <Button onClick={test.quit} sx={{ minHeight: 44, mr: -1, color: MUTED }}>
                         Quit
@@ -97,6 +106,18 @@ export function TestScreen({ test }: { test: UseAssessmentResponse }) {
                         <Condensed sx={{ fontSize: '1.6rem', color: statusColor }}>
                             {status}
                         </Condensed>
+                        {outcome === 'solved' && test.lastResponse && speed && (
+                            <Typography variant='body2' sx={{ ...bodyFontSx, color: MUTED }}>
+                                {formatSeconds(test.lastResponse.seconds)} · average{' '}
+                                {formatSeconds(speed.averageSeconds)} ·{' '}
+                                <Box
+                                    component='span'
+                                    sx={{ color: speed.fast ? ORANGE : 'inherit', fontWeight: 600 }}
+                                >
+                                    {speed.label}
+                                </Box>
+                            </Typography>
+                        )}
                     </Box>
                     {!outcome && (
                         <Button

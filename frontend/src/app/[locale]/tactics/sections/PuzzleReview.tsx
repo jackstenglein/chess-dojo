@@ -11,7 +11,7 @@ import {
 } from '../../rush/sections/parts';
 import { BoardColumn, FullScreen } from '../../rush/sections/RunScreen';
 import { puzzleToPgn, RushBoard, RushBoardApi, solutionText } from '../../rush/sections/RushBoard';
-import { AssessmentResponse } from '../assessment/model';
+import { AssessmentResponse, solveSpeed, testOf } from '../assessment/model';
 import { AssessmentPack, findPuzzle, loadPack } from '../assessment/selection';
 import { AREA_LABELS } from '../content';
 
@@ -37,8 +37,8 @@ export function PuzzleReview({
     const boardRef = useRef<RushBoardApi>(null);
 
     useEffect(() => {
-        loadPack().then(setPack, () => setLoadFailed(true));
-    }, []);
+        loadPack(testOf(responses)).then(setPack, () => setLoadFailed(true));
+    }, [responses]);
 
     const response = responses[index];
     const puzzle = useMemo(
@@ -118,6 +118,14 @@ export function PuzzleReview({
                                     ? `Solved in ${formatSeconds(response.seconds)}`
                                     : 'Missed'}
                             </Box>
+                            {response.solved && (
+                                <>
+                                    {' · '}average{' '}
+                                    {formatSeconds(solveSpeed(response)?.averageSeconds ?? 0)}
+                                    {' · '}
+                                    {solveSpeed(response)?.label}
+                                </>
+                            )}
                             {' · '}rated {response.rating}
                         </Typography>
                     </Stack>

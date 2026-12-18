@@ -1,10 +1,11 @@
 /**
  * The rating model behind the tactics test on /tactics.
  *
- * The test rates middlegame tactics in two areas, the two halves of the Tactics
- * Forger's Middlegames tab: tactical themes and checkmates. Each puzzle is scored on
- * the Forger's own scale, the Lichess puzzle rating, which comes from millions of
- * Lichess solves.
+ * There are three tests, one per Tactics Forger tab: Openings, Middlegames and
+ * Endgames. Middlegames rates two areas, the two halves of the Forger's Middlegames
+ * tab: tactical themes and checkmates. Openings and Endgames are one area each.
+ * Each puzzle is scored on the Forger's own scale, the Lichess puzzle rating, which
+ * comes from millions of Lichess solves.
  *
  * How a rating is found:
  *   - Each area has a rating, and the two areas share an overall rating, the
@@ -22,26 +23,58 @@
  *
  * How many puzzles: PUZZLES_PER_AREA (6) per area, 12 in all, about eight minutes,
  * taken in turn. In simulated tests each area's provisional rating is good to about
- * ±170 points (one standard deviation) and the middlegame rating to about ±180,
+ * ±170 points (one standard deviation) and the middlegame rating to about ±190,
  * which is wider because it allows for the two areas differing. Its actual error in
- * those simulations averages about 110 points.
+ * those simulations averages about 100 points. The starting guess is wide (PRIOR_SD)
+ * and the first puzzle is at 1000, so strong solvers are not held down by the start;
+ * every rating is capped at MAX_REPORTED_RATING.
  */
 
-export const AREAS = ['themes', 'mates'] as const;
+/** The three tests, one per Tactics Forger tab. Each gives its own rating. */
+export const TESTS = ['openings', 'middlegames', 'endgames'] as const;
+export type TestKind = (typeof TESTS)[number];
+
+/** Every area of every test. Middlegames has two; Openings and Endgames are one each. */
+export const AREAS = ['openings', 'themes', 'mates', 'endgames'] as const;
 export type Area = (typeof AREAS)[number];
 
-export const PUZZLES_PER_AREA = 6;
-export const TOTAL_PUZZLES = PUZZLES_PER_AREA * AREAS.length;
+export const TEST_AREAS: Record<TestKind, readonly Area[]> = {
+    openings: ['openings'],
+    middlegames: ['themes', 'mates'],
+    endgames: ['endgames'],
+};
 
-/** The order of the areas: one of each in turn, so a slow start does not sink one area. */
-export const AREA_ORDER: Area[] = Array.from(
-    { length: TOTAL_PUZZLES },
-    (_, index) => AREAS[index % AREAS.length],
-);
+/** The test an area belongs to. */
+export function testOfArea(area: Area): TestKind {
+    return TESTS.find((test) => TEST_AREAS[test].includes(area)) ?? 'middlegames';
+}
+
+/** The test some answers came from: Middlegames when there are none. */
+export function testOf(responses: AssessmentResponse[]): TestKind {
+    return responses[0] ? testOfArea(responses[0].area) : 'middlegames';
+}
+
+/** Puzzles in each test. */
+export const TOTAL_PUZZLES = 12;
+/** Puzzles per area in the Middlegames test. */
+export const PUZZLES_PER_AREA = TOTAL_PUZZLES / TEST_AREAS.middlegames.length;
+
+/** The order of a test's areas: one of each in turn, so a slow start does not sink one. */
+export function areaOrder(test: TestKind): Area[] {
+    const areas = TEST_AREAS[test];
+    return Array.from({ length: TOTAL_PUZZLES }, (_, index) => areas[index % areas.length]);
+}
+
+/** The Middlegames test's order: themes and mates in turn. */
+export const AREA_ORDER: Area[] = areaOrder('middlegames');
 
 /** Everyone starts with the same easy puzzle rating. */
-export const FIRST_PUZZLE_RATING = 800;
-/** The most the puzzle rating moves from one puzzle to the next. */
+export const FIRST_PUZZLE_RATING = 1000;
+/**
+ * The most the puzzle rating moves from one puzzle to the next. A fast solve lets it
+ * climb further, by the solve's speed bonus (see `nextPuzzleRating`), up to
+ * MAX_STEP + FAST_RANGE.
+ */
 export const MAX_STEP = 250;
 /** After a miss the next puzzle is at least this much easier; after a quick solve, harder. */
 export const MIN_STEP = 50;
@@ -52,9 +85,15 @@ export const MAX_PUZZLE_RATING = 2500;
  * which reads as broken and which the lead service rejects.
  */
 export const MIN_REPORTED_RATING = 100;
+/**
+ * The highest rating the test reports. The hardest puzzles are about MAX_PUZZLE_RATING,
+ * so solving them all says the visitor is at least this strong but not how much more;
+ * a perfect run, fast or not, lands here.
+ */
+export const MAX_REPORTED_RATING = 2600;
 
-export const PRIOR_MEAN = 1200;
-export const PRIOR_SD = 400;
+export const PRIOR_MEAN = 1500;
+export const PRIOR_SD = 600;
 export const AREA_SD = 200;
 
 /** The Elo curve's scale: 400 points is a factor of ten in the odds. */
@@ -64,12 +103,16 @@ const SLIP = 0.03;
 /** ...and a weak one sometimes finds a move by luck. */
 const LUCK = 0.03;
 
-/** The most a fast or slow solve moves the puzzle's rating, in points. */
+/** Points a solve's rating moves for each doubling of speed, faster or slower. */
 export const SPEED_RANGE = 150;
+/** The most a fast solve adds: four times as fast as the reference, or quicker. */
+export const FAST_RANGE = 2 * SPEED_RANGE;
+/** The most a slow solve takes off: half as fast, or slower. A slow solve is still a solve. */
+export const SLOW_RANGE = SPEED_RANGE;
 
 /** Wide and centred on PRIOR_MEAN, so the edges never pull the estimate. */
-const GRID_MIN = -800;
-const GRID_MAX = 3200;
+const GRID_MIN = -1500;
+const GRID_MAX = 4500;
 const GRID_STEP = 10;
 const GRID = Array.from(
     { length: (GRID_MAX - GRID_MIN) / GRID_STEP + 1 },
@@ -101,8 +144,10 @@ export interface Estimate {
 }
 
 export interface AssessmentEstimate {
+    /** The test's rating. In a one-area test it is that area's rating. */
     overall: Estimate;
-    areas: Record<Area, Estimate>;
+    /** The rating of each of the test's areas. */
+    areas: Partial<Record<Area, Estimate>>;
 }
 
 export interface TimeCurve {
@@ -142,13 +187,41 @@ function responseReference(response: AssessmentResponse): number {
 }
 
 /**
- * Points added to the puzzle's rating for a solve: twice as fast as the reference
- * adds SPEED_RANGE, twice as slow takes it off, and nothing goes past that.
+ * Points added to the puzzle's rating for a solve: SPEED_RANGE for each doubling of
+ * speed against the reference, up to FAST_RANGE (four times as fast) and down to
+ * -SLOW_RANGE (twice as slow).
  */
 export function speedBonus(seconds: number, referenceSecondsValue: number): number {
     const ratio = Math.max(seconds, 0.5) / referenceSecondsValue;
     const bonus = -SPEED_RANGE * Math.log2(ratio);
-    return Math.max(-SPEED_RANGE, Math.min(SPEED_RANGE, bonus));
+    return Math.max(-SLOW_RANGE, Math.min(FAST_RANGE, bonus));
+}
+
+/** A solve's time against the puzzle's average (the time it is scored against). */
+export interface SolveSpeed {
+    /** The puzzle's average solve time, in seconds. */
+    averageSeconds: number;
+    /** How many times faster than average: 2 is twice as fast, 0.5 twice as slow. */
+    ratio: number;
+    /** "2.5× faster", "1.4× slower" or "about average". */
+    label: string;
+    fast: boolean;
+}
+
+/** How this solve's time compares with the puzzle's average, or undefined for a miss. */
+export function solveSpeed(response: AssessmentResponse): SolveSpeed | undefined {
+    if (!response.solved) {
+        return undefined;
+    }
+    const averageSeconds = responseReference(response);
+    const ratio = averageSeconds / Math.max(response.seconds, 0.5);
+    const label =
+        ratio >= 1.15
+            ? `${ratio.toFixed(1)}× faster`
+            : ratio <= 1 / 1.15
+              ? `${(1 / ratio).toFixed(1)}× slower`
+              : 'about average';
+    return { averageSeconds, ratio, label, fast: ratio >= 1.15 };
 }
 
 /** The chance that a solver of `rating` solves a puzzle of `puzzleRating`. */
@@ -181,7 +254,7 @@ function summarize(weights: number[]): Estimate {
     const mean = p.reduce((sum, weight, index) => sum + weight * GRID[index], 0);
     const variance = p.reduce((sum, weight, index) => sum + weight * (GRID[index] - mean) ** 2, 0);
     return {
-        rating: Math.max(MIN_REPORTED_RATING, Math.round(mean)),
+        rating: Math.min(MAX_REPORTED_RATING, Math.max(MIN_REPORTED_RATING, Math.round(mean))),
         sd: Math.round(Math.sqrt(variance)),
     };
 }
@@ -195,13 +268,17 @@ function getKernel(): number[][] {
     return kernel;
 }
 
-/** The overall rating and each area's rating after the given answers. */
-export function estimate(responses: AssessmentResponse[]): AssessmentEstimate {
+/** The test's rating and each of its areas' ratings after the given answers. */
+export function estimate(
+    responses: AssessmentResponse[],
+    test: TestKind = testOf(responses),
+): AssessmentEstimate {
     const K = getKernel();
     const prior = GRID.map((overall) => normal(overall, PRIOR_MEAN, PRIOR_SD));
+    const testAreas = TEST_AREAS[test];
 
     // How likely each area's answers are at each area rating.
-    const likelihoods = AREAS.map((area) => {
+    const likelihoods = testAreas.map((area) => {
         const answers = responses.filter((response) => response.area === area);
         // Scaled to a maximum of 1 so a long test cannot underflow.
         const values = GRID.map((rating) =>
@@ -221,7 +298,7 @@ export function estimate(responses: AssessmentResponse[]): AssessmentEstimate {
     );
 
     const areas = Object.fromEntries(
-        AREAS.map((area, a) => {
+        testAreas.map((area, a) => {
             // Everything known about the overall rating, except this area's own answers.
             const others = prior.map((weight, i) =>
                 fromOverall.reduce(
@@ -234,9 +311,11 @@ export function estimate(responses: AssessmentResponse[]): AssessmentEstimate {
             );
             return [area, summarize(weights)];
         }),
-    ) as Record<Area, Estimate>;
+    ) as Partial<Record<Area, Estimate>>;
 
-    return { overall: summarize(overall), areas };
+    // One area: its rating is the test's (the overall would only add the area spread).
+    const only = testAreas.length === 1 ? areas[testAreas[0]] : undefined;
+    return { overall: only ?? summarize(overall), areas };
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -246,27 +325,35 @@ function clamp(value: number, min: number, max: number): number {
 /**
  * The rating of the next puzzle to give: the current estimate of its area, but never
  * more than MAX_STEP from the last puzzle, so the test gets harder or easier gradually,
- * and always in the direction of the last answer.
+ * and always in the direction of the last answer. A fast solve escalates more: the
+ * step up is at least MIN_STEP plus the solve's speed bonus, and may reach MAX_STEP
+ * plus it, so a quick solver gets to hard puzzles in fewer moves.
  * The first puzzle is the same easy one for everyone.
  */
-export function nextPuzzleRating(responses: AssessmentResponse[]): number {
+export function nextPuzzleRating(
+    responses: AssessmentResponse[],
+    test: TestKind = testOf(responses),
+): number {
     const last = responses.at(-1);
     if (!last) {
         return FIRST_PUZZLE_RATING;
     }
-    const area = AREA_ORDER[responses.length] ?? AREAS[0];
-    let target = estimate(responses).areas[area].rating;
+    const area = areaOrder(test)[responses.length] ?? TEST_AREAS[test][0];
+    const current = estimate(responses, test);
+    let target = (current.areas[area] ?? current.overall).rating;
     // The estimate can lag behind early on, while it still leans on the starting
     // guess. The visitor should still feel the test answer them: easier after a miss,
     // harder after a solve that was not slow.
+    const bonus = last.solved ? speedBonus(last.seconds, responseReference(last)) : 0;
+    const fast = Math.max(0, bonus);
     if (!last.solved) {
         target = Math.min(target, last.rating - MIN_STEP);
-    } else if (speedBonus(last.seconds, responseReference(last)) >= 0) {
-        target = Math.max(target, last.rating + MIN_STEP);
+    } else if (bonus >= 0) {
+        target = Math.max(target, last.rating + MIN_STEP + fast);
     }
     return Math.round(
         clamp(
-            clamp(target, last.rating - MAX_STEP, last.rating + MAX_STEP),
+            clamp(target, last.rating - MAX_STEP, last.rating + MAX_STEP + fast),
             MIN_PUZZLE_RATING,
             MAX_PUZZLE_RATING,
         ),
@@ -274,6 +361,9 @@ export function nextPuzzleRating(responses: AssessmentResponse[]): number {
 }
 
 /** The area of the next puzzle, or undefined once the test is done. */
-export function nextArea(responses: AssessmentResponse[]): Area | undefined {
-    return AREA_ORDER[responses.length];
+export function nextArea(
+    responses: AssessmentResponse[],
+    test: TestKind = testOf(responses),
+): Area | undefined {
+    return areaOrder(test)[responses.length];
 }

@@ -1,8 +1,15 @@
 import { useSyncExternalStore } from 'react';
-import { AssessmentResponse } from './assessment/model';
+import { AssessmentResponse, TestKind, TESTS } from './assessment/model';
 
-/** v2: the 12-puzzle middlegame test. A v1 result (three areas) is left unread. */
-const RESULT_KEY = 'tacticsAssessment.v2';
+/**
+ * Where each test's result is kept. v2 is the 12-puzzle Middlegames test, which came
+ * first, so its key stays as it was. A v1 result (one test, three areas) is left unread.
+ */
+const RESULT_KEYS: Record<TestKind, string> = {
+    openings: 'tacticsAssessment.v2.openings',
+    middlegames: 'tacticsAssessment.v2',
+    endgames: 'tacticsAssessment.v2.endgames',
+};
 const GUIDE_KEY = 'tacticsAssessment.guideUnlocked';
 
 export interface SavedAssessment {
@@ -42,42 +49,53 @@ function subscribe(listener: () => void) {
     };
 }
 
-let cached: { raw: string | null; value: SavedAssessment | undefined } = {
-    raw: null,
-    value: undefined,
-};
+/** Every test's saved result; a test not taken is missing. */
+export type SavedAssessments = Partial<Record<TestKind, SavedAssessment>>;
 
-/** The saved result, parsed once per change so the snapshot stays the same object. */
-function readAssessment(): SavedAssessment | undefined {
-    const raw = readRaw(RESULT_KEY);
+function parse(raw: string | null): SavedAssessment | undefined {
+    try {
+        const parsed = raw ? (JSON.parse(raw) as SavedAssessment) : undefined;
+        return Array.isArray(parsed?.responses) && parsed.responses.length > 0 ? parsed : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+const NONE: SavedAssessments = {};
+let cached: { raw: string; value: SavedAssessments } = { raw: '', value: NONE };
+
+/** The saved results, parsed once per change so the snapshot stays the same object. */
+function readAssessments(): SavedAssessments {
+    const raws = TESTS.map((test) => readRaw(RESULT_KEYS[test]));
+    const raw = JSON.stringify(raws);
     if (raw !== cached.raw) {
-        let value: SavedAssessment | undefined;
-        try {
-            const parsed = raw ? (JSON.parse(raw) as SavedAssessment) : undefined;
-            value = Array.isArray(parsed?.responses) ? parsed : undefined;
-        } catch {
-            value = undefined;
-        }
+        const value: SavedAssessments = {};
+        TESTS.forEach((test, index) => {
+            const saved = parse(raws[index]);
+            if (saved) {
+                value[test] = saved;
+            }
+        });
         cached = { raw, value };
     }
     return cached.value;
 }
 
-export function saveAssessment(saved: SavedAssessment) {
-    write(RESULT_KEY, JSON.stringify(saved));
+export function saveAssessment(test: TestKind, saved: SavedAssessment) {
+    write(RESULT_KEYS[test], JSON.stringify(saved));
 }
 
-export function clearAssessment() {
-    write(RESULT_KEY, null);
+export function clearAssessment(test: TestKind) {
+    write(RESULT_KEYS[test], null);
 }
 
 export function saveGuideUnlocked() {
     write(GUIDE_KEY, 'true');
 }
 
-/** The finished test in this browser. Undefined during server rendering. */
-export function useSavedAssessment(): SavedAssessment | undefined {
-    return useSyncExternalStore(subscribe, readAssessment, () => undefined);
+/** The tests finished in this browser. Empty during server rendering. */
+export function useSavedAssessments(): SavedAssessments {
+    return useSyncExternalStore(subscribe, readAssessments, () => NONE);
 }
 
 /** Whether this browser has unlocked the guide. */

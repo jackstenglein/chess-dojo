@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { AssessmentResponse, nextArea, nextPuzzleRating } from './assessment/model';
+import { AssessmentResponse, nextArea, nextPuzzleRating, TestKind } from './assessment/model';
 import { AssessmentPack, AssessmentPuzzle, loadPack, pickPuzzle } from './assessment/selection';
 
 /**
@@ -16,13 +16,17 @@ export type PuzzleOutcome = 'solved' | 'missed';
 
 export interface UseAssessmentResponse {
     phase: AssessmentPhase;
+    /** The test being taken, or the last one started. */
+    test: TestKind;
     puzzle?: AssessmentPuzzle;
     /** 0-based index of the current puzzle. */
     index: number;
     outcome?: PuzzleOutcome;
     responses: AssessmentResponse[];
+    /** The answer to the current puzzle, once it is solved or missed. */
+    lastResponse?: AssessmentResponse;
     loadFailed: boolean;
-    start: () => Promise<void>;
+    start: (test: TestKind) => Promise<void>;
     /** The visitor found the whole solution. */
     solve: () => void;
     /** The visitor played a wrong move or gave up. */
@@ -40,32 +44,36 @@ export interface UseAssessmentResponse {
 export function useAssessment({
     onFinish,
 }: {
-    onFinish: (responses: AssessmentResponse[]) => void;
+    onFinish: (test: TestKind, responses: AssessmentResponse[]) => void;
 }): UseAssessmentResponse {
     const [phase, setPhase] = useState<AssessmentPhase>('idle');
     const [puzzle, setPuzzle] = useState<AssessmentPuzzle>();
     const [outcome, setOutcome] = useState<PuzzleOutcome>();
     const [responses, setResponses] = useState<AssessmentResponse[]>([]);
     const [loadFailed, setLoadFailed] = useState(false);
-    const pack = useRef<AssessmentPack>(undefined);
+    const [test, setTest] = useState<TestKind>('middlegames');
+    const testRef = useRef<TestKind>('middlegames');
+    const packs = useRef<Partial<Record<TestKind, AssessmentPack>>>({});
     const shownAt = useRef(0);
 
     const show = useCallback(
         (answers: AssessmentResponse[]) => {
-            const area = nextArea(answers);
+            const current = testRef.current;
+            const pack = packs.current[current];
+            const area = nextArea(answers, current);
             const next =
-                area && pack.current
+                area && pack
                     ? pickPuzzle(
-                          pack.current,
+                          pack,
                           area,
-                          nextPuzzleRating(answers),
+                          nextPuzzleRating(answers, current),
                           answers.map((answer) => answer.puzzleId),
                       )
                     : undefined;
             if (!next) {
                 setPhase('done');
                 setPuzzle(undefined);
-                onFinish(answers);
+                onFinish(current, answers);
                 return;
             }
             setOutcome(undefined);
@@ -75,20 +83,25 @@ export function useAssessment({
         [onFinish],
     );
 
-    const start = useCallback(async () => {
-        setLoadFailed(false);
-        setPhase('loading');
-        try {
-            pack.current ??= await loadPack();
-        } catch {
-            setLoadFailed(true);
-            setPhase('idle');
-            return;
-        }
-        setResponses([]);
-        setPhase('playing');
-        show([]);
-    }, [show]);
+    const start = useCallback(
+        async (next: TestKind) => {
+            testRef.current = next;
+            setTest(next);
+            setLoadFailed(false);
+            setPhase('loading');
+            try {
+                packs.current[next] ??= await loadPack(next);
+            } catch {
+                setLoadFailed(true);
+                setPhase('idle');
+                return;
+            }
+            setResponses([]);
+            setPhase('playing');
+            show([]);
+        },
+        [show],
+    );
 
     const record = useCallback(
         (solved: boolean) => {
@@ -125,10 +138,12 @@ export function useAssessment({
 
     return {
         phase,
+        test,
         puzzle,
         index: outcome ? responses.length - 1 : responses.length,
         outcome,
         responses,
+        lastResponse: outcome ? responses.at(-1) : undefined,
         loadFailed,
         start,
         solve: () => record(true),

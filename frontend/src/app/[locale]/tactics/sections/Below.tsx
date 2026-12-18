@@ -6,11 +6,11 @@ import {
     HAIRLINE,
     Heading,
     INK_RAISED,
-    ORANGE,
+    MUTED,
     Section,
 } from '../../class/sections/shared';
-import { AREAS } from '../assessment/model';
-import { AREA_DESCRIPTIONS, AREA_LABELS, HOW_IT_WORKS } from '../content';
+import { TESTS } from '../assessment/model';
+import { HOW_IT_WORKS, TEST_LENGTH, TEST_LOOK } from '../content';
 import { GUIDE_ELEMENT_ID } from './Results';
 
 export function HowItWorks() {
@@ -20,27 +20,26 @@ export function HowItWorks() {
             <Box
                 sx={{
                     display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+                    gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
                     gap: { xs: 2, md: 3 },
                 }}
             >
-                {AREAS.map((area, index) => (
+                {TESTS.map((test) => (
                     <Box
-                        key={area}
+                        key={test}
                         sx={{
                             p: 3,
                             borderRadius: 2,
                             border: `1px solid ${HAIRLINE}`,
+                            borderTop: `4px solid ${TEST_LOOK[test].color}`,
                             bgcolor: INK_RAISED,
                         }}
                     >
-                        <Condensed sx={{ color: ORANGE, fontSize: '1.1rem' }}>
-                            {index + 1}
+                        <Condensed sx={{ fontSize: '1.6rem', color: TEST_LOOK[test].color }}>
+                            {TEST_LOOK[test].label}
                         </Condensed>
-                        <Condensed sx={{ mt: 0.5, fontSize: '1.6rem' }}>
-                            {AREA_LABELS[area]}
-                        </Condensed>
-                        <Body sx={{ mt: 1 }}>{AREA_DESCRIPTIONS[area]}</Body>
+                        <Body sx={{ mt: 1 }}>{TEST_LOOK[test].description}</Body>
+                        <Body sx={{ mt: 1, fontSize: '0.95rem', color: MUTED }}>{TEST_LENGTH}</Body>
                     </Box>
                 ))}
             </Box>
@@ -54,10 +53,14 @@ export function GuideSection({
     unlocked,
     finished,
     onStart,
+    onUnlock,
 }: {
     unlocked: boolean;
     finished: boolean;
+    /** Goes to the tests. */
     onStart: () => void;
+    /** Opens the results that hold the guide form. */
+    onUnlock: () => void;
 }) {
     return (
         <Section id={GUIDE_ELEMENT_ID} maxWidth='md' sx={{ py: { xs: '4rem', md: '6rem' } }}>
@@ -98,19 +101,15 @@ export function GuideSection({
                 <Stack sx={{ mt: 2, alignItems: 'flex-start', gap: 1.5 }}>
                     <Body sx={{ color: 'common.white' }}>
                         {finished
-                            ? 'Enter your email at the top of the page to read the whole guide.'
-                            : 'Take the test to unlock the whole guide.'}
+                            ? 'Enter your email with your results to read the whole guide.'
+                            : 'Take any of the three tests to unlock the whole guide.'}
                     </Body>
                     <Button
                         variant='outlined'
                         color='inherit'
-                        onClick={
-                            finished
-                                ? () => window.scrollTo({ top: 0, behavior: 'smooth' })
-                                : onStart
-                        }
+                        onClick={finished ? onUnlock : onStart}
                     >
-                        {finished ? 'Unlock the guide' : 'Start the test'}
+                        {finished ? 'Unlock the guide' : 'Take a test'}
                     </Button>
                 </Stack>
             )}
