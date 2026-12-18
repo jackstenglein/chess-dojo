@@ -1,3 +1,4 @@
+import { ScoreboardSummary } from '@/database/scoreboard';
 import { User } from '@/database/user';
 import { describe, expect, it } from 'vitest';
 import {
@@ -74,6 +75,37 @@ describe('getTimeManagementLeaderboardEntries', () => {
                 numGames: 20,
                 area: -45,
             },
+        ]);
+    });
+
+    it('supports Full Dojo ScoreboardSummary rows across cohorts', () => {
+        const summaries = [
+            {
+                username: 'p1',
+                displayName: 'Player One',
+                dojoCohort: '2300-2400',
+                timeManagementRating: { currentRating: 2810, numGames: 25, area: -10 },
+            },
+            {
+                username: 'p2',
+                displayName: 'Player Two',
+                dojoCohort: '1500-1600',
+                timeManagementRating: { currentRating: 2890, numGames: 20, area: 5 },
+            },
+            {
+                username: 'p3',
+                displayName: 'Not Enough Games',
+                dojoCohort: '1800-1900',
+                timeManagementRating: { currentRating: 2990, numGames: 19, area: 0 },
+            },
+        ] as ScoreboardSummary[];
+
+        const entries = getTimeManagementLeaderboardEntries(summaries);
+        expect(
+            entries.map((e) => ({ rank: e.rank, username: e.username, cohort: e.dojoCohort })),
+        ).toEqual([
+            { rank: 1, username: 'p2', cohort: '1500-1600' },
+            { rank: 2, username: 'p1', cohort: '2300-2400' },
         ]);
     });
 });
