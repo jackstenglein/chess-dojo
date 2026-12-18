@@ -1676,19 +1676,21 @@ const (
 	AllCohortsPrefix = "ALL_COHORTS_"
 
 	// Time spent in the user's current cohort
-	AllTime     = "ALL_TIME"
-	Last7Days   = "LAST_7_DAYS"
-	Last30Days  = "LAST_30_DAYS"
-	Last90Days  = "LAST_90_DAYS"
-	Last365Days = "LAST_365_DAYS"
+	AllTime          = "ALL_TIME"
+	Last7Days        = "LAST_7_DAYS"
+	Last30Days       = "LAST_30_DAYS"
+	Last90Days       = "LAST_90_DAYS"
+	Last365Days      = "LAST_365_DAYS"
+	NonDojoLast7Days = "NON_DOJO_LAST_7_DAYS"
 
 	// Time spent in any cohort
-	AllCohortsAllTime     = "ALL_COHORTS_ALL_TIME"
-	AllCohortsLast7Days   = "ALL_COHORTS_LAST_7_DAYS"
-	AllCohortsLast30Days  = "ALL_COHORTS_LAST_30_DAYS"
-	AllCohortsLast90Days  = "ALL_COHORTS_LAST_90_DAYS"
-	AllCohortsLast365Days = "ALL_COHORTS_LAST_365_DAYS"
-	AllCohortsNonDojo     = "ALL_COHORTS_NON_DOJO"
+	AllCohortsAllTime          = "ALL_COHORTS_ALL_TIME"
+	AllCohortsLast7Days        = "ALL_COHORTS_LAST_7_DAYS"
+	AllCohortsLast30Days       = "ALL_COHORTS_LAST_30_DAYS"
+	AllCohortsLast90Days       = "ALL_COHORTS_LAST_90_DAYS"
+	AllCohortsLast365Days      = "ALL_COHORTS_LAST_365_DAYS"
+	AllCohortsNonDojo          = "ALL_COHORTS_NON_DOJO"
+	AllCohortsNonDojoLast7Days = "ALL_COHORTS_NON_DOJO_LAST_7_DAYS"
 )
 
 // UpdateUserTimes uses DynamoDB PartiQL to update the minutesSpent field on the provided users
