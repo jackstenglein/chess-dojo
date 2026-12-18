@@ -103,10 +103,12 @@ export function isSenseiReviewClub(club?: Club): boolean {
     if (!club) {
         return false;
     }
-    return Boolean(
-        club.isGameReviewCohort ||
-            (club.owner === 'admin' &&
-                (club.shortDescription?.includes('Sensei Review') ||
-                    club.shortDescription?.includes('Game & Profile Review'))),
-    );
+    if (club.isGameReviewCohort) {
+        return true;
+    }
+    if (club.owner !== 'admin') {
+        return false;
+    }
+    const desc = club.shortDescription ?? '';
+    return desc.includes('Sensei Review') || desc.includes('Game & Profile Review');
 }
