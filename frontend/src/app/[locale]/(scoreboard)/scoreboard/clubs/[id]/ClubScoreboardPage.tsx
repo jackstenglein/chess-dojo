@@ -57,6 +57,7 @@ export function ClubScoreboardPage({ id }: { id: string }) {
                 user={user}
                 rows={request.data?.scoreboard || []}
                 loading={request.isLoading()}
+                highlightLast7Days
                 slots={{
                     toolbar: CustomToolbar,
                 }}

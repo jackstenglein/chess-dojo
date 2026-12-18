@@ -14,6 +14,7 @@ export const ScoreboardTab: React.FC<ScoreboardTabProps> = ({ data }) => {
             user={user}
             rows={data || []}
             loading={false}
+            highlightLast7Days
             slots={{ toolbar: ScoreboardToolbar }}
         />
     );
