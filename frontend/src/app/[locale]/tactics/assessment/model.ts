@@ -95,14 +95,25 @@ export const MAX_REPORTED_RATING = 2600;
  * How much each miss lowers the highest rating the test reports. Near the top the
  * test runs out of harder puzzles, so fast solves there would otherwise outweigh
  * the misses: three misses could still reach MAX_REPORTED_RATING. With this, the
- * top is only for a clean run, and three misses report at most 2450.
+ * top is only for a clean run, and three misses in a test report at most 2450.
  */
 export const MISS_CEILING_STEP = 50;
 
-/** The highest rating these answers can report. */
-export function ratingCeiling(answers: AssessmentResponse[]): number {
+/**
+ * The highest rating these answers can report. A part of a test with two parts
+ * (themes or mates) has half the puzzles, so each of its misses counts double:
+ * the parts' limits then average to the test's.
+ * @param answers The answers the rating is from.
+ * @param parts How many parts share the test's puzzles: 1 for a whole test.
+ */
+export function ratingCeiling(answers: AssessmentResponse[], parts = 1): number {
     const misses = answers.filter((answer) => !answer.solved).length;
-    return MAX_REPORTED_RATING - MISS_CEILING_STEP * misses;
+    return MAX_REPORTED_RATING - MISS_CEILING_STEP * parts * misses;
+}
+
+/** The average of the parts' ratings: the test's rating when it has more than one part. */
+export function averageRating(parts: Estimate[]): number {
+    return Math.round(parts.reduce((sum, part) => sum + part.rating, 0) / parts.length);
 }
 
 export const PRIOR_MEAN = 1500;
@@ -323,14 +334,22 @@ export function estimate(
                 (_, j) => likelihoods[a][j] * others.reduce((sum, w, i) => sum + w * K[i][j], 0),
             );
             const answers = responses.filter((response) => response.area === area);
-            return [area, summarize(weights, ratingCeiling(answers))];
+            return [area, summarize(weights, ratingCeiling(answers, testAreas.length))];
         }),
     ) as Partial<Record<Area, Estimate>>;
 
-    // One area: its rating is the test's (the overall would only add the area spread).
+    // One part: its rating is the test's.
     const only = testAreas.length === 1 ? areas[testAreas[0]] : undefined;
-    const testAnswers = responses.filter((response) => testAreas.includes(response.area));
-    return { overall: only ?? summarize(overall, ratingCeiling(testAnswers)), areas };
+    if (only) {
+        return { overall: only, areas };
+    }
+    // More parts: the test's rating is their average, so it always sits between them.
+    // Its spread is the overall estimate's, which allows for the parts being related.
+    const parts = testAreas.map((area) => areas[area]).filter((part) => part !== undefined);
+    return {
+        overall: { rating: averageRating(parts), sd: summarize(overall).sd },
+        areas,
+    };
 }
 
 function clamp(value: number, min: number, max: number): number {
