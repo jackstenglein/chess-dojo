@@ -8,6 +8,9 @@ import ClockUsage, {
     getClosestMove,
     getPaceZoneBounds,
     getRemainingSeries,
+    IDEAL_PACE_RATING_THRESHOLD,
+    PlayerPaceSummaryCard,
+    TimeRatingCard,
 } from './ClockUsage';
 
 const mocks = vi.hoisted(() => ({ chess: undefined as Chess | undefined }));
@@ -19,12 +22,6 @@ vi.mock('@/board/Board', () => ({ useReconcile: () => vi.fn() }));
 vi.mock('@/style/useLightMode', () => ({ useLightMode: () => false }));
 vi.mock('./ClockEditor', () => ({ default: () => null }));
 vi.mock('../tags/TimeControlEditor', () => ({ TimeControlEditor: () => null }));
-vi.mock('usehooks-ts', () => ({
-    useLocalStorage: (key: string, initialValue: boolean) => [
-        key === 'showIdealClockUsage' ? true : initialValue,
-        vi.fn(),
-    ],
-}));
 vi.mock('@mui/x-charts', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@mui/x-charts')>()),
     LineChart: ({
@@ -43,6 +40,17 @@ vi.mock('@mui/x-charts', async (importOriginal) => ({
                         .filter(({ seconds }) => seconds !== null),
                 })),
             )}
+        </pre>
+    ),
+    BarChart: ({
+        layout,
+        series,
+    }: {
+        layout?: string;
+        series: { label?: string; data?: (number | null)[] }[];
+    }) => (
+        <pre data-testid={layout === 'horizontal' ? 'total-time-chart' : 'move-time-chart'}>
+            {JSON.stringify(series.map(({ label, data }) => ({ label, data })))}
         </pre>
     ),
 }));
@@ -133,10 +141,11 @@ describe('ClockUsage ideal line', () => {
         expect(ideal).toHaveLength(11);
     });
 
-    it('does not render an overlay evaluation toggle', () => {
+    it('does not render overlay evaluation or ideal pace zone toggles', () => {
         renderClock('5400+30', 20);
         expect(screen.queryByText(/overlay evaluation/i)).toBeNull();
-        expect(screen.getByText('Ideal pace zone')).toBeInTheDocument();
+        expect(screen.queryByText(/ideal pace zone/i)).toBeNull();
+        expect(screen.queryByRole('switch')).toBeNull();
     });
 });
 
@@ -226,5 +235,172 @@ describe('ClockUsage click-to-move', () => {
             expect(click(xOf(2), clockY(0) + 5)).toBeUndefined();
             expect(click(xOf(4), 100)).toBeUndefined();
         });
+    });
+});
+
+describe('PlayerPaceSummaryCard and TimeRatingCard ideal threshold', () => {
+    afterEach(cleanup);
+
+    it('labels ratings at or above 2500 as Ideal with a bullseye icon', () => {
+        render(
+            <PlayerPaceSummaryCard
+                title='White (2375)'
+                accentColor='#f8fafc'
+                idealColor='#4ade80'
+                rating={IDEAL_PACE_RATING_THRESHOLD}
+                area={-120}
+                remainingSeconds={180}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('2500')).toBeInTheDocument();
+        expect(screen.getByText('Ideal · 3m left')).toBeInTheDocument();
+        expect(screen.getByTestId('BullseyeIcon')).toBeInTheDocument();
+    });
+
+    it('labels ratings above 2500 with positive area as Ideal', () => {
+        render(
+            <PlayerPaceSummaryCard
+                title='White (2139)'
+                accentColor='#f8fafc'
+                idealColor='#4ade80'
+                rating={2505}
+                area={300}
+                remainingSeconds={840}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('Ideal · 14m left')).toBeInTheDocument();
+        expect(screen.getByTestId('BullseyeIcon')).toBeInTheDocument();
+    });
+
+    it('keeps Too Slow and Too Fast labels below 2500', () => {
+        const { rerender } = render(
+            <PlayerPaceSummaryCard
+                title='Black (1555)'
+                accentColor='#38bdf8'
+                rating={2499}
+                area={-100}
+                remainingSeconds={180}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('Too Slow · 3m left')).toBeInTheDocument();
+        expect(screen.queryByTestId('BullseyeIcon')).toBeNull();
+
+        rerender(
+            <PlayerPaceSummaryCard
+                title='Black (1703)'
+                accentColor='#38bdf8'
+                rating={2499}
+                area={100}
+                remainingSeconds={2640}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByText('Too Fast · 44m left')).toBeInTheDocument();
+        expect(screen.queryByTestId('BullseyeIcon')).toBeNull();
+    });
+
+    it('shows the bullseye icon in TimeRatingCard when rating is 2500 or above', () => {
+        const { rerender } = render(
+            <TimeRatingCard
+                backgroundColor='#121212'
+                title='Black'
+                titleColor='#ffffff'
+                rating={2500}
+                ratingColor='#ffffff'
+                area={-50}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.getByTestId('BullseyeIcon')).toBeInTheDocument();
+
+        rerender(
+            <TimeRatingCard
+                backgroundColor='#121212'
+                title='Black'
+                titleColor='#ffffff'
+                rating={2499}
+                ratingColor='#ffffff'
+                area={-50}
+                movedFasterTooltip='Too fast'
+                movedSlowerTooltip='Too slow'
+            />,
+        );
+
+        expect(screen.queryByTestId('BullseyeIcon')).toBeNull();
+    });
+});
+
+describe('ClockUsage missing clock annotations', () => {
+    afterEach(cleanup);
+
+    function renderPgn(pgn: string) {
+        mocks.chess = new Chess({ pgn });
+        render(
+            <NextIntlClientProvider
+                locale='en'
+                messages={{
+                    analysisBoard: {
+                        underboard: { clock: messages.analysisBoard.underboard.clock },
+                    },
+                }}
+            >
+                <ClockUsage />
+            </NextIntlClientProvider>,
+        );
+
+        const moveTime = JSON.parse(screen.getByTestId('move-time-chart').textContent ?? '[]') as {
+            label: string;
+            data: number[];
+        }[];
+        const totalTime = JSON.parse(
+            screen.getByTestId('total-time-chart').textContent ?? '[]',
+        ) as {
+            label: string;
+            data: number[];
+        }[];
+        return { moveTime, totalTime };
+    }
+
+    it('does not add phantom increment bars or total time for trailing missing clk tags', () => {
+        const { moveTime, totalTime } = renderPgn(
+            '[TimeControl "3600+30"]\n\n1. d4 {[%clk 0:59:30]} d5 {[%clk 0:59:00]} 2. c4 {[%clk 0:58:00]} e6 {[%clk 0:57:30]} 3. Nc3 Nf6 4. Nf3 Be7 *',
+        );
+
+        expect(moveTime.find((s) => s.label === 'White')?.data).toEqual([60, 120, 0, 0]);
+        expect(moveTime.find((s) => s.label === 'Black')?.data).toEqual([-90, -120, 0, 0]);
+        expect(totalTime[0]?.data).toEqual([180, 210]);
+    });
+
+    it('defers increment across a mid-game missing clk tag until the next recorded clock', () => {
+        const { moveTime, totalTime } = renderPgn(
+            '[TimeControl "3600+30"]\n\n1. d4 {[%clk 0:59:00]} d5 {[%clk 0:59:00]} 2. c4 {[%clk 0:58:00]} e6 3. Nc3 {[%clk 0:57:00]} Nf6 {[%clk 0:57:00]} *',
+        );
+
+        expect(moveTime.find((s) => s.label === 'White')?.data).toEqual([90, 90, 90]);
+        expect(moveTime.find((s) => s.label === 'Black')?.data).toEqual([-90, 0, -180]);
+        expect(totalTime[0]?.data).toEqual([270, 270]);
+    });
+
+    it('reports zero move time and total time when no moves have clk annotations', () => {
+        const { moveTime, totalTime } = renderPgn(
+            '[TimeControl "3600+30"]\n\n1. e4 e5 2. Nf3 Nc6 *',
+        );
+
+        expect(moveTime.find((s) => s.label === 'White')?.data).toEqual([0, 0]);
+        expect(moveTime.find((s) => s.label === 'Black')?.data).toEqual([0, 0]);
+        expect(totalTime[0]?.data).toEqual([0, 0]);
     });
 });
