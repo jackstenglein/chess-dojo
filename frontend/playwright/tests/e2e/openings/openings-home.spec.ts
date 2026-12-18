@@ -11,9 +11,10 @@ test.describe('Openings home (unauthenticated)', () => {
         // proxy.ts redirects unauthenticated scoreboard routes to /?redirectUri=…
         await expect(page).toHaveURL(/redirectUri=%2Fopenings/);
         await expect(page.getByTestId('title')).toContainText('Your personal training program');
-        await expect(
-            page.getByRole('link', { name: /Sign Up For Free/i }).first(),
-        ).toHaveAttribute('href', /redirectUri=%2Fopenings/);
+        await expect(page.getByRole('link', { name: /Sign Up For Free/i }).first()).toHaveAttribute(
+            'href',
+            /redirectUri=%2Fopenings/,
+        );
     });
 });
 
