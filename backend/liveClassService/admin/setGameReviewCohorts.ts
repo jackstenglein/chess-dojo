@@ -467,6 +467,7 @@ async function setClub(cohort: GameReviewCohort) {
         .set('description', `Club for members of the Sensei Review ${cohort.name}.`)
         .set('shortDescription', `Club for members of the Sensei Review ${cohort.name}.`)
         .set('owner', 'admin')
+        .set('isGameReviewCohort', true)
         .set('memberCount', Object.keys(members).length)
         .set('members', members)
         .set('approvalRequired', true)
