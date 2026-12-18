@@ -13,6 +13,10 @@ import { Alert, Container, Stack, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import MoveBudgetMeter from './MoveBudgetMeter';
+import {
+    removeCachedOpeningRepertoire,
+    upsertCachedOpeningRepertoire,
+} from './openingRepertoireCache';
 import OpeningsHomeActions from './OpeningsHomeActions';
 import RepertoireListByColor from './RepertoireListByColor';
 import SuggestedRepertoires from './SuggestedRepertoires';
@@ -86,6 +90,9 @@ export default function OpeningsHome() {
         mutateRequest.onStart();
         api.updateOpening(rep.owner, rep.id, { active })
             .then((resp) => {
+                if (user) {
+                    upsertCachedOpeningRepertoire(user.username, resp.data.repertoire);
+                }
                 setColorCaps((prev) => ({
                     ...prev,
                     [rep.color]: resp.data.colorCap,
@@ -103,6 +110,9 @@ export default function OpeningsHome() {
         mutateRequest.onStart();
         api.deleteOpening(rep.owner, rep.id)
             .then(() => {
+                if (user) {
+                    removeCachedOpeningRepertoire(user.username, rep.owner, rep.id);
+                }
                 mutateRequest.onSuccess();
                 refresh();
             })
@@ -135,6 +145,9 @@ export default function OpeningsHome() {
                     visibility: 'public',
                     suggestion: suggestion.task,
                 });
+                if (user) {
+                    upsertCachedOpeningRepertoire(user.username, resp.data.repertoire);
+                }
                 mutateRequest.onSuccess();
                 router.push(`/openings/${resp.data.repertoire.owner}/${resp.data.repertoire.id}`);
             })
@@ -174,6 +187,7 @@ export default function OpeningsHome() {
                 <OpeningsHomeActions
                     colorCaps={colorCaps}
                     onCreated={(resp) => {
+                        upsertCachedOpeningRepertoire(user.username, resp.repertoire);
                         setColorCaps((prev) => ({
                             ...prev,
                             [resp.repertoire.color]: resp.colorCap,

@@ -3,13 +3,18 @@
 import { useApi } from '@/api/Api';
 import { useAuth } from '@/auth/Auth';
 import { Game } from '@/database/game';
-import { OpeningColor, OpeningRepertoire } from '@/database/openings';
+import { OpeningColor } from '@/database/openings';
 import { Chess } from '@jackstenglein/chess';
 import {
     findFirstDeviationAcross,
     FirstDeviation,
 } from '@jackstenglein/chess-dojo-common/src/openings/compare';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    CachedOpeningRepertoire,
+    clearCachedOpeningRepertoiresForUser,
+    syncActiveOpeningRepertoires,
+} from './openingRepertoireCache';
 
 /**
  * Resolves which color the signed-in member played in a game (by username/display match).
@@ -47,50 +52,73 @@ export function colorPlayedByUser(game: Game | undefined, username?: string): Op
 }
 
 /**
- * Loads active repertoires for the played color and computes first deviation.
+ * Loads active repertoires for the played color (session-cached) and computes first deviation.
  */
 export function useOpeningDeviation(game: Game | undefined, colorOverride?: OpeningColor | null) {
     const api = useApi();
     const { user } = useAuth();
-    const [repertoires, setRepertoires] = useState<OpeningRepertoire[]>([]);
+    const [cached, setCached] = useState<CachedOpeningRepertoire[]>([]);
     const color = colorOverride ?? colorPlayedByUser(game, user?.username) ?? 'white';
+    const previousUsername = useRef<string | undefined>(user?.username);
+
+    useEffect(() => {
+        const prev = previousUsername.current;
+        const next = user?.username;
+        if (prev && prev !== next) {
+            clearCachedOpeningRepertoiresForUser(prev);
+        }
+        if (!next && prev) {
+            clearCachedOpeningRepertoiresForUser(prev);
+        }
+        previousUsername.current = next;
+    }, [user?.username]);
 
     useEffect(() => {
         if (!user) {
-            setRepertoires([]);
+            setCached([]);
             return;
         }
+        let cancelled = false;
         api.listOpenings(color)
             .then(async (resp) => {
-                const summaries = resp.data.repertoires.filter((r) => r.active);
-                const full: OpeningRepertoire[] = [];
-                for (const s of summaries) {
-                    try {
-                        const detail = await api.getOpening(s.owner, s.id);
-                        full.push(detail.data.repertoire);
-                    } catch {
-                        // skip inaccessible
-                    }
+                const next = await syncActiveOpeningRepertoires(
+                    user.username,
+                    resp.data.repertoires,
+                    async (owner, id) => {
+                        const detail = await api.getOpening(owner, id);
+                        return detail.data.repertoire;
+                    },
+                    { color },
+                );
+                if (!cancelled) {
+                    setCached(next);
                 }
-                setRepertoires(full);
             })
-            .catch(() => setRepertoires([]));
+            .catch(() => {
+                if (!cancelled) {
+                    setCached([]);
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [api, user, color, game?.cohort, game?.id]);
 
     const deviation: FirstDeviation | null = useMemo(() => {
-        if (!game?.pgn || repertoires.length === 0) {
+        if (!game?.pgn || cached.length === 0) {
             return null;
         }
         try {
             const chess = new Chess({ pgn: game.pgn });
             const sans = chess.history().map((m) => m.san);
             return findFirstDeviationAcross(
-                repertoires.map((r) => ({
+                cached.map((r) => ({
                     owner: r.owner,
                     id: r.id,
                     color: r.color,
                     active: r.active,
                     pgn: r.pgn,
+                    chess: r.chess,
                 })),
                 sans,
                 color,
@@ -98,7 +126,11 @@ export function useOpeningDeviation(game: Game | undefined, colorOverride?: Open
         } catch {
             return null;
         }
-    }, [game?.pgn, repertoires, color]);
+    }, [game?.pgn, cached, color]);
 
-    return { deviation, color, repertoires };
+    return {
+        deviation,
+        color,
+        repertoires: cached,
+    };
 }

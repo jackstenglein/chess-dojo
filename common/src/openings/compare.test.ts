@@ -1,3 +1,4 @@
+import { Chess } from '@jackstenglein/chess';
 import { describe, expect, it } from 'vitest';
 import { findFirstDeviation, findFirstDeviationAcross } from './compare';
 
@@ -100,5 +101,24 @@ describe('findFirstDeviationAcross', () => {
             ply: 1,
             san: 'e4',
         });
+    });
+
+    it('reuses a pre-parsed chess tree when provided', () => {
+        const chess = new Chess({ pgn: '1. e4 e5 2. Nc3 *' });
+        const deviation = findFirstDeviationAcross(
+            [
+                {
+                    owner: 'a',
+                    id: 'e4',
+                    color: 'white',
+                    active: true,
+                    pgn: 'ignored-when-chess-set',
+                    chess,
+                },
+            ],
+            ['e4', 'e5', 'Nf3'],
+            'white',
+        );
+        expect(deviation).toMatchObject({ ply: 3, san: 'Nf3', bookSans: ['Nc3'] });
     });
 });

@@ -24,6 +24,7 @@ import { Alert, Box } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CoveragePanel from './CoveragePanel';
+import { upsertCachedOpeningRepertoire } from './openingRepertoireCache';
 import RepertoireAutosave from './RepertoireAutosave';
 import RepertoireTimeLogger from './RepertoireTimeLogger';
 import ShareInviteModal from './ShareInviteModal';
@@ -107,6 +108,9 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     /** Metadata-only updates (autosave, dismiss gaps, share) — do not touch boardSource. */
     const onRepertoireMetaUpdated = (next: OpeningRepertoire) => {
         setRepertoire(next);
+        if (user) {
+            upsertCachedOpeningRepertoire(user.username, next);
+        }
     };
 
     const onAutosaved = (data: {

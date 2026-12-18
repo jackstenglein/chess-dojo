@@ -3,6 +3,7 @@
 import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
+import { useAuth } from '@/auth/Auth';
 import { Game } from '@/database/game';
 import { OpeningColor, OpeningRepertoireSummary } from '@/database/openings';
 import {
@@ -18,6 +19,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
+import { upsertCachedOpeningRepertoire } from './openingRepertoireCache';
 
 interface AddFromGameSheetProps {
     open: boolean;
@@ -42,6 +44,7 @@ export default function AddFromGameSheet({
     onAdded,
 }: AddFromGameSheetProps) {
     const api = useApi();
+    const { user } = useAuth();
     const listRequest = useRequest<OpeningRepertoireSummary[]>();
     const saveRequest = useRequest();
     const [selected, setSelected] = useState<OpeningRepertoireSummary | null>(null);
@@ -73,12 +76,15 @@ export default function AddFromGameSheet({
             color,
             previewSans,
         })
-            .then(() => {
+            .then((resp) => {
                 trackEvent(EventType.OpeningAddFromGame, {
                     throughPly,
                     color,
                     targetId: selected.id,
                 });
+                if (user) {
+                    upsertCachedOpeningRepertoire(user.username, resp.data.repertoire);
+                }
                 saveRequest.onSuccess();
                 onAdded?.();
                 onClose();

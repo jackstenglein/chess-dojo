@@ -24,6 +24,11 @@ export interface CompareRepertoire {
     color: OpeningColor;
     active?: boolean;
     pgn: string;
+    /**
+     * Optional pre-parsed tree. When set, `findFirstDeviationAcross` reuses it
+     * instead of parsing `pgn` again (session cache for game-viewer leave-book).
+     */
+    chess?: Chess;
 }
 
 /**
@@ -101,10 +106,12 @@ export function findFirstDeviationAcross(
     let cursors: Cursor[] = repertoires
         .filter((rep) => rep.color === color)
         .filter((rep) => options?.includeInactive || rep.active !== false)
-        .filter((rep) => rep.pgn.trim().length > 0)
+        .filter((rep) => rep.chess != null || rep.pgn.trim().length > 0)
         .map((repertoire) => ({
             repertoire,
-            chess: new Chess({ pgn: repertoire.pgn }),
+            chess:
+                repertoire.chess ??
+                (repertoire.pgn.trim() ? new Chess({ pgn: repertoire.pgn }) : new Chess()),
             parent: null as Move | null,
         }));
 
