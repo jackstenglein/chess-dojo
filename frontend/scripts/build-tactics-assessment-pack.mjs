@@ -6,12 +6,15 @@
  * public/static/tactics-forger/<version>/data (Lichess puzzles, CC0). This script
  * only reads it. The Forger's own source is the separate tactics-forger repo.
  *
- * The test rates middlegame tactics in two areas, the two halves of the Forger's
- * Middlegames tab, and each puzzle goes to one of them:
+ * There are three tests, one per Forger tab, each in its own pack file:
+ *   - pack.json, Middlegames: two areas, the two halves of the Forger's Middlegames
+ *     tab, and each puzzle goes to one of them:
  *   - themes: a Forger tactical-theme ladder puzzle (forks, pins, deflections...),
  *   - mates:  a Forger checkmate ladder puzzle (mate in 1-4, back-rank mate...).
  * Both only take puzzles from move 15 on, with more than six pieces besides kings and
  * pawns on the board, so they are middlegame positions.
+ *   - pack-openings.json, Openings: the Forger's opening puzzles (data/openings),
+ *   - pack-endgames.json, Endgames: the Forger's endgame puzzles (data/endgames).
  * Every puzzle has at most three moves for the solver, so the test stays short.
  *
  * Each area keeps up to PER_BAND puzzles per 100-point band. Puzzles enough Dojoers
@@ -55,6 +58,8 @@ function referenceSeconds(id) {
 
 const BAND = 100;
 const PER_BAND = 12;
+/** A one-area test (Openings, Endgames) keeps twice as many per band. */
+const PER_BAND_SINGLE = 24;
 const MAX_SOLVER_MOVES = 3;
 /** Middlegame puzzles start at this move of the source game or later. */
 const MIDDLEGAME_FROM_MOVE = 15;
@@ -98,7 +103,7 @@ function hash(id) {
     return createHash('sha1').update(id).digest('hex');
 }
 
-function sample(puzzles, used) {
+function sample(puzzles, used, perBand = PER_BAND) {
     const bands = new Map();
     // A puzzle can sit in more than one ladder, so each id is taken once.
     const seen = new Set();
@@ -124,7 +129,7 @@ function sample(puzzles, used) {
                         Number(b.reference !== undefined) - Number(a.reference !== undefined) ||
                         a.key.localeCompare(b.key),
                 )
-                .slice(0, PER_BAND),
+                .slice(0, perBand),
         );
     kept.forEach(({ puzzle }) => used.add(puzzle[0]));
     return kept.map(({ puzzle: [id, fen, moves, rating], reference }) =>
@@ -156,17 +161,29 @@ const pack = {
     mates: sample(mates.filter(isMiddlegame), used),
 };
 
-writeFileSync(OUTPUT, JSON.stringify(pack) + '\n');
-for (const area of ['themes', 'mates']) {
-    const ratings = pack[area].map((puzzle) => puzzle[3]);
-    const withStats = pack[area].filter((puzzle) => puzzle[4] !== undefined).length;
-    console.log(
-        `${area}: ${ratings.length} puzzles, ${Math.min(...ratings)}-${Math.max(...ratings)}, ${withStats} with Dojoer times`,
-    );
+const header = { source: pack.source, stats: pack.stats, timeCurve: pack.timeCurve };
+const single = (area) => ({
+    ...header,
+    [area]: sample(readLadders(path.join(DATA, area)), new Set(), PER_BAND_SINGLE),
+});
+const packs = [
+    [OUTPUT, pack, ['themes', 'mates']],
+    [OUTPUT.replace('pack.json', 'pack-openings.json'), single('openings'), ['openings']],
+    [OUTPUT.replace('pack.json', 'pack-endgames.json'), single('endgames'), ['endgames']],
+];
+for (const [file, contents, areas] of packs) {
+    writeFileSync(file, JSON.stringify(contents) + '\n');
+    for (const area of areas) {
+        const ratings = contents[area].map((puzzle) => puzzle[3]);
+        const withStats = contents[area].filter((puzzle) => puzzle[4] !== undefined).length;
+        console.log(
+            `${area}: ${ratings.length} puzzles, ${Math.min(...ratings)}-${Math.max(...ratings)}, ${withStats} with Dojoer times`,
+        );
+    }
 }
 console.log(
     stats
         ? `Dojoer stats from ${stats.players} players, ${stats.generatedAt}`
         : 'No Dojoer stats yet: puzzleStats.json is missing',
 );
-console.log(`Wrote ${path.relative(FRONTEND, OUTPUT)}`);
+console.log(`Wrote ${packs.map(([file]) => path.relative(FRONTEND, file)).join(', ')}`);

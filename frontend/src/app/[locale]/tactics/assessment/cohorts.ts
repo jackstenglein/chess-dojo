@@ -1,14 +1,22 @@
 import { dojoCohorts } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { TacticsForgerCohortRatings } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
-import { MAX_REPORTED_RATING } from './model';
+import { MAX_REPORTED_RATING, TestKind, TESTS } from './model';
+
+/** The Forger tab whose cohort medians a test is compared with. */
+export type CohortTab = 'openings' | 'tactics' | 'endgames';
+export const TEST_TAB: Record<TestKind, CohortTab> = {
+    openings: 'openings',
+    middlegames: 'tactics',
+    endgames: 'endgames',
+};
 
 export interface CohortRow {
     cohort: string;
     /** Rated Forger players in the cohort; 0 when too few to report. */
     players: number;
     /**
-     * The cohort's typical Forger Middlegames rating, compared with the visitor's
-     * middlegame tactics rating: a point on the smoothed curve (see `cohortRows`).
+     * The cohort's typical Forger rating in the tab, compared with the visitor's
+     * rating in that test: a point on the smoothed curve (see `cohortRows`).
      * Null only in rows built by hand.
      */
     overall: number | null;
@@ -38,12 +46,16 @@ function cohortStart(cohort: string): number {
  * slope is the least-squares fit to the medians, weighted by players. No rows when
  * no cohort has a median.
  */
-export function cohortRows(cohorts: TacticsForgerCohortRatings[]): CohortRow[] {
-    const points = cohorts.flatMap(({ cohort, players, median }) =>
-        typeof median.tactics === 'number'
-            ? [{ x: cohortStart(cohort), y: median.tactics, w: Math.max(1, players) }]
-            : [],
-    );
+export function cohortRows(
+    cohorts: TacticsForgerCohortRatings[],
+    tab: CohortTab = 'tactics',
+): CohortRow[] {
+    const points = cohorts.flatMap(({ cohort, players, median }) => {
+        const y = median[tab];
+        return typeof y === 'number'
+            ? [{ x: cohortStart(cohort), y, w: Math.max(1, players) }]
+            : [];
+    });
     if (points.length === 0) {
         return [];
     }
@@ -61,6 +73,25 @@ export function cohortRows(cohorts: TacticsForgerCohortRatings[]): CohortRow[] {
         cohort,
         players: players.get(cohort) ?? 0,
         overall: Math.round(TOP_COHORT_RATING + slope * (cohortStart(cohort) - top)),
+    }));
+}
+
+/**
+ * One row per Dojo cohort for the overall rating, the average of the three tests: the
+ * average of the three tabs' lines (each tab without medians is left out).
+ */
+export function overallCohortRows(cohorts: TacticsForgerCohortRatings[]): CohortRow[] {
+    const tabs = TESTS.map((test) => cohortRows(cohorts, TEST_TAB[test])).filter(
+        (rows) => rows.length > 0,
+    );
+    if (tabs.length === 0) {
+        return [];
+    }
+    return tabs[0].map((row, index) => ({
+        ...row,
+        overall: Math.round(
+            tabs.reduce((sum, rows) => sum + (rows[index].overall ?? 0), 0) / tabs.length,
+        ),
     }));
 }
 

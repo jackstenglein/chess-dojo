@@ -5,6 +5,7 @@ import { bodyFontSx, DANGER, SUCCESS } from '../../rush/sections/parts';
 import { BoardColumn, FullScreen } from '../../rush/sections/RunScreen';
 import { puzzleToPgn, RushBoard, RushBoardApi } from '../../rush/sections/RushBoard';
 import { solveSpeed, TOTAL_PUZZLES } from '../assessment/model';
+import { TEST_LOOK } from '../content';
 import { UseAssessmentResponse } from '../useAssessment';
 import { formatSeconds } from './PuzzleReview';
 
@@ -88,7 +89,10 @@ export function TestScreen({ test }: { test: UseAssessmentResponse }) {
                             textTransform: 'uppercase',
                         }}
                     >
-                        Puzzle {index + 1} of {TOTAL_PUZZLES}
+                        <Box component='span' sx={{ color: TEST_LOOK[test.test].color }}>
+                            {TEST_LOOK[test.test].label}
+                        </Box>{' '}
+                        · Puzzle {index + 1} of {TOTAL_PUZZLES}
                     </Condensed>
                     <Button onClick={test.quit} sx={{ minHeight: 44, mr: -1, color: MUTED }}>
                         Quit

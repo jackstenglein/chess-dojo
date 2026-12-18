@@ -1,10 +1,12 @@
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { Body, Condensed, HAIRLINE, MUTED, ORANGE } from '../../class/sections/shared';
 import { TopGround } from '../../rush/sections/Hero';
-import { bodyFontSx, Display, primaryButtonSx, TOP_ACTION_ID } from '../../rush/sections/parts';
+import { bodyFontSx, Display, TOP_ACTION_ID } from '../../rush/sections/parts';
 import { StaticBoard } from '../../rush/sections/RushBoard';
-import { AREAS } from '../assessment/model';
-import { AREA_LABELS, HERO } from '../content';
+import { CohortRow } from '../assessment/cohorts';
+import { TestKind, TESTS } from '../assessment/model';
+import { HERO, TEST_LOOK } from '../content';
+import { OverallCard, TestCards, TestResult, TESTS_ELEMENT_ID } from './TestCards';
 
 /**
  * A tactical-theme puzzle from the test's pack (kVF6T, rated 705), after Black's
@@ -12,8 +14,23 @@ import { AREA_LABELS, HERO } from '../content';
  */
 const HERO_FEN = 'r1b3k1/6pp/p1n3q1/1pBNn3/1P6/8/P1P3PP/R2Q2K1 w - - 3 23';
 
-/** What a visitor sees before taking the test. */
-export function Hero({ onStart, loadFailed }: { onStart: () => void; loadFailed: boolean }) {
+/** The top of the page: what the tests are, and a box to start or reopen each one. */
+export function Hero({
+    results,
+    cohortRows,
+    overallRows,
+    onStart,
+    onOpen,
+    loadFailed,
+}: {
+    results: Partial<Record<TestKind, TestResult>>;
+    cohortRows?: Partial<Record<TestKind, CohortRow[]>>;
+    overallRows?: CohortRow[];
+    onStart: (test: TestKind) => void;
+    onOpen: (test: TestKind) => void;
+    loadFailed: boolean;
+}) {
+    const anyDone = TESTS.some((test) => results[test]);
     return (
         <TopGround>
             <Box
@@ -66,36 +83,9 @@ export function Hero({ onStart, loadFailed }: { onStart: () => void; loadFailed:
                         <strong>{HERO.reward.guide}</strong>
                         {HERO.reward.after}
                     </Typography>
-
-                    <Box id={TOP_ACTION_ID} sx={{ mt: 2.5 }}>
-                        <Button
-                            variant='contained'
-                            color='dojoOrange'
-                            size='large'
-                            onClick={onStart}
-                            sx={{ ...primaryButtonSx, width: { xs: 1, sm: 'auto' }, minWidth: 260 }}
-                        >
-                            {HERO.start}
-                        </Button>
-                        <Typography
-                            variant='body2'
-                            sx={{ mt: 1.25, color: MUTED, textAlign: { xs: 'center', sm: 'left' } }}
-                        >
-                            {HERO.microcopy}
-                        </Typography>
-                        {loadFailed && (
-                            <Typography
-                                role='alert'
-                                sx={{ ...bodyFontSx, mt: 1.5, color: '#FF8A7A' }}
-                            >
-                                The puzzles did not load. Check your connection and tap the button
-                                again.
-                            </Typography>
-                        )}
-                    </Box>
                 </Box>
 
-                <Box>
+                <Box sx={{ display: { xs: 'none', md: 'block' } }}>
                     <StaticBoard fen={HERO_FEN} orientation='white' />
                     <Stack
                         direction='row'
@@ -106,13 +96,44 @@ export function Hero({ onStart, loadFailed }: { onStart: () => void; loadFailed:
                             justifyContent: 'space-around',
                         }}
                     >
-                        {AREAS.map((area) => (
-                            <Typography key={area} variant='body2' sx={{ color: MUTED }}>
-                                {AREA_LABELS[area]}
+                        {TESTS.map((test) => (
+                            <Typography
+                                key={test}
+                                variant='body2'
+                                sx={{ color: TEST_LOOK[test].color, fontWeight: 600 }}
+                            >
+                                {TEST_LOOK[test].label}
                             </Typography>
                         ))}
                     </Stack>
                 </Box>
+            </Box>
+
+            <Box id={TESTS_ELEMENT_ID} sx={{ mt: { xs: 4, md: 6 }, scrollMarginTop: 16 }}>
+                {anyDone && (
+                    <Box sx={{ mb: 2 }}>
+                        <OverallCard results={results} cohortRows={overallRows} />
+                    </Box>
+                )}
+                <Box id={TOP_ACTION_ID}>
+                    <TestCards
+                        results={results}
+                        cohortRows={cohortRows}
+                        onStart={onStart}
+                        onOpen={onOpen}
+                    />
+                </Box>
+                <Typography
+                    variant='body2'
+                    sx={{ mt: 1.5, color: MUTED, textAlign: { xs: 'center', sm: 'left' } }}
+                >
+                    {HERO.microcopy}
+                </Typography>
+                {loadFailed && (
+                    <Typography role='alert' sx={{ ...bodyFontSx, mt: 1.5, color: '#FF8A7A' }}>
+                        The puzzles did not load. Check your connection and tap the button again.
+                    </Typography>
+                )}
             </Box>
         </TopGround>
     );

@@ -3,7 +3,6 @@ import { metaLead } from '@/analytics/meta';
 import { anton } from '@/components/landing/fonts';
 import { Link } from '@/components/navigation/Link';
 import { fontFamily } from '@/style/font';
-import { TacticsForgerCohortRatings } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
 import { Check } from '@mui/icons-material';
 import {
     Box,
@@ -14,7 +13,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { getAttribution } from '../../class/classLead';
 import {
     Body,
@@ -34,35 +33,62 @@ import {
     secondaryButtonSx,
     SUCCESS,
 } from '../../rush/sections/parts';
-import { closestCohort, CohortRow, cohortRows, placeAmongCohorts } from '../assessment/cohorts';
-import { AREAS, AssessmentEstimate, AssessmentResponse } from '../assessment/model';
-import { AREA_LABELS, CHECKOUT_HINT, COUPON, OVERALL_LABEL, provisionalLabel } from '../content';
+import { closestCohort, CohortRow, placeAmongCohorts } from '../assessment/cohorts';
+import {
+    AssessmentEstimate,
+    AssessmentResponse,
+    TEST_AREAS,
+    TestKind,
+    TESTS,
+} from '../assessment/model';
+import { AREA_LABELS, CHECKOUT_HINT, COUPON, provisionalLabel, TEST_LOOK } from '../content';
 import { submitTacticsLead, tacticsLeadSchema } from '../tacticsLead';
 import { formatSeconds } from './PuzzleReview';
+import { leadRatings, OverallCard, TestCards, TestResult } from './TestCards';
 import { useCopyCode } from './useCopyCode';
 
 export const GUIDE_ELEMENT_ID = 'guide';
 
-/** Shown in place of the hero once the test is done. */
+/**
+ * One test's results, shown in place of the hero when that test is done: the rating,
+ * the puzzles, the other tests to take next, how it compares with Dojoers, and the
+ * code and the guide.
+ */
 export function Results({
+    test,
     result,
     responses,
-    cohorts,
+    results,
+    cohortRows,
+    overallRows,
     guideUnlocked,
     onGuideUnlocked,
-    onRetake,
+    onStart,
+    onOpen,
+    onHome,
     onReview,
 }: {
+    test: TestKind;
     result: AssessmentEstimate;
     responses: AssessmentResponse[];
+    /** Every finished test, this one included. */
+    results: Partial<Record<TestKind, TestResult>>;
+    /** Each test's cohort rows, once loaded. */
+    cohortRows?: Partial<Record<TestKind, CohortRow[]>>;
+    overallRows?: CohortRow[];
     /** Opens the review on the puzzle at this index. */
     onReview: (index: number) => void;
-    /** The Forger cohort ratings, or undefined while they load. */
-    cohorts?: TacticsForgerCohortRatings[];
     guideUnlocked: boolean;
     onGuideUnlocked: () => void;
-    onRetake: () => void;
+    /** Starts a test: this one again, or another. */
+    onStart: (test: TestKind) => void;
+    /** Opens another finished test's results. */
+    onOpen: (test: TestKind) => void;
+    /** Back to the three boxes. */
+    onHome: () => void;
 }) {
+    const look = TEST_LOOK[test];
+    const others = TESTS.filter((other) => other !== test);
     return (
         <TopGround>
             <Box
@@ -76,16 +102,19 @@ export function Results({
                 }}
             >
                 <Box>
+                    <Button onClick={onHome} sx={{ mb: 1, ml: -1, color: MUTED, minHeight: 44 }}>
+                        ← All tests
+                    </Button>
                     <Condensed
                         sx={{
                             mb: 1,
-                            color: ORANGE,
+                            color: look.color,
                             fontSize: '1.15rem',
                             letterSpacing: '0.04em',
                             textTransform: 'uppercase',
                         }}
                     >
-                        Your provisional tactics rating
+                        Your provisional {look.label} rating
                     </Condensed>
                     <Stack direction='row' sx={{ alignItems: 'baseline', gap: 2 }}>
                         <Display>{result.overall.rating}</Display>
@@ -94,12 +123,40 @@ export function Results({
                         </Typography>
                     </Stack>
 
-                    <AreaTiles result={result} />
+                    {TEST_AREAS[test].length > 1 && <AreaTiles test={test} result={result} />}
                     <PuzzleStrip responses={responses} onReview={onReview} />
-                    <CohortComparison result={result} cohorts={cohorts} />
 
-                    <Button onClick={onRetake} sx={{ mt: 2, ml: -1, color: MUTED, minHeight: 44 }}>
-                        Take the test again
+                    <Box sx={{ mt: 4, maxWidth: '44rem' }}>
+                        <Condensed component='h2' sx={{ fontSize: '1.5rem', fontWeight: 500 }}>
+                            {others.every((other) => results[other])
+                                ? 'Your three tests'
+                                : 'Take the other tests'}
+                        </Condensed>
+                        <Box sx={{ mt: 1.5 }}>
+                            <OverallCard results={results} cohortRows={overallRows} stacked />
+                        </Box>
+                        <Box sx={{ mt: 1.5 }}>
+                            <TestCards
+                                tests={others}
+                                results={results}
+                                cohortRows={cohortRows}
+                                onStart={onStart}
+                                onOpen={onOpen}
+                            />
+                        </Box>
+                    </Box>
+
+                    <CohortComparison
+                        rating={result.overall.rating}
+                        label={look.label}
+                        rows={cohortRows?.[test]}
+                    />
+
+                    <Button
+                        onClick={() => onStart(test)}
+                        sx={{ mt: 2, ml: -1, color: MUTED, minHeight: 44 }}
+                    >
+                        Take the {look.label} test again
                     </Button>
                 </Box>
 
@@ -128,7 +185,7 @@ export function Results({
                     </Button>
                     <Box sx={{ mt: 3, pt: 3, borderTop: `1px solid ${HAIRLINE}` }}>
                         <GuideForm
-                            result={result}
+                            results={results}
                             unlocked={guideUnlocked}
                             onUnlocked={onGuideUnlocked}
                         />
@@ -139,11 +196,11 @@ export function Results({
     );
 }
 
-function AreaTiles({ result }: { result: AssessmentEstimate }) {
+function AreaTiles({ test, result }: { test: TestKind; result: AssessmentEstimate }) {
     return (
         <Box
             component='ul'
-            aria-label='Your rating for themes and checkmates'
+            aria-label={`Your rating for ${TEST_AREAS[test].map((area) => AREA_LABELS[area].toLowerCase()).join(' and ')}`}
             sx={{
                 m: 0,
                 mt: 3,
@@ -154,7 +211,7 @@ function AreaTiles({ result }: { result: AssessmentEstimate }) {
                 maxWidth: '36rem',
             }}
         >
-            {AREAS.map((area) => (
+            {TEST_AREAS[test].map((area) => (
                 <Box
                     key={area}
                     component='li'
@@ -170,10 +227,10 @@ function AreaTiles({ result }: { result: AssessmentEstimate }) {
                         {AREA_LABELS[area]}
                     </Typography>
                     <Condensed sx={{ fontSize: { xs: '1.9rem', md: '2.3rem' }, mt: 0.5 }}>
-                        {result.areas[area].rating}
+                        {result.areas[area]?.rating}
                     </Condensed>
                     <Typography variant='body2' sx={{ color: MUTED }}>
-                        {provisionalLabel(result.areas[area].sd)}
+                        {provisionalLabel(result.areas[area]?.sd ?? 0)}
                     </Typography>
                 </Box>
             ))}
@@ -249,29 +306,28 @@ function PuzzleStrip({
 
 /** The cohorts around the visitor's rating, with the visitor's own row among them. */
 function CohortComparison({
-    result,
-    cohorts,
+    rating,
+    label,
+    rows = [],
 }: {
-    result: AssessmentEstimate;
-    cohorts?: TacticsForgerCohortRatings[];
+    rating: number;
+    /** The test's name. */
+    label: string;
+    rows?: CohortRow[];
 }) {
-    const rows = useMemo(() => cohortRows(cohorts ?? []), [cohorts]);
-    const closest = closestCohort(rows, result.overall.rating);
+    const closest = closestCohort(rows, rating);
     if (!closest) {
         return null;
     }
 
-    const { below, above } = placeAmongCohorts(rows, result.overall.rating);
+    const { below, above } = placeAmongCohorts(rows, rating);
     const rated = rows.filter((row) => row.overall !== null);
     const at = rated.indexOf(closest);
     const shown = rated.slice(Math.max(0, at - 2), at + 3);
     type Line = { you: true } | { you: false; row: CohortRow };
     const lines: Line[] = shown.map((row) => ({ you: false, row }));
     // Rows run from low cohorts to high: the visitor goes after the last rating they reach.
-    const index = shown.reduce(
-        (last, row, i) => ((row.overall ?? 0) <= result.overall.rating ? i + 1 : last),
-        0,
-    );
+    const index = shown.reduce((last, row, i) => ((row.overall ?? 0) <= rating ? i + 1 : last), 0);
     lines.splice(index, 0, { you: true });
 
     const cell = (value: number | null | undefined) =>
@@ -283,8 +339,8 @@ function CohortComparison({
                 How you stack up against Dojoers
             </Condensed>
             <Body sx={{ mt: 0.5, fontSize: '1rem' }}>
-                Typical Tactics Forger Middlegames rating for each Dojo cohort, based on ChessDojo
-                members' ratings.{' '}
+                Typical Tactics Forger {label} rating for each Dojo cohort, based on ChessDojo
+                members&apos; ratings.{' '}
                 {below && above ? (
                     <>
                         You fall between the <strong>{below.cohort}</strong> and{' '}
@@ -320,7 +376,7 @@ function CohortComparison({
                 <thead>
                     <tr>
                         <th>Cohort</th>
-                        <th>{OVERALL_LABEL}</th>
+                        <th>{label}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -335,7 +391,7 @@ function CohortComparison({
                                     sx={{ color: ORANGE, fontWeight: 700 }}
                                 >
                                     <td>You</td>
-                                    <td>{result.overall.rating}</td>
+                                    <td>{rating}</td>
                                 </Box>
                             ) : (
                                 <tr key={line.row.cohort}>
@@ -404,11 +460,11 @@ type FormState = 'idle' | 'sending' | 'failed';
 
 /** Trades an email for the full Guide to Tactics. */
 function GuideForm({
-    result,
+    results,
     unlocked,
     onUnlocked,
 }: {
-    result: AssessmentEstimate;
+    results: Partial<Record<TestKind, TestResult>>;
     unlocked: boolean;
     onUnlocked: () => void;
 }) {
@@ -441,11 +497,7 @@ function GuideForm({
         const parsed = tacticsLeadSchema.safeParse({
             email: email.trim(),
             consent,
-            ratings: {
-                overall: result.overall.rating,
-                themes: result.areas.themes.rating,
-                mates: result.areas.mates.rating,
-            },
+            ratings: leadRatings(results),
             attribution: getAttribution(),
             website,
         });
@@ -466,7 +518,7 @@ function GuideForm({
             return;
         }
         metaLead();
-        trackEvent(EventType.TacticsTestLead, { overall: result.overall.rating });
+        trackEvent(EventType.TacticsTestLead, { overall: leadRatings(results).overall });
         onUnlocked();
     };
 

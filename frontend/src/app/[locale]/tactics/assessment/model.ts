@@ -1,10 +1,11 @@
 /**
  * The rating model behind the tactics test on /tactics.
  *
- * The test rates middlegame tactics in two areas, the two halves of the Tactics
- * Forger's Middlegames tab: tactical themes and checkmates. Each puzzle is scored on
- * the Forger's own scale, the Lichess puzzle rating, which comes from millions of
- * Lichess solves.
+ * There are three tests, one per Tactics Forger tab: Openings, Middlegames and
+ * Endgames. Middlegames rates two areas, the two halves of the Forger's Middlegames
+ * tab: tactical themes and checkmates. Openings and Endgames are one area each.
+ * Each puzzle is scored on the Forger's own scale, the Lichess puzzle rating, which
+ * comes from millions of Lichess solves.
  *
  * How a rating is found:
  *   - Each area has a rating, and the two areas share an overall rating, the
@@ -29,17 +30,43 @@
  * every rating is capped at MAX_REPORTED_RATING.
  */
 
-export const AREAS = ['themes', 'mates'] as const;
+/** The three tests, one per Tactics Forger tab. Each gives its own rating. */
+export const TESTS = ['openings', 'middlegames', 'endgames'] as const;
+export type TestKind = (typeof TESTS)[number];
+
+/** Every area of every test. Middlegames has two; Openings and Endgames are one each. */
+export const AREAS = ['openings', 'themes', 'mates', 'endgames'] as const;
 export type Area = (typeof AREAS)[number];
 
-export const PUZZLES_PER_AREA = 6;
-export const TOTAL_PUZZLES = PUZZLES_PER_AREA * AREAS.length;
+export const TEST_AREAS: Record<TestKind, readonly Area[]> = {
+    openings: ['openings'],
+    middlegames: ['themes', 'mates'],
+    endgames: ['endgames'],
+};
 
-/** The order of the areas: one of each in turn, so a slow start does not sink one area. */
-export const AREA_ORDER: Area[] = Array.from(
-    { length: TOTAL_PUZZLES },
-    (_, index) => AREAS[index % AREAS.length],
-);
+/** The test an area belongs to. */
+export function testOfArea(area: Area): TestKind {
+    return TESTS.find((test) => TEST_AREAS[test].includes(area)) ?? 'middlegames';
+}
+
+/** The test some answers came from: Middlegames when there are none. */
+export function testOf(responses: AssessmentResponse[]): TestKind {
+    return responses[0] ? testOfArea(responses[0].area) : 'middlegames';
+}
+
+/** Puzzles in each test. */
+export const TOTAL_PUZZLES = 12;
+/** Puzzles per area in the Middlegames test. */
+export const PUZZLES_PER_AREA = TOTAL_PUZZLES / TEST_AREAS.middlegames.length;
+
+/** The order of a test's areas: one of each in turn, so a slow start does not sink one. */
+export function areaOrder(test: TestKind): Area[] {
+    const areas = TEST_AREAS[test];
+    return Array.from({ length: TOTAL_PUZZLES }, (_, index) => areas[index % areas.length]);
+}
+
+/** The Middlegames test's order: themes and mates in turn. */
+export const AREA_ORDER: Area[] = areaOrder('middlegames');
 
 /** Everyone starts with the same easy puzzle rating. */
 export const FIRST_PUZZLE_RATING = 1000;
@@ -117,8 +144,10 @@ export interface Estimate {
 }
 
 export interface AssessmentEstimate {
+    /** The test's rating. In a one-area test it is that area's rating. */
     overall: Estimate;
-    areas: Record<Area, Estimate>;
+    /** The rating of each of the test's areas. */
+    areas: Partial<Record<Area, Estimate>>;
 }
 
 export interface TimeCurve {
@@ -239,13 +268,17 @@ function getKernel(): number[][] {
     return kernel;
 }
 
-/** The overall rating and each area's rating after the given answers. */
-export function estimate(responses: AssessmentResponse[]): AssessmentEstimate {
+/** The test's rating and each of its areas' ratings after the given answers. */
+export function estimate(
+    responses: AssessmentResponse[],
+    test: TestKind = testOf(responses),
+): AssessmentEstimate {
     const K = getKernel();
     const prior = GRID.map((overall) => normal(overall, PRIOR_MEAN, PRIOR_SD));
+    const testAreas = TEST_AREAS[test];
 
     // How likely each area's answers are at each area rating.
-    const likelihoods = AREAS.map((area) => {
+    const likelihoods = testAreas.map((area) => {
         const answers = responses.filter((response) => response.area === area);
         // Scaled to a maximum of 1 so a long test cannot underflow.
         const values = GRID.map((rating) =>
@@ -265,7 +298,7 @@ export function estimate(responses: AssessmentResponse[]): AssessmentEstimate {
     );
 
     const areas = Object.fromEntries(
-        AREAS.map((area, a) => {
+        testAreas.map((area, a) => {
             // Everything known about the overall rating, except this area's own answers.
             const others = prior.map((weight, i) =>
                 fromOverall.reduce(
@@ -278,9 +311,11 @@ export function estimate(responses: AssessmentResponse[]): AssessmentEstimate {
             );
             return [area, summarize(weights)];
         }),
-    ) as Record<Area, Estimate>;
+    ) as Partial<Record<Area, Estimate>>;
 
-    return { overall: summarize(overall), areas };
+    // One area: its rating is the test's (the overall would only add the area spread).
+    const only = testAreas.length === 1 ? areas[testAreas[0]] : undefined;
+    return { overall: only ?? summarize(overall), areas };
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -295,13 +330,17 @@ function clamp(value: number, min: number, max: number): number {
  * plus it, so a quick solver gets to hard puzzles in fewer moves.
  * The first puzzle is the same easy one for everyone.
  */
-export function nextPuzzleRating(responses: AssessmentResponse[]): number {
+export function nextPuzzleRating(
+    responses: AssessmentResponse[],
+    test: TestKind = testOf(responses),
+): number {
     const last = responses.at(-1);
     if (!last) {
         return FIRST_PUZZLE_RATING;
     }
-    const area = AREA_ORDER[responses.length] ?? AREAS[0];
-    let target = estimate(responses).areas[area].rating;
+    const area = areaOrder(test)[responses.length] ?? TEST_AREAS[test][0];
+    const current = estimate(responses, test);
+    let target = (current.areas[area] ?? current.overall).rating;
     // The estimate can lag behind early on, while it still leans on the starting
     // guess. The visitor should still feel the test answer them: easier after a miss,
     // harder after a solve that was not slow.
@@ -322,6 +361,9 @@ export function nextPuzzleRating(responses: AssessmentResponse[]): number {
 }
 
 /** The area of the next puzzle, or undefined once the test is done. */
-export function nextArea(responses: AssessmentResponse[]): Area | undefined {
-    return AREA_ORDER[responses.length];
+export function nextArea(
+    responses: AssessmentResponse[],
+    test: TestKind = testOf(responses),
+): Area | undefined {
+    return areaOrder(test)[responses.length];
 }

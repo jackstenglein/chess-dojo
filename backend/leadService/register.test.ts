@@ -289,6 +289,45 @@ describe('register tactics test lead', () => {
         );
     });
 
+    it('takes a result with only one of the three tests', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1610, opening: 1610 },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            expect.objectContaining({
+                overall: '1610',
+                ratingName: 'opening tactics rating',
+                breakdown: 'from the 12-puzzle Openings test',
+            }),
+            ['player@example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
+    it('lists two finished tests', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1500, middlegame: 1520, themes: 1480, mates: 1560, endgame: 1480 },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            expect.objectContaining({
+                ratingName: 'tactics rating',
+                breakdown: '1520 in the middlegame and 1480 in the endgame',
+            }),
+            ['player@example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
     it('refuses ratings with neither the two areas nor the three', async () => {
         const result = await register({
             type: 'TACTICS_ASSESSMENT',
