@@ -261,7 +261,7 @@ describe('register tactics test lead', () => {
                 code: 'TACTICS20',
                 percentOff: '20',
                 overall: '1450',
-                ratingName: 'middlegame tactics rating',
+                ratingName: 'tactics rating',
                 breakdown: '1380 in tactical themes and 1520 in checkmates',
             },
             ['Player@Example.com'],

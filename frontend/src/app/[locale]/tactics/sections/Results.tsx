@@ -85,7 +85,7 @@ export function Results({
                             textTransform: 'uppercase',
                         }}
                     >
-                        Your provisional middlegame tactics rating
+                        Your provisional tactics rating
                     </Condensed>
                     <Stack direction='row' sx={{ alignItems: 'baseline', gap: 2 }}>
                         <Display>{result.overall.rating}</Display>

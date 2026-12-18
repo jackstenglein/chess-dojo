@@ -22,17 +22,17 @@ export const AREA_LABELS: Record<Area, string> = {
 };
 
 export const AREA_DESCRIPTIONS: Record<Area, string> = {
-    themes: 'Forks, pins, deflections, discovered attacks and more, from real middlegames.',
+    themes: 'Forks, pins, deflections, discovered attacks and more, from real games.',
     mates: 'Mate in one to four, back-rank and smothered mates, and the classic mating patterns.',
 };
 
 /** The rating the whole test gives. */
-export const OVERALL_LABEL = 'Middlegame tactics';
+export const OVERALL_LABEL = 'Tactics';
 
 export const HERO = {
     eyebrow: 'Dojo Tactics Forger',
-    headline: 'What is your middlegame tactics rating?',
-    sub: `${TOTAL_PUZZLES} middlegame puzzles, about eight minutes: ${PUZZLES_PER_AREA} on tactical themes and ${PUZZLES_PER_AREA} on checkmates. Get a provisional middlegame tactics rating, a rating for each, and see where you stand among Dojoers.`,
+    headline: 'What is your real tactics rating?',
+    sub: `${TOTAL_PUZZLES} puzzles: ${PUZZLES_PER_AREA} on tactical themes and ${PUZZLES_PER_AREA} on checkmates. Take as long as you want. Get a provisional tactics rating, a rating for each, and see where you stand among Dojoers.`,
     /** The reward, with the guide's name set in bold between the two parts. */
     reward: {
         before: `Finish the test and get ${COUPON.percentOff}% off a ChessDojo membership, plus the `,
@@ -45,7 +45,7 @@ export const HERO = {
 
 export const HOW_IT_WORKS = {
     heading: 'How the test works',
-    description: `${PUZZLES_PER_AREA} puzzles on tactical themes and ${PUZZLES_PER_AREA} on checkmates, taken in turn, all from the middlegame. The test adapts as you go: solve one, especially quickly, and the next is harder; miss one and it eases off. Speed counts, but a miss costs more than a slow solve, so don’t guess.`,
+    description: `${PUZZLES_PER_AREA} puzzles on tactical themes and ${PUZZLES_PER_AREA} on checkmates, taken in turn. The test adapts as you go: solve one, especially quickly, and the next is harder; miss one and it eases off. Speed counts, but a miss costs more than a slow solve, so don’t guess.`,
     source: 'Every puzzle comes from the Tactics Forger’s Middlegames tab, built from real games in the Lichess puzzle database, and is rated on the same scale as your Forger ratings.',
 };
 
@@ -60,11 +60,24 @@ export const FORGER_INTRO = {
     heading: 'What is the Tactics Forger?',
     body: 'The Tactics Forger is the ChessDojo’s tactics trainer. It turns puzzles from real games into ladders you climb one set at a time, with a separate rating for opening, middlegame and endgame tactics. It comes with every ChessDojo membership and works on your phone, tablet or computer.',
     facts: [
-        { value: '130,000+', label: 'puzzles from real games' },
-        { value: '50', label: 'tactical and checkmate themes' },
-        { value: '18', label: 'openings, from your side of the board' },
-        { value: '9', label: 'endgame ladders' },
-    ],
+        {
+            value: '130,000+',
+            label: 'Puzzles',
+            detail: 'All from real games, rated by millions of Lichess solves.',
+        },
+        {
+            value: 'Openings',
+            detail: 'Choose your openings, then solve tactics from real games played in them.',
+        },
+        {
+            value: 'Middlegames',
+            detail: '50 themes, from tactical patterns like forks and pins to checkmates.',
+        },
+        {
+            value: 'Endgames',
+            detail: '9 separate ladders, from pawn endings to queen endings.',
+        },
+    ] as { value: string; label?: string; detail: string }[],
     video: {
         src: `${MEDIA}/forger-promo.mp4`,
         poster: `${MEDIA}/forger-promo-poster.webp`,
@@ -283,15 +296,11 @@ export const FAQ: FaqItem[] = [
     },
     {
         question: 'How long does it take?',
-        answer: `${TOTAL_PUZZLES} puzzles, about eight minutes. There is no time limit, but speed counts toward your rating.`,
+        answer: `${TOTAL_PUZZLES} puzzles. There is no time limit, so take as long as you want.`,
     },
     {
         question: 'How is my rating worked out?',
         answer: 'Each puzzle has a rating from millions of Lichess solves. Solving a harder puzzle, or solving quickly, counts for more, and a miss counts against you. The test adapts after every puzzle, so it soon finds your level.',
-    },
-    {
-        question: 'Why only middlegame tactics?',
-        answer: 'Most games are won and lost on a tactic in the middlegame, so that is what the test measures. Members train opening and endgame tactics too, each with its own rating, in the Tactics Forger.',
     },
     {
         question: 'Is it the same as a Tactics Forger rating?',
