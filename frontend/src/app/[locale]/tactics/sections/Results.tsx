@@ -267,7 +267,7 @@ function CohortComparison({
     const shown = rated.slice(Math.max(0, at - 2), at + 3);
     type Line = { you: true } | { you: false; row: CohortRow };
     const lines: Line[] = shown.map((row) => ({ you: false, row }));
-    // Rows run from low cohorts to high: the visitor goes after the last median they reach.
+    // Rows run from low cohorts to high: the visitor goes after the last rating they reach.
     const index = shown.reduce(
         (last, row, i) => ((row.overall ?? 0) <= result.overall.rating ? i + 1 : last),
         0,
@@ -283,7 +283,8 @@ function CohortComparison({
                 How you stack up against Dojoers
             </Condensed>
             <Body sx={{ mt: 0.5, fontSize: '1rem' }}>
-                Median Tactics Forger Middlegames ratings of ChessDojo members, by Dojo cohort.{' '}
+                Typical Tactics Forger Middlegames rating for each Dojo cohort, based on ChessDojo
+                members' ratings.{' '}
                 {below && above ? (
                     <>
                         You fall between the <strong>{below.cohort}</strong> and{' '}
@@ -291,13 +292,11 @@ function CohortComparison({
                     </>
                 ) : below ? (
                     <>
-                        You are above every cohort&apos;s median, even{' '}
-                        <strong>{below.cohort}</strong>.
+                        You are above every cohort, even <strong>{below.cohort}</strong>.
                     </>
                 ) : above ? (
                     <>
-                        You are below every cohort&apos;s median, even{' '}
-                        <strong>{above.cohort}</strong>.
+                        You are below every cohort, even <strong>{above.cohort}</strong>.
                     </>
                 ) : null}
             </Body>
@@ -340,15 +339,7 @@ function CohortComparison({
                                 </Box>
                             ) : (
                                 <tr key={line.row.cohort}>
-                                    <td>
-                                        {line.row.cohort}{' '}
-                                        <Box
-                                            component='span'
-                                            sx={{ color: MUTED, fontSize: '0.8rem' }}
-                                        >
-                                            ({line.row.players})
-                                        </Box>
-                                    </td>
+                                    <td>{line.row.cohort}</td>
                                     <td>{cell(line.row.overall)}</td>
                                 </tr>
                             ),

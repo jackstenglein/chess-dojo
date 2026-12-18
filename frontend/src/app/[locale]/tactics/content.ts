@@ -32,7 +32,7 @@ export const OVERALL_LABEL = 'Tactics';
 export const HERO = {
     eyebrow: 'Dojo Tactics Forger',
     headline: 'What is your real tactics rating?',
-    sub: `${TOTAL_PUZZLES} puzzles: ${PUZZLES_PER_AREA} on tactical themes and ${PUZZLES_PER_AREA} on checkmates. Take as long as you want. Get a provisional tactics rating, a rating for each, and see where you stand among Dojoers.`,
+    sub: `${TOTAL_PUZZLES} puzzles: ${PUZZLES_PER_AREA} on tactical themes and ${PUZZLES_PER_AREA} on checkmates. Take as long as you want. Get an estimated tactics rating and see how you compare with others in the Dojo.`,
     /** The reward, with the guide's name set in bold between the two parts. */
     reward: {
         before: `Finish the test and get ${COUPON.percentOff}% off a ChessDojo membership, plus the `,

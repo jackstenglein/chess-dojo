@@ -1,28 +1,71 @@
+import { dojoCohorts } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { TacticsForgerCohortRatings } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
 
 export interface CohortRow {
     cohort: string;
+    /** Rated Forger players in the cohort; 0 when too few to report. */
     players: number;
     /**
-     * The cohort's median Forger Middlegames rating, compared with the visitor's
-     * middlegame tactics rating, or null without enough players. The Forger rates
-     * themes and mates together in that tab, so there is one median, not one per area.
+     * The cohort's typical Forger Middlegames rating, compared with the visitor's
+     * middlegame tactics rating: a point on the smoothed curve (see `cohortRows`).
+     * Null only in rows built by hand.
      */
     overall: number | null;
 }
 
-/** Turns the cohort ratings into rows, in cohort order. */
+/**
+ * The top cohort's rating on the curve: about the best the test can give (every
+ * puzzle solved quickly), so a perfect run places a visitor in the top cohort.
+ */
+export const TOP_COHORT_RATING = 2600;
+/** Rating points per cohort point, used when the medians are too few to fit one. */
+const DEFAULT_SLOPE = 0.56;
+/** The fitted slope is kept in this range, so a few odd medians cannot flatten it. */
+const MIN_SLOPE = 0.3;
+const MAX_SLOPE = 1;
+
+/** A cohort's lower bound: 0 for '0-300', 2400 for '2400+'. */
+function cohortStart(cohort: string): number {
+    return Number(/\d+/.exec(cohort)?.[0] ?? 0);
+}
+
+/**
+ * Turns the cohort medians into one row per Dojo cohort, in cohort order, each with a
+ * rating on a straight line through the medians. The few rated players per cohort
+ * make the raw medians jump around (a higher cohort can sit below a lower one); the
+ * line always rises. It is pinned at TOP_COHORT_RATING for the top cohort, and its
+ * slope is the least-squares fit to the medians, weighted by players. No rows when
+ * no cohort has a median.
+ */
 export function cohortRows(cohorts: TacticsForgerCohortRatings[]): CohortRow[] {
-    return cohorts.map(({ cohort, players, median }) => ({
+    const points = cohorts.flatMap(({ cohort, players, median }) =>
+        typeof median.tactics === 'number'
+            ? [{ x: cohortStart(cohort), y: median.tactics, w: Math.max(1, players) }]
+            : [],
+    );
+    if (points.length === 0) {
+        return [];
+    }
+    const top = cohortStart(dojoCohorts[dojoCohorts.length - 1]);
+    let num = 0;
+    let den = 0;
+    for (const { x, y, w } of points) {
+        num += w * (x - top) * (y - TOP_COHORT_RATING);
+        den += w * (x - top) ** 2;
+    }
+    const fitted = points.length >= 2 && den > 0 ? num / den : DEFAULT_SLOPE;
+    const slope = Math.min(MAX_SLOPE, Math.max(MIN_SLOPE, fitted));
+    const players = new Map(cohorts.map((c) => [c.cohort, c.players]));
+    return dojoCohorts.map((cohort) => ({
         cohort,
-        players,
-        overall: median.tactics,
+        players: players.get(cohort) ?? 0,
+        overall: Math.round(TOP_COHORT_RATING + slope * (cohortStart(cohort) - top)),
     }));
 }
 
 /**
- * The cohort of Dojoers whose median Forger rating is closest to the given rating,
- * or undefined when no cohort has one.
+ * The cohort whose rating is closest to the given rating,
+ * or undefined when there are no rows.
  */
 export function closestCohort(rows: CohortRow[], rating: number): CohortRow | undefined {
     let best: { row: CohortRow; distance: number } | undefined;
@@ -38,17 +81,17 @@ export function closestCohort(rows: CohortRow[], rating: number): CohortRow | un
     return best?.row;
 }
 
-/** Where a rating falls among the cohorts' overall medians. */
+/** Where a rating falls among the cohorts' ratings. */
 export interface CohortPlacement {
-    /** The cohort with the highest median at or below the rating. */
+    /** The cohort with the highest rating at or below the rating. */
     below?: CohortRow;
-    /** The cohort with the lowest median above the rating. */
+    /** The cohort with the lowest rating above the rating. */
     above?: CohortRow;
 }
 
 /**
- * The cohorts whose medians the rating falls between. Only one side is set when the
- * rating is above or below every cohort, and neither when no cohort has a median.
+ * The cohorts whose ratings the rating falls between. Only one side is set when the
+ * rating is above or below every cohort, and neither when there are no rows.
  */
 export function placeAmongCohorts(rows: CohortRow[], rating: number): CohortPlacement {
     const placement: CohortPlacement = {};
