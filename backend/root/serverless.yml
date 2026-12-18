@@ -271,6 +271,19 @@ resources:
                 - createdAt
                 - updatedAt
                 - gameReviewCohortId
+          - IndexName: TimeManagementIdx
+            KeySchema:
+              - AttributeName: subscriptionStatus
+                KeyType: HASH
+              - AttributeName: username
+                KeyType: RANGE
+            Projection:
+              ProjectionType: INCLUDE
+              NonKeyAttributes:
+                - displayName
+                - dojoCohort
+                - updatedAt
+                - timeManagementRating
           - IndexName: DiscordIdIdx
             KeySchema:
               - AttributeName: discordId

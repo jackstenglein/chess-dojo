@@ -171,6 +171,9 @@ functions:
           authorizer:
             type: jwt
             id: ${param:apiAuthorizer}
+      - httpApi:
+          path: /public/puzzle/rush/summary/{username}
+          method: get
     iamRoleStatements:
       - Effect: Allow
         Action:

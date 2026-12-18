@@ -25,7 +25,7 @@ import { Body, Condensed, fontVars, INK_RAISED } from './shared';
 const CLASS_NAMES: Record<ClassId, string> = {
     [ClassId.enum.LOGICAL_CHESS]: 'Logical Chess Move by Move with GM Jesse Kraai',
     [ClassId.enum.CALCULATION]: 'Calculation 1000+ with IM Kostya Kavutskiy',
-    [ClassId.enum.GAME_REVIEW]: 'Game & Profile Review with GM Jesse Kraai',
+    [ClassId.enum.GAME_REVIEW]: 'Sensei Review with GM Jesse Kraai',
 };
 
 export function GateDialog({

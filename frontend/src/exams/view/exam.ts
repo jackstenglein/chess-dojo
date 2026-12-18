@@ -1,4 +1,3 @@
-import { Requirement } from '@/database/requirement';
 import { Chess, Move } from '@jackstenglein/chess';
 import { getCohortRangeInt } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { Exam, ExamAnswer, ExamType } from '@jackstenglein/chess-dojo-common/src/database/exam';
@@ -9,13 +8,7 @@ import {
 import { useEffect } from 'react';
 import { useApi } from '../../api/Api';
 import { useRequest } from '../../api/Request';
-import {
-    ALL_COHORTS,
-    compareCohorts,
-    isCohortInRange,
-    isCohortLess,
-    User,
-} from '../../database/user';
+import { isCohortInRange, isCohortLess, User } from '../../database/user';
 
 /**
  * Fetches the exam and current user's answer based on the current page's
@@ -178,9 +171,6 @@ export function addExtraVariation(
     }
 }
 
-const PuzzleRush5MinReqId = '42804d40-3651-438c-a8ae-e2200fe23b4c';
-const PuzzleSurvivalReqId = 'fa98ad32-219a-4ee9-ae02-2cda69efce06';
-
 export interface TacticsRating {
     /** The user's overall tactics rating. */
     overall: number;
@@ -205,14 +195,26 @@ export interface TacticsRatingComponent {
 }
 
 /**
+ * Converts a Dojo Rush all-time best score into a Dojo tactics rating.
+ * A score of 7 corresponds to the 300-400 cohort midpoint (350), increasing by
+ * 100 per point (8 -> 450, 9 -> 550, ...) and stepping down by 100 below 7
+ * down to a floor of 0 (6 -> 250, 5 -> 150, 4 -> 50, <= 3 -> 0).
+ *
+ * @param score The user's best Dojo Rush score.
+ * @returns The corresponding Dojo Rush tactics rating.
+ */
+export function dojoRushScoreToRating(score: number): number {
+    return Math.max(0, score * 100 - 350);
+}
+
+/**
  * Calculates the user's tactics rating.
  *
  * @param user The user to calculate the tactics rating for.
- * @param requirements A list of requirements, which should contain the Polgar Mate requirements
- * and the Puzzle Rush requirements.
+ * @param dojoRushBestScore The user's all-time best Dojo Rush score, if they have completed a run.
  * @returns The user's tactics rating.
  */
-export function calculateTacticsRating(user: User, requirements: Requirement[]): TacticsRating {
+export function calculateTacticsRating(user: User, dojoRushBestScore?: number): TacticsRating {
     const rating: TacticsRating = {
         overall: 0,
         components: [],
@@ -229,27 +231,12 @@ export function calculateTacticsRating(user: User, requirements: Requirement[]):
         });
     }
 
-    if (isCohortLess(user.dojoCohort, '1700-1800')) {
-        rating.components.push({
-            name: 'PR 5 Min',
-            rating: getTaskRating(
-                user,
-                requirements.find((r) => r.id === PuzzleRush5MinReqId),
-            ),
-            description: 'Based on progress on the Puzzle Rush 5 Min task',
-        });
-    }
-
-    if (isCohortLess(user.dojoCohort, '2100-2200')) {
-        rating.components.push({
-            name: 'PR Survival',
-            rating: getTaskRating(
-                user,
-                requirements.find((r) => r.id === PuzzleSurvivalReqId),
-            ),
-            description: 'Based on progress on the Puzzle Rush Survival task',
-        });
-    }
+    rating.components.push({
+        name: 'Dojo Rush',
+        rating: dojoRushBestScore !== undefined ? dojoRushScoreToRating(dojoRushBestScore) : -1,
+        description: 'Based on your all-time best score on Dojo Rush',
+        link: '/puzzles/rush',
+    });
 
     rating.components.push(...getExamRating(user, ExamType.Tactics));
 
@@ -260,67 +247,6 @@ export function calculateTacticsRating(user: User, requirements: Requirement[]):
     }
 
     return rating;
-}
-
-/**
- * Calculates the user's rating for a given requirement.
- * @param user The user to calculate the rating for.
- * @param req The requirement to calculate the rating for.
- * @returns The user's rating for the given requirement.
- */
-function getTaskRating(user: User, req?: Requirement): number {
-    if (!req) {
-        return -1;
-    }
-
-    const progress = user.progress[req.id];
-    if (!progress) {
-        return -1;
-    }
-
-    const count = progress.counts?.[ALL_COHORTS];
-    if (!count) {
-        return -1;
-    }
-
-    const reqCounts = Object.entries(req.counts).sort((lhs, rhs) => compareCohorts(lhs[0], rhs[0]));
-
-    for (let i = 0; i < reqCounts.length; i++) {
-        const [cohort, reqCount] = reqCounts[i];
-        if (reqCount >= count) {
-            const tokens = cohort.split('-');
-            const minCohort = parseInt(tokens[0]);
-            const maxCohort = parseInt(tokens[1] || '2500');
-
-            const minReqCount = i ? reqCounts[i - 1][1] : req.startCount;
-
-            const rating =
-                ((maxCohort - minCohort) / (reqCount - minReqCount)) * (count - minReqCount) +
-                minCohort;
-            return rating;
-        }
-    }
-
-    return getTaskMaxRating(req);
-}
-
-/**
- * Returns the max possible rating for the given requirement.
- * @param req The requirement to get the max rating for.
- * @returns The max possible rating for the requirement.
- */
-function getTaskMaxRating(req: Requirement): number {
-    const reqCounts = Object.entries(req.counts).sort((lhs, rhs) => compareCohorts(lhs[0], rhs[0]));
-
-    for (let i = reqCounts.length - 1; i > 0; i--) {
-        if (reqCounts[i][1] !== reqCounts[i - 1][1]) {
-            break;
-        }
-        reqCounts.pop();
-    }
-
-    const tokens = reqCounts[reqCounts.length - 1][0].split('-');
-    return parseInt(tokens[1] || '2500');
 }
 
 /**

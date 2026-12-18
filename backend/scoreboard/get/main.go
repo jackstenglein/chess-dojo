@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	requestType_Dojo      = "dojo"
-	requestType_Following = "following"
+	requestType_Dojo           = "dojo"
+	requestType_Following      = "following"
+	requestType_TimeManagement = "time-management"
 )
 
 var repository database.ScoreboardSummaryLister = database.DynamoDB
@@ -43,6 +44,8 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 		return handleFullDojo(startKey), nil
 	} else if requestType == requestType_Following {
 		return handleFollowing(event), nil
+	} else if requestType == requestType_TimeManagement {
+		return handleTimeManagement(startKey), nil
 	} else if database.IsValidCohort(database.DojoCohort(requestType)) && requestType != string(database.AllCohorts) {
 		return handleCohort(requestType, startKey), nil
 	}
@@ -55,6 +58,20 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 // regardless of cohort. Free-tier users and inactive users are excluded.
 func handleFullDojo(startKey string) api.Response {
 	summaries, lastKey, err := repository.ListScoreboardSummaries(startKey)
+	if err != nil {
+		return api.Failure(err)
+	}
+
+	return api.Success(&GetScoreboardResponse{
+		Data:             summaries,
+		LastEvaluatedKey: lastKey,
+	})
+}
+
+// handleTimeManagement fetches a list of time management scoreboard summaries
+// for the full dojo, regardless of cohort. Free-tier users and inactive users are excluded.
+func handleTimeManagement(startKey string) api.Response {
+	summaries, lastKey, err := repository.ListTimeManagementSummaries(startKey)
 	if err != nil {
 		return api.Failure(err)
 	}

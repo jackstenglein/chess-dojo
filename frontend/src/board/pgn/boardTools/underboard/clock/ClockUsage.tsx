@@ -1,22 +1,15 @@
+import { useAuth } from '@/auth/Auth';
 import { useReconcile } from '@/board/Board';
 import { useChess } from '@/board/pgn/PgnBoard';
+import { Link } from '@/components/navigation/Link';
+import { BullseyeIcon } from '@/style/BullseyeIcon';
 import { RabbitIcon } from '@/style/RabbitIcon';
 import { TurtleIcon } from '@/style/TurtleIcon';
 import { useLightMode } from '@/style/useLightMode';
 import { Chess, Event, EventType, Move } from '@jackstenglein/chess';
 import { clockToSeconds } from '@jackstenglein/chess-dojo-common/src/pgn/clock';
-import { Edit, Person } from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    FormControlLabel,
-    IconButton,
-    Stack,
-    Switch,
-    Tooltip,
-    Typography,
-} from '@mui/material';
+import { Edit, Leaderboard, Person } from '@mui/icons-material';
+import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { green, grey, lime } from '@mui/material/colors';
 import {
     AxisValueFormatterContext,
@@ -31,7 +24,6 @@ import {
 } from '@mui/x-charts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { useLocalStorage } from 'usehooks-ts';
 import { TimeControlEditor } from '../tags/TimeControlEditor';
 import ClockEditor from './ClockEditor';
 import { TimeControlDescription } from './TimeControlDescription';
@@ -44,10 +36,7 @@ import {
     MIN_TIME_CONTROL,
 } from './rating/clockRating';
 
-const showIdealClockUsage = {
-    key: 'showIdealClockUsage',
-    default: true,
-} as const;
+export const IDEAL_PACE_RATING_THRESHOLD = 2500;
 
 const plyToMoveNumber = (ply: number): number => {
     if (ply < 1) {
@@ -98,7 +87,7 @@ export function getPaceZoneBounds(
     idealSeconds: number,
     initialSeconds: number,
 ): { upper: number; lower: number } {
-    const margin = Math.round(0.12 * idealSeconds + 0.03 * initialSeconds);
+    const margin = Math.round(0.08 * idealSeconds + 0.02 * initialSeconds);
     return {
         upper: idealSeconds + margin,
         lower: Math.max(0, idealSeconds - margin),
@@ -237,15 +226,15 @@ interface ClockUsageProps {
 
 const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
     const { chess } = useChess();
+    const { user } = useAuth();
+    const leaderboardHref = user?.dojoCohort
+        ? `/scoreboard/time-management/${user.dojoCohort}`
+        : '/scoreboard/time-management';
     const t = useTranslations('analysisBoard.underboard.clock');
     const light = useLightMode();
     const [forceRender, setForceRender] = useState(0);
     const reconcile = useReconcile();
     const [showTimeControlEditor, setShowTimeControlEditor] = useState(false);
-    const [showIdealClock, setShowIdealClock] = useLocalStorage<boolean>(
-        showIdealClockUsage.key,
-        showIdealClockUsage.default,
-    );
 
     const timeControls = chess?.header().tags.TimeControl?.items;
     const whiteElo = chess?.header().getRawValue('WhiteElo') || undefined;
@@ -308,6 +297,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 timeRatingEnabled: false,
                 initialTimeControl: 0,
                 incrementSeconds: 0,
+                startMove: MIN_MOVE,
                 whiteClock: [],
                 blackClock: [],
                 idealClock: [],
@@ -351,6 +341,8 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
         let whiteSecTotal = 0;
         let blackSecTotal = 0;
         let hasClockData = false;
+        let pendingWhiteBonus = 0;
+        let pendingBlackBonus = 0;
 
         const moves = chess.history();
         for (let i = 0; i < moves.length; i += 2) {
@@ -394,23 +386,35 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                 move: moves[i + 1] ? moves[i + 1] : moves[i],
             });
 
-            whiteTimePerMove.push({
-                moveNumber: i / 2 + 1,
-                seconds:
+            pendingWhiteBonus += additionalTime + bonus;
+            let whiteSeconds = 0;
+            if (firstTime !== undefined) {
+                whiteSeconds =
                     whiteClockDisplay[whiteClockDisplay.length - 2].seconds -
                     whiteClockDisplay[whiteClockDisplay.length - 1].seconds +
-                    additionalTime +
-                    bonus,
+                    pendingWhiteBonus;
+                pendingWhiteBonus = 0;
+            }
+            whiteTimePerMove.push({
+                moveNumber: i / 2 + 1,
+                seconds: whiteSeconds,
                 move: moves[i],
             });
+
+            let blackSeconds = 0;
+            if (moves[i + 1]) {
+                pendingBlackBonus += additionalTime + bonus;
+                if (secondTime !== undefined) {
+                    blackSeconds =
+                        blackClockDisplay[blackClockDisplay.length - 2].seconds -
+                        blackClockDisplay[blackClockDisplay.length - 1].seconds +
+                        pendingBlackBonus;
+                    pendingBlackBonus = 0;
+                }
+            }
             blackTimePerMove.push({
                 moveNumber: i / 2 + 1,
-                seconds: !moves[i + 1]
-                    ? 0
-                    : blackClockDisplay[blackClockDisplay.length - 2].seconds -
-                      blackClockDisplay[blackClockDisplay.length - 1].seconds +
-                      additionalTime +
-                      bonus,
+                seconds: blackSeconds,
                 move: moves[i + 1] ? moves[i + 1] : moves[i],
             });
 
@@ -438,16 +442,24 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             ? getTimeRatingStartMove(tcs, whiteClockDisplay, blackClockDisplay)
             : MIN_MOVE;
 
-        if (initialTimeControl >= MIN_TIME_CONTROL) {
+        if (initialTimeControl >= MIN_TIME_CONTROL && moves.length > 0) {
+            perfectLine.push({
+                moveNumber: 0,
+                move: null,
+                seconds: initialTimeControl,
+            });
             for (let i = 0; i < moves.length; i += 2) {
                 const moveNumber = i / 2 + 1;
-                if (moveNumber < startMove || moveNumber > maxRatedMove) {
+                if (moveNumber > maxRatedMove) {
                     continue;
                 }
                 perfectLine.push({
                     moveNumber,
                     move: moves[i],
-                    seconds: getPerfectLineSeconds(tcs, moveNumber, startMove),
+                    seconds:
+                        moveNumber < startMove
+                            ? initialTimeControl
+                            : getPerfectLineSeconds(tcs, moveNumber, startMove),
                 });
             }
         }
@@ -471,6 +483,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
             timeRatingEnabled: whiteClockRating >= 0 || blackClockRating >= 0,
             initialTimeControl,
             incrementSeconds,
+            startMove,
             whiteClock: whiteClockDisplay,
             blackClock: blackClockDisplay,
             idealClock: perfectLine,
@@ -502,7 +515,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
         getRemainingSeries('white', seriesLabels.white, colors.white, data.whiteClock, moveNumbers),
         getRemainingSeries('black', seriesLabels.black, colors.black, data.blackClock, moveNumbers),
     ];
-    if (showIdealClock && data.idealClock.length > 0) {
+    if (data.idealClock.length > 0) {
         remainingSeries.push(
             getRemainingSeries(
                 'ideal',
@@ -555,31 +568,55 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                         spacing={0.5}
                         sx={{
                             alignItems: 'center',
+                            justifyContent: 'space-between',
                         }}
                     >
-                        <Typography
-                            variant='caption'
+                        <Stack
+                            direction='row'
+                            spacing={0.5}
                             sx={{
-                                color: 'text.secondary',
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
+                                alignItems: 'center',
                             }}
                         >
-                            {t('timeControlLabel')}
-                        </Typography>
+                            <Typography
+                                variant='caption'
+                                sx={{
+                                    color: 'text.secondary',
+                                    fontWeight: 600,
+                                    letterSpacing: '0.06em',
+                                    textTransform: 'uppercase',
+                                }}
+                            >
+                                {t('timeControlLabel')}
+                            </Typography>
 
-                        {showEditor && (
-                            <Tooltip title={t('editTimeControlTooltip')}>
-                                <IconButton
-                                    size='small'
-                                    sx={{ position: 'relative', top: '-1px' }}
-                                    onClick={() => setShowTimeControlEditor(true)}
-                                >
-                                    <Edit fontSize='inherit' />
-                                </IconButton>
-                            </Tooltip>
-                        )}
+                            {showEditor && (
+                                <Tooltip title={t('editTimeControlTooltip')}>
+                                    <IconButton
+                                        size='small'
+                                        sx={{ position: 'relative', top: '-1px' }}
+                                        onClick={() => setShowTimeControlEditor(true)}
+                                    >
+                                        <Edit fontSize='inherit' />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                        </Stack>
+
+                        <Link
+                            href={leaderboardHref}
+                            underline='hover'
+                            sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 0.5,
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                            }}
+                        >
+                            <Leaderboard sx={{ fontSize: '0.95rem' }} />
+                            Leaderboard
+                        </Link>
                     </Stack>
                     <TimeControlDescription timeControls={timeControls || []} />
                 </Stack>
@@ -589,6 +626,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                         <PlayerPaceSummaryCard
                             title={whiteElo ? `${t('whiteLabel')} (${whiteElo})` : t('whiteLabel')}
                             accentColor={colors.white}
+                            idealColor={colors.ideal}
                             rating={data.whiteClockRating}
                             area={data.whiteClockArea}
                             remainingSeconds={whiteRemainingEnd}
@@ -599,6 +637,7 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                             title={blackElo ? `${t('blackLabel')} (${blackElo})` : t('blackLabel')}
                             accentColor={colors.black}
                             borderColor={colors.black}
+                            idealColor={colors.ideal}
                             rating={data.blackClockRating}
                             area={data.blackClockArea}
                             remainingSeconds={blackRemainingEnd}
@@ -648,10 +687,11 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                                     valueFormatter: formatClockTooltip,
                                 }))}
                             >
-                                {showIdealClock && data.idealClock.length >= 2 && (
+                                {data.idealClock.length >= 2 && (
                                     <PaceZoneOverlay
                                         idealClock={data.idealClock}
                                         initialSeconds={data.initialTimeControl}
+                                        startMove={data.startMove}
                                         light={light}
                                         idealLabel={paceZoneLabel}
                                     />
@@ -762,30 +802,6 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
                     </Stack>
                 </Card>
 
-                {data.timeRatingEnabled && (
-                    <Stack direction='row' sx={{ alignItems: 'center' }}>
-                        <FormControlLabel
-                            control={
-                                <Switch
-                                    size='small'
-                                    checked={showIdealClock}
-                                    onChange={(e) => setShowIdealClock(e.target.checked)}
-                                    color='success'
-                                />
-                            }
-                            label='Ideal pace zone'
-                            slotProps={{
-                                typography: {
-                                    sx: {
-                                        color: 'text.secondary',
-                                        fontSize: '14px',
-                                    },
-                                },
-                            }}
-                        />
-                    </Stack>
-                )}
-
                 <Card variant='outlined' sx={{ p: 1.5, borderRadius: 2 }}>
                     <Stack spacing={0.5}>
                         <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
@@ -849,11 +865,13 @@ const ClockUsage: React.FC<ClockUsageProps> = ({ showEditor }) => {
 function PaceZoneOverlay({
     idealClock,
     initialSeconds,
+    startMove,
     light,
     idealLabel,
 }: {
     idealClock: Datum[];
     initialSeconds: number;
+    startMove: number;
     light: boolean;
     idealLabel: string;
 }) {
@@ -872,14 +890,14 @@ function PaceZoneOverlay({
     const { left, top, width, height } = drawingArea;
     const bottom = top + height;
 
-    const points: { x: number; yUpper: number; yLower: number }[] = [];
+    const points: { moveNumber: number; x: number; yUpper: number; yLower: number }[] = [];
     for (const datum of idealClock) {
         const { upper, lower } = getPaceZoneBounds(datum.seconds, initialSeconds);
         const x = xOf(datum.moveNumber);
         const yUpper = yOf(upper);
         const yLower = yOf(lower);
         if (Number.isFinite(x) && Number.isFinite(yUpper) && Number.isFinite(yLower)) {
-            points.push({ x, yUpper, yLower });
+            points.push({ moveNumber: datum.moveNumber, x, yUpper, yLower });
         }
     }
 
@@ -887,8 +905,8 @@ function PaceZoneOverlay({
         return null;
     }
 
-    const first = points[0];
-    const last = points[points.length - 1];
+    const ratedPoints = points.filter((p) => p.moveNumber >= startMove);
+    const hasRatedZones = ratedPoints.length >= 2;
 
     const upperLine = points
         .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yUpper.toFixed(1)}`)
@@ -901,17 +919,25 @@ function PaceZoneOverlay({
         .map((p) => `L${p.x.toFixed(1)},${p.yLower.toFixed(1)}`)
         .join(' ');
 
-    const firstX = first.x.toFixed(1);
-    const lastX = last.x.toFixed(1);
+    const ratedUpperLine = ratedPoints
+        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yUpper.toFixed(1)}`)
+        .join(' ');
+    const ratedLowerLine = ratedPoints
+        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yLower.toFixed(1)}`)
+        .join(' ');
+
+    const ratedFirstX = hasRatedZones ? ratedPoints[0].x.toFixed(1) : '0';
+    const ratedLastX = hasRatedZones ? ratedPoints[ratedPoints.length - 1].x.toFixed(1) : '0';
     const topY = top.toFixed(1);
     const bottomY = bottom.toFixed(1);
 
-    const tooFastPath = `${upperLine} L${lastX},${topY} L${firstX},${topY} Z`;
+    const tooFastPath = `${ratedUpperLine} L${ratedLastX},${topY} L${ratedFirstX},${topY} Z`;
     const idealBandPath = `${upperLine} ${lowerReverse} Z`;
-    const tooSlowPath = `${lowerLine} L${lastX},${bottomY} L${firstX},${bottomY} Z`;
+    const tooSlowPath = `${ratedLowerLine} L${ratedLastX},${bottomY} L${ratedFirstX},${bottomY} Z`;
 
-    const midPoint = points[Math.floor(points.length * 0.52)];
-    const bandLabelPoint = points[Math.floor(points.length * 0.48)];
+    const midPoint = hasRatedZones ? ratedPoints[Math.floor(ratedPoints.length * 0.52)] : undefined;
+    const labelPoints = hasRatedZones ? ratedPoints : points;
+    const bandLabelPoint = labelPoints[Math.floor(labelPoints.length * 0.48)];
 
     const palette = light
         ? {
@@ -941,13 +967,17 @@ function PaceZoneOverlay({
                 </clipPath>
             </defs>
             <g clipPath={`url(#${clipId})`}>
-                <path d={tooFastPath} fill={palette.fastFill} />
-                <path d={tooSlowPath} fill={palette.slowFill} />
+                {hasRatedZones && midPoint && (
+                    <>
+                        <path d={tooFastPath} fill={palette.fastFill} />
+                        <path d={tooSlowPath} fill={palette.slowFill} />
+                    </>
+                )}
                 <path d={idealBandPath} fill={palette.idealFill} />
                 <path d={upperLine} fill='none' stroke={palette.idealStroke} strokeWidth={1} />
                 <path d={lowerLine} fill='none' stroke={palette.idealStroke} strokeWidth={1} />
 
-                {midPoint.yUpper - top > 28 && (
+                {hasRatedZones && midPoint && midPoint.yUpper - top > 28 && (
                     <text
                         x={midPoint.x}
                         y={Math.max(top + 16, (top + midPoint.yUpper) / 2)}
@@ -973,7 +1003,7 @@ function PaceZoneOverlay({
                     </text>
                 )}
 
-                {bottom - midPoint.yLower > 28 && (
+                {hasRatedZones && midPoint && bottom - midPoint.yLower > 28 && (
                     <text
                         x={midPoint.x}
                         y={Math.min(bottom - 10, (midPoint.yLower + bottom) / 2 + 4)}
@@ -990,26 +1020,44 @@ function PaceZoneOverlay({
     );
 }
 
-function PlayerPaceSummaryCard({
+function getPaceStatusLabel(rating: number, area: number): string {
+    if (rating >= IDEAL_PACE_RATING_THRESHOLD) {
+        return 'Ideal';
+    }
+    if (area > 0) {
+        return 'Too Fast';
+    }
+    if (area < 0) {
+        return 'Too Slow';
+    }
+    return 'On Pace';
+}
+
+export function PlayerPaceSummaryCard({
     title,
     accentColor,
     borderColor,
+    idealColor,
     rating,
     area,
     remainingSeconds,
     movedFasterTooltip,
     movedSlowerTooltip,
+    idealPaceTooltip = 'Player stayed close to the ideal pace',
 }: {
     title: string;
     accentColor: string;
     borderColor?: string;
+    idealColor?: string;
     rating: number;
     area: number;
     remainingSeconds?: number;
     movedFasterTooltip: string;
     movedSlowerTooltip: string;
+    idealPaceTooltip?: string;
 }) {
-    const statusLabel = area > 0 ? 'Too Fast' : area < 0 ? 'Too Slow' : 'On Pace';
+    const isIdeal = rating >= IDEAL_PACE_RATING_THRESHOLD;
+    const statusLabel = getPaceStatusLabel(rating, area);
     const remainingLabel =
         remainingSeconds !== undefined ? `${formatShortTime(remainingSeconds, true)} left` : null;
 
@@ -1038,12 +1086,17 @@ function PlayerPaceSummaryCard({
                     <Typography variant='subtitle2' sx={{ fontWeight: 700, color: accentColor }}>
                         {rating >= 0 ? rating : '?'}
                     </Typography>
-                    {area > 0 && (
+                    {isIdeal && (
+                        <Tooltip title={idealPaceTooltip}>
+                            <BullseyeIcon sx={{ fontSize: 16, color: idealColor ?? accentColor }} />
+                        </Tooltip>
+                    )}
+                    {!isIdeal && area > 0 && (
                         <Tooltip title={movedFasterTooltip}>
                             <RabbitIcon sx={{ fontSize: 16, color: accentColor }} />
                         </Tooltip>
                     )}
-                    {area < 0 && (
+                    {!isIdeal && area < 0 && (
                         <Tooltip title={movedSlowerTooltip}>
                             <TurtleIcon sx={{ fontSize: 16, color: accentColor }} />
                         </Tooltip>
@@ -1109,6 +1162,7 @@ export function TimeRatingCard({
     area,
     movedFasterTooltip,
     movedSlowerTooltip,
+    idealPaceTooltip = 'Player stayed close to the ideal pace',
     minWidth = 120,
 }: {
     backgroundColor: string;
@@ -1119,9 +1173,12 @@ export function TimeRatingCard({
     area: number;
     movedFasterTooltip: string;
     movedSlowerTooltip: string;
+    idealPaceTooltip?: string;
     /** Narrow places can let the card shrink below its usual width. */
     minWidth?: number;
 }) {
+    const isIdeal = rating >= IDEAL_PACE_RATING_THRESHOLD;
+
     return (
         <Card sx={{ p: 1, minWidth, backgroundColor }} elevation={10}>
             <Box
@@ -1156,12 +1213,17 @@ export function TimeRatingCard({
                     {rating >= 0 ? rating : '?'}
                 </Typography>
 
-                {area > 0 && (
+                {isIdeal && (
+                    <Tooltip title={idealPaceTooltip}>
+                        <BullseyeIcon sx={{ gridArea: 'icon', color: ratingColor }} />
+                    </Tooltip>
+                )}
+                {!isIdeal && area > 0 && (
                     <Tooltip title={movedFasterTooltip}>
                         <RabbitIcon sx={{ gridArea: 'icon', color: ratingColor }} />
                     </Tooltip>
                 )}
-                {area < 0 && (
+                {!isIdeal && area < 0 && (
                     <Tooltip title={movedSlowerTooltip}>
                         <TurtleIcon sx={{ gridArea: 'icon', color: ratingColor }} />
                     </Tooltip>

@@ -15,6 +15,8 @@ type GameReviewCohort struct {
 	DiscordChannelId string `dynamodbav:"discordChannelId" json:"discordChannelId"`
 	// The members of this cohort.
 	Members map[string]GameReviewCohortMember `dynamodbav:"members" json:"members"`
+	// Optional Dojo usernames of senseis to include on the cohort's group scoreboard.
+	Senseis []string `dynamodbav:"senseis,omitempty" json:"senseis,omitempty"`
 	// The id of the calendar event for the peer review session.
 	PeerReviewEventId string `dynamodbav:"peerReviewEventId" json:"peerReviewEventId"`
 	// The peer review event. Output only, will not be saved to the database.

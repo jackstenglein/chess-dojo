@@ -44,6 +44,7 @@ import { groupLectureUsersByCohort } from './groupLectureUsersByCohort';
 
 interface EditableGameReviewCohort extends GameReviewCohort {
     editDiscordChannelId?: string;
+    editSenseis?: string;
     editPeerReviewTime?: DateTime | null;
     peerReviewGoogleMeetUrl?: string;
     editSenseiReviewTime?: DateTime | null;
@@ -93,6 +94,10 @@ export function AdminGameReviewCohorts() {
             { ...e[i], editDiscordChannelId: value },
             ...e.slice(i + 1),
         ]);
+    };
+
+    const onChangeSenseis = (i: number, value: string) => {
+        setEditor((e) => [...e.slice(0, i), { ...e[i], editSenseis: value }, ...e.slice(i + 1)]);
     };
 
     const onChangeTime = (i: number, type: 'peer' | 'sensei', value: DateTime | null) => {
@@ -216,30 +221,34 @@ export function AdminGameReviewCohorts() {
 
         saveRequest.onStart();
         setGameReviewCohorts({
-            gameReviewCohorts: editor.map((item) => ({
-                ...item,
-                discordChannelId: item.editDiscordChannelId || item.discordChannelId,
-                peerReviewRrule: item.editPeerReviewTime
-                    ? RRule.optionsToString({
-                          freq: Frequency.WEEKLY,
-                          dtstart: getTimeZonedDate(
-                              item.editPeerReviewTime.toJSDate(),
-                              user?.timezoneOverride,
-                              'forward',
-                          ),
-                      })
-                    : undefined,
-                senseiReviewRrule: item.editSenseiReviewTime
-                    ? RRule.optionsToString({
-                          freq: Frequency.WEEKLY,
-                          dtstart: getTimeZonedDate(
-                              item.editSenseiReviewTime.toJSDate(),
-                              user?.timezoneOverride,
-                              'forward',
-                          ),
-                      })
-                    : undefined,
-            })),
+            gameReviewCohorts: editor.map((item) => {
+                const rawSenseis = item.editSenseis?.split(',').map((s) => s.trim());
+                return {
+                    ...item,
+                    discordChannelId: item.editDiscordChannelId || item.discordChannelId,
+                    senseis: rawSenseis ? rawSenseis.filter((s) => s.length > 0) : item.senseis,
+                    peerReviewRrule: item.editPeerReviewTime
+                        ? RRule.optionsToString({
+                              freq: Frequency.WEEKLY,
+                              dtstart: getTimeZonedDate(
+                                  item.editPeerReviewTime.toJSDate(),
+                                  user?.timezoneOverride,
+                                  'forward',
+                              ),
+                          })
+                        : undefined,
+                    senseiReviewRrule: item.editSenseiReviewTime
+                        ? RRule.optionsToString({
+                              freq: Frequency.WEEKLY,
+                              dtstart: getTimeZonedDate(
+                                  item.editSenseiReviewTime.toJSDate(),
+                                  user?.timezoneOverride,
+                                  'forward',
+                              ),
+                          })
+                        : undefined,
+                };
+            }),
         })
             .then((resp) => {
                 request.onSuccess({
@@ -453,6 +462,14 @@ export function AdminGameReviewCohorts() {
                                         />
                                     </>
                                 )}
+
+                                <TextField
+                                    label='Sensei Scoreboard Usernames'
+                                    value={grc.editSenseis ?? (grc.senseis ?? []).join(', ')}
+                                    onChange={(e) => onChangeSenseis(i, e.target.value)}
+                                    helperText='Optional comma-separated Dojo usernames of senseis to show on this group scoreboard (excluded from the student review queue)'
+                                    sx={{ mt: 2 }}
+                                />
                             </Stack>
 
                             <Typography variant='h6' sx={{ mt: 3 }}>

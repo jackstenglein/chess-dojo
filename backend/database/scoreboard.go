@@ -35,6 +35,9 @@ type ScoreboardSummary struct {
 	// A map from a time period to the number of minutes the user has spent on
 	// tasks in that time period.
 	MinutesSpent map[string]int `dynamodbav:"minutesSpent" json:"minutesSpent"`
+
+	// The user's time management rating.
+	TimeManagementRating *TimeManagementRating `dynamodbav:"timeManagementRating,omitempty" json:"timeManagementRating,omitempty"`
 }
 
 type ScoreboardSummaryLister interface {
@@ -44,6 +47,11 @@ type ScoreboardSummaryLister interface {
 	// ListScoreboardSummaries returns a list of ScoreboardSummaries for all active users in the SUBSCRIBED tier.
 	// Up to 1MB of data is included at a time. startKey is an optional parameter users to perform pagination.
 	ListScoreboardSummaries(startKey string) ([]ScoreboardSummary, string, error)
+
+	// ListTimeManagementSummaries returns a list of ScoreboardSummaries for all active users
+	// in the SUBSCRIBED tier that have a timeManagementRating, queried from TimeManagementIdx.
+	// Up to 1MB of data is included at a time. startKey is an optional parameter used to perform pagination.
+	ListTimeManagementSummaries(startKey string) ([]ScoreboardSummary, string, error)
 
 	// GetScoreboardSummaries returns a list of ScoreboardSummaries matching the provided usernames.
 	// Up to 100 usernames can be specified at a time.
@@ -85,7 +93,39 @@ func (repo *dynamoRepository) ListScoreboardSummaries(startKey string) ([]Scoreb
 	return summaries, lastKey, nil
 }
 
-const scoreboardSummaryProjection = "username, displayName, graduationCohorts, ratingSystem, ratings, dojoCohort, totalDojoScore, minutesSpent"
+// ListTimeManagementSummaries returns a list of ScoreboardSummaries for all active users
+// in the SUBSCRIBED tier that have a timeManagementRating, queried from TimeManagementIdx.
+// Up to 1MB of data is included at a time. startKey is an optional parameter used to perform pagination.
+func (repo *dynamoRepository) ListTimeManagementSummaries(startKey string) ([]ScoreboardSummary, string, error) {
+	monthAgo := time.Now().Add(ONE_MONTH_AGO).Format(time.RFC3339)
+
+	input := &dynamodb.QueryInput{
+		KeyConditionExpression: new("#status = :subscribed"),
+		FilterExpression:       new("#u >= :u AND #cohort <> :none AND attribute_exists(#tm)"),
+		ExpressionAttributeNames: map[string]*string{
+			"#status": new("subscriptionStatus"),
+			"#u":      new("updatedAt"),
+			"#cohort": new("dojoCohort"),
+			"#tm":     new("timeManagementRating"),
+		},
+		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
+			":subscribed": {S: new(string(SubscriptionStatus_Subscribed))},
+			":u":          {S: new(monthAgo)},
+			":none":       {S: new(string(NoCohort))},
+		},
+		IndexName: new("TimeManagementIdx"),
+		TableName: new(userTable),
+	}
+
+	var summaries []ScoreboardSummary
+	lastKey, err := repo.query(input, startKey, &summaries)
+	if err != nil {
+		return nil, "", err
+	}
+	return summaries, lastKey, nil
+}
+
+const scoreboardSummaryProjection = "username, displayName, graduationCohorts, ratingSystem, ratings, dojoCohort, totalDojoScore, minutesSpent, timeManagementRating"
 
 // GetScoreboardSummaries returns a list of ScoreboardSummaries matching the provided usernames.
 // Up to 100 usernames can be specified at a time.

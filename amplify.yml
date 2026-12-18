@@ -18,6 +18,9 @@ applications:
             # Server-side code only sees the Amplify variables written to .env.production.
             - if [ -n "$LICHESS_API_TOKEN" ]; then printf '\nLICHESS_API_TOKEN=%s\n' "$LICHESS_API_TOKEN" >> .env.production; fi
             - pnpm build:$AMPLIFY_ENV
+            # Server source maps are not used at runtime and push the SSR
+            # bundle over Amplify's 220 MiB limit.
+            - find .next/server -type f -name '*.map' -delete
       artifacts:
         baseDirectory: .next
         files:
