@@ -17,6 +17,7 @@ import {
     referenceSeconds,
     SLOW_RANGE,
     solveChance,
+    solveSpeed,
     SPEED_RANGE,
     speedBonus,
     TOTAL_PUZZLES,
@@ -108,6 +109,25 @@ describe('speedBonus', () => {
     it('gives harder and longer puzzles more time', () => {
         expect(referenceSeconds(1800, 1)).toBeGreaterThan(referenceSeconds(800, 1));
         expect(referenceSeconds(800, 3)).toBeGreaterThan(referenceSeconds(800, 1));
+    });
+});
+
+describe('solveSpeed', () => {
+    const solved = (seconds: number) => ({ ...answer(1500, true, seconds), referenceSeconds: 20 });
+
+    it('compares a solve with the puzzle average', () => {
+        expect(solveSpeed(solved(8))).toMatchObject({
+            averageSeconds: 20,
+            ratio: 2.5,
+            label: '2.5\u00d7 faster',
+            fast: true,
+        });
+        expect(solveSpeed(solved(30))?.label).toBe('1.5\u00d7 slower');
+        expect(solveSpeed(solved(21))?.label).toBe('about average');
+    });
+
+    it('has nothing to say about a miss', () => {
+        expect(solveSpeed(answer(1500, false, 8))).toBeUndefined();
     });
 });
 

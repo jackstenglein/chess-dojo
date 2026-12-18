@@ -21,6 +21,8 @@ export interface UseAssessmentResponse {
     index: number;
     outcome?: PuzzleOutcome;
     responses: AssessmentResponse[];
+    /** The answer to the current puzzle, once it is solved or missed. */
+    lastResponse?: AssessmentResponse;
     loadFailed: boolean;
     start: () => Promise<void>;
     /** The visitor found the whole solution. */
@@ -129,6 +131,7 @@ export function useAssessment({
         index: outcome ? responses.length - 1 : responses.length,
         outcome,
         responses,
+        lastResponse: outcome ? responses.at(-1) : undefined,
         loadFailed,
         start,
         solve: () => record(true),

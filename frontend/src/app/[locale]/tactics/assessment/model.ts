@@ -168,6 +168,33 @@ export function speedBonus(seconds: number, referenceSecondsValue: number): numb
     return Math.max(-SLOW_RANGE, Math.min(FAST_RANGE, bonus));
 }
 
+/** A solve's time against the puzzle's average (the time it is scored against). */
+export interface SolveSpeed {
+    /** The puzzle's average solve time, in seconds. */
+    averageSeconds: number;
+    /** How many times faster than average: 2 is twice as fast, 0.5 twice as slow. */
+    ratio: number;
+    /** "2.5× faster", "1.4× slower" or "about average". */
+    label: string;
+    fast: boolean;
+}
+
+/** How this solve's time compares with the puzzle's average, or undefined for a miss. */
+export function solveSpeed(response: AssessmentResponse): SolveSpeed | undefined {
+    if (!response.solved) {
+        return undefined;
+    }
+    const averageSeconds = responseReference(response);
+    const ratio = averageSeconds / Math.max(response.seconds, 0.5);
+    const label =
+        ratio >= 1.15
+            ? `${ratio.toFixed(1)}× faster`
+            : ratio <= 1 / 1.15
+              ? `${(1 / ratio).toFixed(1)}× slower`
+              : 'about average';
+    return { averageSeconds, ratio, label, fast: ratio >= 1.15 };
+}
+
 /** The chance that a solver of `rating` solves a puzzle of `puzzleRating`. */
 export function solveChance(rating: number, puzzleRating: number): number {
     const elo = 1 / (1 + Math.exp(-(rating - puzzleRating) / ELO_SCALE));
