@@ -14,8 +14,13 @@ export function formatPlySan(ply: number, san: string): string {
  * Lines for the out-of-book move-list icon tooltip.
  */
 export function outOfBookTooltipLines(deviation: FirstDeviation): string[] {
-    const lines = ['This was the first deviation from your repertoire.'];
-    if (deviation.bookSans.length > 0) {
+    const lines = [];
+
+    if (deviation.bookSans.length === 0) {
+        lines.push('Your repertoire ends on the previous move.');
+    } else {
+        lines.push('This was the first deviation from your repertoire.');
+
         const moves = deviation.bookSans.map((san) => formatPlySan(deviation.ply, san));
         const joined =
             moves.length === 1
@@ -23,6 +28,7 @@ export function outOfBookTooltipLines(deviation: FirstDeviation): string[] {
                 : `${moves.slice(0, -1).join(', ')} or ${moves[moves.length - 1]}`;
         lines.push(`Your repertoire plays ${joined}.`);
     }
+
     lines.push('Right-click this move to add it to a repertoire.');
     return lines;
 }
