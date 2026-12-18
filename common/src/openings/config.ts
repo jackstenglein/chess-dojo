@@ -13,7 +13,7 @@ export const COVERAGE_MIN_GAMES = 50;
  * Minimum Lichess move frequency (0–100) for a move to count as a coverage gap.
  * Easy to tune in code.
  */
-export const COVERAGE_X_PERCENT = 5;
+export const COVERAGE_X_PERCENT = 1;
 
 /**
  * Lichess opening-explorer rating brackets accepted by the public API.
