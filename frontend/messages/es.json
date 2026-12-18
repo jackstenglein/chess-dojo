@@ -1236,6 +1236,7 @@
         "learn": "Aprender",
         "puzzles": "Problemas",
         "courses": "Cursos",
+        "openings": "Aperturas",
         "books": "Libros",
         "sparringPositions": "Posiciones de sparring",
         "modelAnnotations": "Anotaciones modelo",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Acceder al chat exclusivo para suscriptores",
             "restrictedActionTacticsExams": "Realizar todos los exámenes de táctica",
             "restrictedActionViewGroupClassRecording": "Acceder a las grabaciones de las clases grupales en vivo",
-            "restrictedActionViewGameAndProfileReviewRecording": "Acceder a las grabaciones de las clases de Revisión de partidas y perfil"
+            "restrictedActionViewGameAndProfileReviewRecording": "Acceder a las grabaciones de las clases de Revisión de partidas y perfil",
+            "restrictedActionOpeningsMoveCap": "Movimientos de apertura ilimitados (sin tope de 150/color)",
+            "restrictedActionOpeningsPrivate": "Hacer privadas las aperturas",
+            "restrictedActionOpeningsInvite": "Invitar a otros a aperturas privadas"
         },
         "priceMatrix": {
             "freeTierName": "Plan gratuito",
@@ -4841,5 +4845,11 @@
         "description": "El Plan de Inicio es un plan guiado y breve que te muestra cómo funciona el entrenamiento en el Dojo. Tu progreso se conserva: todo lo que ya hiciste sigue completado.",
         "confirm": "Sí, cambiar",
         "cancel": "Ahora no"
+    },
+    "openings": {
+        "title": "Aperturas",
+        "shared": "Aperturas",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

@@ -11,13 +11,26 @@ import { axiosService } from './axiosService';
 /**
  * Provides an API for interacting with the position explorer.
  */
+/** Optional filters when fetching an explorer position. */
+export interface GetPositionOptions {
+    /**
+     * Lichess rating brackets (e.g. 1600, 1800). Passed through to the Lichess
+     * opening explorer for coverage @ level. Omit for the unfiltered analysis tab.
+     */
+    ratings?: number[];
+}
+
 export interface ExplorerApiContextType {
     /**
      * Gets the ExplorerPosition with the provided FEN.
      * @param fen The FEN to fetch.
+     * @param options Optional Lichess rating filters (coverage @ level).
      * @returns The ExplorerPosition, if it exists.
      */
-    getPosition: (fen: string) => Promise<AxiosResponse<GetExplorerPositionResult>>;
+    getPosition: (
+        fen: string,
+        options?: GetPositionOptions,
+    ) => Promise<AxiosResponse<GetExplorerPositionResult>>;
 
     /**
      * Creates, updates or deletes an ExplorerPositionFollower with the provided parameters.
@@ -59,11 +72,17 @@ export interface GetExplorerPositionResult {
  * Gets the ExplorerPosition with the provided FEN.
  * @param idToken The id token of the current signed-in user.
  * @param fen The FEN to fetch.
+ * @param options Optional Lichess rating filters (coverage @ level).
  * @returns An AxiosResponse containing the requested ExplorerPosition.
  */
-export function getPosition(idToken: string, fen: string) {
+export function getPosition(idToken: string, fen: string, options?: GetPositionOptions) {
     return axiosService.get<GetExplorerPositionResult>(`/explorer/position`, {
-        params: { fen },
+        params: {
+            fen,
+            ...(options?.ratings && options.ratings.length > 0
+                ? { ratings: options.ratings.join(',') }
+                : {}),
+        },
         headers: { Authorization: 'Bearer ' + idToken },
         functionName: 'getPosition',
     });

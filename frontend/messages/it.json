@@ -1236,6 +1236,7 @@
         "learn": "Impara",
         "puzzles": "Problemi",
         "courses": "Corsi",
+        "openings": "Aperture",
         "books": "Libri",
         "sparringPositions": "Posizioni di sparring",
         "modelAnnotations": "Annotazioni modello",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Accedere alla chat riservata agli abbonati",
             "restrictedActionTacticsExams": "Sostenere tutti gli esami di tattica",
             "restrictedActionViewGroupClassRecording": "Accedere alle registrazioni delle lezioni di gruppo dal vivo",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Game & Profile Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Game & Profile Review",
+            "restrictedActionOpeningsMoveCap": "Mosse di apertura illimitate (niente tetto 150/colore)",
+            "restrictedActionOpeningsPrivate": "Rendi privati i repertori di apertura",
+            "restrictedActionOpeningsInvite": "Invita altri ai repertori di apertura privati"
         },
         "priceMatrix": {
             "freeTierName": "Piano gratuito",
@@ -4841,5 +4845,11 @@
         "description": "Il Piano Starter è un breve piano guidato che ti mostra come funziona l'allenamento nel Dojo. I tuoi progressi restano: tutto ciò che hai già fatto resta completato.",
         "confirm": "Sì, passa",
         "cancel": "Non ora"
+    },
+    "openings": {
+        "title": "Aperture",
+        "shared": "Aperture",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

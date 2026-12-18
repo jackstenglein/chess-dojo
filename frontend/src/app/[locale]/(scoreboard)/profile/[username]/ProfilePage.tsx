@@ -4,6 +4,7 @@ import NotFoundPage from '@/NotFoundPage';
 import { useApi } from '@/api/Api';
 import { useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import ProfileOpeningsSection from '@/components/openings/ProfileOpeningsSection';
 import { SwitchCohortPrompt } from '@/components/profile/SwitchCohortPrompt';
 import ActivityTab from '@/components/profile/activity/ActivityTab';
 import { TimelineProvider } from '@/components/profile/activity/useTimeline';
@@ -41,6 +42,7 @@ import {
     SubscriptionTier,
 } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
+    AccountTree,
     AdminPanelSettings,
     Extension,
     Groups,
@@ -243,6 +245,12 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                     value='games'
                                     icon={<PawnIcon fontSize='small' />}
                                 />
+                                <ProfileTab
+                                    label='Openings'
+                                    value='openings'
+                                    icon={<AccountTree fontSize='small' />}
+                                    data-testid='profile-tab-openings'
+                                />
                                 {showResultsTab && (
                                     <ProfileTab
                                         label={t('tabResults')}
@@ -296,6 +304,12 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                     }}
                                 />
                             </DirectoryCacheProvider>
+                        </TabPanel>
+                        <TabPanel value='openings' sx={{ px: 0, pl: { lg: 1 } }}>
+                            <ProfileOpeningsSection
+                                username={user.username}
+                                isOwnProfile={currentUserProfile}
+                            />
                         </TabPanel>
                         <TabPanel value='results' sx={{ px: 0, pl: { lg: 1 } }}>
                             {showResultsTab && <ResultsTab user={user} />}

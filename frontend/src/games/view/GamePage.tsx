@@ -10,20 +10,25 @@ import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboa
 import PgnBoard from '@/board/pgn/PgnBoard';
 import { useSidePanelTabs } from '@/board/pgn/sidePanelTabs';
 import { GameMoveButtonExtras } from '@/components/games/view/GameMoveButtonExtras';
+import AddFromGameSheet from '@/components/openings/AddFromGameSheet';
+import { OpeningDeviationContext } from '@/components/openings/OpeningDeviationContext';
+import { useOpeningDeviation } from '@/components/openings/useOpeningDeviation';
 import { GameContext } from '@/context/useGame';
 import { Game } from '@/database/game';
+import { OpeningColor } from '@/database/openings';
 import { mergeSuggestedVariations } from '@/games/mergeSuggestedVariations';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
 import { logger } from '@/logging/logger';
-import { Chess, EventType as ChessEventType } from '@jackstenglein/chess';
+import { Chess, EventType as ChessEventType, Move } from '@jackstenglein/chess';
 import {
     GameHeader,
     GameImportTypes,
     GameOrientation,
     UpdateGameRequest,
 } from '@jackstenglein/chess-dojo-common/src/database/game';
-import { Box } from '@mui/material';
+import { AccountTree } from '@mui/icons-material';
+import { Box, ListItemIcon, ListItemText, MenuItem } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { useTranslations } from 'next-intl';
 import { notFound } from 'next/navigation';
@@ -110,6 +115,36 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
         DefaultUnderboardTab.Settings,
     ];
     const { leftTabs, rightTabs } = useSidePanelTabs(availableSidePanelTabs);
+
+    const { deviation, color: playedColor } = useOpeningDeviation(game);
+    const [addSheet, setAddSheet] = useState<{
+        throughPly: number;
+        previewSans: string[];
+        color: OpeningColor;
+    } | null>(null);
+
+    const openAddFromMove = useCallback(
+        (move: Move) => {
+            if (!game?.pgn) {
+                return;
+            }
+            try {
+                const chess = new Chess({ pgn: game.pgn });
+                const history = chess.history();
+                const idx = history.findIndex((m) => m.ply === move.ply && m.san === move.san);
+                const throughPly = idx >= 0 ? idx + 1 : move.ply;
+                const previewSans = history.slice(0, throughPly).map((m) => m.san);
+                setAddSheet({
+                    throughPly,
+                    previewSans,
+                    color: playedColor,
+                });
+            } catch {
+                // ignore parse errors
+            }
+        },
+        [game?.pgn, playedColor],
+    );
 
     if (status === AuthStatus.Loading) {
         return <LoadingPage />;
@@ -215,34 +250,63 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
             <RequestSnackbar request={updateRequest} />
 
             <PgnErrorBoundary pgn={game?.pgn} game={game}>
-                <GameContext.Provider
-                    value={{
-                        game,
-                        onUpdateGame,
-                        isOwner,
-                        onNavigateToGame,
-                        updatedAtRef,
-                    }}
-                >
-                    <PgnBoard
-                        allowPanelHiding
-                        key={`${game?.cohort}/${game?.id}`}
-                        pgn={game?.pgn}
-                        startOrientation={game?.orientation}
-                        underboardTabs={leftTabs}
-                        rightTabs={rightTabs}
-                        tabStorageKeyPrefix='game'
-                        sidePanelTabs={availableSidePanelTabs}
-                        allowMoveDeletion={game?.owner === user?.username}
-                        allowDeleteBefore={game?.owner === user?.username}
-                        showElapsedMoveTimes
-                        slots={{
-                            moveButtonExtras: GameMoveButtonExtras,
+                <OpeningDeviationContext.Provider value={user ? deviation : null}>
+                    <GameContext.Provider
+                        value={{
+                            game,
+                            onUpdateGame,
+                            isOwner,
+                            onNavigateToGame,
+                            updatedAtRef,
                         }}
-                        onInitialize={onInitialize}
-                    />
-                </GameContext.Provider>
+                    >
+                        <PgnBoard
+                            allowPanelHiding
+                            key={`${game?.cohort}/${game?.id}`}
+                            pgn={game?.pgn}
+                            startOrientation={game?.orientation}
+                            underboardTabs={leftTabs}
+                            rightTabs={rightTabs}
+                            tabStorageKeyPrefix='game'
+                            sidePanelTabs={availableSidePanelTabs}
+                            allowMoveDeletion={game?.owner === user?.username}
+                            allowDeleteBefore={game?.owner === user?.username}
+                            showElapsedMoveTimes
+                            slots={{
+                                moveButtonExtras: GameMoveButtonExtras,
+                                moveMenuItems: user
+                                    ? function AddToRepertoireMenuItem({ move, onClose }) {
+                                          return (
+                                              <MenuItem
+                                                  onClick={() => {
+                                                      openAddFromMove(move);
+                                                      onClose();
+                                                  }}
+                                              >
+                                                  <ListItemIcon>
+                                                      <AccountTree fontSize='small' />
+                                                  </ListItemIcon>
+                                                  <ListItemText>Add to repertoire</ListItemText>
+                                              </MenuItem>
+                                          );
+                                      }
+                                    : undefined,
+                            }}
+                            onInitialize={onInitialize}
+                        />
+                    </GameContext.Provider>
+                </OpeningDeviationContext.Provider>
             </PgnErrorBoundary>
+            {game && addSheet && (
+                <AddFromGameSheet
+                    open
+                    onClose={() => setAddSheet(null)}
+                    game={game}
+                    throughPly={addSheet.throughPly}
+                    previewSans={addSheet.previewSans}
+                    color={addSheet.color}
+                />
+            )}
             {game && (
                 <MissingGameDataPreflight
                     skippable

@@ -632,12 +632,13 @@ const resultGraphTextColors = {
     analysis: '#fff',
 };
 
-interface ResultGraphProps {
+export interface ResultGraphProps {
     totalGames: number;
     resultCount: Record<keyof ExplorerResult, number>;
 }
 
-const ResultGraph: React.FC<ResultGraphProps> = ({ totalGames, resultCount }) => {
+/** W/D/L (and analysis) stacked bar used by the explorer move table. */
+export const ResultGraph: React.FC<ResultGraphProps> = ({ totalGames, resultCount }) => {
     const t = useTranslations('analysisBoard.explorer');
 
     if (totalGames === 0) {
