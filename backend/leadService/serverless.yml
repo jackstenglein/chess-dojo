@@ -56,6 +56,21 @@ functions:
         Resource:
           - arn:aws:ses:${aws:region}:${aws:accountId}:identity/chessdojo.club
 
+  # Saves a finished run of the /tactics test, whether or not the visitor gives an email.
+  tacticsRun:
+    handler: tacticsRun.handler
+    events:
+      - httpApi:
+          path: /public/tactics-assessment/run
+          method: post
+    environment:
+      stage: ${sls:stage}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+        Resource: !GetAtt LeadTable.Arn
+
   # Sends follow-up emails when records are deleted via TTL.
   followUp:
     handler: followUp.handler

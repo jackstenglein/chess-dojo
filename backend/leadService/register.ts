@@ -315,7 +315,7 @@ async function handleRushDemoLead(request: RegisterLeadRequest) {
  * @param request The request to register a lead.
  */
 async function handleTacticsAssessmentLead(request: RegisterLeadRequest) {
-    const { email, tactics, attribution } = request;
+    const { email, tactics, attribution, visitorId } = request;
 
     if (!tactics) {
         throw new ApiError({
@@ -335,6 +335,7 @@ async function handleTacticsAssessmentLead(request: RegisterLeadRequest) {
                     createdAt: new Date().toISOString(),
                     email,
                     ...tactics,
+                    visitorId,
                     code: TACTICS_COUPON.code,
                     attribution,
                 },

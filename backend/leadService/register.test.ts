@@ -236,6 +236,18 @@ describe('register live class lead', () => {
 describe('register tactics test lead', () => {
     const tactics = { overall: 1450, themes: 1380, mates: 1520 };
 
+    it('keeps the visitor id, which links the lead to their saved runs', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics,
+            visitorId: 'visitor-1234abcd',
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(putItem().Item.visitorId).toEqual({ S: 'visitor-1234abcd' });
+    });
+
     it('saves the ratings under the lowercased email and emails the guide and code', async () => {
         const result = await register({
             type: 'TACTICS_ASSESSMENT',

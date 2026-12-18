@@ -35,6 +35,7 @@ import {
     useGuideUnlocked,
     useSavedAssessments,
 } from './storage';
+import { submitTacticsRun } from './tacticsRun';
 import { useAssessment } from './useAssessment';
 
 /** The site navigation is dropped on this page, as on /rush: the page has one job. */
@@ -96,6 +97,7 @@ export function TacticsLandingPage() {
 
     const onFinish = useCallback((test: TestKind, responses: AssessmentResponse[]) => {
         saveAssessment(test, { responses, finishedAt: new Date().toISOString() });
+        submitTacticsRun(test, responses);
         const result = estimate(responses, test);
         trackEvent(EventType.TacticsTestFinish, {
             test,

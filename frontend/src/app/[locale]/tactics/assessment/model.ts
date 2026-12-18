@@ -91,6 +91,19 @@ export const MIN_REPORTED_RATING = 100;
  * a perfect run, fast or not, lands here.
  */
 export const MAX_REPORTED_RATING = 2600;
+/**
+ * How much each miss lowers the highest rating the test reports. Near the top the
+ * test runs out of harder puzzles, so fast solves there would otherwise outweigh
+ * the misses: three misses could still reach MAX_REPORTED_RATING. With this, the
+ * top is only for a clean run, and three misses report at most 2450.
+ */
+export const MISS_CEILING_STEP = 50;
+
+/** The highest rating these answers can report. */
+export function ratingCeiling(answers: AssessmentResponse[]): number {
+    const misses = answers.filter((answer) => !answer.solved).length;
+    return MAX_REPORTED_RATING - MISS_CEILING_STEP * misses;
+}
 
 export const PRIOR_MEAN = 1500;
 export const PRIOR_SD = 600;
@@ -249,12 +262,12 @@ function normalize(values: number[]): number[] {
     return values.map((value) => value / total);
 }
 
-function summarize(weights: number[]): Estimate {
+function summarize(weights: number[], ceiling = MAX_REPORTED_RATING): Estimate {
     const p = normalize(weights);
     const mean = p.reduce((sum, weight, index) => sum + weight * GRID[index], 0);
     const variance = p.reduce((sum, weight, index) => sum + weight * (GRID[index] - mean) ** 2, 0);
     return {
-        rating: Math.min(MAX_REPORTED_RATING, Math.max(MIN_REPORTED_RATING, Math.round(mean))),
+        rating: Math.min(ceiling, Math.max(MIN_REPORTED_RATING, Math.round(mean))),
         sd: Math.round(Math.sqrt(variance)),
     };
 }
@@ -309,13 +322,15 @@ export function estimate(
             const weights = GRID.map(
                 (_, j) => likelihoods[a][j] * others.reduce((sum, w, i) => sum + w * K[i][j], 0),
             );
-            return [area, summarize(weights)];
+            const answers = responses.filter((response) => response.area === area);
+            return [area, summarize(weights, ratingCeiling(answers))];
         }),
     ) as Partial<Record<Area, Estimate>>;
 
     // One area: its rating is the test's (the overall would only add the area spread).
     const only = testAreas.length === 1 ? areas[testAreas[0]] : undefined;
-    return { overall: only ?? summarize(overall), areas };
+    const testAnswers = responses.filter((response) => testAreas.includes(response.area));
+    return { overall: only ?? summarize(overall, ratingCeiling(testAnswers)), areas };
 }
 
 function clamp(value: number, min: number, max: number): number {
