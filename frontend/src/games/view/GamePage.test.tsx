@@ -82,6 +82,22 @@ vi.mock('@/components/games/view/GameMoveButtonExtras', () => ({
     GameMoveButtonExtras: () => <div data-testid='move-button-extras' />,
 }));
 
+vi.mock('@/components/openings/AddFromGameSheet', () => ({
+    default: () => null,
+}));
+
+vi.mock('@/components/openings/OpeningDeviationBanner', () => ({
+    default: () => null,
+}));
+
+vi.mock('@/components/openings/useOpeningDeviation', () => ({
+    useOpeningDeviation: () => ({
+        deviation: null,
+        color: 'white',
+        repertoires: [],
+    }),
+}));
+
 vi.mock('@/games/mergeSuggestedVariations', () => ({
     mergeSuggestedVariations: vi.fn(),
 }));

@@ -1,5 +1,6 @@
 import RepertoireEditor from '@/components/openings/RepertoireEditor';
 import { Metadata } from 'next';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
     title: 'Opening Repertoire | ChessDojo',
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 
 export default async function Page({ params }: { params: Promise<{ owner: string; id: string }> }) {
     const { owner, id } = await params;
-    return <RepertoireEditor owner={decodeURIComponent(owner)} id={decodeURIComponent(id)} />;
+    return (
+        <Suspense>
+            <RepertoireEditor owner={decodeURIComponent(owner)} id={decodeURIComponent(id)} />
+        </Suspense>
+    );
 }

@@ -1,5 +1,6 @@
 import DrillSession from '@/components/openings/DrillSession';
 import { Metadata } from 'next';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
     title: 'Openings Drill | ChessDojo',
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-    return <DrillSession />;
+    return (
+        <Suspense>
+            <DrillSession />
+        </Suspense>
+    );
 }
