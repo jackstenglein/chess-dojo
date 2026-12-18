@@ -1,6 +1,7 @@
 import { User } from '@/database/user';
 import { renderWithIntl } from '@/i18n/intl.test';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeUser } from '../info/heatmapTestUtils';
 import StatsTab from './StatsTab';
@@ -10,6 +11,11 @@ const mocks = vi.hoisted(() => ({ user: undefined as User | undefined, chart: vi
 vi.mock('@/auth/Auth', () => ({ useAuth: () => ({ user: mocks.user }) }));
 vi.mock('@/api/Api', () => ({ useApi: () => ({}) }));
 vi.mock('./TacticsScoreCard', () => ({ default: () => null }));
+vi.mock('@/components/navigation/Link', () => ({
+    Link: ({ children, href }: { children: ReactNode; href: string }) => (
+        <a href={href}>{children}</a>
+    ),
+}));
 vi.mock('@mui/x-charts', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@mui/x-charts')>()),
     LineChart: ({
@@ -137,5 +143,21 @@ describe('TimeManagementRatingCard', () => {
         expect(mocks.chart).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'View Anyway' }));
         expect(screen.getByText('Time Management')).toBeInTheDocument();
+    });
+
+    it('links to the time management leaderboard for the user cohort', () => {
+        const { rerender } = renderWithIntl(
+            <TimeManagementRatingCard user={profile({ dojoCohort: '1400-1500' })} />,
+        );
+        expect(screen.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+            'href',
+            '/scoreboard/time-management/1400-1500',
+        );
+
+        rerender(<TimeManagementRatingCard user={profile({ dojoCohort: '' })} />);
+        expect(screen.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+            'href',
+            '/scoreboard/time-management',
+        );
     });
 });
