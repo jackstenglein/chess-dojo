@@ -69,7 +69,7 @@ export default function DrillSettings({ pauseMode, onPauseModeChange }: DrillSet
                 }}
             >
                 <SettingsIcon fontSize='small' color='action' />
-                <Typography fontWeight={600}>Settings</Typography>
+                <Typography sx={{ fontWeight: 600 }}>Settings</Typography>
             </AccordionSummary>
             <AccordionDetails sx={{ px: 2, pb: 2, pt: 0 }}>
                 <Stack spacing={2}>
@@ -114,8 +114,9 @@ export function useDrillPauseMode(): [DrillPauseMode, (mode: DrillPauseMode) => 
     const mode = migrateDrillPauseMode(raw);
 
     useEffect(() => {
-        if (typeof raw === 'boolean' || raw === 'true' || raw === 'false') {
-            setRaw(migrateDrillPauseMode(raw));
+        const migrated = migrateDrillPauseMode(raw);
+        if (raw !== migrated) {
+            setRaw(migrated);
         }
     }, [raw, setRaw]);
 

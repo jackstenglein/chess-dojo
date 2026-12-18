@@ -27,8 +27,8 @@ import {
     GameOrientation,
     UpdateGameRequest,
 } from '@jackstenglein/chess-dojo-common/src/database/game';
-import { Box, ListItemIcon, ListItemText, MenuItem } from '@mui/material';
 import { AccountTree } from '@mui/icons-material';
+import { Box, ListItemIcon, ListItemText, MenuItem } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { useTranslations } from 'next-intl';
 import { notFound } from 'next/navigation';
@@ -115,6 +115,36 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
         DefaultUnderboardTab.Settings,
     ];
     const { leftTabs, rightTabs } = useSidePanelTabs(availableSidePanelTabs);
+
+    const { deviation, color: playedColor } = useOpeningDeviation(game);
+    const [addSheet, setAddSheet] = useState<{
+        throughPly: number;
+        previewSans: string[];
+        color: OpeningColor;
+    } | null>(null);
+
+    const openAddFromMove = useCallback(
+        (move: Move) => {
+            if (!game?.pgn) {
+                return;
+            }
+            try {
+                const chess = new Chess({ pgn: game.pgn });
+                const history = chess.history();
+                const idx = history.findIndex((m) => m.ply === move.ply && m.san === move.san);
+                const throughPly = idx >= 0 ? idx + 1 : move.ply;
+                const previewSans = history.slice(0, throughPly).map((m) => m.san);
+                setAddSheet({
+                    throughPly,
+                    previewSans,
+                    color: playedColor,
+                });
+            } catch {
+                // ignore parse errors
+            }
+        },
+        [game?.pgn, playedColor],
+    );
 
     if (status === AuthStatus.Loading) {
         return <LoadingPage />;
@@ -206,35 +236,6 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
     };
 
     const showPreflight = isOwner && firstLoad && game !== undefined && isMissingData(game);
-    const { deviation, color: playedColor } = useOpeningDeviation(game);
-    const [addSheet, setAddSheet] = useState<{
-        throughPly: number;
-        previewSans: string[];
-        color: OpeningColor;
-    } | null>(null);
-
-    const openAddFromMove = useCallback(
-        (move: Move) => {
-            if (!game?.pgn) {
-                return;
-            }
-            try {
-                const chess = new Chess({ pgn: game.pgn });
-                const history = chess.history({ verbose: true });
-                const idx = history.findIndex((m) => m.ply === move.ply && m.san === move.san);
-                const throughPly = idx >= 0 ? idx + 1 : move.ply;
-                const previewSans = chess.history().slice(0, throughPly);
-                setAddSheet({
-                    throughPly,
-                    previewSans,
-                    color: playedColor,
-                });
-            } catch {
-                // ignore parse errors
-            }
-        },
-        [game?.pgn, playedColor],
-    );
 
     return (
         <Box
@@ -261,7 +262,8 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
                                       const chess = new Chess({ pgn: game.pgn });
                                       const previewSans = chess
                                           .history()
-                                          .slice(0, deviation.ply);
+                                          .slice(0, deviation.ply)
+                                          .map((m) => m.san);
                                       setAddSheet({
                                           throughPly: deviation.ply,
                                           previewSans,

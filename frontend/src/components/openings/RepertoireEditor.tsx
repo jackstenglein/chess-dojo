@@ -35,7 +35,10 @@ interface RepertoireEditorProps {
 }
 
 /** Initial PGN/FEN fed to PgnBoard — must stay stable across autosaves. */
-type BoardSource = { pgn?: string; fen?: string };
+interface BoardSource {
+    pgn?: string;
+    fen?: string;
+}
 
 function boardSourceFromPgn(pgn: string | undefined): BoardSource {
     const hasPgn = Boolean(pgn?.trim());

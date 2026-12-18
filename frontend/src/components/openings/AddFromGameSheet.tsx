@@ -4,10 +4,7 @@ import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { Game } from '@/database/game';
-import {
-    OpeningColor,
-    OpeningRepertoireSummary,
-} from '@/database/openings';
+import { OpeningColor, OpeningRepertoireSummary } from '@/database/openings';
 import {
     Button,
     Dialog,

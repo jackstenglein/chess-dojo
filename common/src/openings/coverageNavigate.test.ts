@@ -22,12 +22,7 @@ function gap(san: string, percent: number): CoverageGap {
     };
 }
 
-function pos(
-    fen: string,
-    ply: number,
-    order: number,
-    gaps: CoverageGap[],
-): CoveragePosition {
+function pos(fen: string, ply: number, order: number, gaps: CoverageGap[]): CoveragePosition {
     return { fen, ply, order, gaps };
 }
 

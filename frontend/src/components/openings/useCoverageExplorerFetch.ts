@@ -29,9 +29,13 @@ function sleep(ms: number) {
 }
 
 function retryAfterMs(err: AxiosError): number {
-    const header = err.response?.headers?.['retry-after'];
-    if (typeof header === 'string') {
-        const seconds = Number(header);
+    const headers = err.response?.headers;
+    if (!headers) {
+        return DEFAULT_BACKOFF_MS;
+    }
+    const rawHeader: unknown = Reflect.get(headers, 'retry-after');
+    if (typeof rawHeader === 'string') {
+        const seconds = Number(rawHeader);
         if (Number.isFinite(seconds) && seconds >= 0) {
             return Math.min(MAX_BACKOFF_MS, seconds * 1000);
         }

@@ -1,6 +1,9 @@
 import { BotMoveProvider, BotMoveResult } from '@/components/playbot/botMoveProvider';
 import { Chess } from '@jackstenglein/chess';
-import { normalizeOpeningFen, siblingMoves } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import {
+    normalizeOpeningFen,
+    siblingMoves,
+} from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 
 /**
  * Constrains bot replies to moves present in the repertoire tree at the current FEN.

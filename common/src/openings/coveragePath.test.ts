@@ -65,6 +65,9 @@ describe('path multiplication (cumulative coverage)', () => {
         const atNf3 = nodes.find((n) => n.fen === afterNf3);
         expect(atE4?.pathReach).toBe(1); // only our e4 to get here
         expect(atNf3?.pathReach).toBeCloseTo(0.5, 5); // × e5's 50%
+        if (!atNf3) {
+            return;
+        }
 
         const gaps = detectGapsAtPosition({
             fen: afterNf3,
@@ -72,7 +75,7 @@ describe('path multiplication (cumulative coverage)', () => {
             bookSans: [],
             explorerMoves: nf3Moves,
             positionGames: 400,
-            pathReach: atNf3!.pathReach,
+            pathReach: atNf3.pathReach,
             xPercent: 5,
             minGames: 50,
         });
@@ -124,20 +127,20 @@ describe('scanOpponentCoverageTree', () => {
         const afterNf3 = normalizeOpeningFen(
             'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 1',
         );
-        const fetchExplorerMoves = vi.fn(async (fen: string) => {
+        const fetchExplorerMoves = vi.fn((fen: string) => {
             if (fen === afterE4) {
                 // Rare book move: 1% share → nextReach = 0.01 → below 5%
-                return [
+                return Promise.resolve([
                     { san: 'e5', white: 1, black: 0, draws: 0 },
                     { san: 'c5', white: 99, black: 0, draws: 0 },
-                ] satisfies CoverageExplorerMove[];
+                ] satisfies CoverageExplorerMove[]);
             }
             if (fen === afterNf3) {
-                return [
+                return Promise.resolve([
                     { san: 'Nc6', white: 50, black: 0, draws: 0 },
-                ] satisfies CoverageExplorerMove[];
+                ] satisfies CoverageExplorerMove[]);
             }
-            return [];
+            return Promise.resolve([]);
         });
 
         const nodes = await scanOpponentCoverageTree({
@@ -157,13 +160,13 @@ describe('scanOpponentCoverageTree', () => {
         const afterE4 = normalizeOpeningFen(
             'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
         );
-        const fetchExplorerMoves = vi.fn(async (fen: string) => {
+        const fetchExplorerMoves = vi.fn((fen: string) => {
             if (fen === afterE4) {
-                return [
+                return Promise.resolve([
                     { san: 'e5', white: 10, black: 5, draws: 5 },
-                ] satisfies CoverageExplorerMove[];
+                ] satisfies CoverageExplorerMove[]);
             }
-            return [{ san: 'Nc6', white: 100, black: 0, draws: 0 }];
+            return Promise.resolve([{ san: 'Nc6', white: 100, black: 0, draws: 0 }]);
         });
 
         const nodes = await scanOpponentCoverageTree({
@@ -184,7 +187,7 @@ describe('scanOpponentCoverageTree', () => {
 describe('Caro-Kann line ending in 4...Nf6 (Black repertoire)', () => {
     const pgn = '1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 *';
     const caroKann: Record<string, CoverageExplorerMove[]> = {};
-    const position = (moves: Array<[string, number]>): CoverageExplorerMove[] =>
+    const position = (moves: [string, number][]): CoverageExplorerMove[] =>
         moves.map(([san, games]) => ({
             san,
             white: games / 2,
@@ -231,7 +234,7 @@ describe('Caro-Kann line ending in 4...Nf6 (Black repertoire)', () => {
         const nodes = await scanOpponentCoverageTree({
             pgn,
             color: OpeningColor.black,
-            fetchExplorerMoves: async (fen) => caroKann[normalizeOpeningFen(fen)] ?? [],
+            fetchExplorerMoves: (fen) => Promise.resolve(caroKann[normalizeOpeningFen(fen)] ?? []),
             xPercent: 5,
             minGames: 50,
         });
@@ -246,10 +249,12 @@ describe('Caro-Kann line ending in 4...Nf6 (Black repertoire)', () => {
         const nodes = await scanOpponentCoverageTree({
             pgn,
             color: OpeningColor.black,
-            fetchExplorerMoves: async (fen) =>
-                normalizeOpeningFen(fen) === fens[4]
-                    ? []
-                    : (caroKann[normalizeOpeningFen(fen)] ?? []),
+            fetchExplorerMoves: (fen) =>
+                Promise.resolve(
+                    normalizeOpeningFen(fen) === fens[4]
+                        ? []
+                        : (caroKann[normalizeOpeningFen(fen)] ?? []),
+                ),
             xPercent: 5,
             minGames: 50,
         });

@@ -1,15 +1,13 @@
 import { Chess } from '@jackstenglein/chess';
-import { describe, expect, it } from 'vitest';
+import { collectOpponentNodes } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
 import {
     pickBiggestGapPosition,
     pickFirstGapPosition,
     pickNextGapInLine,
 } from '@jackstenglein/chess-dojo-common/src/openings/coverageNavigate';
-import { normalizeOpeningFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
-import {
-    collectOpponentNodes,
-} from '@jackstenglein/chess-dojo-common/src/openings/coverage';
 import { OpeningColor } from '@jackstenglein/chess-dojo-common/src/openings/database';
+import { normalizeOpeningFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import { describe, expect, it } from 'vitest';
 import { mainlineOpponentFensAfterCurrent, seekToCoverageFen } from './CoveragePanel';
 
 describe('coverage fen seek / mainline', () => {
@@ -47,8 +45,13 @@ describe('coverage fen seek / mainline', () => {
             color: OpeningColor.white,
             maxPly: 10,
         });
-        const afterE4 = nodes.find((n) => n.ply === 1)!;
-        const afterNf3 = nodes.find((n) => n.ply === 3)!;
+        const afterE4 = nodes.find((n) => n.ply === 1);
+        const afterNf3 = nodes.find((n) => n.ply === 3);
+        expect(afterE4).toBeDefined();
+        expect(afterNf3).toBeDefined();
+        if (!afterE4 || !afterNf3) {
+            return;
+        }
         const positions = [
             {
                 fen: afterE4.fen,

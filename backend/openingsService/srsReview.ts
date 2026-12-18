@@ -2,9 +2,7 @@
 
 import { GetItemCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
-import {
-    OpeningSrsReviewSchema,
-} from '@jackstenglein/chess-dojo-common/src/openings/api';
+import { OpeningSrsReviewSchema } from '@jackstenglein/chess-dojo-common/src/openings/api';
 import {
     OpeningSrsCardSchema,
     srsPartitionKey,

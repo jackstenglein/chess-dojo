@@ -4,11 +4,11 @@ import { useApi } from '@/api/Api';
 import { useAuth } from '@/auth/Auth';
 import { Game } from '@/database/game';
 import { OpeningColor, OpeningRepertoire } from '@/database/openings';
+import { Chess } from '@jackstenglein/chess';
 import {
     findFirstDeviationAcross,
     FirstDeviation,
 } from '@jackstenglein/chess-dojo-common/src/openings/compare';
-import { Chess } from '@jackstenglein/chess';
 import { useEffect, useMemo, useState } from 'react';
 
 /**
@@ -21,7 +21,7 @@ export function colorPlayedByUser(game: Game | undefined, username?: string): Op
     const white = game.headers?.White || '';
     const black = game.headers?.Black || '';
     const owner = game.owner || '';
-    if (game.headers?.White === username || owner === username && white) {
+    if (game.headers?.White === username || (owner === username && white)) {
         // Prefer explicit player fields when present on game object.
     }
     const players = (game as { players?: { white?: string; black?: string } }).players;
@@ -53,8 +53,7 @@ export function useOpeningDeviation(game: Game | undefined, colorOverride?: Open
     const api = useApi();
     const { user } = useAuth();
     const [repertoires, setRepertoires] = useState<OpeningRepertoire[]>([]);
-    const color =
-        colorOverride ?? colorPlayedByUser(game, user?.username) ?? ('white' as OpeningColor);
+    const color = colorOverride ?? colorPlayedByUser(game, user?.username) ?? 'white';
 
     useEffect(() => {
         if (!user) {
@@ -84,7 +83,7 @@ export function useOpeningDeviation(game: Game | undefined, colorOverride?: Open
         }
         try {
             const chess = new Chess({ pgn: game.pgn });
-            const sans = chess.history();
+            const sans = chess.history().map((m) => m.san);
             return findFirstDeviationAcross(
                 repertoires.map((r) => ({
                     owner: r.owner,

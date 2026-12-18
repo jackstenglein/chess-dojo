@@ -1,5 +1,5 @@
-import { Metadata } from 'next';
 import OpeningsHome from '@/components/openings/OpeningsHome';
+import { Metadata } from 'next';
 
 export const metadata: Metadata = {
     title: 'Openings | ChessDojo',

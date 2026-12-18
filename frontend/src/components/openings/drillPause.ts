@@ -1,5 +1,8 @@
 import { Chess, Move } from '@jackstenglein/chess';
-import { normalizeOpeningFen, siblingMoves } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import {
+    normalizeOpeningFen,
+    siblingMoves,
+} from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 
 /** How long to wait after a correct solve before advancing. */
 export type DrillPauseMode = 'always' | 'never' | 'ifComments';
@@ -9,7 +12,7 @@ export const DRILL_PAUSE_AFTER_KEY = 'openingsDrill.pauseAfterEach';
 
 export const DRILL_PAUSE_MODE_DEFAULT: DrillPauseMode = 'always';
 
-export const DRILL_PAUSE_MODE_OPTIONS: ReadonlyArray<{ value: DrillPauseMode; label: string }> = [
+export const DRILL_PAUSE_MODE_OPTIONS: readonly { value: DrillPauseMode; label: string }[] = [
     { value: 'always', label: 'Always' },
     { value: 'never', label: 'Never' },
     { value: 'ifComments', label: 'If Position Has Comments' },
@@ -51,11 +54,7 @@ function trimComment(text: string | undefined): string {
  * Finds the repertoire move at `fen` with SAN `san` and returns its text comments
  * (`commentMove` + `commentAfter`). Empty/whitespace-only → null.
  */
-export function repertoireCommentsForMove(
-    pgn: string,
-    fen: string,
-    san: string,
-): string | null {
+export function repertoireCommentsForMove(pgn: string, fen: string, san: string): string | null {
     const trimmed = pgn.trim();
     if (!trimmed || !san.trim()) {
         return null;
@@ -88,9 +87,7 @@ export function repertoireCommentsForMove(
         return null;
     }
 
-    const parts = [trimComment(found.commentMove), trimComment(found.commentAfter)].filter(
-        Boolean,
-    );
+    const parts = [trimComment(found.commentMove), trimComment(found.commentAfter)].filter(Boolean);
     if (parts.length === 0) {
         return null;
     }

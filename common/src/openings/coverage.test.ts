@@ -5,8 +5,7 @@ import {
     detectGapsAtPosition,
     explorerMoveGames,
 } from './coverage';
-import { OpeningColor } from './database';
-import { ignoredGapKey } from './database';
+import { ignoredGapKey, OpeningColor } from './database';
 import { normalizeOpeningFen } from './pgnStats';
 
 describe('detectGapsAtPosition', () => {
@@ -66,6 +65,9 @@ describe('white repertoire 1.e4 e5 2.Nf3 coverage gaps', () => {
         });
         const afterNf3 = nodes.find((n) => n.ply === 3 && n.bookSans.length === 0);
         expect(afterNf3).toBeDefined();
+        if (!afterNf3) {
+            return;
+        }
 
         // Counts shaped like Lichess @1600 for this position (Nc6/Nf6/d6 dominate).
         const explorerMoves = [
@@ -75,9 +77,9 @@ describe('white repertoire 1.e4 e5 2.Nf3 coverage gaps', () => {
             { san: 'Bc5', white: 5, black: 3, draws: 2 }, // 10 low %
         ];
         const gaps = detectGapsAtPosition({
-            fen: afterNf3!.fen,
-            ply: afterNf3!.ply,
-            bookSans: afterNf3!.bookSans,
+            fen: afterNf3.fen,
+            ply: afterNf3.ply,
+            bookSans: afterNf3.bookSans,
             explorerMoves,
             positionGames: 300,
             xPercent: 5,

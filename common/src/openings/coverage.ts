@@ -217,7 +217,7 @@ export function listQualifyingOpponentMoves(params: {
     minGames?: number;
     positionGames?: number;
     pathReach?: number;
-}): Array<CoverageGap & { kind: CoverageMoveKind }> {
+}): (CoverageGap & { kind: CoverageMoveKind })[] {
     const xPercent = params.xPercent ?? COVERAGE_X_PERCENT;
     const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
     const pathReach = params.pathReach ?? 1;
@@ -230,7 +230,7 @@ export function listQualifyingOpponentMoves(params: {
         return [];
     }
 
-    const rows: Array<CoverageGap & { kind: CoverageMoveKind }> = [];
+    const rows: (CoverageGap & { kind: CoverageMoveKind })[] = [];
     for (const move of params.explorerMoves) {
         const games = explorerMoveGames(move);
         if (games < minGames) {
@@ -392,12 +392,12 @@ export function subtreeCompletion(params: {
  * (same weights as per-move completion bars). Empty target → 100%.
  */
 export function computeRepertoireCoverageCompletion(params: {
-    nodes: Array<{
+    nodes: {
         fen: string;
         ply: number;
         bookSans: Iterable<string>;
         pathReach: number;
-    }>;
+    }[];
     explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
     positionGamesByFen?: ReadonlyMap<string, number>;
     ignoredGaps?: Iterable<string>;
@@ -496,7 +496,7 @@ export function annotateOpponentNodesWithPathReach(params: {
     maxPly?: number;
     /** Explorer moves keyed by normalized FEN. */
     explorerByFen: ReadonlyMap<string, CoverageExplorerMove[]>;
-}): Array<OpponentNode & { pathReach: number }> {
+}): (OpponentNode & { pathReach: number })[] {
     const trimmed = params.pgn.trim();
     if (!trimmed || maxPlyDisabled(params.maxPly)) {
         return [];
@@ -504,10 +504,7 @@ export function annotateOpponentNodesWithPathReach(params: {
 
     const chess = new Chess({ pgn: trimmed });
     const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
-    const byFen = new Map<
-        string,
-        OpponentNode & { book: Set<string>; pathReach: number }
-    >();
+    const byFen = new Map<string, OpponentNode & { book: Set<string>; pathReach: number }>();
 
     const walk = (parent: Move | null, ply: number, reach: number) => {
         if (pastMaxPly(ply, params.maxPly)) {
@@ -674,10 +671,7 @@ export function scanOpponentCoverageTree(params: {
     const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
     const chess = new Chess({ pgn: trimmed });
     const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
-    const byFen = new Map<
-        string,
-        ScannedOpponentNode & { book: Set<string> }
-    >();
+    const byFen = new Map<string, ScannedOpponentNode & { book: Set<string> }>();
 
     const walk = async (parent: Move | null, ply: number, reach: number): Promise<void> => {
         if (params.shouldCancel?.() || pastMaxPly(ply, params.maxPly)) {

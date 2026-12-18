@@ -3,11 +3,7 @@
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { getConfig } from '@/config';
-import {
-    OpeningAccessRole,
-    OpeningRepertoire,
-    OpeningVisibility,
-} from '@/database/openings';
+import { OpeningAccessRole, OpeningRepertoire, OpeningVisibility } from '@/database/openings';
 import { RatingSystem, User } from '@/database/user';
 import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
 import { Check, Link as LinkIcon } from '@mui/icons-material';
@@ -144,7 +140,7 @@ export default function ShareInviteModal({
                             link.
                         </Alert>
                     )}
-                    <Stack direction='row' alignItems='center' spacing={1} sx={{ mb: 2 }}>
+                    <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
                         <Typography variant='body2' color='text.secondary' sx={{ flexGrow: 1 }}>
                             {repertoire.visibility === OpeningVisibility.public
                                 ? 'Public link — anyone can view'
@@ -206,8 +202,7 @@ export default function ShareInviteModal({
                                             setEditAccess((prev) => ({
                                                 ...prev,
                                                 [username]: e.target.value as
-                                                    | OpeningAccessRole
-                                                    | 'REMOVE',
+                                                    OpeningAccessRole | 'REMOVE',
                                             }))
                                         }
                                         disabled={requiresUpsell}

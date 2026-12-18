@@ -1,9 +1,6 @@
 import { Chess } from '@jackstenglein/chess';
 import { describe, expect, it } from 'vitest';
-import {
-    OpeningPgnMergeError,
-    mergeOpeningPgns,
-} from './mergePgn';
+import { OpeningPgnMergeError, mergeOpeningPgns } from './mergePgn';
 import { siblingMoves } from './pgnStats';
 
 describe('mergeOpeningPgns', () => {
@@ -61,7 +58,11 @@ describe('mergeOpeningPgns', () => {
         const black = siblingMoves(chess, e4);
         expect(black.map((m) => m.san).sort()).toEqual(['c5', 'e5']);
         const e5 = black.find((m) => m.san === 'e5');
-        expect(siblingMoves(chess, e5!).map((m) => m.san)).toContain('Nf3');
+        expect(e5).toBeDefined();
+        if (!e5) {
+            return;
+        }
+        expect(siblingMoves(chess, e5).map((m) => m.san)).toContain('Nf3');
     });
 
     it('throws when start positions differ', () => {

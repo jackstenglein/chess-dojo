@@ -1,6 +1,9 @@
 'use strict';
 
-import { OpeningRepertoireSchema, OpeningVisibility } from '@jackstenglein/chess-dojo-common/src/openings/database';
+import {
+    OpeningRepertoireSchema,
+    OpeningVisibility,
+} from '@jackstenglein/chess-dojo-common/src/openings/database';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
     ApiError,

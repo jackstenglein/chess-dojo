@@ -25,12 +25,7 @@ import {
     requireUserInfo,
     success,
 } from '../directoryService/api';
-import {
-    UpdateItemBuilder,
-    and,
-    attributeExists,
-    equal,
-} from '../directoryService/database';
+import { UpdateItemBuilder, and, attributeExists, equal } from '../directoryService/database';
 import { colorCapFor, loadEntitlementUser, requireEditable, requireOwner } from './access';
 import { dynamo, fetchRepertoire, repertoiresTable, sumColorMoveCount } from './database';
 import { syncShareDenormName } from './shareIndex';

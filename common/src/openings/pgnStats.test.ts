@@ -52,7 +52,11 @@ describe('siblingMoves / siblingSans', () => {
         const e4 = chess.firstMove();
         expect(e4?.san).toBe('e4');
         expect(siblingSans(chess, e4).sort()).toEqual(['c5', 'e5']);
-        expect(siblingMoves(chess, e4).map((m) => m.san).sort()).toEqual(['c5', 'e5']);
+        expect(
+            siblingMoves(chess, e4)
+                .map((m) => m.san)
+                .sort(),
+        ).toEqual(['c5', 'e5']);
     });
 });
 

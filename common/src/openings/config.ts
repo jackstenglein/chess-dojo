@@ -19,9 +19,7 @@ export const COVERAGE_X_PERCENT = 5;
  * Lichess opening-explorer rating brackets accepted by the public API.
  * @see https://lichess.org/api#tag/Opening-Explorer
  */
-export const LICHESS_RATING_BRACKETS = [
-    0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500,
-] as const;
+export const LICHESS_RATING_BRACKETS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500] as const;
 
 export type LichessRatingBracket = (typeof LICHESS_RATING_BRACKETS)[number];
 

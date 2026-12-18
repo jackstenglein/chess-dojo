@@ -68,9 +68,7 @@ describe('visibility and invites', () => {
 
 describe('access roles', () => {
     it('resolves owner, editor, viewer, and edit rights', () => {
-        expect(
-            resolveAccessRole({ owner: 'alice', callerUsername: 'alice' }),
-        ).toBe('OWNER');
+        expect(resolveAccessRole({ owner: 'alice', callerUsername: 'alice' })).toBe('OWNER');
         expect(
             resolveAccessRole({
                 owner: 'alice',

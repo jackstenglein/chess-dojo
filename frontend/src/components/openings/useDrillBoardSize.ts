@@ -13,14 +13,14 @@ export const DRILL_MIN_LEFT_PX = 160;
 /** Narrowest right session panel at md+. */
 export const DRILL_MIN_RIGHT_PX = 280;
 
-export type DrillBoardSizeOptions = {
+export interface DrillBoardSizeOptions {
     /** Left comment column is in the row (lg+). */
     hasLeftColumn: boolean;
     /** Right panel is beside the board (md+), not stacked below. */
     hasRightColumn: boolean;
     /** Horizontal gap between grid columns in px. */
     gapPx: number;
-};
+}
 
 /**
  * Square board size: min(width left after min panel reservations, viewport height

@@ -16,11 +16,7 @@ interface MoveBudgetMeterProps {
 /**
  * Per-color move budget meter for free users. Hidden for Core+ (unlimited).
  */
-export default function MoveBudgetMeter({
-    color,
-    colorMoveCount,
-    colorCap,
-}: MoveBudgetMeterProps) {
+export default function MoveBudgetMeter({ color, colorMoveCount, colorCap }: MoveBudgetMeterProps) {
     if (colorCap === null) {
         return null;
     }

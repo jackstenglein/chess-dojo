@@ -1,13 +1,13 @@
 import { marshall } from '@aws-sdk/util-dynamodb';
 import {
+    SubscriptionStatus,
+    SubscriptionTier,
+} from '@jackstenglein/chess-dojo-common/src/database/user';
+import {
     OpeningAccessRole,
     OpeningRepertoire,
     OpeningVisibility,
 } from '@jackstenglein/chess-dojo-common/src/openings/database';
-import {
-    SubscriptionStatus,
-    SubscriptionTier,
-} from '@jackstenglein/chess-dojo-common/src/database/user';
 import { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler } from './share';

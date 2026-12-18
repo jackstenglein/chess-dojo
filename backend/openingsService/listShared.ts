@@ -2,11 +2,7 @@
 
 import { OpeningRepertoireListResponse } from '@jackstenglein/chess-dojo-common/src/openings/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
-import {
-    errToApiGatewayProxyResultV2,
-    requireUserInfo,
-    success,
-} from '../directoryService/api';
+import { errToApiGatewayProxyResultV2, requireUserInfo, success } from '../directoryService/api';
 import { fetchRepertoire, listSharesForUser, toSummary } from './database';
 
 /**

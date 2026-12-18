@@ -4,11 +4,7 @@ import { OpeningRepertoireListResponse } from '@jackstenglein/chess-dojo-common/
 import { OpeningColor } from '@jackstenglein/chess-dojo-common/src/openings/database';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import * as z from 'zod';
-import {
-    errToApiGatewayProxyResultV2,
-    requireUserInfo,
-    success,
-} from '../directoryService/api';
+import { errToApiGatewayProxyResultV2, requireUserInfo, success } from '../directoryService/api';
 import { listOwnedRepertoires, toSummary } from './database';
 
 const listQuerySchema = z.object({

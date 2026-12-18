@@ -35,9 +35,9 @@ export type {
 } from '@jackstenglein/chess-dojo-common/src/openings/api';
 
 export {
-    FREE_MOVE_CAP_PER_COLOR,
     COVERAGE_MIN_GAMES,
     COVERAGE_X_PERCENT,
+    FREE_MOVE_CAP_PER_COLOR,
     lichessBracketsForCohort,
 } from '@jackstenglein/chess-dojo-common/src/openings/config';
 

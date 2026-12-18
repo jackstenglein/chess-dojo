@@ -38,6 +38,18 @@ import SuggestedRepertoires from './SuggestedRepertoires';
  * Openings home — repertoires grouped by White/Black with active toggles.
  * Move-budget meters only for free users (Core+ has no limit UI).
  */
+function openingsApiPublicMessage(err: unknown): string {
+    if (!isAxiosError(err)) {
+        return '';
+    }
+    const data: unknown = err.response?.data;
+    if (!data || typeof data !== 'object') {
+        return '';
+    }
+    const record = data as Record<string, unknown>;
+    return typeof record.publicMessage === 'string' ? record.publicMessage : '';
+}
+
 export default function OpeningsHome() {
     const api = useApi();
     const router = useRouter();
@@ -147,7 +159,7 @@ export default function OpeningsHome() {
     };
 
     const onCreateFailure = (err: unknown) => {
-        const message = isAxiosError(err) ? String(err.response?.data?.publicMessage ?? '') : '';
+        const message = openingsApiPublicMessage(err);
         if (message.toLowerCase().includes('budget') || message.toLowerCase().includes('cap')) {
             setUpsellAction(RestrictedAction.OpeningsMoveCap);
         } else if (message.toLowerCase().includes('private')) {
@@ -200,10 +212,12 @@ export default function OpeningsHome() {
 
             <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                justifyContent='space-between'
-                alignItems={{ xs: 'stretch', sm: 'center' }}
                 spacing={2}
-                sx={{ mb: 3 }}
+                sx={{
+                    mb: 3,
+                    justifyContent: 'space-between',
+                    alignItems: { xs: 'stretch', sm: 'center' },
+                }}
             >
                 <Typography variant='h4'>Openings</Typography>
                 <Stack direction='row' spacing={1}>

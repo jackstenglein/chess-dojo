@@ -30,7 +30,7 @@ import { DRILL_MIN_LEFT_PX, DRILL_MIN_RIGHT_PX, useDrillBoardSize } from './useD
 
 type DueCard = OpeningSrsDueResponse['cards'][number];
 
-type DrillItem = {
+interface DrillItem {
     repertoireOwner: string;
     repertoireId: string;
     repertoireName: string;
@@ -39,7 +39,7 @@ type DrillItem = {
     bookSans: string[];
     /** Full repertoire PGN for comment lookup / pause-if-comments. */
     pgn: string;
-};
+}
 
 type GradedItem = OpeningSrsReviewItem & {
     revealed: boolean;
@@ -90,7 +90,7 @@ export default function DrillSession() {
     const isLgUp = useMediaQuery(theme.breakpoints.up('lg'));
     const [layoutEl, setLayoutEl] = useState<HTMLElement | null>(null);
     /** Tighter gap between board and side panels (theme spacing unit → px). */
-    const layoutGapPx = isMdUp ? parseFloat(String(theme.spacing(1))) || 8 : 16;
+    const layoutGapPx = isMdUp ? parseFloat(theme.spacing(1)) || 8 : 16;
     const boardSize = useDrillBoardSize(layoutEl, {
         hasLeftColumn: isLgUp,
         hasRightColumn: isMdUp,
@@ -177,7 +177,7 @@ export default function DrillSession() {
                         repertoireOwner: card.repertoireOwner,
                         repertoireId: card.repertoireId,
                         repertoireName: card.repertoireName ?? rep.name,
-                        color: (card.color ?? rep.color) as OpeningColor,
+                        color: card.color ?? rep.color,
                         fen: card.fen,
                         bookSans,
                         pgn: rep.pgn,
@@ -418,7 +418,7 @@ export default function DrillSession() {
                         Session complete — progress and minutes credited
                         {requirementId ? ' to your training plan' : ''}.
                     </Alert>
-                    <Typography variant='h5' fontWeight={700}>
+                    <Typography variant='h5' sx={{ fontWeight: 700 }}>
                         Session summary
                     </Typography>
                     <Typography>
@@ -492,7 +492,7 @@ export default function DrillSession() {
                                     <Typography
                                         variant='caption'
                                         color='text.secondary'
-                                        fontWeight={600}
+                                        sx={{ fontWeight: 600 }}
                                     >
                                         Comment
                                     </Typography>
@@ -531,7 +531,7 @@ export default function DrillSession() {
                         </Typography>
 
                         <Box>
-                            <Typography variant='h5' fontWeight={700} sx={{ lineHeight: 1.2 }}>
+                            <Typography variant='h5' sx={{ fontWeight: 700, lineHeight: 1.2 }}>
                                 Openings drill
                             </Typography>
                             <Typography variant='body2' color='text.secondary' sx={{ mt: 0.5 }}>
@@ -584,7 +584,11 @@ export default function DrillSession() {
                             })}
                         </Box>
 
-                        <Typography variant='body2' color='text.secondary' textAlign='right'>
+                        <Typography
+                            variant='body2'
+                            color='text.secondary'
+                            sx={{ textAlign: 'right' }}
+                        >
                             Accuracy{' '}
                             {sessionStats.accuracy === null ? '–' : `${sessionStats.accuracy}%`}
                         </Typography>
@@ -668,7 +672,7 @@ export default function DrillSession() {
                                         }}
                                     />
                                 )}
-                                <Typography fontWeight={600} color='inherit'>
+                                <Typography color='inherit' sx={{ fontWeight: 600 }}>
                                     {statusCard.text}
                                 </Typography>
                             </Box>
@@ -735,7 +739,9 @@ export default function DrillSession() {
                                 }}
                             >
                                 <Box>
-                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                    <Typography
+                                        sx={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}
+                                    >
                                         {sessionStats.total}
                                     </Typography>
                                     <Typography variant='caption' color='text.secondary'>
@@ -743,7 +749,9 @@ export default function DrillSession() {
                                     </Typography>
                                 </Box>
                                 <Box>
-                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                    <Typography
+                                        sx={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}
+                                    >
                                         {sessionStats.accuracy === null
                                             ? '–'
                                             : `${sessionStats.accuracy}%`}
@@ -753,7 +761,9 @@ export default function DrillSession() {
                                     </Typography>
                                 </Box>
                                 <Box>
-                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                    <Typography
+                                        sx={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}
+                                    >
                                         {formatSessionMinutes(runMs)}
                                     </Typography>
                                     <Typography variant='caption' color='text.secondary'>
@@ -761,7 +771,9 @@ export default function DrillSession() {
                                     </Typography>
                                 </Box>
                                 <Box>
-                                    <Typography fontWeight={700} fontSize={20} lineHeight={1.2}>
+                                    <Typography
+                                        sx={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}
+                                    >
                                         +{sessionStats.xp}
                                     </Typography>
                                     <Typography variant='caption' color='text.secondary'>

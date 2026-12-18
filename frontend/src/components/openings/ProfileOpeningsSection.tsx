@@ -5,13 +5,7 @@ import { RequestSnackbar, useRequest } from '@/api/Request';
 import { Link } from '@/components/navigation/Link';
 import { OpeningRepertoireSummary } from '@/database/openings';
 import LoadingPage from '@/loading/LoadingPage';
-import {
-    List,
-    ListItemButton,
-    ListItemText,
-    Stack,
-    Typography,
-} from '@mui/material';
+import { List, ListItemButton, ListItemText, Stack, Typography } from '@mui/material';
 import { useEffect } from 'react';
 
 interface ProfileOpeningsSectionProps {

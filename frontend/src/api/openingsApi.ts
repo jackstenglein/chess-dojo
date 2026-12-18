@@ -16,14 +16,12 @@ import { axiosService } from './axiosService';
 
 /** Due SRS cards returned by `/openings/srs/due`. */
 export interface OpeningSrsDueResponse {
-    cards: Array<
-        OpeningSrsCard & {
-            repertoireOwner: string;
-            repertoireId: string;
-            repertoireName?: string;
-            color?: OpeningColor;
-        }
-    >;
+    cards: (OpeningSrsCard & {
+        repertoireOwner: string;
+        repertoireId: string;
+        repertoireName?: string;
+        color?: OpeningColor;
+    })[];
 }
 
 /**

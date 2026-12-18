@@ -4,6 +4,7 @@ import NotFoundPage from '@/NotFoundPage';
 import { useApi } from '@/api/Api';
 import { useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import ProfileOpeningsSection from '@/components/openings/ProfileOpeningsSection';
 import { SwitchCohortPrompt } from '@/components/profile/SwitchCohortPrompt';
 import ActivityTab from '@/components/profile/activity/ActivityTab';
 import { TimelineProvider } from '@/components/profile/activity/useTimeline';
@@ -19,7 +20,6 @@ import { LiveClassesTab } from '@/components/profile/liveClasses/LiveClassesTab'
 import ResultsTab from '@/components/profile/results/ResultsTab';
 import StatsTab from '@/components/profile/stats/StatsTab';
 import { TrainingPlanTab } from '@/components/profile/trainingPlan/TrainingPlanTab';
-import ProfileOpeningsSection from '@/components/openings/ProfileOpeningsSection';
 import { PuzzleStatsTab } from '@/components/puzzles/stats/PuzzleStatsTab';
 import { getConfig } from '@/config';
 import {

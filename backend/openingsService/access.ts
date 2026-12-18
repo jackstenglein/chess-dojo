@@ -1,6 +1,12 @@
 'use strict';
 
 import {
+    OpeningAccessRole,
+    OpeningCallerRole,
+    OpeningRepertoire,
+    OpeningVisibility,
+} from '@jackstenglein/chess-dojo-common/src/openings/database';
+import {
     canAdminRepertoire,
     canEditRepertoire,
     canReadRepertoire,
@@ -8,12 +14,6 @@ import {
     OpeningsEntitlementUser,
     resolveAccessRole,
 } from '@jackstenglein/chess-dojo-common/src/openings/entitlements';
-import {
-    OpeningAccessRole,
-    OpeningCallerRole,
-    OpeningRepertoire,
-    OpeningVisibility,
-} from '@jackstenglein/chess-dojo-common/src/openings/database';
 import { ApiError } from '../directoryService/api';
 import { getUser } from './database';
 

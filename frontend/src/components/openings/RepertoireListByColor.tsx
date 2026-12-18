@@ -71,7 +71,7 @@ export default function RepertoireListByColor({
                     <ListItem
                         key={`${rep.owner}/${rep.id}`}
                         secondaryAction={
-                            <Stack direction='row' alignItems='center' spacing={1}>
+                            <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
                                 <FormControlLabel
                                     control={
                                         <Switch

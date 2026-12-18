@@ -2,11 +2,11 @@ import { Chess } from '@jackstenglein/chess';
 import { normalizeOpeningFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 
 /** Opponent reply that links the board after our move to the next drill card. */
-export type OpponentReply = {
+export interface OpponentReply {
     san: string;
     from: string;
     to: string;
-};
+}
 
 /**
  * If `nextFen` is reachable from `afterOurMoveFen` by exactly one legal opponent

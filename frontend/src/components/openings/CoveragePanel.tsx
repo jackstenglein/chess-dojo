@@ -73,7 +73,7 @@ interface CoveragePanelProps {
     onShare: () => void;
 }
 
-type NodeScan = {
+interface NodeScan {
     fen: string;
     ply: number;
     order: number;
@@ -81,7 +81,7 @@ type NodeScan = {
     explorerMoves: CoverageExplorerMove[];
     positionGames: number;
     pathReach: number;
-};
+}
 
 /**
  * Seeks the live board chess to the repertoire position with the given normalized FEN.
@@ -373,10 +373,10 @@ export default function CoveragePanel({
         const completionPercent = Math.round(overall.completion * 1000) / 10;
         const existing = repertoire.coverageSummary;
         if (
-            existing &&
-            existing.moveCount === repertoire.moveCount &&
-            existing.xPercent === xPercent &&
-            Math.abs(existing.completionPercent - completionPercent) < 0.15
+            existing?.moveCount === repertoire.moveCount &&
+            existing?.xPercent === xPercent &&
+            Math.abs((existing?.completionPercent ?? 0) - completionPercent) < 0.15 &&
+            existing !== undefined
         ) {
             return;
         }

@@ -1,13 +1,6 @@
 'use client';
 
-import Board, {
-    BoardApi,
-    Chess,
-    PrimitiveMove,
-    reconcile,
-    toColor,
-    toDests,
-} from '@/board/Board';
+import Board, { BoardApi, Chess, PrimitiveMove, reconcile, toColor, toDests } from '@/board/Board';
 import { PieceSounds } from '@/board/pgn/boardTools/underboard/settings/ViewerSettings';
 import { ChessContext } from '@/board/pgn/PgnBoard';
 import { Status } from '@/board/puzzle/PuzzleBoard';
@@ -31,16 +24,16 @@ import {
 
 export type DrillBoardOrientation = 'white' | 'black';
 
-export type DrillGrade = {
+export interface DrillGrade {
     /** SM-2 quality 0–5. */
     rating: 0 | 1 | 2 | 3 | 4 | 5;
     /** True when the coach revealed the answer. */
     revealed: boolean;
     attempts: number;
     san?: string;
-};
+}
 
-export type DrillBoardStatusInfo = {
+export interface DrillBoardStatusInfo {
     status: Status;
     san?: string;
     revealed: boolean;
@@ -48,7 +41,7 @@ export type DrillBoardStatusInfo = {
     effectivePause: boolean;
     /** Repertoire comment for the solved move, if any. */
     comment: string | null;
-};
+}
 
 interface DrillCardBoardProps {
     fen: string;
@@ -110,20 +103,17 @@ export default function DrillCardBoard({
     }, [repertoirePgn, fen, solvedSan]);
     const effectivePause = shouldPauseAfterSolve(pauseMode, Boolean(comment));
 
-    const enablePlay = useCallback(
-        (boardApi: BoardApi, chessApi: Chess) => {
-            boardApi.set({
-                turnColor: toColor(chessApi),
-                movable: {
-                    color: toColor(chessApi),
-                    dests: toDests(chessApi),
-                    free: false,
-                },
-                premovable: { enabled: false },
-            });
-        },
-        [],
-    );
+    const enablePlay = useCallback((boardApi: BoardApi, chessApi: Chess) => {
+        boardApi.set({
+            turnColor: toColor(chessApi),
+            movable: {
+                color: toColor(chessApi),
+                dests: toDests(chessApi),
+                free: false,
+            },
+            premovable: { enabled: false },
+        });
+    }, []);
 
     const applyStartPosition = useCallback(
         (boardApi: BoardApi | undefined, chessApi: Chess, startFen: string) => {
@@ -178,7 +168,6 @@ export default function DrillCardBoard({
         // Unrelated jump: re-set the position (Board config fen update re-inits ground).
         setConfigFen(fen);
         applyStartPosition(board, chess, fen);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fen, bookSans, board, chess, applyStartPosition, enablePlay]);
 
     useEffect(() => {
@@ -215,8 +204,7 @@ export default function DrillCardBoard({
             const advance = () => onGraded(grade);
 
             // Animate opponent reply when the next card continues this line.
-            const reply =
-                nextFen && board ? findOpponentReplyToFen(chess.fen(), nextFen) : null;
+            const reply = nextFen && board ? findOpponentReplyToFen(chess.fen(), nextFen) : null;
             if (!reply || !board) {
                 advance();
                 return;

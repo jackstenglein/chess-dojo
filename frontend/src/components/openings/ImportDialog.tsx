@@ -219,7 +219,13 @@ export default function ImportDialog({
                                         labelId='chapter-select'
                                         label='Chapter'
                                         value={chapterIndex}
-                                        onChange={(e) => setChapterIndex(Number(e.target.value))}
+                                        onChange={(e) =>
+                                            setChapterIndex(
+                                                typeof e.target.value === 'number'
+                                                    ? e.target.value
+                                                    : Number(e.target.value),
+                                            )
+                                        }
                                     >
                                         {(selected?.chapters ?? []).map((ch, idx) => (
                                             <MenuItem key={idx} value={idx}>

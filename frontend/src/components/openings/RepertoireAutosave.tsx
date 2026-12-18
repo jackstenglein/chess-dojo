@@ -6,7 +6,7 @@ import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useDebounce } from '@/board/pgn/boardTools/boardButtons/StatusIcon';
 import { useChess } from '@/board/pgn/PgnBoard';
 import { OpeningRepertoire } from '@/database/openings';
-import { Event, EventType as ChessEventType } from '@jackstenglein/chess';
+import { EventType as ChessEventType, Event } from '@jackstenglein/chess';
 import { CloudDone, CloudOff } from '@mui/icons-material';
 import { Box, CircularProgress, IconButton, Tooltip } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';

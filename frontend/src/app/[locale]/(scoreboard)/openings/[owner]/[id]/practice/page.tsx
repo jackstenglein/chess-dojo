@@ -6,16 +6,7 @@ export const metadata: Metadata = {
     description: 'Practice your repertoire against a constrained bot.',
 };
 
-export default async function Page({
-    params,
-}: {
-    params: Promise<{ owner: string; id: string }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ owner: string; id: string }> }) {
     const { owner, id } = await params;
-    return (
-        <OpeningsPracticePage
-            owner={decodeURIComponent(owner)}
-            id={decodeURIComponent(id)}
-        />
-    );
+    return <OpeningsPracticePage owner={decodeURIComponent(owner)} id={decodeURIComponent(id)} />;
 }

@@ -10,9 +10,7 @@ import {
 import { OpeningColor } from './database';
 import { normalizeOpeningFen } from './pgnStats';
 
-const afterE4 = normalizeOpeningFen(
-    'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
-);
+const afterE4 = normalizeOpeningFen('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
 const afterNf3 = normalizeOpeningFen(
     'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 1',
 );

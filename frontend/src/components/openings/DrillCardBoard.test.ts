@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
 import { collectOurNodes } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
-import { bookSansAtFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 import { OpeningColor } from '@jackstenglein/chess-dojo-common/src/openings/database';
+import { bookSansAtFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import { describe, expect, it } from 'vitest';
 
 describe('drill position helpers', () => {
     const pgn = '1. e4 e5 2. Nf3 *';
