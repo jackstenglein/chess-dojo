@@ -1,0 +1,140 @@
+import { Box, Button, CircularProgress, LinearProgress, Stack, Typography } from '@mui/material';
+import { useEffect, useMemo, useRef } from 'react';
+import { Condensed, MUTED, ORANGE } from '../../class/sections/shared';
+import { bodyFontSx, DANGER, SUCCESS } from '../../rush/sections/parts';
+import { BoardColumn, FullScreen } from '../../rush/sections/RunScreen';
+import { puzzleToPgn, RushBoard, RushBoardApi } from '../../rush/sections/RushBoard';
+import { TOTAL_PUZZLES } from '../assessment/model';
+import { UseAssessmentResponse } from '../useAssessment';
+
+/** A solve moves on by itself after this long. A miss waits for the visitor. */
+const SOLVED_PAUSE_MS = 900;
+
+export function TestScreen({ test }: { test: UseAssessmentResponse }) {
+    const { puzzle, outcome, index, next } = test;
+    const board = useRef<RushBoardApi>(null);
+
+    const orientation = useMemo(
+        () => (puzzle ? puzzleToPgn(puzzle).orientation : 'white'),
+        [puzzle],
+    );
+
+    useEffect(() => {
+        if (outcome === 'solved') {
+            const timer = setTimeout(next, SOLVED_PAUSE_MS);
+            return () => clearTimeout(timer);
+        }
+        if (outcome === 'missed') {
+            board.current?.showSolution();
+        }
+    }, [outcome, next]);
+
+    if (test.phase === 'loading' || !puzzle) {
+        return (
+            <FullScreen label='Tactics test'>
+                <Stack sx={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 2 }}>
+                    <CircularProgress sx={{ color: ORANGE }} />
+                    <Typography sx={{ ...bodyFontSx, color: MUTED }}>
+                        Setting up the board
+                    </Typography>
+                </Stack>
+            </FullScreen>
+        );
+    }
+
+    const status =
+        outcome === 'solved'
+            ? 'Solved'
+            : outcome === 'missed'
+              ? 'Missed. Here is the solution.'
+              : `${orientation === 'white' ? 'White' : 'Black'} to move`;
+    const statusColor =
+        outcome === 'solved' ? SUCCESS : outcome === 'missed' ? DANGER : 'common.white';
+    const isLast = index + 1 >= TOTAL_PUZZLES;
+
+    return (
+        <FullScreen label='Tactics test'>
+            <BoardColumn>
+                <LinearProgress
+                    variant='determinate'
+                    value={((index + (outcome ? 1 : 0)) / TOTAL_PUZZLES) * 100}
+                    aria-label='Progress'
+                    sx={{
+                        height: 6,
+                        bgcolor: 'rgba(255,255,255,0.12)',
+                        '& .MuiLinearProgress-bar': { bgcolor: ORANGE },
+                    }}
+                />
+                <Stack
+                    direction='row'
+                    sx={{
+                        px: 2,
+                        minHeight: 48,
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                    }}
+                >
+                    <Condensed
+                        sx={{
+                            fontSize: '1.05rem',
+                            color: MUTED,
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                        }}
+                    >
+                        Puzzle {index + 1} of {TOTAL_PUZZLES}
+                    </Condensed>
+                    <Button onClick={test.quit} sx={{ minHeight: 44, mr: -1, color: MUTED }}>
+                        Quit
+                    </Button>
+                </Stack>
+                <Stack
+                    direction='row'
+                    sx={{ px: 2, pb: 1.5, minHeight: 52, alignItems: 'center', gap: 2 }}
+                >
+                    <Box role='status' sx={{ flexGrow: 1 }}>
+                        <Condensed sx={{ fontSize: '1.6rem', color: statusColor }}>
+                            {status}
+                        </Condensed>
+                    </Box>
+                    {!outcome && (
+                        <Button
+                            variant='outlined'
+                            color='inherit'
+                            onClick={test.miss}
+                            sx={{ minHeight: 44, flexShrink: 0, color: MUTED }}
+                        >
+                            I don’t see it
+                        </Button>
+                    )}
+                    {outcome === 'missed' && (
+                        <Button
+                            variant='contained'
+                            color='dojoOrange'
+                            onClick={next}
+                            sx={{ minHeight: 44, flexShrink: 0, fontWeight: 600 }}
+                        >
+                            {isLast ? 'See my rating' : 'Next puzzle'}
+                        </Button>
+                    )}
+                </Stack>
+                <Box>
+                    <RushBoard
+                        key={puzzle.id}
+                        ref={board}
+                        puzzle={puzzle}
+                        onComplete={test.solve}
+                        onWrongMove={test.miss}
+                    />
+                </Box>
+                <Typography
+                    variant='body2'
+                    sx={{ ...bodyFontSx, px: 2, pt: 1.5, color: MUTED, textAlign: 'center' }}
+                >
+                    Take your time to be sure. A miss costs more than a slow solve.
+                </Typography>
+            </BoardColumn>
+        </FullScreen>
+    );
+}
