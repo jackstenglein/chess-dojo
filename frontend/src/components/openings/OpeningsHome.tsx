@@ -4,33 +4,16 @@ import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
-import { Link } from '@/components/navigation/Link';
-import {
-    OpeningColor,
-    OpeningRepertoireSummary,
-    OpeningSuggestion,
-    moveCapForUser,
-} from '@/database/openings';
+import { OpeningRepertoireSummary, OpeningSuggestion, moveCapForUser } from '@/database/openings';
 import { Requirement } from '@/database/requirement';
 import { useRouter } from '@/i18n/navigation';
 import LoadingPage from '@/loading/LoadingPage';
 import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
-import {
-    Alert,
-    Button,
-    Container,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    MenuItem,
-    Stack,
-    TextField,
-    Typography,
-} from '@mui/material';
+import { Alert, Container, Stack, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import MoveBudgetMeter from './MoveBudgetMeter';
+import OpeningsHomeActions from './OpeningsHomeActions';
 import RepertoireListByColor from './RepertoireListByColor';
 import SuggestedRepertoires from './SuggestedRepertoires';
 
@@ -56,10 +39,6 @@ export default function OpeningsHome() {
     const { user } = useAuth();
     const listRequest = useRequest<OpeningRepertoireSummary[]>();
     const mutateRequest = useRequest();
-    const [createOpen, setCreateOpen] = useState(false);
-    const [name, setName] = useState('');
-    const [color, setColor] = useState<OpeningColor>('white');
-    const [visibility, setVisibility] = useState<'public' | 'private'>('public');
     const [upsellAction, setUpsellAction] = useState<string | null>(null);
     const entitlementsCap = moveCapForUser(user);
     const [colorCaps, setColorCaps] = useState<{
@@ -130,34 +109,6 @@ export default function OpeningsHome() {
             .catch((err) => mutateRequest.onFailure(err));
     };
 
-    const onCreate = () => {
-        if (!name.trim()) {
-            return;
-        }
-        if (visibility === 'private' && colorCaps[color] !== null) {
-            setUpsellAction(RestrictedAction.OpeningsPrivate);
-            return;
-        }
-        mutateRequest.onStart();
-        api.createOpening({ name: name.trim(), color, active: true, visibility })
-            .then((resp) => {
-                trackEvent(EventType.CreateOpeningRepertoire, {
-                    color,
-                    visibility,
-                });
-                setColorCaps((prev) => ({
-                    ...prev,
-                    [color]: resp.data.colorCap,
-                }));
-                mutateRequest.onSuccess();
-                setCreateOpen(false);
-                setName('');
-                setVisibility('public');
-                refresh();
-            })
-            .catch(onCreateFailure);
-    };
-
     const onCreateFailure = (err: unknown) => {
         const message = openingsApiPublicMessage(err);
         if (message.toLowerCase().includes('budget') || message.toLowerCase().includes('cap')) {
@@ -220,17 +171,16 @@ export default function OpeningsHome() {
                 }}
             >
                 <Typography variant='h4'>Openings</Typography>
-                <Stack direction='row' spacing={1}>
-                    <Button component={Link} href='/openings/shared' variant='outlined'>
-                        Shared with me
-                    </Button>
-                    <Button component={Link} href='/openings/drill' variant='outlined'>
-                        Drill
-                    </Button>
-                    <Button variant='contained' onClick={() => setCreateOpen(true)}>
-                        New repertoire
-                    </Button>
-                </Stack>
+                <OpeningsHomeActions
+                    colorCaps={colorCaps}
+                    onCreated={(resp) => {
+                        setColorCaps((prev) => ({
+                            ...prev,
+                            [resp.repertoire.color]: resp.colorCap,
+                        }));
+                        refresh();
+                    }}
+                />
             </Stack>
 
             {(colorCaps.white !== null || colorCaps.black !== null) && (
@@ -271,50 +221,6 @@ export default function OpeningsHome() {
                 />
             </Stack>
 
-            <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth='xs'>
-                <DialogTitle>New repertoire</DialogTitle>
-                <DialogContent>
-                    <Stack spacing={2} sx={{ mt: 1 }}>
-                        <TextField
-                            label='Name'
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            autoFocus
-                            fullWidth
-                        />
-                        <TextField
-                            select
-                            label='Color'
-                            value={color}
-                            onChange={(e) => setColor(e.target.value as OpeningColor)}
-                            fullWidth
-                        >
-                            <MenuItem value='white'>White</MenuItem>
-                            <MenuItem value='black'>Black</MenuItem>
-                        </TextField>
-                        <TextField
-                            select
-                            label='Visibility'
-                            value={visibility}
-                            onChange={(e) => setVisibility(e.target.value as 'public' | 'private')}
-                            fullWidth
-                        >
-                            <MenuItem value='public'>Public</MenuItem>
-                            <MenuItem value='private'>Private (Core+)</MenuItem>
-                        </TextField>
-                    </Stack>
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
-                    <Button
-                        variant='contained'
-                        onClick={onCreate}
-                        disabled={!name.trim() || mutateRequest.isLoading()}
-                    >
-                        Create
-                    </Button>
-                </DialogActions>
-            </Dialog>
             <UpsellDialog
                 open={!!upsellAction}
                 onClose={() => setUpsellAction(null)}

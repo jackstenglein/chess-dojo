@@ -306,7 +306,10 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                             </DirectoryCacheProvider>
                         </TabPanel>
                         <TabPanel value='openings' sx={{ px: 0, pl: { lg: 1 } }}>
-                            <ProfileOpeningsSection username={user.username} />
+                            <ProfileOpeningsSection
+                                username={user.username}
+                                isOwnProfile={currentUserProfile}
+                            />
                         </TabPanel>
                         <TabPanel value='results' sx={{ px: 0, pl: { lg: 1 } }}>
                             {showResultsTab && <ResultsTab user={user} />}
