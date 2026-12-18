@@ -458,6 +458,25 @@ describe('reported ratings', () => {
         );
     });
 
+    it('rates Middlegames as the average of themes and mates, with matching limits', () => {
+        // Two themes misses and one mates miss, every solve fast at the top.
+        const responses: AssessmentResponse[] = AREA_ORDER.map((area, index) => ({
+            area,
+            puzzleId: `mix-${index}`,
+            rating: 2500,
+            solverMoves: 2,
+            solved: ![0, 2, 5].includes(index),
+            seconds: 1,
+            referenceSeconds: 20,
+        }));
+        const result = estimate(responses);
+        const themes = areaOf(result, 'themes').rating;
+        const mates = areaOf(result, 'mates').rating;
+        expect(themes).toBeLessThanOrEqual(MAX_REPORTED_RATING - 2 * 2 * MISS_CEILING_STEP);
+        expect(mates).toBeLessThanOrEqual(MAX_REPORTED_RATING - 2 * MISS_CEILING_STEP);
+        expect(result.overall.rating).toBe(Math.round((themes + mates) / 2));
+    });
+
     it('never reports a rating below the floor, even after missing everything', () => {
         const responses: AssessmentResponse[] = AREA_ORDER.map((area, index) => ({
             area,

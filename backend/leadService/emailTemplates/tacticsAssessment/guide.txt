@@ -4,7 +4,7 @@ Hi there,
 
 Thanks for taking the ChessDojo tactics test. Your provisional {{ratingName}} is {{overall}}: {{breakdown}}.
 
-Read the Guide to Tactics: https://www.chessdojo.club/learn/guides
+Read the Guide to Tactics: https://www.chessdojo.club/learn/guides/tactics
 
 Your code for {{percentOff}}% off a ChessDojo membership: {{code}}
 
