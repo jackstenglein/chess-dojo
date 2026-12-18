@@ -56,10 +56,11 @@ async function fromGame(
         });
     }
 
-    const gamePgn = await loadGamePgn(request);
+    const loaded = await loadGame(request);
     let gameSans: string[];
+    let gameChess: Chess;
     try {
-        const gameChess = new Chess({ pgn: gamePgn });
+        gameChess = new Chess({ pgn: loaded.pgn });
         gameSans = gameChess
             .history()
             .slice(0, request.throughPly)
@@ -87,7 +88,10 @@ async function fromGame(
         }
     }
 
-    const linkComment = gameLinkComment(request);
+    const linkComment = gameLinkComment(request, {
+        white: loaded.headers?.White ?? gameChess.header().getRawValue('White'),
+        black: loaded.headers?.Black ?? gameChess.header().getRawValue('Black'),
+    });
     const pgnToWrite = mergeSansIntoTree(existing.pgn, gameSans, linkComment);
 
     return updateRepertoire(request.targetOwner, request.targetId, callerUsername, {
@@ -95,7 +99,12 @@ async function fromGame(
     });
 }
 
-async function loadGamePgn(request: FromGameRequest): Promise<string> {
+interface LoadedGame {
+    pgn: string;
+    headers?: Record<string, string>;
+}
+
+async function loadGame(request: FromGameRequest): Promise<LoadedGame> {
     if ('externalUrl' in request.game) {
         throw new ApiError({
             statusCode: 400,
@@ -115,18 +124,52 @@ async function loadGamePgn(request: FromGameRequest): Promise<string> {
     if (!output.Item) {
         throw new ApiError({ statusCode: 404, publicMessage: 'Game not found' });
     }
-    const game = unmarshall(output.Item) as { pgn?: string };
+    const game = unmarshall(output.Item) as {
+        pgn?: string;
+        headers?: Record<string, string>;
+    };
     if (!game.pgn) {
         throw new ApiError({ statusCode: 400, publicMessage: 'Game has no PGN' });
     }
-    return game.pgn;
+    return { pgn: game.pgn, headers: game.headers };
 }
 
-function gameLinkComment(request: FromGameRequest): string {
+/**
+ * Markdown citation for a Dojo game, e.g.
+ * `[Alice - Bob](https://www.chessdojo.club/games/1800-1900/abc)`.
+ * Path shape matches the prior `/games/{cohort}/{id}` comment; host comes from
+ * `frontendHost` (same pattern as PGN merge citations).
+ */
+export function buildFromGameCitationComment(options: {
+    white?: string;
+    black?: string;
+    cohort: string;
+    id: string;
+    host?: string;
+}): string {
+    const escape = (text: string) => text.replace(/[\\[\]]/g, '\\$&');
+    const white = escape(options.white?.trim() || 'NN');
+    const black = escape(options.black?.trim() || 'NN');
+    const host = (options.host ?? process.env.frontendHost ?? 'https://www.chessdojo.club').replace(
+        /\/$/,
+        '',
+    );
+    return `[${white} - ${black}](${host}/games/${options.cohort}/${options.id})`;
+}
+
+function gameLinkComment(
+    request: FromGameRequest,
+    players: { white?: string; black?: string },
+): string {
     if ('externalUrl' in request.game) {
         return request.game.externalUrl;
     }
-    return `Dojo game: /games/${request.game.cohort}/${request.game.id}`;
+    return buildFromGameCitationComment({
+        white: players.white,
+        black: players.black,
+        cohort: request.game.cohort,
+        id: request.game.id,
+    });
 }
 
 /**

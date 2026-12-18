@@ -289,6 +289,8 @@ functions:
 
   fromGame:
     handler: fromGame.handler
+    environment:
+      frontendHost: ${file(../config-${sls:stage}.yml):frontendHost}
     events:
       - httpApi:
           path: /openings/{owner}/{id}/from-game
