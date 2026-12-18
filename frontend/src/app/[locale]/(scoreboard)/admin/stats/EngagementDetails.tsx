@@ -936,7 +936,7 @@ function LifetimeTotals({ lifetime }: { lifetime: AdminLifetime }) {
     return (
         <Section
             title='All time, while subscribed'
-            subtitle={`What members did while they had a paid subscription, since the Dojo began. Not affected by the range or the Free and Paid filters. Rebuilt every night; last on ${formatPeriodLong(lifetime.builtAt.slice(0, 10), 'day')}.`}
+            subtitle={`What members did while they had a paid subscription, since the Dojo began. Not affected by the range or the Free and Paid filters. Rebuilt every night; counted through ${formatPeriodLong(lifetime.builtAt.slice(0, 10), 'day')}.`}
         >
             <Grid container spacing={2} data-testid='admin-engagement-lifetime'>
                 <Tile

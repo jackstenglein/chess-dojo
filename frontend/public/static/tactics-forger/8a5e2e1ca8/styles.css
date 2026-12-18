@@ -162,7 +162,6 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; min-width: 0;
   .rung-count { display: none; }
   .rung-sets { gap: 3px; }
   .node-stars { display: none; }
-  .stats .stat:nth-child(2) { display: none; }
   .xpbar { width: 60px; }
 }
 
@@ -1211,7 +1210,9 @@ html.embed .nav { margin-left: 0; }
 .rv-head small { display: block; margin-top: 2px; }
 .rv-x { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; }
 .rv-x:hover { color: var(--text); }
-.rv-board { width: 100%; }
+/* flex: none: Safari (iPhone) shrinks a square flex item's height when the card is short of room, and a
+   non-square board puts the pieces off their squares. The card scrolls instead. */
+.rv-board { width: 100%; flex: none; }
 .rv-nav { display: flex; justify-content: center; gap: 6px; }
 .rv-moves { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .rv-mv { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }

@@ -39,6 +39,7 @@ import {
     decodeFacts,
     emptyUsage,
     encodeFacts,
+    endOfLastFullDay,
     queryUsage,
     UsageEntry,
     UsageFacts,
@@ -162,7 +163,7 @@ export const getUsageHandler: APIGatewayProxyHandlerV2 = async (event) => {
         const response: GetAdminUsageResponse = facts
             ? {
                   builtAt: facts.builtAt,
-                  ...queryUsage(facts, query, new Date()),
+                  ...queryUsage(facts, query, new Date(facts.builtAt)),
                   scorecard: usageScorecard(facts),
               }
             : emptyUsage(query);
@@ -206,7 +207,10 @@ async function loadFacts(): Promise<UsageFacts | undefined> {
  * saves them for the usage endpoint.
  */
 export const buildUsageHandler = async () => {
-    const now = new Date();
+    const startedAt = new Date();
+    // Counts whole days only: the build runs just after midnight UTC, so the
+    // day that has just begun would show as an almost empty newest day.
+    const now = endOfLastFullDay(startedAt);
     const [requirements, starterRequirements] = await Promise.all([
         listRequirements(),
         listStarterRequirements(),
@@ -269,7 +273,7 @@ export const buildUsageHandler = async () => {
         members: facts.userKinds.length,
         tasks: facts.tasks.length,
         bytes: body.length,
-        seconds: (Date.now() - now.getTime()) / 1000,
+        seconds: (Date.now() - startedAt.getTime()) / 1000,
     });
 
     if (lifetime) {
