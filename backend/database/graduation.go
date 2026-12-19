@@ -153,6 +153,35 @@ func (repo *dynamoRepository) ListGraduationsByOwner(username, startKey string) 
 	return graduations, lastKey, nil
 }
 
+// ListYearReviewGraduationsByOwner returns the owner's graduations with only the
+// fields needed to compute year-end cohort and graduations during the period.
+// The table key is previousCohort, so every graduation is still read; the
+// projection drops progress maps, comments, and rating histories.
+func (repo *dynamoRepository) ListYearReviewGraduationsByOwner(username, startKey string) ([]Graduation, string, error) {
+	input := yearReviewGraduationQueryInput(username)
+
+	var graduations []Graduation
+	lastKey, err := repo.query(input, startKey, &graduations)
+	if err != nil {
+		return nil, "", err
+	}
+	return graduations, lastKey, nil
+}
+
+func yearReviewGraduationQueryInput(username string) *dynamodb.QueryInput {
+	return &dynamodb.QueryInput{
+		KeyConditionExpression: new("#username = :username"),
+		ProjectionExpression:   new("username, previousCohort, newCohort, createdAt"),
+		ExpressionAttributeNames: map[string]*string{
+			"#username": new("username"),
+		},
+		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
+			":username": {S: new(username)},
+		},
+		TableName: new(graduationTable),
+	}
+}
+
 // ListGraduationsByDate returns a list of graduations more recent than the provided date.
 func (repo *dynamoRepository) ListGraduationsByDate(date, startKey string) ([]Graduation, string, error) {
 	input := &dynamodb.QueryInput{

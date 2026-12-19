@@ -8,6 +8,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/log"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/database"
@@ -23,7 +24,18 @@ var (
 	ACTIVE_DEADLINE = PERIOD + "-10-01"
 )
 
-var repository = database.DynamoDB
+type calculateRepository interface {
+	ScanUsers(startKey string) ([]*database.User, string, error)
+	ScanRequirements(cohort database.DojoCohort, startKey string) ([]*database.Requirement, string, error)
+	ListYearReviewGraduationsByOwner(username, startKey string) ([]database.Graduation, string, error)
+	ListGamesByOwner(isOwner bool, owner, startDate, endDate, startKey string) ([]*database.Game, string, error)
+	ListTimelineEntriesForYearReview(owner, startDate, endDate, startKey string) ([]*database.TimelineEntry, string, error)
+	PutYearReviews(reviews []*database.YearReview) (int, error)
+}
+
+var repository calculateRepository = database.DynamoDB
+
+const defaultWorkers = 8
 
 type percentileTrackers struct {
 	ratings    map[string]map[database.DojoCohort][]float32
@@ -61,6 +73,7 @@ func main() {
 
 	period := flag.String("period", PERIOD, "year to calculate, for example 2025")
 	env := flag.String("env", ENV, "environment label used for the JSON dump")
+	workers := flag.Int("workers", defaultWorkers, "number of users to process concurrently")
 	flag.Parse()
 	if err := setPeriod(*period); err != nil {
 		log.Errorf("Invalid period: %v", err)
@@ -70,6 +83,9 @@ func main() {
 	if ENV == "" {
 		log.Errorf("env variable is required")
 		os.Exit(1)
+	}
+	if *workers < 1 {
+		*workers = 1
 	}
 
 	requirements, err := fetchRequirements()
@@ -95,15 +111,7 @@ func main() {
 		}
 
 		log.Infof("Processing %d users", len(users))
-		for _, u := range users {
-			review, err := processUser(u, dojoRequirements)
-			if err != nil {
-				log.Errorf("Failed to process user %s: %v", u.Username, err)
-			} else if review != nil {
-				reviews = append(reviews, review)
-				recordPercentiles(u, review)
-			}
-		}
+		reviews = append(reviews, collectReviews(users, dojoRequirements, *workers)...)
 	}
 
 	log.Debugf("Calculating percentiles for %d reviews", len(reviews))
@@ -287,6 +295,64 @@ func ownerPlayedBlack(user *database.User, game *database.Game) bool {
 	return displayName != "" && displayName == black
 }
 
+type userReviewResult struct {
+	user   *database.User
+	review *database.YearReview
+	err    error
+}
+
+func collectReviews(users []*database.User, dojoRequirements map[string]*database.Requirement, workers int) []*database.YearReview {
+	if workers < 1 {
+		workers = 1
+	}
+
+	jobs := make(chan *database.User)
+	results := make(chan userReviewResult)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for user := range jobs {
+				review, err := processUserSafe(user, dojoRequirements)
+				results <- userReviewResult{user: user, review: review, err: err}
+			}
+		}()
+	}
+
+	go func() {
+		for _, user := range users {
+			jobs <- user
+		}
+		close(jobs)
+		wg.Wait()
+		close(results)
+	}()
+
+	var reviews []*database.YearReview
+	for result := range results {
+		if result.err != nil {
+			log.Errorf("Failed to process user %s: %v", result.user.Username, result.err)
+			continue
+		}
+		if result.review != nil {
+			reviews = append(reviews, result.review)
+			recordPercentiles(result.user, result.review)
+		}
+	}
+	return reviews
+}
+
+func processUserSafe(user *database.User, dojoRequirements map[string]*database.Requirement) (review *database.YearReview, err error) {
+	defer func() {
+		if x := recover(); x != nil {
+			err = fmt.Errorf("panic processing user %s: %v", user.Username, x)
+			review = nil
+		}
+	}()
+	return processUser(user, dojoRequirements)
+}
+
 func processUser(user *database.User, dojoRequirements map[string]*database.Requirement) (*database.YearReview, error) {
 	if !user.HasCreatedProfile || user.Ratings == nil || !user.DojoCohort.IsValid() {
 		log.Debugf("Skipping user %s because they have not created profile", user.Username)
@@ -305,18 +371,32 @@ func processUser(user *database.User, dojoRequirements map[string]*database.Requ
 		Graduations:   []database.DojoCohort{},
 	}
 
-	if err := processGraduations(user, &yearReview); err != nil {
-		return nil, err
-	}
-
+	var graduationsErr, gamesErr, timelineErr error
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		graduationsErr = processGraduations(user, &yearReview)
+	}()
+	go func() {
+		defer wg.Done()
+		gamesErr = processGames(user, &yearReview)
+	}()
+	go func() {
+		defer wg.Done()
+		timelineErr = processTimeline(user, &yearReview, dojoRequirements)
+	}()
 	processRatings(user, &yearReview)
+	wg.Wait()
 
-	if err := processGames(user, &yearReview); err != nil {
-		return nil, err
+	if graduationsErr != nil {
+		return nil, graduationsErr
 	}
-
-	if err := processTimeline(user, &yearReview, dojoRequirements); err != nil {
-		return nil, err
+	if gamesErr != nil {
+		return nil, gamesErr
+	}
+	if timelineErr != nil {
+		return nil, timelineErr
 	}
 	return &yearReview, nil
 }
@@ -438,7 +518,7 @@ func processGraduations(user *database.User, review *database.YearReview) error 
 
 	for ok := true; ok; ok = startKey != "" {
 		var graduations []database.Graduation
-		graduations, startKey, err = repository.ListGraduationsByOwner(user.Username, startKey)
+		graduations, startKey, err = repository.ListYearReviewGraduationsByOwner(user.Username, startKey)
 		if err != nil {
 			return err
 		}
@@ -538,7 +618,7 @@ func processTimeline(user *database.User, review *database.YearReview, requireme
 	var err error
 
 	for ok := true; ok; ok = startKey != "" {
-		timeline, startKey, err = repository.ListTimelineEntries(user.Username, startKey)
+		timeline, startKey, err = repository.ListTimelineEntriesForYearReview(user.Username, START_DATE, END_DATE, startKey)
 		if err != nil {
 			return err
 		}
