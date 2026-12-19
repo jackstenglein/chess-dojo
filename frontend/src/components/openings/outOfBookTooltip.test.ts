@@ -35,7 +35,7 @@ describe('outOfBookTooltipLines', () => {
                 bookSans: [],
             }),
         ).toEqual([
-            'This was the first deviation from your repertoire.',
+            'Your repertoire ends on the previous move.',
             'Right-click this move to add it to a repertoire.',
         ]);
     });
