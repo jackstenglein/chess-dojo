@@ -17,6 +17,7 @@ type fakeCalculateRepository struct {
 	graduationOwners []string
 	gameOwners       []string
 	failGamesFor     string
+	putCalls         int
 	inFlight         atomic.Int32
 	maxInFlight      atomic.Int32
 	delay            time.Duration
@@ -92,6 +93,9 @@ func (f *fakeCalculateRepository) ListTimelineEntriesForYearReview(owner, startD
 }
 
 func (f *fakeCalculateRepository) PutYearReviews(reviews []*database.YearReview) (int, error) {
+	f.mu.Lock()
+	f.putCalls++
+	f.mu.Unlock()
 	return len(reviews), nil
 }
 
@@ -136,9 +140,13 @@ func TestCollectReviewsProcessesUsersConcurrently(t *testing.T) {
 	})
 
 	users := []*database.User{testUser("alice"), testUser("bob"), testUser("carol"), testUser("dave")}
-	reviews := collectReviews(users, map[string]*database.Requirement{}, 4)
+	page := collectReviews(users, map[string]*database.Requirement{}, 4)
+	reviews := page.reviews
 	if len(reviews) != 4 {
 		t.Fatalf("reviews = %d; want 4", len(reviews))
+	}
+	if len(page.failed) != 0 {
+		t.Fatalf("failed users = %v; want none", page.failed)
 	}
 	if fake.maxInFlight.Load() < 2 {
 		t.Fatalf("max in-flight Dynamo calls = %d; want concurrent processing", fake.maxInFlight.Load())
@@ -162,12 +170,69 @@ func TestCollectReviewsSkipsFailedUsers(t *testing.T) {
 		repository = original
 	})
 
-	reviews := collectReviews([]*database.User{testUser("alice"), testUser("bob")}, map[string]*database.Requirement{}, 2)
-	if len(reviews) != 1 {
-		t.Fatalf("reviews = %d; want 1", len(reviews))
+	page := collectReviews([]*database.User{testUser("alice"), testUser("bob")}, map[string]*database.Requirement{}, 2)
+	if len(page.reviews) != 1 {
+		t.Fatalf("reviews = %d; want 1", len(page.reviews))
 	}
-	if reviews[0].Username != "alice" {
-		t.Fatalf("remaining review = %s; want alice", reviews[0].Username)
+	if page.reviews[0].Username != "alice" {
+		t.Fatalf("remaining review = %s; want alice", page.reviews[0].Username)
+	}
+	if len(page.failed) != 1 || page.failed[0] != "bob" {
+		t.Fatalf("failed users = %v; want [bob]", page.failed)
+	}
+}
+
+func TestCollectReviewsCountsSkippedUsers(t *testing.T) {
+	original := repository
+	repository = &fakeCalculateRepository{}
+	t.Cleanup(func() {
+		repository = original
+	})
+
+	skipped := testUser("skip")
+	skipped.HasCreatedProfile = false
+	page := collectReviews([]*database.User{testUser("alice"), skipped}, map[string]*database.Requirement{}, 2)
+	if len(page.reviews) != 1 {
+		t.Fatalf("reviews = %d; want 1", len(page.reviews))
+	}
+	if page.skipped != 1 {
+		t.Fatalf("skipped = %d; want 1", page.skipped)
+	}
+}
+
+func TestRequireStage(t *testing.T) {
+	t.Setenv("stage", "")
+	if err := requireStage(); err == nil {
+		t.Fatal("expected missing stage to fail")
+	}
+
+	t.Setenv("stage", "dev")
+	if err := requireStage(); err != nil {
+		t.Fatalf("requireStage error: %v", err)
+	}
+}
+
+func TestSaveReviewsDryRunSkipsDatabaseWrite(t *testing.T) {
+	original := repository
+	fake := &fakeCalculateRepository{}
+	repository = fake
+	t.Cleanup(func() {
+		repository = original
+	})
+
+	reviews := []*database.YearReview{{Username: "alice", Period: "2025"}}
+	if err := saveReviews(reviews, true); err != nil {
+		t.Fatalf("dry-run saveReviews error: %v", err)
+	}
+	if fake.putCalls != 0 {
+		t.Fatalf("PutYearReviews calls = %d; want 0 on dry-run", fake.putCalls)
+	}
+
+	if err := saveReviews(reviews, false); err != nil {
+		t.Fatalf("saveReviews error: %v", err)
+	}
+	if fake.putCalls != 1 {
+		t.Fatalf("PutYearReviews calls = %d; want 1", fake.putCalls)
 	}
 }
 

@@ -75,6 +75,7 @@ func main() {
 	period := flag.String("period", PERIOD, "year to calculate, for example 2025")
 	env := flag.String("env", ENV, "environment label used for the JSON dump")
 	workers := flag.Int("workers", defaultWorkers, "number of users to process concurrently")
+	dryRun := flag.Bool("dry-run", false, "calculate reviews and write the JSON dump without saving to DynamoDB")
 	flag.Parse()
 	if err := setPeriod(*period); err != nil {
 		log.Errorf("Invalid period: %v", err)
@@ -83,6 +84,10 @@ func main() {
 	ENV = *env
 	if ENV == "" {
 		log.Errorf("env variable is required")
+		os.Exit(1)
+	}
+	if err := requireStage(); err != nil {
+		log.Errorf("%v", err)
 		os.Exit(1)
 	}
 	if *workers < 1 {
@@ -100,6 +105,7 @@ func main() {
 	}
 
 	var reviews []*database.YearReview
+	stats := runStats{}
 	log.Debug("Scanning users")
 
 	var users []*database.User
@@ -111,9 +117,14 @@ func main() {
 			os.Exit(1)
 		}
 
+		stats.scanned += len(users)
 		log.Infof("Processing %d users", len(users))
-		reviews = append(reviews, collectReviews(users, dojoRequirements, *workers)...)
+		page := collectReviews(users, dojoRequirements, *workers)
+		reviews = append(reviews, page.reviews...)
+		stats.skipped += page.skipped
+		stats.failed = append(stats.failed, page.failed...)
 	}
+	stats.succeeded = len(reviews)
 
 	log.Debugf("Calculating percentiles for %d reviews", len(reviews))
 	sortPercentileDatasets()
@@ -138,14 +149,63 @@ func main() {
 		os.Exit(1)
 	}
 
-	success, err := repository.PutYearReviews(reviews)
-	if err != nil {
-		log.Errorf("Error while saving. Only %d saved. %v", success, err)
+	if err := saveReviews(reviews, *dryRun); err != nil {
+		log.Errorf("%v", err)
 		os.Exit(1)
 	}
-	log.Debugf("Saved %d reviews", success)
 
 	printTotalDojoStats(reviews)
+	printRunSummary(stats, *dryRun)
+	if len(stats.failed) > 0 {
+		os.Exit(1)
+	}
+}
+
+func requireStage() error {
+	if os.Getenv("stage") == "" {
+		return fmt.Errorf("stage environment variable is required")
+	}
+	return nil
+}
+
+func saveReviews(reviews []*database.YearReview, dryRun bool) error {
+	if dryRun {
+		log.Infof("Dry run: skipped DynamoDB write of %d reviews", len(reviews))
+		return nil
+	}
+
+	success, err := repository.PutYearReviews(reviews)
+	if err != nil {
+		return fmt.Errorf("error while saving. Only %d saved: %w", success, err)
+	}
+	log.Debugf("Saved %d reviews", success)
+	return nil
+}
+
+type runStats struct {
+	scanned   int
+	succeeded int
+	skipped   int
+	failed    []string
+}
+
+func printRunSummary(stats runStats, dryRun bool) {
+	sort.Strings(stats.failed)
+	mode := "saved"
+	if dryRun {
+		mode = "dry-run"
+	}
+	log.Infof(
+		"Year review run summary: scanned=%d succeeded=%d skipped=%d failed=%d mode=%s",
+		stats.scanned,
+		stats.succeeded,
+		stats.skipped,
+		len(stats.failed),
+		mode,
+	)
+	if len(stats.failed) > 0 {
+		log.Errorf("Partial run: failed users: %s", strings.Join(stats.failed, ", "))
+	}
 }
 
 func setPeriod(period string) error {
@@ -303,7 +363,13 @@ type userReviewResult struct {
 	err    error
 }
 
-func collectReviews(users []*database.User, dojoRequirements map[string]*database.Requirement, workers int) []*database.YearReview {
+type collectResult struct {
+	reviews []*database.YearReview
+	skipped int
+	failed  []string
+}
+
+func collectReviews(users []*database.User, dojoRequirements map[string]*database.Requirement, workers int) collectResult {
 	if workers < 1 {
 		workers = 1
 	}
@@ -331,18 +397,21 @@ func collectReviews(users []*database.User, dojoRequirements map[string]*databas
 		close(results)
 	}()
 
-	var reviews []*database.YearReview
-	for result := range results {
-		if result.err != nil {
-			log.Errorf("Failed to process user %s: %v", result.user.Username, result.err)
+	result := collectResult{}
+	for item := range results {
+		if item.err != nil {
+			log.Errorf("Failed to process user %s: %v", item.user.Username, item.err)
+			result.failed = append(result.failed, item.user.Username)
 			continue
 		}
-		if result.review != nil {
-			reviews = append(reviews, result.review)
-			recordPercentiles(result.user, result.review)
+		if item.review != nil {
+			result.reviews = append(result.reviews, item.review)
+			recordPercentiles(item.user, item.review)
+			continue
 		}
+		result.skipped++
 	}
-	return reviews
+	return result
 }
 
 func processUserSafe(user *database.User, dojoRequirements map[string]*database.Requirement) (review *database.YearReview, err error) {
