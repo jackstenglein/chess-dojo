@@ -158,6 +158,102 @@ func isUserActive(user *database.User) bool {
 	return user.UpdatedAt >= ACTIVE_DEADLINE
 }
 
+func timestampDate(value string) string {
+	if len(value) >= 10 {
+		return value[:10]
+	}
+	return value
+}
+
+func inPeriod(value string) bool {
+	date := timestampDate(value)
+	return date >= START_DATE && date <= END_DATE
+}
+
+func ratingAtYearEnd(history []database.RatingHistory, currentRating int) int {
+	lastInPeriod := 0
+	sawAfterPeriod := false
+	for _, item := range history {
+		date := timestampDate(item.Date)
+		if date <= END_DATE {
+			if item.Rating > 0 {
+				lastInPeriod = item.Rating
+			}
+			continue
+		}
+		sawAfterPeriod = true
+	}
+	if sawAfterPeriod {
+		return lastInPeriod
+	}
+	return currentRating
+}
+
+func clipHistory(history []database.RatingHistory, startIdx int, endDate string) []database.RatingHistory {
+	if startIdx < 0 {
+		startIdx = 0
+	}
+	if startIdx >= len(history) {
+		return nil
+	}
+
+	endIdx := startIdx
+	for i := startIdx; i < len(history); i++ {
+		if timestampDate(history[i].Date) <= endDate {
+			endIdx = i + 1
+		}
+	}
+	if endIdx <= startIdx {
+		return nil
+	}
+	return history[startIdx:endIdx]
+}
+
+func playerName(game *database.Game, white bool) string {
+	name := game.Black
+	header := "Black"
+	if white {
+		name = game.White
+		header = "White"
+	}
+	if name == "" && game.Headers != nil {
+		name = game.Headers[header]
+	}
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+func ownerPlayedBlack(user *database.User, game *database.Game) bool {
+	white := playerName(game, true)
+	black := playerName(game, false)
+
+	matchedWhite := false
+	matchedBlack := false
+	for _, rating := range user.Ratings {
+		if rating == nil {
+			continue
+		}
+		username := strings.ToLower(strings.TrimSpace(rating.Username))
+		if username == "" {
+			continue
+		}
+		if username == white {
+			matchedWhite = true
+		}
+		if username == black {
+			matchedBlack = true
+		}
+	}
+	if matchedWhite {
+		return false
+	}
+	if matchedBlack {
+		return true
+	}
+
+	displayName := strings.ToLower(strings.TrimSpace(user.DisplayName))
+	return displayName != "" && displayName == black
+}
+
 func processUser(user *database.User, dojoRequirements map[string]*database.Requirement) (*database.YearReview, error) {
 	if !user.HasCreatedProfile || user.Ratings == nil || !user.DojoCohort.IsValid() {
 		log.Debugf("Skipping user %s because they have not created profile", user.Username)
@@ -230,7 +326,7 @@ func processRatings(user *database.User, review *database.YearReview) {
 
 		startIdx := 0
 		for idx, item := range history {
-			if item.Date >= START_DATE {
+			if timestampDate(item.Date) >= START_DATE {
 				if idx == 0 {
 					startRating = item.Rating
 				} else {
@@ -246,6 +342,12 @@ func processRatings(user *database.User, review *database.YearReview) {
 			startIdx = len(history) - 1
 		}
 
+		yearEndRating := ratingAtYearEnd(history, currentRating)
+		if yearEndRating <= 0 {
+			continue
+		}
+		clippedHistory := clipHistory(history, startIdx, END_DATE)
+
 		username := user.Ratings[rs].Username
 		if user.Ratings[rs].HideUsername {
 			username = ""
@@ -257,10 +359,10 @@ func processRatings(user *database.User, review *database.YearReview) {
 			IsPreferred: isPreferred,
 			StartRating: startRating,
 			CurrentRating: database.YearReviewIntData{
-				Value: currentRating,
+				Value: yearEndRating,
 			},
-			RatingChange: currentRating - startRating,
-			History:      history[startIdx:],
+			RatingChange: yearEndRating - startRating,
+			History:      clippedHistory,
 		}
 
 		if rs.IsCustom() {
@@ -272,11 +374,11 @@ func processRatings(user *database.User, review *database.YearReview) {
 		}
 
 		if isUserActive(user) {
-			percentiles.ratings[string(rs)][database.AllCohorts] = append(percentiles.ratings[string(rs)][database.AllCohorts], float32(currentRating))
-			percentiles.ratings[string(rs)][user.DojoCohort] = append(percentiles.ratings[string(rs)][user.DojoCohort], float32(currentRating))
+			percentiles.ratings[string(rs)][database.AllCohorts] = append(percentiles.ratings[string(rs)][database.AllCohorts], float32(yearEndRating))
+			percentiles.ratings[string(rs)][user.DojoCohort] = append(percentiles.ratings[string(rs)][user.DojoCohort], float32(yearEndRating))
 
 			if isPreferred {
-				normalizedRating := getNormalizedRating(currentRating, rs)
+				normalizedRating := getNormalizedRating(yearEndRating, rs)
 				percentiles.ratings[PREFERRED][database.AllCohorts] = append(percentiles.ratings[PREFERRED][database.AllCohorts], normalizedRating)
 				percentiles.ratings[PREFERRED][user.DojoCohort] = append(percentiles.ratings[PREFERRED][user.DojoCohort], normalizedRating)
 			}
@@ -296,7 +398,7 @@ func processGraduations(user *database.User, review *database.YearReview) error 
 		}
 
 		for _, grad := range graduations {
-			if grad.CreatedAt >= START_DATE {
+			if inPeriod(grad.CreatedAt) {
 				review.Graduations = append(review.Graduations, grad.PreviousCohort)
 			}
 		}
@@ -326,7 +428,11 @@ func processGames(user *database.User, review *database.YearReview) error {
 				review.Total.Games.ByPeriod[month] += 1
 			}
 
-			result := g.Headers["Result"]
+			result := ""
+			if g.Headers != nil {
+				result = g.Headers["Result"]
+			}
+			playedBlack := ownerPlayedBlack(user, g)
 			if result == "1/2-1/2" {
 				if g.Unlisted {
 					review.Total.Games.DrawHidden += 1
@@ -334,7 +440,7 @@ func processGames(user *database.User, review *database.YearReview) error {
 					review.Total.Games.Draw.Value += 1
 				}
 			} else if result == "1-0" {
-				if g.Orientation == "black" {
+				if playedBlack {
 					if g.Unlisted {
 						review.Total.Games.LossHidden += 1
 					} else {
@@ -348,7 +454,7 @@ func processGames(user *database.User, review *database.YearReview) error {
 					}
 				}
 			} else if result == "0-1" {
-				if g.Orientation == "black" {
+				if playedBlack {
 					if g.Unlisted {
 						review.Total.Games.WinHidden += 1
 					} else {
@@ -491,6 +597,9 @@ func setPercentiles(review *database.YearReview) {
 		}
 
 		currentRating := float32(data.CurrentRating.Value)
+		if data.IsPreferred {
+			currentRating = getNormalizedRating(data.CurrentRating.Value, rs)
+		}
 		review.Ratings[rs].CurrentRating.Percentile = calculatePercentile(allRatings, currentRating)
 		review.Ratings[rs].CurrentRating.CohortPercentile = calculatePercentile(cohortRatings, currentRating)
 	}
@@ -503,6 +612,9 @@ func setPercentiles(review *database.YearReview) {
 
 	review.Total.Games.Total.Percentile = calculatePercentile(percentiles.games[database.AllCohorts], float32(review.Total.Games.Total.Value))
 	review.Total.Games.Total.CohortPercentile = calculatePercentile(percentiles.games[review.CurrentCohort], float32(review.Total.Games.Total.Value))
+
+	review.Total.Games.Published.Percentile = calculatePercentile(percentiles.published[database.AllCohorts], float32(review.Total.Games.Published.Value))
+	review.Total.Games.Published.CohortPercentile = calculatePercentile(percentiles.published[review.CurrentCohort], float32(review.Total.Games.Published.Value))
 
 	review.Total.Games.Win.Percentile = calculatePercentile(percentiles.win[database.AllCohorts], float32(review.Total.Games.Win.Value))
 	review.Total.Games.Win.CohortPercentile = calculatePercentile(percentiles.win[review.CurrentCohort], float32(review.Total.Games.Win.Value))
@@ -612,7 +724,11 @@ func getMinRatingBoundary(cohort database.DojoCohort, ratingSystem database.Rati
 	if cohortIdx <= 0 {
 		return 0
 	}
-	return getRatingBoundary(database.Cohorts[cohortIdx-1], ratingSystem)
+	boundary := getRatingBoundary(database.Cohorts[cohortIdx-1], ratingSystem)
+	if boundary < 0 {
+		return 0
+	}
+	return boundary
 }
 
 func getCohortRangeInt(cohort database.DojoCohort) (int, int) {
@@ -636,255 +752,256 @@ func getCohortRangeInt(cohort database.DojoCohort) (int, int) {
 	return minCohort, maxCohort
 }
 
+// ratingBoundaries matches common/src/ratings/ratings.ts as of 2026-08-30.
 var ratingBoundaries = map[database.DojoCohort]map[database.RatingSystem]int{
 	"0-300": {
-		database.Chesscom: 550,
-		database.Lichess:  1250,
+		database.Chesscom: 500,
+		database.Lichess:  1220,
 		database.Fide:     0,
-		database.Uscf:     350,
-		database.Ecf:      400,
+		database.Uscf:     440,
+		database.Ecf:      300,
 		database.Cfc:      350,
-		database.Dwz:      450,
+		database.Dwz:      805,
 		database.Acf:      300,
 		database.Knsb:     400,
 		database.Custom:   -1,
 	},
 	"300-400": {
-		database.Chesscom: 650,
-		database.Lichess:  1310,
+		database.Chesscom: 600,
+		database.Lichess:  1280,
 		database.Fide:     0,
-		database.Uscf:     460,
-		database.Ecf:      625,
+		database.Uscf:     520,
+		database.Ecf:      510,
 		database.Cfc:      460,
-		database.Dwz:      540,
+		database.Dwz:      895,
 		database.Acf:      395,
 		database.Knsb:     600,
 		database.Custom:   -1,
 	},
 	"400-500": {
-		database.Chesscom: 750,
-		database.Lichess:  1370,
+		database.Chesscom: 700,
+		database.Lichess:  1340,
 		database.Fide:     0,
-		database.Uscf:     570,
-		database.Ecf:      850,
+		database.Uscf:     610,
+		database.Ecf:      745,
 		database.Cfc:      570,
-		database.Dwz:      630,
+		database.Dwz:      985,
 		database.Acf:      490,
 		database.Knsb:     800,
 		database.Custom:   -1,
 	},
 	"500-600": {
-		database.Chesscom: 850,
-		database.Lichess:  1435,
+		database.Chesscom: 800,
+		database.Lichess:  1400,
 		database.Fide:     0,
-		database.Uscf:     680,
-		database.Ecf:      1000,
+		database.Uscf:     700,
+		database.Ecf:      930,
 		database.Cfc:      680,
-		database.Dwz:      725,
+		database.Dwz:      1080,
 		database.Acf:      585,
 		database.Knsb:     1000,
 		database.Custom:   -1,
 	},
 	"600-700": {
-		database.Chesscom: 950,
-		database.Lichess:  1500,
+		database.Chesscom: 900,
+		database.Lichess:  1470,
 		database.Fide:     0,
 		database.Uscf:     790,
-		database.Ecf:      1130,
+		database.Ecf:      1070,
 		database.Cfc:      780,
-		database.Dwz:      815,
+		database.Dwz:      1170,
 		database.Acf:      680,
 		database.Knsb:     1140,
 		database.Custom:   -1,
 	},
 	"700-800": {
-		database.Chesscom: 1050,
-		database.Lichess:  1550,
+		database.Chesscom: 1000,
+		database.Lichess:  1525,
 		database.Fide:     0,
-		database.Uscf:     900,
-		database.Ecf:      1210,
+		database.Uscf:     880,
+		database.Ecf:      1175,
 		database.Cfc:      880,
-		database.Dwz:      920,
+		database.Dwz:      1265,
 		database.Acf:      775,
 		database.Knsb:     1280,
 		database.Custom:   -1,
 	},
 	"800-900": {
-		database.Chesscom: 1150,
-		database.Lichess:  1600,
+		database.Chesscom: 1100,
+		database.Lichess:  1575,
 		database.Fide:     0,
-		database.Uscf:     1010,
-		database.Ecf:      1270,
+		database.Uscf:     970,
+		database.Ecf:      1240,
 		database.Cfc:      980,
-		database.Dwz:      1025,
+		database.Dwz:      1375,
 		database.Acf:      870,
 		database.Knsb:     1400,
 		database.Custom:   -1,
 	},
 	"900-1000": {
-		database.Fide:     1450,
-		database.Uscf:     1120,
-		database.Chesscom: 1250,
-		database.Lichess:  1665,
-		database.Ecf:      1325,
+		database.Fide:     1420,
+		database.Uscf:     1060,
+		database.Chesscom: 1200,
+		database.Lichess:  1630,
+		database.Ecf:      1295,
 		database.Cfc:      1090,
-		database.Dwz:      1110,
+		database.Dwz:      1445,
 		database.Acf:      990,
 		database.Knsb:     1450,
 		database.Custom:   -1,
 	},
 	"1000-1100": {
-		database.Fide:     1500,
-		database.Uscf:     1230,
-		database.Chesscom: 1350,
-		database.Lichess:  1730,
-		database.Ecf:      1390,
+		database.Fide:     1475,
+		database.Uscf:     1150,
+		database.Chesscom: 1300,
+		database.Lichess:  1700,
+		database.Ecf:      1355,
 		database.Cfc:      1200,
-		database.Dwz:      1185,
+		database.Dwz:      1495,
 		database.Acf:      1100,
 		database.Knsb:     1500,
 		database.Custom:   -1,
 	},
 	"1100-1200": {
-		database.Fide:     1550,
-		database.Uscf:     1330,
-		database.Chesscom: 1450,
-		database.Lichess:  1795,
-		database.Ecf:      1455,
+		database.Fide:     1525,
+		database.Uscf:     1250,
+		database.Chesscom: 1400,
+		database.Lichess:  1765,
+		database.Ecf:      1420,
 		database.Cfc:      1300,
-		database.Dwz:      1260,
+		database.Dwz:      1540,
 		database.Acf:      1210,
 		database.Knsb:     1550,
 		database.Custom:   -1,
 	},
 	"1200-1300": {
-		database.Fide:     1600,
-		database.Uscf:     1420,
-		database.Chesscom: 1550,
-		database.Lichess:  1850,
-		database.Ecf:      1535,
+		database.Fide:     1575,
+		database.Uscf:     1350,
+		database.Chesscom: 1500,
+		database.Lichess:  1825,
+		database.Ecf:      1495,
 		database.Cfc:      1390,
-		database.Dwz:      1335,
+		database.Dwz:      1590,
 		database.Acf:      1320,
 		database.Knsb:     1600,
 		database.Custom:   -1,
 	},
 	"1300-1400": {
-		database.Fide:     1650,
-		database.Uscf:     1510,
-		database.Chesscom: 1650,
-		database.Lichess:  1910,
-		database.Ecf:      1595,
+		database.Fide:     1625,
+		database.Uscf:     1450,
+		database.Chesscom: 1600,
+		database.Lichess:  1880,
+		database.Ecf:      1565,
 		database.Cfc:      1480,
-		database.Dwz:      1410,
+		database.Dwz:      1640,
 		database.Acf:      1415,
 		database.Knsb:     1650,
 		database.Custom:   -1,
 	},
 	"1400-1500": {
-		database.Fide:     1700,
-		database.Uscf:     1600,
-		database.Chesscom: 1750,
-		database.Lichess:  1970,
-		database.Ecf:      1665,
+		database.Fide:     1675,
+		database.Uscf:     1550,
+		database.Chesscom: 1700,
+		database.Lichess:  1940,
+		database.Ecf:      1630,
 		database.Cfc:      1570,
-		database.Dwz:      1480,
+		database.Dwz:      1685,
 		database.Acf:      1510,
 		database.Knsb:     1700,
 		database.Custom:   -1,
 	},
 	"1500-1600": {
-		database.Fide:     1750,
-		database.Uscf:     1675,
-		database.Chesscom: 1850,
-		database.Lichess:  2030,
-		database.Ecf:      1735,
+		database.Fide:     1725,
+		database.Uscf:     1650,
+		database.Chesscom: 1800,
+		database.Lichess:  2000,
+		database.Ecf:      1700,
 		database.Cfc:      1645,
-		database.Dwz:      1560,
+		database.Dwz:      1730,
 		database.Acf:      1605,
 		database.Knsb:     1750,
 		database.Custom:   -1,
 	},
 	"1600-1700": {
-		database.Fide:     1800,
+		database.Fide:     1775,
 		database.Uscf:     1750,
-		database.Chesscom: 1950,
-		database.Lichess:  2090,
-		database.Ecf:      1805,
+		database.Chesscom: 1900,
+		database.Lichess:  2060,
+		database.Ecf:      1770,
 		database.Cfc:      1730,
-		database.Dwz:      1640,
+		database.Dwz:      1785,
 		database.Acf:      1700,
 		database.Knsb:     1800,
 		database.Custom:   -1,
 	},
 	"1700-1800": {
-		database.Fide:     1850,
-		database.Uscf:     1825,
-		database.Chesscom: 2050,
-		database.Lichess:  2150,
-		database.Ecf:      1875,
+		database.Fide:     1825,
+		database.Uscf:     1850,
+		database.Chesscom: 2000,
+		database.Lichess:  2120,
+		database.Ecf:      1840,
 		database.Cfc:      1825,
-		database.Dwz:      1720,
+		database.Dwz:      1840,
 		database.Acf:      1790,
 		database.Knsb:     1850,
 		database.Custom:   -1,
 	},
 	"1800-1900": {
-		database.Fide:     1910,
-		database.Uscf:     1930,
-		database.Chesscom: 2165,
-		database.Lichess:  2225,
-		database.Ecf:      1955,
+		database.Fide:     1900,
+		database.Uscf:     1970,
+		database.Chesscom: 2100,
+		database.Lichess:  2180,
+		database.Ecf:      1950,
 		database.Cfc:      1925,
-		database.Dwz:      1815,
+		database.Dwz:      1920,
 		database.Acf:      1900,
 		database.Knsb:     1910,
 		database.Custom:   -1,
 	},
 	"1900-2000": {
 		database.Fide:     2000,
-		database.Uscf:     2055,
-		database.Chesscom: 2275,
-		database.Lichess:  2310,
-		database.Ecf:      2065,
+		database.Uscf:     2100,
+		database.Chesscom: 2190,
+		database.Lichess:  2245,
+		database.Ecf:      2060,
 		database.Cfc:      2060,
-		database.Dwz:      1940,
+		database.Dwz:      2000,
 		database.Acf:      2000,
 		database.Knsb:     2000,
 		database.Custom:   -1,
 	},
 	"2000-2100": {
 		database.Fide:     2100,
-		database.Uscf:     2185,
-		database.Chesscom: 2360,
-		database.Lichess:  2370,
-		database.Ecf:      2165,
+		database.Uscf:     2200,
+		database.Chesscom: 2280,
+		database.Lichess:  2315,
+		database.Ecf:      2160,
 		database.Cfc:      2185,
-		database.Dwz:      2070,
+		database.Dwz:      2080,
 		database.Acf:      2105,
 		database.Knsb:     2100,
 		database.Custom:   -1,
 	},
 	"2100-2200": {
 		database.Fide:     2200,
-		database.Uscf:     2290,
-		database.Chesscom: 2425,
-		database.Lichess:  2410,
+		database.Uscf:     2300,
+		database.Chesscom: 2370,
+		database.Lichess:  2375,
 		database.Ecf:      2260,
 		database.Cfc:      2290,
-		database.Dwz:      2185,
+		database.Dwz:      2170,
 		database.Acf:      2215,
 		database.Knsb:     2200,
 		database.Custom:   -1,
 	},
 	"2200-2300": {
 		database.Fide:     2300,
-		database.Uscf:     2395,
-		database.Chesscom: 2485,
-		database.Lichess:  2440,
+		database.Uscf:     2400,
+		database.Chesscom: 2460,
+		database.Lichess:  2430,
 		database.Ecf:      2360,
 		database.Cfc:      2395,
-		database.Dwz:      2285,
+		database.Dwz:      2275,
 		database.Acf:      2330,
 		database.Knsb:     2300,
 		database.Custom:   -1,
@@ -894,9 +1011,9 @@ var ratingBoundaries = map[database.DojoCohort]map[database.RatingSystem]int{
 		database.Uscf:     2500,
 		database.Chesscom: 2550,
 		database.Lichess:  2470,
-		database.Ecf:      2460,
+		database.Ecf:      2450,
 		database.Cfc:      2500,
-		database.Dwz:      2385,
+		database.Dwz:      2380,
 		database.Acf:      2450,
 		database.Knsb:     2400,
 		database.Custom:   -1,
