@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"runtime/debug"
@@ -12,12 +13,15 @@ import (
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/database"
 )
 
-const ENV = "prod"
-const PERIOD = "2025"
-const START_DATE = PERIOD + "-01-01"
-const END_DATE = PERIOD + "-12-31"
 const PREFERRED = "preferred"
-const ACTIVE_DEADLINE = PERIOD + "-09-31"
+
+var (
+	ENV             = ""
+	PERIOD          = ""
+	START_DATE      = PERIOD + "-01-01"
+	END_DATE        = PERIOD + "-12-31"
+	ACTIVE_DEADLINE = PERIOD + "-10-01"
+)
 
 var repository = database.DynamoDB
 
@@ -55,6 +59,19 @@ func main() {
 		}
 	}()
 
+	period := flag.String("period", PERIOD, "year to calculate, for example 2025")
+	env := flag.String("env", ENV, "environment label used for the JSON dump")
+	flag.Parse()
+	if err := setPeriod(*period); err != nil {
+		log.Errorf("Invalid period: %v", err)
+		os.Exit(1)
+	}
+	ENV = *env
+	if ENV == "" {
+		log.Errorf("env variable is required")
+		os.Exit(1)
+	}
+
 	requirements, err := fetchRequirements()
 	if err != nil {
 		log.Errorf("Failed to get requirements: %v", err)
@@ -84,6 +101,7 @@ func main() {
 				log.Errorf("Failed to process user %s: %v", u.Username, err)
 			} else if review != nil {
 				reviews = append(reviews, review)
+				recordPercentiles(u, review)
 			}
 		}
 	}
@@ -102,35 +120,50 @@ func main() {
 	jsonData, err := json.MarshalIndent(reviews, "", "  ")
 	if err != nil {
 		log.Errorf("Failed to Marshal reviews: %v", err)
+		os.Exit(1)
 	}
 	err = os.WriteFile(fmt.Sprintf("reviews-%s.json", ENV), jsonData, 0644)
 	if err != nil {
 		log.Errorf("Failed to write JSON file: %v", err)
+		os.Exit(1)
 	}
 
 	success, err := repository.PutYearReviews(reviews)
 	if err != nil {
 		log.Errorf("Error while saving. Only %d saved. %v", success, err)
-	} else {
-		log.Debugf("Saved %d reviews", success)
+		os.Exit(1)
 	}
+	log.Debugf("Saved %d reviews", success)
 
 	printTotalDojoStats(reviews)
+}
+
+func setPeriod(period string) error {
+	if len(period) != 4 {
+		return fmt.Errorf("period must be a 4-digit year")
+	}
+	if _, err := strconv.Atoi(period); err != nil {
+		return fmt.Errorf("period must be a 4-digit year")
+	}
+	PERIOD = period
+	START_DATE = PERIOD + "-01-01"
+	END_DATE = PERIOD + "-12-31"
+	ACTIVE_DEADLINE = PERIOD + "-10-01"
+	return nil
 }
 
 func readFromFile() ([]*database.YearReview, error) {
 	file, err := os.ReadFile(fmt.Sprintf("reviews-%s.json", ENV))
 	if err != nil {
 		log.Errorf("Failed to read file: %v", err)
-		return nil, nil
+		return nil, err
 	}
 
-	// Unmarshal the JSON data into a struct
 	var data []*database.YearReview
 	err = json.Unmarshal(file, &data)
 	if err != nil {
 		log.Errorf("Failed to unmarshal: %v", err)
-		return nil, nil
+		return nil, err
 	}
 
 	return data, nil
@@ -352,25 +385,6 @@ func processRatings(user *database.User, review *database.YearReview) {
 			RatingChange: yearEndRating - startRating,
 			History:      clippedHistory,
 		}
-
-		if rs.IsCustom() {
-			continue
-		}
-
-		if percentiles.ratings[string(rs)] == nil {
-			percentiles.ratings[string(rs)] = make(map[database.DojoCohort][]float32)
-		}
-
-		if isUserActive(user) {
-			percentiles.ratings[string(rs)][database.AllCohorts] = append(percentiles.ratings[string(rs)][database.AllCohorts], float32(yearEndRating))
-			percentiles.ratings[string(rs)][review.CurrentCohort] = append(percentiles.ratings[string(rs)][review.CurrentCohort], float32(yearEndRating))
-
-			if isPreferred {
-				normalizedRating := getNormalizedRating(yearEndRating, rs)
-				percentiles.ratings[PREFERRED][database.AllCohorts] = append(percentiles.ratings[PREFERRED][database.AllCohorts], normalizedRating)
-				percentiles.ratings[PREFERRED][review.CurrentCohort] = append(percentiles.ratings[PREFERRED][review.CurrentCohort], normalizedRating)
-			}
-		}
 	}
 }
 
@@ -452,14 +466,18 @@ func processGames(user *database.User, review *database.YearReview) error {
 		}
 
 		for _, g := range games {
-			month := strings.Split(strings.Split(g.Id, "_")[0], ".")[1]
 			review.Total.Games.Total.Value += 1
+			month := gameMonth(g)
 
 			if g.Unlisted {
-				review.Total.Games.ByPeriod[fmt.Sprintf("%s-hidden", month)] += 1
+				if month != "" {
+					review.Total.Games.ByPeriod[fmt.Sprintf("%s-hidden", month)] += 1
+				}
 			} else {
 				review.Total.Games.Published.Value += 1
-				review.Total.Games.ByPeriod[month] += 1
+				if month != "" {
+					review.Total.Games.ByPeriod[month] += 1
+				}
 			}
 
 			result := ""
@@ -511,26 +529,6 @@ func processGames(user *database.User, review *database.YearReview) error {
 		}
 	}
 
-	if isUserActive(user) {
-		percentiles.games[database.AllCohorts] = append(percentiles.games[database.AllCohorts], float32(review.Total.Games.Total.Value))
-		percentiles.games[review.CurrentCohort] = append(percentiles.games[review.CurrentCohort], float32(review.Total.Games.Total.Value))
-
-		percentiles.published[database.AllCohorts] = append(percentiles.published[database.AllCohorts], float32(review.Total.Games.Published.Value))
-		percentiles.published[review.CurrentCohort] = append(percentiles.published[review.CurrentCohort], float32(review.Total.Games.Published.Value))
-
-		percentiles.win[database.AllCohorts] = append(percentiles.win[database.AllCohorts], float32(review.Total.Games.Win.Value))
-		percentiles.win[review.CurrentCohort] = append(percentiles.win[review.CurrentCohort], float32(review.Total.Games.Win.Value))
-
-		percentiles.draw[database.AllCohorts] = append(percentiles.draw[database.AllCohorts], float32(review.Total.Games.Draw.Value))
-		percentiles.draw[review.CurrentCohort] = append(percentiles.draw[review.CurrentCohort], float32(review.Total.Games.Draw.Value))
-
-		percentiles.loss[database.AllCohorts] = append(percentiles.loss[database.AllCohorts], float32(review.Total.Games.Loss.Value))
-		percentiles.loss[review.CurrentCohort] = append(percentiles.loss[review.CurrentCohort], float32(review.Total.Games.Loss.Value))
-
-		percentiles.analysis[database.AllCohorts] = append(percentiles.analysis[database.AllCohorts], float32(review.Total.Games.Analysis.Value))
-		percentiles.analysis[review.CurrentCohort] = append(percentiles.analysis[review.CurrentCohort], float32(review.Total.Games.Analysis.Value))
-	}
-
 	return nil
 }
 
@@ -550,11 +548,11 @@ func processTimeline(user *database.User, review *database.YearReview, requireme
 				continue
 			}
 
-			date := t.Id[0:10]
-			if date < START_DATE || date > END_DATE {
+			date := timelineDate(t)
+			if len(date) < 7 || date < START_DATE || date > END_DATE {
 				continue
 			}
-			month := strings.Split(date, "-")[1]
+			month := date[5:7]
 
 			points := t.DojoPoints
 			if points == 0 {
@@ -578,15 +576,92 @@ func processTimeline(user *database.User, review *database.YearReview, requireme
 		}
 	}
 
-	if isUserActive(user) {
-		percentiles.timeSpent[database.AllCohorts] = append(percentiles.timeSpent[database.AllCohorts], float32(review.Total.MinutesSpent.Total.Value))
-		percentiles.timeSpent[review.CurrentCohort] = append(percentiles.timeSpent[review.CurrentCohort], float32(review.Total.MinutesSpent.Total.Value))
+	return nil
+}
 
-		percentiles.dojoPoints[database.AllCohorts] = append(percentiles.dojoPoints[database.AllCohorts], review.Total.DojoPoints.Total.Value)
-		percentiles.dojoPoints[review.CurrentCohort] = append(percentiles.dojoPoints[review.CurrentCohort], review.Total.DojoPoints.Total.Value)
+func recordPercentiles(user *database.User, review *database.YearReview) {
+	if !isUserActive(user) {
+		return
 	}
 
-	return nil
+	for rs, data := range review.Ratings {
+		if data == nil || rs.IsCustom() {
+			continue
+		}
+		if percentiles.ratings[string(rs)] == nil {
+			percentiles.ratings[string(rs)] = make(map[database.DojoCohort][]float32)
+		}
+
+		yearEndRating := float32(data.CurrentRating.Value)
+		percentiles.ratings[string(rs)][database.AllCohorts] = append(percentiles.ratings[string(rs)][database.AllCohorts], yearEndRating)
+		percentiles.ratings[string(rs)][review.CurrentCohort] = append(percentiles.ratings[string(rs)][review.CurrentCohort], yearEndRating)
+
+		if data.IsPreferred {
+			normalizedRating := getNormalizedRating(data.CurrentRating.Value, rs)
+			percentiles.ratings[PREFERRED][database.AllCohorts] = append(percentiles.ratings[PREFERRED][database.AllCohorts], normalizedRating)
+			percentiles.ratings[PREFERRED][review.CurrentCohort] = append(percentiles.ratings[PREFERRED][review.CurrentCohort], normalizedRating)
+		}
+	}
+
+	percentiles.games[database.AllCohorts] = append(percentiles.games[database.AllCohorts], float32(review.Total.Games.Total.Value))
+	percentiles.games[review.CurrentCohort] = append(percentiles.games[review.CurrentCohort], float32(review.Total.Games.Total.Value))
+
+	percentiles.published[database.AllCohorts] = append(percentiles.published[database.AllCohorts], float32(review.Total.Games.Published.Value))
+	percentiles.published[review.CurrentCohort] = append(percentiles.published[review.CurrentCohort], float32(review.Total.Games.Published.Value))
+
+	percentiles.win[database.AllCohorts] = append(percentiles.win[database.AllCohorts], float32(review.Total.Games.Win.Value))
+	percentiles.win[review.CurrentCohort] = append(percentiles.win[review.CurrentCohort], float32(review.Total.Games.Win.Value))
+
+	percentiles.draw[database.AllCohorts] = append(percentiles.draw[database.AllCohorts], float32(review.Total.Games.Draw.Value))
+	percentiles.draw[review.CurrentCohort] = append(percentiles.draw[review.CurrentCohort], float32(review.Total.Games.Draw.Value))
+
+	percentiles.loss[database.AllCohorts] = append(percentiles.loss[database.AllCohorts], float32(review.Total.Games.Loss.Value))
+	percentiles.loss[review.CurrentCohort] = append(percentiles.loss[review.CurrentCohort], float32(review.Total.Games.Loss.Value))
+
+	percentiles.analysis[database.AllCohorts] = append(percentiles.analysis[database.AllCohorts], float32(review.Total.Games.Analysis.Value))
+	percentiles.analysis[review.CurrentCohort] = append(percentiles.analysis[review.CurrentCohort], float32(review.Total.Games.Analysis.Value))
+
+	percentiles.timeSpent[database.AllCohorts] = append(percentiles.timeSpent[database.AllCohorts], float32(review.Total.MinutesSpent.Total.Value))
+	percentiles.timeSpent[review.CurrentCohort] = append(percentiles.timeSpent[review.CurrentCohort], float32(review.Total.MinutesSpent.Total.Value))
+
+	percentiles.dojoPoints[database.AllCohorts] = append(percentiles.dojoPoints[database.AllCohorts], review.Total.DojoPoints.Total.Value)
+	percentiles.dojoPoints[review.CurrentCohort] = append(percentiles.dojoPoints[review.CurrentCohort], review.Total.DojoPoints.Total.Value)
+}
+
+func timelineDate(entry *database.TimelineEntry) string {
+	if entry.Date != "" {
+		return timestampDate(entry.Date)
+	}
+	if len(entry.Id) >= 10 {
+		return entry.Id[:10]
+	}
+	if entry.CreatedAt != "" {
+		return timestampDate(entry.CreatedAt)
+	}
+	return ""
+}
+
+func gameMonth(game *database.Game) string {
+	if game.Id != "" {
+		datePart := strings.Split(game.Id, "_")[0]
+		parts := strings.Split(datePart, ".")
+		if len(parts) >= 2 && len(parts[1]) == 2 {
+			return parts[1]
+		}
+	}
+	if game.CreatedAt != "" {
+		date := timestampDate(game.CreatedAt)
+		if len(date) >= 7 {
+			return date[5:7]
+		}
+	}
+	if game.Date != "" {
+		normalized := strings.ReplaceAll(game.Date, ".", "-")
+		if len(normalized) >= 7 {
+			return normalized[5:7]
+		}
+	}
+	return ""
 }
 
 func calculatePoints(timeline *database.TimelineEntry, requirements map[string]*database.Requirement) float32 {
@@ -595,24 +670,8 @@ func calculatePoints(timeline *database.TimelineEntry, requirements map[string]*
 		return 0
 	}
 
-	progress := database.RequirementProgress{
-		Counts:    make(map[database.DojoCohort]int),
-		UpdatedAt: timeline.CreatedAt,
-	}
-	if requirement.NumberOfCohorts == 1 || requirement.NumberOfCohorts == 0 {
-		progress.Counts[database.AllCohorts] = timeline.PreviousCount
-	} else {
-		progress.Counts[timeline.Cohort] = timeline.PreviousCount
-	}
-	originalScore := requirement.CalculateScore(timeline.Cohort, &progress)
-
-	if requirement.NumberOfCohorts == 1 || requirement.NumberOfCohorts == 0 {
-		progress.Counts[database.AllCohorts] = timeline.NewCount
-	} else {
-		progress.Counts[timeline.Cohort] = timeline.NewCount
-	}
-	newScore := requirement.CalculateScore(timeline.Cohort, &progress)
-
+	originalScore := requirement.CalculateScoreCount(timeline.Cohort, timeline.PreviousCount)
+	newScore := requirement.CalculateScoreCount(timeline.Cohort, timeline.NewCount)
 	return newScore - originalScore
 }
 

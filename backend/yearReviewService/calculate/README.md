@@ -1,1 +1,7 @@
-Run the calculation script with `AWS_SDK_LOAD_CONFIG=true stage=dev go run . 2>&1 | tee`
+Run the calculation script with:
+
+```
+AWS_SDK_LOAD_CONFIG=true stage=dev go run . -period 2025 -env dev 2>&1 | tee
+```
+
+`stage` selects the DynamoDB tables. `-period` is the year to calculate. `-env` labels the local `reviews-<env>.json` dump.

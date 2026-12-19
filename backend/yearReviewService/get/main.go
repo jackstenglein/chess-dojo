@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api"
@@ -18,12 +19,13 @@ func main() {
 
 func handler(ctx context.Context, event api.Request) (api.Response, error) {
 	log.SetRequestId(event.RequestContext.RequestID)
-	log.Infof("Event: %#v", event)
 
 	username := event.PathParameters["username"]
 	year := event.PathParameters["year"]
-	if username == "" || year == "" {
-		return api.Failure(errors.New(400, "Invalid request: username and year are required", "")), nil
+	log.Infof("Fetching year review for %s/%s", username, year)
+
+	if username == "" || !validYear(year) {
+		return api.Failure(errors.New(400, "Invalid request: username and a 4-digit year are required", "")), nil
 	}
 
 	review, err := repository.GetYearReview(username, year)
@@ -31,4 +33,12 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 		return api.Failure(err), nil
 	}
 	return api.Success(review), nil
+}
+
+func validYear(year string) bool {
+	if len(year) != 4 {
+		return false
+	}
+	_, err := strconv.Atoi(year)
+	return err == nil
 }

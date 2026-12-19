@@ -1,10 +1,18 @@
 package main
 
 import (
+	"os"
 	"testing"
 
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/database"
 )
+
+func TestMain(m *testing.M) {
+	if err := setPeriod("2025"); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
 
 func TestOwnerPlayedBlack(t *testing.T) {
 	user := &database.User{
@@ -262,6 +270,79 @@ func TestCohortAtYearEnd(t *testing.T) {
 	}
 	if got := cohortAtYearEnd("1200-1300", graduations[:1]); got != "1200-1300" {
 		t.Fatalf("cohortAtYearEnd without later graduations = %s; want current cohort", got)
+	}
+}
+
+func TestTimelineDatePrefersEditedDate(t *testing.T) {
+	entry := &database.TimelineEntry{
+		TimelineEntryKey: database.TimelineEntryKey{Id: "2025-01-15_abc"},
+		Date:             "2025-03-02T00:00:00Z",
+		CreatedAt:        "2025-01-15T12:00:00Z",
+	}
+	if got := timelineDate(entry); got != "2025-03-02" {
+		t.Fatalf("timelineDate = %s; want 2025-03-02", got)
+	}
+
+	entry.Date = ""
+	if got := timelineDate(entry); got != "2025-01-15" {
+		t.Fatalf("timelineDate fallback = %s; want 2025-01-15", got)
+	}
+
+	short := &database.TimelineEntry{TimelineEntryKey: database.TimelineEntryKey{Id: "bad"}}
+	if got := timelineDate(short); got != "" {
+		t.Fatalf("timelineDate short id = %s; want empty", got)
+	}
+}
+
+func TestGameMonth(t *testing.T) {
+	if got := gameMonth(&database.Game{Id: "2025.04.12_uuid"}); got != "04" {
+		t.Fatalf("gameMonth from id = %s; want 04", got)
+	}
+	if got := gameMonth(&database.Game{Id: "legacy", CreatedAt: "2025-08-01T00:00:00Z"}); got != "08" {
+		t.Fatalf("gameMonth from createdAt = %s; want 08", got)
+	}
+	if got := gameMonth(&database.Game{Id: "legacy"}); got != "" {
+		t.Fatalf("gameMonth malformed = %s; want empty", got)
+	}
+}
+
+func TestCalculatePointsUsesScoreCount(t *testing.T) {
+	requirement := &database.Requirement{
+		Id:        "tactics",
+		Counts:    map[database.DojoCohort]int{"1200-1300": 100},
+		UnitScore: 1,
+	}
+	entry := &database.TimelineEntry{
+		RequirementId: "tactics",
+		Cohort:        "1200-1300",
+		PreviousCount: 10,
+		NewCount:      15,
+		CreatedAt:     "2020-01-01T00:00:00Z",
+	}
+
+	got := calculatePoints(entry, map[string]*database.Requirement{"tactics": requirement})
+	if got != 5 {
+		t.Fatalf("calculatePoints = %v; want 5", got)
+	}
+}
+
+func TestSetPeriod(t *testing.T) {
+	original := PERIOD
+	if original == "" {
+		original = "2025"
+	}
+	t.Cleanup(func() {
+		_ = setPeriod(original)
+	})
+
+	if err := setPeriod("2026"); err != nil {
+		t.Fatalf("setPeriod(2026) error: %v", err)
+	}
+	if START_DATE != "2026-01-01" || END_DATE != "2026-12-31" || ACTIVE_DEADLINE != "2026-10-01" {
+		t.Fatalf("unexpected period bounds: %s %s %s", START_DATE, END_DATE, ACTIVE_DEADLINE)
+	}
+	if err := setPeriod("25"); err == nil {
+		t.Fatal("expected invalid period to fail")
 	}
 }
 
