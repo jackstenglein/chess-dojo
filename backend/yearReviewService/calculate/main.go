@@ -272,11 +272,11 @@ func processUser(user *database.User, dojoRequirements map[string]*database.Requ
 		Graduations:   []database.DojoCohort{},
 	}
 
-	processRatings(user, &yearReview)
-
 	if err := processGraduations(user, &yearReview); err != nil {
 		return nil, err
 	}
+
+	processRatings(user, &yearReview)
 
 	if err := processGames(user, &yearReview); err != nil {
 		return nil, err
@@ -313,43 +313,31 @@ func initializeYearReviewData() *database.YearReviewData {
 }
 
 func processRatings(user *database.User, review *database.YearReview) {
-	for rs, history := range user.RatingHistories {
-		if user.Ratings[rs] == nil {
+	for rs, rating := range user.Ratings {
+		if rating == nil {
 			continue
 		}
 
-		startRating := 0
-		currentRating := user.Ratings[rs].CurrentRating
+		var history []database.RatingHistory
+		if user.RatingHistories != nil {
+			history = user.RatingHistories[rs]
+		}
+
+		currentRating := rating.CurrentRating
 		if currentRating <= 0 {
 			continue
-		}
-
-		startIdx := 0
-		for idx, item := range history {
-			if timestampDate(item.Date) >= START_DATE {
-				if idx == 0 {
-					startRating = item.Rating
-				} else {
-					startRating = history[idx-1].Rating
-					startIdx = idx - 1
-				}
-				break
-			}
-		}
-
-		if startRating == 0 && len(history) > 0 {
-			startRating = history[len(history)-1].Rating
-			startIdx = len(history) - 1
 		}
 
 		yearEndRating := ratingAtYearEnd(history, currentRating)
 		if yearEndRating <= 0 {
 			continue
 		}
+
+		startRating, startIdx := startRatingForPeriod(history, rating.StartRating, yearEndRating)
 		clippedHistory := clipHistory(history, startIdx, END_DATE)
 
-		username := user.Ratings[rs].Username
-		if user.Ratings[rs].HideUsername {
+		username := rating.Username
+		if rating.HideUsername {
 			username = ""
 		}
 
@@ -375,32 +363,78 @@ func processRatings(user *database.User, review *database.YearReview) {
 
 		if isUserActive(user) {
 			percentiles.ratings[string(rs)][database.AllCohorts] = append(percentiles.ratings[string(rs)][database.AllCohorts], float32(yearEndRating))
-			percentiles.ratings[string(rs)][user.DojoCohort] = append(percentiles.ratings[string(rs)][user.DojoCohort], float32(yearEndRating))
+			percentiles.ratings[string(rs)][review.CurrentCohort] = append(percentiles.ratings[string(rs)][review.CurrentCohort], float32(yearEndRating))
 
 			if isPreferred {
 				normalizedRating := getNormalizedRating(yearEndRating, rs)
 				percentiles.ratings[PREFERRED][database.AllCohorts] = append(percentiles.ratings[PREFERRED][database.AllCohorts], normalizedRating)
-				percentiles.ratings[PREFERRED][user.DojoCohort] = append(percentiles.ratings[PREFERRED][user.DojoCohort], normalizedRating)
+				percentiles.ratings[PREFERRED][review.CurrentCohort] = append(percentiles.ratings[PREFERRED][review.CurrentCohort], normalizedRating)
 			}
 		}
 	}
 }
 
+func startRatingForPeriod(history []database.RatingHistory, fallbackStart, yearEndRating int) (int, int) {
+	lastBefore := -1
+	firstInPeriod := -1
+	for i, item := range history {
+		date := timestampDate(item.Date)
+		if date < START_DATE {
+			lastBefore = i
+			continue
+		}
+		if date <= END_DATE && firstInPeriod < 0 {
+			firstInPeriod = i
+		}
+	}
+
+	if lastBefore >= 0 {
+		return history[lastBefore].Rating, lastBefore
+	}
+	if firstInPeriod >= 0 {
+		return history[firstInPeriod].Rating, firstInPeriod
+	}
+	if fallbackStart > 0 {
+		return fallbackStart, 0
+	}
+	return yearEndRating, 0
+}
+
+func cohortAtYearEnd(current database.DojoCohort, graduations []database.Graduation) database.DojoCohort {
+	var firstAfter *database.Graduation
+	for i := range graduations {
+		grad := &graduations[i]
+		if timestampDate(grad.CreatedAt) <= END_DATE {
+			continue
+		}
+		if firstAfter == nil || grad.CreatedAt < firstAfter.CreatedAt {
+			firstAfter = grad
+		}
+	}
+	if firstAfter != nil && firstAfter.PreviousCohort.IsValid() {
+		return firstAfter.PreviousCohort
+	}
+	return current
+}
+
 func processGraduations(user *database.User, review *database.YearReview) error {
-	var graduations []database.Graduation
+	var allGraduations []database.Graduation
 	var startKey = ""
 	var err error
 
 	for ok := true; ok; ok = startKey != "" {
+		var graduations []database.Graduation
 		graduations, startKey, err = repository.ListGraduationsByOwner(user.Username, startKey)
 		if err != nil {
 			return err
 		}
+		allGraduations = append(allGraduations, graduations...)
+	}
 
-		for _, grad := range graduations {
-			if inPeriod(grad.CreatedAt) {
-				review.Graduations = append(review.Graduations, grad.PreviousCohort)
-			}
+	review.CurrentCohort = cohortAtYearEnd(user.DojoCohort, allGraduations)
+	for _, grad := range allGraduations {
+		if inPeriod(grad.CreatedAt) {
+			review.Graduations = append(review.Graduations, grad.PreviousCohort)
 		}
 	}
 	return nil
@@ -479,22 +513,22 @@ func processGames(user *database.User, review *database.YearReview) error {
 
 	if isUserActive(user) {
 		percentiles.games[database.AllCohorts] = append(percentiles.games[database.AllCohorts], float32(review.Total.Games.Total.Value))
-		percentiles.games[user.DojoCohort] = append(percentiles.games[user.DojoCohort], float32(review.Total.Games.Total.Value))
+		percentiles.games[review.CurrentCohort] = append(percentiles.games[review.CurrentCohort], float32(review.Total.Games.Total.Value))
 
 		percentiles.published[database.AllCohorts] = append(percentiles.published[database.AllCohorts], float32(review.Total.Games.Published.Value))
-		percentiles.published[user.DojoCohort] = append(percentiles.published[user.DojoCohort], float32(review.Total.Games.Published.Value))
+		percentiles.published[review.CurrentCohort] = append(percentiles.published[review.CurrentCohort], float32(review.Total.Games.Published.Value))
 
 		percentiles.win[database.AllCohorts] = append(percentiles.win[database.AllCohorts], float32(review.Total.Games.Win.Value))
-		percentiles.win[user.DojoCohort] = append(percentiles.win[user.DojoCohort], float32(review.Total.Games.Win.Value))
+		percentiles.win[review.CurrentCohort] = append(percentiles.win[review.CurrentCohort], float32(review.Total.Games.Win.Value))
 
 		percentiles.draw[database.AllCohorts] = append(percentiles.draw[database.AllCohorts], float32(review.Total.Games.Draw.Value))
-		percentiles.draw[user.DojoCohort] = append(percentiles.draw[user.DojoCohort], float32(review.Total.Games.Draw.Value))
+		percentiles.draw[review.CurrentCohort] = append(percentiles.draw[review.CurrentCohort], float32(review.Total.Games.Draw.Value))
 
 		percentiles.loss[database.AllCohorts] = append(percentiles.loss[database.AllCohorts], float32(review.Total.Games.Loss.Value))
-		percentiles.loss[user.DojoCohort] = append(percentiles.loss[user.DojoCohort], float32(review.Total.Games.Loss.Value))
+		percentiles.loss[review.CurrentCohort] = append(percentiles.loss[review.CurrentCohort], float32(review.Total.Games.Loss.Value))
 
 		percentiles.analysis[database.AllCohorts] = append(percentiles.analysis[database.AllCohorts], float32(review.Total.Games.Analysis.Value))
-		percentiles.analysis[user.DojoCohort] = append(percentiles.analysis[user.DojoCohort], float32(review.Total.Games.Analysis.Value))
+		percentiles.analysis[review.CurrentCohort] = append(percentiles.analysis[review.CurrentCohort], float32(review.Total.Games.Analysis.Value))
 	}
 
 	return nil
@@ -546,10 +580,10 @@ func processTimeline(user *database.User, review *database.YearReview, requireme
 
 	if isUserActive(user) {
 		percentiles.timeSpent[database.AllCohorts] = append(percentiles.timeSpent[database.AllCohorts], float32(review.Total.MinutesSpent.Total.Value))
-		percentiles.timeSpent[user.DojoCohort] = append(percentiles.timeSpent[user.DojoCohort], float32(review.Total.MinutesSpent.Total.Value))
+		percentiles.timeSpent[review.CurrentCohort] = append(percentiles.timeSpent[review.CurrentCohort], float32(review.Total.MinutesSpent.Total.Value))
 
 		percentiles.dojoPoints[database.AllCohorts] = append(percentiles.dojoPoints[database.AllCohorts], review.Total.DojoPoints.Total.Value)
-		percentiles.dojoPoints[user.DojoCohort] = append(percentiles.dojoPoints[user.DojoCohort], review.Total.DojoPoints.Total.Value)
+		percentiles.dojoPoints[review.CurrentCohort] = append(percentiles.dojoPoints[review.CurrentCohort], review.Total.DojoPoints.Total.Value)
 	}
 
 	return nil

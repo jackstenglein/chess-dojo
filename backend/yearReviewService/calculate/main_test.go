@@ -115,7 +115,8 @@ func TestProcessRatingsUsesYearEndRating(t *testing.T) {
 		},
 	}
 	review := &database.YearReview{
-		Ratings: map[database.RatingSystem]*database.YearReviewRatingData{},
+		CurrentCohort: "1200-1300",
+		Ratings:       map[database.RatingSystem]*database.YearReviewRatingData{},
 	}
 
 	processRatings(user, review)
@@ -190,6 +191,77 @@ func TestSetPercentilesPreferredAndPublished(t *testing.T) {
 	if review.Total.Games.Published.CohortPercentile != calculatePercentile([]float32{2, 4}, 2) {
 		t.Fatalf("published cohort percentile = %v; want %v",
 			review.Total.Games.Published.CohortPercentile, calculatePercentile([]float32{2, 4}, 2))
+	}
+}
+
+func TestProcessRatingsIncludesRatingWithoutHistory(t *testing.T) {
+	user := &database.User{
+		Username:     "bob",
+		RatingSystem: database.Chesscom,
+		Ratings: map[database.RatingSystem]*database.Rating{
+			database.Chesscom: {Username: "bob", StartRating: 1400, CurrentRating: 1500},
+		},
+	}
+	review := &database.YearReview{
+		CurrentCohort: "1200-1300",
+		Ratings:       map[database.RatingSystem]*database.YearReviewRatingData{},
+	}
+
+	processRatings(user, review)
+
+	data := review.Ratings[database.Chesscom]
+	if data == nil {
+		t.Fatal("expected Chess.com rating data even without history")
+	}
+	if !data.IsPreferred {
+		t.Fatal("expected Chess.com to be marked preferred")
+	}
+	if data.StartRating != 1400 {
+		t.Fatalf("start rating = %d; want fallback StartRating 1400", data.StartRating)
+	}
+	if data.CurrentRating.Value != 1500 {
+		t.Fatalf("year-end rating = %d; want 1500", data.CurrentRating.Value)
+	}
+	if data.RatingChange != 100 {
+		t.Fatalf("rating change = %d; want 100", data.RatingChange)
+	}
+}
+
+func TestStartRatingForPeriodKeepsZeroAndDoesNotUseMissingSentinel(t *testing.T) {
+	history := []database.RatingHistory{
+		{Date: "2024-12-15T00:00:00Z", Rating: 0},
+		{Date: "2025-07-01T00:00:00Z", Rating: 1200},
+	}
+
+	start, idx := startRatingForPeriod(history, 1100, 1200)
+	if start != 0 {
+		t.Fatalf("start rating = %d; want real 0 from history", start)
+	}
+	if idx != 0 {
+		t.Fatalf("start index = %d; want 0", idx)
+	}
+
+	start, idx = startRatingForPeriod(nil, 0, 1500)
+	if start != 1500 {
+		t.Fatalf("empty history start rating = %d; want year-end 1500", start)
+	}
+	if idx != 0 {
+		t.Fatalf("empty history start index = %d; want 0", idx)
+	}
+}
+
+func TestCohortAtYearEnd(t *testing.T) {
+	graduations := []database.Graduation{
+		{CreatedAt: "2025-06-01T00:00:00Z", PreviousCohort: "1100-1200", NewCohort: "1200-1300"},
+		{CreatedAt: "2026-03-01T00:00:00Z", PreviousCohort: "1200-1300", NewCohort: "1300-1400"},
+		{CreatedAt: "2026-09-01T00:00:00Z", PreviousCohort: "1300-1400", NewCohort: "1400-1500"},
+	}
+
+	if got := cohortAtYearEnd("1400-1500", graduations); got != "1200-1300" {
+		t.Fatalf("cohortAtYearEnd = %s; want 1200-1300", got)
+	}
+	if got := cohortAtYearEnd("1200-1300", graduations[:1]); got != "1200-1300" {
+		t.Fatalf("cohortAtYearEnd without later graduations = %s; want current cohort", got)
 	}
 }
 
