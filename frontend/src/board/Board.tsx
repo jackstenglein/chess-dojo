@@ -46,16 +46,13 @@ export function toDests(chess?: Chess): Map<Key, Key[]> {
     }
 
     const disableNullMoves = chess.disableNullMoves || Boolean(chess.currentMove()?.isNullMove);
-    const dests = new Map<Key, Key[]>();
-    SQUARES.forEach((s) => {
-        const moves = chess.moves({ square: s, disableNullMoves });
-        if (moves) {
-            dests.set(
-                s,
-                moves.map((m) => (m as Move).to),
-            );
-        }
-    });
+    // Every square is listed, with an empty list when it has no moves.
+    const dests = new Map<Key, Key[]>(SQUARES.map((s) => [s, []]));
+    // One call for all moves: asking square by square generates the moves 64 times,
+    // which was most of the time it took to step through a game.
+    for (const m of chess.moves({ disableNullMoves }) as Move[]) {
+        dests.get(m.from)?.push(m.to);
+    }
     return dests;
 }
 
