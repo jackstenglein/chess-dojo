@@ -1236,6 +1236,7 @@
         "learn": "Apprendre",
         "puzzles": "Problèmes",
         "courses": "Cours",
+        "openings": "Ouvertures",
         "books": "Livres",
         "sparringPositions": "Positions de sparring",
         "modelAnnotations": "Annotations modèles",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Accède au chat réservé aux abonnés",
             "restrictedActionTacticsExams": "Passe tous les examens de tactique",
             "restrictedActionViewGroupClassRecording": "Accède aux enregistrements des cours de groupe en direct",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Sensei Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Game & Profile Review",
+            "restrictedActionOpeningsMoveCap": "Coups d’ouverture illimités (pas de plafond 150/couleur)",
+            "restrictedActionOpeningsPrivate": "Rendre les répertoires d’ouverture privés",
+            "restrictedActionOpeningsInvite": "Inviter d’autres personnes aux répertoires privés"
         },
         "priceMatrix": {
             "freeTierName": "Formule gratuite",
@@ -4841,5 +4845,11 @@
         "description": "Le plan de démarrage est un court plan guidé qui vous montre comment fonctionne l'entraînement au Dojo. Votre progression est conservée : tout ce que vous avez déjà fait reste terminé.",
         "confirm": "Oui, passer",
         "cancel": "Pas maintenant"
+    },
+    "openings": {
+        "title": "Ouvertures",
+        "shared": "Ouvertures",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

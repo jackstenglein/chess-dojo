@@ -97,6 +97,14 @@ export enum EventType {
     RemoveDirectoryItems = 'remove_directory_items',
     MoveDirectoryItems = 'move_directory_items',
 
+    // Openings actions
+    CreateOpeningRepertoire = 'create_opening_repertoire',
+    UpdateOpeningRepertoire = 'update_opening_repertoire',
+    OpeningDrillComplete = 'opening_drill_complete',
+    OpeningAddFromGame = 'opening_add_from_game',
+    OpeningFromCourse = 'opening_from_course',
+    OpeningImportPgn = 'opening_import_pgn',
+
     /** Signifies a user has begun a checkout. */
     BeginCheckout = 'begin_checkout',
 }

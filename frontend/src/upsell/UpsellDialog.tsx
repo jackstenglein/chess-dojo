@@ -15,6 +15,12 @@ import { useEffect, useMemo } from 'react';
 export enum RestrictedAction {
     AccessAllTasks = 'Access all training plan tasks for all cohorts (0-2500)',
     AccessOpenings = 'Access all opening courses',
+    /** Free 150-move/color Openings budget exceeded. */
+    OpeningsMoveCap = 'Unlimited opening repertoire moves (no 150/color free cap)',
+    /** Private repertoire visibility (Core+). */
+    OpeningsPrivate = 'Make opening repertoires private',
+    /** Username Viewer/Editor invites (Core+). */
+    OpeningsInvite = 'Invite others to private opening repertoires',
     AddCalendarEvents = 'Add events to the Dojo Calendar',
     SubmitGames = 'View the full Dojo Database and publish your games',
     JoinScoreboard = 'Get added to the Dojo Scoreboard',
@@ -65,6 +71,9 @@ const UpsellDialog: React.FC<UpsellDialogProps> = ({
         () => ({
             [RestrictedAction.AccessAllTasks]: t('restrictedActionAccessAllTasks'),
             [RestrictedAction.AccessOpenings]: t('restrictedActionAccessOpenings'),
+            [RestrictedAction.OpeningsMoveCap]: t('restrictedActionOpeningsMoveCap'),
+            [RestrictedAction.OpeningsPrivate]: t('restrictedActionOpeningsPrivate'),
+            [RestrictedAction.OpeningsInvite]: t('restrictedActionOpeningsInvite'),
             [RestrictedAction.AddCalendarEvents]: t('restrictedActionAddCalendarEvents'),
             [RestrictedAction.SubmitGames]: t('restrictedActionSubmitGames'),
             [RestrictedAction.JoinScoreboard]: t('restrictedActionJoinScoreboard'),

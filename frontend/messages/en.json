@@ -1236,6 +1236,7 @@
         "learn": "Learn",
         "puzzles": "Puzzles",
         "courses": "Courses",
+        "openings": "Openings",
         "books": "Books",
         "sparringPositions": "Sparring Positions",
         "modelAnnotations": "Model Annotations",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Access the subscriber-only chat",
             "restrictedActionTacticsExams": "Take all tactics exams",
             "restrictedActionViewGroupClassRecording": "Access recordings of live group classes",
-            "restrictedActionViewGameAndProfileReviewRecording": "Access Sensei Review class recordings"
+            "restrictedActionViewGameAndProfileReviewRecording": "Access Game & Profile Review class recordings",
+            "restrictedActionOpeningsMoveCap": "Unlimited opening repertoire moves (no 150/color free cap)",
+            "restrictedActionOpeningsPrivate": "Make opening repertoires private",
+            "restrictedActionOpeningsInvite": "Invite others to private opening repertoires"
         },
         "priceMatrix": {
             "freeTierName": "Free Tier",
@@ -4841,5 +4845,11 @@
         "description": "The Starter Plan is a short guided plan that shows you how Dojo training works. Your progress is kept: anything you have already done stays completed.",
         "confirm": "Yes, switch",
         "cancel": "Not now"
+    },
+    "openings": {
+        "title": "Openings",
+        "shared": "Shared with me",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

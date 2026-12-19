@@ -1,5 +1,10 @@
 import { PlayBotPage } from '@/components/playbot/PlayBotPage';
+import { Suspense } from 'react';
 
 export default function Page() {
-    return <PlayBotPage />;
+    return (
+        <Suspense>
+            <PlayBotPage />
+        </Suspense>
+    );
 }
