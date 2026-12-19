@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime/debug"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,7 +26,7 @@ var (
 )
 
 type calculateRepository interface {
-	ScanUsers(startKey string) ([]*database.User, string, error)
+	ScanYearReviewUsers(startKey string) ([]*database.User, string, error)
 	ScanRequirements(cohort database.DojoCohort, startKey string) ([]*database.Requirement, string, error)
 	ListYearReviewGraduationsByOwner(username, startKey string) ([]database.Graduation, string, error)
 	ListGamesByOwner(isOwner bool, owner, startDate, endDate, startKey string) ([]*database.Game, string, error)
@@ -104,7 +105,7 @@ func main() {
 	var users []*database.User
 	var startKey = ""
 	for ok := true; ok; ok = startKey != "" {
-		users, startKey, err = repository.ScanUsers(startKey)
+		users, startKey, err = repository.ScanYearReviewUsers(startKey)
 		if err != nil {
 			log.Errorf("Failed to scan users: %v", err)
 			os.Exit(1)
@@ -115,6 +116,7 @@ func main() {
 	}
 
 	log.Debugf("Calculating percentiles for %d reviews", len(reviews))
+	sortPercentileDatasets()
 	for _, review := range reviews {
 		setPercentiles(review)
 	}
@@ -125,7 +127,7 @@ func main() {
 	// }
 
 	log.Debugf("Saving %d reviews", len(reviews))
-	jsonData, err := json.MarshalIndent(reviews, "", "  ")
+	jsonData, err := json.Marshal(reviews)
 	if err != nil {
 		log.Errorf("Failed to Marshal reviews: %v", err)
 		os.Exit(1)
@@ -821,17 +823,37 @@ func printTotalDojoStats(reviews []*database.YearReview) {
 	log.Debugf("Total Graduations: %v", graduations)
 }
 
+func sortPercentileDatasets() {
+	for _, byCohort := range percentiles.ratings {
+		sortPercentileMap(byCohort)
+	}
+	sortPercentileMap(percentiles.dojoPoints)
+	sortPercentileMap(percentiles.timeSpent)
+	sortPercentileMap(percentiles.games)
+	sortPercentileMap(percentiles.published)
+	sortPercentileMap(percentiles.win)
+	sortPercentileMap(percentiles.loss)
+	sortPercentileMap(percentiles.draw)
+	sortPercentileMap(percentiles.analysis)
+}
+
+func sortPercentileMap(valuesByCohort map[database.DojoCohort][]float32) {
+	for cohort, values := range valuesByCohort {
+		sort.Slice(values, func(i, j int) bool {
+			return values[i] < values[j]
+		})
+		valuesByCohort[cohort] = values
+	}
+}
+
 func calculatePercentile(dataset []float32, value float32) float32 {
 	if len(dataset) == 0 {
 		return 100
 	}
 
-	lower := 0
-	for _, datum := range dataset {
-		if datum <= value {
-			lower += 1
-		}
-	}
+	lower := sort.Search(len(dataset), func(i int) bool {
+		return dataset[i] > value
+	})
 	return float32(lower) / float32(len(dataset)) * 100
 }
 

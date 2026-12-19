@@ -178,6 +178,7 @@ func TestSetPercentilesPreferredAndPublished(t *testing.T) {
 		},
 	}
 
+	sortPercentileDatasets()
 	setPercentiles(review)
 
 	normalized := getNormalizedRating(1700, database.Lichess)
@@ -343,6 +344,33 @@ func TestSetPeriod(t *testing.T) {
 	}
 	if err := setPeriod("25"); err == nil {
 		t.Fatal("expected invalid period to fail")
+	}
+}
+
+func TestCalculatePercentileOnSortedDataset(t *testing.T) {
+	dataset := []float32{10, 20, 20, 40}
+	if got := calculatePercentile(dataset, 20); got != 75 {
+		t.Fatalf("percentile for 20 = %v; want 75", got)
+	}
+	if got := calculatePercentile(dataset, 5); got != 0 {
+		t.Fatalf("percentile for 5 = %v; want 0", got)
+	}
+	if got := calculatePercentile(dataset, 40); got != 100 {
+		t.Fatalf("percentile for 40 = %v; want 100", got)
+	}
+	if got := calculatePercentile(nil, 10); got != 100 {
+		t.Fatalf("empty dataset percentile = %v; want 100", got)
+	}
+}
+
+func TestSortPercentileDatasetsOrdersValues(t *testing.T) {
+	percentiles.games = map[database.DojoCohort][]float32{
+		database.AllCohorts: {4, 1, 3},
+	}
+	sortPercentileDatasets()
+	got := percentiles.games[database.AllCohorts]
+	if len(got) != 3 || got[0] != 1 || got[1] != 3 || got[2] != 4 {
+		t.Fatalf("sorted games = %v; want [1 3 4]", got)
 	}
 }
 

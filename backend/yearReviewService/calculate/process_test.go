@@ -22,7 +22,7 @@ type fakeCalculateRepository struct {
 	delay            time.Duration
 }
 
-func (f *fakeCalculateRepository) ScanUsers(startKey string) ([]*database.User, string, error) {
+func (f *fakeCalculateRepository) ScanYearReviewUsers(startKey string) ([]*database.User, string, error) {
 	return nil, "", nil
 }
 
