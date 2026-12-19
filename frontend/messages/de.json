@@ -1236,6 +1236,7 @@
         "learn": "Lernen",
         "puzzles": "Rätsel",
         "courses": "Kurse",
+        "openings": "Eröffnungen",
         "books": "Bücher",
         "sparringPositions": "Sparring Positionen",
         "modelAnnotations": "Modellannotationen",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Zugriff auf den Nur-Abonnenten-Chat",
             "restrictedActionTacticsExams": "Nimm alle Taktik-Examen",
             "restrictedActionViewGroupClassRecording": "Aufzeichnungen von Live-Gruppenkursen ansehen",
-            "restrictedActionViewGameAndProfileReviewRecording": "Zugang zu Game & Profile Review Klassenaufzeichnungen"
+            "restrictedActionViewGameAndProfileReviewRecording": "Zugang zu Game & Profile Review Klassenaufzeichnungen",
+            "restrictedActionOpeningsMoveCap": "Unbegrenzte Eröffnungszüge (kein 150/Farbe-Limit)",
+            "restrictedActionOpeningsPrivate": "Eröffnungsrepertoires privat machen",
+            "restrictedActionOpeningsInvite": "Andere zu privaten Eröffnungsrepertoires einladen"
         },
         "priceMatrix": {
             "freeTierName": "Kostenlose Stufe",
@@ -4841,5 +4845,11 @@
         "description": "Der Starter-Plan ist ein kurzer, geführter Plan, der dir zeigt, wie das Training im Dojo funktioniert. Dein Fortschritt bleibt erhalten: Alles, was du schon erledigt hast, bleibt abgeschlossen.",
         "confirm": "Ja, wechseln",
         "cancel": "Nicht jetzt"
+    },
+    "openings": {
+        "title": "Eröffnungen",
+        "shared": "Eröffnungen",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

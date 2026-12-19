@@ -18,6 +18,12 @@ const dynamo = new DynamoDBClient({ region: 'us-east-1' });
 const explorerTable = `${process.env.stage}-explorer`;
 const mastersTable = process.env.stage === 'prod' ? 'prod-masters-explorer' : explorerTable;
 
+/**
+ * Rating-filtered queries (the openings coverage scan) are rarely cached on Lichess's side and
+ * often take longer than the analysis board's budget. A timeout makes the position look empty.
+ */
+const COVERAGE_LICHESS_TIMEOUT_MS = 3000;
+
 const secretsManager = new SecretsManagerClient({ region: 'us-east-1' });
 let lichessToken: string | undefined;
 
@@ -37,11 +43,19 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         const chess = new Chess({ fen });
         const normalizedFen = chess.normalizedFen();
+        // Optional comma-separated Lichess rating brackets (e.g. "1600,1800") for coverage @ level.
+        const ratingsParam = event.queryStringParameters?.ratings;
+        const ratings = ratingsParam
+            ? ratingsParam
+                  .split(',')
+                  .map((r) => r.trim())
+                  .filter((r) => r.length > 0)
+            : undefined;
 
         const results = await Promise.all([
             fetchFromDojo(normalizedFen),
             fetchFromMasters(normalizedFen),
-            fetchFromLichess(normalizedFen),
+            fetchFromLichess(normalizedFen, ratings),
             fetchFromTablebase(normalizedFen),
             fetchFollower(normalizedFen, event),
         ]);
@@ -59,6 +73,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         };
     } catch (err) {
         console.error(`Failed to fetch FEN ${fen}:`, err);
+        if (err instanceof ApiError) {
+            return err.apiGatewayResultV2();
+        }
         return handleError(500, err);
     }
 };
@@ -112,21 +129,37 @@ async function fetchFromMasters(fen: string): Promise<ExplorerPosition | null> {
 /**
  * Fetches the data from the Lichess API for the provided FEN.
  * @param fen The FEN to fetch from Lichess.
+ * @param ratings Optional Lichess rating brackets to filter (coverage @ level).
  * @returns A LichessExplorerPosition for the provided FEN.
  */
-async function fetchFromLichess(fen: string): Promise<LichessExplorerPosition | null> {
+async function fetchFromLichess(
+    fen: string,
+    ratings?: string[],
+): Promise<LichessExplorerPosition | null> {
     try {
         const token = await getLichessToken();
         const response = await axios.get<LichessExplorerPosition>(
             'https://explorer.lichess.org/lichess',
             {
-                params: { fen, topGames: 0, recentGames: 0 },
+                params: {
+                    fen,
+                    topGames: 0,
+                    recentGames: 0,
+                    ...(ratings && ratings.length > 0 ? { ratings: ratings.join(',') } : {}),
+                },
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 500,
+                timeout: ratings && ratings.length > 0 ? COVERAGE_LICHESS_TIMEOUT_MS : 500,
             },
         );
         return response.data;
     } catch (err) {
+        if (axios.isAxiosError(err) && err.response?.status === 429) {
+            throw new ApiError({
+                statusCode: 429,
+                publicMessage: 'Lichess explorer rate limit exceeded; try again shortly',
+                privateMessage: 'Lichess explorer returned 429',
+            });
+        }
         console.error('Failed to get explorer position from Lichess: ', err);
         return null;
     }

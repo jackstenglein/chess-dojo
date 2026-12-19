@@ -1,0 +1,407 @@
+# Deploys the openings service: user-owned repertoires, sharing, and SRS.
+
+service: chess-dojo-openings
+
+plugins:
+  - serverless-plugin-custom-roles
+  - serverless-esbuild
+
+package:
+  individually: true
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: us-east-1
+  logRetentionInDays: 14
+  environment:
+    stage: ${sls:stage}
+  httpApi:
+    id: ${param:httpApiId}
+  deploymentMethod: direct
+
+functions:
+  health:
+    handler: health.handler
+    events:
+      - httpApi:
+          path: /openings/health
+          method: get
+
+  list:
+    handler: list.handler
+    events:
+      - httpApi:
+          path: /openings
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+
+  create:
+    handler: create.handler
+    events:
+      - httpApi:
+          path: /openings
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  get:
+    handler: get.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  update:
+    handler: update.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:Query
+          - dynamodb:PutItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+          - !GetAtt OpeningsSharesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  delete:
+    handler: delete.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}
+          method: delete
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:DeleteItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !GetAtt OpeningsSharesTable.Arn
+
+  budget:
+    handler: budget.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}/budget
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  getPublic:
+    handler: getPublic.handler
+    events:
+      - httpApi:
+          path: /public/openings/{owner}/{id}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: !GetAtt OpeningsRepertoiresTable.Arn
+
+  listPublic:
+    handler: listPublic.handler
+    events:
+      - httpApi:
+          path: /public/openings/{owner}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt OpeningsRepertoiresTable.Arn
+
+  share:
+    handler: share.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}/share
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:Query
+          - dynamodb:PutItem
+          - dynamodb:DeleteItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+          - !GetAtt OpeningsSharesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  listShared:
+    handler: listShared.handler
+    events:
+      - httpApi:
+          path: /openings/shared
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt OpeningsSharesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: !GetAtt OpeningsRepertoiresTable.Arn
+
+  ignoredGaps:
+    handler: ignoredGaps.handler
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}/ignored-gaps
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  srsDue:
+    handler: srsDue.handler
+    events:
+      - httpApi:
+          path: /openings/srs/due
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+          - dynamodb:GetItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+          - !GetAtt OpeningsSrsTable.Arn
+
+  srsReview:
+    handler: srsReview.handler
+    events:
+      - httpApi:
+          path: /openings/srs/review
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !GetAtt OpeningsSrsTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  fromGame:
+    handler: fromGame.handler
+    environment:
+      frontendHost: ${file(../config-${sls:stage}.yml):frontendHost}
+    events:
+      - httpApi:
+          path: /openings/{owner}/{id}/from-game
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+          - dynamodb:Query
+        Resource:
+          - !GetAtt OpeningsRepertoiresTable.Arn
+          - !Join ['/', [!GetAtt OpeningsRepertoiresTable.Arn, 'index/*']]
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource:
+          - ${param:UsersTableArn}
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${sls:stage}-games'
+
+resources:
+  Conditions:
+    IsProd: !Equals ['${sls:stage}', 'prod']
+
+  Resources:
+    OpeningsRepertoiresTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-openings-repertoires
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: owner
+            AttributeType: S
+          - AttributeName: id
+            AttributeType: S
+          - AttributeName: ownerColor
+            AttributeType: S
+          - AttributeName: updatedAt
+            AttributeType: S
+        KeySchema:
+          - AttributeName: owner
+            KeyType: HASH
+          - AttributeName: id
+            KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: OwnerColorIndex
+            KeySchema:
+              - AttributeName: ownerColor
+                KeyType: HASH
+              - AttributeName: updatedAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+
+    OpeningsSharesTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-openings-shares
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: username
+            AttributeType: S
+          - AttributeName: repertoireKey
+            AttributeType: S
+        KeySchema:
+          - AttributeName: username
+            KeyType: HASH
+          - AttributeName: repertoireKey
+            KeyType: RANGE
+
+    OpeningsSrsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-openings-srs
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+          - AttributeName: fen
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+          - AttributeName: fen
+            KeyType: RANGE
+
+  Outputs:
+    OpeningsRepertoiresTableArn:
+      Value: !GetAtt OpeningsRepertoiresTable.Arn
+    OpeningsSharesTableArn:
+      Value: !GetAtt OpeningsSharesTable.Arn
+    OpeningsSrsTableArn:
+      Value: !GetAtt OpeningsSrsTable.Arn
