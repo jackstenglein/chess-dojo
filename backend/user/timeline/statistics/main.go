@@ -211,13 +211,19 @@ func updateMinutesSpent(minutesSpent map[string]int, t *database.TimelineEntry, 
 		return false
 	}
 
-	if t.RequirementCategory == "Non-Dojo" {
-		return true
-	}
-
 	date = t.Date
 	if date == "" {
 		date = t.CreatedAt
+	}
+
+	if t.RequirementCategory == "Non-Dojo" {
+		if date >= weekAgo {
+			if t.Cohort == cohort {
+				minutesSpent[database.NonDojoLast7Days] += t.MinutesSpent
+			}
+			minutesSpent[database.AllCohortsNonDojoLast7Days] += t.MinutesSpent
+		}
+		return true
 	}
 
 	var key string
@@ -256,10 +262,12 @@ func minutesSpentEqual(lhs, rhs map[string]int) bool {
 		lhs[database.Last90Days] == rhs[database.Last90Days] &&
 		lhs[database.Last365Days] == rhs[database.Last365Days] &&
 		lhs[string(database.NonDojo)] == rhs[string(database.NonDojo)] &&
+		lhs[database.NonDojoLast7Days] == rhs[database.NonDojoLast7Days] &&
 		lhs[database.AllCohortsAllTime] == rhs[database.AllCohortsAllTime] &&
 		lhs[database.AllCohortsLast7Days] == rhs[database.AllCohortsLast7Days] &&
 		lhs[database.AllCohortsLast30Days] == rhs[database.AllCohortsLast30Days] &&
 		lhs[database.AllCohortsLast90Days] == rhs[database.AllCohortsLast90Days] &&
 		lhs[database.AllCohortsLast365Days] == rhs[database.AllCohortsLast365Days] &&
-		lhs[database.AllCohortsNonDojo] == rhs[database.AllCohortsNonDojo]
+		lhs[database.AllCohortsNonDojo] == rhs[database.AllCohortsNonDojo] &&
+		lhs[database.AllCohortsNonDojoLast7Days] == rhs[database.AllCohortsNonDojoLast7Days]
 }

@@ -63,14 +63,25 @@ def main():
                 members[args.sensei] = {'username': args.sensei, 'joinedAt': now}
                 clubs_table.update_item(
                     Key={'id': cid},
-                    UpdateExpression='SET members = :members, memberCount = :count, updatedAt = :now',
+                    UpdateExpression='SET members = :members, memberCount = :count, updatedAt = :now, isGameReviewCohort = :isGrc',
                     ExpressionAttributeValues={
                         ':members': members,
                         ':count': len(members),
                         ':now': now,
+                        ':isGrc': True,
                     },
                 )
                 print(f'    Added {args.sensei} to club {cid} (memberCount={len(members)})')
+            elif not club.get('isGameReviewCohort'):
+                clubs_table.update_item(
+                    Key={'id': cid},
+                    UpdateExpression='SET isGameReviewCohort = :isGrc, updatedAt = :now',
+                    ExpressionAttributeValues={
+                        ':isGrc': True,
+                        ':now': now,
+                    },
+                )
+                print(f'    Marked club {cid} with isGameReviewCohort=True')
 
 
 if __name__ == '__main__':

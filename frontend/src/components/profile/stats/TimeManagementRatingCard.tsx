@@ -1,5 +1,7 @@
+import { Link } from '@/components/navigation/Link';
 import { RatingHistory, User } from '@/database/user';
 import { MIN_GAMES_FOR_ELO } from '@jackstenglein/chess-dojo-common/src/ratings/timeManagement';
+import { Leaderboard } from '@mui/icons-material';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import { Box, Card, CardContent, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
@@ -45,18 +47,44 @@ export function TimeManagementRatingCard({ user }: { user: User }) {
 
     const title = t('info.timeManagement');
     const points = getTimeManagementChartData(user.timeManagementRatingHistory);
+    const leaderboardHref = user.dojoCohort
+        ? `/scoreboard/time-management/${user.dojoCohort}`
+        : '/scoreboard/time-management';
 
     return (
         <Card variant='outlined'>
             <CardContent>
-                <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mb: 2 }}>
-                    <AccessTimeIcon color='primary' fontSize='large' />
-                    <Stack>
-                        <Typography variant='h6'>{title}</Typography>
-                        <Typography variant='body2' color='text.secondary'>
-                            {t('info.pastYear')}
-                        </Typography>
+                <Stack
+                    direction='row'
+                    sx={{
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        mb: 2,
+                    }}
+                >
+                    <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
+                        <AccessTimeIcon color='primary' fontSize='large' />
+                        <Stack>
+                            <Typography variant='h6'>{title}</Typography>
+                            <Typography variant='body2' color='text.secondary'>
+                                {t('info.pastYear')}
+                            </Typography>
+                        </Stack>
                     </Stack>
+                    <Link
+                        href={leaderboardHref}
+                        underline='hover'
+                        sx={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            fontSize: '0.875rem',
+                            fontWeight: 600,
+                        }}
+                    >
+                        <Leaderboard sx={{ fontSize: '1.1rem' }} />
+                        Leaderboard
+                    </Link>
                 </Stack>
                 <Stack spacing={0.5} sx={{ alignItems: 'center' }}>
                     <Typography variant='subtitle2' color='text.secondary'>
