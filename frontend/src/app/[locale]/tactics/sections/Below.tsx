@@ -11,11 +11,12 @@ import {
 } from '../../class/sections/shared';
 import { TESTS } from '../assessment/model';
 import { HOW_IT_WORKS, TEST_LENGTH, TEST_LOOK } from '../content';
+import { HOW_IT_WORKS_ELEMENT_ID } from './FloatingNav';
 import { GUIDE_ELEMENT_ID } from './Results';
 
 export function HowItWorks() {
     return (
-        <Section sx={{ py: { xs: '4rem', md: '6rem' } }}>
+        <Section id={HOW_IT_WORKS_ELEMENT_ID} sx={{ py: { xs: '4rem', md: '6rem' } }}>
             <Heading description={HOW_IT_WORKS.description}>{HOW_IT_WORKS.heading}</Heading>
             <Box
                 sx={{
@@ -33,12 +34,14 @@ export function HowItWorks() {
                             border: `1px solid ${HAIRLINE}`,
                             borderTop: `4px solid ${TEST_LOOK[test].color}`,
                             bgcolor: INK_RAISED,
+                            display: 'flex',
+                            flexDirection: 'column',
                         }}
                     >
                         <Condensed sx={{ fontSize: '1.6rem', color: TEST_LOOK[test].color }}>
                             {TEST_LOOK[test].label}
                         </Condensed>
-                        <Body sx={{ mt: 1 }}>{TEST_LOOK[test].description}</Body>
+                        <Body sx={{ mt: 1, flexGrow: 1 }}>{TEST_LOOK[test].description}</Body>
                         <Body sx={{ mt: 1, fontSize: '0.95rem', color: MUTED }}>{TEST_LENGTH}</Body>
                     </Box>
                 ))}

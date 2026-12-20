@@ -376,11 +376,11 @@ describe('the puzzle pack', () => {
         }
     });
 
-    it('takes only opening positions for Openings: the solver moves before move 15', () => {
+    it('takes only early opening positions for Openings: the solver moves before move 12', () => {
         for (const entry of PACKS.openings.openings ?? []) {
             const [, side, , , , fullmove] = entry[1].split(' ');
             const solverMove = side === 'w' ? Number(fullmove) : Number(fullmove) + 1;
-            expect(solverMove).toBeLessThan(15);
+            expect(solverMove).toBeLessThan(12);
         }
     });
 
