@@ -56,7 +56,17 @@ function useCountBetween(from: number, to: number, run: boolean) {
     return value;
 }
 
-export function RatingMoves() {
+/**
+ * Dojo members' rating moves. A page can give its own heading and description;
+ * without them it keeps the original short heading.
+ */
+export function RatingMoves({
+    heading = 'They did the work. Here’s what moved.',
+    description,
+}: {
+    heading?: string;
+    description?: string;
+} = {}) {
     const [active, setActive] = useState(0);
     const [inView, setInView] = useState(false);
     const [autoAdvance, setAutoAdvance] = useState(true);
@@ -81,7 +91,7 @@ export function RatingMoves() {
     return (
         <Box sx={{ bgcolor: '#0D0D18', borderBlock: `1px solid ${HAIRLINE}` }}>
             <Section>
-                <Heading>They did the work. Here’s what moved.</Heading>
+                <Heading description={description}>{heading}</Heading>
 
                 <Box
                     ref={rootRef}

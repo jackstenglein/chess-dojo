@@ -16,13 +16,25 @@ import { Senseis } from '../rush/sections/TheDojo';
 import {
     CohortRow,
     cohortRows,
+    cohortScale,
     loadCohortRatings,
+    MIN_COHORT_RATING,
     overallCohortRows,
+    POINTS_PER_SOLVE,
+    rowsOnCohortScale,
     TEST_TAB,
 } from './assessment/cohorts';
-import { AssessmentResponse, estimate, TestKind, TESTS } from './assessment/model';
-import { FAQ, FAQ_HEADING, FORGER_TASK, PROGRAM_WEEK, programPlans } from './content';
+import { AssessmentResponse, Estimate, estimate, TestKind, TESTS } from './assessment/model';
+import {
+    FAQ,
+    FAQ_HEADING,
+    FORGER_TASK,
+    PROGRAM_WEEK,
+    programPlans,
+    RATING_MOVES_COPY,
+} from './content';
 import { GuideSection, HowItWorks } from './sections/Below';
+import { FAQ_ELEMENT_ID, FloatingNav } from './sections/FloatingNav';
 import { ForgerComparison, ForgerFeatures, ForgerHelps, ForgerIntro } from './sections/Forger';
 import { Hero } from './sections/Hero';
 import { PuzzleReview } from './sections/PuzzleReview';
@@ -62,38 +74,68 @@ export function TacticsLandingPage() {
         rememberAttribution(window.location.search);
     }, []);
 
+    // Loaded up front, so a rating is shown on the cohort scale from the start.
+    useEffect(() => {
+        void loadCohortRatings().then(setCohorts);
+    }, []);
+
+    /** Each test's cohort line, on the Forger's rating scale. */
+    const forgerRows = useMemo(() => {
+        const byTest: Partial<Record<TestKind, CohortRow[]>> = {};
+        for (const test of TESTS) {
+            byTest[test] = cohorts ? cohortRows(cohorts, TEST_TAB[test]) : [];
+        }
+        return byTest;
+    }, [cohorts]);
+
+    /**
+     * The visitor's ratings, put on the cohort scale: the rating shown is the cohort the
+     * visitor would be in, not the puzzles' Lichess scale.
+     */
     const results = useMemo(() => {
         const out: Partial<Record<TestKind, TestResult>> = {};
         for (const test of TESTS) {
             const responses = saved[test]?.responses;
             if (responses) {
+                const scale = cohortScale(forgerRows[test]);
+                const raw = estimate(responses, test);
+                const solved = responses.filter((response) => response.solved).length;
+                const floor = MIN_COHORT_RATING + POINTS_PER_SOLVE * solved;
+                const onScale = (value: Estimate): Estimate => ({
+                    rating: Math.max(floor, scale.rating(value.rating)),
+                    sd: scale.sd(value.sd),
+                });
                 out[test] = {
-                    estimate: estimate(responses, test),
+                    estimate: {
+                        overall: onScale(raw.overall),
+                        areas: Object.fromEntries(
+                            Object.entries(raw.areas).map(([area, value]) => [
+                                area,
+                                onScale(value),
+                            ]),
+                        ),
+                    },
                     solved: responses.filter((response) => response.solved).length,
                     total: responses.length,
                 };
             }
         }
         return out;
-    }, [saved]);
+    }, [saved, forgerRows]);
 
     const hasResult = TESTS.some((test) => results[test]);
-    useEffect(() => {
-        if (hasResult) {
-            void loadCohortRatings().then(setCohorts);
-        }
-    }, [hasResult]);
 
+    /** The cohort rows on the same scale as the ratings. */
     const rows = useMemo(() => {
         if (!cohorts) {
             return undefined;
         }
         const byTest: Partial<Record<TestKind, CohortRow[]>> = {};
         for (const test of TESTS) {
-            byTest[test] = cohortRows(cohorts, TEST_TAB[test]);
+            byTest[test] = rowsOnCohortScale(forgerRows[test] ?? []);
         }
-        return { byTest, overall: overallCohortRows(cohorts) };
-    }, [cohorts]);
+        return { byTest, overall: rowsOnCohortScale(overallCohortRows(cohorts)) };
+    }, [cohorts, forgerRows]);
 
     const onFinish = useCallback((test: TestKind, responses: AssessmentResponse[]) => {
         saveAssessment(test, { responses, finishedAt: new Date().toISOString() });
@@ -174,6 +216,7 @@ export function TacticsLandingPage() {
     return (
         <Box className='dark' sx={{ ...pageSx, ...pressSx }}>
             {hideSiteNavigation}
+            <FloatingNav onTests={toTests} />
             {open && openResult && openResponses ? (
                 <Results
                     test={open}
@@ -215,7 +258,7 @@ export function TacticsLandingPage() {
                 onUnlock={() => latest && onOpen(latest)}
             />
             <DojoWeek copy={PROGRAM_WEEK} featured={FORGER_TASK} />
-            <RatingMoves />
+            <RatingMoves {...RATING_MOVES_COPY} />
             <Senseis />
             <Plans
                 unlocked={false}
@@ -228,7 +271,9 @@ export function TacticsLandingPage() {
                     })
                 }
             />
-            <Faq heading={FAQ_HEADING} items={FAQ} />
+            <Box id={FAQ_ELEMENT_ID}>
+                <Faq heading={FAQ_HEADING} items={FAQ} />
+            </Box>
         </Box>
     );
 }
