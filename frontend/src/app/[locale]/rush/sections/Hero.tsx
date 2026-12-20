@@ -69,7 +69,7 @@ function Reward() {
 }
 
 /** The ground and the brand row shared by the hero, the result and the unlock. */
-export function TopGround({ children }: { children: ReactNode }) {
+export function TopGround({ children, action }: { children: ReactNode; action?: ReactNode }) {
     return (
         <Box
             id={HERO_ELEMENT_ID}
@@ -136,12 +136,21 @@ export function TopGround({ children }: { children: ReactNode }) {
                             ChessDojo
                         </Typography>
                     </Stack>
-                    <Button
-                        onClick={scrollToOffer}
-                        sx={{ color: MUTED, fontWeight: 600, minHeight: 44, px: 1.5, mr: -1.5 }}
-                    >
-                        Plans
-                    </Button>
+                    <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
+                        <Button
+                            onClick={scrollToOffer}
+                            sx={{
+                                color: MUTED,
+                                fontWeight: 600,
+                                minHeight: 44,
+                                px: 1.5,
+                                mr: action ? 0 : -1.5,
+                            }}
+                        >
+                            Plans
+                        </Button>
+                        {action}
+                    </Stack>
                 </Stack>
 
                 {children}

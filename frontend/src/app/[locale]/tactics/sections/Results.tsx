@@ -339,8 +339,8 @@ function CohortComparison({
                 How you stack up against Dojoers
             </Condensed>
             <Body sx={{ mt: 0.5, fontSize: '1rem' }}>
-                Typical Tactics Forger {label} rating for each Dojo cohort, based on ChessDojo
-                members&apos; ratings.{' '}
+                Your {label} rating on the Dojo cohort scale, next to the cohorts around you, based
+                on ChessDojo members&apos; Tactics Forger ratings.{' '}
                 {below && above ? (
                     <>
                         You fall between the <strong>{below.cohort}</strong> and{' '}
