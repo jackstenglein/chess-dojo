@@ -74,6 +74,15 @@ export enum EventType {
     RushDemoOfferClick = 'rush_demo_offer_click',
     RushDemoShare = 'rush_demo_share',
 
+    // Tactics Forger landing page (/tactics)
+    TacticsTestStart = 'tactics_test_start',
+    TacticsTestFinish = 'tactics_test_finish',
+    TacticsTestCodeCopy = 'tactics_test_code_copy',
+    TacticsTestLeadStart = 'tactics_test_lead_start',
+    TacticsTestLead = 'tactics_test_lead',
+    TacticsTestOfferClick = 'tactics_test_offer_click',
+    TacticsTestReview = 'tactics_test_review',
+
     // Class landing page
     ClassLead = 'class_lead',
     VideoStart = 'video_start',
