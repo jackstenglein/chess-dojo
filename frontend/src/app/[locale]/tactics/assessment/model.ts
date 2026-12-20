@@ -21,7 +21,7 @@
  *   - The ratings are worked out exactly on a grid of ratings (a Bayesian estimate),
  *     with no running state: the same answers always give the same result.
  *
- * How many puzzles: PUZZLES_PER_AREA (6) per area, 12 in all, about eight minutes,
+ * How many puzzles: PUZZLES_PER_AREA (6) per area, 12 in all, with no time limit,
  * taken in turn. In simulated tests each area's provisional rating is good to about
  * ±170 points (one standard deviation) and the middlegame rating to about ±190,
  * which is wider because it allows for the two areas differing. Its actual error in
