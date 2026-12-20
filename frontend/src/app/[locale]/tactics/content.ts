@@ -46,7 +46,7 @@ export const TEST_LOOK: Record<TestKind, { label: string; color: string; descrip
 export const OVERALL_LABEL = 'Tactics';
 
 /** Each test's length, as the boxes say it. */
-export const TEST_LENGTH = `${TOTAL_PUZZLES} puzzles · about 8 minutes`;
+export const TEST_LENGTH = `${TOTAL_PUZZLES} puzzles · take as long as you need`;
 
 export const HERO = {
     eyebrow: 'Dojo Tactics Forger',
@@ -315,7 +315,7 @@ export const FAQ: FaqItem[] = [
     },
     {
         question: 'How long does it take?',
-        answer: `Each test is ${TOTAL_PUZZLES} puzzles, about eight minutes. There is no time limit, so take as long as you want, and take the tests in any order.`,
+        answer: `Each test is ${TOTAL_PUZZLES} puzzles. There is no time limit, so take as long as you need, and take the tests in any order.`,
     },
     {
         question: 'How is my rating worked out?',
