@@ -3,7 +3,7 @@ import { Condensed, HAIRLINE, INK_RAISED, MUTED } from '../../class/sections/sha
 import { primaryButtonSx } from '../../rush/sections/parts';
 import { closestCohort, CohortRow } from '../assessment/cohorts';
 import { AssessmentEstimate, Estimate, TestKind, TESTS } from '../assessment/model';
-import { HERO, OVERALL_LABEL, provisionalLabel, TEST_LENGTH, TEST_LOOK } from '../content';
+import { OVERALL_LABEL, provisionalLabel, TEST_LENGTH, TEST_LOOK } from '../content';
 
 /** The id of the test boxes, where every "take the test" button elsewhere scrolls to. */
 export const TESTS_ELEMENT_ID = 'tests';
@@ -180,7 +180,9 @@ function TestCard({
                 </>
             ) : (
                 <>
-                    <Typography sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '1rem' }}>
+                    <Typography
+                        sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '1rem', flexGrow: 1 }}
+                    >
                         {look.description}
                     </Typography>
                     <Typography variant='body2' sx={{ color: MUTED }}>
@@ -188,12 +190,18 @@ function TestCard({
                     </Typography>
                     <Button
                         variant='contained'
-                        color='dojoOrange'
                         size='large'
                         onClick={onStart}
-                        sx={{ ...primaryButtonSx, mt: 'auto', width: 1 }}
+                        sx={{
+                            ...primaryButtonSx,
+                            mt: 'auto',
+                            width: 1,
+                            bgcolor: look.color,
+                            color: 'common.white',
+                            '&:hover': { bgcolor: look.color, filter: 'brightness(1.12)' },
+                        }}
                     >
-                        {HERO.start}
+                        {look.start}
                     </Button>
                 </>
             )}
@@ -222,9 +230,13 @@ export function OverallCard({
             direction={stacked ? 'column' : { xs: 'column', sm: 'row' }}
             sx={{
                 p: { xs: 2, md: 2.5 },
-                borderRadius: 2.5,
-                border: '1px solid rgba(247, 148, 31, 0.5)',
-                bgcolor: 'rgba(247, 148, 31, 0.08)',
+                borderRadius: 2,
+                border: `1px solid ${HAIRLINE}`,
+                bgcolor: INK_RAISED,
+                // A stripe in the three tests' colors: the overall rating is all three.
+                borderTop: '4px solid transparent',
+                borderImage: `linear-gradient(90deg, ${TESTS.map((test) => TEST_LOOK[test].color).join(', ')}) 1`,
+                borderImageSlice: '1 0 0 0',
                 alignItems: stacked ? 'flex-start' : { sm: 'center' },
                 gap: stacked ? 0.5 : { xs: 0.5, sm: 2.5 },
             }}
@@ -260,6 +272,59 @@ export function OverallCard({
                         : `${done} of 3 tests done. Finish the other ${3 - done === 1 ? 'one' : 'two'} for your overall rating, the average of the three.`}
                 </Typography>
             )}
+            <Box sx={{ ml: stacked ? 0 : { sm: 'auto' }, mt: stacked ? 1 : { xs: 1, sm: 0 } }}>
+                <TestProgress results={results} />
+            </Box>
+        </Stack>
+    );
+}
+
+/** One numbered circle per test, filled with a check once that test is done. */
+export function TestProgress({ results }: { results: Partial<Record<TestKind, TestResult>> }) {
+    const done = TESTS.filter((test) => results[test]).length;
+    return (
+        <Stack
+            direction='row'
+            role='img'
+            aria-label={`${done} of 3 tests done`}
+            sx={{ alignItems: 'center', gap: 1 }}
+        >
+            {TESTS.map((test, index) => {
+                const finished = !!results[test];
+                const color = TEST_LOOK[test].color;
+                return (
+                    <Stack key={test} direction='row' sx={{ alignItems: 'center', gap: 1 }}>
+                        {index > 0 && (
+                            <Box
+                                aria-hidden
+                                sx={{
+                                    width: 18,
+                                    height: 2,
+                                    borderRadius: 1,
+                                    bgcolor: finished ? color : HAIRLINE,
+                                }}
+                            />
+                        )}
+                        <Box
+                            title={`${TEST_LOOK[test].label}: ${finished ? 'done' : 'not taken yet'}`}
+                            sx={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: '50%',
+                                display: 'grid',
+                                placeItems: 'center',
+                                fontWeight: 700,
+                                fontSize: '0.95rem',
+                                border: `2px solid ${finished ? color : 'rgba(255, 255, 255, 0.28)'}`,
+                                bgcolor: finished ? color : 'transparent',
+                                color: finished ? 'common.white' : 'rgba(255, 255, 255, 0.6)',
+                            }}
+                        >
+                            {finished ? '✓' : index + 1}
+                        </Box>
+                    </Stack>
+                );
+            })}
         </Stack>
     );
 }

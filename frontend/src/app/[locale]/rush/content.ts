@@ -88,7 +88,7 @@ export const HERO = {
     /** The offer, set apart from the rules so a visitor sees what the three runs earn. */
     reward: `Finish your three runs and you get ${COUPON.percentOff}% off a ChessDojo membership.`,
     microcopy: 'No account needed. Works on your phone.',
-    proof: 'ChessDojo members have moved up a rating group 4,900+ times.',
+    proof: 'ChessDojo members have moved up a rating group 5,000+ times.',
 };
 
 /**
