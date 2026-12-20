@@ -24,21 +24,33 @@ export const AREA_LABELS: Record<Area, string> = {
 };
 
 /** Each test's name, colour (its Tactics Forger tab's) and what it covers. */
-export const TEST_LOOK: Record<TestKind, { label: string; color: string; description: string }> = {
+/** Screenshots and the promo video, in /public/static/tactics. */
+const MEDIA = '/static/tactics';
+
+/** The Tactics Forger's steel gi logo. */
+export const FORGER_LOGO = `${MEDIA}/forger-logo.png`;
+
+export const TEST_LOOK: Record<
+    TestKind,
+    { label: string; color: string; description: string; start: string }
+> = {
     openings: {
-        label: 'Openings',
+        label: 'Opening tactics',
         color: '#FF453A',
-        description: 'Traps, early attacks and punishing mistakes in popular openings.',
+        start: 'Start opening test',
+        description: 'Traps, early attacks, and punishing mistakes in popular openings.',
     },
     middlegames: {
-        label: 'Middlegames',
+        label: 'Middlegame tactics',
         color: '#0A84FF',
-        description: 'Forks, pins, discovered attacks and mating patterns from real games.',
+        start: 'Start middlegame test',
+        description: 'Winning material, combinations, and mating patterns, all from real games.',
     },
     endgames: {
-        label: 'Endgames',
+        label: 'Endgame tactics',
         color: '#BF5AF2',
-        description: 'Promotions, king walks and winning tactics with few pieces left.',
+        start: 'Start endgame test',
+        description: 'Mating nets, promotions, and other tricks with few pieces left.',
     },
 };
 
@@ -46,12 +58,12 @@ export const TEST_LOOK: Record<TestKind, { label: string; color: string; descrip
 export const OVERALL_LABEL = 'Tactics';
 
 /** Each test's length, as the boxes say it. */
-export const TEST_LENGTH = `${TOTAL_PUZZLES} puzzles · take as long as you need`;
+export const TEST_LENGTH = `${TOTAL_PUZZLES} puzzles · speed counts, but accuracy counts more`;
 
 export const HERO = {
     eyebrow: 'Dojo Tactics Forger',
     headline: 'Get your real tactics rating',
-    sub: `See how you compare with others around your level. There are three ${TOTAL_PUZZLES}-puzzle tests: Openings, Middlegames and Endgames. Get a rating for each, and your overall tactics rating once you have done all three.`,
+    sub: 'Take any one of three tests (Openings, Middlegames or Endgames) and get a free guide on tactical improvement, written by IM Kostya Kavutskiy. You’ll also see how you compare with others and which Dojo cohort you’d place in. Once you complete all three tests, you’ll see your estimated overall tactics rating.',
     /** The reward, with the guide's name set in bold between the two parts. */
     reward: {
         before: `Finish any test and get ${COUPON.percentOff}% off a ChessDojo membership, plus the `,
@@ -71,9 +83,6 @@ export const HOW_IT_WORKS = {
 export function provisionalLabel(sd: number): string {
     return `± ${Math.round(sd / 10) * 10}`;
 }
-
-/** Screenshots and the promo video, in /public/static/tactics. */
-const MEDIA = '/static/tactics';
 
 export const FORGER_INTRO = {
     heading: 'What is the Tactics Forger?',
@@ -306,6 +315,13 @@ export function programPlans(finished: boolean): PlansCopy {
     };
 }
 
+/** The member results section, in this page's words. */
+export const RATING_MOVES_COPY = {
+    heading: 'What happened when these members stuck with the plan',
+    description:
+        'Each of them followed the ChessDojo training plan for their rating: tactics most days, slow games they went back over, and a cohort of players at the same level to train with. Pick a name to see where their online rating was when they joined and where it is now.',
+};
+
 export const FAQ_HEADING = 'Questions about the test';
 
 export const FAQ: FaqItem[] = [
@@ -315,7 +331,7 @@ export const FAQ: FaqItem[] = [
     },
     {
         question: 'How long does it take?',
-        answer: `Each test is ${TOTAL_PUZZLES} puzzles. There is no time limit, so take as long as you need, and take the tests in any order.`,
+        answer: `Each test is ${TOTAL_PUZZLES} puzzles. There is no time limit. Speed counts, but accuracy counts more, and you can take the tests in any order.`,
     },
     {
         question: 'How is my rating worked out?',

@@ -1,5 +1,6 @@
 import { Box, Button, Stack } from '@mui/material';
 import Image from 'next/image';
+import { ReactNode } from 'react';
 import {
     Body,
     Condensed,
@@ -21,6 +22,8 @@ import {
     HELPS,
     PHONE_IMAGE,
 } from '../content';
+import { LaptopFrame, PhoneFrame, TabletFrame } from './DeviceFrames';
+import { FEATURES_ELEMENT_ID, FORGER_ELEMENT_ID } from './FloatingNav';
 
 /** The desktop screenshots are 1600 × 1000. */
 const SHOT_WIDTH = 1600;
@@ -33,18 +36,10 @@ const cardSx = {
     bgcolor: INK_RAISED,
 } as const;
 
-const shotFrameSx = {
-    borderRadius: 2,
-    overflow: 'hidden',
-    border: `1px solid ${HAIRLINE}`,
-    boxShadow: '0 30px 70px -25px rgba(0, 0, 0, 0.9)',
-    lineHeight: 0,
-} as const;
-
 /** What the Forger is, beside the promo video. */
 export function ForgerIntro({ onStart }: { onStart: () => void }) {
     return (
-        <Section sx={{ py: { xs: '4rem', md: '6rem' } }}>
+        <Section id={FORGER_ELEMENT_ID} sx={{ py: { xs: '4rem', md: '6rem' } }}>
             <Box
                 sx={{
                     display: 'grid',
@@ -105,26 +100,18 @@ export function ForgerIntro({ onStart }: { onStart: () => void }) {
                     </Button>
                 </Box>
 
-                <Box
-                    component='video'
-                    controls
-                    playsInline
-                    preload='none'
-                    poster={FORGER_INTRO.video.poster}
-                    aria-label={FORGER_INTRO.video.label}
-                    src={FORGER_INTRO.video.src}
-                    sx={{
-                        display: 'block',
-                        width: 1,
-                        maxWidth: '22rem',
-                        mx: 'auto',
-                        aspectRatio: '9 / 16',
-                        borderRadius: 4,
-                        bgcolor: '#000',
-                        border: '1px solid rgba(255, 255, 255, 0.16)',
-                        boxShadow: '0 40px 90px -20px rgba(0, 0, 0, 0.85)',
-                    }}
-                />
+                <PhoneFrame sx={{ width: 1, maxWidth: '20rem', mx: 'auto' }}>
+                    <Box
+                        component='video'
+                        controls
+                        playsInline
+                        preload='none'
+                        poster={FORGER_INTRO.video.poster}
+                        aria-label={FORGER_INTRO.video.label}
+                        src={FORGER_INTRO.video.src}
+                        sx={{ aspectRatio: '9 / 16', bgcolor: '#000' }}
+                    />
+                </PhoneFrame>
             </Box>
         </Section>
     );
@@ -134,7 +121,7 @@ export function ForgerIntro({ onStart }: { onStart: () => void }) {
 export function ForgerFeatures() {
     return (
         <Box sx={{ borderTop: `1px solid ${HAIRLINE}` }}>
-            <Section sx={{ py: { xs: '4rem', md: '6rem' } }}>
+            <Section id={FEATURES_ELEMENT_ID} sx={{ py: { xs: '4rem', md: '6rem' } }}>
                 <Heading description={FEATURES_HEADING.description}>
                     {FEATURES_HEADING.heading}
                 </Heading>
@@ -173,35 +160,37 @@ export function ForgerFeatures() {
                                 </Body>
                             </Box>
                             <Box sx={{ order: { md: index % 2 ? 1 : 2 } }}>
-                                <Box sx={{ ...shotFrameSx, display: { xs: 'none', md: 'block' } }}>
-                                    <Image
-                                        src={feature.image}
-                                        alt={feature.alt}
-                                        width={SHOT_WIDTH}
-                                        height={SHOT_HEIGHT}
-                                        unoptimized
-                                        loading='lazy'
-                                        style={{ width: '100%', height: 'auto' }}
-                                    />
+                                <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+                                    <DesktopFrame index={index}>
+                                        <Image
+                                            src={feature.image}
+                                            alt={feature.alt}
+                                            width={SHOT_WIDTH}
+                                            height={SHOT_HEIGHT}
+                                            unoptimized
+                                            loading='lazy'
+                                            style={{ width: '100%', height: 'auto' }}
+                                        />
+                                    </DesktopFrame>
                                 </Box>
                                 <Box
                                     sx={{
-                                        ...shotFrameSx,
                                         display: { xs: 'block', md: 'none' },
                                         maxWidth: '20rem',
                                         mx: 'auto',
-                                        borderRadius: 3,
                                     }}
                                 >
-                                    <Image
-                                        src={feature.phoneImage}
-                                        alt={feature.alt}
-                                        width={600}
-                                        height={800}
-                                        unoptimized
-                                        loading='lazy'
-                                        style={{ width: '100%', height: 'auto' }}
-                                    />
+                                    <TabletFrame>
+                                        <Image
+                                            src={feature.phoneImage}
+                                            alt={feature.alt}
+                                            width={600}
+                                            height={800}
+                                            unoptimized
+                                            loading='lazy'
+                                            style={{ width: '100%', height: 'auto' }}
+                                        />
+                                    </TabletFrame>
                                 </Box>
                             </Box>
                         </Box>
@@ -232,16 +221,7 @@ export function ForgerFeatures() {
                             </Box>
                         ))}
                     </Box>
-                    <Box
-                        sx={{
-                            display: { xs: 'none', md: 'block' },
-                            borderRadius: 4,
-                            overflow: 'hidden',
-                            border: '1px solid rgba(255, 255, 255, 0.16)',
-                            boxShadow: '0 30px 70px -25px rgba(0, 0, 0, 0.9)',
-                            lineHeight: 0,
-                        }}
-                    >
+                    <PhoneFrame sx={{ display: { xs: 'none', md: 'block' } }}>
                         <Image
                             src={PHONE_IMAGE.src}
                             alt={PHONE_IMAGE.alt}
@@ -251,7 +231,7 @@ export function ForgerFeatures() {
                             loading='lazy'
                             style={{ width: '100%', height: 'auto' }}
                         />
-                    </Box>
+                    </PhoneFrame>
                 </Box>
             </Section>
         </Box>
@@ -361,5 +341,14 @@ export function ForgerComparison() {
                 ))}
             </Box>
         </Section>
+    );
+}
+
+/** Wide screenshots alternate between a laptop and a tablet. */
+function DesktopFrame({ index, children }: { index: number; children: ReactNode }) {
+    return index % 2 ? (
+        <TabletFrame>{children}</TabletFrame>
+    ) : (
+        <LaptopFrame>{children}</LaptopFrame>
     );
 }
