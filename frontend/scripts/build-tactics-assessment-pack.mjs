@@ -14,7 +14,7 @@
  * Both only take puzzles from move 15 on, with more than six pieces besides kings and
  * pawns on the board, so they are middlegame positions.
  *   - pack-openings.json, Openings: the Forger's opening puzzles (data/openings)
- *     whose solver moves first before move 15, so they are opening positions,
+ *     whose solver moves first before move 12, so they are early opening positions,
  *   - pack-endgames.json, Endgames: the Forger's endgame puzzles (data/endgames).
  * Every puzzle has at most three moves for the solver, so the test stays short.
  *
@@ -64,6 +64,8 @@ const PER_BAND_SINGLE = 24;
 const MAX_SOLVER_MOVES = 3;
 /** Middlegame puzzles start at this move of the source game or later. */
 const MIDDLEGAME_FROM_MOVE = 15;
+/** Opening test puzzles: the solver's first move comes before this move. */
+const OPENING_BEFORE_MOVE = 12;
 /** Pieces besides kings and pawns. More than this is a middlegame. */
 const ENDGAME_MAX_PIECES = 6;
 
@@ -139,7 +141,7 @@ function sample(puzzles, used, perBand = PER_BAND) {
 }
 
 function isOpening([, fen]) {
-    return solverMoveNumber(fen) < MIDDLEGAME_FROM_MOVE;
+    return solverMoveNumber(fen) < OPENING_BEFORE_MOVE;
 }
 
 function isMiddlegame([, fen]) {

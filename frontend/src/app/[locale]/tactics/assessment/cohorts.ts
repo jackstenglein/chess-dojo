@@ -1,6 +1,6 @@
 import { dojoCohorts } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { TacticsForgerCohortRatings } from '@jackstenglein/chess-dojo-common/src/tacticsTrainer/api';
-import { MAX_REPORTED_RATING, TestKind, TESTS } from './model';
+import { MAX_REPORTED_RATING, MIN_REPORTED_RATING, TestKind, TESTS } from './model';
 
 /** The Forger tab whose cohort medians a test is compared with. */
 export type CohortTab = 'openings' | 'tactics' | 'endgames';
@@ -140,6 +140,67 @@ export function placeAmongCohorts(rows: CohortRow[], rating: number): CohortPlac
         }
     }
     return placement;
+}
+
+/** A rating that matches a cohort's typical Forger rating reads as mid-cohort. */
+const MID_COHORT = 50;
+/** The lowest rating shown. */
+export const MIN_COHORT_RATING = 100;
+/**
+ * Below this cohort rating the straight line runs out of members to fit, so the
+ * scale tapers instead: Forger ratings from LOWEST_PUZZLE_RATING up to this point
+ * spread evenly from MIN_COHORT_RATING up to it. Without the taper a weak run fell
+ * far below zero.
+ */
+const TAPER_FROM = 400;
+/** The lowest Forger-scale estimate the model gives. */
+const LOWEST_PUZZLE_RATING = MIN_REPORTED_RATING;
+/** Each solved puzzle lifts the floor by this much, so solving some is never the minimum. */
+export const POINTS_PER_SOLVE = 25;
+
+/**
+ * Puts Forger-scale ratings on the Dojo cohort scale, so the rating a visitor sees
+ * is the cohort they would be in: a rating on the cohort line for 1700-1800 reads as
+ * 1750. It inverts the rows' straight line (see `cohortRows`), or the default line
+ * when there are no rows yet.
+ */
+export function cohortScale(rows?: CohortRow[]) {
+    const rated = (rows ?? []).filter((row) => row.overall !== null);
+    const first = rated[0];
+    const last = rated[rated.length - 1];
+    const fitted =
+        first && last && cohortStart(last.cohort) > cohortStart(first.cohort)
+            ? ((last.overall ?? 0) - (first.overall ?? 0)) /
+              (cohortStart(last.cohort) - cohortStart(first.cohort))
+            : 0;
+    const slope = fitted > 0 ? fitted : DEFAULT_SLOPE;
+    const top = cohortStart(dojoCohorts[dojoCohorts.length - 1]);
+    const topRating = last?.overall ?? TOP_COHORT_RATING;
+    const topStart = last ? cohortStart(last.cohort) : top;
+    const linear = (rating: number) => topStart + (rating - topRating) / slope + MID_COHORT;
+    /** The Forger rating where the line reaches TAPER_FROM. */
+    const taperAt = topRating + (TAPER_FROM - MID_COHORT - topStart) * slope;
+    return {
+        rating: (rating: number) => {
+            if (rating >= taperAt) {
+                return Math.round(linear(rating));
+            }
+            const share = Math.max(
+                0,
+                (rating - LOWEST_PUZZLE_RATING) / Math.max(1, taperAt - LOWEST_PUZZLE_RATING),
+            );
+            return Math.round(MIN_COHORT_RATING + share * (TAPER_FROM - MIN_COHORT_RATING));
+        },
+        sd: (sd: number) => Math.round(sd / slope),
+    };
+}
+
+/** The rows with each cohort's rating on the cohort scale: the middle of the cohort. */
+export function rowsOnCohortScale(rows: CohortRow[]): CohortRow[] {
+    return rows.map((row) => ({
+        ...row,
+        overall: row.overall === null ? null : cohortStart(row.cohort) + MID_COHORT,
+    }));
 }
 
 /** Loads the public cohort ratings. Resolves to an empty list when they cannot be had. */
