@@ -1,4 +1,5 @@
 import { TacticsGuide } from '@/components/guides/TacticsGuide';
+import { Link } from '@/components/navigation/Link';
 import { Box, Container, Typography } from '@mui/material';
 import { Metadata } from 'next';
 import { useTranslations } from 'next-intl';
@@ -18,6 +19,9 @@ export default function Page() {
             <Box sx={{ mt: 3 }}>
                 <TacticsGuide />
             </Box>
+            <Typography sx={{ mt: 4 }}>
+                Want to know where you stand? <Link href='/tactics'>Get your tactics rating</Link>.
+            </Typography>
         </Container>
     );
 }

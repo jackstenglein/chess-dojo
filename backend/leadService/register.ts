@@ -6,6 +6,10 @@ import {
     registerLeadRequestSchema,
 } from '@jackstenglein/chess-dojo-common/src/lead/api';
 import { RUSH_COUPON } from '@jackstenglein/chess-dojo-common/src/lead/rush';
+import {
+    describeTacticsResult,
+    TACTICS_COUPON,
+} from '@jackstenglein/chess-dojo-common/src/lead/tactics';
 import { WC_LOCK_AT_UTC } from '@jackstenglein/chess-dojo-common/src/lead/worldChampionship';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import { LiveClassLeadId } from '../../common/src/lead/api';
@@ -41,6 +45,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
             case LeadType.enum.RUSH_DEMO:
                 return await handleRushDemoLead(request);
+
+            case LeadType.enum.TACTICS_ASSESSMENT:
+                return await handleTacticsAssessmentLead(request);
 
             default:
                 throw new ApiError({
@@ -291,6 +298,59 @@ async function handleRushDemoLead(request: RegisterLeadRequest) {
             code: RUSH_COUPON.code,
             percentOff: `${RUSH_COUPON.percentOff}`,
             bestScore: `${rush.bestScore}`,
+        },
+        [email],
+        'ChessDojo <chessdojo@chessdojo.club>',
+    );
+
+    return success(null);
+}
+
+/**
+ * Saves the email of a visitor who took the tactics test on the /tactics page and
+ * emails them the tactics guide and their code. The record is keyed by the
+ * lowercased email, so asking again updates it and sends the email again. As with
+ * the Rush lead, the email is the point of the request: if it cannot be sent the
+ * request fails, and the page does not unlock the guide.
+ * @param request The request to register a lead.
+ */
+async function handleTacticsAssessmentLead(request: RegisterLeadRequest) {
+    const { email, tactics, attribution, visitorId } = request;
+
+    if (!tactics) {
+        throw new ApiError({
+            statusCode: 400,
+            publicMessage: `Invalid ${LeadType.enum.TACTICS_ASSESSMENT} lead: no ratings set`,
+        });
+    }
+
+    await dynamo.send(
+        new PutItemCommand({
+            TableName: leadTable,
+            Item: marshall(
+                {
+                    hash: LeadType.enum.TACTICS_ASSESSMENT,
+                    range: email.toLowerCase(),
+                    leadType: LeadType.enum.TACTICS_ASSESSMENT,
+                    createdAt: new Date().toISOString(),
+                    email,
+                    ...tactics,
+                    visitorId,
+                    code: TACTICS_COUPON.code,
+                    attribution,
+                },
+                { removeUndefinedValues: true },
+            ),
+        }),
+    );
+
+    await sendEmailTemplate(
+        'tacticsAssessment/guide',
+        {
+            code: TACTICS_COUPON.code,
+            percentOff: `${TACTICS_COUPON.percentOff}`,
+            overall: `${tactics.overall}`,
+            ...describeTacticsResult(tactics),
         },
         [email],
         'ChessDojo <chessdojo@chessdojo.club>',
