@@ -1,12 +1,12 @@
 import { Box, Button, CircularProgress, LinearProgress, Stack, Typography } from '@mui/material';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Condensed, MUTED, ORANGE } from '../../class/sections/shared';
 import { bodyFontSx, DANGER, SUCCESS } from '../../rush/sections/parts';
 import { BoardColumn, FullScreen } from '../../rush/sections/RunScreen';
 import { puzzleToPgn, RushBoard, RushBoardApi } from '../../rush/sections/RushBoard';
 import { solveSpeed, TOTAL_PUZZLES } from '../assessment/model';
 import { TEST_LOOK } from '../content';
-import { UseAssessmentResponse } from '../useAssessment';
+import { OPPONENT_MOVE_MS, UseAssessmentResponse } from '../useAssessment';
 import { formatSeconds } from './PuzzleReview';
 
 /**
@@ -14,6 +14,50 @@ import { formatSeconds } from './PuzzleReview';
  * bonus. A miss waits for the visitor.
  */
 const SOLVED_PAUSE_MS = 1600;
+
+/** "0:07", "1:15": the clock always shows minutes, so it doesn't jump in width. */
+function formatClock(seconds: number): string {
+    const whole = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Time on the current puzzle, counted like the score counts it: from the
+ * opponent's move. It stops when the puzzle is solved or missed.
+ */
+function PuzzleClock({ puzzleId, stopped }: { puzzleId: string; stopped: boolean }) {
+    const [startedAt, setStartedAt] = useState(() => Date.now() + OPPONENT_MOVE_MS);
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        const start = Date.now() + OPPONENT_MOVE_MS;
+        setStartedAt(start);
+        setNow(Date.now());
+    }, [puzzleId]);
+
+    useEffect(() => {
+        if (stopped) {
+            return;
+        }
+        const interval = setInterval(() => setNow(Date.now()), 250);
+        return () => clearInterval(interval);
+    }, [stopped, puzzleId]);
+
+    return (
+        <Box component='span' role='timer' aria-label='Time on this puzzle'>
+            <Condensed
+                sx={{
+                    fontSize: '1.05rem',
+                    color: stopped ? MUTED : 'common.white',
+                    fontVariantNumeric: 'tabular-nums',
+                    letterSpacing: '0.04em',
+                }}
+            >
+                {formatClock((now - startedAt) / 1000)}
+            </Condensed>
+        </Box>
+    );
+}
 
 export function TestScreen({ test }: { test: UseAssessmentResponse }) {
     const { puzzle, outcome, index, next } = test;
@@ -94,9 +138,12 @@ export function TestScreen({ test }: { test: UseAssessmentResponse }) {
                         </Box>{' '}
                         · Puzzle {index + 1} of {TOTAL_PUZZLES}
                     </Condensed>
-                    <Button onClick={test.quit} sx={{ minHeight: 44, mr: -1, color: MUTED }}>
-                        Quit
-                    </Button>
+                    <Stack direction='row' sx={{ alignItems: 'center', gap: 1.5 }}>
+                        <PuzzleClock puzzleId={puzzle.id} stopped={!!outcome} />
+                        <Button onClick={test.quit} sx={{ minHeight: 44, mr: -1, color: MUTED }}>
+                            Quit
+                        </Button>
+                    </Stack>
                 </Stack>
                 <Stack
                     direction='row'
@@ -106,18 +153,26 @@ export function TestScreen({ test }: { test: UseAssessmentResponse }) {
                         <Condensed sx={{ fontSize: '1.6rem', color: statusColor }}>
                             {status}
                         </Condensed>
-                        {outcome === 'solved' && test.lastResponse && speed && (
-                            <Typography variant='body2' sx={{ ...bodyFontSx, color: MUTED }}>
-                                {formatSeconds(test.lastResponse.seconds)} · average{' '}
-                                {formatSeconds(speed.averageSeconds)} ·{' '}
-                                <Box
-                                    component='span'
-                                    sx={{ color: speed.fast ? ORANGE : 'inherit', fontWeight: 600 }}
-                                >
-                                    {speed.label}
-                                </Box>
-                            </Typography>
-                        )}
+                        {/* Always there, so the board doesn't move down when a solve adds the time. */}
+                        <Typography variant='body2' sx={{ ...bodyFontSx, color: MUTED }}>
+                            {outcome === 'solved' && test.lastResponse && speed ? (
+                                <>
+                                    {formatSeconds(test.lastResponse.seconds)} · average{' '}
+                                    {formatSeconds(speed.averageSeconds)} ·{' '}
+                                    <Box
+                                        component='span'
+                                        sx={{
+                                            color: speed.fast ? ORANGE : 'inherit',
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        {speed.label}
+                                    </Box>
+                                </>
+                            ) : (
+                                '\u00a0'
+                            )}
+                        </Typography>
                     </Box>
                     {!outcome && (
                         <Button
