@@ -7,7 +7,8 @@ import { AssessmentPack, AssessmentPuzzle, loadPack, pickPuzzle } from './assess
  * (the solitaire board's default). The Forger starts its clock at that move, so the
  * test does too, and its times compare with Dojoers' Forger times.
  */
-const OPPONENT_MOVE_MS = 500;
+/** The opponent's move is shown for this long before the visitor's time starts. */
+export const OPPONENT_MOVE_MS = 500;
 
 export type AssessmentPhase = 'idle' | 'loading' | 'playing' | 'done';
 
