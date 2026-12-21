@@ -6440,8 +6440,9 @@ function playRun(run) {
       status('bad', `✗ Not the move. Try again, or see the solution.`);
       controls([['Show solution', showSolution], ['Skip', finishPuzzle, 'ghost']]);
       later(() => sync(ply ? [moves[ply - 1].slice(0, 2), moves[ply - 1].slice(2, 4)] : undefined), 180);
-      page.querySelector('.play-board').classList.add('shake');
-      later(() => page.querySelector('.play-board').classList.remove('shake'), 400);
+      // Nudge the board itself: on phones .play-board is display: contents, which browsers move inconsistently.
+      page.querySelector('.board-frame').classList.add('shake');
+      later(() => page.querySelector('.board-frame').classList.remove('shake'), 400);
       return;
     }
     moveSound(chess.move(uciToMove(uci)));
