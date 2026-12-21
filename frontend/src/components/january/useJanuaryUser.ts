@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@/auth/Auth';
+import { AuthStatus, useAuth } from '@/auth/Auth';
 import {
     SubscriptionStatus,
     SubscriptionTier,
@@ -37,4 +37,13 @@ export function useJanuaryUser(): User | undefined {
         } as User;
     }
     return user;
+}
+
+/**
+ * True while a visitor the server saw signed in is still loading in the browser, so a
+ * page can wait instead of flashing the signed-out version at a member.
+ */
+export function useUserPending(hasSession: boolean | undefined): boolean {
+    const { status } = useAuth();
+    return Boolean(hasSession) && status === AuthStatus.Loading;
 }

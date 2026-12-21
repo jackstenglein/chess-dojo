@@ -1,3 +1,4 @@
+import { hasAuthSession } from '@/auth/hasAuthSession';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import LiveClassesPage from './LiveClassesPage';
@@ -29,6 +30,7 @@ export default async function Page({
                 serverNow={Date.now()}
                 serverAt={first(params.at)}
                 angle={first(params.angle)}
+                hasSession={await hasAuthSession()}
             />
         </Suspense>
     );
