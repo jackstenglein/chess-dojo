@@ -2988,6 +2988,20 @@ async function clearFromRun(puzzles) {
   }
   return done;
 }
+// Clears any ladder set these puzzles belong to that now has PASS_SCORE first-try solves.
+async function settleClears(puzzles) {
+  const list = [];
+  for (const p of puzzles) {
+    const rec = p && puzzleRec(p.id);
+    if (!rec) continue;
+    const [tr, key] = splitKey(rec.k);
+    if (!catalog(tr)?.themes.some((t) => t.key === key)) continue;
+    const theme = await loadTheme(key, tr);
+    const flat = p.key === key && p.flat != null ? p.flat : theme.sets.findIndex((st) => st.puzzles.some((x) => x.id === p.id));
+    if (flat >= 0) list.push({ track: tr, key, flat });
+  }
+  return list.length ? clearFromRun(list) : [];
+}
 // Up to two puzzles due for review (longest overdue first) go into each run, so the review queue
 // keeps moving without a separate warm-up.
 const NEXT_REVIEWS = 2;
@@ -3813,6 +3827,7 @@ const boardView = { cohortOnly: savedCohortOnly() ?? true, sort: 'overall', asc:
 // Each rating (updates weekly) is followed by its accuracy (last 100 puzzles, updates as you play).
 const accCol = (key, val, title) => ({ key, label: 'Acc.', title: `${title} accuracy, last ${RECENT_N} puzzles (updates as you play)`, val, acc: true });
 const HUB_COLS = [
+  { key: 'cohort', label: 'Cohort', val: (p) => cohortMid(p.cohort) },
   { key: 'overall', label: 'Overall', val: (p) => p.overallRating },
   accCol('overallAcc', (p) => p.overallAcc, 'Overall'),
   { key: 'openings', label: 'Open.', title: 'Openings', val: (p) => p.openingsRating },
@@ -3935,9 +3950,32 @@ function ratingsPanel() {
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
 }
+// Cohort colors and icons, the same as the Dojo site's (frontend/src/database/user.ts cohortColors,
+// scoreboard/CohortIcon.tsx).
+const COHORT_COLOR = {
+  '0-300': '#f8d0f5', '300-400': '#eb92c8', '400-500': '#c768bc', '500-600': '#f1e156', '600-700': '#c8c71d',
+  '700-800': '#a3951b', '800-900': '#eea44f', '900-1000': '#d97333', '1000-1100': '#9b4007', '1100-1200': '#70ec50',
+  '1200-1300': '#71c44e', '1300-1400': '#0c5c03', '1400-1500': '#5551ec', '1500-1600': '#004aad', '1600-1700': '#003375',
+  '1700-1800': '#ae03ff', '1800-1900': '#ac00c8', '1900-2000': '#6b017d', '2000-2100': '#fd0304', '2100-2200': '#c21818',
+  '2200-2300': '#951313', '2300-2400': '#bd4804', '2400+': '#9e3b00',
+};
+const cohortIconUrl = (c) => `https://chess-dojo-images.s3.amazonaws.com/icons/v3/${c === '2400+' ? '2300-2400' : c}.png`;
+// A leaderboard Cohort cell: the cohort's icon and its range in the cohort's color.
+function cohortCell(cohort) {
+  if (!COHORT_COLOR[cohort]) return cohort ? esc(cohort) : '–';
+  const glow = cohort === '2300-2400' ? ' glow-silver' : cohort === '2400+' ? ' glow-gold' : '';
+  return `<span class="lb-cohort" style="--cc:${COHORT_COLOR[cohort]}" title="Cohort ${esc(cohort)}"><img class="${glow.trim()}" src="${cohortIconUrl(cohort)}" alt="" width="20" height="20" loading="lazy">${esc(cohort.replace('-', '–'))}</span>`;
+}
+// A leaderboard name: links to their Dojo profile (new tab) on the site.
+function lbName(p) {
+  const user = p.me ? cloud.username : p.id ?? p.username;
+  const name = esc(p.name);
+  const you = p.me ? ' <span class="you">you</span>' : '';
+  return HOSTED && user ? `<a class="lb-who" href="/profile/${encodeURIComponent(user)}" target="_blank" rel="noopener">${name}</a>${you}` : `<span class="lb-who">${name}</span>${you}`;
+}
 // One leaderboard (cohort or Dojo-wide) into `sec`, sortable by any rating column.
 function fillBoard(sec, players, view) {
-  const col = HUB_COLS.find((c) => c.key === view.sort) || HUB_COLS[0];
+  const col = HUB_COLS.find((c) => c.key === view.sort) || HUB_COLS.find((c) => c.key === 'overall');
   const rated = players.filter((p) => col.val(p) != null);
   rated.sort((a, b) => (col.val(a) - col.val(b)) * (view.asc ? 1 : -1) || (b.overallRating ?? 0) - (a.overallRating ?? 0));
   const me = players.find((p) => p.me);
@@ -3945,10 +3983,11 @@ function fillBoard(sec, players, view) {
   const cell = (v) => (v == null ? '–' : v);
   const tb = sec.querySelector('tbody');
   tb.replaceChildren(...rows.map((p) => el(`<tr class="${p.me ? 'me' : ''}"><td>${rated.includes(p) ? rated.indexOf(p) + 1 : '–'}</td>
-    <td>${esc(p.name)}${p.me ? ' <span class="you">you</span>' : ''}</td>${HUB_COLS.map((c, i) => {
+    <td>${lbName(p)}</td>${HUB_COLS.map((c) => {
+      if (c.key === 'cohort') return `<td class="lb-coh">${cohortCell(p.cohort)}</td>`;
       const v = c.val(p);
       const txt = c.acc ? pctText(v) : cell(v);
-      return `<td class="${c.acc ? 'lb-acc' : ''}">${i === 0 ? `<b>${txt}</b>` : txt}</td>`;
+      return `<td class="${c.acc ? 'lb-acc' : ''}">${c.key === 'overall' ? `<b>${txt}</b>` : txt}</td>`;
     }).join('')}</tr>`)));
   sec.querySelectorAll('.lb-sort').forEach((b) => {
     const on = b.dataset.k === col.key;
@@ -4876,6 +4915,7 @@ const standingView = { cohortOnly: savedCohortOnly(), sort: 'solved', asc: false
 // Leaderboard columns you can sort by. `low` means lower is better, so it sorts that way first.
 const LB_COLS = [
   { key: 'name', label: 'Dojoer', val: (p) => p.name?.toLowerCase() ?? '', low: true },
+  { key: 'cohort', label: 'Cohort', val: (p) => cohortMid(p.cohort) },
   { key: 'solved', label: 'Solved', val: (p) => p.solved },
   { key: 'sets', label: 'Sets', val: (p) => p.setsCleared },
   { key: 'accuracy', label: 'Accuracy', val: (p) => p.accuracy },
@@ -5017,7 +5057,7 @@ async function showStanding() {
       if (x !== y) return (typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y) * dir;
       return b.solved - a.solved;
     });
-    tb.replaceChildren(...ranked.map((p, i) => el(`<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(p.name)}${p.me ? ' <span class="you">you</span>' : ''}</td>
+    tb.replaceChildren(...ranked.map((p, i) => el(`<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td>${lbName(p)}</td><td class="lb-coh">${cohortCell(p.cohort)}</td>
       <td>${p.solved.toLocaleString()}</td><td>${p.setsCleared.toLocaleString()}</td>
       <td>${p.accuracy == null ? '–' : `${Math.round(p.accuracy * 100)}%`}</td>
       <td>${p.avgMs == null ? '–' : fmtSec(p.avgMs)}</td><td><b>${p.overallRating ?? '–'}</b></td><td>${p.openingsRating ?? '–'}</td><td>${p.rating ?? '–'}</td><td>${p.endgamesRating ?? '–'}</td></tr>`)));
@@ -5591,6 +5631,10 @@ async function showLadder(key) {
   $app.replaceChildren(el(`<div class="loading">Loading ${esc(meta.name)}…</div>`));
   const theme = await loadTheme(key);
   const tp = themeProgress(key);
+  // A set whose puzzles you've already solved first try elsewhere (Review, Custom, Top Puzzles...)
+  // clears here too, by the same rule as Keep training. Otherwise it shows 10/10 but not cleared.
+  const owed = theme.sets.map((_, f) => f).filter((f) => !(tp.stars[f] > 0) && theme.sets[f].puzzles.some((q) => isSolved(q.id)));
+  if (owed.length) await clearFromRun(owed.map((flat) => ({ track, key, flat }))).catch(() => []);
   const page = el(`<div class="ladder-page">
     <div class="ladder-head">
       <a class="back" href="${hrefHome()}">${ICON.back}All ${T().nounPl}</a>
@@ -6496,10 +6540,14 @@ function playRun(run) {
       if (run.pick) run.puzzles[idx] = run.pick(idx, results.slice(0, idx), run.puzzles.slice(0, idx));
       return startPuzzle();
     }
-    run.finish({
+    const out = {
       results, puzzleMs, runId, runStart, runMs: Date.now() - runStart,
       snapAtStart, newlySolved, newBests, solvedAtStart,
-    });
+    };
+    // Set runs clear their own set. Any other run (Review, Custom, Top Puzzles, placement...) also
+    // clears the ladder sets its first-try solves complete, before the result screen draws.
+    if (run.mode === 'set') return run.finish(out);
+    settleClears(run.puzzles.slice(0, idx)).catch(() => []).then(() => run.finish(out));
   }
   // Saves the current puzzle's result once (on finishing it, or when pausing after it).
   function recordResult() {
