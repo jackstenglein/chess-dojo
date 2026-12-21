@@ -1,3 +1,4 @@
+import { hasAuthSession } from '@/auth/hasAuthSession';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PricesPage } from './PricesPage';
@@ -25,7 +26,11 @@ export default async function Page({
 
     return (
         <Suspense>
-            <PricesPage serverNow={Date.now()} serverAt={first(params.at)} />
+            <PricesPage
+                serverNow={Date.now()}
+                serverAt={first(params.at)}
+                hasSession={await hasAuthSession()}
+            />
         </Suspense>
     );
 }

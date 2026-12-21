@@ -8,8 +8,9 @@ import { MemberVoices } from '@/components/january/MemberVoices';
 import { getJanuaryAudience, getJanuaryPhase } from '@/components/january/promo';
 import { trackJanuary } from '@/components/january/track';
 import { useJanuaryNow } from '@/components/january/useJanuaryNow';
-import { useJanuaryUser } from '@/components/january/useJanuaryUser';
+import { useJanuaryUser, useUserPending } from '@/components/january/useJanuaryUser';
 import { Link } from '@/components/navigation/Link';
+import LoadingPage from '@/loading/LoadingPage';
 import { PlayArrow } from '@mui/icons-material';
 import { Box, Button, Stack } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
@@ -57,14 +58,17 @@ export interface PricesPageProps {
     serverNow?: number;
     /** The ?at= date of a dev preview. */
     serverAt?: string;
+    /** Whether the request carried a sign-in session. */
+    hasSession?: boolean;
 }
 
 /**
  * The three plans first, with the January offer on them while it runs. Then what members
  * say, the senseis, a free class and the usual questions.
  */
-export function PricesPage({ serverNow, serverAt }: PricesPageProps) {
+export function PricesPage({ serverNow, serverAt, hasSession }: PricesPageProps) {
     const user = useJanuaryUser();
+    const pending = useUserPending(hasSession);
     const now = useJanuaryNow(serverNow, serverAt);
     // A paywall sends buyers here with ?redirect=; keep it through signup so checkout returns them.
     const redirect = useSearchParams().get('redirect');
@@ -82,10 +86,14 @@ export function PricesPage({ serverNow, serverAt }: PricesPageProps) {
     }
 
     useEffect(() => {
-        if (mode !== 'evergreen') {
+        if (!pending && mode !== 'evergreen') {
             trackJanuary('view', { placement: 'prices', audience });
         }
-    }, [mode, audience]);
+    }, [pending, mode, audience]);
+
+    if (pending) {
+        return <LoadingPage />;
+    }
 
     return (
         <>
