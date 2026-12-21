@@ -19,6 +19,10 @@ export interface PageSummary {
     path: string;
     total: number;
     lastWeek: number;
+    /** Sign-ups whose email has a ChessDojo account. */
+    accounts: number;
+    /** Sign-ups whose account is subscribed now. */
+    subscribed: number;
     /** Tactics only: runs of the test, email or not. */
     runs?: number;
     runsLastWeek?: number;
@@ -35,6 +39,10 @@ export function pageSummaries(data: LandingPageResultsResponse): PageSummary[] {
             path,
             total: signups.length,
             lastWeek: inLastDays(signups, 7, now),
+            accounts: signups.filter((signup) => signup.account).length,
+            subscribed: signups.filter(
+                (signup) => signup.account?.subscriptionStatus === 'SUBSCRIBED',
+            ).length,
         };
         if (key === 'TACTICS_ASSESSMENT') {
             summary.runs = data.tacticsRuns.length;
@@ -91,4 +99,26 @@ export function detailText(signup: LandingSignup): string {
             return `${key}: ${text}`;
         })
         .join(' · ');
+}
+
+const TIER_NAMES: Record<string, string> = {
+    BASIC: 'Training Plan',
+    LECTURE: 'Lectures',
+    GAME_REVIEW: 'Game Review',
+};
+
+/** Whether a sign-up made an account, and if so whether it pays: Free, Paid or Canceled. */
+export function planText(signup: LandingSignup): string {
+    const account = signup.account;
+    if (!account) {
+        return 'No account';
+    }
+    if (account.subscriptionStatus === 'SUBSCRIBED') {
+        const tier = account.subscriptionTier && TIER_NAMES[account.subscriptionTier];
+        return tier ? `Paid · ${tier}` : 'Paid';
+    }
+    if (account.subscriptionStatus === 'CANCELED') {
+        return 'Canceled';
+    }
+    return 'Free';
 }
