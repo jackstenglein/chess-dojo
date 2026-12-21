@@ -50,11 +50,16 @@ vi.mock('@/board/pgn/PgnBoard', async () => {
             },
             getPgn: () => pgn,
         }));
-        // Like the real board, initialize once per mount.
+        // Like the real board, initialize once per mount, and show only a spinner without a PGN.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         useEffect(() => {
-            onInitialize({});
+            if (pgn) {
+                onInitialize({});
+            }
         }, []);
+        if (!pgn) {
+            return <div data-testid='board-loading' />;
+        }
         return (
             <div data-testid='board' data-pgn={pgn}>
                 {slots.afterPgnText}
@@ -126,6 +131,31 @@ describe('CheckmatePuzzlePage', () => {
         expect(mocks.api.nextPuzzle.mock.calls[1][0]).toMatchObject({
             previousPuzzle: { id: 'first', result: 'win' },
         });
+
+        fireEvent.click(screen.getByText('Next Puzzle'));
+
+        await waitFor(() => expect(boardPgn()).toContain('4k3/8/8'));
+        expect(mocks.api.nextPuzzle).toHaveBeenCalledTimes(3);
+        expect(mocks.api.nextPuzzle.mock.calls[2][0]).not.toHaveProperty('previousPuzzle');
+    });
+
+    it('offers Next Puzzle when the request fails after Next was clicked', async () => {
+        let failRequest: (err: Error) => void = () => undefined;
+        mocks.api.nextPuzzle
+            .mockResolvedValueOnce(response(first))
+            .mockReturnValueOnce(
+                new Promise((_, reject) => {
+                    failRequest = reject;
+                }),
+            )
+            .mockResolvedValueOnce(response(second));
+
+        await solveFirstPuzzle();
+        fireEvent.click(screen.getByText('Next Puzzle'));
+        expect(screen.queryByText('Next Puzzle')).not.toBeInTheDocument();
+
+        act(() => failRequest(new Error('Network Error')));
+        expect(await screen.findByText('Network Error')).toBeInTheDocument();
 
         fireEvent.click(screen.getByText('Next Puzzle'));
 

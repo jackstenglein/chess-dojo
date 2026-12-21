@@ -264,6 +264,11 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
         return [chess.renderPgn(), chess.history()[1].color];
     }, [currentPuzzle]);
 
+    const retryNextPuzzle = () => {
+        // No previousPuzzle: the failed request may already have saved its result.
+        void fetchNextPuzzle({ api, request: { nextId: id }, requestTracker });
+    };
+
     const onNextPuzzle = () => {
         if (id) {
             router.push('/puzzles/checkmate');
@@ -277,8 +282,7 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
             setComplete(false);
             setCurrentPuzzle(undefined);
             if (requestTracker.isFailure()) {
-                // No previousPuzzle: the failed request may already have saved its result.
-                void fetchNextPuzzle({ api, requestTracker });
+                retryNextPuzzle();
             }
         }
     };
@@ -405,6 +409,19 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
     useEffect(() => {
         setDisplayedRating(puzzleOverview.rating);
     }, [currentPuzzle]);
+
+    if (!currentPuzzle && requestTracker.isFailure()) {
+        return (
+            <Container maxWidth={false} sx={{ py: 4 }}>
+                <Stack sx={{ alignItems: 'center' }}>
+                    <Button variant='contained' onClick={retryNextPuzzle}>
+                        {t('nextPuzzle')}
+                    </Button>
+                </Stack>
+                <RequestSnackbar request={requestTracker} />
+            </Container>
+        );
+    }
 
     return (
         <Container maxWidth={false} sx={{ py: 4 }}>
