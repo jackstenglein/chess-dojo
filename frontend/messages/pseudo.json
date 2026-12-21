@@ -1256,6 +1256,7 @@
         "signIn": "[T] Sign In",
         "signUp": "[T] Sign Up",
         "membership": "[T] Membership",
+        "pricing": "[T] Pricing",
         "merch": "[T] Merch",
         "donate": "[T] Donate",
         "shop": "[T] Shop",
@@ -1274,15 +1275,15 @@
             "imageAlt": "[T] Image of ChessDojo senseis",
             "stats": {
                 "ratingPoints": {
-                    "value": "[T] 200,000+",
+                    "value": "[T] 676,000+",
                     "label": "[T] Rating points gained"
                 },
                 "graduations": {
-                    "value": "[T] 4,700+",
+                    "value": "[T] 5,000+",
                     "label": "[T] Graduations"
                 },
                 "hours": {
-                    "value": "[T] 99,800+",
+                    "value": "[T] 507,000+",
                     "label": "[T] Training hours logged"
                 }
             }

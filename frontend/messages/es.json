@@ -1256,6 +1256,7 @@
         "signIn": "Iniciar sesión",
         "signUp": "Registrarse",
         "membership": "Membresía",
+        "pricing": "Precios",
         "merch": "Merch",
         "donate": "Donar",
         "shop": "Tienda",
@@ -1274,15 +1275,15 @@
             "imageAlt": "Imagen de senseis de ChessDojo",
             "stats": {
                 "ratingPoints": {
-                    "value": "Más de 200.000",
+                    "value": "Más de 676.000",
                     "label": "Puntos de clasificación obtenidos"
                 },
                 "graduations": {
-                    "value": "Más de 4700",
+                    "value": "Más de 5000",
                     "label": "Graduaciones"
                 },
                 "hours": {
-                    "value": "Más de 99.800",
+                    "value": "Más de 507.000",
                     "label": "Horas de entrenamiento registradas"
                 }
             }

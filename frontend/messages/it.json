@@ -1256,6 +1256,7 @@
         "signIn": "Accedi",
         "signUp": "Registrati",
         "membership": "Abbonamento",
+        "pricing": "Prezzi",
         "merch": "Merch",
         "donate": "Dona",
         "shop": "Shop",
@@ -1274,15 +1275,15 @@
             "imageAlt": "Immagine dei sensei di ChessDojo",
             "stats": {
                 "ratingPoints": {
-                    "value": "Oltre 200.000",
+                    "value": "Oltre 676.000",
                     "label": "Punti di valutazione guadagnati"
                 },
                 "graduations": {
-                    "value": "Oltre 4.700",
+                    "value": "Oltre 5.000",
                     "label": "Lauree"
                 },
                 "hours": {
-                    "value": "99.800+",
+                    "value": "507.000+",
                     "label": "Ore di formazione registrate"
                 }
             }

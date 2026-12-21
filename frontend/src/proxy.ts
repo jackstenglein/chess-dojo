@@ -87,6 +87,11 @@ const legacyRoutes = [
     { oldPath: '/material/ratings', newPath: '/learn/ratings' },
 ];
 
+/** Short links for campaigns. Unlike legacyRoutes, these keep the query string so UTM tags survive. */
+const campaignRoutes: Record<string, string> = {
+    '/january': '/live-classes',
+};
+
 export async function proxy(request: NextRequest) {
     // next-intl answers a non-default locale with a redirect and the default
     // locale with a rewrite. The rewrite is forwarded onto whatever we return.
@@ -131,6 +136,13 @@ export async function proxy(request: NextRequest) {
     } catch (error) {
         logger.error?.('failed to choose Cross-Origin-Embedder-Policy', error);
         response.headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+    }
+
+    const campaignTarget = campaignRoutes[pathname];
+    if (campaignTarget) {
+        const target = new URL(buildPath(locale, campaignTarget), request.url);
+        target.search = request.nextUrl.search;
+        return forwardIntlHeaders(NextResponse.redirect(target));
     }
 
     for (const path of publicPaths) {

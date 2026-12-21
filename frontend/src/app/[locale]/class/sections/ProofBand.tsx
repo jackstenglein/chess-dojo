@@ -36,7 +36,13 @@ function Stat({ target, label }: { target: number; label: string }) {
  * The Dojo stats band. With `source`, a ChessDojo logo and the given label sit
  * above the numbers, so it is clear where they come from.
  */
-export function ProofBand({ source }: { source?: string }) {
+export function ProofBand({
+    source,
+    stats = STATS,
+}: {
+    source?: string;
+    stats?: { target: number; label: string }[];
+}) {
     return (
         <Box sx={{ background: BLUE_BAND }}>
             {source && (
@@ -76,7 +82,7 @@ export function ProofBand({ source }: { source?: string }) {
                     gap: { xs: 3, sm: 2 },
                 }}
             >
-                {STATS.map((stat) => (
+                {stats.map((stat) => (
                     <Stat key={stat.label} {...stat} />
                 ))}
             </Container>
