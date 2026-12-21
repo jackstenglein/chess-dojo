@@ -1297,3 +1297,8 @@ html.embed .nav { margin-left: 0; }
 .cm-tier.done .cm-bar div { background: var(--good); }
 .cm-tier .cm-goal-top span:first-child { color: var(--muted); }
 .cm-tier .cm-goal-top b { color: var(--text); }
+
+/* A set you left partway: badge on the set page, and its ladder node shows how far you got */
+.resume-badge { display: inline-block; margin: 4px 0; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #1d2a3a; color: var(--primary, #90caf9); border: 1px solid #2c4560; }
+.node.resume { outline: 2px dashed var(--primary, #90caf9); outline-offset: 2px; }
+.node.resume .node-stars { font-size: 11px; font-weight: 700; }
