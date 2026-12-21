@@ -109,7 +109,7 @@ function apiError(status: number) {
     });
 }
 
-const originalScrollIntoView = Element.prototype.scrollIntoView;
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
 
 beforeEach(() => {
     window.localStorage.clear();
@@ -139,7 +139,9 @@ afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
-    Element.prototype.scrollIntoView = originalScrollIntoView;
+    if (originalScrollIntoView) {
+        Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView);
+    }
 });
 
 async function pick(question: string, answer: string | RegExp) {

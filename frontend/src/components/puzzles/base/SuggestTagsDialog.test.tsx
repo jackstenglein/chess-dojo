@@ -1,4 +1,4 @@
-import { defaultTaxonomy } from '@jackstenglein/chess-dojo-common/src/puzzlebase/build';
+import { PuzzlebaseTaxonomy } from '@jackstenglein/chess-dojo-common/src/puzzlebase/api';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PuzzlebaseClient } from './puzzlebaseClient';
@@ -6,6 +6,14 @@ import { SuggestTagsButton } from './SuggestTagsButton';
 import { SuggestTagsDialog } from './SuggestTagsDialog';
 
 afterEach(cleanup);
+
+/** Enough buckets and themes for these tests, without rendering the full chip list. */
+const taxonomy: PuzzlebaseTaxonomy = {
+    buckets: {
+        Tactics: ['Fork', 'Pin', 'Skewer', 'Sacrifice'],
+        Endgame: ['Opposition'],
+    },
+};
 
 function setup(
     suggestTags = vi.fn((..._args: unknown[]) => Promise.resolve({ applied: false })),
@@ -17,7 +25,7 @@ function setup(
     render(
         <SuggestTagsDialog
             client={client}
-            taxonomy={defaultTaxonomy()}
+            taxonomy={taxonomy}
             puzzle={{ id: '007', buckets: [], themes: [], ...puzzle }}
             onClose={onClose}
             onSent={onSent}
@@ -153,7 +161,7 @@ describe('SuggestTagsButton', () => {
         render(
             <SuggestTagsButton
                 client={{ suggestTags } as unknown as PuzzlebaseClient}
-                taxonomy={defaultTaxonomy()}
+                taxonomy={taxonomy}
                 puzzle={{ id: '003' }}
             />,
         );
@@ -177,7 +185,7 @@ describe('SuggestTagsButton for a contributor', () => {
         render(
             <SuggestTagsButton
                 client={{ suggestTags } as unknown as PuzzlebaseClient}
-                taxonomy={defaultTaxonomy()}
+                taxonomy={taxonomy}
                 puzzle={{ id: '003' }}
                 onApplied={onApplied}
             />,
