@@ -1523,11 +1523,11 @@
             "joinTitle": "Come partecipo alle lezioni?",
             "joinContent": "Tutte le lezioni si svolgeranno tramite Google Meet. Questo ci permette di registrare e caricare automaticamente le lezioni per guardarle quando vuoi. I link di Google Meet saranno disponibili nel <calendarLink>calendario ChessDojo</calendarLink> dopo che ti sarai abbonato. Non è richiesto alcun software speciale per partecipare. Tutto ciò di cui hai bisogno è un normale browser web.",
             "registerTitle": "Dopo l'abbonamento devo iscrivermi anche a lezioni specifiche?",
-            "registerContent": "No, tutti gli abbonati possono partecipare a qualsiasi classe dei workshop usando i link di Google Meet nel calendario. Anche gli abbonati a Game and Profile Review avranno automaticamente accesso alla sezione della classe dedicata alla loro coorte specifica tramite il link di Google Meet nel calendario.",
+            "registerContent": "No, tutti gli abbonati possono partecipare a qualsiasi classe dei workshop usando i link di Google Meet nel calendario. Anche gli abbonati a Sensei Review avranno automaticamente accesso alla sezione della classe dedicata alla loro coorte specifica tramite il link di Google Meet nel calendario.",
             "missClassTitle": "E se non riesco a partecipare a una classe?",
             "missClassContent": "Tutte le classi vengono registrate e caricate su Google Drive. Gli abbonati potranno guardare le registrazioni di tutte le classi.",
             "communicateTitle": "Come comunico con gli altri studenti?",
-            "communicateContent": "Gli abbonati avranno accesso a una sezione privata di canali Discord. Ci sarà un canale per ogni classe dei workshop, oltre a canali dedicati a ogni coorte di Game and Profile Review. Gli abbonati avranno accesso a tutti i canali dei workshop, ma solo i membri di una specifica coorte di Game and Profile Review avranno accesso al canale Discord corrispondente."
+            "communicateContent": "Gli abbonati avranno accesso a una sezione privata di canali Discord. Ci sarà un canale per ogni classe dei workshop, oltre a canali dedicati a ogni coorte di Sensei Review. Gli abbonati avranno accesso a tutti i canali dei workshop, ma solo i membri di una specifica coorte di Sensei Review avranno accesso al canale Discord corrispondente."
         },
         "account": {
             "title": "Account/Profilo",
@@ -4555,7 +4555,7 @@
             "restrictedActionSubscriberChat": "Accedere alla chat riservata agli abbonati",
             "restrictedActionTacticsExams": "Sostenere tutti gli esami di tattica",
             "restrictedActionViewGroupClassRecording": "Accedere alle registrazioni delle lezioni di gruppo dal vivo",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Game & Profile Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Sensei Review"
         },
         "priceMatrix": {
             "freeTierName": "Piano gratuito",
@@ -4564,7 +4564,7 @@
             "startTraining": "Inizia ad allenarti",
             "lecturesTierName": "Workshop",
             "joinLectures": "Partecipa ai workshop",
-            "gameReviewTierName": "Game & Profile Review",
+            "gameReviewTierName": "Sensei Review",
             "getSenseiFeedback": "Ricevi il feedback del Sensei",
             "alreadySubscribed": "Già abbonato",
             "intervalMonth": "mese",

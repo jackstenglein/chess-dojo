@@ -40,7 +40,7 @@ export interface WeekTask {
     description: string;
 }
 
-/** An example week. Team reviews are part of the Game & Profile Review plan. */
+/** An example week. Team reviews are part of the Sensei Review plan. */
 export const DOJO_WEEK: { day: string; tasks: WeekTask[] }[] = [
     {
         day: 'Mon',
@@ -68,7 +68,7 @@ export const DOJO_WEEK: { day: string; tasks: WeekTask[] }[] = [
             {
                 title: 'Peer review with your team',
                 short: 'Team peer review',
-                category: 'Game & Profile Review',
+                category: 'Sensei Review',
                 color: REVIEW_COLOR,
                 description: 'Talk through your games with about 10 players at your rating.',
             },
@@ -107,7 +107,7 @@ export const DOJO_WEEK: { day: string; tasks: WeekTask[] }[] = [
             {
                 title: 'Sensei review',
                 short: 'Sensei review',
-                category: 'Game & Profile Review',
+                category: 'Sensei Review',
                 color: REVIEW_COLOR,
                 description: 'A GM or IM goes deep on one team member’s game and training habits.',
             },
@@ -727,7 +727,7 @@ export const FAQ = [
     },
     {
         question: 'What does it cost?',
-        answer: 'Core is $12 a month billed yearly ($144) or $20 month to month. Workshops is $67 a month billed yearly ($804) or $75 month to month. Game & Profile Review is $180 a month billed yearly ($2,160) or $200 month to month. On yearly Workshops, one class a week works out to about $15 a class.',
+        answer: 'Core is $12 a month billed yearly ($144) or $20 month to month. Workshops is $67 a month billed yearly ($804) or $75 month to month. Sensei Review is $180 a month billed yearly ($2,160) or $200 month to month. On yearly Workshops, one class a week works out to about $15 a class.',
     },
     {
         question: 'What if it isn’t for me?',
@@ -735,7 +735,7 @@ export const FAQ = [
     },
     {
         question: 'Which plan should I pick?',
-        answer: 'Core if you want the plan and the community. Workshops if you want to learn live every week. Game & Profile Review if you want a sensei looking at your own games and training habits; it includes every workshop. Not sure? Start with Workshops. You can move up later.',
+        answer: 'Core if you want the plan and the community. Workshops if you want to learn live every week. Sensei Review if you want a sensei looking at your own games and training habits; it includes every workshop. Not sure? Start with Workshops. You can move up later.',
     },
     {
         question: 'What happens in a live class?',
@@ -838,7 +838,7 @@ export const WORKSHOPS_OFFER: Offer = {
 
 export const GAME_REVIEW_OFFER: Offer = {
     tier: SubscriptionTier.GameReview,
-    name: 'Game & Profile Review',
+    name: 'Sensei Review',
     tagline: 'For players who want a sensei looking at their own games and habits.',
     seats: 'Teams are capped at about 10 players, so your turn comes around.',
     cta: 'Join a review team',

@@ -268,7 +268,7 @@ export const WEEK_MINUTES: Record<string, number> = {
 export const WEEK_PLAN: Record<string, string> = {
     'Live workshop': 'Workshops plan',
     Homework: 'Workshops plan',
-    'Game & Profile Review': 'Sensei Review plan',
+    'Sensei Review': 'Sensei Review plan',
 };
 
 /** Facts from the /class page's sensei section. */
