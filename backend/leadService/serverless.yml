@@ -75,6 +75,7 @@ functions:
   adminLandingPages:
     handler: adminLandingPages.handler
     timeout: 29
+    memorySize: 1024
     events:
       - httpApi:
           path: /admin/landing-pages
@@ -89,6 +90,15 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      # Every account's email and subscription, to show which sign-ups made an account.
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource:
+          Fn::Join:
+            - ''
+            - - ${param:UsersTableArn}
+              - '/index/CohortIdx'
       - Effect: Allow
         Action:
           - dynamodb:Query

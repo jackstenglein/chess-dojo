@@ -15,6 +15,7 @@ import {
     success,
 } from '../directoryService/api';
 import { dynamo, getUser } from '../directoryService/database';
+import { emailKey, listAccountsByEmail } from './accounts';
 import { TACTICS_RUN_HASH } from './tacticsRun';
 
 const leadTable = `${process.env.stage}-leads`;
@@ -72,12 +73,20 @@ const newestFirst = (a: { createdAt?: string }, b: { createdAt?: string }) =>
  * saved run of the tactics test, with the email of visitors who gave one.
  */
 export async function landingPageResults(): Promise<LandingPageResultsResponse> {
-    const [runs, ...pages] = await Promise.all([
+    const [accounts, runs, ...pages] = await Promise.all([
+        listAccountsByEmail(),
         queryAll(TACTICS_RUN_HASH),
         ...LANDING_PAGES.map(({ key }) => queryAll(HASH_KEYS[key])),
     ]);
+    const withAccount = (signup: LandingSignup): LandingSignup => {
+        const account = accounts.get(emailKey(signup.email));
+        return account ? { ...signup, account } : signup;
+    };
     const signups = Object.fromEntries(
-        LANDING_PAGES.map(({ key }, index) => [key, pages[index].map(toSignup).sort(newestFirst)]),
+        LANDING_PAGES.map(({ key }, index) => [
+            key,
+            pages[index].map(toSignup).map(withAccount).sort(newestFirst),
+        ]),
     ) as LandingPageResultsResponse['signups'];
 
     const emails = new Map<string, string>();

@@ -27,7 +27,7 @@ import {
 } from '@mui/material';
 import { DataGridPro, GridColDef } from '@mui/x-data-grid-pro';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { detailText, pageSummaries, testName, testSummaries } from './landingStats';
+import { detailText, pageSummaries, planText, testName, testSummaries } from './landingStats';
 
 type View = 'runs' | LandingPageKey;
 
@@ -72,6 +72,33 @@ const signupColumns: GridColDef<LandingSignup>[] = [
         valueFormatter: (value: string) => dateTime(value),
     },
     { field: 'email', headerName: 'Email', flex: 1, minWidth: 220 },
+    {
+        field: 'account',
+        headerName: 'Account',
+        width: 160,
+        valueGetter: (_, signup) => signup.account?.username ?? '',
+        renderCell: ({ row }) =>
+            row.account ? (
+                <Link href={`/profile/${row.account.username}`}>
+                    {row.account.displayName || row.account.username}
+                </Link>
+            ) : (
+                ''
+            ),
+    },
+    {
+        field: 'plan',
+        headerName: 'Plan',
+        width: 170,
+        valueGetter: (_, signup) => planText(signup),
+    },
+    {
+        field: 'accountCreatedAt',
+        headerName: 'Account made',
+        width: 180,
+        valueGetter: (_, signup) => signup.account?.createdAt ?? '',
+        valueFormatter: (value: string) => dateTime(value),
+    },
     { field: 'source', headerName: 'Source', width: 120 },
     {
         field: 'details',
@@ -140,6 +167,9 @@ export function LandingPagesAdmin() {
                                 </Typography>
                                 <Typography variant='body2' color='text.secondary'>
                                     sign-ups · {page.lastWeek} this week
+                                </Typography>
+                                <Typography variant='body2' color='text.secondary'>
+                                    {page.accounts} made an account · {page.subscribed} subscribed
                                 </Typography>
                                 {page.runs !== undefined && (
                                     <Typography variant='body2' color='text.secondary'>
