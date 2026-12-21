@@ -74,6 +74,15 @@ export enum EventType {
     RushDemoOfferClick = 'rush_demo_offer_click',
     RushDemoShare = 'rush_demo_share',
 
+    // Tactics Forger landing page (/tactics)
+    TacticsTestStart = 'tactics_test_start',
+    TacticsTestFinish = 'tactics_test_finish',
+    TacticsTestCodeCopy = 'tactics_test_code_copy',
+    TacticsTestLeadStart = 'tactics_test_lead_start',
+    TacticsTestLead = 'tactics_test_lead',
+    TacticsTestOfferClick = 'tactics_test_offer_click',
+    TacticsTestReview = 'tactics_test_review',
+
     // Class landing page
     ClassLead = 'class_lead',
     VideoStart = 'video_start',
@@ -96,6 +105,14 @@ export enum EventType {
     AddDirectoryItems = 'add_directory_items',
     RemoveDirectoryItems = 'remove_directory_items',
     MoveDirectoryItems = 'move_directory_items',
+
+    // Openings actions
+    CreateOpeningRepertoire = 'create_opening_repertoire',
+    UpdateOpeningRepertoire = 'update_opening_repertoire',
+    OpeningDrillComplete = 'opening_drill_complete',
+    OpeningAddFromGame = 'opening_add_from_game',
+    OpeningFromCourse = 'opening_from_course',
+    OpeningImportPgn = 'opening_import_pgn',
 
     /** Signifies a user has begun a checkout. */
     BeginCheckout = 'begin_checkout',

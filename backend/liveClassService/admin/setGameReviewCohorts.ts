@@ -91,11 +91,14 @@ async function handleRequest(request: SetGameReviewCohortsRequest) {
             };
         }
 
+        const senseis = (cohort.senseis ?? []).map((s) => s.trim()).filter((s) => s.length > 0);
+
         const builder = new UpdateItemBuilder<GameReviewCohort>()
             .key('type', 'GAME_REVIEW_COHORT')
             .key('id', cohort.id)
             .set('name', cohort.name)
             .set('members', cohort.members)
+            .set('senseis', senseis)
             .return('ALL_NEW')
             .table(LIVE_CLASSES_TABLE);
 
@@ -449,13 +452,23 @@ async function setClub(cohort: GameReviewCohort) {
         {} as Record<string, ClubMember>,
     );
 
+    for (const senseiUsername of cohort.senseis ?? []) {
+        if (!members[senseiUsername]) {
+            members[senseiUsername] = {
+                username: senseiUsername,
+                joinedAt: new Date().toISOString(),
+            };
+        }
+    }
+
     await new UpdateItemBuilder()
         .key('id', cohort.id)
         .set('name', cohort.name)
-        .set('description', `Club for members of the Game+Profile Review ${cohort.name}.`)
-        .set('shortDescription', `Club for members of the Game+Profile Review ${cohort.name}.`)
+        .set('description', `Club for members of the Sensei Review ${cohort.name}.`)
+        .set('shortDescription', `Club for members of the Sensei Review ${cohort.name}.`)
         .set('owner', 'admin')
-        .set('memberCount', Object.entries(cohort.members).length)
+        .set('isGameReviewCohort', true)
+        .set('memberCount', Object.keys(members).length)
         .set('members', members)
         .set('approvalRequired', true)
         .set('allowFreeTier', false)

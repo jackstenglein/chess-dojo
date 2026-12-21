@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Test stand-in for the chessdojo.club page: embeds the app and answers its load / save /
+     leaderboard requests like the real API (version check with 409, fake other players). Set server.down = true to act offline.
+     Open http://localhost:8077/scripts/host-test.html -->
+<html><head><meta charset="utf-8"><title>Host test</title>
+<style>body{margin:0;background:#111;color:#ddd;font:13px monospace;overflow:hidden}iframe{display:block;width:100%;height:100vh;border:0}
+#log{position:fixed;right:8px;bottom:40px;width:320px;max-height:40vh;overflow:auto;padding:6px;background:#111e;border:1px solid #333;border-radius:8px}
+#logBtn{position:fixed;right:8px;bottom:8px;padding:4px 10px;border:1px solid #333;border-radius:8px;background:#1b1b1b;color:#888;font:11px monospace;cursor:pointer;opacity:.6}
+#logBtn:hover{opacity:1}</style></head>
+<!-- The request log (test only) is hidden behind the small "log" button at the bottom right. -->
+<body><iframe id="f" src="../index.html?embed"></iframe><div id="log" hidden></div>
+<button id="logBtn" onclick="document.getElementById('log').hidden^=1">log</button>
+<script>
+const server = window.server = { progress: null, version: 0, saves: 0, conflictNext: false, down: false, cohort: new URLSearchParams(location.search).get('cohort') || '1200-1300', // down: API unreachable (offline)
+  players: [{ username: 'alice', displayName: 'Alice', cohort: '1000-1100', solved: 900, setsCleared: 80, stars: 200, attempts: 1100, accuracy: .8, avgMs: 9000, xp: 9000, tracks: { tactics: { solved: 800, rating: 640, rank: 'Jester' }, openings: { solved: 100, rating: 420, rank: 'Grasshopper' }, endgames: { solved: 0, rating: null, rank: 'Grasshopper' } }, updatedAt: '' },
+            { username: 'bob', displayName: 'Bob', cohort: '1400-1500', solved: 40, setsCleared: 3, stars: 6, attempts: 60, accuracy: .6, avgMs: 15000, xp: 300, tracks: { tactics: { solved: 40, rating: 405, rank: 'Grasshopper' }, openings: { solved: 0, rating: null, rank: 'Grasshopper' }, endgames: { solved: 0, rating: null, rank: 'Grasshopper' } }, updatedAt: '' }] };
+// Admin: can remove puzzles (Top Puzzles page). Removed puzzles are skipped in every set.
+server.admin = true; server.removed = [];
+// Puzzle votes: [puzzleId, username, vote, key, rating]. Fake votes from other players on real puzzles.
+server.votes = [['oZqId', 'alice', 1, 'fork', 554], ['oZqId', 'bob', 1, 'fork', 554], ['SdMUg', 'alice', 1, 'pin', 550],
+  ['6htGu', 'bob', 1, 'op:w_e4', 550], ['kYLfd', 'alice', -1, 'eg:rookEndgame', 550], ['kYLfd', 'bob', -1, 'eg:rookEndgame', 550], ['Omyye', 'bob', -1, 'fork', 556]];
+const log = (m) => { document.getElementById('log').prepend(Object.assign(document.createElement('div'), { textContent: m })); };
+window.addEventListener('message', (e) => {
+  const f = document.getElementById('f').contentWindow;
+  const m = e.data; if (e.source !== f || m?.source !== 'tactics-forger') return;
+  const reply = (p) => f.postMessage({ source: 'tactics-forger-host', id: m.id, ...p }, location.origin);
+  log(`${m.type}${m.body?.summary ? ` base=${m.body.baseVersion} solved=${m.body.summary.solved}` : m.body?.puzzleId ? ` ${m.body.puzzleId} ${m.body.vote}` : ''}`);
+  if (m.type === 'hello') return reply({ ok: true, username: 'me', cohort: server.cohort, admin: server.admin, picturesBucket: 'https://chess-dojo-prod-pictures.s3.amazonaws.com' });
+  if (server.down) return reply({ ok: false, status: 0 });
+  if (m.type === 'load') return setTimeout(() => reply({ ok: true, username: 'me', data: { progress: server.progress, version: server.version } }), server.loadDelay || 0);
+  if (false) reply({ ok: true, username: 'me', data: { progress: server.progress, version: server.version } });
+  if (m.type === 'save') {
+    if (server.conflictNext || m.body.baseVersion !== server.version) { server.conflictNext = false; server.version++; return reply({ ok: false, status: 409 }); }
+    server.progress = JSON.parse(JSON.stringify(m.body.progress)); server.version++; server.saves++; server.summary = m.body.summary;
+    reply({ ok: true, data: { version: server.version, updatedAt: new Date().toISOString() } });
+  }
+  if (m.type === 'vote') {
+    const b = m.body; server.votes = server.votes.filter((v) => !(v[0] === b.puzzleId && v[1] === 'me'));
+    if (b.vote) server.votes.push([b.puzzleId, 'me', b.vote, b.key, b.rating]);
+    return reply({ ok: true });
+  }
+  if (m.type === 'removePuzzle') {
+    const b = m.body; server.removed = server.removed.filter((r) => r.puzzleId !== b.puzzleId);
+    if (b.removed) server.removed.push({ puzzleId: b.puzzleId, key: b.key, rating: b.rating, removedAt: new Date().toISOString(), removedBy: 'me' });
+    return reply({ ok: true });
+  }
+  if (m.type === 'following') return reply({ ok: true, data: ['ana'] });
+  if (m.type === 'feed') {
+    const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
+    server.feed ??= [
+      { type: 'rank', track: 'tactics', rank: 'Jester', username: 'ana', displayName: 'Ana P', createdAt: ago(2) },
+      { type: 'milestone', stat: 'both', tier: 'Iron', value: 500000, username: 'dojo', displayName: 'The Dojo', createdAt: ago(20) },
+      { type: 'set', name: 'Forks', track: 'tactics', set: 12, stars: 3, accuracy: 0.9, username: 'bo', displayName: 'Bo Chen', createdAt: ago(5) },
+      { type: 'set', name: '1.e4', track: 'openings', set: 3, stars: 2, accuracy: 0.8, username: 'ana', displayName: 'Ana P', createdAt: ago(40) },
+      { type: 'rank', track: 'tactics', rank: 'Apprentice', username: 'cy', displayName: 'Cy', createdAt: ago(180) },
+      { type: 'set', name: 'Rook endgames', track: 'endgames', set: 7, stars: 1, accuracy: 0.8, username: 'me', displayName: 'Kostya (Dojo name)', createdAt: ago(60 * 26) },
+    ];
+    // Older history (for the full page): set clears every ~2 hours over the past 12 days, and two old milestones.
+    if (!server.feedOld) {
+      const ppl = [['ana', 'Ana P'], ['bo', 'Bo Chen'], ['cy', 'Cy'], ['dee', 'Dee R']];
+      const tr = [['tactics', 'Forks'], ['openings', '1.d4'], ['endgames', 'Rook endgames']];
+      server.feedOld = Array.from({ length: 140 }, (_, i) => { const [u, n] = ppl[i % 4]; const [t, nm] = tr[i % 3];
+        return { type: 'set', name: nm, track: t, set: 1 + (i % 20), stars: 1 + (i % 3), accuracy: 0.8 + (i % 3) / 10, username: u, displayName: n, createdAt: ago(60 * 27 + i * 120) }; });
+      server.feedOld.splice(30, 0, { type: 'milestone', stat: 'both', tier: 'Copper', value: 200000, username: 'dojo', displayName: 'The Dojo', createdAt: ago(60 * 24 * 4) });
+      server.feedOld.splice(90, 0, { type: 'milestone', stat: 'both', tier: 'Bronze', value: 350000, username: 'dojo', displayName: 'The Dojo', createdAt: ago(60 * 24 * 9) });
+    }
+    const all = [...server.feed, ...server.feedOld].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const pool = m.body?.kind === 'milestones' ? all.filter((x) => x.type === 'milestone') : all;
+    const start = m.body?.before ? pool.findIndex((x) => x.createdAt === m.body.before) + 1 : 0;
+    const lim = m.body?.limit ?? 60;
+    const items = pool.slice(start, start + lim);
+    const next = start + lim < pool.length ? items.at(-1).createdAt : undefined;
+    return reply({ ok: true, data: { items, ...(next ? { next } : {}) } });
+  }
+  if (m.type === 'votes') {
+    const by = new Map(); const mine = {};
+    for (const [id, u, v, key, rating] of server.votes) {
+      const p = by.get(id) ?? { puzzleId: id, key, rating, up: 0, down: 0 };
+      v === 1 ? p.up++ : p.down++; by.set(id, p); if (u === 'me') mine[id] = v;
+    }
+    const gone = new Set(server.removed.map((r) => r.puzzleId));
+    return reply({ ok: true, data: { puzzles: [...by.values()].filter((p) => !gone.has(p.puzzleId)), mine, removed: server.removed } });
+  }
+  if (m.type === 'leaderboard') reply({ ok: true, username: 'me', data: { players: [...server.players, { ...(server.summary || {}), username: 'me', displayName: 'Kostya (Dojo name)', cohort: '1000-1100' }] } });
+});
+</script></body></html>

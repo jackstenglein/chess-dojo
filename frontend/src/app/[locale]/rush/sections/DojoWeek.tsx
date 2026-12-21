@@ -1,6 +1,6 @@
 import { Add, Bolt, Check } from '@mui/icons-material';
 import { Box, Button, Stack, Typography } from '@mui/material';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DOJO_WEEK, WeekTask } from '../../class/content';
 import {
     Body,
@@ -36,11 +36,6 @@ function isRush(task: WeekTask): boolean {
     return task.title.includes('Dojo Rush');
 }
 
-/** The review tier is being renamed, so its old name is swapped where it shows. */
-function planName(category: string): string {
-    return category === 'Game & Profile Review' ? 'Sensei Review' : category;
-}
-
 function minutesFor(task: WeekTask): number {
     return WEEK_MINUTES[task.short] ?? 30;
 }
@@ -55,10 +50,14 @@ export function formatMinutes(minutes: number): string {
     return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
-const DAY_MINUTES = DOJO_WEEK.map((day) =>
-    day.tasks.reduce((sum, task) => sum + minutesFor(task), 0),
-);
-const WEEK_TOTAL = DAY_MINUTES.reduce((sum, minutes) => sum + minutes, 0);
+/** The section's words. Rush's are the default; another page can bring its own. */
+export interface WeekCopy {
+    heading: string;
+    body: string;
+    caption: string;
+    /** Added to the featured task's description. */
+    rushNote: string;
+}
 
 /**
  * Where Rush sits in a member's week, drawn the way the training plan draws a day:
@@ -66,15 +65,39 @@ const WEEK_TOTAL = DAY_MINUTES.reduce((sum, minutes) => sum + minutes, 0);
  * training is logged. The visitor can log a task and watch the day move. The tasks
  * are the /class page's example week.
  */
-export function DojoWeek({ onStart }: { onStart?: () => void }) {
+export function DojoWeek({
+    onStart,
+    copy = WEEK,
+    featured,
+}: {
+    onStart?: () => void;
+    copy?: WeekCopy;
+    /** A task shown in place of the week's Rush task, as the one this page is about. */
+    featured?: WeekTask;
+}) {
     const [selected, setSelected] = useState(RUSH_DAY);
     const [logged, setLogged] = useState<ReadonlySet<string>>(new Set());
-    const day = DOJO_WEEK[selected];
+    const days = useMemo(
+        () =>
+            featured
+                ? DOJO_WEEK.map((weekDay) => ({
+                      ...weekDay,
+                      tasks: weekDay.tasks.map((task) => (isRush(task) ? featured : task)),
+                  }))
+                : DOJO_WEEK,
+        [featured],
+    );
+    const isFeatured = (task: WeekTask) => (featured ? task === featured : isRush(task));
+    const dayMinutes = days.map((weekDay) =>
+        weekDay.tasks.reduce((sum, task) => sum + minutesFor(task), 0),
+    );
+    const weekTotal = dayMinutes.reduce((sum, minutes) => sum + minutes, 0);
+    const day = days[selected];
 
     const isLogged = (dayIndex: number, taskIndex: number) =>
         logged.has(`${dayIndex}:${taskIndex}`);
     const workedOn = (dayIndex: number) =>
-        DOJO_WEEK[dayIndex].tasks.reduce(
+        days[dayIndex].tasks.reduce(
             (sum, task, taskIndex) => sum + (isLogged(dayIndex, taskIndex) ? minutesFor(task) : 0),
             0,
         );
@@ -91,15 +114,15 @@ export function DojoWeek({ onStart }: { onStart?: () => void }) {
     };
 
     const worked = workedOn(selected);
-    const goal = DAY_MINUTES[selected];
+    const goal = dayMinutes[selected];
     const doneCount = day.tasks.filter((_, index) => isLogged(selected, index)).length;
     const allDone = doneCount === day.tasks.length;
-    const weekWorked = DOJO_WEEK.reduce((sum, _, index) => sum + workedOn(index), 0);
+    const weekWorked = days.reduce((sum, _, index) => sum + workedOn(index), 0);
 
     return (
         <Box sx={{ bgcolor: '#0D0D18', borderBlock: `1px solid ${HAIRLINE}` }}>
             <Section>
-                <Heading description={WEEK.body}>{WEEK.heading}</Heading>
+                <Heading description={copy.body}>{copy.heading}</Heading>
 
                 <Box sx={revealSx}>
                     <Stack
@@ -108,14 +131,14 @@ export function DojoWeek({ onStart }: { onStart?: () => void }) {
                         direction='row'
                         sx={{ gap: { xs: 0.5, md: 1 } }}
                     >
-                        {DOJO_WEEK.map((weekDay, index) => (
+                        {days.map((weekDay, index) => (
                             <DayTab
                                 key={weekDay.day}
                                 day={weekDay.day}
                                 active={index === selected}
                                 hasRush={index === RUSH_DAY}
                                 worked={workedOn(index)}
-                                goal={DAY_MINUTES[index]}
+                                goal={dayMinutes[index]}
                                 onSelect={() => setSelected(index)}
                             />
                         ))}
@@ -164,8 +187,7 @@ export function DojoWeek({ onStart }: { onStart?: () => void }) {
                                 />
                             </Box>
                             <Typography variant='body2' sx={{ color: MUTED, whiteSpace: 'nowrap' }}>
-                                This week: {formatMinutes(weekWorked)} of{' '}
-                                {formatMinutes(WEEK_TOTAL)}
+                                This week: {formatMinutes(weekWorked)} of {formatMinutes(weekTotal)}
                             </Typography>
                         </Stack>
 
@@ -188,13 +210,15 @@ export function DojoWeek({ onStart }: { onStart?: () => void }) {
                                     done={isLogged(selected, index)}
                                     onToggle={() => toggle(index)}
                                     onStart={onStart}
+                                    featured={isFeatured(task)}
+                                    note={copy.rushNote}
                                 />
                             ))}
                         </Box>
                     </Box>
 
                     <Typography variant='body2' sx={{ mt: 2.5, color: MUTED }}>
-                        {WEEK.caption}
+                        {copy.caption}
                     </Typography>
                 </Box>
             </Section>
@@ -336,14 +360,18 @@ function TaskCard({
     done,
     onToggle,
     onStart,
+    featured,
+    note,
 }: {
     task: WeekTask;
     order: number;
     done: boolean;
     onToggle: () => void;
     onStart?: () => void;
+    featured: boolean;
+    note: string;
 }) {
-    const rush = isRush(task);
+    const rush = featured;
     const goal = minutesFor(task);
     const plan = WEEK_PLAN[task.category];
 
@@ -394,7 +422,7 @@ function TaskCard({
                             lineHeight: 1.2,
                         }}
                     >
-                        {planName(task.category)}
+                        {task.category}
                     </Typography>
                 </Stack>
                 {plan && (
@@ -424,7 +452,7 @@ function TaskCard({
                 }}
             >
                 {task.description}
-                {rush ? ` ${WEEK.rushNote}.` : ''}
+                {rush ? ` ${note}.` : ''}
             </Body>
 
             <Box sx={{ flexGrow: 1, minHeight: 16 }} />

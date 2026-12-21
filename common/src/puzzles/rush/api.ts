@@ -164,8 +164,13 @@ export interface SubmitPuzzleRushSessionResponse {
     standing: PuzzleRushStanding;
 }
 
-/** Verifies the type of a request to read the current player's puzzle rush bests. */
+/** Verifies the type of a request to read a player's puzzle rush bests. */
 export const getPuzzleRushSummarySchema = z.object({
+    /**
+     * The username of the player whose puzzle rush bests to fetch.
+     * Defaults to the calling user when omitted.
+     */
+    username: z.string().min(1).optional(),
     /**
      * IANA timezone used to decide whether the stored week and day bests are still current.
      */

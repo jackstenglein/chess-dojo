@@ -46,7 +46,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         ) {
             throw new ApiError({
                 statusCode: 403,
-                publicMessage: `You must be a subscriber on the Game & Profile Review tier to download this recording`,
+                publicMessage: `You must be a subscriber on the Sensei Review tier to download this recording`,
             });
         }
         if (

@@ -1,7 +1,7 @@
-import { useRequirements } from '@/api/cache/requirements';
 import { Link } from '@/components/navigation/Link';
+import { usePuzzleRushBests } from '@/components/puzzles/rush/usePuzzleRushBests';
 import { RequirementCategory } from '@/database/requirement';
-import { ALL_COHORTS, User } from '@/database/user';
+import { User } from '@/database/user';
 import { calculateTacticsRating } from '@/exams/view/exam';
 import Icon from '@/style/Icon';
 import { FiberManualRecord, FiberManualRecordOutlined } from '@mui/icons-material';
@@ -15,8 +15,8 @@ interface TacticsScoreCardProps {
 
 const TacticsScoreCard: React.FC<TacticsScoreCardProps> = ({ user }) => {
     const t = useTranslations('profile.stats.tacticsCard');
-    const { requirements } = useRequirements(ALL_COHORTS, true);
-    const tacticsRating = calculateTacticsRating(user, requirements);
+    const dojoRushBests = usePuzzleRushBests(user.username);
+    const tacticsRating = calculateTacticsRating(user, dojoRushBests.data?.allTime?.score);
     const minCohort = parseInt(user.dojoCohort);
     const maxCohort =
         user.dojoCohort.split('-').length > 1 ? parseInt(user.dojoCohort.split('-')[1]) : minCohort;
@@ -162,7 +162,7 @@ const TacticsScoreCard: React.FC<TacticsScoreCardProps> = ({ user }) => {
                                                     fontWeight: 'bold',
                                                 }}
                                             >
-                                                {c.rating > 0 ? Math.round(c.rating) : '?'}
+                                                {c.rating >= 0 ? Math.round(c.rating) : '?'}
                                                 {c.provisional && '?'}
                                             </Typography>
                                             {c.examCount !== undefined && c.rating > 0 && (

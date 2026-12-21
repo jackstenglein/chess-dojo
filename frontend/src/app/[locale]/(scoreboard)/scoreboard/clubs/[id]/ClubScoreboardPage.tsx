@@ -8,6 +8,7 @@ import { Link } from '@/components/navigation/Link';
 import ScoreboardViewSelector from '@/components/scoreboard/ScoreboardViewSelector';
 import LoadingPage from '@/loading/LoadingPage';
 import Scoreboard from '@/scoreboard/Scoreboard';
+import { isSenseiReviewClub } from '@jackstenglein/chess-dojo-common/src/database/club';
 import { Container, Stack } from '@mui/material';
 import {
     GridToolbarColumnsButton,
@@ -57,6 +58,7 @@ export function ClubScoreboardPage({ id }: { id: string }) {
                 user={user}
                 rows={request.data?.scoreboard || []}
                 loading={request.isLoading()}
+                highlightLast7Days={isSenseiReviewClub(request.data?.club)}
                 slots={{
                     toolbar: CustomToolbar,
                 }}

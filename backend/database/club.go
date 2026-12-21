@@ -58,6 +58,9 @@ type Club struct {
 	// The date and time the club info (not members) was last updated, in time.RFC3339 format
 	UpdatedAt string `dynamodbav:"updatedAt" json:"updatedAt"`
 
+	// Whether this club backs a Sensei Review (Game & Profile Review) cohort
+	IsGameReviewCohort bool `dynamodbav:"isGameReviewCohort,omitempty" json:"isGameReviewCohort,omitempty"`
+
 	// The base 64 encoded logo
 	LogoData string `dynamodbav:"-" json:"logoData,omitempty"`
 }

@@ -33,7 +33,7 @@ const BoardButtons = ({
     const t = useTranslations('analysisBoard.boardButtons');
     const light = useLightMode();
     const { game, isOwner: isGameOwner, unsaved } = useGame();
-    const { chess } = useChess();
+    const { chess, slots } = useChess();
 
     return (
         <Paper
@@ -95,6 +95,8 @@ const BoardButtons = ({
                             <VisibilityIcon underboardRef={underboardRef} />
                             <StatusIcon game={game} />
                         </Stack>
+                    ) : slots?.boardStatus ? (
+                        slots.boardStatus
                     ) : unsaved ? (
                         <UnsavedGameIcon />
                     ) : (

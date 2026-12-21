@@ -120,7 +120,7 @@
             "tierFree": "Offre gratuite",
             "tierCore": "Core",
             "tierLecture": "Formule Ateliers",
-            "tierGameReview": "Analyse de partie et de profil"
+            "tierGameReview": "Sensei Review"
         },
         "discord": {
             "connect": "Connecter Discord",
@@ -1042,14 +1042,14 @@
             }
         },
         "liveClassesTab": {
-            "gameReviewHeader": "Analyse de partie et de profil — {name}",
-            "notAssignedYet": "Cet utilisateur n'a pas encore été affecté à une cohorte d'Analyse de partie et de profil. Reviens plus tard !",
+            "gameReviewHeader": "Sensei Review — {name}",
+            "notAssignedYet": "Cet utilisateur n'a pas encore été affecté à une cohorte de Sensei Review. Reviens plus tard !",
             "discord": "Discord",
             "discordCommunication": "Communique avec les autres membres de {name} sur Discord <link>ici</link>. Si tu ne parviens pas à accéder au canal, assure-toi d'avoir lié ton compte Discord dans tes <settings>paramètres</settings>, ou essaie de déconnecter puis de reconnecter ton compte Discord.",
             "classes": "Cours",
-            "classesMethod": "La méthode du cours d'Analyse de partie et de profil est simple. Tu retrouveras ton groupe chaque semaine sans le Sensei. Lors de cette <b>session de revue entre pairs</b>, tu analyseras une partie (ou plusieurs s'il reste du temps) de l'utilisateur qui est le prochain dans la file d'attente d'analyse. Essaie d'améliorer les annotations existantes de la ou des parties et prépare quelques questions sur ce qui se passait dans la ou les parties. Quelques jours plus tard, tu retrouveras le Sensei pour traiter le même utilisateur. Chaque <b>session avec le Sensei</b> commence par un coup d'œil au profil de l'utilisateur. Ensuite, le groupe examine la ou les parties de l'utilisateur. Le Sensei partagera son point de vue sur la partie et répondra aux questions que les élèves ont préparées lors de la session de revue entre pairs. Après la session avec le Sensei, l'utilisateur traité passe en fin de file d'attente d'analyse et le processus se répète la semaine suivante.",
+            "classesMethod": "La méthode du cours de Sensei Review est simple. Tu retrouveras ton groupe chaque semaine sans le Sensei. Lors de cette <b>session de revue entre pairs</b>, tu analyseras une partie (ou plusieurs s'il reste du temps) de l'utilisateur qui est le prochain dans la file d'attente d'analyse. Essaie d'améliorer les annotations existantes de la ou des parties et prépare quelques questions sur ce qui se passait dans la ou les parties. Quelques jours plus tard, tu retrouveras le Sensei pour traiter le même utilisateur. Chaque <b>session avec le Sensei</b> commence par un coup d'œil au profil de l'utilisateur. Ensuite, le groupe examine la ou les parties de l'utilisateur. Le Sensei partagera son point de vue sur la partie et répondra aux questions que les élèves ont préparées lors de la session de revue entre pairs. Après la session avec le Sensei, l'utilisateur traité passe en fin de file d'attente d'analyse et le processus se répète la semaine suivante.",
             "joiningClasses": "Rejoindre les cours",
-            "joiningClassesText": "Tu peux trouver toutes les sessions d'Analyse de partie et de profil (ainsi que les cours de groupe plus larges) sur le <link>calendrier</link>. Tous les cours se déroulent via Google Meet. Pour rejoindre, clique simplement sur le lien de la réunion dans les détails de l'événement sur le calendrier. Tu n'as pas besoin de télécharger de logiciel à l'avance.",
+            "joiningClassesText": "Tu peux trouver toutes les sessions de Sensei Review (ainsi que les cours de groupe plus larges) sur le <link>calendrier</link>. Tous les cours se déroulent via Google Meet. Pour rejoindre, clique simplement sur le lien de la réunion dans les détails de l'événement sur le calendrier. Tu n'as pas besoin de télécharger de logiciel à l'avance.",
             "recordings": "Enregistrements",
             "recordingsText": "Tous les cours sont enregistrés. Tu peux consulter les enregistrements <link>ici</link>. Note qu'il peut s'écouler quelques heures après un cours avant que l'enregistrement soit disponible.",
             "scoreboard": "Tableau de score",
@@ -1236,6 +1236,7 @@
         "learn": "Apprendre",
         "puzzles": "Problèmes",
         "courses": "Cours",
+        "openings": "Ouvertures",
         "books": "Livres",
         "sparringPositions": "Positions de sparring",
         "modelAnnotations": "Annotations modèles",
@@ -1325,7 +1326,7 @@
         "liveClasses": {
             "eyebrow": "Cours en direct",
             "heading": "Apprenez en direct avec les senseis",
-            "subheading": "Ateliers hebdomadaires sur le calcul, les finales et les ouvertures, ainsi que des séminaires plus restreints d'analyse de parties et de profils.",
+            "subheading": "Ateliers hebdomadaires sur le calcul, les finales et les ouvertures, ainsi que des séminaires plus restreints de Sensei Review.",
             "viewAll": "Voir tous les cours"
         },
         "pricing": {
@@ -1508,25 +1509,25 @@
         "liveClasses": {
             "title": "Cours en direct",
             "typesTitle": "Quels types de cours en direct sont proposés ?",
-            "typesContent": "Il existe deux types de cours : de grands ateliers et des cours d'analyse de parties et de profils, plus petits et plus personnalisés. Les ateliers couvrent une variété de sujets spécialisés (par exemple les fondamentaux des finales, le calcul ou la Najdorf) et changent chaque mois. Dans les cours d'analyse de parties et de profils, le sensei se concentre chaque semaine sur un seul joueur, analysant ses habitudes d'entraînement et (au moins) une de ses parties annotées.",
+            "typesContent": "Il existe deux types de cours : de grands ateliers et des cours de Sensei Review, plus petits et plus personnalisés. Les ateliers couvrent une variété de sujets spécialisés (par exemple les fondamentaux des finales, le calcul ou la Najdorf) et changent chaque mois. Dans les cours de Sensei Review, le sensei se concentre chaque semaine sur un seul joueur, analysant ses habitudes d'entraînement et (au moins) une de ses parties annotées.",
             "calendarTitle": "Où puis-je consulter le calendrier des cours ?",
             "calendarContent": "Le calendrier des cours est disponible <calendarLink>ici</calendarLink>.",
             "moreClassesTitle": "Est-ce les seuls cours proposés ?",
-            "moreClassesContent": "Nous ajouterons d'autres cours et différents créneaux horaires à mesure que nous aurons plus d'élèves. Cela vaut aussi bien pour les ateliers que pour les cours d'analyse de parties et de profils. Les sujets des ateliers changeront également chaque mois.",
+            "moreClassesContent": "Nous ajouterons d'autres cours et différents créneaux horaires à mesure que nous aurons plus d'élèves. Cela vaut aussi bien pour les ateliers que pour les cours de Sensei Review. Les sujets des ateliers changeront également chaque mois.",
             "costTitle": "Combien coûtent les cours ?",
-            "costContent": "Les ateliers sont disponibles avec la formule d'abonnement à 75 $/mois. Les cours d'analyse de parties et de profils sont disponibles avec la formule d'abonnement à 200 $/mois. La formule d'abonnement à 200 $/mois donne aussi accès aux ateliers. Les deux formules d'abonnement offrent un accès complet au reste du plan d'entraînement ChessDojo et au site web.",
+            "costContent": "Les ateliers sont disponibles avec la formule d'abonnement à 75 $/mois. Les cours de Sensei Review sont disponibles avec la formule d'abonnement à 200 $/mois. La formule d'abonnement à 200 $/mois donne aussi accès aux ateliers. Les deux formules d'abonnement offrent un accès complet au reste du plan d'entraînement ChessDojo et au site web.",
             "ratingRangesTitle": "À quelles tranches de classement les cours s'adressent-ils ?",
-            "ratingRangesContent": "Les cours d'analyse de parties et de profils sont répartis selon les tranches de classement suivantes : 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (ces classements utilisent tous l'<ratingsLink>échelle de classement ChessDojo</ratingsLink>). Pour les cours d'analyse de parties et de profils, tu ne peux rejoindre que le cours correspondant à ta cohorte spécifique. Les ateliers sont grossièrement répartis selon les mêmes tranches de classement, mais peuvent couvrir des tranches plus larges ou plus ciblées pour un cours donné. Chaque cours précisera sa tranche de classement recommandée. Tout abonné peut rejoindre les ateliers, même s'il se situe en dehors de la tranche de classement recommandée. Le contenu du cours sera toutefois conçu pour la tranche de classement recommandée.",
+            "ratingRangesContent": "Les cours de Sensei Review sont répartis selon les tranches de classement suivantes : 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (ces classements utilisent tous l'<ratingsLink>échelle de classement ChessDojo</ratingsLink>). Pour les cours de Sensei Review, tu ne peux rejoindre que le cours correspondant à ta cohorte spécifique. Les ateliers sont grossièrement répartis selon les mêmes tranches de classement, mais peuvent couvrir des tranches plus larges ou plus ciblées pour un cours donné. Chaque cours précisera sa tranche de classement recommandée. Tout abonné peut rejoindre les ateliers, même s'il se situe en dehors de la tranche de classement recommandée. Le contenu du cours sera toutefois conçu pour la tranche de classement recommandée.",
             "classSizeTitle": "Combien d'élèves peuvent rejoindre chaque cours ?",
-            "classSizeContent": "Les ateliers n'ont aucune limite quant au nombre d'élèves pouvant rejoindre chaque cours. Les cours d'analyse de parties et de profils seront limités à environ 10 élèves. À mesure que plus d'élèves rejoignent une tranche de cohorte donnée, ils seront répartis en sections supplémentaires. Par exemple, il pourrait y avoir deux sections du cours d'analyse de parties et de profils 600-1000, chacune avec 7 élèves.",
+            "classSizeContent": "Les ateliers n'ont aucune limite quant au nombre d'élèves pouvant rejoindre chaque cours. Les cours de Sensei Review seront limités à environ 10 élèves. À mesure que plus d'élèves rejoignent une tranche de cohorte donnée, ils seront répartis en sections supplémentaires. Par exemple, il pourrait y avoir deux sections du cours de Sensei Review 600-1000, chacune avec 7 élèves.",
             "joinTitle": "Comment rejoindre les cours ?",
             "joinContent": "Tous les cours se dérouleront via Google Meet. Cela nous permet d'enregistrer et de mettre en ligne automatiquement les cours pour un visionnage à la demande. Les liens Google Meet seront disponibles dans le <calendarLink>calendrier ChessDojo</calendarLink> une fois que tu te seras abonné. Aucun logiciel particulier n'est requis pour participer. Il te suffit d'un navigateur web standard.",
             "registerTitle": "Dois-je en plus m'inscrire à des cours spécifiques après m'être abonné ?",
-            "registerContent": "Non, tous les abonnés peuvent rejoindre n'importe lequel des ateliers grâce aux liens Google Meet du calendrier. Les abonnés Game and Profile Review auront aussi automatiquement accès à la section de leur cohorte spécifique pour ce cours, via le lien Google Meet du calendrier.",
+            "registerContent": "Non, tous les abonnés peuvent rejoindre n'importe lequel des ateliers grâce aux liens Google Meet du calendrier. Les abonnés Sensei Review auront aussi automatiquement accès à la section de leur cohorte spécifique pour ce cours, via le lien Google Meet du calendrier.",
             "missClassTitle": "Et si je ne peux pas assister à un cours ?",
             "missClassContent": "Tous les cours sont enregistrés et mis en ligne sur Google Drive. Les abonnés peuvent visionner les enregistrements de tous les cours.",
             "communicateTitle": "Comment communiquer avec les autres élèves ?",
-            "communicateContent": "Les abonnés ont accès à une section privée de salons Discord. Il y a un salon pour chaque atelier, ainsi que des salons dédiés à chaque cohorte Game and Profile Review. Les abonnés ont accès à tous les salons d'atelier, mais seuls les membres d'une cohorte Game and Profile Review spécifique ont accès au salon Discord correspondant."
+            "communicateContent": "Les abonnés ont accès à une section privée de salons Discord. Il y a un salon pour chaque atelier, ainsi que des salons dédiés à chaque cohorte Sensei Review. Les abonnés ont accès à tous les salons d'atelier, mais seuls les membres d'une cohorte Sensei Review spécifique ont accès au salon Discord correspondant."
         },
         "account": {
             "title": "Compte/Profil",
@@ -1912,7 +1913,7 @@
         "dojoEvent": "Événement Dojo",
         "coachingSession": "Séance de coaching",
         "groupLecture": "Atelier",
-        "gameProfileReview": "Analyse de partie et de profil",
+        "gameProfileReview": "Sensei Review",
         "selectMeetingTypes": "Sélectionne les types de rencontre",
         "chooseMeetingTypes": "Choisis les types de rencontre pour lesquels tu es disponible.",
         "availabilityLocationHelp": "Ajoute un lien Zoom, indique un salon Discord, etc. Par défaut « Discord » si laissé vide.",
@@ -2004,7 +2005,7 @@
         "upgradeGameReviewAction": "Participer chaque semaine à des cours d'analyse de partie personnalisés",
         "upgradeGameReviewBullet1": "Recevoir un retour direct d'un Sensei",
         "upgradeGameReviewBullet2": "Participer chaque semaine à des cours collectifs en direct sur des thèmes spécialisés",
-        "upgradeGameReviewBullet3": "Accéder aux enregistrements de tous les cours d'analyse de partie et de profil",
+        "upgradeGameReviewBullet3": "Accéder aux enregistrements de tous les cours de Sensei Review",
         "upgradeGameReviewBullet4": "Obtenir un accès complet au site ChessDojo",
         "upgradeLectureTitle": "Passe à une formule supérieure pour accéder aux ateliers",
         "upgradeLectureDesc": "Ta formule actuelle ne donne pas accès à ce cours. Passe à une formule supérieure pour :",
@@ -3433,10 +3434,10 @@
             "showAll": "Afficher tous les enregistrements",
             "all": "Tous",
             "showTagLecture": "Afficher les enregistrements avec le tag : Workshop",
-            "showTagGameReview": "Afficher les enregistrements avec le tag : Game & Profile Review",
+            "showTagGameReview": "Afficher les enregistrements avec le tag : Sensei Review",
             "showTagDynamic": "Afficher les enregistrements avec le tag : {tag}",
             "lecture": "Atelier",
-            "gameReview": "Analyse de partie et de profil",
+            "gameReview": "Sensei Review",
             "classCount": "{count, plural, =1 {# cours} other {# cours}}",
             "viewModeAriaLabel": "mode d'affichage",
             "gridView": "Vue en grille",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Accède au chat réservé aux abonnés",
             "restrictedActionTacticsExams": "Passe tous les examens de tactique",
             "restrictedActionViewGroupClassRecording": "Accède aux enregistrements des cours de groupe en direct",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Game & Profile Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Game & Profile Review",
+            "restrictedActionOpeningsMoveCap": "Coups d’ouverture illimités (pas de plafond 150/couleur)",
+            "restrictedActionOpeningsPrivate": "Rendre les répertoires d’ouverture privés",
+            "restrictedActionOpeningsInvite": "Inviter d’autres personnes aux répertoires privés"
         },
         "priceMatrix": {
             "freeTierName": "Formule gratuite",
@@ -4571,7 +4575,7 @@
             "startTraining": "Commencer l'entraînement",
             "lecturesTierName": "Ateliers",
             "joinLectures": "Rejoindre les ateliers",
-            "gameReviewTierName": "Game & Profile Review",
+            "gameReviewTierName": "Sensei Review",
             "getSenseiFeedback": "Obtiens l'avis d'un Sensei",
             "alreadySubscribed": "Déjà abonné",
             "intervalMonth": "mois",
@@ -4615,7 +4619,7 @@
             "DOJO_EVENTS": "Streams et événements communautaires",
             "MEETINGS": "Mes réunions réservées",
             "LECTURE_TIER": "Ateliers",
-            "GAME_REVIEW_TIER": "Analyses de parties et de profils"
+            "GAME_REVIEW_TIER": "Sensei Reviews"
         },
         "availability": {
             "ALL_TYPES": "Tous les types",
@@ -4798,10 +4802,10 @@
         "freeSamplePrompt": "Tu n'es pas sûr que ces cours soient faits pour toi ? Regarde un extrait gratuit du cours de calcul de Kostya ci-dessous.",
         "alreadySubscribed": "Déjà abonné",
         "joinLectureTier": "Rejoindre la formule Ateliers",
-        "gameReviewHeading": "Analyse de partie et de profil",
-        "gameReviewDescription": "La formule Analyse de partie et de profil donne accès à des cours plus restreints au format séminaire. Dans ces cours, le Sensei analyse chaque semaine la partie et le profil d'un joueur. Le joueur mis en avant change chaque semaine. Pour 200 $/mois, tu es placé dans une équipe de joueurs de classement similaire et tu as accès à des séances hebdomadaires d'analyse entre pairs et d'analyse par un Sensei avec ton équipe. Tu as aussi accès à tous les cours en atelier, ainsi qu'aux enregistrements de tous les cours en atelier et des séances d'analyse entre pairs et d'analyse par un Sensei de toutes les équipes d'analyse de partie.",
+        "gameReviewHeading": "Sensei Review",
+        "gameReviewDescription": "La formule Sensei Review donne accès à des cours plus restreints au format séminaire. Dans ces cours, le Sensei analyse chaque semaine la partie et le profil d'un joueur. Le joueur mis en avant change chaque semaine. Pour 200 $/mois, tu es placé dans une équipe de joueurs de classement similaire et tu as accès à des séances hebdomadaires d'analyse entre pairs et d'analyse par un Sensei avec ton équipe. Tu as aussi accès à tous les cours en atelier, ainsi qu'aux enregistrements de tous les cours en atelier et des séances d'analyse entre pairs et d'analyse par un Sensei de toutes les équipes de Sensei Review.",
         "viewGameReviewTeam": "Voir l'équipe d'analyse de partie",
-        "joinGameReview": "Rejoindre l'Analyse de partie et de profil",
+        "joinGameReview": "Rejoindre Sensei Review",
         "recordingsHeading": "Enregistrements",
         "recordingsLink": "Tous les enregistrements se trouvent <link>ici</link>.",
         "recordingsAvailable": "Tous les cours sont enregistrés et disponibles à la demande.",
@@ -4841,5 +4845,11 @@
         "description": "Le plan de démarrage est un court plan guidé qui vous montre comment fonctionne l'entraînement au Dojo. Votre progression est conservée : tout ce que vous avez déjà fait reste terminé.",
         "confirm": "Oui, passer",
         "cancel": "Pas maintenant"
+    },
+    "openings": {
+        "title": "Ouvertures",
+        "shared": "Ouvertures",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

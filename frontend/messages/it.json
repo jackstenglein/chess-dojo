@@ -120,7 +120,7 @@
             "tierFree": "Piano gratuito",
             "tierCore": "Core",
             "tierLecture": "Piano Workshop",
-            "tierGameReview": "Analisi della partita e del profilo"
+            "tierGameReview": "Sensei Review"
         },
         "discord": {
             "connect": "Collega Discord",
@@ -1042,14 +1042,14 @@
             }
         },
         "liveClassesTab": {
-            "gameReviewHeader": "Analisi della partita e del profilo — {name}",
-            "notAssignedYet": "Questo utente non è ancora stato assegnato a una coorte di Analisi della partita e del profilo. Ricontrolla più tardi!",
+            "gameReviewHeader": "Sensei Review — {name}",
+            "notAssignedYet": "Questo utente non è ancora stato assegnato a una coorte di Sensei Review. Ricontrolla più tardi!",
             "discord": "Discord",
             "discordCommunication": "Comunica con gli altri membri di {name} su Discord <link>qui</link>. Se non riesci ad accedere al canale, assicurati di aver collegato il tuo account Discord nelle tue <settings>impostazioni</settings> oppure prova a scollegare e ricollegare il tuo account Discord.",
             "classes": "Lezioni",
-            "classesMethod": "Il metodo della lezione di Analisi della partita e del profilo è semplice. Ti incontrerai con il tuo gruppo ogni settimana senza il Sensei. In questa <b>sessione di revisione tra pari</b> analizzerai una partita (o più partite se c'è tempo) dell'utente che è il prossimo nella coda di analisi. Cerca di migliorare le annotazioni esistenti della partita o delle partite e sviluppa alcune domande su ciò che stava accadendo nella partita o nelle partite. Qualche giorno dopo ti incontrerai con il Sensei e tratterai lo stesso utente. Ogni <b>sessione con il Sensei</b> inizierà con uno sguardo al profilo dell'utente. Dopodiché, il gruppo esaminerà la partita o le partite dell'utente. Il Sensei condividerà la propria prospettiva sulla partita e risponderà alle domande che gli studenti hanno elaborato durante la sessione di revisione tra pari. Dopo la sessione con il Sensei, l'utente trattato passa in fondo alla coda di analisi e il processo si ripete per la settimana successiva.",
+            "classesMethod": "Il metodo della lezione di Sensei Review è semplice. Ti incontrerai con il tuo gruppo ogni settimana senza il Sensei. In questa <b>sessione di revisione tra pari</b> analizzerai una partita (o più partite se c'è tempo) dell'utente che è il prossimo nella coda di analisi. Cerca di migliorare le annotazioni esistenti della partita o delle partite e sviluppa alcune domande su ciò che stava accadendo nella partita o nelle partite. Qualche giorno dopo ti incontrerai con il Sensei e tratterai lo stesso utente. Ogni <b>sessione con il Sensei</b> inizierà con uno sguardo al profilo dell'utente. Dopodiché, il gruppo esaminerà la partita o le partite dell'utente. Il Sensei condividerà la propria prospettiva sulla partita e risponderà alle domande che gli studenti hanno elaborato durante la sessione di revisione tra pari. Dopo la sessione con il Sensei, l'utente trattato passa in fondo alla coda di analisi e il processo si ripete per la settimana successiva.",
             "joiningClasses": "Partecipare alle lezioni",
-            "joiningClassesText": "Puoi trovare tutte le sessioni di Analisi della partita e del profilo (così come le lezioni di gruppo più ampie) sul <link>calendario</link>. Tutte le lezioni si svolgeranno tramite Google Meet. Per partecipare, basta cliccare sul link della riunione nei dettagli dell'evento sul calendario. Non devi scaricare alcun software in anticipo.",
+            "joiningClassesText": "Puoi trovare tutte le sessioni di Sensei Review (così come le lezioni di gruppo più ampie) sul <link>calendario</link>. Tutte le lezioni si svolgeranno tramite Google Meet. Per partecipare, basta cliccare sul link della riunione nei dettagli dell'evento sul calendario. Non devi scaricare alcun software in anticipo.",
             "recordings": "Registrazioni",
             "recordingsText": "Tutte le lezioni vengono registrate. Puoi vedere le registrazioni <link>qui</link>. Tieni presente che potrebbero volerci alcune ore dopo una lezione prima che la registrazione sia disponibile.",
             "scoreboard": "Tabellone dei punteggi",
@@ -1236,6 +1236,7 @@
         "learn": "Impara",
         "puzzles": "Problemi",
         "courses": "Corsi",
+        "openings": "Aperture",
         "books": "Libri",
         "sparringPositions": "Posizioni di sparring",
         "modelAnnotations": "Annotazioni modello",
@@ -1325,7 +1326,7 @@
         "liveClasses": {
             "eyebrow": "Lezioni dal vivo",
             "heading": "Impara dal vivo con i sensei",
-            "subheading": "Workshop settimanali su calcolo, finali e aperture, oltre a seminari più brevi di analisi di partite e profili.",
+            "subheading": "Workshop settimanali su calcolo, finali e aperture, oltre a seminari più brevi di Sensei Review.",
             "viewAll": "Visualizza tutte le classi"
         },
         "pricing": {
@@ -1508,25 +1509,25 @@
         "liveClasses": {
             "title": "Lezioni dal vivo",
             "typesTitle": "Che tipi di lezioni dal vivo vengono offerti?",
-            "typesContent": "Ci sono due tipi di lezioni: workshop più grandi e lezioni di Analisi di partite e profili più piccole e personali. I workshop trattano una varietà di argomenti specializzati diversi (per esempio i fondamenti dei finali, il calcolo o la Najdorf) e ruotano ogni mese. Nelle lezioni di Analisi di partite e profili, il sensei si concentra ogni settimana su un singolo giocatore, analizzando le sue abitudini di allenamento e (almeno) una delle sue partite annotate.",
+            "typesContent": "Ci sono due tipi di lezioni: workshop più grandi e lezioni di Sensei Review più piccole e personali. I workshop trattano una varietà di argomenti specializzati diversi (per esempio i fondamenti dei finali, il calcolo o la Najdorf) e ruotano ogni mese. Nelle lezioni di Sensei Review, il sensei si concentra ogni settimana su un singolo giocatore, analizzando le sue abitudini di allenamento e (almeno) una delle sue partite annotate.",
             "calendarTitle": "Dove posso vedere il calendario delle lezioni?",
             "calendarContent": "Il calendario delle lezioni è disponibile <calendarLink>qui</calendarLink>.",
             "moreClassesTitle": "Sono queste le uniche lezioni offerte?",
-            "moreClassesContent": "Aggiungeremo altre lezioni e fasce orarie diverse man mano che avremo più studenti. Questo vale sia per i workshop sia per le lezioni di Analisi di partite e profili. Anche gli argomenti dei workshop ruoteranno ogni mese.",
+            "moreClassesContent": "Aggiungeremo altre lezioni e fasce orarie diverse man mano che avremo più studenti. Questo vale sia per i workshop sia per le lezioni di Sensei Review. Anche gli argomenti dei workshop ruoteranno ogni mese.",
             "costTitle": "Quanto costano le lezioni?",
-            "costContent": "I workshop sono disponibili nel piano di abbonamento da $75/mese. Le lezioni di Analisi di partite e profili sono disponibili nel piano di abbonamento da $200/mese. Il piano di abbonamento da $200/mese dà accesso anche ai workshop. Entrambi i piani di abbonamento danno pieno accesso al resto del piano di allenamento e del sito ChessDojo.",
+            "costContent": "I workshop sono disponibili nel piano di abbonamento da $75/mese. Le lezioni di Sensei Review sono disponibili nel piano di abbonamento da $200/mese. Il piano di abbonamento da $200/mese dà accesso anche ai workshop. Entrambi i piani di abbonamento danno pieno accesso al resto del piano di allenamento e del sito ChessDojo.",
             "ratingRangesTitle": "Per quali fasce di punteggio sono le lezioni?",
-            "ratingRangesContent": "Le lezioni di Analisi di partite e profili sono suddivise nelle seguenti fasce di punteggio: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (questi punteggi usano tutti la <ratingsLink>scala di punteggio ChessDojo</ratingsLink>). Per le lezioni di Analisi di partite e profili, puoi unirti solo alla lezione della tua coorte specifica. I workshop sono suddivisi all'incirca nelle stesse fasce di punteggio, ma possono coprire fasce più ampie o più mirate per una determinata lezione. Ogni lezione indicherà la sua fascia di punteggio consigliata. Qualsiasi abbonato può partecipare ai workshop, anche se è al di fuori della fascia di punteggio consigliata. Tuttavia, il materiale della lezione sarà concepito per la fascia di punteggio consigliata.",
+            "ratingRangesContent": "Le lezioni di Sensei Review sono suddivise nelle seguenti fasce di punteggio: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (questi punteggi usano tutti la <ratingsLink>scala di punteggio ChessDojo</ratingsLink>). Per le lezioni di Sensei Review, puoi unirti solo alla lezione della tua coorte specifica. I workshop sono suddivisi all'incirca nelle stesse fasce di punteggio, ma possono coprire fasce più ampie o più mirate per una determinata lezione. Ogni lezione indicherà la sua fascia di punteggio consigliata. Qualsiasi abbonato può partecipare ai workshop, anche se è al di fuori della fascia di punteggio consigliata. Tuttavia, il materiale della lezione sarà concepito per la fascia di punteggio consigliata.",
             "classSizeTitle": "Quanti studenti possono partecipare a ogni lezione?",
-            "classSizeContent": "I workshop non hanno limiti al numero di studenti che possono partecipare a ogni lezione. Le lezioni di Analisi di partite e profili saranno limitate a circa 10 studenti. Man mano che più studenti si uniscono a una determinata fascia di coorte, verranno suddivisi in sezioni aggiuntive. Per esempio, potrebbero esserci due sezioni dell'Analisi di partite e profili 600-1000, ciascuna con 7 studenti.",
+            "classSizeContent": "I workshop non hanno limiti al numero di studenti che possono partecipare a ogni lezione. Le lezioni di Sensei Review saranno limitate a circa 10 studenti. Man mano che più studenti si uniscono a una determinata fascia di coorte, verranno suddivisi in sezioni aggiuntive. Per esempio, potrebbero esserci due sezioni di Sensei Review 600-1000, ciascuna con 7 studenti.",
             "joinTitle": "Come partecipo alle lezioni?",
             "joinContent": "Tutte le lezioni si svolgeranno tramite Google Meet. Questo ci permette di registrare e caricare automaticamente le lezioni per guardarle quando vuoi. I link di Google Meet saranno disponibili nel <calendarLink>calendario ChessDojo</calendarLink> dopo che ti sarai abbonato. Non è richiesto alcun software speciale per partecipare. Tutto ciò di cui hai bisogno è un normale browser web.",
             "registerTitle": "Dopo l'abbonamento devo iscrivermi anche a lezioni specifiche?",
-            "registerContent": "No, tutti gli abbonati possono partecipare a qualsiasi classe dei workshop usando i link di Google Meet nel calendario. Anche gli abbonati a Game and Profile Review avranno automaticamente accesso alla sezione della classe dedicata alla loro coorte specifica tramite il link di Google Meet nel calendario.",
+            "registerContent": "No, tutti gli abbonati possono partecipare a qualsiasi classe dei workshop usando i link di Google Meet nel calendario. Anche gli abbonati a Sensei Review avranno automaticamente accesso alla sezione della classe dedicata alla loro coorte specifica tramite il link di Google Meet nel calendario.",
             "missClassTitle": "E se non riesco a partecipare a una classe?",
             "missClassContent": "Tutte le classi vengono registrate e caricate su Google Drive. Gli abbonati potranno guardare le registrazioni di tutte le classi.",
             "communicateTitle": "Come comunico con gli altri studenti?",
-            "communicateContent": "Gli abbonati avranno accesso a una sezione privata di canali Discord. Ci sarà un canale per ogni classe dei workshop, oltre a canali dedicati a ogni coorte di Game and Profile Review. Gli abbonati avranno accesso a tutti i canali dei workshop, ma solo i membri di una specifica coorte di Game and Profile Review avranno accesso al canale Discord corrispondente."
+            "communicateContent": "Gli abbonati avranno accesso a una sezione privata di canali Discord. Ci sarà un canale per ogni classe dei workshop, oltre a canali dedicati a ogni coorte di Sensei Review. Gli abbonati avranno accesso a tutti i canali dei workshop, ma solo i membri di una specifica coorte di Sensei Review avranno accesso al canale Discord corrispondente."
         },
         "account": {
             "title": "Account/Profilo",
@@ -1912,7 +1913,7 @@
         "dojoEvent": "Evento Dojo",
         "coachingSession": "Sessione di coaching",
         "groupLecture": "Workshop",
-        "gameProfileReview": "Analisi partita e profilo",
+        "gameProfileReview": "Sensei Review",
         "selectMeetingTypes": "Seleziona i tipi di incontro",
         "chooseMeetingTypes": "Scegli i tipi di incontro per cui sei disponibile.",
         "availabilityLocationHelp": "Aggiungi un link Zoom, specifica un'aula Discord, ecc. Se lasciato vuoto, l'impostazione predefinita è \"Discord\".",
@@ -2004,7 +2005,7 @@
         "upgradeGameReviewAction": "Partecipare a lezioni settimanali personalizzate di analisi della partita",
         "upgradeGameReviewBullet1": "Ricevere feedback diretto da un sensei",
         "upgradeGameReviewBullet2": "Partecipare a lezioni di gruppo settimanali dal vivo su argomenti specifici",
-        "upgradeGameReviewBullet3": "Accedere alle registrazioni di tutte le lezioni di analisi di partite e profili",
+        "upgradeGameReviewBullet3": "Accedere alle registrazioni di tutte le lezioni di Sensei Review",
         "upgradeGameReviewBullet4": "Ottenere accesso completo al sito ChessDojo",
         "upgradeLectureTitle": "Passa a un piano superiore per accedere alle lezioni dei workshop",
         "upgradeLectureDesc": "Il tuo piano attuale non include l'accesso a questa lezione. Passa a un piano superiore per:",
@@ -3433,10 +3434,10 @@
             "showAll": "Mostra tutte le registrazioni",
             "all": "Tutte",
             "showTagLecture": "Mostra registrazioni con tag: Workshop",
-            "showTagGameReview": "Mostra registrazioni con tag: Analisi di partite e profili",
+            "showTagGameReview": "Mostra registrazioni con tag: Sensei Review",
             "showTagDynamic": "Mostra registrazioni con tag: {tag}",
             "lecture": "Workshop",
-            "gameReview": "Analisi della partita e del profilo",
+            "gameReview": "Sensei Review",
             "classCount": "{count, plural, =1 {# lezione} other {# lezioni}}",
             "viewModeAriaLabel": "modalità di visualizzazione",
             "gridView": "Vista a griglia",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Accedere alla chat riservata agli abbonati",
             "restrictedActionTacticsExams": "Sostenere tutti gli esami di tattica",
             "restrictedActionViewGroupClassRecording": "Accedere alle registrazioni delle lezioni di gruppo dal vivo",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Game & Profile Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accedere alle registrazioni delle lezioni di Game & Profile Review",
+            "restrictedActionOpeningsMoveCap": "Mosse di apertura illimitate (niente tetto 150/colore)",
+            "restrictedActionOpeningsPrivate": "Rendi privati i repertori di apertura",
+            "restrictedActionOpeningsInvite": "Invita altri ai repertori di apertura privati"
         },
         "priceMatrix": {
             "freeTierName": "Piano gratuito",
@@ -4571,7 +4575,7 @@
             "startTraining": "Inizia ad allenarti",
             "lecturesTierName": "Workshop",
             "joinLectures": "Partecipa ai workshop",
-            "gameReviewTierName": "Game & Profile Review",
+            "gameReviewTierName": "Sensei Review",
             "getSenseiFeedback": "Ricevi il feedback del Sensei",
             "alreadySubscribed": "Già abbonato",
             "intervalMonth": "mese",
@@ -4615,7 +4619,7 @@
             "DOJO_EVENTS": "Stream ed eventi della community",
             "MEETINGS": "I miei incontri prenotati",
             "LECTURE_TIER": "Workshop",
-            "GAME_REVIEW_TIER": "Analisi di partite e profili"
+            "GAME_REVIEW_TIER": "Sensei Reviews"
         },
         "availability": {
             "ALL_TYPES": "Tutti i tipi",
@@ -4798,10 +4802,10 @@
         "freeSamplePrompt": "Non sei sicuro che queste lezioni facciano per te? Guarda qui sotto un estratto gratuito del corso di calcolo di Kostya.",
         "alreadySubscribed": "Già abbonato",
         "joinLectureTier": "Iscriviti al piano Workshop",
-        "gameReviewHeading": "Analisi di partita e profilo",
-        "gameReviewDescription": "Il piano Analisi di partita e profilo dà accesso a lezioni più piccole in stile seminario. In queste lezioni il sensei analizza ogni settimana la partita e il profilo di un giocatore. Il giocatore in evidenza cambia ogni settimana. Per 200 $/mese vieni inserito in una squadra di giocatori con punteggio simile e ottieni l'accesso a sessioni settimanali di analisi tra pari e di analisi col sensei insieme alla tua squadra. Ottieni inoltre l'accesso a tutte le lezioni workshop, oltre alle registrazioni di tutte le lezioni workshop e delle sessioni di analisi tra pari e di analisi col sensei di tutte le squadre di analisi di partita.",
+        "gameReviewHeading": "Sensei Review",
+        "gameReviewDescription": "Il piano Sensei Review dà accesso a lezioni più piccole in stile seminario. In queste lezioni il sensei analizza ogni settimana la partita e il profilo di un giocatore. Il giocatore in evidenza cambia ogni settimana. Per 200 $/mese vieni inserito in una squadra di giocatori con punteggio simile e ottieni l'accesso a sessioni settimanali di analisi tra pari e di analisi col sensei insieme alla tua squadra. Ottieni inoltre l'accesso a tutte le lezioni workshop, oltre alle registrazioni di tutte le lezioni workshop e delle sessioni di analisi tra pari e di analisi col sensei di tutte le squadre di Sensei Review.",
         "viewGameReviewTeam": "Visualizza la squadra di analisi di partita",
-        "joinGameReview": "Iscriviti ad Analisi di partita e profilo",
+        "joinGameReview": "Iscriviti a Sensei Review",
         "recordingsHeading": "Registrazioni",
         "recordingsLink": "Tutte le registrazioni si trovano <link>qui</link>.",
         "recordingsAvailable": "Tutte le lezioni vengono registrate e sono disponibili per la visione on demand.",
@@ -4841,5 +4845,11 @@
         "description": "Il Piano Starter è un breve piano guidato che ti mostra come funziona l'allenamento nel Dojo. I tuoi progressi restano: tutto ciò che hai già fatto resta completato.",
         "confirm": "Sì, passa",
         "cancel": "Non ora"
+    },
+    "openings": {
+        "title": "Aperture",
+        "shared": "Aperture",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

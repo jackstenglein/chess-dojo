@@ -102,7 +102,7 @@ test.describe('Calendar Page', () => {
 
         const sessions = visibleFilters(page).getByTestId('my-dojo-calendar');
         await sessions.getByRole('checkbox', { name: 'Workshops' }).uncheck();
-        await sessions.getByRole('checkbox', { name: 'Game & Profile Reviews' }).uncheck();
+        await sessions.getByRole('checkbox', { name: 'Sensei Reviews' }).uncheck();
         await sessions.getByRole('checkbox', { name: 'Streams & Community Events' }).uncheck();
 
         await page.getByTestId('calendar-share-button').click();

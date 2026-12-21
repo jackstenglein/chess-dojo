@@ -90,7 +90,7 @@ export const HERO = {
     /** The offer, set apart from the rules so a visitor sees what the three runs earn. */
     reward: `Finish your three runs and you get ${COUPON.percentOff}% off a ChessDojo membership.`,
     microcopy: 'No account needed. Works on your phone.',
-    proof: 'ChessDojo members have moved up a rating group 4,900+ times.',
+    proof: 'ChessDojo members have moved up a rating group 5,000+ times.',
 };
 
 /**
@@ -262,13 +262,15 @@ export const WEEK_MINUTES: Record<string, number> = {
     'Long game': 90,
     'Analyze your game': 45,
     'Watch a recording': 60,
+    // The /tactics page's version of the week has the Forger where Rush is.
+    'Tactics Forger': 20,
 };
 
 /** The plan a kind of task starts with. Kinds that are not listed come with every plan. */
 export const WEEK_PLAN: Record<string, string> = {
     'Live workshop': 'Workshops plan',
     Homework: 'Workshops plan',
-    'Game & Profile Review': 'Sensei Review plan',
+    'Sensei Review': 'Sensei Review plan',
 };
 
 /** Facts from the /class page's sensei section. */

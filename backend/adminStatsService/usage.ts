@@ -152,6 +152,14 @@ export function toEpochDay(date: string): number {
     return Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
 }
 
+/**
+ * Returns the last moment of the last whole UTC day before a time. The nightly
+ * build counts up to it, so the newest day is never one that has only just begun.
+ */
+export function endOfLastFullDay(time: Date): Date {
+    return new Date(Math.floor(time.getTime() / DAY_MS) * DAY_MS - 1);
+}
+
 /** Returns the YYYY-MM-DD date of a number of days since 1970-01-01 (UTC). */
 export function fromEpochDay(day: number): string {
     return new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -208,7 +216,7 @@ export class UsageFactsBuilder {
     ) {
         this.cohorts = [...cohorts];
         this.cohorts.forEach((cohort, i) => this.cohortIndex.set(cohort, i));
-        this.maxDay = Math.floor(now.getTime() / DAY_MS) + 1;
+        this.maxDay = Math.floor(now.getTime() / DAY_MS);
 
         for (const requirement of requirements) {
             const open = Object.keys(requirement.counts ?? {});
@@ -262,7 +270,7 @@ export class UsageFactsBuilder {
         let day = this.dayCache.get(date);
         if (day === undefined) {
             day = toEpochDay(date);
-            // Dates before the Dojo existed or in the future are typos.
+            // Dates before the Dojo existed are typos; later days are counted by a later build.
             if (day < toEpochDay('2020-01-01') || day > this.maxDay) day = NaN;
             this.dayCache.set(date, day);
         }

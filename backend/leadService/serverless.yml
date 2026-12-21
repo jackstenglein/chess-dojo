@@ -36,6 +36,9 @@ functions:
         - emailTemplates/rushDemo/code.minified.html
         - emailTemplates/rushDemo/code.subject
         - emailTemplates/rushDemo/code.txt
+        - emailTemplates/tacticsAssessment/guide.minified.html
+        - emailTemplates/tacticsAssessment/guide.subject
+        - emailTemplates/tacticsAssessment/guide.txt
     events:
       - httpApi:
           path: /public/lead
@@ -52,6 +55,54 @@ functions:
           - ses:SendTemplatedEmail
         Resource:
           - arn:aws:ses:${aws:region}:${aws:accountId}:identity/chessdojo.club
+
+  # Saves a finished run of the /tactics test, whether or not the visitor gives an email.
+  tacticsRun:
+    handler: tacticsRun.handler
+    events:
+      - httpApi:
+          path: /public/tactics-assessment/run
+          method: post
+    environment:
+      stage: ${sls:stage}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+        Resource: !GetAtt LeadTable.Arn
+
+  # Admins only: every landing page's sign-ups and every tactics test run.
+  adminLandingPages:
+    handler: adminLandingPages.handler
+    timeout: 29
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /admin/landing-pages
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    environment:
+      stage: ${sls:stage}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      # Every account's email and subscription, to show which sign-ups made an account.
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource:
+          Fn::Join:
+            - ''
+            - - ${param:UsersTableArn}
+              - '/index/CohortIdx'
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt LeadTable.Arn
 
   # Sends follow-up emails when records are deleted via TTL.
   followUp:

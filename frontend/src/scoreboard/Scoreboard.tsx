@@ -280,9 +280,34 @@ function getDefaultColumnGroups(t: ScoreboardT): GridColumnGroupingModel {
     ];
 }
 
-function getSummaryColumnGroups(t: ScoreboardT): GridColumnGroupingModel {
+function getSummaryColumnGroups(
+    t: ScoreboardT,
+    highlightLast7Days?: boolean,
+): GridColumnGroupingModel {
     return [
         getUserInfoColumnGroup(t),
+        ...(highlightLast7Days
+            ? [
+                  {
+                      groupId: 'dojoWork7d',
+                      headerName: 'Dojo Work (7d)',
+                      children: [{ field: 'dojoWork7d' }],
+                      renderHeaderGroup: () => (
+                          <Stack
+                              direction='row'
+                              sx={{
+                                  alignItems: 'center',
+                              }}
+                          >
+                              {t('last7DaysColumn')}
+                              <Tooltip title={t('timeSpentTooltipDefault')}>
+                                  <HelpIcon sx={{ ml: 1, color: 'text.secondary' }} />
+                              </Tooltip>
+                          </Stack>
+                      ),
+                  },
+              ]
+            : []),
         getRatingsColumnGroup(t),
         {
             groupId: t('groupTrainingPlan'),
@@ -510,6 +535,7 @@ function getTimeSpentColumns(
 
 interface ScoreboardProps {
     user?: User;
+    highlightLast7Days?: boolean;
     cohort?: string;
     requirements?: Requirement[];
     rows: ScoreboardRow[];
@@ -521,6 +547,7 @@ interface ScoreboardProps {
 
 const Scoreboard: React.FC<ScoreboardProps> = ({
     user,
+    highlightLast7Days,
     cohort,
     requirements,
     rows: initialRows,
@@ -585,33 +612,63 @@ const Scoreboard: React.FC<ScoreboardProps> = ({
         return Object.values(categories);
     }, [requirements]);
 
-    const columns = useMemo(
-        () =>
-            [actionColumn].concat(
-                isSummary ? summaryUserInfoColumns : defaultUserInfoColumns,
+    const columns = useMemo(() => {
+        if (isSummary && highlightLast7Days) {
+            const dojoWork7dCol: GridColDef<ScoreboardRow> = {
+                field: 'dojoWork7d',
+                headerName: 'Dojo Work (7d)',
+                valueGetter: (_value, row) => getMinutesSpent(row, 'ALL_COHORTS_LAST_7_DAYS'),
+                valueFormatter: (value) => formatTime(value, tCommon),
+                align: 'center',
+                minWidth: 145,
+                headerAlign: 'center',
+            };
+            const senseiTimeCols = timeSpentColumns.map((col) =>
+                col.field === 'last7DaysTime'
+                    ? {
+                          ...col,
+                          valueGetter: (_value: unknown, row: ScoreboardRow) =>
+                              getMinutesSpent(row, 'ALL_COHORTS_LAST_7_DAYS') +
+                              getMinutesSpent(row, 'ALL_COHORTS_NON_DOJO_LAST_7_DAYS'),
+                      }
+                    : col,
+            );
+            return [actionColumn].concat(
+                summaryUserInfoColumns,
+                [dojoWork7dCol],
                 ratingsColumns,
                 trainingPlanColumns,
-                timeSpentColumns,
+                senseiTimeCols,
                 requirementColumns,
-            ),
-        [
-            actionColumn,
-            isSummary,
-            summaryUserInfoColumns,
-            defaultUserInfoColumns,
+            );
+        }
+        return [actionColumn].concat(
+            isSummary ? summaryUserInfoColumns : defaultUserInfoColumns,
             ratingsColumns,
             trainingPlanColumns,
             timeSpentColumns,
             requirementColumns,
-        ],
-    );
+        );
+    }, [
+        actionColumn,
+        isSummary,
+        highlightLast7Days,
+        summaryUserInfoColumns,
+        defaultUserInfoColumns,
+        ratingsColumns,
+        trainingPlanColumns,
+        timeSpentColumns,
+        requirementColumns,
+        tCommon,
+    ]);
 
     const columnGroups = useMemo(
         () =>
-            (isSummary ? getSummaryColumnGroups(t) : getDefaultColumnGroups(t)).concat(
-                requirementColumnGroups,
-            ),
-        [t, isSummary, requirementColumnGroups],
+            (isSummary
+                ? getSummaryColumnGroups(t, highlightLast7Days)
+                : getDefaultColumnGroups(t)
+            ).concat(requirementColumnGroups),
+        [t, isSummary, highlightLast7Days, requirementColumnGroups],
     );
 
     const [rows, pinnedRows] = useMemo(() => {

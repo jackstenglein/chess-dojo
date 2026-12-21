@@ -120,7 +120,7 @@
             "tierFree": "Nivel gratuito",
             "tierCore": "Core",
             "tierLecture": "Nivel de talleres",
-            "tierGameReview": "Revisión de partidas y perfil"
+            "tierGameReview": "Sensei Review"
         },
         "discord": {
             "connect": "Conectar Discord",
@@ -1042,14 +1042,14 @@
             }
         },
         "liveClassesTab": {
-            "gameReviewHeader": "Revisión de partidas y perfil — {name}",
-            "notAssignedYet": "Este usuario todavía no ha sido asignado a una cohorte de Revisión de partidas y perfil. ¡Vuelve más tarde!",
+            "gameReviewHeader": "Sensei Review — {name}",
+            "notAssignedYet": "Este usuario todavía no ha sido asignado a una cohorte de Sensei Review. ¡Vuelve más tarde!",
             "discord": "Discord",
             "discordCommunication": "Comunícate con los demás miembros de {name} en Discord <link>aquí</link>. Si no puedes acceder al canal, asegúrate de haber vinculado tu cuenta de Discord en tu <settings>configuración</settings> o intenta desconectar y volver a conectar tu cuenta de Discord.",
             "classes": "Clases",
-            "classesMethod": "El método de la clase de Revisión de partidas y perfil es sencillo. Te reunirás con tu grupo cada semana sin el sensei. En esta <b>sesión de revisión entre compañeros</b>, revisarás una partida (o varias si hay tiempo) del usuario al que le toca el turno en la cola de revisión. Intenta mejorar las anotaciones existentes de las partidas y plantea algunas preguntas sobre lo que ocurría en ellas. Unos días después, te reunirás con el sensei para tratar al mismo usuario. Cada <b>sesión con el sensei</b> comenzará con un vistazo al perfil del usuario. Después, el grupo verá las partidas del usuario. El sensei compartirá su perspectiva sobre la partida y responderá las preguntas que los estudiantes prepararon durante la sesión de revisión entre compañeros. Tras la sesión con el sensei, el usuario revisado pasa al final de la cola de revisión y el proceso se repite a la semana siguiente.",
+            "classesMethod": "El método de la clase de Sensei Review es sencillo. Te reunirás con tu grupo cada semana sin el sensei. En esta <b>sesión de revisión entre compañeros</b>, revisarás una partida (o varias si hay tiempo) del usuario al que le toca el turno en la cola de revisión. Intenta mejorar las anotaciones existentes de las partidas y plantea algunas preguntas sobre lo que ocurría en ellas. Unos días después, te reunirás con el sensei para tratar al mismo usuario. Cada <b>sesión con el sensei</b> comenzará con un vistazo al perfil del usuario. Después, el grupo verá las partidas del usuario. El sensei compartirá su perspectiva sobre la partida y responderá las preguntas que los estudiantes prepararon durante la sesión de revisión entre compañeros. Tras la sesión con el sensei, el usuario revisado pasa al final de la cola de revisión y el proceso se repite a la semana siguiente.",
             "joiningClasses": "Unirse a las clases",
-            "joiningClassesText": "Puedes encontrar todas las sesiones de Revisión de partidas y perfil (así como las clases de grupo más grandes) en el <link>calendario</link>. Todas las clases se impartirán por Google Meet. Para unirte, solo tienes que hacer clic en el enlace de la reunión en los detalles del evento en el calendario. No necesitas descargar ningún programa de antemano.",
+            "joiningClassesText": "Puedes encontrar todas las sesiones de Sensei Review (así como las clases de grupo más grandes) en el <link>calendario</link>. Todas las clases se impartirán por Google Meet. Para unirte, solo tienes que hacer clic en el enlace de la reunión en los detalles del evento en el calendario. No necesitas descargar ningún programa de antemano.",
             "recordings": "Grabaciones",
             "recordingsText": "Todas las clases se graban. Puedes ver las grabaciones <link>aquí</link>. Ten en cuenta que la grabación puede tardar unas horas en estar disponible después de la clase.",
             "scoreboard": "Tabla de clasificación",
@@ -1236,6 +1236,7 @@
         "learn": "Aprender",
         "puzzles": "Problemas",
         "courses": "Cursos",
+        "openings": "Aperturas",
         "books": "Libros",
         "sparringPositions": "Posiciones de sparring",
         "modelAnnotations": "Anotaciones modelo",
@@ -1325,7 +1326,7 @@
         "liveClasses": {
             "eyebrow": "Clases en vivo",
             "heading": "Aprende en vivo con los senseis.",
-            "subheading": "Talleres semanales sobre cálculo, finales y aperturas, además de seminarios más breves de revisión de partidas y perfiles.",
+            "subheading": "Talleres semanales sobre cálculo, finales y aperturas, además de seminarios más breves de Sensei Review.",
             "viewAll": "Ver todas las clases"
         },
         "pricing": {
@@ -1508,25 +1509,25 @@
         "liveClasses": {
             "title": "Clases en vivo",
             "typesTitle": "¿Qué tipos de clases en vivo se ofrecen?",
-            "typesContent": "Hay dos tipos de clases: talleres más grandes y clases de Revisión de Partidas y Perfil, más pequeñas y personalizadas. Los talleres cubren una variedad de temas especializados (por ejemplo, fundamentos de finales, cálculo o la Najdorf) y rotan cada mes. En las clases de Revisión de Partidas y Perfil, el sensei se centra cada semana en un solo jugador, analizando sus hábitos de entrenamiento y (al menos) una de sus partidas anotadas.",
+            "typesContent": "Hay dos tipos de clases: talleres más grandes y clases de Sensei Review, más pequeñas y personalizadas. Los talleres cubren una variedad de temas especializados (por ejemplo, fundamentos de finales, cálculo o la Najdorf) y rotan cada mes. En las clases de Sensei Review, el sensei se centra cada semana en un solo jugador, analizando sus hábitos de entrenamiento y (al menos) una de sus partidas anotadas.",
             "calendarTitle": "¿Dónde puedo ver el calendario de clases?",
             "calendarContent": "El calendario de clases está disponible <calendarLink>aquí</calendarLink>.",
             "moreClassesTitle": "¿Son estas las únicas clases que se ofrecen?",
-            "moreClassesContent": "Añadiremos más clases y diferentes horarios a medida que tengamos más estudiantes. Esto se aplica tanto a los talleres como a las clases de Revisión de Partidas y Perfil. Los temas de los talleres también rotarán cada mes.",
+            "moreClassesContent": "Añadiremos más clases y diferentes horarios a medida que tengamos más estudiantes. Esto se aplica tanto a los talleres como a las clases de Sensei Review. Los temas de los talleres también rotarán cada mes.",
             "costTitle": "¿Cuánto cuestan las clases?",
-            "costContent": "Los talleres están disponibles en el nivel de suscripción de $75/mes. Las clases de Revisión de Partidas y Perfil están disponibles en el nivel de suscripción de $200/mes. El nivel de $200/mes también incluye acceso a los talleres. Ambos niveles de suscripción dan acceso completo al resto del plan de entrenamiento y del sitio web de ChessDojo.",
+            "costContent": "Los talleres están disponibles en el nivel de suscripción de $75/mes. Las clases de Sensei Review están disponibles en el nivel de suscripción de $200/mes. El nivel de $200/mes también incluye acceso a los talleres. Ambos niveles de suscripción dan acceso completo al resto del plan de entrenamiento y del sitio web de ChessDojo.",
             "ratingRangesTitle": "¿Para qué rangos de rating son las clases?",
-            "ratingRangesContent": "Las clases de Revisión de Partidas y Perfil se dividen en los siguientes rangos de rating: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (todos estos ratings usan la <ratingsLink>escala de rating de ChessDojo</ratingsLink>). En las clases de Revisión de Partidas y Perfil, solo puedes unirte a la clase de tu cohorte específica. Los talleres se dividen aproximadamente en los mismos rangos de rating, aunque una clase concreta puede abarcar rangos más amplios o más específicos. Cada clase indicará su rango de rating recomendado. Cualquier suscriptor puede unirse a los talleres, incluso si está fuera del rango de rating recomendado. Sin embargo, el material de la clase estará diseñado para el rango de rating recomendado.",
+            "ratingRangesContent": "Las clases de Sensei Review se dividen en los siguientes rangos de rating: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (todos estos ratings usan la <ratingsLink>escala de rating de ChessDojo</ratingsLink>). En las clases de Sensei Review, solo puedes unirte a la clase de tu cohorte específica. Los talleres se dividen aproximadamente en los mismos rangos de rating, aunque una clase concreta puede abarcar rangos más amplios o más específicos. Cada clase indicará su rango de rating recomendado. Cualquier suscriptor puede unirse a los talleres, incluso si está fuera del rango de rating recomendado. Sin embargo, el material de la clase estará diseñado para el rango de rating recomendado.",
             "classSizeTitle": "¿Cuántos estudiantes pueden unirse a cada clase?",
-            "classSizeContent": "Los talleres no tienen límite en el número de estudiantes que pueden unirse a cada clase. Las clases de Revisión de Partidas y Perfil estarán limitadas a unos 10 estudiantes. A medida que más estudiantes se unan a un rango de cohortes determinado, se dividirán en secciones adicionales. Por ejemplo, podría haber dos secciones de Revisión de Partidas y Perfil 600-1000, cada una con 7 estudiantes.",
+            "classSizeContent": "Los talleres no tienen límite en el número de estudiantes que pueden unirse a cada clase. Las clases de Sensei Review estarán limitadas a unos 10 estudiantes. A medida que más estudiantes se unan a un rango de cohortes determinado, se dividirán en secciones adicionales. Por ejemplo, podría haber dos secciones de Sensei Review 600-1000, cada una con 7 estudiantes.",
             "joinTitle": "¿Cómo me uno a las clases?",
             "joinContent": "Todas las clases se impartirán a través de Google Meet. Esto nos permite grabarlas y subirlas automáticamente para verlas bajo demanda. Los enlaces de Google Meet estarán disponibles en el <calendarLink>calendario de ChessDojo</calendarLink> una vez que te hayas suscrito. No se necesita ningún software especial para unirse. Solo necesitas un navegador web estándar.",
             "registerTitle": "¿Tengo que inscribirme también en clases específicas después de suscribirme?",
-            "registerContent": "No, todos los suscriptores pueden unirse a cualquiera de los talleres usando los enlaces de Google Meet del calendario. Los suscriptores de Revisión de Partidas y Perfil también tendrán acceso automáticamente a la sección de la clase de su cohorte específica a través del enlace de Google Meet del calendario.",
+            "registerContent": "No, todos los suscriptores pueden unirse a cualquiera de los talleres usando los enlaces de Google Meet del calendario. Los suscriptores de Sensei Review también tendrán acceso automáticamente a la sección de la clase de su cohorte específica a través del enlace de Google Meet del calendario.",
             "missClassTitle": "¿Qué pasa si no puedo asistir a una clase?",
             "missClassContent": "Todas las clases se grabarán y se subirán a Google Drive. Los suscriptores podrán ver las grabaciones de todas las clases.",
             "communicateTitle": "¿Cómo me comunico con otros estudiantes?",
-            "communicateContent": "Los suscriptores tendrán acceso a una sección privada de canales de Discord. Habrá un canal para cada taller, además de canales específicos para cada cohorte de Revisión de Partidas y Perfil. Los suscriptores tendrán acceso a todos los canales de los talleres, pero solo los miembros de una cohorte concreta de Revisión de Partidas y Perfil tendrán acceso al canal de Discord correspondiente."
+            "communicateContent": "Los suscriptores tendrán acceso a una sección privada de canales de Discord. Habrá un canal para cada taller, además de canales específicos para cada cohorte de Sensei Review. Los suscriptores tendrán acceso a todos los canales de los talleres, pero solo los miembros de una cohorte concreta de Sensei Review tendrán acceso al canal de Discord correspondiente."
         },
         "account": {
             "title": "Cuenta/Perfil",
@@ -1912,7 +1913,7 @@
         "dojoEvent": "Evento del Dojo",
         "coachingSession": "Sesión de entrenamiento",
         "groupLecture": "Taller",
-        "gameProfileReview": "Revisión de partidas y perfiles",
+        "gameProfileReview": "Sensei Review",
         "selectMeetingTypes": "Seleccionar tipos de reunión",
         "chooseMeetingTypes": "Elige los tipos de reunión para los que estás disponible.",
         "availabilityLocationHelp": "Añade un enlace de Zoom, especifica un aula de Discord, etc. Si lo dejas en blanco, se usará \"Discord\" por defecto.",
@@ -2004,7 +2005,7 @@
         "upgradeGameReviewAction": "Asistir a clases semanales personalizadas de revisión de partidas",
         "upgradeGameReviewBullet1": "Recibir comentarios directos de un sensei",
         "upgradeGameReviewBullet2": "Asistir a clases grupales semanales en vivo sobre temas especializados",
-        "upgradeGameReviewBullet3": "Acceder a las grabaciones de todas las clases de revisión de partidas y perfiles",
+        "upgradeGameReviewBullet3": "Acceder a las grabaciones de todas las clases de Sensei Review",
         "upgradeGameReviewBullet4": "Obtener acceso completo al sitio web de ChessDojo",
         "upgradeLectureTitle": "Mejora tu plan para acceder a los talleres",
         "upgradeLectureDesc": "Tu plan actual no da acceso a esta clase. Mejora tu plan para:",
@@ -3433,10 +3434,10 @@
             "showAll": "Mostrar todas las grabaciones",
             "all": "Todas",
             "showTagLecture": "Mostrar grabaciones con la etiqueta: Taller",
-            "showTagGameReview": "Mostrar grabaciones con la etiqueta: Revisión de partidas y perfil",
+            "showTagGameReview": "Mostrar grabaciones con la etiqueta: Sensei Review",
             "showTagDynamic": "Mostrar grabaciones con la etiqueta: {tag}",
             "lecture": "Taller",
-            "gameReview": "Revisión de partidas y perfil",
+            "gameReview": "Sensei Review",
             "classCount": "{count, plural, =1 {# clase} other {# clases}}",
             "viewModeAriaLabel": "modo de vista",
             "gridView": "Vista de cuadrícula",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Acceder al chat exclusivo para suscriptores",
             "restrictedActionTacticsExams": "Realizar todos los exámenes de táctica",
             "restrictedActionViewGroupClassRecording": "Acceder a las grabaciones de las clases grupales en vivo",
-            "restrictedActionViewGameAndProfileReviewRecording": "Acceder a las grabaciones de las clases de Revisión de partidas y perfil"
+            "restrictedActionViewGameAndProfileReviewRecording": "Acceder a las grabaciones de las clases de Revisión de partidas y perfil",
+            "restrictedActionOpeningsMoveCap": "Movimientos de apertura ilimitados (sin tope de 150/color)",
+            "restrictedActionOpeningsPrivate": "Hacer privadas las aperturas",
+            "restrictedActionOpeningsInvite": "Invitar a otros a aperturas privadas"
         },
         "priceMatrix": {
             "freeTierName": "Plan gratuito",
@@ -4571,7 +4575,7 @@
             "startTraining": "Empieza a entrenar",
             "lecturesTierName": "Talleres",
             "joinLectures": "Únete a los talleres",
-            "gameReviewTierName": "Revisión de partidas y perfil",
+            "gameReviewTierName": "Sensei Review",
             "getSenseiFeedback": "Recibe feedback de un sensei",
             "alreadySubscribed": "Ya estás suscrito",
             "intervalMonth": "mes",
@@ -4615,7 +4619,7 @@
             "DOJO_EVENTS": "Streams y eventos de la comunidad",
             "MEETINGS": "Mis reuniones reservadas",
             "LECTURE_TIER": "Talleres",
-            "GAME_REVIEW_TIER": "Revisiones de partidas y perfiles"
+            "GAME_REVIEW_TIER": "Sensei Reviews"
         },
         "availability": {
             "ALL_TYPES": "Todos los tipos",
@@ -4798,10 +4802,10 @@
         "freeSamplePrompt": "¿No tienes claro si estas clases son para ti? Mira a continuación una muestra gratuita del curso de cálculo de Kostya.",
         "alreadySubscribed": "Ya estás suscrito",
         "joinLectureTier": "Únete al nivel de Talleres",
-        "gameReviewHeading": "Revisión de partidas y perfil",
-        "gameReviewDescription": "El nivel de Revisión de partidas y perfil da acceso a clases más reducidas, de estilo seminario. En estas clases, el sensei revisa cada semana la partida y el perfil de un jugador. El jugador destacado rota cada semana. Por $200/mes, se te asigna un equipo de jugadores con un rating similar al tuyo y obtienes acceso a sesiones semanales de revisión entre compañeros y de revisión con el sensei junto a tu equipo. También tienes acceso a todos los talleres, así como a las grabaciones de todos los talleres y de las sesiones de revisión entre compañeros y con el sensei de todos los equipos de revisión de partidas.",
+        "gameReviewHeading": "Sensei Review",
+        "gameReviewDescription": "El nivel de Sensei Review da acceso a clases más reducidas, de estilo seminario. En estas clases, el sensei revisa cada semana la partida y el perfil de un jugador. El jugador destacado rota cada semana. Por $200/mes, se te asigna un equipo de jugadores con un rating similar al tuyo y obtienes acceso a sesiones semanales de revisión entre compañeros y de revisión con el sensei junto a tu equipo. También tienes acceso a todos los talleres, así como a las grabaciones de todos los talleres y de las sesiones de revisión entre compañeros y con el sensei de todos los equipos de Sensei Review.",
         "viewGameReviewTeam": "Ver equipo de revisión de partidas",
-        "joinGameReview": "Únete a la Revisión de partidas y perfil",
+        "joinGameReview": "Únete a Sensei Review",
         "recordingsHeading": "Grabaciones",
         "recordingsLink": "Todas las grabaciones se encuentran <link>aquí</link>.",
         "recordingsAvailable": "Todas las clases se graban y están disponibles para verlas cuando quieras.",
@@ -4841,5 +4845,11 @@
         "description": "El Plan de Inicio es un plan guiado y breve que te muestra cómo funciona el entrenamiento en el Dojo. Tu progreso se conserva: todo lo que ya hiciste sigue completado.",
         "confirm": "Sí, cambiar",
         "cancel": "Ahora no"
+    },
+    "openings": {
+        "title": "Aperturas",
+        "shared": "Aperturas",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

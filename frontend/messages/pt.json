@@ -120,7 +120,7 @@
             "tierFree": "Nível gratuito",
             "tierCore": "Core",
             "tierLecture": "Nível de workshops",
-            "tierGameReview": "Revisão de partidas e perfil"
+            "tierGameReview": "Sensei Review"
         },
         "discord": {
             "connect": "Conectar Discord",
@@ -1042,14 +1042,14 @@
             }
         },
         "liveClassesTab": {
-            "gameReviewHeader": "Revisão de Partidas e Perfil — {name}",
-            "notAssignedYet": "Este usuário ainda não foi atribuído a uma coorte de Revisão de Partidas e Perfil. Volte mais tarde!",
+            "gameReviewHeader": "Sensei Review — {name}",
+            "notAssignedYet": "Este usuário ainda não foi atribuído a uma coorte de Sensei Review. Volte mais tarde!",
             "discord": "Discord",
             "discordCommunication": "Comunique-se com os outros membros de {name} no Discord <link>aqui</link>. Se não conseguir acessar o canal, verifique se você vinculou sua conta do Discord nas suas <settings>configurações</settings> ou tente desconectar e reconectar sua conta do Discord.",
             "classes": "Aulas",
-            "classesMethod": "O método da aula de Revisão de Partidas e Perfil é simples. Você se reunirá com seu grupo semanalmente, sem o sensei. Nesta <b>sessão de revisão entre colegas</b>, vocês vão revisar uma partida (ou várias, se houver tempo) do usuário que é o próximo da fila de revisão. Tente melhorar as anotações existentes da partida (ou partidas) e elabore algumas perguntas sobre o que estava acontecendo nela(s). Alguns dias depois, você se reunirá com o sensei e vão tratar do mesmo usuário. Cada <b>sessão com o sensei</b> começará com uma olhada no perfil do usuário. Depois disso, o grupo verá a(s) partida(s) do usuário. O sensei compartilhará sua perspectiva sobre a partida e responderá às perguntas que os alunos elaboraram durante a sessão de revisão entre colegas. Após a sessão com o sensei, o usuário revisado vai para o fim da fila de revisão e o processo se repete na semana seguinte.",
+            "classesMethod": "O método da aula de Sensei Review é simples. Você se reunirá com seu grupo semanalmente, sem o sensei. Nesta <b>sessão de revisão entre colegas</b>, vocês vão revisar uma partida (ou várias, se houver tempo) do usuário que é o próximo da fila de revisão. Tente melhorar as anotações existentes da partida (ou partidas) e elabore algumas perguntas sobre o que estava acontecendo nela(s). Alguns dias depois, você se reunirá com o sensei e vão tratar do mesmo usuário. Cada <b>sessão com o sensei</b> começará com uma olhada no perfil do usuário. Depois disso, o grupo verá a(s) partida(s) do usuário. O sensei compartilhará sua perspectiva sobre a partida e responderá às perguntas que os alunos elaboraram durante a sessão de revisão entre colegas. Após a sessão com o sensei, o usuário revisado vai para o fim da fila de revisão e o processo se repete na semana seguinte.",
             "joiningClasses": "Entrar nas aulas",
-            "joiningClassesText": "Você encontra todas as sessões de Revisão de Partidas e Perfil (assim como as aulas de grupo maiores) no <link>calendário</link>. Todas as aulas serão realizadas pelo Google Meet. Para entrar, basta clicar no link da reunião nos detalhes do evento no calendário. Você não precisa baixar nenhum programa com antecedência.",
+            "joiningClassesText": "Você encontra todas as sessões de Sensei Review (assim como as aulas de grupo maiores) no <link>calendário</link>. Todas as aulas serão realizadas pelo Google Meet. Para entrar, basta clicar no link da reunião nos detalhes do evento no calendário. Você não precisa baixar nenhum programa com antecedência.",
             "recordings": "Gravações",
             "recordingsText": "Todas as aulas são gravadas. Você pode ver as gravações <link>aqui</link>. Lembre-se de que a gravação pode levar algumas horas para ficar disponível após a aula.",
             "scoreboard": "Placar",
@@ -1236,6 +1236,7 @@
         "learn": "Aprender",
         "puzzles": "Problemas",
         "courses": "Cursos",
+        "openings": "Aberturas",
         "books": "Livros",
         "sparringPositions": "Posições de sparring",
         "modelAnnotations": "Anotações modelo",
@@ -1325,7 +1326,7 @@
         "liveClasses": {
             "eyebrow": "Aulas ao vivo",
             "heading": "Aprenda ao vivo com os senseis.",
-            "subheading": "Workshops semanais sobre cálculo, finais e aberturas, além de seminários menores de revisão de partidas e perfis.",
+            "subheading": "Workshops semanais sobre cálculo, finais e aberturas, além de seminários menores de Sensei Review.",
             "viewAll": "Veja todas as turmas"
         },
         "pricing": {
@@ -1508,25 +1509,25 @@
         "liveClasses": {
             "title": "Aulas ao vivo",
             "typesTitle": "Que tipos de aulas ao vivo são oferecidos?",
-            "typesContent": "Há dois tipos de aulas: workshops maiores e aulas de Revisão de Partidas e Perfil, menores e mais pessoais. Os workshops abrangem uma variedade de temas especializados (por exemplo, fundamentos de finais, cálculo ou a Najdorf) e são alternados mensalmente. Nas aulas de Revisão de Partidas e Perfil, o sensei foca em um único jogador a cada semana, analisando seus hábitos de treino e (pelo menos) uma de suas partidas comentadas.",
+            "typesContent": "Há dois tipos de aulas: workshops maiores e aulas de Sensei Review, menores e mais pessoais. Os workshops abrangem uma variedade de temas especializados (por exemplo, fundamentos de finais, cálculo ou a Najdorf) e são alternados mensalmente. Nas aulas de Sensei Review, o sensei foca em um único jogador a cada semana, analisando seus hábitos de treino e (pelo menos) uma de suas partidas comentadas.",
             "calendarTitle": "Onde posso ver o calendário de aulas?",
             "calendarContent": "O calendário de aulas está disponível <calendarLink>aqui</calendarLink>.",
             "moreClassesTitle": "Essas são as únicas aulas oferecidas?",
-            "moreClassesContent": "Vamos adicionar mais aulas e horários diferentes à medida que tivermos mais alunos. Isso se aplica tanto aos workshops quanto às aulas de Revisão de Partidas e Perfil. Os temas dos workshops também serão alternados mensalmente.",
+            "moreClassesContent": "Vamos adicionar mais aulas e horários diferentes à medida que tivermos mais alunos. Isso se aplica tanto aos workshops quanto às aulas de Sensei Review. Os temas dos workshops também serão alternados mensalmente.",
             "costTitle": "Quanto custam as aulas?",
-            "costContent": "Os workshops estão disponíveis no nível de assinatura de $75/mês. As aulas de Revisão de Partidas e Perfil estão disponíveis no nível de assinatura de $200/mês. O nível de $200/mês também dá acesso às aulas de workshop. Ambos os níveis de assinatura dão acesso completo ao restante do plano de treinamento e do site do ChessDojo.",
+            "costContent": "Os workshops estão disponíveis no nível de assinatura de $75/mês. As aulas de Sensei Review estão disponíveis no nível de assinatura de $200/mês. O nível de $200/mês também dá acesso às aulas de workshop. Ambos os níveis de assinatura dão acesso completo ao restante do plano de treinamento e do site do ChessDojo.",
             "ratingRangesTitle": "Para quais faixas de rating são as aulas?",
-            "ratingRangesContent": "As aulas de Revisão de Partidas e Perfil são divididas nas seguintes faixas de rating: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (todos esses ratings usam a <ratingsLink>escala de rating do ChessDojo</ratingsLink>). Para as aulas de Revisão de Partidas e Perfil, você só pode participar da aula da sua coorte específica. Os workshops são divididos aproximadamente nas mesmas faixas de rating, mas podem abranger faixas mais amplas ou mais específicas para uma determinada aula. Cada aula indicará sua faixa de rating recomendada. Qualquer assinante pode participar das aulas de workshop, mesmo que esteja fora da faixa de rating recomendada. No entanto, o material da aula será elaborado para a faixa de rating recomendada.",
+            "ratingRangesContent": "As aulas de Sensei Review são divididas nas seguintes faixas de rating: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (todos esses ratings usam a <ratingsLink>escala de rating do ChessDojo</ratingsLink>). Para as aulas de Sensei Review, você só pode participar da aula da sua coorte específica. Os workshops são divididos aproximadamente nas mesmas faixas de rating, mas podem abranger faixas mais amplas ou mais específicas para uma determinada aula. Cada aula indicará sua faixa de rating recomendada. Qualquer assinante pode participar das aulas de workshop, mesmo que esteja fora da faixa de rating recomendada. No entanto, o material da aula será elaborado para a faixa de rating recomendada.",
             "classSizeTitle": "Quantos alunos podem participar de cada aula?",
-            "classSizeContent": "As aulas de workshop não têm limite de alunos que podem participar de cada aula. As aulas de Revisão de Partidas e Perfil serão limitadas a aproximadamente 10 alunos. À medida que mais alunos entram em uma determinada faixa de coortes, eles serão divididos em seções adicionais. Por exemplo, pode haver duas seções da Revisão de Partidas e Perfil de 600-1000, cada uma com 7 alunos.",
+            "classSizeContent": "As aulas de workshop não têm limite de alunos que podem participar de cada aula. As aulas de Sensei Review serão limitadas a aproximadamente 10 alunos. À medida que mais alunos entram em uma determinada faixa de coortes, eles serão divididos em seções adicionais. Por exemplo, pode haver duas seções de Sensei Review de 600-1000, cada uma com 7 alunos.",
             "joinTitle": "Como participo das aulas?",
             "joinContent": "Todas as aulas serão realizadas pelo Google Meet. Isso nos permite gravar e enviar as aulas automaticamente para visualização sob demanda. Os links do Google Meet estarão disponíveis no <calendarLink>calendário do ChessDojo</calendarLink> depois que você assinar. Nenhum software especial é necessário para participar. Tudo o que você precisa é de um navegador web padrão.",
             "registerTitle": "Preciso me inscrever adicionalmente em aulas específicas depois de assinar?",
-            "registerContent": "Não, todos os assinantes podem participar de qualquer uma das aulas de workshop usando os links do Google Meet no calendário. Os assinantes de Revisão de Partidas e Perfil também terão acesso automático à seção da aula da sua coorte específica pelo link do Google Meet no calendário.",
+            "registerContent": "Não, todos os assinantes podem participar de qualquer uma das aulas de workshop usando os links do Google Meet no calendário. Os assinantes de Sensei Review também terão acesso automático à seção da aula da sua coorte específica pelo link do Google Meet no calendário.",
             "missClassTitle": "E se eu não conseguir assistir a uma aula?",
             "missClassContent": "Todas as aulas serão gravadas e enviadas para o Google Drive. Os assinantes poderão ver as gravações de todas as aulas.",
             "communicateTitle": "Como me comunico com outros alunos?",
-            "communicateContent": "Os assinantes terão acesso a uma seção privada de canais do Discord. Haverá um canal para cada aula de workshop, além de canais específicos para cada coorte de Revisão de Partidas e Perfil. Os assinantes terão acesso a todos os canais de workshop, mas apenas os membros de uma coorte específica de Revisão de Partidas e Perfil terão acesso ao canal correspondente do Discord."
+            "communicateContent": "Os assinantes terão acesso a uma seção privada de canais do Discord. Haverá um canal para cada aula de workshop, além de canais específicos para cada coorte de Sensei Review. Os assinantes terão acesso a todos os canais de workshop, mas apenas os membros de uma coorte específica de Sensei Review terão acesso ao canal correspondente do Discord."
         },
         "account": {
             "title": "Conta/Perfil",
@@ -1912,7 +1913,7 @@
         "dojoEvent": "Evento do Dojo",
         "coachingSession": "Sessão de treinamento",
         "groupLecture": "Workshop",
-        "gameProfileReview": "Revisão de partidas e perfis",
+        "gameProfileReview": "Sensei Review",
         "selectMeetingTypes": "Selecionar tipos de encontro",
         "chooseMeetingTypes": "Escolha os tipos de reunião para os quais você está disponível.",
         "availabilityLocationHelp": "Adicione um link do Zoom, especifique uma sala do Discord, etc. Se deixar em branco, o padrão será \"Discord\".",
@@ -2004,7 +2005,7 @@
         "upgradeGameReviewAction": "Participe de aulas semanais personalizadas de análise de partidas",
         "upgradeGameReviewBullet1": "Receba feedback direto de um sensei",
         "upgradeGameReviewBullet2": "Participe de aulas semanais ao vivo em grupo sobre temas especializados",
-        "upgradeGameReviewBullet3": "Acesse as gravações de todas as aulas de análise de partidas e perfis",
+        "upgradeGameReviewBullet3": "Acesse as gravações de todas as aulas de Sensei Review",
         "upgradeGameReviewBullet4": "Tenha acesso completo ao site do ChessDojo",
         "upgradeLectureTitle": "Faça upgrade para acessar os workshops",
         "upgradeLectureDesc": "Seu plano atual não dá acesso a esta aula. Faça upgrade para:",
@@ -3433,10 +3434,10 @@
             "showAll": "Mostrar todas as gravações",
             "all": "Todas",
             "showTagLecture": "Mostrar gravações com a tag: Workshop",
-            "showTagGameReview": "Mostrar gravações com a tag: Revisão de partidas e perfil",
+            "showTagGameReview": "Mostrar gravações com a tag: Sensei Review",
             "showTagDynamic": "Mostrar gravações com a tag: {tag}",
             "lecture": "Workshop",
-            "gameReview": "Revisão de partidas e perfil",
+            "gameReview": "Sensei Review",
             "classCount": "{count, plural, =1 {# aula} other {# aulas}}",
             "viewModeAriaLabel": "modo de visualização",
             "gridView": "Visualização em grade",
@@ -4562,7 +4563,10 @@
             "restrictedActionSubscriberChat": "Acessar o chat exclusivo para assinantes",
             "restrictedActionTacticsExams": "Fazer todos os exames de táticas",
             "restrictedActionViewGroupClassRecording": "Acessar gravações das aulas em grupo ao vivo",
-            "restrictedActionViewGameAndProfileReviewRecording": "Acessar as gravações das aulas de Revisão de partidas e perfil"
+            "restrictedActionViewGameAndProfileReviewRecording": "Acessar as gravações das aulas de Revisão de partidas e perfil",
+            "restrictedActionOpeningsMoveCap": "Movimentos de abertura ilimitados (sem limite de 150/cor)",
+            "restrictedActionOpeningsPrivate": "Tornar repertórios de abertura privados",
+            "restrictedActionOpeningsInvite": "Convidar outros para repertórios privados"
         },
         "priceMatrix": {
             "freeTierName": "Plano gratuito",
@@ -4571,7 +4575,7 @@
             "startTraining": "Comece a treinar",
             "lecturesTierName": "Workshops",
             "joinLectures": "Participe dos workshops",
-            "gameReviewTierName": "Revisão de partidas e perfil",
+            "gameReviewTierName": "Sensei Review",
             "getSenseiFeedback": "Receba feedback de um sensei",
             "alreadySubscribed": "Já assinante",
             "intervalMonth": "mês",
@@ -4615,7 +4619,7 @@
             "DOJO_EVENTS": "Streams e eventos da comunidade",
             "MEETINGS": "Minhas reuniões reservadas",
             "LECTURE_TIER": "Workshops",
-            "GAME_REVIEW_TIER": "Revisões de partidas e perfis"
+            "GAME_REVIEW_TIER": "Sensei Reviews"
         },
         "availability": {
             "ALL_TYPES": "Todos os tipos",
@@ -4798,10 +4802,10 @@
         "freeSamplePrompt": "Não tem certeza se essas aulas são para você? Assista abaixo a uma amostra gratuita do curso de cálculo do Kostya.",
         "alreadySubscribed": "Já inscrito",
         "joinLectureTier": "Entre no nível Workshops",
-        "gameReviewHeading": "Revisão de partidas e perfil",
-        "gameReviewDescription": "O nível Revisão de partidas e perfil dá acesso a aulas menores, no estilo seminário. Nessas aulas, o sensei analisa a cada semana a partida e o perfil de um jogador. O jogador em destaque muda a cada semana. Por $200/mês, você é colocado em uma equipe de jogadores com rating parecido com o seu e ganha acesso a sessões semanais de revisão entre colegas e de revisão com o sensei junto à sua equipe. Você também ganha acesso a todas as aulas de workshop, além das gravações de todas as aulas de workshop e das sessões de revisão entre colegas e de revisão com o sensei de todas as equipes de revisão de partidas.",
+        "gameReviewHeading": "Sensei Review",
+        "gameReviewDescription": "O nível Sensei Review dá acesso a aulas menores, no estilo seminário. Nessas aulas, o sensei analisa a cada semana a partida e o perfil de um jogador. O jogador em destaque muda a cada semana. Por $200/mês, você é colocado em uma equipe de jogadores com rating parecido com o seu e ganha acesso a sessões semanais de revisão entre colegas e de revisão com o sensei junto à sua equipe. Você também ganha acesso a todas as aulas de workshop, além das gravações de todas as aulas de workshop e das sessões de revisão entre colegas e de revisão com o sensei de todas as equipes de Sensei Review.",
         "viewGameReviewTeam": "Ver equipe de revisão de partidas",
-        "joinGameReview": "Entre na Revisão de partidas e perfil",
+        "joinGameReview": "Entre no Sensei Review",
         "recordingsHeading": "Gravações",
         "recordingsLink": "Todas as gravações estão disponíveis <link>aqui</link>.",
         "recordingsAvailable": "Todas as aulas são gravadas e ficam disponíveis para assistir quando você quiser.",
@@ -4841,5 +4845,11 @@
         "description": "O Plano Inicial é um plano guiado e curto que mostra como funciona o treino no Dojo. Seu progresso é mantido: tudo o que você já fez continua concluído.",
         "confirm": "Sim, mudar",
         "cancel": "Agora não"
+    },
+    "openings": {
+        "title": "Aberturas",
+        "shared": "Aberturas",
+        "drill": "Drill",
+        "newRepertoire": "New repertoire"
     }
 }

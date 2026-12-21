@@ -22,8 +22,8 @@ import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
     ApiError,
     errToApiGatewayProxyResultV2,
+    getUserInfo,
     parseEvent,
-    requireUserInfo,
     success,
 } from '../../directoryService/api';
 import { dynamo } from '../../directoryService/database';
@@ -32,8 +32,9 @@ const puzzleRushResultsTable = `${process.env.stage}-puzzle-rush-results`;
 const puzzleRushSummariesTable = `${process.env.stage}-puzzle-rush-summaries`;
 
 /**
- * Handles GET /puzzle/rush/summary. Returns the calling user's current puzzle rush
- * bests. Week and day bests from a previous period are omitted.
+ * Handles GET /puzzle/rush/summary and GET /public/puzzle/rush/summary/{username}.
+ * Returns the target player's current puzzle rush bests. Week and day bests from
+ * a previous period are omitted.
  *
  * @param event The API Gateway proxy event.
  * @returns The player's all-time, weekly, and daily best solved-puzzle counts.
@@ -41,13 +42,20 @@ const puzzleRushSummariesTable = `${process.env.stage}-puzzle-rush-summaries`;
 export const getHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         console.log('Event: %j', event);
-        const userInfo = requireUserInfo(event);
+        const userInfo = getUserInfo(event);
         const request = parseEvent(event, getPuzzleRushSummarySchema);
+        const username = request.username || userInfo.username;
+        if (!username) {
+            throw new ApiError({
+                statusCode: 400,
+                publicMessage: 'Invalid request: username is required',
+            });
+        }
         const timeZone = requireTimeZone(request.timeZone);
 
-        let summary = await loadPuzzleRushSummary(userInfo.username);
+        let summary = await loadPuzzleRushSummary(username);
         if (!summary) {
-            summary = await createSummaryFromHistory(userInfo.username, timeZone);
+            summary = await createSummaryFromHistory(username, timeZone);
         }
         const response: GetPuzzleRushSummaryResponse = {
             bests: visiblePuzzleRushBests(summary, puzzleRushPeriods(new Date(), timeZone)),

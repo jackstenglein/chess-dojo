@@ -87,8 +87,45 @@ function SubscribeBridge({
     return <RequestSnackbar request={request} />;
 }
 
-/** What members get, and the three plans. */
-export function Plans({ unlocked }: { unlocked: boolean }) {
+/** The section's words and where a buyer comes back to. Rush's are the default. */
+export interface PlansCopy {
+    heading: string;
+    body: string;
+    plans: RushPlan[];
+    /** The page a logged-out buyer returns to after signing up. */
+    pagePath: string;
+    /** A plan point with this text gets the bolt in place of the tick. */
+    highlight: string;
+}
+
+const RUSH_PLANS_COPY: PlansCopy = {
+    ...PLANS_SECTION,
+    plans: PLANS,
+    pagePath: RUSH_PAGE_PATH,
+    highlight: 'Dojo Rush',
+};
+
+function trackRushOfferClick(plan: RushPlan, interval: Interval) {
+    trackEvent(EventType.RushDemoOfferClick, {
+        placement: 'plans',
+        tier: plan.offer.tier,
+        interval,
+    });
+}
+
+/**
+ * What members get, and the three plans. `unlocked` shows the Rush code; a page with
+ * its own code leaves it false and says so in its copy.
+ */
+export function Plans({
+    unlocked,
+    copy = RUSH_PLANS_COPY,
+    onOfferClick = trackRushOfferClick,
+}: {
+    unlocked: boolean;
+    copy?: PlansCopy;
+    onOfferClick?: (plan: RushPlan, interval: Interval) => void;
+}) {
     const router = useRouter();
     const { status, user } = useAuth();
     const [interval, setInterval] = useState<Interval>('year');
@@ -99,14 +136,10 @@ export function Plans({ unlocked }: { unlocked: boolean }) {
     const discounted = unlocked && COUPON.confirmed;
 
     const onJoin = (plan: RushPlan) => {
-        trackEvent(EventType.RushDemoOfferClick, {
-            placement: 'plans',
-            tier: plan.offer.tier,
-            interval,
-        });
+        onOfferClick(plan, interval);
         if (status !== AuthStatus.Authenticated) {
             savePendingCheckout(plan.offer.tier, interval);
-            router.push(`/signup?redirectUri=${encodeURIComponent(RUSH_PAGE_PATH)}`);
+            router.push(`/signup?redirectUri=${encodeURIComponent(copy.pagePath)}`);
             return;
         }
         subscribeRef.current?.(plan.offer.tier, interval);
@@ -126,8 +159,8 @@ export function Plans({ unlocked }: { unlocked: boolean }) {
             </Suspense>
 
             <Section>
-                <Heading description={PLANS_SECTION.body} sx={{ mb: { xs: 4, md: 5 } }}>
-                    {PLANS_SECTION.heading}
+                <Heading description={copy.body} sx={{ mb: { xs: 4, md: 5 } }}>
+                    {copy.heading}
                 </Heading>
 
                 {unlocked && (
@@ -236,7 +269,7 @@ export function Plans({ unlocked }: { unlocked: boolean }) {
                         alignItems: 'stretch',
                     }}
                 >
-                    {PLANS.map((plan) => {
+                    {copy.plans.map((plan) => {
                         const { offer } = plan;
                         const price = offer.price[interval];
                         const isCurrent = currentTier === offer.tier;
@@ -290,7 +323,7 @@ export function Plans({ unlocked }: { unlocked: boolean }) {
                                             direction='row'
                                             sx={{ gap: 1, listStyle: 'none' }}
                                         >
-                                            {point.includes('Dojo Rush') ? (
+                                            {point.includes(copy.highlight) ? (
                                                 <Bolt
                                                     sx={{
                                                         mt: '2px',
