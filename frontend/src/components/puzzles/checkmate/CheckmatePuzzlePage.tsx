@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiContextType, useApi } from '@/api/Api';
-import { Request, useRequest } from '@/api/Request';
+import { Request, RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { getPieceSx } from '@/board/boardThemes';
 import { formatTime } from '@/board/pgn/boardTools/underboard/clock/ClockUsage';
@@ -276,6 +276,10 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
             setResult(undefined);
             setComplete(false);
             setCurrentPuzzle(undefined);
+            if (requestTracker.isFailure()) {
+                // No previousPuzzle: the failed request may already have saved its result.
+                void fetchNextPuzzle({ api, requestTracker });
+            }
         }
     };
 
@@ -451,6 +455,7 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
                     afterPgnText: <AfterPgnText result={result} onNextPuzzle={onNextPuzzle} />,
                 }}
             />
+            <RequestSnackbar request={requestTracker} />
         </Container>
     );
 }
