@@ -124,6 +124,20 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; min-width: 0;
 .pip.bad { background: var(--bad); border-color: var(--bad); color: #2a0503; }
 .pips.big { max-width: 320px; margin: 14px auto; }
 .pips.big .pip { height: 14px; }
+/* Results: one row per puzzle (misses first); a row opens it for review */
+.res-list { margin: 14px auto; max-width: 420px; text-align: left; }
+.res-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.res-row { display: grid; grid-template-columns: 22px 26px 1fr auto auto 14px; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; margin: 3px 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.res-row:hover, .res-row:focus-visible { border-color: var(--muted); }
+.res-row.ok .res-mark { color: var(--good); } .res-row.bad .res-mark { color: var(--bad); }
+.res-row.bad { border-color: #5a2522; }
+.res-mark { font-weight: 700; text-align: center; }
+.res-n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.res-theme { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-r, .res-t { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.res-go { color: var(--muted); }
+button.att { border: 0; font: inherit; font-size: 11px; cursor: pointer; }
 .status { padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 48px; }
 .status.good { border-color: var(--good); color: #9be3b4; }
 .status.bad { border-color: var(--bad); color: #f3a7a2; }

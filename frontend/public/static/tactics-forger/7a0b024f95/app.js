@@ -3362,7 +3362,7 @@ function startPracticeRun(scope, candidates) {
   });
 }
 // Result panel for Practice and Review runs.
-function runResult(r, puzzles, { title, again, back, extra = '', session = false }) {
+function runResult(r, puzzles, { title, again, back, extra = '', session = false, practice = false }) {
   cleanupBoard();
   const score = r.results.filter(Boolean).length;
   const xpb = xpBar(r.snapAtStart);
@@ -3372,14 +3372,14 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
     <div class="result-card">
       <h1>${title}</h1>
       <div class="result-score"><b>${score}</b>/${puzzles.length}</div>
-      <div class="pips big">${r.results.map((x) => `<span class="pip ${x ? 'ok' : 'bad'}"></span>`).join('')}</div>
+      ${resultListHtml(puzzles, r.results, r.puzzleMs)}
       <div class="result-time">
         <div><b>${fmtClock(r.runMs)}</b><small>set time</small></div>
         <div><b>${fmtSec(sum(r.puzzleMs) / Math.max(1, r.puzzleMs.length))}</b><small>avg / puzzle</small></div>
-        <div><b>${r.newlySolved}</b><small>new solves</small></div>
+        ${practice ? '' : `<div><b>${r.newlySolved}</b><small>new solves</small></div>`}
       </div>
-      ${xpb.html}
-      ${changes}
+      ${practice ? '' : xpb.html}
+      ${practice ? '' : changes}
       ${extra}
       ${session ? sessionResultHtml() : ''}
       <div class="controls center"></div>
@@ -3391,8 +3391,9 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
     b.onclick = fn;
     ctr.append(b);
   }
+  wireResultList(panel, puzzles, r.results);
   $app.replaceChildren(panel);
-  xpb.play(panel);
+  if (!practice) xpb.play(panel);
 }
 // Under a set's results: the whole session so far (30+ minutes idle starts a new one).
 function sessionResultHtml() {
@@ -4361,13 +4362,14 @@ function showReview() {
            ${themes.length ? `<div class="review-themes"><span class="tp-label">Due by theme <small>a set from one theme</small></span>
              <div class="chips">${themes.map(([k, n]) => `<button type="button" class="chip-btn" data-k="${esc(k)}">${esc(themeName(k))} <small>${tabOf(k)}</small> <b>${n}</b></button>`).join('')}</div></div>` : ''}
            <div class="vt-scroll"><table class="theme-table review-table"><thead><tr><th>Puzzle</th><th>Theme</th><th>Tab</th><th>Rating</th><th>Reviews</th><th>Due</th></tr></thead><tbody>
-           ${rows.slice(0, 200).map(([id, r]) => `<tr class="${dueAt(r) <= Date.now() ? 'is-due' : ''}"><td><a href="https://lichess.org/training/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a></td>
+           ${rows.slice(0, 200).map(([id, r]) => `<tr class="${dueAt(r) <= Date.now() ? 'is-due' : ''}"><td><button type="button" class="link-btn rv-open" data-id="${esc(id)}" title="Review this puzzle">${esc(id)}</button></td>
                <td>${esc(themeName(r.k))}</td><td>${tabOf(r.k)}</td><td>${r.r}</td><td>${steps(r)}</td><td>${dueText(r)}</td></tr>`).join('')}</tbody></table></div>
            ${rows.length > 200 ? `<p class="muted">Showing the first 200 of ${rows.length.toLocaleString()}.</p>` : ''}`
         : '<div class="empty-card">Nothing to review. Puzzles you miss land here and come back on a schedule.</div>'}
     </section>
   </div>`);
   $app.replaceChildren(page);
+  page.querySelectorAll('.rv-open').forEach((b) => (b.onclick = () => reviewById(b.dataset.id)));
   page.querySelector('#rStart')?.addEventListener('click', () => startReviewRun({ due: true }));
   page.querySelector('#rAhead')?.addEventListener('click', () => startReviewRun({ order: rs.order }));
   if (ids.length) pruneReview().then((n) => n && location.hash === '#/review' && showReview());
@@ -5616,13 +5618,17 @@ function showSessions() {
         <div class="attempts">${s.attempts.map(([k, r, good, ms, id, d]) => {
           const mv = d?.moves?.length ? `\nMoves: ${d.moves.map(([u, t, c]) => `${u} ${fmtSec(t)}${c ? '' : ' ✗'}`).join(', ')}` : '';
           const extra = d ? `\nFirst move ${d.first != null ? fmtSec(d.first) : '–'} · total ${fmtSec(d.total)}${d.sol ? ' · viewed solution' : ''}` : '';
-          return `<a class="att ${good ? 'ok' : 'bad'}" href="https://lichess.org/training/${esc(id)}" target="_blank" rel="noopener" title="${esc(themeName(k))} · ${r} · ${fmtSec(ms)}${esc(extra)}${esc(mv)}">${good ? '✓' : '✗'} ${r} <small>${fmtSec(d?.total ?? ms)}</small></a>`;
+          return `<button type="button" class="att ${good ? 'ok' : 'bad'}" data-id="${esc(id)}" title="Review this puzzle · ${esc(themeName(k))} · ${r} · ${fmtSec(ms)}${esc(extra)}${esc(mv)}">${good ? '✓' : '✗'} ${r} <small>${fmtSec(d?.total ?? ms)}</small></button>`;
         }).join('')}</div>
       </div>
     </details>`);
     sl.append(card);
   });
   page.append(list);
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('.att[data-id]');
+    if (b) reviewById(b.dataset.id);
+  });
   $app.replaceChildren(page);
 }
 
@@ -5758,7 +5764,8 @@ function closeReview() {
   document.removeEventListener('keydown', review.keys, true);
   review = null;
 }
-function openReview(p, n) {
+// opts.retry adds Try again: solve it yourself as practice (not offered mid-run, where it would end the run).
+function openReview(p, n, opts = {}) {
   closeReview();
   const c = new Chess(p.fen);
   const solver = c.turn() === 'w' ? 'black' : 'white';
@@ -5776,7 +5783,7 @@ function openReview(p, n) {
   }
   const node = el(`<div class="review-modal" role="dialog" aria-label="Review puzzle">
     <div class="rv-card">
-      <div class="rv-head"><div><b>Puzzle ${n}</b> · rated ${p.rating}${p.key ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}
+      <div class="rv-head"><div><b>${n ? `Puzzle ${n}` : 'Puzzle'}</b> · rated ${p.rating}${p.key ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}
         <small>${solver === 'white' ? 'White' : 'Black'} to play</small></div>
         <button type="button" class="rv-x" aria-label="Close">✕</button></div>
       <div class="rv-board cg-board-wrap dojo-board"></div>
@@ -5789,7 +5796,8 @@ function openReview(p, n) {
       <div class="rv-moves">${sans.map((san, i) => `<button type="button" class="rv-mv ${i === 0 ? 'opp' : ''}" data-i="${i + 1}" title="${i === 0 ? 'Their move' : ''}">${esc(san)}</button>`).join('')}</div>
       ${voteButtons(p)}
       <div class="rv-actions">
-        ${HOSTED ? '<button type="button" class="btn primary" id="rvAnalyze">Analyze with Stockfish</button>' : ''}
+        ${opts.retry ? '<button type="button" class="btn primary" id="rvRetry">Try again</button>' : ''}
+        ${HOSTED ? `<button type="button" class="btn ${opts.retry ? 'ghost' : 'primary'}" id="rvAnalyze">Analyze with Stockfish</button>` : ''}
         <a class="btn ghost" href="https://lichess.org/training/${esc(p.id)}" target="_blank" rel="noopener">Open on Lichess</a>
         <button type="button" class="btn ghost rv-close">Close</button>
       </div>
@@ -5813,6 +5821,7 @@ function openReview(p, n) {
   // A click on the backdrop closes it. (No return value: returning false from onclick would cancel
   // every other click in the window, like Open on Lichess.)
   node.onclick = (e) => { if (e.target === node) closeReview(); };
+  node.querySelector('#rvRetry')?.addEventListener('click', () => retryPuzzles([p], { title: 'Try again' }));
   node.querySelector('#rvAnalyze')?.addEventListener('click', () => {
     askHost('analyze', { fen: p.fen, moves: p.moves, orientation: solver, title: `Puzzle ${p.id} · ${p.rating}` }).catch(() => toast('Couldn’t open the analysis board'));
   });
@@ -5829,6 +5838,69 @@ function openReview(p, n) {
   document.addEventListener('keydown', keys, true);
   review = { cg: rcg, node, keys };
   show(at);
+}
+// Reviews a puzzle you've played, by id (Stats › Sessions, the Review queue): the review window
+// with Try again. Falls back to Lichess for a puzzle that's no longer in the puzzle data.
+async function reviewById(id) {
+  const p = await findPuzzle(id).catch(() => null);
+  if (p) return openReview(p, null, { retry: true });
+  window.open(`https://lichess.org/training/${encodeURIComponent(id)}`, '_blank', 'noopener');
+}
+// Where a retry goes back to when it's done: the results screen it was started from (kept as it
+// was), or else the page it was started on.
+function returnPoint() {
+  const hash = location.hash;
+  const node = $app.firstElementChild;
+  const fromResult = node?.classList.contains('result');
+  return () => {
+    cleanupBoard();
+    if (fromResult) $app.replaceChildren(node);
+    else if (location.hash === hash) route();
+    else location.hash = hash;
+  };
+}
+// Plays puzzles again as practice: no XP, no stats, and nothing on your review schedule or sets
+// changes. Used by Retry missed and Try again.
+function retryPuzzles(puzzles, { title = 'Retry missed', back = returnPoint() } = {}) {
+  closeReview();
+  cleanupBoard();
+  playRun({
+    mode: 'retry',
+    practice: true,
+    puzzles,
+    backHref: location.hash || '#/',
+    backLabel: '',
+    head: `<h2>${esc(title)}</h2><div class="set-sub">Practice · doesn't count toward your stats, XP or sets</div>`,
+    finish: (r) => {
+      const missed = puzzles.filter((_, i) => !r.results[i]);
+      runResult(r, puzzles, {
+        title: missed.length ? 'Practice done' : 'All solved!',
+        again: missed.length ? [`Retry missed (${missed.length})`, () => retryPuzzles(missed, { back })] : ['Back', back],
+        back: missed.length ? ['Back', back] : ['Play again', () => retryPuzzles(puzzles, { title, back })],
+        practice: true,
+      });
+    },
+  });
+}
+// A finished run's puzzles, one row each with misses first, like Dojo Rush's results. A row opens
+// the puzzle for review (with Try again); Retry missed replays the misses as practice.
+function resultListHtml(puzzles, results, ms) {
+  const rows = puzzles.map((p, i) => ({ p, i, ok: !!results[i], t: ms[i] })).sort((a, b) => a.ok - b.ok || a.i - b.i);
+  const missed = results.filter((x) => !x).length;
+  return `<div class="res-list">
+    <div class="res-head"><span>${missed ? `${missed} missed · tap a puzzle to review it` : 'Tap a puzzle to review it'}</span>
+      ${missed ? `<button type="button" class="btn primary small res-retry">Retry missed (${missed})</button>` : ''}</div>
+    ${rows.map(({ p, i, ok, t }) => `<button type="button" class="res-row ${ok ? 'ok' : 'bad'}" data-i="${i}">
+      <span class="res-mark">${ok ? '✓' : '✗'}</span><span class="res-n">${i + 1}</span>
+      <span class="res-theme">${esc(themeName(sessionKey(p.key, p.track)))}</span>
+      <span class="res-r">${p.rating}</span><span class="res-t">${t != null ? fmtSec(t) : ''}</span><span class="res-go" aria-hidden="true">›</span></button>`).join('')}
+  </div>`;
+}
+function wireResultList(panel, puzzles, results) {
+  panel.querySelectorAll('.res-row').forEach((b) => {
+    b.onclick = () => openReview(puzzles[Number(b.dataset.i)], Number(b.dataset.i) + 1, { retry: true });
+  });
+  panel.querySelector('.res-retry')?.addEventListener('click', () => retryPuzzles(puzzles.filter((_, i) => !results[i])));
 }
 function cleanupBoard() {
   closeReview();
@@ -5939,7 +6011,7 @@ async function showPlay(key, flat) {
         <div class="result-stars">${starStr(stars)}</div>
         <h1>${passed ? (stars === 3 ? 'Perfect set!' : 'Set cleared!') : practice && score >= PASS_SCORE ? 'Nice practice!' : 'Not quite'}</h1>
         <div class="result-score"><b>${score}</b>/${SET_SIZE}</div>
-        <div class="pips big">${results.map((r) => `<span class="pip ${r ? 'ok' : 'bad'}"></span>`).join('')}</div>
+        ${resultListHtml(setPuzzles, results, puzzleMs)}
         <div class="result-time">
           <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
           <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
@@ -5983,6 +6055,7 @@ async function showPlay(key, flat) {
     if (canNext) btn('Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
     btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
     btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
+    wireResultList(panel, setPuzzles, results);
     $app.replaceChildren(panel);
     animateRings(panel);
     xpb.play(panel);
@@ -6276,8 +6349,10 @@ function playRun(run) {
   // "Next puzzle" (after a pause or the solution) goes right under the board so you don't have
   // to scroll to the side panel for it; every other button stays in the side panel.
   const $boardNext = page.querySelector('#boardNext');
+  // The button that moves on: on the last puzzle it goes to the results.
+  const nextLabel = () => (idx >= N - 1 ? 'See results →' : 'Next puzzle →');
   const controls = (buttons) => {
-    const under = buttons.some(([label]) => label.startsWith('Next puzzle'));
+    const under = buttons.some(([label]) => label === nextLabel());
     const made = buttons.map(([label, fn, cls]) => {
       const b = el(`<button class="btn ${cls || ''}">${label}</button>`);
       b.onclick = fn;
@@ -6367,7 +6442,7 @@ function playRun(run) {
     cg.set({ orientation: player, fen: p.fen, turnColor: colorName(chess.turn()), lastMove: undefined, check: false, movable: { color: player, dests: new Map(), events: { after: onUserMove } } });
     renderPips();
     // Only the theme name, where the run mixes themes (custom, review). Placement gives no hints.
-    $meta.innerHTML = ['practice', 'review'].includes(run.mode) ? esc(themeName(sessionKey(p.key, p.track))) : '';
+    $meta.innerHTML = ['practice', 'review', 'retry'].includes(run.mode) ? esc(themeName(sessionKey(p.key, p.track))) : '';
     status('', `<span class="dot ${player}"></span> <b>${player === 'white' ? 'White' : 'Black'} to play</b>`);
     controls([]);
     later(playComputer, 550);
@@ -6483,14 +6558,14 @@ function playRun(run) {
       results[idx] = true;
       combo++;
       const p = run.puzzles[idx];
-      const xp = xpPreview(p);
-      addSessionXp(xp);
+      const xp = run.practice ? 0 : xpPreview(p);
+      if (xp) addSessionXp(xp);
       const ms = Math.round(tEnd - tStart);
       const prevRec = puzzleRec(p.id);
       const note = !prevRec?.ok ? ' <span class="pz-tag new">+1 puzzle solved</span>'
         : ms < prevRec.best ? ` <span class="pz-tag best">New best! ${fmtSec(ms)}</span>`
         : ` <small>(best ${fmtSec(prevRec.best)})</small>`;
-      status('good', `✓ Solved in ${fmtSec(ms)}! <span class="xp">+${xp} XP</span>${note}`);
+      status('good', run.practice ? `✓ Solved in ${fmtSec(ms)}!` : `✓ Solved in ${fmtSec(ms)}! <span class="xp">+${xp} XP</span>${note}`);
     } else {
       status('bad', 'Line finished <small>· not on the first try, so it counts as a miss</small>');
     }
@@ -6520,7 +6595,7 @@ function playRun(run) {
   // Pause after a puzzle (setting): it's saved now; the next one waits for you.
   function pauseHere() {
     recordResult();
-    controls([['Next puzzle →', finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
+    controls([[nextLabel(), finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
   }
 
   function showSolution() {
@@ -6539,7 +6614,7 @@ function playRun(run) {
     status('bad', 'Solution:');
     const step = () => {
       if (ply >= moves.length) {
-        controls([['Next puzzle →', finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
+        controls([[nextLabel(), finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
         return;
       }
       playComputer();
@@ -6567,7 +6642,7 @@ function playRun(run) {
     };
     // Set runs clear their own set. Any other run (Review, Custom, Top Puzzles, placement...) also
     // clears the ladder sets its first-try solves complete, before the result screen draws.
-    if (run.mode === 'set') return run.finish(out);
+    if (run.mode === 'set' || run.practice) return run.finish(out);
     settleClears(run.puzzles.slice(0, idx)).catch(() => []).then(() => run.finish(out));
   }
   // Saves the current puzzle's result once (on finishing it, or when pausing after it).
@@ -6583,6 +6658,10 @@ function playRun(run) {
       const total = Math.round(end - tStart);
       puzzleMs.push(total);
       const sk = sessionKey(p.key, p.track);
+      if (run.practice) { // Retry / Try again: only the time counts (toward your training plan)
+        logTrainingTime(total);
+        return;
+      }
       const seen = progress.puzzles[p.id]?.n ?? 0;
       const change = recordPuzzle(p, sk, results[idx], total);
       const sc = scoreNow(end);
