@@ -136,8 +136,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; min-width: 0;
 .controls.center { justify-content: center; }
 .rule { color: var(--muted); font-size: 13px; margin: 0; }
 .xp { color: var(--accent); font-weight: 700; }
-.shake { animation: shake .35s; }
-@keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+/* Wrong move: one small, soft nudge of the board (it used to swing 6px twice). */
+.shake { animation: shake .3s ease-out; }
+@keyframes shake { 30% { transform: translateX(-3px); } 65% { transform: translateX(2px); } 100% { transform: none; } }
+@media (max-width: 700px) { @keyframes shake { 35% { transform: translateX(-2px); } 100% { transform: none; } } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
 
 /* Result */
 .result { display: flex; justify-content: center; padding-top: 30px; }
