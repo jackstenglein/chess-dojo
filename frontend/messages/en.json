@@ -120,7 +120,7 @@
             "tierFree": "Free Tier",
             "tierCore": "Core",
             "tierLecture": "Workshops Tier",
-            "tierGameReview": "Game & Profile Review"
+            "tierGameReview": "Sensei Review"
         },
         "discord": {
             "connect": "Connect Discord",
@@ -1042,14 +1042,14 @@
             }
         },
         "liveClassesTab": {
-            "gameReviewHeader": "Game & Profile Review — {name}",
-            "notAssignedYet": "This user has not been assigned to a Game & Profile Review cohort yet. Check back later!",
+            "gameReviewHeader": "Sensei Review — {name}",
+            "notAssignedYet": "This user has not been assigned to a Sensei Review cohort yet. Check back later!",
             "discord": "Discord",
             "discordCommunication": "Communicate with the other members of {name} in Discord <link>here</link>. If you are unable to access the channel, make sure you have linked your Discord account in your <settings>settings</settings> or try disconnecting and reconnecting your Discord account.",
             "classes": "Classes",
-            "classesMethod": "The method of the Game & Profile Review class is simple. You will meet with your group weekly without the sensei. In this <b>peer review session</b>, you will review a game (or multiple games if there is time) from the user who is next up in the review queue. Try to improve the existing annotations of the game(s) and develop some questions about what was going on in the game(s). A few days later, you will meet with the sensei and cover the same user. Each <b>sensei session</b> will begin with a look at the user's profile. After that, the group will look at the game(s) of the user. The sensei will share their perspective on the game and answer the questions the students came up with during the peer review session. After the sensei session, the covered user moves to the bottom of the review queue and the process repeats for the next week.",
+            "classesMethod": "The method of the Sensei Review class is simple. You will meet with your group weekly without the sensei. In this <b>peer review session</b>, you will review a game (or multiple games if there is time) from the user who is next up in the review queue. Try to improve the existing annotations of the game(s) and develop some questions about what was going on in the game(s). A few days later, you will meet with the sensei and cover the same user. Each <b>sensei session</b> will begin with a look at the user's profile. After that, the group will look at the game(s) of the user. The sensei will share their perspective on the game and answer the questions the students came up with during the peer review session. After the sensei session, the covered user moves to the bottom of the review queue and the process repeats for the next week.",
             "joiningClasses": "Joining Classes",
-            "joiningClassesText": "You can find all the Game & Profile Review sessions (as well as the larger group classes) on the <link>calendar</link>. All classes will be conducted through Google Meet. To join, simply click the meeting link in the event details on the calendar. You don't need to download any software ahead of time.",
+            "joiningClassesText": "You can find all the Sensei Review sessions (as well as the larger group classes) on the <link>calendar</link>. All classes will be conducted through Google Meet. To join, simply click the meeting link in the event details on the calendar. You don't need to download any software ahead of time.",
             "recordings": "Recordings",
             "recordingsText": "All classes are recorded. You can view the recordings <link>here</link>. Note that it may take a few hours after a class for the recording to be available.",
             "scoreboard": "Scoreboard",
@@ -1326,7 +1326,7 @@
         "liveClasses": {
             "eyebrow": "Live classes",
             "heading": "Learn live with the senseis",
-            "subheading": "Weekly workshops on calculation, endgames, and openings, plus smaller Game & Profile Review seminars.",
+            "subheading": "Weekly workshops on calculation, endgames, and openings, plus smaller Sensei Review seminars.",
             "viewAll": "View all classes"
         },
         "pricing": {
@@ -1509,25 +1509,25 @@
         "liveClasses": {
             "title": "Live Classes",
             "typesTitle": "What types of live classes are offered?",
-            "typesContent": "There are two types of classes: larger workshops and smaller, more personal Game and Profile Review classes. The workshops cover a variety of different specialized topics (for example endgame fundamentals, calculation or the Najdorf) and rotate monthly. In the Game and Profile Review classes, the sensei focuses on a single player each week, analyzing their training habits and (at least) one of their annotated games.",
+            "typesContent": "There are two types of classes: larger workshops and smaller, more personal Sensei Review classes. The workshops cover a variety of different specialized topics (for example endgame fundamentals, calculation or the Najdorf) and rotate monthly. In the Sensei Review classes, the sensei focuses on a single player each week, analyzing their training habits and (at least) one of their annotated games.",
             "calendarTitle": "Where can I view the class calendar?",
             "calendarContent": "The class calendar is available <calendarLink>here</calendarLink>.",
             "moreClassesTitle": "Are these the only classes being offered?",
-            "moreClassesContent": "We will add further classes and different time slots as we get more students. This applies to both the workshops and the Game and Profile Review classes. The topics of the workshops will also rotate monthly.",
+            "moreClassesContent": "We will add further classes and different time slots as we get more students. This applies to both the workshops and the Sensei Review classes. The topics of the workshops will also rotate monthly.",
             "costTitle": "How much do the classes cost?",
-            "costContent": "The workshops are available on the $75/month subscription tier. The Game and Profile Review classes are available on the $200/month subscription tier. The $200/month subscription tier also provides access to the workshop classes. Both subscription tiers provide full access to the rest of the ChessDojo training plan and website.",
+            "costContent": "The workshops are available on the $75/month subscription tier. The Sensei Review classes are available on the $200/month subscription tier. The $200/month subscription tier also provides access to the workshop classes. Both subscription tiers provide full access to the rest of the ChessDojo training plan and website.",
             "ratingRangesTitle": "What rating ranges are the classes for?",
-            "ratingRangesContent": "The Game and Profile Review classes are split into the following rating ranges: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (these ratings all use the <ratingsLink>ChessDojo rating scale</ratingsLink>). For the Game and Profile Review classes, you can only join the class for your specific cohort. The workshops are roughly split among the same rating ranges but may cover broader or more targeted ranges for a given class. Each class will specify its recommended rating range. Any subscriber can join the workshop classes, even if they are outside the recommended rating range. However, the class material will be designed for the recommended rating range.",
+            "ratingRangesContent": "The Sensei Review classes are split into the following rating ranges: 0-600, 600-1000, 1000-1400, 1400-1800, 1800+ (these ratings all use the <ratingsLink>ChessDojo rating scale</ratingsLink>). For the Sensei Review classes, you can only join the class for your specific cohort. The workshops are roughly split among the same rating ranges but may cover broader or more targeted ranges for a given class. Each class will specify its recommended rating range. Any subscriber can join the workshop classes, even if they are outside the recommended rating range. However, the class material will be designed for the recommended rating range.",
             "classSizeTitle": "How many students can join each class?",
-            "classSizeContent": "The workshop classes have no limit on the amount of students that can join each class. The Game and Profile Review classes will be limited to approximately 10 students. As more students join a given cohort range, they will be split into additional sections. For example, there might be two sections of the 600-1000 Game and Profile Review, each with 7 students.",
+            "classSizeContent": "The workshop classes have no limit on the amount of students that can join each class. The Sensei Review classes will be limited to approximately 10 students. As more students join a given cohort range, they will be split into additional sections. For example, there might be two sections of the 600-1000 Sensei Review, each with 7 students.",
             "joinTitle": "How do I join the classes?",
             "joinContent": "All classes will be conducted through Google Meet. This allows us to automatically record and upload the classes for viewing on demand. The Google Meet links will be available in the <calendarLink>ChessDojo calendar</calendarLink> after you have subscribed. No special software is required to join. All you need is a standard web browser.",
             "registerTitle": "Do I have to additionally register for specific classes after subscribing?",
-            "registerContent": "No, all subscribers can join any of the workshop classes using the Google Meet links in the calendar. Game and Profile Review subscribers will automatically have access to their specific cohort's section of the class through the Google Meet link in the calendar as well.",
+            "registerContent": "No, all subscribers can join any of the workshop classes using the Google Meet links in the calendar. Sensei Review subscribers will automatically have access to their specific cohort's section of the class through the Google Meet link in the calendar as well.",
             "missClassTitle": "What if I can't make a class?",
             "missClassContent": "All classes will be recorded and uploaded to Google Drive. Subscribers will be able to view the recordings of all classes.",
             "communicateTitle": "How do I communicate with other students?",
-            "communicateContent": "Subscribers will get access to a private section of Discord channels. There will be a channel for each workshop class, as well as channels specifically for each Game and Profile Review cohort. Subscribers will have access to all workshop channels, but only the members in a specific Game and Profile Review cohort will have access to the corresponding Discord channel."
+            "communicateContent": "Subscribers will get access to a private section of Discord channels. There will be a channel for each workshop class, as well as channels specifically for each Sensei Review cohort. Subscribers will have access to all workshop channels, but only the members in a specific Sensei Review cohort will have access to the corresponding Discord channel."
         },
         "account": {
             "title": "Account/Profile",
@@ -1913,7 +1913,7 @@
         "dojoEvent": "Dojo Event",
         "coachingSession": "Coaching Session",
         "groupLecture": "Workshop",
-        "gameProfileReview": "Game & Profile Review",
+        "gameProfileReview": "Sensei Review",
         "selectMeetingTypes": "Select Meeting Types",
         "chooseMeetingTypes": "Choose the meeting types you are available for.",
         "availabilityLocationHelp": "Add a Zoom link, specify a Discord classroom, etc. Defaults to \"Discord\" if left blank.",
@@ -2005,7 +2005,7 @@
         "upgradeGameReviewAction": "Attend weekly personalized game review classes",
         "upgradeGameReviewBullet1": "Get direct feedback from a sensei",
         "upgradeGameReviewBullet2": "Attend weekly live group classes on specialized topics",
-        "upgradeGameReviewBullet3": "Access recordings of all Game & Profile Review classes",
+        "upgradeGameReviewBullet3": "Access recordings of all Sensei Review classes",
         "upgradeGameReviewBullet4": "Get full access to the ChessDojo website",
         "upgradeLectureTitle": "Upgrade to Access Workshop Classes",
         "upgradeLectureDesc": "Your current plan doesn't provide access to this class. Upgrade to:",
@@ -3434,10 +3434,10 @@
             "showAll": "Show all recordings",
             "all": "All",
             "showTagLecture": "Show recordings with tag: Workshop",
-            "showTagGameReview": "Show recordings with tag: Game & Profile Review",
+            "showTagGameReview": "Show recordings with tag: Sensei Review",
             "showTagDynamic": "Show recordings with tag: {tag}",
             "lecture": "Workshop",
-            "gameReview": "Game & Profile Review",
+            "gameReview": "Sensei Review",
             "classCount": "{count, plural, =1 {# class} other {# classes}}",
             "viewModeAriaLabel": "view mode",
             "gridView": "Grid view",
@@ -4555,7 +4555,7 @@
             "restrictedActionSubscriberChat": "Access the subscriber-only chat",
             "restrictedActionTacticsExams": "Take all tactics exams",
             "restrictedActionViewGroupClassRecording": "Access recordings of live group classes",
-            "restrictedActionViewGameAndProfileReviewRecording": "Access Game & Profile Review class recordings"
+            "restrictedActionViewGameAndProfileReviewRecording": "Access Sensei Review class recordings"
         },
         "priceMatrix": {
             "freeTierName": "Free Tier",
@@ -4564,7 +4564,7 @@
             "startTraining": "Start Training",
             "lecturesTierName": "Workshops",
             "joinLectures": "Join Workshops",
-            "gameReviewTierName": "Game & Profile Review",
+            "gameReviewTierName": "Sensei Review",
             "getSenseiFeedback": "Get Sensei Feedback",
             "alreadySubscribed": "Already Subscribed",
             "intervalMonth": "month",
@@ -4608,7 +4608,7 @@
             "DOJO_EVENTS": "Streams & Community Events",
             "MEETINGS": "My Booked Meetings",
             "LECTURE_TIER": "Workshops",
-            "GAME_REVIEW_TIER": "Game & Profile Reviews"
+            "GAME_REVIEW_TIER": "Sensei Reviews"
         },
         "availability": {
             "ALL_TYPES": "All Types",
@@ -4697,10 +4697,10 @@
         "freeSamplePrompt": "Not sure if these classes are for you? Watch a free sample of Kostya's calculation course below.",
         "alreadySubscribed": "Already Subscribed",
         "joinLectureTier": "Join Workshops Tier",
-        "gameReviewHeading": "Game & Profile Review",
-        "gameReviewDescription": "The Game & Profile Review tier provides access to smaller seminar-style classes. In these classes, the sensei reviews one player's game and profile each week. The highlighted player rotates each week. For $200/month, you get placed with a team of similarly rated players and access to weekly peer review and sensei review sessions with your team. You also get access to all workshop classes, as well as recordings from all workshop classes and the peer review and sensei review sessions of all game review teams.",
+        "gameReviewHeading": "Sensei Review",
+        "gameReviewDescription": "The Sensei Review tier provides access to smaller seminar-style classes. In these classes, the sensei reviews one player's game and profile each week. The highlighted player rotates each week. For $200/month, you get placed with a team of similarly rated players and access to weekly peer review and sensei review sessions with your team. You also get access to all workshop classes, as well as recordings from all workshop classes and the peer review and sensei review sessions of all game review teams.",
         "viewGameReviewTeam": "View Game Review Team",
-        "joinGameReview": "Join Game & Profile Review",
+        "joinGameReview": "Join Sensei Review",
         "recordingsHeading": "Recordings",
         "recordingsLink": "All recordings can be found <link>here</link>.",
         "recordingsAvailable": "All classes are recorded and available for viewing on demand.",

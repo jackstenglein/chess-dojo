@@ -1523,11 +1523,11 @@
             "joinTitle": "Comment rejoindre les cours ?",
             "joinContent": "Tous les cours se dérouleront via Google Meet. Cela nous permet d'enregistrer et de mettre en ligne automatiquement les cours pour un visionnage à la demande. Les liens Google Meet seront disponibles dans le <calendarLink>calendrier ChessDojo</calendarLink> une fois que tu te seras abonné. Aucun logiciel particulier n'est requis pour participer. Il te suffit d'un navigateur web standard.",
             "registerTitle": "Dois-je en plus m'inscrire à des cours spécifiques après m'être abonné ?",
-            "registerContent": "Non, tous les abonnés peuvent rejoindre n'importe lequel des ateliers grâce aux liens Google Meet du calendrier. Les abonnés Game and Profile Review auront aussi automatiquement accès à la section de leur cohorte spécifique pour ce cours, via le lien Google Meet du calendrier.",
+            "registerContent": "Non, tous les abonnés peuvent rejoindre n'importe lequel des ateliers grâce aux liens Google Meet du calendrier. Les abonnés Sensei Review auront aussi automatiquement accès à la section de leur cohorte spécifique pour ce cours, via le lien Google Meet du calendrier.",
             "missClassTitle": "Et si je ne peux pas assister à un cours ?",
             "missClassContent": "Tous les cours sont enregistrés et mis en ligne sur Google Drive. Les abonnés peuvent visionner les enregistrements de tous les cours.",
             "communicateTitle": "Comment communiquer avec les autres élèves ?",
-            "communicateContent": "Les abonnés ont accès à une section privée de salons Discord. Il y a un salon pour chaque atelier, ainsi que des salons dédiés à chaque cohorte Game and Profile Review. Les abonnés ont accès à tous les salons d'atelier, mais seuls les membres d'une cohorte Game and Profile Review spécifique ont accès au salon Discord correspondant."
+            "communicateContent": "Les abonnés ont accès à une section privée de salons Discord. Il y a un salon pour chaque atelier, ainsi que des salons dédiés à chaque cohorte Sensei Review. Les abonnés ont accès à tous les salons d'atelier, mais seuls les membres d'une cohorte Sensei Review spécifique ont accès au salon Discord correspondant."
         },
         "account": {
             "title": "Compte/Profil",
@@ -3434,7 +3434,7 @@
             "showAll": "Afficher tous les enregistrements",
             "all": "Tous",
             "showTagLecture": "Afficher les enregistrements avec le tag : Workshop",
-            "showTagGameReview": "Afficher les enregistrements avec le tag : Game & Profile Review",
+            "showTagGameReview": "Afficher les enregistrements avec le tag : Sensei Review",
             "showTagDynamic": "Afficher les enregistrements avec le tag : {tag}",
             "lecture": "Atelier",
             "gameReview": "Analyse de partie et de profil",
@@ -4555,7 +4555,7 @@
             "restrictedActionSubscriberChat": "Accède au chat réservé aux abonnés",
             "restrictedActionTacticsExams": "Passe tous les examens de tactique",
             "restrictedActionViewGroupClassRecording": "Accède aux enregistrements des cours de groupe en direct",
-            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Game & Profile Review"
+            "restrictedActionViewGameAndProfileReviewRecording": "Accède aux enregistrements des cours Sensei Review"
         },
         "priceMatrix": {
             "freeTierName": "Formule gratuite",
@@ -4564,7 +4564,7 @@
             "startTraining": "Commencer l'entraînement",
             "lecturesTierName": "Ateliers",
             "joinLectures": "Rejoindre les ateliers",
-            "gameReviewTierName": "Game & Profile Review",
+            "gameReviewTierName": "Sensei Review",
             "getSenseiFeedback": "Obtiens l'avis d'un Sensei",
             "alreadySubscribed": "Déjà abonné",
             "intervalMonth": "mois",
