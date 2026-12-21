@@ -6,7 +6,16 @@ import { WORKSHOPS_OFFER } from '../content';
 import { HAIRLINE, INK_RAISED, OFFER_ELEMENT_ID, scrollToOffer } from './shared';
 
 /** Appears after the first screen and steps aside while the offer itself is on screen. */
-export function StickyOfferBar() {
+export function StickyOfferBar({
+    message,
+    cta = 'See plans',
+    onClick = scrollToOffer,
+}: {
+    /** Replaces the line about the Workshops price. */
+    message?: string;
+    cta?: string;
+    onClick?: () => void;
+}) {
     const [pastHero, setPastHero] = useState(false);
     const [offerVisible, setOfferVisible] = useState(false);
 
@@ -52,16 +61,16 @@ export function StickyOfferBar() {
                     variant='body2'
                     sx={{ fontWeight: 500, display: { xs: 'none', sm: 'block' } }}
                 >
-                    Live classes with GMs and IMs, from ${WORKSHOPS_OFFER.price.year}/month billed
-                    yearly
+                    {message ??
+                        `Live classes with GMs and IMs, from $${WORKSHOPS_OFFER.price.year}/month billed yearly`}
                 </Typography>
                 <Button
                     variant='contained'
                     color='dojoOrange'
-                    onClick={scrollToOffer}
+                    onClick={onClick}
                     sx={{ minHeight: 44, px: 3, fontWeight: 600, width: { xs: 1, sm: 'auto' } }}
                 >
-                    See plans
+                    {cta}
                 </Button>
             </Stack>
         </Slide>

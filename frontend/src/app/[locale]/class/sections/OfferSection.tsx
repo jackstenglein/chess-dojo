@@ -11,7 +11,7 @@ import { Lock } from '@mui/icons-material';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import Image from 'next/image';
-import { RefObject, Suspense, useEffect, useRef, useState } from 'react';
+import { ReactNode, RefObject, Suspense, useEffect, useRef, useState } from 'react';
 import { useOnSubscribe } from '../../(scoreboard)/prices/useOnSubscribe';
 import { savePendingCheckout, takePendingCheckout } from '../classLead';
 import {
@@ -35,8 +35,8 @@ import {
     Section,
 } from './shared';
 
-type Interval = 'month' | 'year';
-type Subscribe = (offer: Offer, interval: Interval) => void;
+export type Interval = 'month' | 'year';
+export type Subscribe = (offer: Offer, interval: Interval) => void;
 
 const lineIn = keyframes`
     from { opacity: 0; transform: translateY(14px); }
@@ -52,7 +52,7 @@ const stampIn = keyframes`
  * useOnSubscribe reads the search params, which would turn the whole page into a
  * client-only render. Keeping it here, under Suspense, leaves the sales copy in the HTML.
  */
-function SubscribeBridge({
+export function SubscribeBridge({
     subscribeRef,
     onLoadingChange,
 }: {
@@ -92,11 +92,34 @@ function SubscribeBridge({
     return <RequestSnackbar request={request} />;
 }
 
-export function OfferSection() {
+export interface OfferSectionProps {
+    /** Where a logged-out buyer comes back to after signing up. */
+    redirectUri?: string;
+    heading?: ReactNode;
+    description?: ReactNode;
+    /** The billing interval picked at first. */
+    defaultInterval?: Interval;
+    /** Terms of a running promotion, shown under the join button, by billing interval. */
+    terms?: Partial<Record<Interval, string>>;
+    /** Replaces each plan's own join button label. */
+    cta?: string;
+    /** Called when the join button is clicked, before checkout starts. */
+    onJoinClick?: (offer: Offer, interval: Interval) => void;
+}
+
+export function OfferSection({
+    redirectUri = '/class',
+    heading = 'Pick how closely you want to train with the senseis',
+    description = 'Every plan includes the training plan for your rating. Live classes start with Workshops.',
+    defaultInterval = 'year',
+    terms,
+    cta,
+    onJoinClick,
+}: OfferSectionProps = {}) {
     const router = useRouter();
     const { status, user } = useAuth();
     const [selected, setSelected] = useState<Offer>(WORKSHOPS_OFFER);
-    const [interval, setInterval] = useState<Interval>('year');
+    const [interval, setInterval] = useState<Interval>(defaultInterval);
     const [loading, setLoading] = useState(false);
     const subscribeRef = useRef<Subscribe>(null);
 
@@ -126,9 +149,10 @@ export function OfferSection() {
     const yearlySaving = (selected.price.month - selected.price.year) * 12;
 
     const onJoin = () => {
+        onJoinClick?.(selected, interval);
         if (status !== AuthStatus.Authenticated) {
             savePendingCheckout(selected.tier, interval);
-            router.push(`/signup?redirectUri=${encodeURIComponent('/class')}`);
+            router.push(`/signup?redirectUri=${encodeURIComponent(redirectUri)}`);
             return;
         }
         subscribeRef.current?.(selected, interval);
@@ -159,11 +183,8 @@ export function OfferSection() {
             </Suspense>
 
             <Section>
-                <Heading
-                    center
-                    description='Every plan includes the training plan for your rating. Live classes start with Workshops.'
-                >
-                    Pick how closely you want to train with the senseis
+                <Heading center description={description}>
+                    {heading}
                 </Heading>
 
                 <Box
@@ -430,8 +451,20 @@ export function OfferSection() {
                                 onClick={onJoin}
                                 sx={{ mt: 2.5, minHeight: 56, fontWeight: 600, fontSize: '1.1rem' }}
                             >
-                                {isCurrent ? 'This is your current plan' : selected.cta}
+                                {isCurrent ? 'This is your current plan' : (cta ?? selected.cta)}
                             </Button>
+                            {terms?.[interval] && !isCurrent && (
+                                <Body
+                                    sx={{
+                                        mt: 1.75,
+                                        fontSize: '1rem',
+                                        color: 'common.white',
+                                        textWrap: 'balance',
+                                    }}
+                                >
+                                    {terms[interval]}
+                                </Body>
+                            )}
                             <Stack
                                 direction='row'
                                 sx={{

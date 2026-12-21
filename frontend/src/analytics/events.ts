@@ -87,6 +87,10 @@ export enum EventType {
     SenseiReviewSamplePlay = 'sensei_review_sample_play',
     SenseiReviewCheckoutStart = 'sensei_review_checkout_start',
 
+    // January Starter Cohort promotion
+    JanuaryView = 'january_view',
+    JanuaryCta = 'january_cta',
+
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',
 

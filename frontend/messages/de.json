@@ -1256,6 +1256,7 @@
         "signIn": "Anmelden",
         "signUp": "Registrieren",
         "membership": "Mitgliedschaft",
+        "pricing": "Preise",
         "merch": "Merch",
         "donate": "Spende",
         "shop": "Shop",
@@ -1274,15 +1275,15 @@
             "imageAlt": "Bild von ChessDojo-Senseis",
             "stats": {
                 "ratingPoints": {
-                    "value": "Mehr als 200.000",
+                    "value": "Mehr als 676.000",
                     "label": "Wertungspunkte erhalten"
                 },
                 "graduations": {
-                    "value": "Mehr als 4.700",
+                    "value": "Mehr als 5.000",
                     "label": "Abschlussfeiern"
                 },
                 "hours": {
-                    "value": "99.800+",
+                    "value": "507.000+",
                     "label": "Erfasste Trainingsstunden"
                 }
             }
