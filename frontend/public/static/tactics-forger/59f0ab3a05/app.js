@@ -425,6 +425,8 @@ const PIECES = {
   threed: ['3D', 'three-d-basic', '.png'],
 };
 progress.settings ??= { board: 'standard', pieces: 'standard', sound: true };
+// Pause after each puzzle is on unless you've turned it off (or answered No when first asked).
+const pauseOn = () => progress.settings.pauseAfter !== false;
 function applyBoardLook(node) {
   const [, bg, light, dark] = BOARDS[progress.settings.board] ?? BOARDS.standard;
   const [, dir, ext] = PIECES[progress.settings.pieces] ?? PIECES.standard;
@@ -6172,7 +6174,7 @@ function playRun(run) {
         <label class="ps-row"><span>Board</span><select id="setBoard">${Object.entries(BOARDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <label class="ps-row"><span>Pieces</span><select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <div class="ps-row"><span id="lblSound">Sound</span><button class="ps-switch" id="setSound" type="button" role="switch" aria-labelledby="lblSound"></button></div>
-        <div class="ps-row" title="Stop after each puzzle so you can review it before the next one"><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
+        <div class="ps-row" title="Stop after each puzzle so you can review it before the next one. A missed puzzle always stops."><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
         <div class="ps-row" title="Hide the run and puzzle timer while you solve (times are still recorded)"><span id="lblTimer">Hide timer</span><button class="ps-switch" id="setTimer" type="button" role="switch" aria-labelledby="lblTimer"></button></div>
       </details>
     </aside>
@@ -6203,10 +6205,10 @@ function playRun(run) {
   $setSound.onclick = () => { progress.settings.sound = !progress.settings.sound; saveProgress(); soundLabel(); };
   const $setPause = page.querySelector('#setPause');
   const pauseLabel = () => {
-    $setPause.setAttribute('aria-checked', String(!!progress.settings.pauseAfter));
+    $setPause.setAttribute('aria-checked', String(pauseOn()));
   };
   pauseLabel();
-  $setPause.onclick = () => { progress.settings.pauseAfter = !progress.settings.pauseAfter; saveProgress(); pauseLabel(); };
+  $setPause.onclick = () => { progress.settings.pauseAfter = !pauseOn(); saveProgress(); pauseLabel(); };
   // Hide timer: the clock above the board goes away; times are still recorded for your stats.
   const $setTimer = page.querySelector('#setTimer');
   const timerLabel = () => {
@@ -6494,8 +6496,26 @@ function playRun(run) {
     }
     renderPips();
     showVote();
-    if (progress.settings.pauseAfter) return pauseHere();
-    later(finishPuzzle, failed ? 1100 : 750);
+    if (failed) return pauseHere(); // a miss always waits, so you can see what went wrong
+    if (progress.settings.pauseAfter == null) return askPause();
+    if (pauseOn()) return pauseHere();
+    later(finishPuzzle, 750);
+  }
+  // Your first correct solve asks whether to pause after each one (Yes is the default, and has
+  // focus); the answer becomes the "Pause after each puzzle" setting.
+  function askPause() {
+    recordResult();
+    $status.insertAdjacentHTML('beforeend', `<div class="pause-ask"><b>Pause after each puzzle?</b> You get time to review it before the next one. <small>You can change this in Settings.</small></div>`);
+    const answer = (on) => {
+      progress.settings.pauseAfter = on;
+      saveProgress();
+      pauseLabel();
+      $status.querySelector('.pause-ask')?.remove();
+      if (on) pauseHere();
+      else finishPuzzle();
+    };
+    controls([['Yes', () => answer(true), 'primary'], ['No', () => answer(false), 'ghost']]);
+    $controls.querySelector('.btn.primary')?.focus({ preventScroll: true });
   }
   // Pause after a puzzle (setting): it's saved now; the next one waits for you.
   function pauseHere() {
