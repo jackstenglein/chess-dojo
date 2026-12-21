@@ -32,6 +32,13 @@ const data: LandingPageResultsResponse = {
                 email: 'rush@example.com',
                 createdAt: '2026-12-10T10:00:00Z',
                 details: { bestScore: 21 },
+                account: {
+                    username: 'rushfan',
+                    displayName: 'Rush Fan',
+                    createdAt: '2026-12-11T10:00:00Z',
+                    subscriptionStatus: 'SUBSCRIBED',
+                    subscriptionTier: 'BASIC',
+                },
             },
         ],
         LIVE_CLASS: [],
@@ -82,5 +89,8 @@ describe('LandingPagesAdmin', () => {
         fireEvent.click(screen.getByRole('tab', { name: 'Dojo Rush' }));
         expect(await screen.findByText('rush@example.com')).toBeTruthy();
         expect(screen.getByText('bestScore: 21')).toBeTruthy();
+        expect(screen.getByText('Rush Fan').getAttribute('href')).toBe('/profile/rushfan');
+        expect(screen.getByText('Paid · Training Plan')).toBeTruthy();
+        expect(screen.getAllByText('1 made an account · 1 subscribed').length).toBe(1);
     });
 });
