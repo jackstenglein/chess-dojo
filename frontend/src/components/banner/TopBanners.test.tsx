@@ -12,6 +12,7 @@ vi.mock('@/auth/Auth', async (importOriginal) => ({
 vi.mock('@/database/user', () => ({
     isFree: (user: { free?: boolean }) => !!user.free,
 }));
+vi.mock('@/components/january/JanuaryBanner', () => ({ JanuaryBanner: () => null }));
 // Shows who the banners are for, instead of loading them.
 vi.mock('./SiteBanners', () => ({
     SiteBanners: (props: object) => <div data-testid='site-banners'>{JSON.stringify(props)}</div>,

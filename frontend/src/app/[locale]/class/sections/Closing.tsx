@@ -9,7 +9,17 @@ import { Box, Button, Container, Stack, Typography } from '@mui/material';
 import Image from 'next/image';
 import { Body, INK, MUTED, ORANGE, scrollToOffer } from './shared';
 
-export function Closing({ onWatch }: { onWatch: () => void }) {
+export function Closing({
+    onWatch,
+    title = 'The next class is already on the calendar.',
+    body = 'Pick a plan and bring your questions to the next one.',
+    cta = 'Choose my plan',
+}: {
+    onWatch: () => void;
+    title?: string;
+    body?: string;
+    cta?: string;
+}) {
     return (
         <Box sx={{ position: 'relative', overflow: 'hidden', isolation: 'isolate' }}>
             <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -2 }}>
@@ -50,11 +60,9 @@ export function Closing({ onWatch }: { onWatch: () => void }) {
                             textWrap: 'balance',
                         }}
                     >
-                        The next class is already on the calendar.
+                        {title}
                     </Typography>
-                    <Body sx={{ mt: 2.5, color: 'common.white', fontSize: '1.25rem' }}>
-                        Pick a plan and bring your questions to the next one.
-                    </Body>
+                    <Body sx={{ mt: 2.5, color: 'common.white', fontSize: '1.25rem' }}>{body}</Body>
                     <Stack direction='row' sx={{ mt: 3.5, gap: 1.5, flexWrap: 'wrap' }}>
                         <Button
                             variant='contained'
@@ -63,7 +71,7 @@ export function Closing({ onWatch }: { onWatch: () => void }) {
                             onClick={scrollToOffer}
                             sx={{ minHeight: 52, px: 4, fontWeight: 600, fontSize: '1.05rem' }}
                         >
-                            Choose my plan
+                            {cta}
                         </Button>
                         <Button
                             variant='outlined'

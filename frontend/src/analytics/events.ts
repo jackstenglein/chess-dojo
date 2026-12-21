@@ -80,6 +80,10 @@ export enum EventType {
     // Class landing page
     ClassLead = 'class_lead',
 
+    // January Starter Cohort promotion
+    JanuaryView = 'january_view',
+    JanuaryCta = 'january_cta',
+
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',
 

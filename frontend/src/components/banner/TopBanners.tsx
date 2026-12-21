@@ -1,4 +1,5 @@
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { JanuaryBanner } from '@/components/january/JanuaryBanner';
 import { isFree } from '@/database/user';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { Box } from '@mui/material';
@@ -46,6 +47,7 @@ export function TopBanners() {
 
     return (
         <Box ref={ref} data-testid='top-banners'>
+            <JanuaryBanner />
             {banners}
         </Box>
     );

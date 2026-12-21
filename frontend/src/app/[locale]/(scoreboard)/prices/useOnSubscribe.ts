@@ -2,6 +2,7 @@ import { EventType, trackEvent } from '@/analytics/events';
 import { metaInitiateCheckout } from '@/analytics/meta';
 import { subscriptionCheckout, subscriptionManage } from '@/api/paymentApi';
 import { useRequest } from '@/api/Request';
+import { getAttribution } from '@/app/[locale]/class/classLead';
 import { useAuth } from '@/auth/Auth';
 import { getConfig } from '@/config';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
@@ -35,6 +36,8 @@ export function useOnSubscribe() {
         const itemId = config.stripe.tiers[tier][interval];
         metaInitiateCheckout([itemId], price.currency, price.value);
         trackEvent(EventType.BeginCheckout, {
+            // The campaign that first brought the buyer, when a tagged link did.
+            ...getAttribution(),
             currency: price.currency,
             value: price.value,
             items: [{ item_id: itemId, item_name: `Subscription - ${tier}` }],

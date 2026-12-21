@@ -1256,6 +1256,7 @@
         "signIn": "Se connecter",
         "signUp": "S'inscrire",
         "membership": "Abonnement",
+        "pricing": "Tarifs",
         "merch": "Merch",
         "donate": "Faire un don",
         "shop": "Boutique",
@@ -1274,15 +1275,15 @@
             "imageAlt": "Image des senseis de ChessDojo",
             "stats": {
                 "ratingPoints": {
-                    "value": "Plus de 200 000",
+                    "value": "Plus de 676 000",
                     "label": "Points de classement obtenus"
                 },
                 "graduations": {
-                    "value": "Plus de 4 700",
+                    "value": "Plus de 5 000",
                     "label": "Remise des diplômes"
                 },
                 "hours": {
-                    "value": "Plus de 99 800",
+                    "value": "Plus de 507 000",
                     "label": "Heures de formation enregistrées"
                 }
             }
