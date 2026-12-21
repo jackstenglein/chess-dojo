@@ -127,6 +127,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; min-width: 0;
 .status { padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 48px; }
 .status.good { border-color: var(--good); color: #9be3b4; }
 .status.bad { border-color: var(--bad); color: #f3a7a2; }
+.pause-ask { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--text); font-size: 14px; }
+.pause-ask small { display: block; color: var(--muted); margin-top: 2px; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; border: 1px solid #888; }
 .dot.white { background: #fff; }
 .dot.black { background: #000; }
