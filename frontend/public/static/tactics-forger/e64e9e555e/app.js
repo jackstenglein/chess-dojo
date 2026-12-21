@@ -1109,7 +1109,25 @@ function sinceUpdate(tr) {
   const games = eng.rows.filter((r) => r.pend && r.tr === tr).map((r) => [r.a[1], r.a[2] ? 1 : 0, r.wt]);
   return { n: games.length, perf: games.length ? Math.round(estimateRating(games, trackRating(tr, eng).exact)) : null };
 }
-const ratingText = (tr = track) => (trackRating(tr).calibrated ? `${trackRating(tr).rating}` : '–');
+// During placement: a provisional rating from that tab's placement puzzles so far (all of them
+// pooled, so a few in each section already say something), once there are PROV_MIN. Shown as
+// "~1450?"; never sent to the leaderboard. null once placed (the real rating shows) or too early.
+const PROV_MIN = 10;
+function provisionalRating(tr, eng = ratingEngine()) {
+  if (eng.state[tr].calibrated) return null;
+  const games = tabUnits(tr).flatMap((u) => (u && eng.units[u]?.games) || []);
+  return games.length >= PROV_MIN ? Math.round(estimateRating(games, eng.prior)) : null;
+}
+const provText = (r) => `~${r}?`;
+const PROV_TIP = 'Provisional: from your placement puzzles so far. It settles as you finish placement.';
+const ratingText = (tr = track) => (trackRating(tr).calibrated ? `${trackRating(tr).rating}` : provisionalRating(tr) != null ? provText(provisionalRating(tr)) : '–');
+// The overall rating for display: the real one, or "~1450?" while every tab has at least a provisional one.
+function overallText() {
+  const ov = overallRating();
+  if (ov != null) return `${ov}`;
+  const rs = Object.keys(TRACKS).map((tr) => (trackRating(tr).calibrated ? trackRating(tr).exact : provisionalRating(tr)));
+  return rs.every((r) => r != null) ? provText(Math.round(sum(rs) / rs.length)) : '–';
+}
 // The overall rating: the average of the three tab ratings, once all three are calibrated.
 const overallRating = () => (Object.keys(TRACKS).every((tr) => trackRating(tr).calibrated)
   ? Math.round(sum(Object.keys(TRACKS).map((tr) => trackRating(tr).exact)) / Object.keys(TRACKS).length) : null);
@@ -1143,8 +1161,8 @@ function rankRoad(trk = track) {
     <div class="rr-head">
       <span class="rank-icon" title="${rp.rank[2]}: ${rp.rank[3]}">${rankIcon(rp.rank[1], 40)}</span>
       <div class="rr-title"><small>Your ${L} rank</small><b>${rp.rank[2]}</b></div>
-      ${tr.calibrated ? '' : `<div class="rr-rating" title="${ratingHelp(trk)}">
-        <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>`}
+      ${tr.calibrated ? '' : `<div class="rr-rating" title="${provisionalRating(trk) != null ? PROV_TIP : ratingHelp(trk)}">
+        <small>${L} rating${provisionalRating(trk) != null ? ' · in placement' : ''}</small><b>${provisionalRating(trk) != null ? provText(provisionalRating(trk)) : 'In placement'}</b></div>`}
       <div class="rr-next">${rp.next
         ? `<span title="${rp.toGo.toLocaleString()} XP to go"><small>Next rank</small><b class="inline-rank">${rankIcon(rp.next[1], 22)} ${rp.next[2]}</b></span>`
         : '<b>Top rank reached</b>'}</div>
@@ -1590,8 +1608,8 @@ function renderStats() {
     rb.title = `${n} due for review`;
   }
   const statsHtml = `
-    <div class="stat overall-stat" title="Overall rating: the average of your Openings, Middlegames and Endgames ratings">Overall <b>${overallRating() ?? '–'}</b></div>
-    ${Object.entries(TRACKS).filter(([tr]) => indexes[tr]).map(([tr, t]) => `<a class="stat rank-stat ${tr === activeNav ? 'cur' : ''}" data-tr="${tr}" style="--cat:${CAT_LOOK[tr].color}" href="${hrefHome(tr)}" title="${t.label}: ${userRank(tr)[2]} · rating ${ratingText(tr)}${trackRating(tr).calibrated ? ' (provisional)' : ' (in placement)'} · ${solvedCount(tr).toLocaleString()} solved">${rankIcon(userRank(tr)[1], 22)}<span class="rs-txt"><small>${t.label}</small><b>${ratingText(tr)}</b></span></a>`).join('')}
+    <div class="stat overall-stat" title="Overall rating: the average of your Openings, Middlegames and Endgames ratings">Overall <b>${overallText()}</b></div>
+    ${Object.entries(TRACKS).filter(([tr]) => indexes[tr]).map(([tr, t]) => `<a class="stat rank-stat ${tr === activeNav ? 'cur' : ''}" data-tr="${tr}" style="--cat:${CAT_LOOK[tr].color}" href="${hrefHome(tr)}" title="${t.label}: ${userRank(tr)[2]} · rating ${ratingText(tr)}${trackRating(tr).calibrated ? ' (provisional)' : provisionalRating(tr) != null ? ' (provisional, in placement)' : ' (in placement)'} · ${solvedCount(tr).toLocaleString()} solved">${rankIcon(userRank(tr)[1], 22)}<span class="rs-txt"><small>${t.label}</small><b>${ratingText(tr)}</b></span></a>`).join('')}
     ${todayChip()}
     ${offlineChip()}
     <div class="stat streak-stat" title="Day streak">${ICON.flame}<b>${progress.streak || 0}</b></div>
@@ -3904,6 +3922,13 @@ function catCard(tr, i, next) {
   </div>`;
 }
 const calHref = (tr, c) => (c.missingRep && !c.open ? '#/o/choose' : `#/placement/${tr}`);
+// "Each tab gets its own rating: Middlegames in 47 more puzzles · Openings in 60 · Endgames in 90."
+function placementLine(cal) {
+  const left = Object.keys(TRACKS).filter((t) => !cal[t].done).map((t) => [t, Math.max(0, cal[t].total - cal[t].have)]).sort((a, b) => a[1] - b[1]);
+  if (!left.length) return '';
+  const parts = left.map(([t, n], i) => `${TRACKS[t].label} in ${n}${i === 0 ? ` more puzzle${n === 1 ? '' : 's'}` : ''}`);
+  return `Each tab gets its own rating: ${parts.join(' · ')}. After ${PROV_MIN} puzzles in a tab you see a provisional one (like ~1450?).`;
+}
 function welcomePanel(cal) {
   const tabs = Object.keys(TRACKS);
   const have = sum(tabs.map((t) => cal[t].have));
@@ -3913,7 +3938,7 @@ function welcomePanel(cal) {
     ${infoIcon('placement', 'Your first puzzles in each tab place your rating. Ladder puzzles don’t count until you’re placed.')}
     <div class="hw-head"><img class="hw-logo" src="brand/logo-128.png" width="64" height="64" alt="" aria-hidden="true">
       <div><h2>${have ? 'Rating Placement' : 'Welcome to the Tactics Forger'}</h2>
-      <p>Solve ${total} puzzles to get your initial rating. Go at your own pace — your progress is saved.</p></div></div>
+      <p>${placementLine(cal)} Go at your own pace — your progress is saved.</p></div></div>
     <div class="hw-total"><span><b>${have}</b> / ${total} puzzles attempted</span>
       <div class="rr-bar"><div style="width:${have ? Math.max(1.5, (have / total) * 100) : 0}%"></div></div></div>
     <div class="cat-cards">${tabs.map((tr, i) => catCard(tr, i, next)).join('')}</div>
@@ -3933,9 +3958,9 @@ function catRank(tr) {
 // note: the next-update line, shown at the bottom of the card (the dashboard has no Ratings heading).
 function overallHero(note = '') {
   const ov = overallRating();
-  const part = (tr) => `<span><span class="ovh-name">${TRACKS[tr].label}</span> <b style="color:${CAT_LOOK[tr].color}">${trackRating(tr).calibrated ? trackRating(tr).rating : '–'}</b></span>`;
+  const part = (tr) => `<span><span class="ovh-name">${TRACKS[tr].label}</span> <b style="color:${CAT_LOOK[tr].color}"${trackRating(tr).calibrated ? '' : ` title="${PROV_TIP}"`}>${ratingText(tr)}</b></span>`;
   return `<div class="ov-hero" title="Overall rating: the average of your three tab ratings">
-    <small>Overall rating</small><b class="ovh-num">${ov ?? '–'}</b>
+    <small>Overall rating</small><b class="ovh-num">${ov ?? overallText()}</b>
     <div class="ovh-parts">${Object.keys(TRACKS).map(part).join('<i>·</i>')}</div>${note}</div>`;
 }
 // "Ratings update every Friday morning · next in 3 days · 42 puzzles count then".
