@@ -8,7 +8,21 @@ const mocks = vi.hoisted(() => ({ dynamoSend: vi.fn(), getUser: vi.fn() }));
 vi.mock('../directoryService/database', () => ({
     dynamo: { send: mocks.dynamoSend },
     getUser: mocks.getUser,
+    USER_TABLE: 'test-users',
 }));
+
+/** Accounts per cohort, as the users table's cohort index returns them. */
+const users: Record<string, object[]> = {
+    NO_COHORT: [
+        {
+            username: 'guideuser',
+            email: 'a@EXAMPLE.com',
+            createdAt: '2026-12-19T00:00:00Z',
+            subscriptionStatus: 'SUBSCRIBED',
+            subscriptionTier: 'BASIC',
+        },
+    ],
+};
 
 /** The items stored under each hash key of the lead table. */
 const table: Record<string, object[]> = {
@@ -78,14 +92,20 @@ beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mocks.getUser.mockReset().mockResolvedValue({ username: 'admin', isAdmin: true });
     mocks.dynamoSend.mockReset().mockImplementation((command: { input: object }) => {
-        const input = command.input as { ExpressionAttributeValues: { ':hash': { S: string } } };
-        const items = table[input.ExpressionAttributeValues[':hash'].S] ?? [];
+        const input = command.input as {
+            IndexName?: string;
+            ExpressionAttributeValues: Record<string, { S: string }>;
+        };
+        const items =
+            input.IndexName === 'CohortIdx'
+                ? (users[input.ExpressionAttributeValues[':cohort'].S] ?? [])
+                : (table[input.ExpressionAttributeValues[':hash'].S] ?? []);
         return Promise.resolve({ Items: items.map((item) => marshall(item)) });
     });
 });
 
 describe('admin landing pages', () => {
-    it('lists sign-ups per page and runs newest first, with emails matched by visitor', async () => {
+    it('lists sign-ups with their accounts, and runs newest first with emails matched by visitor', async () => {
         const result = await call();
         expect(result.statusCode).toBe(200);
         const body = JSON.parse(result.body ?? '{}');
@@ -101,7 +121,14 @@ describe('admin landing pages', () => {
             source: 'youtube',
             details: { overall: 1400, opening: 1400, visitorId: 'visitor-aaaaaaaa' },
         });
+        expect(body.signups.TACTICS_ASSESSMENT[0].account).toEqual({
+            username: 'guideuser',
+            createdAt: '2026-12-19T00:00:00Z',
+            subscriptionStatus: 'SUBSCRIBED',
+            subscriptionTier: 'BASIC',
+        });
         expect(body.signups.LIVE_CLASS[0].email).toBe('class@example.com');
+        expect(body.signups.LIVE_CLASS[0].account).toBeUndefined();
         expect(body.signups.RUSH_DEMO).toEqual([]);
     });
 
