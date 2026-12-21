@@ -23,6 +23,10 @@ const miniRing = (f) => {
 // ---- Rules -------------------------------------------------------------
 const SET_SIZE = 10;
 const PASS_SCORE = 8; // first-try solves needed to clear a set
+// Sets you left partway, by "<session key>#<set>": where you were, so opening the set again picks
+// up there (see playRun's run.resume). Cleared when the set is finished.
+const openSetId = (sk, flat) => `${sk}#${flat}`;
+const openSet = (sk, flat) => progress.openSets?.[openSetId(sk, flat)] ?? null;
 const starsFor = (score) => (score >= 10 ? 3 : score >= 9 ? 2 : score >= PASS_SCORE ? 1 : 0);
 const SET_CLEAR_XP = 50;
 const PERFECT_XP = 100;
@@ -2190,7 +2194,7 @@ function nextUpBox() {
   if (!n) return '';
   return `<div class="rr-up" style="--cat:${CAT_LOOK[track].color}">
     <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span>
-    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">Continue solving</a>
+    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : 'Continue solving'}</a>
   </div>`;
 }
 // Top of the Middlegames / Endgames page: one button that picks up where you left off.
@@ -2200,7 +2204,7 @@ function continueBar() {
   return `<section class="continue-bar" style="--cat:${CAT_LOOK[track].color}">
     <span class="cc-icon">${CAT_LOOK[track].icon}</span>
     <div class="cb-text"><small>Next up</small><b>${esc(n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span></div>
-    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${solvedCount(track) ? 'Continue solving' : 'Start solving'}</a>
+    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : solvedCount(track) ? 'Continue solving' : 'Start solving'}</a>
   </section>`;
 }
 function showHome() {
@@ -5740,11 +5744,12 @@ async function showLadder(key) {
       const wait = st ? 0 : waitLeft(tp, f);
       const state = st ? 'done' : wait ? 'wait' : f === here ? 'next' : 'open';
       const known = theme.sets[f].puzzles.filter((pz) => isSolved(pz.id)).length;
-      const node = el(`<button class="node ${state}"
-        title="Set ${theme.sets[f].n + 1} · ${b.min}–${b.max} · ${known}/${theme.sets[f].puzzles.length} puzzles solved${wait ? ` · practice only, clear it in ${fmtWait(wait)}` : ''}">
+      const open = openSet(sessionKey(key), f);
+      const node = el(`<button class="node ${state} ${open ? 'resume' : ''}"
+        title="Set ${theme.sets[f].n + 1} · ${b.min}–${b.max} · ${open ? `in progress, ${open.idx}/${theme.sets[f].puzzles.length} done · ` : ''}${known}/${theme.sets[f].puzzles.length} puzzles solved${wait ? ` · practice only, clear it in ${fmtWait(wait)}` : ''}">
         <span class="node-n">${theme.sets[f].n + 1}</span>
-        <span class="node-stars">${st ? starStr(st) : state === 'next' ? 'GO' : state === 'wait' ? ICON.lock : ''}</span>
-        ${known && !st ? `<span class="node-known">${known}/${theme.sets[f].puzzles.length}</span>` : ''}
+        <span class="node-stars">${open ? `${open.idx}/${theme.sets[f].puzzles.length}` : st ? starStr(st) : state === 'next' ? 'GO' : state === 'wait' ? ICON.lock : ''}</span>
+        ${known && !st && !open ? `<span class="node-known">${known}/${theme.sets[f].puzzles.length}</span>` : ''}
       </button>`);
       node.onclick = () => (location.hash = hrefPlay(key, f));
       wrap.append(node);
@@ -5964,25 +5969,37 @@ async function showPlay(key, flat) {
   // Puzzles an admin removed are skipped and count as solved, so the set is still out of 10.
   const removedN = set.puzzles.length - livePuzzles(set.puzzles).length;
   const setPuzzles = livePuzzles(set.puzzles).map((p) => ({ ...p, key, track: tr }));
+  const sk = sessionKey(key);
+  const oid = openSetId(sk, flat);
+  let resume = openSet(sk, flat);
+  // Only if it's still the same puzzles (an admin may have removed one since).
+  if (resume && (resume.ids?.join() !== setPuzzles.map((p) => p.id).join() || !(resume.idx < setPuzzles.length))) {
+    delete progress.openSets[oid];
+    resume = null;
+  }
   playRun({
     mode: 'set',
     puzzles: setPuzzles,
+    resume,
+    save: (st) => { (progress.openSets ??= {})[oid] = st; saveProgress(); },
     backHref: hrefTheme(key),
     backLabel: '', // the title links back to the ladder
     head: `<a class="set-name" href="${hrefTheme(key)}" title="Back to the ${esc(theme.name)} ladder"><span class="set-back" aria-hidden="true">‹</span><h2>${esc(theme.name)}</h2></a>
       ${waitMs ? `<div class="wait-badge" title="You missed this set. Play it as much as you like; it can be cleared again in ${fmtWait(waitMs)}.">Practice only · clear it in ${fmtWait(waitMs)}</div>` : ''}
       ${tryingAhead && !waitMs ? `<div class="ahead-badge" title="You've skipped ahead of sets you haven't cleared. Clearing this one saves its stars and fills your ring; the lower sets stay open.">Trying ahead</div>` : ''}
+      ${resume ? `<div class="resume-badge" title="You left this set partway; your results so far are kept.">Resumed · ${resume.idx}/${setPuzzles.length} done</div>` : ''}
       <div class="set-sub"><b>${set.min}–${set.max}</b> · Stage ${set.band + 1}/${theme.bands.length} · Set ${set.n + 1}/${theme.sets.filter((s) => s.band === set.band).length}${known ? ` · <span class="known-note" title="Puzzles you've solved before are underlined in the progress row.">${known}/${set.puzzles.length} seen before</span>` : ''}</div>`,
     progress: `<div class="theme-progress">
         <div class="tp-row"><span>Sets cleared</span><span>${cleared}/${theme.sets.length}</span></div>
         <div class="bar"><div style="width:${pct(cleared, theme.sets.length)}%"></div></div>
       </div>`,
-    rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : '',
+    rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : 'Your place is saved after every puzzle: you can leave and pick up where you left off.',
     passScore: PASS_SCORE - removedN,
     finish: finishSet,
   });
 
   function finishSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
+    if (progress.openSets) delete progress.openSets[oid];
     const score = results.filter(Boolean).length + removedN;
     const prev = tp.stars[flat] || 0;
     const practice = waitMs > 0 && prev === 0; // started while waiting: can't clear it this time
@@ -6237,10 +6254,12 @@ function showDailyLimit() {
 function playRun(run) {
   if (dailyLimitReached()) return showDailyLimit();
   const N = run.puzzles.length;
-  const snapAtStart = ratingSnap();
-  const solvedAtStart = solvedCount();
-  const results = Array(N).fill(null);
-  let idx = 0;
+  // A set you left partway carries on from where you were (run.resume is what run.save kept).
+  const saved = run.resume;
+  const snapAtStart = saved?.snap ?? ratingSnap();
+  const solvedAtStart = saved?.solvedAtStart ?? solvedCount();
+  const results = saved ? saved.results.slice() : Array(N).fill(null);
+  let idx = saved?.idx ?? 0;
   if (new URLSearchParams(location.search).has('test')) window.__run = { run, idx: () => idx };
 
   const page = el(`<div class="play">
@@ -6402,23 +6421,31 @@ function playRun(run) {
 
   let chess, moves, ply, player, failed, done, tStart, tDecided, recorded;
   // Timing: one "run" per attempt at this set.
-  const runId = Date.now();
-  const runStart = Date.now();
-  const puzzleMs = [];
+  const runId = saved?.runId ?? Date.now();
+  const runStart = saved?.runStart ?? Date.now();
+  const puzzleMs = saved ? saved.puzzleMs.slice() : [];
   let tTurn = 0; // when it last became your turn
   let moveLog = [];
   let idleMark = 0;
   let sawSolution = false;
-  let newlySolved = 0;
-  let newBests = 0;
+  let newlySolved = saved?.newlySolved ?? 0;
+  let newBests = saved?.newBests ?? 0;
   let solvedLine = false;
+  // Saves your place in a set (after each puzzle, and as soon as the current one is missed, so
+  // leaving and coming back can't undo a miss).
+  const keepPlace = (missIdx = null) => run.save?.({
+    ids: run.puzzles.map((p) => p.id), idx, results, puzzleMs, runId, runStart,
+    snap: snapAtStart, solvedAtStart, newlySolved, newBests, missIdx, at: Date.now(),
+  });
+  // Set time is solving time: the puzzles' own times, not time away or on a pause screen.
+  const solvingMs = () => sum(puzzleMs) + (!recorded && tStart && ply > 0 ? (tEnd ?? performance.now()) - tStart : 0);
   let tEnd = null;
   const $clock = page.querySelector('#clock');
   const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
   const tick = () => {
     if (!$clock.isConnected) return;
     const pz = tStart && ply > 0 ? (tEnd ?? performance.now()) - tStart : 0;
-    $clock.innerHTML = `<span title="Time on this run">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(Date.now() - runStart)}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
+    $clock.innerHTML = `<span title="Solving time on this ${run.mode === 'set' ? 'set' : 'run'} (time away doesn't count)">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(solvingMs())}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
   };
   ticker = setInterval(tick, 200);
   tick();
@@ -6461,6 +6488,7 @@ function playRun(run) {
     moveLog = [];
     sawSolution = false;
     solvedLine = false;
+    if (saved?.missIdx === idx && results[idx] === false) failed = true; // missed before you left: still a miss
     player = chess.turn() === 'w' ? 'black' : 'white';
     cg.cancelPremove();
     // You can pick up a piece before the opponent's first move too.
@@ -6468,7 +6496,7 @@ function playRun(run) {
     renderPips();
     // Only the theme name, where the run mixes themes (custom, review). Placement gives no hints.
     $meta.innerHTML = ['practice', 'review', 'retry'].includes(run.mode) ? esc(themeName(sessionKey(p.key, p.track))) : '';
-    status('', `<span class="dot ${player}"></span> <b>${player === 'white' ? 'White' : 'Black'} to play</b>`);
+    status('', `<span class="dot ${player}"></span> <b>${player === 'white' ? 'White' : 'Black'} to play</b>${failed ? ' <small>· you missed this one before leaving, so it counts as a miss</small>' : ''}`);
     controls([]);
     later(playComputer, 550);
   }
@@ -6537,6 +6565,7 @@ function playRun(run) {
         combo = 0;
         results[idx] = false;
         renderPips();
+        keepPlace(idx);
       }
       playSound('move');
       status('bad', `✗ Not the move. Try again, or see the solution.`);
@@ -6630,6 +6659,7 @@ function playRun(run) {
       combo = 0;
       results[idx] = false;
       renderPips();
+      keepPlace(idx);
     }
     done = true;
     sawSolution = true;
@@ -6659,10 +6689,11 @@ function playRun(run) {
     if (idx < N) {
       // An adaptive run (the placement test) picks each next puzzle from the answers so far.
       if (run.pick) run.puzzles[idx] = run.pick(idx, results.slice(0, idx), run.puzzles.slice(0, idx));
+      keepPlace();
       return startPuzzle();
     }
     const out = {
-      results, puzzleMs, runId, runStart, runMs: Date.now() - runStart,
+      results, puzzleMs, runId, runStart, runMs: sum(puzzleMs),
       snapAtStart, newlySolved, newBests, solvedAtStart,
     };
     // Set runs clear their own set. Any other run (Review, Custom, Top Puzzles, placement...) also
