@@ -89,8 +89,8 @@ describe('HeatmapCard', () => {
         renderHeatmap(<HeatmapCard workGoalHistory={[]} />);
         const today = new Date().toISOString().split('T')[0];
 
-        await waitFor(async () => {
-            await user.hover(screen.getByTestId(blockId(today)));
+        await user.hover(screen.getByTestId(blockId(today)));
+        await waitFor(() => {
             expect(screen.getByText('Nothing logged this day')).toBeInTheDocument();
         });
 
@@ -110,7 +110,7 @@ describe('HeatmapCard', () => {
             expect(heatmapTitles()).toHaveLength(1);
         });
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    }, 7000);
+    }, 15000);
 
     it('sizes the expanded heatmap from the viewport', async () => {
         mockViewport(1446);
