@@ -109,6 +109,8 @@ function apiError(status: number) {
     });
 }
 
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+
 beforeEach(() => {
     window.localStorage.clear();
     // Only the date is faked, so the flow's short timers and waitFor still run.
@@ -126,6 +128,7 @@ beforeEach(() => {
         },
     );
     Element.prototype.scrollIntoView = vi.fn();
+
     mocks.auth = { status: 'Unauthenticated', user: undefined };
     mocks.post.mockReset();
     mocks.post.mockResolvedValue({ data: null });
@@ -136,6 +139,9 @@ afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
+    if (originalScrollIntoView) {
+        Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView);
+    }
 });
 
 async function pick(question: string, answer: string | RegExp) {

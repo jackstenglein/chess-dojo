@@ -288,6 +288,7 @@ describe('ResizableContainer side panels', () => {
     });
     afterEach(() => {
         cleanup();
+        vi.restoreAllMocks();
     });
 
     beforeEach(() => {

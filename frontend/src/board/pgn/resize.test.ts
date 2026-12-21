@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
     getBarsHiddenSizes,
     getNewSizes,
@@ -6,6 +6,14 @@ import {
     resizeSidePanel,
     RESTORE_GUTTER_WIDTH,
 } from './resize';
+
+const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+
+afterEach(() => {
+    if (originalInnerHeight) {
+        Object.defineProperty(window, 'innerHeight', originalInnerHeight);
+    }
+});
 
 describe('collapsible panel sizing', () => {
     beforeEach(() => {

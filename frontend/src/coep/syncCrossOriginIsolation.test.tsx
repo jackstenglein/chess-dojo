@@ -17,6 +17,10 @@ describe('syncCrossOriginIsolation', () => {
     afterEach(() => {
         sessionStorage.clear();
         vi.restoreAllMocks();
+        Object.defineProperty(window, 'crossOriginIsolated', {
+            configurable: true,
+            value: false,
+        });
     });
 
     it('reloads when a video page is still isolated', () => {
@@ -55,6 +59,10 @@ describe('useCoepMode', () => {
     afterEach(() => {
         sessionStorage.clear();
         vi.restoreAllMocks();
+        Object.defineProperty(window, 'crossOriginIsolated', {
+            configurable: true,
+            value: false,
+        });
     });
 
     it('waits to reload until the course page leaves the pending state', () => {

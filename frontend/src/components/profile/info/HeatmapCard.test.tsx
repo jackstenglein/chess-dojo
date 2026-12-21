@@ -1,6 +1,5 @@
 import { User } from '@/database/user';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeatmapCard, MIN_BLOCK_SIZE, getBlockSize } from './HeatmapCard';
 import { blockId, makeUser, renderHeatmap } from './heatmapTestUtils';
@@ -84,15 +83,13 @@ describe('HeatmapCard', () => {
     }
 
     it('expands from the card background and leaves days, buttons, and popups alone', async () => {
-        const user = userEvent.setup();
-
         renderHeatmap(<HeatmapCard workGoalHistory={[]} />);
         const today = new Date().toISOString().split('T')[0];
 
-        await waitFor(async () => {
-            await user.hover(screen.getByTestId(blockId(today)));
-            expect(screen.getByText('Nothing logged this day')).toBeInTheDocument();
-        });
+        fireEvent.mouseOver(screen.getByTestId(blockId(today)));
+        expect(
+            await screen.findByText('Nothing logged this day', {}, { timeout: 5000 }),
+        ).toBeInTheDocument();
 
         // The day popup is modal and hides the card from the accessibility tree.
         fireEvent.click(screen.getByTestId('heatmap-settings-button'));
