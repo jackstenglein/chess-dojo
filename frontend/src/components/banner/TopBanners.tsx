@@ -1,4 +1,5 @@
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { JanuaryBanner } from '@/components/january/JanuaryBanner';
 import { isFree } from '@/database/user';
 import {
     isSiteContentAdmin,
@@ -52,7 +53,12 @@ export function TopBanners() {
 
     return (
         <Box ref={ref} data-testid='top-banners'>
-            {!hidden && banners}
+            {!hidden && (
+                <>
+                    <JanuaryBanner />
+                    {banners}
+                </>
+            )}
         </Box>
     );
 }

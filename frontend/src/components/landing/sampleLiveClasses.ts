@@ -16,7 +16,7 @@ export const landingLiveClasses: LiveClass[] = [
         cohortRange: '0-1200',
         tags: ['Middlegame', '17 Recordings'],
         description:
-            'Learn to play the Najdorf intuitively, focusing on the main ideas, without needing to memorize lines.',
+            "Irving Chernev's book Logical Chess Move by Move is a fantastic first book of strategy. In this class, GM Jesse Kraai goes through each game in detail, explaining the key ideas and concepts that led to the final result.",
         imageUrl:
             'https://chess-dojo-images.s3.us-east-1.amazonaws.com/live-classes/logical-chess-2.webp',
         recordings: [
@@ -60,8 +60,7 @@ export const landingLiveClasses: LiveClass[] = [
         teacher: 'GM Josh Friedel',
         cohortRange: '1100+',
         tags: ['Middlegame', '22 Recordings'],
-        description:
-            'Learn to play the Najdorf intuitively, focusing on the main ideas, without needing to memorize lines.',
+        description: 'Learn how to make plans in the middlegame with GM Josh Friedel.',
         imageUrl:
             'https://chess-dojo-images.s3.us-east-1.amazonaws.com/live-classes/middlegame_decisions.webp',
         recordings: [

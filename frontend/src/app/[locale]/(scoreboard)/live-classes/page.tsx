@@ -4,13 +4,32 @@ import LiveClassesPage from './LiveClassesPage';
 
 export const metadata: Metadata = {
     title: 'ChessDojo Live Classes',
-    description: 'Live chess classes streamed weekly by the ChessDojo senseis.',
+    description:
+        'Six live chess classes a week with GMs and IMs, with homework, recordings and a team at your rating.',
 };
 
-export default function Page() {
+function first(value: string | string[] | undefined): string | undefined {
+    return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * The page changes with the date (the January Starter Cohort opens and closes), so the
+ * server passes its clock down and the browser's clock takes over from there.
+ */
+export default async function Page({
+    searchParams,
+}: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+    const params = await searchParams;
+
     return (
         <Suspense>
-            <LiveClassesPage />
+            <LiveClassesPage
+                serverNow={Date.now()}
+                serverAt={first(params.at)}
+                angle={first(params.angle)}
+            />
         </Suspense>
     );
 }

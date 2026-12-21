@@ -1,4 +1,5 @@
 import { RequestSnackbar } from '@/api/Request';
+import { JanuaryNoteCard } from '@/components/january/JanuaryNoteCard';
 import { isFree, User } from '@/database/user';
 import { Box, Stack } from '@mui/material';
 import { createContext, useEffect, useMemo, useState } from 'react';
@@ -112,6 +113,8 @@ export function TrainingPlanTab({ user }: { user: User }) {
                 }}
             >
                 <RequestSnackbar request={trainingPlan.request} />
+
+                {trainingPlan.isCurrentUser && <JanuaryNoteCard user={user} />}
 
                 <TrainingPlanContext value={trainingPlan}>
                     <FreePlanDraftContext value={freePlanDraft}>

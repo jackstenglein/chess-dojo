@@ -50,12 +50,12 @@ export const LandingPage = () => {
     return (
         <Box sx={{ '--stats-height': '100px' }}>
             <MainLanding />
-            <Features />
             <LiveClasses />
+            <Senseis />
             <TestimonialSection />
+            <Features />
             <Community />
             <Pricing />
-            <Senseis />
 
             <Box
                 sx={{

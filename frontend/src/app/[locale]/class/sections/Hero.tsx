@@ -31,11 +31,6 @@ const slowPush = keyframes`
     to { transform: scale(1.14) translateY(-1.5%); }
 `;
 
-const drawStroke = keyframes`
-    from { stroke-dashoffset: 1; }
-    to { stroke-dashoffset: 0; }
-`;
-
 const nudge = keyframes`
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(5px); }
@@ -149,40 +144,8 @@ export function Hero({
                         Stuck at the same rating?
                         <br />
                         See how Dojo members{' '}
-                        <Box component='span' sx={{ position: 'relative', whiteSpace: 'nowrap' }}>
-                            <Box component='span' sx={{ color: ORANGE }}>
-                                get moving again
-                            </Box>
-                            <Box
-                                component='svg'
-                                aria-hidden
-                                viewBox='0 0 600 22'
-                                preserveAspectRatio='none'
-                                sx={{
-                                    position: 'absolute',
-                                    left: 0,
-                                    right: 0,
-                                    bottom: { xs: '-0.2em', md: '-0.22em' },
-                                    width: 1,
-                                    height: '0.22em',
-                                    overflow: 'visible',
-                                }}
-                            >
-                                <Box
-                                    component='path'
-                                    d='M4 15 C 120 5, 260 3, 330 7 S 520 12, 596 6'
-                                    pathLength={1}
-                                    fill='none'
-                                    stroke={ORANGE}
-                                    strokeWidth={5}
-                                    strokeLinecap='round'
-                                    vectorEffect='non-scaling-stroke'
-                                    sx={{
-                                        strokeDasharray: 1,
-                                        animation: `${drawStroke} 1100ms ${EASE_OUT} 500ms both`,
-                                    }}
-                                />
-                            </Box>
+                        <Box component='span' sx={{ color: ORANGE, whiteSpace: 'nowrap' }}>
+                            get moving again
                         </Box>
                     </Typography>
                     <Body
