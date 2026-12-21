@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailText, inLastDays, pageSummaries, testSummaries } from './landingStats';
+import { detailText, inLastDays, pageSummaries, planText, testSummaries } from './landingStats';
 
 const run = (test: string, rating: number, email?: string, createdAt = '2026-12-18T00:00:00Z') => ({
     visitorId: 'visitor-aaaaaaaa',
@@ -46,6 +46,11 @@ describe('landing page stats', () => {
             signups: {
                 TACTICS_ASSESSMENT: [
                     { email: 'a@example.com', createdAt: '2026-12-18T00:00:00Z', details: {} },
+                    {
+                        email: 'b@example.com',
+                        details: {},
+                        account: { username: 'b', subscriptionStatus: 'NOT_SUBSCRIBED' },
+                    },
                 ],
                 RUSH_DEMO: [],
                 LIVE_CLASS: [],
@@ -55,7 +60,14 @@ describe('landing page stats', () => {
             tacticsRuns: [run('openings', 1400)],
         });
         expect(summaries).toHaveLength(5);
-        expect(summaries[0]).toMatchObject({ total: 1, lastWeek: 1, runs: 1, runsLastWeek: 1 });
+        expect(summaries[0]).toMatchObject({
+            total: 2,
+            lastWeek: 1,
+            accounts: 1,
+            subscribed: 0,
+            runs: 1,
+            runsLastWeek: 1,
+        });
         expect(summaries[1].runs).toBeUndefined();
     });
 
@@ -66,5 +78,20 @@ describe('landing page stats', () => {
                 details: { overall: 1400, visitorId: 'v', code: 'TACTICS20', scores: [3, 5] },
             }),
         ).toBe('overall: 1400 · scores: [3,5]');
+    });
+
+    it('says whether a sign-up made an account and pays', () => {
+        const signup = (account?: { subscriptionStatus: string; subscriptionTier?: string }) => ({
+            email: 'a@example.com',
+            details: {},
+            account: account && { username: 'a', ...account },
+        });
+        expect(planText(signup())).toBe('No account');
+        expect(planText(signup({ subscriptionStatus: 'NOT_SUBSCRIBED' }))).toBe('Free');
+        expect(planText(signup({ subscriptionStatus: 'CANCELED' }))).toBe('Canceled');
+        expect(
+            planText(signup({ subscriptionStatus: 'SUBSCRIBED', subscriptionTier: 'GAME_REVIEW' })),
+        ).toBe('Paid · Game Review');
+        expect(planText(signup({ subscriptionStatus: 'SUBSCRIBED' }))).toBe('Paid');
     });
 });
