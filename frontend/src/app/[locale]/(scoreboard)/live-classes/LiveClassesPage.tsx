@@ -18,8 +18,9 @@ import { MemberVoices } from '@/components/january/MemberVoices';
 import { getJanuaryAngle, getJanuaryAudience, getJanuaryPhase } from '@/components/january/promo';
 import { trackJanuary } from '@/components/january/track';
 import { useJanuaryNow } from '@/components/january/useJanuaryNow';
-import { useJanuaryUser } from '@/components/january/useJanuaryUser';
+import { useJanuaryUser, useUserPending } from '@/components/january/useJanuaryUser';
 import { Link } from '@/components/navigation/Link';
+import LoadingPage from '@/loading/LoadingPage';
 import {
     getSubscriptionTier,
     SubscriptionTier,
@@ -74,6 +75,8 @@ export interface LiveClassesPageProps {
     serverAt?: string;
     /** The ?angle= of the link that brought the visitor: gift or resolution. */
     angle?: string;
+    /** Whether the request carried a sign-in session. */
+    hasSession?: boolean;
 }
 
 /**
@@ -81,8 +84,14 @@ export interface LiveClassesPageProps {
  * which carries the January Starter Cohort offer while it runs. Members who already
  * have live classes get their week and the class list.
  */
-export default function LiveClassesPage({ serverNow, serverAt, angle }: LiveClassesPageProps) {
+export default function LiveClassesPage({
+    serverNow,
+    serverAt,
+    angle,
+    hasSession,
+}: LiveClassesPageProps) {
     const user = useJanuaryUser();
+    const pending = useUserPending(hasSession);
     const now = useJanuaryNow(serverNow, serverAt);
     const phase = now ? getJanuaryPhase(now) : 'before';
     const audience = getJanuaryAudience(user);
@@ -96,10 +105,14 @@ export default function LiveClassesPage({ serverNow, serverAt, angle }: LiveClas
     const variant: HeroVariant = cohortOffer ? januaryAngle : memberOffer ? 'member' : 'evergreen';
 
     useEffect(() => {
-        if (variant !== 'evergreen') {
+        if (!pending && variant !== 'evergreen') {
             trackJanuary('view', { placement: 'hub', angle: januaryAngle, audience });
         }
-    }, [variant, januaryAngle, audience]);
+    }, [pending, variant, januaryAngle, audience]);
+
+    if (pending) {
+        return <LoadingPage />;
+    }
 
     if (hasLiveClasses) {
         return (
