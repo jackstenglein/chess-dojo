@@ -1251,6 +1251,10 @@ html.embed .nav { margin-left: 0; }
   .play-side .status { min-height: 48px; height: 48px; font-size: 14px; display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; white-space: nowrap; overflow: hidden; }
   .play-side .status small { display: none; }
   .play-side .status .pz-tag { font-size: 11px; padding: 1px 6px; }
+  /* The one-time pause question needs its own lines */
+  .play-side .status:has(.pause-ask) { height: auto; flex-wrap: wrap; white-space: normal; overflow: visible; }
+  .play-side .status .pause-ask { flex: 1 0 100%; margin-top: 2px; }
+  .play-side .status .pause-ask small { display: block; }
 }
 /* Phones: no resize handle. The board already fills the width, and the handle would sit on the
    corner square where it gets in the way of moving a piece. */
