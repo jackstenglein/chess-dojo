@@ -1247,8 +1247,8 @@ html.embed .nav { margin-left: 0; }
 .rv-side { align-items: center; }
 .rv-side[hidden] { display: none; }
 .rv-lbl { font-size: 12px; color: var(--muted); margin-right: 4px; }
-/* Phones: the calibration strip makes way for the puzzle while you solve. */
-@media (max-width: 700px) { html:has(.play-board) .cal-strip { display: none; } }
+/* Phones: the calibration strip makes way for the puzzle while you solve, and for the results. */
+@media (max-width: 700px) { html:has(.play-board, .res-list) .cal-strip { display: none; } }
 .rv-nav { display: flex; justify-content: center; gap: 6px; }
 .rv-moves { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .rv-mv { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }
