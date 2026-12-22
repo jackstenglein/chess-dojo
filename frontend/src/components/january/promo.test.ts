@@ -5,6 +5,7 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { describe, expect, it } from 'vitest';
 import {
+    formatSeminarDay,
     formatSeminarTime,
     getJanuaryAngle,
     getJanuaryAudience,
@@ -172,19 +173,24 @@ describe('seminars', () => {
     const [first] = JANUARY_SEMINARS;
 
     it('formats the start in the given time zone', () => {
-        expect(formatSeminarTime(first, 'America/New_York')).toBe('Sun, Jan 3, 12:00 PM');
-        expect(formatSeminarTime(first, 'Europe/Warsaw')).toBe('Sun, Jan 3, 6:00 PM');
+        expect(formatSeminarTime(first, 'America/New_York')).toBe('Mon, Jan 4, 10:00 AM');
+        expect(formatSeminarTime(first, 'Europe/Warsaw')).toBe('Mon, Jan 4, 4:00 PM');
+    });
+
+    it('names the day it falls on for the viewer', () => {
+        expect(formatSeminarDay(first, 'America/New_York')).toBe('Monday');
+        expect(formatSeminarDay(first, 'Asia/Tokyo')).toBe('Tuesday');
     });
 
     it('builds a Google Calendar link with the start and end in UTC', () => {
         const url = new URL(seminarGoogleCalendarUrl(first));
-        expect(url.searchParams.get('dates')).toBe('20270103T170000Z/20270103T180000Z');
+        expect(url.searchParams.get('dates')).toBe('20270104T150000Z/20270104T160000Z');
     });
 
     it('builds an .ics event with the same times', () => {
         const ics = seminarIcs(first);
-        expect(ics).toContain('DTSTART:20270103T170000Z');
-        expect(ics).toContain('DTEND:20270103T180000Z');
+        expect(ics).toContain('DTSTART:20270104T150000Z');
+        expect(ics).toContain('DTEND:20270104T160000Z');
         expect(ics.startsWith('BEGIN:VCALENDAR')).toBe(true);
     });
 });
