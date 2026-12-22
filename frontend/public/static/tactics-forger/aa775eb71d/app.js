@@ -6092,10 +6092,10 @@ function retryPuzzles(puzzles, { title = 'Retry missed', back = returnPoint() } 
     },
   });
 }
-// A finished run's puzzles, one row each with misses first, like Dojo Rush's results. A row opens
+// A finished run's puzzles, one row each in the order played. A row opens
 // the puzzle for review (with Try again); Retry missed replays the misses as practice.
 function resultListHtml(puzzles, results, ms) {
-  const rows = puzzles.map((p, i) => ({ p, i, ok: !!results[i], t: ms[i] })).sort((a, b) => a.ok - b.ok || a.i - b.i);
+  const rows = puzzles.map((p, i) => ({ p, i, ok: !!results[i], t: ms[i] }));
   const missed = results.filter((x) => !x).length;
   return `<div class="res-list">
     <div class="res-head"><span>${missed ? `${missed} missed · tap a puzzle to review it` : 'Tap a puzzle to review it'}</span>
