@@ -43,17 +43,17 @@ export interface JanuarySeminar {
     host: string;
 }
 
-/** The two live orientation seminars for the cohort. */
+/** The two live orientation seminars for the cohort, both at 10:00 am US Eastern. */
 export const JANUARY_SEMINARS: JanuarySeminar[] = [
     {
         id: 'orientation-1',
-        startsAt: '2027-01-03T17:00:00.000Z',
+        startsAt: '2027-01-04T15:00:00.000Z',
         minutes: 60,
         host: 'GM Jesse Kraai',
     },
     {
         id: 'orientation-2',
-        startsAt: '2027-01-05T18:00:00.000Z',
+        startsAt: '2027-01-05T15:00:00.000Z',
         minutes: 60,
         host: 'GM Jesse Kraai',
     },
@@ -180,7 +180,7 @@ export function getJanuaryNote(
     }
 }
 
-/** Formats a seminar's start in the viewer's own time zone, e.g. "Sun, Jan 3, 6:00 PM". */
+/** Formats a seminar's start in the viewer's own time zone, e.g. "Mon, Jan 4, 4:00 PM". */
 export function formatSeminarTime(seminar: JanuarySeminar, timeZone?: string): string {
     return new Intl.DateTimeFormat('en-US', {
         weekday: 'short',
@@ -217,8 +217,15 @@ export function seminarGoogleCalendarUrl(seminar: JanuarySeminar): string {
     return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+/** The seminar's weekday in the viewer's own time zone, e.g. "Monday". */
+export function formatSeminarDay(seminar: JanuarySeminar, timeZone?: string): string {
+    return new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone }).format(
+        new Date(seminar.startsAt),
+    );
+}
+
 /** When the seminar events were written, which calendars read as the event's version. */
-const SEMINAR_STAMP = '20261220T000000Z';
+const SEMINAR_STAMP = '20261222T000000Z';
 
 function icsText(value: string): string {
     return value.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1');
