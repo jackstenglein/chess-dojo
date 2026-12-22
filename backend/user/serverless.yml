@@ -316,6 +316,22 @@ functions:
           - dynamodb:UpdateItem
         Resource: ${param:UsersTableArn}
 
+  adminPutRoles:
+    handler: admin/roles/main.go
+    events:
+      - httpApi:
+          path: /admin/user/{username}/roles
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+        Resource: ${param:UsersTableArn}
+
   getByDiscordId:
     handler: get/discord/main.go
     events:
