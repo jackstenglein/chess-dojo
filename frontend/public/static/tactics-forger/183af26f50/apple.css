@@ -811,6 +811,8 @@ input, textarea { caret-color: var(--accent); }
   .hub-board .lb .you { font-size: 10px; }
   /* No room for the accuracy columns too: they'd squeeze the names to nothing */
   .hub-board .lb .lb-acc { display: none !important; }
+  /* Cohort: just the badge (the range is in its tooltip), or it runs into Overall */
+  .hub-board .lb .lb-coh-t { display: none; }
 }
 @media (max-width: 640px) {
   /* Full leaderboard: every column, scroll sideways with the name pinned */
