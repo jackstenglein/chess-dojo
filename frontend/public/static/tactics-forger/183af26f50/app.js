@@ -150,6 +150,23 @@ function saveProgress() {
   if (cloud.ready) cloudSaveSoon();
 }
 let progress = loadProgress();
+// Where a ladder starts for you: placement's floor, your Rating start, and once the tab is rated
+// the set around your rating (as Continue solving picks it). Sets below it stay open.
+function ladderStart(meta, tp, tr = track) {
+  let s = tp?.floor ?? 0;
+  const sr = tr !== 'tactics' ? progress.start?.[tr]?.rating : null;
+  if (sr != null) { let f = 0; for (const [min, n] of meta.bandSets) if (min < sr) f += n; s = Math.max(s, f); }
+  const rt = trackRating(tr);
+  if (rt.calibrated) {
+    const eng = ratingEngine();
+    const u = unitOf(tr, meta.key);
+    const target = eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0;
+    let f = 0;
+    for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+    s = Math.max(s, f);
+  }
+  return Math.min(s, meta.sets - 1);
+}
 // Your place on a ladder is always the lowest set you haven't cleared yet.
 const lowestUncleared = (tp, total) => {
   let f = 0;
@@ -1713,7 +1730,7 @@ function milestoneCard(it, fresh) {
 function feedAvatar(it) {
   const name = (it.displayName || it.username || '?').trim();
   const initials = (name.replace(/\(.*?\)/g, '').match(/\p{L}+/gu) ?? [name]).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  const img = cloud.pictures && it.username ? `<img src="${esc(cloud.pictures)}/profile/${encodeURIComponent(it.username)}" alt="" loading="lazy">` : '';
+  const img = cloud.pictures && it.username ? `<img src="${esc(cloud.pictures)}/profile/${encodeURIComponent(it.username)}?c=1" alt="" loading="lazy" crossorigin="anonymous">` : '';
   return `<span class="fd-av">${esc(initials)}${img}</span>`;
 }
 // ---- Dojo-wide stats (milestone card popup and the Leaderboard's Dojo tab) -------------------
@@ -3991,12 +4008,13 @@ const COHORT_COLOR = {
   '1700-1800': '#ae03ff', '1800-1900': '#ac00c8', '1900-2000': '#6b017d', '2000-2100': '#fd0304', '2100-2200': '#c21818',
   '2200-2300': '#951313', '2300-2400': '#bd4804', '2400+': '#9e3b00',
 };
-const cohortIconUrl = (c) => `https://chess-dojo-images.s3.amazonaws.com/icons/v3/${c === '2400+' ? '2300-2400' : c}.png`;
+// ?c=1: its own cache entry, so a copy cached without CORS headers (by the main site) isn't reused.
+const cohortIconUrl = (c) => `https://chess-dojo-images.s3.amazonaws.com/icons/v3/${c === '2400+' ? '2300-2400' : c}.png?c=1`;
 // A leaderboard Cohort cell: the cohort's icon and its range in the cohort's color.
 function cohortCell(cohort) {
   if (!COHORT_COLOR[cohort]) return cohort ? esc(cohort) : '–';
   const glow = cohort === '2300-2400' ? ' glow-silver' : cohort === '2400+' ? ' glow-gold' : '';
-  return `<span class="lb-cohort" style="--cc:${COHORT_COLOR[cohort]}" title="Cohort ${esc(cohort)}"><img class="${glow.trim()}" src="${cohortIconUrl(cohort)}" alt="" width="20" height="20" loading="lazy">${esc(cohort.replace('-', '–'))}</span>`;
+  return `<span class="lb-cohort" style="--cc:${COHORT_COLOR[cohort]}" title="Cohort ${esc(cohort)}"><img class="${glow.trim()}" src="${cohortIconUrl(cohort)}" alt="" width="20" height="20" loading="lazy" crossorigin="anonymous"><span class="lb-coh-t">${esc(cohort.replace('-', '–'))}</span></span>`;
 }
 // A leaderboard name: links to their Dojo profile (new tab) on the site.
 function lbName(p) {
@@ -5960,7 +5978,11 @@ async function showPlay(key, flat) {
   const tp = themeProgress(key);
   const set = theme.sets[flat];
   if (!set) return (location.hash = hrefTheme(key));
-  const tryingAhead = flat > lowestUncleared(tp, theme.sets.length);
+  // Trying ahead: past an uncleared set at or above where your ladder starts (not set 1: placement
+  // and Rating start skip the easy sets, which are never cleared).
+  let home = ladderStart(meta, tp);
+  while (home < theme.sets.length && tp.stars[home] > 0) home++;
+  const tryingAhead = flat > home;
   const waitMs = waitLeft(tp, flat); // > 0: practice only, can't clear it yet
   tp.at = flat; // your place is wherever you play
   const cleared = Object.values(tp.stars).filter((s) => s > 0).length;
