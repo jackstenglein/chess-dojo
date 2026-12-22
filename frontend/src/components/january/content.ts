@@ -399,7 +399,7 @@ export const JANUARY_FAQ = [
     },
     {
         question: 'What happens at the orientation seminars?',
-        answer: 'Two live sessions with GM Jesse Kraai, on January 3 and January 5. You meet the senseis and the players starting with you, and you talk about what you want from your chess this year. Both are recorded.',
+        answer: 'Two live sessions with GM Jesse Kraai, on January 4 and January 5. You meet the senseis and the players starting with you, and you talk about what you want from your chess this year. Both are recorded.',
     },
     {
         question: 'What if I don’t want to stay after February?',

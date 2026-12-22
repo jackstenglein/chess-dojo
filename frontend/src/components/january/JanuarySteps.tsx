@@ -1,10 +1,12 @@
 'use client';
 
 import {
+    BLUE_BAND,
     Body,
     Condensed,
     HAIRLINE,
     Heading,
+    INK,
     INK_RAISED,
     MUTED,
     ORANGE,
@@ -12,12 +14,15 @@ import {
     Section,
 } from '@/app/[locale]/class/sections/shared';
 import { anton } from '@/components/landing/fonts';
+import jesseImage from '@/components/landing/jesse.webp';
 import { fontFamily } from '@/style/font';
 import { CalendarMonth, FileDownload } from '@mui/icons-material';
 import { Box, Button, Stack, Typography } from '@mui/material';
+import Image from 'next/image';
 import { useSyncExternalStore } from 'react';
 import { MEMBER_COHORT_LINE, MEMBER_STEPS, SEMINAR_COPY } from './content';
 import {
+    formatSeminarDay,
     formatSeminarTime,
     JANUARY_SEMINARS,
     JanuarySeminar,
@@ -39,12 +44,69 @@ function useTimeZone(): string {
     );
 }
 
+/** A 16:9 cover with GM Jesse Kraai. Type is sized to the cover, so it scales with the card. */
+function SeminarThumbnail({ day, background }: { day: string; background: string }) {
+    return (
+        <Box
+            aria-hidden
+            sx={{
+                position: 'relative',
+                aspectRatio: '16 / 9',
+                overflow: 'hidden',
+                background,
+                containerType: 'inline-size',
+            }}
+        >
+            <Box
+                sx={{
+                    position: 'absolute',
+                    right: '-1.5%',
+                    top: '7%',
+                    width: '50%',
+                    '& img': { display: 'block', width: '100%', height: 'auto' },
+                }}
+            >
+                <Image src={jesseImage} alt='' sizes='(max-width: 900px) 50vw, 300px' />
+            </Box>
+            <Stack
+                sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    justifyContent: 'center',
+                    pl: '6cqw',
+                    color: 'white',
+                }}
+            >
+                <Typography
+                    component='span'
+                    sx={{
+                        fontFamily: (theme) => fontFamily(theme, anton),
+                        fontSize: '8.8cqw',
+                        lineHeight: 1.12,
+                    }}
+                >
+                    {day}
+                    <br />
+                    orientation
+                </Typography>
+                <Condensed component='span' sx={{ mt: '2cqw', fontSize: '4.3cqw' }}>
+                    Live with GM Jesse Kraai
+                </Condensed>
+            </Stack>
+        </Box>
+    );
+}
+
+const THUMBNAIL_BACKGROUNDS = [INK, BLUE_BAND];
+
 function SeminarCard({
     seminar,
+    background,
     timeZone,
     onAdd,
 }: {
     seminar: JanuarySeminar;
+    background: string;
     timeZone: string;
     onAdd: (seminar: JanuarySeminar, calendar: 'google' | 'ics') => void;
 }) {
@@ -52,45 +114,48 @@ function SeminarCard({
         <Box
             data-testid={seminar.id}
             sx={{
-                p: { xs: 2.5, md: 3 },
+                overflow: 'hidden',
                 borderRadius: 3,
                 bgcolor: INK_RAISED,
                 border: `1px solid ${HAIRLINE}`,
             }}
         >
-            <Condensed sx={{ fontSize: { xs: '1.75rem', md: '2rem' } }}>
-                {formatSeminarTime(seminar, timeZone)}
-            </Condensed>
-            <Typography variant='body2' sx={{ mt: 0.5, color: MUTED }}>
-                {seminar.minutes} minutes with {seminar.host}. Shown in your time,{' '}
-                {timeZone.replace(/_/g, ' ')}.
-            </Typography>
-            <Stack direction='row' sx={{ mt: 2, gap: 1, flexWrap: 'wrap' }}>
-                <Button
-                    component='a'
-                    href={seminarGoogleCalendarUrl(seminar)}
-                    target='_blank'
-                    rel='noopener'
-                    onClick={() => onAdd(seminar, 'google')}
-                    variant='outlined'
-                    color='inherit'
-                    startIcon={<CalendarMonth />}
-                    sx={{ minHeight: 44, borderColor: 'rgba(255, 255, 255, 0.5)' }}
-                >
-                    Add to Google Calendar
-                </Button>
-                <Button
-                    component='a'
-                    href={`data:text/calendar;charset=utf-8,${encodeURIComponent(seminarIcs(seminar))}`}
-                    download={`chessdojo-${seminar.id}.ics`}
-                    onClick={() => onAdd(seminar, 'ics')}
-                    color='inherit'
-                    startIcon={<FileDownload />}
-                    sx={{ minHeight: 44, color: MUTED }}
-                >
-                    Other calendars
-                </Button>
-            </Stack>
+            <SeminarThumbnail day={formatSeminarDay(seminar, timeZone)} background={background} />
+            <Box sx={{ p: { xs: 2.5, md: 3 } }}>
+                <Condensed sx={{ fontSize: { xs: '1.75rem', md: '2rem' } }}>
+                    {formatSeminarTime(seminar, timeZone)}
+                </Condensed>
+                <Typography variant='body2' sx={{ mt: 0.5, color: MUTED }}>
+                    {seminar.minutes} minutes with {seminar.host}. Shown in your time,{' '}
+                    {timeZone.replace(/_/g, ' ')}.
+                </Typography>
+                <Stack direction='row' sx={{ mt: 2, gap: 1, flexWrap: 'wrap' }}>
+                    <Button
+                        component='a'
+                        href={seminarGoogleCalendarUrl(seminar)}
+                        target='_blank'
+                        rel='noopener'
+                        onClick={() => onAdd(seminar, 'google')}
+                        variant='outlined'
+                        color='inherit'
+                        startIcon={<CalendarMonth />}
+                        sx={{ minHeight: 44, borderColor: 'rgba(255, 255, 255, 0.5)' }}
+                    >
+                        Add to Google Calendar
+                    </Button>
+                    <Button
+                        component='a'
+                        href={`data:text/calendar;charset=utf-8,${encodeURIComponent(seminarIcs(seminar))}`}
+                        download={`chessdojo-${seminar.id}.ics`}
+                        onClick={() => onAdd(seminar, 'ics')}
+                        color='inherit'
+                        startIcon={<FileDownload />}
+                        sx={{ minHeight: 44, color: MUTED }}
+                    >
+                        Other calendars
+                    </Button>
+                </Stack>
+            </Box>
         </Box>
     );
 }
@@ -112,27 +177,23 @@ export function JanuarySeminars({
                 scrollMarginTop: 'var(--navbar-height, 0px)',
             }}
         >
+            <Heading description={SEMINAR_COPY.body}>{SEMINAR_COPY.heading}</Heading>
             <Box
                 sx={{
                     display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', md: '1fr 1.25fr' },
-                    gap: { xs: 3, md: 7 },
-                    alignItems: 'start',
+                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                    gap: { xs: 2.5, md: 3 },
                 }}
             >
-                <Heading description={SEMINAR_COPY.body} sx={{ mb: 0 }}>
-                    {SEMINAR_COPY.heading}
-                </Heading>
-                <Stack sx={{ gap: 2 }}>
-                    {JANUARY_SEMINARS.map((seminar) => (
-                        <SeminarCard
-                            key={seminar.id}
-                            seminar={seminar}
-                            timeZone={timeZone}
-                            onAdd={onAddSeminar}
-                        />
-                    ))}
-                </Stack>
+                {JANUARY_SEMINARS.map((seminar, index) => (
+                    <SeminarCard
+                        key={seminar.id}
+                        seminar={seminar}
+                        background={THUMBNAIL_BACKGROUNDS[index % THUMBNAIL_BACKGROUNDS.length]}
+                        timeZone={timeZone}
+                        onAdd={onAddSeminar}
+                    />
+                ))}
             </Box>
         </Section>
     );
