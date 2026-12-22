@@ -5800,13 +5800,75 @@ let cg = null;
 let timers = [];
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 let ticker = null;
+// ---- Stockfish (review window) ------------------------------------------------------
+// The site's own small Stockfish (/static/engine), in a worker inside this page. It's loaded the
+// first time you turn it on and then kept; searches stop when the review window closes.
+const ENGINE_DIR = document.querySelector('meta[name="asset-base"]')?.content.replace(/board\/?$/, 'engine') || '/engine';
+const ENGINE_LIMIT = 'depth 24 movetime 12000';
+const engine = {
+  worker: null,
+  ready: null,
+  searching: false, // a "go" that hasn't answered with bestmove yet
+  next: null, // the search to start once the current one has stopped
+  job: null,
+  load() {
+    return (this.ready ??= new Promise((resolve, reject) => {
+      const w = new Worker(`${ENGINE_DIR}/stockfish-19-lite.js#${ENGINE_DIR}/stockfish-19-lite.wasm`);
+      this.worker = w;
+      const fail = () => { clearTimeout(slow); this.reset(); reject(new Error('Stockfish did not start')); };
+      const slow = setTimeout(fail, 45000);
+      w.onerror = fail;
+      w.onmessage = ({ data }) => {
+        const line = String(data);
+        if (line === 'uciok') {
+          w.postMessage(`setoption name Threads value ${Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1))}`);
+          w.postMessage('isready');
+        } else if (line === 'readyok') {
+          clearTimeout(slow);
+          // If it dies later, say so instead of thinking forever.
+          w.onerror = () => { const job = this.job; this.reset(); job?.onFail(); };
+          resolve();
+        } else if (line.startsWith('bestmove')) {
+          this.searching = false;
+          if (this.next) this.start();
+        } else if (line.startsWith('info ') && this.job && !this.next) {
+          const m = line.match(/ depth (\d+).* score (cp|mate) (-?\d+)\b(?! (?:lower|upper)bound).* pv (.+)/);
+          if (m) this.job.onInfo({ depth: Number(m[1]), kind: m[2], value: Number(m[3]), pv: m[4].trim().split(/\s+/) });
+        }
+      };
+      w.postMessage('uci');
+    }));
+  },
+  reset() {
+    this.worker?.terminate();
+    Object.assign(this, { worker: null, ready: null, searching: false, next: null, job: null });
+  },
+  start() {
+    this.job = this.next;
+    this.next = null;
+    this.searching = true;
+    this.worker.postMessage(`position fen ${this.job.fen}`);
+    this.worker.postMessage(`go ${ENGINE_LIMIT}`);
+  },
+  // Only one search runs at a time: a new one waits for the old one's bestmove, so its lines never mix.
+  analyse(job) {
+    this.next = job;
+    if (this.searching) this.worker.postMessage('stop');
+    else this.start();
+  },
+  stop() {
+    this.next = null;
+    this.job = null;
+    if (this.searching) this.worker?.postMessage('stop');
+  },
+};
 // ---- Reviewing a puzzle --------------------------------------------------------------
 // A window over the puzzle page: the puzzle on its own board, the solution to step through
-// (buttons, arrow keys or the move list), and a link to analyse it with an engine. On
-// chessdojo.club that opens the site's analysis board with Stockfish; elsewhere, Lichess.
+// (buttons, arrow keys or the move list), your own moves to try from any position, and Stockfish.
 let review = null;
 function closeReview() {
   if (!review) return;
+  engine.stop();
   review.cg.destroy();
   review.node.remove();
   document.removeEventListener('keydown', review.keys, true);
@@ -5817,51 +5879,150 @@ function openReview(p, n, opts = {}) {
   closeReview();
   const c = new Chess(p.fen);
   const solver = c.turn() === 'w' ? 'black' : 'white';
-  const fens = [p.fen];
-  const sans = [];
-  const lasts = [undefined];
+  // main: the start position and one entry per solution move. side: your own moves, from main[sideFrom].
+  const main = [{ fen: p.fen }];
   for (const u of p.moves) {
     try {
-      sans.push(c.move(uciToMove(u)).san);
-      fens.push(c.fen());
-      lasts.push([u.slice(0, 2), u.slice(2, 4)]);
+      const m = c.move(uciToMove(u));
+      main.push({ fen: c.fen(), san: m.san, uci: m.from + m.to + (m.promotion ?? ''), last: [m.from, m.to] });
     } catch {
       break;
     }
   }
+  let side = [];
+  let sideFrom = 0;
   const node = el(`<div class="review-modal" role="dialog" aria-label="Review puzzle">
     <div class="rv-card">
       <div class="rv-head"><div><b>${n ? `Puzzle ${n}` : 'Puzzle'}</b> · rated ${p.rating}${p.key ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}
-        <small>${solver === 'white' ? 'White' : 'Black'} to play</small></div>
+        <small>${solver === 'white' ? 'White' : 'Black'} to play · try any move on the board</small></div>
         <button type="button" class="rv-x" aria-label="Close">✕</button></div>
-      <div class="rv-board cg-board-wrap dojo-board"></div>
+      <div class="rv-frame"><div class="rv-board cg-board-wrap dojo-board"></div></div>
+      <div class="rv-engine">
+        <button type="button" class="rv-sf" role="switch" aria-checked="false" title="Turn Stockfish on or off">Stockfish</button>
+        <div class="rv-eval" aria-live="off"></div>
+      </div>
       <div class="rv-nav">
         <button type="button" class="btn ghost small" data-go="first" aria-label="Start">⏮</button>
         <button type="button" class="btn ghost small" data-go="prev" aria-label="Back">◀</button>
         <button type="button" class="btn ghost small" data-go="next" aria-label="Forward">▶</button>
         <button type="button" class="btn ghost small" data-go="last" aria-label="End">⏭</button>
       </div>
-      <div class="rv-moves">${sans.map((san, i) => `<button type="button" class="rv-mv ${i === 0 ? 'opp' : ''}" data-i="${i + 1}" title="${i === 0 ? 'Their move' : ''}">${esc(san)}</button>`).join('')}</div>
+      <div class="rv-moves">${main.slice(1).map((m, i) => `<button type="button" class="rv-mv ${i === 0 ? 'opp' : ''}" data-i="${i + 1}" title="${i === 0 ? 'Their move' : ''}">${esc(m.san)}</button>`).join('')}</div>
+      <div class="rv-moves rv-side" hidden></div>
       ${voteButtons(p)}
       <div class="rv-actions">
         ${opts.retry ? '<button type="button" class="btn primary" id="rvRetry">Try again</button>' : ''}
-        ${HOSTED ? `<button type="button" class="btn ${opts.retry ? 'ghost' : 'primary'}" id="rvAnalyze">Analyze with Stockfish</button>` : ''}
+        ${HOSTED ? '<button type="button" class="btn ghost" id="rvAnalyze">Analysis board</button>' : ''}
         <a class="btn ghost" href="https://lichess.org/training/${esc(p.id)}" target="_blank" rel="noopener">Open on Lichess</a>
         <button type="button" class="btn ghost rv-close">Close</button>
       </div>
     </div>
   </div>`);
   document.body.append(node);
+  const frame = node.querySelector('.rv-frame');
   const boardEl = node.querySelector('.rv-board');
+  const $side = node.querySelector('.rv-side');
+  const $sf = node.querySelector('.rv-sf');
+  const $eval = node.querySelector('.rv-eval');
   applyBoardLook(boardEl);
-  let at = Math.min(1, fens.length - 1); // just after their move: the position you solved
-  const rcg = Chessground(boardEl, { viewOnly: true, orientation: solver, coordinates: true, animation: { enabled: true, duration: 180 } });
-  const show = (i) => {
-    at = Math.max(0, Math.min(fens.length - 1, i));
-    rcg.set({ fen: fens[at], lastMove: lasts[at], check: new Chess(fens[at]).inCheck() });
-    node.querySelectorAll('.rv-mv').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === at));
+  let at = Math.min(1, main.length - 1); // just after their move: the position you solved
+  let inSide = false; // at counts within side when true
+  let pos; // the position on the board
+  const rcg = Chessground(boardEl, {
+    orientation: solver,
+    coordinates: true,
+    animation: { enabled: true, duration: 180 },
+    movable: { free: false, showDests: true, events: { after: onMove } },
+    premovable: { enabled: false },
+    trustAllEvents: new URLSearchParams(location.search).has('test'),
+  });
+  const show = (i, onSide = false) => {
+    node.querySelector('.promo-pick')?.click(); // leaving a half-made promotion cancels it
+    inSide = onSide && side.length > 0;
+    at = Math.max(0, Math.min((inSide ? side : main).length - 1, i));
+    const here = (inSide ? side : main)[at];
+    pos = new Chess(here.fen);
+    const turn = colorName(pos.turn());
+    rcg.set({ fen: here.fen, turnColor: turn, lastMove: here.last, check: pos.inCheck(), movable: { color: turn, dests: dests(pos) } });
+    node.querySelectorAll('.rv-mv').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === at && (b.dataset.side === '1') === inSide));
+    think();
   };
-  const go = { first: () => show(0), prev: () => show(at - 1), next: () => show(at + 1), last: () => show(fens.length - 1) };
+  const go = {
+    first: () => show(0),
+    prev: () => (inSide && at === 0 ? show(sideFrom) : show(at - 1, inSide)),
+    next: () => show(at + 1, inSide),
+    last: () => (inSide ? show(side.length - 1, true) : show(main.length - 1)),
+  };
+  function onMove(from, to) {
+    const promo = pos.get(from)?.type === 'p' && (to[1] === '8' || to[1] === '1');
+    if (!promo) return play(from, to, '');
+    choosePromotion(frame, to, colorName(pos.turn()), solver).then((k) => {
+      if (!node.isConnected) return;
+      if (k) play(from, to, k);
+      else show(at, inSide);
+    });
+  }
+  // Your move: steps along the solution (or your line) if it's the move there, else starts a new line here.
+  function play(from, to, promo) {
+    const uci = from + to + promo;
+    const m = pos.move(uciToMove(uci));
+    playSound(m.san.includes('+') || m.san.includes('#') ? 'check' : m.captured ? 'capture' : 'move');
+    if (!inSide && main[at + 1]?.uci === uci) return show(at + 1);
+    const follows = inSide ? side[at + 1] : sideFrom === at ? side[0] : null;
+    if (follows?.uci !== uci) {
+      const made = { fen: pos.fen(), san: m.san, uci, last: [from, to] };
+      if (inSide) side = [...side.slice(0, at + 1), made];
+      else { side = [made]; sideFrom = at; }
+      renderSide();
+    }
+    show(inSide ? at + 1 : 0, true);
+  }
+  function renderSide() {
+    $side.hidden = false;
+    $side.innerHTML = `<span class="rv-lbl">Your line</span>${side.map((m, i) => `<button type="button" class="rv-mv" data-side="1" data-i="${i}">${esc(m.san)}</button>`).join('')}`;
+    $side.querySelectorAll('.rv-mv').forEach((b) => (b.onclick = () => show(Number(b.dataset.i), true)));
+  }
+  // Stockfish on the position shown: score (from White's side), depth, best line and an arrow.
+  const engineOn = () => !!progress.settings.reviewEngine;
+  const best = (u) => rcg.setAutoShapes(u ? [{ orig: u.slice(0, 2), dest: u.slice(2, 4), brush: 'paleGreen' }] : []);
+  async function think() {
+    const on = engineOn();
+    $sf.setAttribute('aria-checked', String(on));
+    best(null);
+    if (!on) { engine.stop(); $eval.textContent = ''; return; }
+    if (pos.isGameOver()) {
+      engine.stop();
+      $eval.innerHTML = `<b>${pos.isCheckmate() ? 'Checkmate' : 'Draw'}</b>`;
+      return;
+    }
+    const fen = pos.fen();
+    const current = () => node.isConnected && engineOn() && pos.fen() === fen;
+    const failed = () => {
+      if (node.isConnected && engineOn()) $eval.textContent = navigator.onLine ? 'Stockfish couldn’t start here.' : 'Stockfish needs a connection.';
+    };
+    $eval.textContent = engine.worker ? 'Thinking…' : 'Loading Stockfish…';
+    try { await engine.load(); } catch { return failed(); }
+    if (!current()) return;
+    engine.analyse({
+      fen,
+      onFail: failed,
+      onInfo: ({ depth, kind, value, pv }) => {
+        if (!current()) return;
+        const v = pos.turn() === 'w' ? value : -value;
+        const score = kind === 'mate' ? `${v < 0 ? '-' : ''}M${Math.abs(v)}` : `${v > 0 ? '+' : ''}${(v / 100).toFixed(1)}`;
+        const t = new Chess(fen);
+        const sans = [];
+        for (const u of pv.slice(0, 8)) { try { sans.push(t.move(uciToMove(u)).san); } catch { break; } }
+        $eval.innerHTML = `<b class="${v < 0 ? 'neg' : ''}">${score}</b><small>depth ${depth}</small><span>${esc(sans.join(' '))}</span>`;
+        best(pv[0]);
+      },
+    });
+  }
+  $sf.onclick = () => {
+    progress.settings.reviewEngine = !engineOn();
+    saveProgress();
+    think();
+  };
   node.querySelectorAll('[data-go]').forEach((b) => (b.onclick = go[b.dataset.go]));
   node.querySelectorAll('.rv-mv').forEach((b) => (b.onclick = () => show(Number(b.dataset.i))));
   node.querySelector('.rv-x').onclick = closeReview;
@@ -5874,6 +6035,7 @@ function openReview(p, n, opts = {}) {
     askHost('analyze', { fen: p.fen, moves: p.moves, orientation: solver, title: `Puzzle ${p.id} · ${p.rating}` }).catch(() => toast('Couldn’t open the analysis board'));
   });
   const keys = (e) => {
+    if (node.querySelector('.promo-pick')) return; // the promotion picker has its own keys
     if (e.key === 'Escape') closeReview();
     else if (e.key === 'ArrowLeft') go.prev();
     else if (e.key === 'ArrowRight') go.next();
@@ -5970,6 +6132,40 @@ function dests(chess) {
 }
 const uciToMove = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 const colorName = (c) => (c === 'w' ? 'white' : 'black');
+
+// The promotion picker: queen, rook, bishop, knight over the promotion file, like Lichess.
+// Resolves with the piece letter, or null if the player clicks away (the pawn goes back).
+function choosePromotion(frame, dest, color, orientation) {
+  return new Promise((resolve) => {
+    const file = dest.charCodeAt(0) - 97;
+    const col = orientation === 'white' ? file : 7 - file;
+    const fromTop = (orientation === 'white') === (dest[1] === '8');
+    const pieces = [['q', 'queen'], ['r', 'rook'], ['b', 'bishop'], ['n', 'knight']];
+    const pick = el(`<div class="promo-pick" role="dialog" aria-label="Promote to">
+      <div class="promo-col" style="left:${col * 12.5}%;${fromTop ? 'top:0' : 'bottom:0;flex-direction:column-reverse'}">
+        ${pieces.map(([k, name]) => `<button type="button" class="promo-btn" data-p="${k}" aria-label="${name}" title="${name[0].toUpperCase() + name.slice(1)}"><i class="cg-piece-img" style="background-image:var(--${color}-${name})"></i></button>`).join('')}
+      </div></div>`);
+    applyBoardLook(pick);
+    const done = (p) => {
+      pick.remove();
+      document.removeEventListener('keydown', keys, true);
+      resolve(p);
+    };
+    const keys = (e) => {
+      const k = { Escape: null, q: 'q', r: 'r', b: 'b', n: 'n' }[e.key];
+      if (k === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      done(k);
+    };
+    pick.onclick = (e) => {
+      const b = e.target.closest('.promo-btn');
+      done(b ? b.dataset.p : null);
+    };
+    document.addEventListener('keydown', keys, true);
+    frame.append(pick);
+  });
+}
 
 async function showPlay(key, flat) {
   const meta = catalog(track).themes.find((t) => t.key === key);
@@ -6527,44 +6723,9 @@ function playRun(run) {
     const piece = chess.get(orig);
     const isPromo = piece?.type === 'p' && (dest[1] === '8' || dest[1] === '1');
     // A pawn on the last rank: ask which piece (picking for the player would give the answer away).
-    if (isPromo) return choosePromotion(dest, player).then((promo) => (promo ? judgeMove(orig, dest, promo) : sync()));
+    if (isPromo) return choosePromotion(page.querySelector('.board-frame'), dest, player, player).then((promo) => (promo ? judgeMove(orig, dest, promo) : sync()));
     judgeMove(orig, dest, '');
   }
-  // The promotion picker: queen, rook, bishop, knight over the promotion file, like Lichess.
-  // Resolves with the piece letter, or null if the player clicks away (the pawn goes back).
-  function choosePromotion(dest, color) {
-    return new Promise((resolve) => {
-      const frame = page.querySelector('.board-frame');
-      const file = dest.charCodeAt(0) - 97;
-      const col = player === 'white' ? file : 7 - file;
-      const fromTop = (player === 'white') === (dest[1] === '8');
-      const pieces = [['q', 'queen'], ['r', 'rook'], ['b', 'bishop'], ['n', 'knight']];
-      const pick = el(`<div class="promo-pick" role="dialog" aria-label="Promote to">
-        <div class="promo-col" style="left:${col * 12.5}%;${fromTop ? 'top:0' : 'bottom:0;flex-direction:column-reverse'}">
-          ${pieces.map(([k, name]) => `<button type="button" class="promo-btn" data-p="${k}" aria-label="${name}" title="${name[0].toUpperCase() + name.slice(1)}"><i class="cg-piece-img" style="background-image:var(--${color}-${name})"></i></button>`).join('')}
-        </div></div>`);
-      applyBoardLook(pick);
-      const done = (p) => {
-        pick.remove();
-        document.removeEventListener('keydown', keys, true);
-        resolve(p);
-      };
-      const keys = (e) => {
-        const k = { Escape: null, q: 'q', r: 'r', b: 'b', n: 'n' }[e.key];
-        if (k === undefined) return;
-        e.preventDefault();
-        e.stopPropagation();
-        done(k);
-      };
-      pick.onclick = (e) => {
-        const b = e.target.closest('.promo-btn');
-        done(b ? b.dataset.p : null);
-      };
-      document.addEventListener('keydown', keys, true);
-      frame.append(pick);
-    });
-  }
-
   function judgeMove(orig, dest, promo) {
     const expected = moves[ply];
     const uci = orig + dest + promo;
