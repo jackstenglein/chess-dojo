@@ -23,6 +23,10 @@ const miniRing = (f) => {
 // ---- Rules -------------------------------------------------------------
 const SET_SIZE = 10;
 const PASS_SCORE = 8; // first-try solves needed to clear a set
+// Sets you left partway, by "<session key>#<set>": where you were, so opening the set again picks
+// up there (see playRun's run.resume). Cleared when the set is finished.
+const openSetId = (sk, flat) => `${sk}#${flat}`;
+const openSet = (sk, flat) => progress.openSets?.[openSetId(sk, flat)] ?? null;
 const starsFor = (score) => (score >= 10 ? 3 : score >= 9 ? 2 : score >= PASS_SCORE ? 1 : 0);
 const SET_CLEAR_XP = 50;
 const PERFECT_XP = 100;
@@ -146,6 +150,23 @@ function saveProgress() {
   if (cloud.ready) cloudSaveSoon();
 }
 let progress = loadProgress();
+// Where a ladder starts for you: placement's floor, your Rating start, and once the tab is rated
+// the set around your rating (as Continue solving picks it). Sets below it stay open.
+function ladderStart(meta, tp, tr = track) {
+  let s = tp?.floor ?? 0;
+  const sr = tr !== 'tactics' ? progress.start?.[tr]?.rating : null;
+  if (sr != null) { let f = 0; for (const [min, n] of meta.bandSets) if (min < sr) f += n; s = Math.max(s, f); }
+  const rt = trackRating(tr);
+  if (rt.calibrated) {
+    const eng = ratingEngine();
+    const u = unitOf(tr, meta.key);
+    const target = eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0;
+    let f = 0;
+    for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+    s = Math.max(s, f);
+  }
+  return Math.min(s, meta.sets - 1);
+}
 // Your place on a ladder is always the lowest set you haven't cleared yet.
 const lowestUncleared = (tp, total) => {
   let f = 0;
@@ -425,6 +446,8 @@ const PIECES = {
   threed: ['3D', 'three-d-basic', '.png'],
 };
 progress.settings ??= { board: 'standard', pieces: 'standard', sound: true };
+// Pause after each puzzle is on unless you've turned it off (or answered No when first asked).
+const pauseOn = () => progress.settings.pauseAfter !== false;
 function applyBoardLook(node) {
   const [, bg, light, dark] = BOARDS[progress.settings.board] ?? BOARDS.standard;
   const [, dir, ext] = PIECES[progress.settings.pieces] ?? PIECES.standard;
@@ -1107,7 +1130,25 @@ function sinceUpdate(tr) {
   const games = eng.rows.filter((r) => r.pend && r.tr === tr).map((r) => [r.a[1], r.a[2] ? 1 : 0, r.wt]);
   return { n: games.length, perf: games.length ? Math.round(estimateRating(games, trackRating(tr, eng).exact)) : null };
 }
-const ratingText = (tr = track) => (trackRating(tr).calibrated ? `${trackRating(tr).rating}` : '–');
+// During placement: a provisional rating from that tab's placement puzzles so far (all of them
+// pooled, so a few in each section already say something), once there are PROV_MIN. Shown as
+// "~1450?"; never sent to the leaderboard. null once placed (the real rating shows) or too early.
+const PROV_MIN = 10;
+function provisionalRating(tr, eng = ratingEngine()) {
+  if (eng.state[tr].calibrated) return null;
+  const games = tabUnits(tr).flatMap((u) => (u && eng.units[u]?.games) || []);
+  return games.length >= PROV_MIN ? Math.round(estimateRating(games, eng.prior)) : null;
+}
+const provText = (r) => `~${r}?`;
+const PROV_TIP = 'Provisional: from your placement puzzles so far. It settles as you finish placement.';
+const ratingText = (tr = track) => (trackRating(tr).calibrated ? `${trackRating(tr).rating}` : provisionalRating(tr) != null ? provText(provisionalRating(tr)) : '–');
+// The overall rating for display: the real one, or "~1450?" while every tab has at least a provisional one.
+function overallText() {
+  const ov = overallRating();
+  if (ov != null) return `${ov}`;
+  const rs = Object.keys(TRACKS).map((tr) => (trackRating(tr).calibrated ? trackRating(tr).exact : provisionalRating(tr)));
+  return rs.every((r) => r != null) ? provText(Math.round(sum(rs) / rs.length)) : '–';
+}
 // The overall rating: the average of the three tab ratings, once all three are calibrated.
 const overallRating = () => (Object.keys(TRACKS).every((tr) => trackRating(tr).calibrated)
   ? Math.round(sum(Object.keys(TRACKS).map((tr) => trackRating(tr).exact)) / Object.keys(TRACKS).length) : null);
@@ -1141,8 +1182,8 @@ function rankRoad(trk = track) {
     <div class="rr-head">
       <span class="rank-icon" title="${rp.rank[2]}: ${rp.rank[3]}">${rankIcon(rp.rank[1], 40)}</span>
       <div class="rr-title"><small>Your ${L} rank</small><b>${rp.rank[2]}</b></div>
-      ${tr.calibrated ? '' : `<div class="rr-rating" title="${ratingHelp(trk)}">
-        <small>${L} rating</small><b>${tr.calibrated ? tr.rating : 'In placement'}</b></div>`}
+      ${tr.calibrated ? '' : `<div class="rr-rating" title="${provisionalRating(trk) != null ? PROV_TIP : ratingHelp(trk)}">
+        <small>${L} rating${provisionalRating(trk) != null ? ' · in placement' : ''}</small><b>${provisionalRating(trk) != null ? provText(provisionalRating(trk)) : 'In placement'}</b></div>`}
       <div class="rr-next">${rp.next
         ? `<span title="${rp.toGo.toLocaleString()} XP to go"><small>Next rank</small><b class="inline-rank">${rankIcon(rp.next[1], 22)} ${rp.next[2]}</b></span>`
         : '<b>Top rank reached</b>'}</div>
@@ -1588,8 +1629,8 @@ function renderStats() {
     rb.title = `${n} due for review`;
   }
   const statsHtml = `
-    <div class="stat overall-stat" title="Overall rating: the average of your Openings, Middlegames and Endgames ratings">Overall <b>${overallRating() ?? '–'}</b></div>
-    ${Object.entries(TRACKS).filter(([tr]) => indexes[tr]).map(([tr, t]) => `<a class="stat rank-stat ${tr === activeNav ? 'cur' : ''}" data-tr="${tr}" style="--cat:${CAT_LOOK[tr].color}" href="${hrefHome(tr)}" title="${t.label}: ${userRank(tr)[2]} · rating ${ratingText(tr)}${trackRating(tr).calibrated ? ' (provisional)' : ' (in placement)'} · ${solvedCount(tr).toLocaleString()} solved">${rankIcon(userRank(tr)[1], 22)}<span class="rs-txt"><small>${t.label}</small><b>${ratingText(tr)}</b></span></a>`).join('')}
+    <div class="stat overall-stat" title="Overall rating: the average of your Openings, Middlegames and Endgames ratings">Overall <b>${overallText()}</b></div>
+    ${Object.entries(TRACKS).filter(([tr]) => indexes[tr]).map(([tr, t]) => `<a class="stat rank-stat ${tr === activeNav ? 'cur' : ''}" data-tr="${tr}" style="--cat:${CAT_LOOK[tr].color}" href="${hrefHome(tr)}" title="${t.label}: ${userRank(tr)[2]} · rating ${ratingText(tr)}${trackRating(tr).calibrated ? ' (provisional)' : provisionalRating(tr) != null ? ' (provisional, in placement)' : ' (in placement)'} · ${solvedCount(tr).toLocaleString()} solved">${rankIcon(userRank(tr)[1], 22)}<span class="rs-txt"><small>${t.label}</small><b>${ratingText(tr)}</b></span></a>`).join('')}
     ${todayChip()}
     ${offlineChip()}
     <div class="stat streak-stat" title="Day streak">${ICON.flame}<b>${progress.streak || 0}</b></div>
@@ -1689,7 +1730,7 @@ function milestoneCard(it, fresh) {
 function feedAvatar(it) {
   const name = (it.displayName || it.username || '?').trim();
   const initials = (name.replace(/\(.*?\)/g, '').match(/\p{L}+/gu) ?? [name]).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  const img = cloud.pictures && it.username ? `<img src="${esc(cloud.pictures)}/profile/${encodeURIComponent(it.username)}" alt="" loading="lazy">` : '';
+  const img = cloud.pictures && it.username ? `<img src="${esc(cloud.pictures)}/profile/${encodeURIComponent(it.username)}?c=1" alt="" loading="lazy" crossorigin="anonymous">` : '';
   return `<span class="fd-av">${esc(initials)}${img}</span>`;
 }
 // ---- Dojo-wide stats (milestone card popup and the Leaderboard's Dojo tab) -------------------
@@ -2170,7 +2211,7 @@ function nextUpBox() {
   if (!n) return '';
   return `<div class="rr-up" style="--cat:${CAT_LOOK[track].color}">
     <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span>
-    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">Continue solving</a>
+    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : 'Continue solving'}</a>
   </div>`;
 }
 // Top of the Middlegames / Endgames page: one button that picks up where you left off.
@@ -2180,7 +2221,7 @@ function continueBar() {
   return `<section class="continue-bar" style="--cat:${CAT_LOOK[track].color}">
     <span class="cc-icon">${CAT_LOOK[track].icon}</span>
     <div class="cb-text"><small>Next up</small><b>${esc(n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span></div>
-    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${solvedCount(track) ? 'Continue solving' : 'Start solving'}</a>
+    <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : solvedCount(track) ? 'Continue solving' : 'Start solving'}</a>
   </section>`;
 }
 function showHome() {
@@ -2988,6 +3029,20 @@ async function clearFromRun(puzzles) {
   }
   return done;
 }
+// Clears any ladder set these puzzles belong to that now has PASS_SCORE first-try solves.
+async function settleClears(puzzles) {
+  const list = [];
+  for (const p of puzzles) {
+    const rec = p && puzzleRec(p.id);
+    if (!rec) continue;
+    const [tr, key] = splitKey(rec.k);
+    if (!catalog(tr)?.themes.some((t) => t.key === key)) continue;
+    const theme = await loadTheme(key, tr);
+    const flat = p.key === key && p.flat != null ? p.flat : theme.sets.findIndex((st) => st.puzzles.some((x) => x.id === p.id));
+    if (flat >= 0) list.push({ track: tr, key, flat });
+  }
+  return list.length ? clearFromRun(list) : [];
+}
 // Up to two puzzles due for review (longest overdue first) go into each run, so the review queue
 // keeps moving without a separate warm-up.
 const NEXT_REVIEWS = 2;
@@ -3346,7 +3401,7 @@ function startPracticeRun(scope, candidates) {
   });
 }
 // Result panel for Practice and Review runs.
-function runResult(r, puzzles, { title, again, back, extra = '', session = false }) {
+function runResult(r, puzzles, { title, again, back, extra = '', session = false, practice = false }) {
   cleanupBoard();
   const score = r.results.filter(Boolean).length;
   const xpb = xpBar(r.snapAtStart);
@@ -3356,14 +3411,14 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
     <div class="result-card">
       <h1>${title}</h1>
       <div class="result-score"><b>${score}</b>/${puzzles.length}</div>
-      <div class="pips big">${r.results.map((x) => `<span class="pip ${x ? 'ok' : 'bad'}"></span>`).join('')}</div>
+      ${resultListHtml(puzzles, r.results, r.puzzleMs)}
       <div class="result-time">
         <div><b>${fmtClock(r.runMs)}</b><small>set time</small></div>
         <div><b>${fmtSec(sum(r.puzzleMs) / Math.max(1, r.puzzleMs.length))}</b><small>avg / puzzle</small></div>
-        <div><b>${r.newlySolved}</b><small>new solves</small></div>
+        ${practice ? '' : `<div><b>${r.newlySolved}</b><small>new solves</small></div>`}
       </div>
-      ${xpb.html}
-      ${changes}
+      ${practice ? '' : xpb.html}
+      ${practice ? '' : changes}
       ${extra}
       ${session ? sessionResultHtml() : ''}
       <div class="controls center"></div>
@@ -3375,8 +3430,9 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
     b.onclick = fn;
     ctr.append(b);
   }
+  wireResultList(panel, puzzles, r.results);
   $app.replaceChildren(panel);
-  xpb.play(panel);
+  if (!practice) xpb.play(panel);
 }
 // Under a set's results: the whole session so far (30+ minutes idle starts a new one).
 function sessionResultHtml() {
@@ -3813,6 +3869,7 @@ const boardView = { cohortOnly: savedCohortOnly() ?? true, sort: 'overall', asc:
 // Each rating (updates weekly) is followed by its accuracy (last 100 puzzles, updates as you play).
 const accCol = (key, val, title) => ({ key, label: 'Acc.', title: `${title} accuracy, last ${RECENT_N} puzzles (updates as you play)`, val, acc: true });
 const HUB_COLS = [
+  { key: 'cohort', label: 'Cohort', val: (p) => cohortMid(p.cohort) },
   { key: 'overall', label: 'Overall', val: (p) => p.overallRating },
   accCol('overallAcc', (p) => p.overallAcc, 'Overall'),
   { key: 'openings', label: 'Open.', title: 'Openings', val: (p) => p.openingsRating },
@@ -3886,6 +3943,13 @@ function catCard(tr, i, next) {
   </div>`;
 }
 const calHref = (tr, c) => (c.missingRep && !c.open ? '#/o/choose' : `#/placement/${tr}`);
+// "Each tab gets its own rating: Middlegames in 47 more puzzles · Openings in 60 · Endgames in 90."
+function placementLine(cal) {
+  const left = Object.keys(TRACKS).filter((t) => !cal[t].done).map((t) => [t, Math.max(0, cal[t].total - cal[t].have)]).sort((a, b) => a[1] - b[1]);
+  if (!left.length) return '';
+  const parts = left.map(([t, n], i) => `${TRACKS[t].label} in ${n}${i === 0 ? ` more puzzle${n === 1 ? '' : 's'}` : ''}`);
+  return `Each tab gets its own rating: ${parts.join(' · ')}. After ${PROV_MIN} puzzles in a tab you see a provisional one (like ~1450?).`;
+}
 function welcomePanel(cal) {
   const tabs = Object.keys(TRACKS);
   const have = sum(tabs.map((t) => cal[t].have));
@@ -3895,7 +3959,7 @@ function welcomePanel(cal) {
     ${infoIcon('placement', 'Your first puzzles in each tab place your rating. Ladder puzzles don’t count until you’re placed.')}
     <div class="hw-head"><img class="hw-logo" src="brand/logo-128.png" width="64" height="64" alt="" aria-hidden="true">
       <div><h2>${have ? 'Rating Placement' : 'Welcome to the Tactics Forger'}</h2>
-      <p>Solve ${total} puzzles to get your initial rating. Go at your own pace — your progress is saved.</p></div></div>
+      <p>${placementLine(cal)} Go at your own pace — your progress is saved.</p></div></div>
     <div class="hw-total"><span><b>${have}</b> / ${total} puzzles attempted</span>
       <div class="rr-bar"><div style="width:${have ? Math.max(1.5, (have / total) * 100) : 0}%"></div></div></div>
     <div class="cat-cards">${tabs.map((tr, i) => catCard(tr, i, next)).join('')}</div>
@@ -3915,9 +3979,9 @@ function catRank(tr) {
 // note: the next-update line, shown at the bottom of the card (the dashboard has no Ratings heading).
 function overallHero(note = '') {
   const ov = overallRating();
-  const part = (tr) => `<span><span class="ovh-name">${TRACKS[tr].label}</span> <b style="color:${CAT_LOOK[tr].color}">${trackRating(tr).calibrated ? trackRating(tr).rating : '–'}</b></span>`;
+  const part = (tr) => `<span><span class="ovh-name">${TRACKS[tr].label}</span> <b style="color:${CAT_LOOK[tr].color}"${trackRating(tr).calibrated ? '' : ` title="${PROV_TIP}"`}>${ratingText(tr)}</b></span>`;
   return `<div class="ov-hero" title="Overall rating: the average of your three tab ratings">
-    <small>Overall rating</small><b class="ovh-num">${ov ?? '–'}</b>
+    <small>Overall rating</small><b class="ovh-num">${ov ?? overallText()}</b>
     <div class="ovh-parts">${Object.keys(TRACKS).map(part).join('<i>·</i>')}</div>${note}</div>`;
 }
 // "Ratings update every Friday morning · next in 3 days · 42 puzzles count then".
@@ -3935,9 +3999,33 @@ function ratingsPanel() {
     <div class="cat-ranks">${Object.keys(TRACKS).map(catRank).join('')}</div>
   </section>`;
 }
+// Cohort colors and icons, the same as the Dojo site's (frontend/src/database/user.ts cohortColors,
+// scoreboard/CohortIcon.tsx).
+const COHORT_COLOR = {
+  '0-300': '#f8d0f5', '300-400': '#eb92c8', '400-500': '#c768bc', '500-600': '#f1e156', '600-700': '#c8c71d',
+  '700-800': '#a3951b', '800-900': '#eea44f', '900-1000': '#d97333', '1000-1100': '#9b4007', '1100-1200': '#70ec50',
+  '1200-1300': '#71c44e', '1300-1400': '#0c5c03', '1400-1500': '#5551ec', '1500-1600': '#004aad', '1600-1700': '#003375',
+  '1700-1800': '#ae03ff', '1800-1900': '#ac00c8', '1900-2000': '#6b017d', '2000-2100': '#fd0304', '2100-2200': '#c21818',
+  '2200-2300': '#951313', '2300-2400': '#bd4804', '2400+': '#9e3b00',
+};
+// ?c=1: its own cache entry, so a copy cached without CORS headers (by the main site) isn't reused.
+const cohortIconUrl = (c) => `https://chess-dojo-images.s3.amazonaws.com/icons/v3/${c === '2400+' ? '2300-2400' : c}.png?c=1`;
+// A leaderboard Cohort cell: the cohort's icon and its range in the cohort's color.
+function cohortCell(cohort) {
+  if (!COHORT_COLOR[cohort]) return cohort ? esc(cohort) : '–';
+  const glow = cohort === '2300-2400' ? ' glow-silver' : cohort === '2400+' ? ' glow-gold' : '';
+  return `<span class="lb-cohort" style="--cc:${COHORT_COLOR[cohort]}" title="Cohort ${esc(cohort)}"><img class="${glow.trim()}" src="${cohortIconUrl(cohort)}" alt="" width="20" height="20" loading="lazy" crossorigin="anonymous"><span class="lb-coh-t">${esc(cohort.replace('-', '–'))}</span></span>`;
+}
+// A leaderboard name: links to their Dojo profile (new tab) on the site.
+function lbName(p) {
+  const user = p.me ? cloud.username : p.id ?? p.username;
+  const name = esc(p.name);
+  const you = p.me ? ' <span class="you">you</span>' : '';
+  return HOSTED && user ? `<a class="lb-who" href="/profile/${encodeURIComponent(user)}" target="_blank" rel="noopener">${name}</a>${you}` : `<span class="lb-who">${name}</span>${you}`;
+}
 // One leaderboard (cohort or Dojo-wide) into `sec`, sortable by any rating column.
 function fillBoard(sec, players, view) {
-  const col = HUB_COLS.find((c) => c.key === view.sort) || HUB_COLS[0];
+  const col = HUB_COLS.find((c) => c.key === view.sort) || HUB_COLS.find((c) => c.key === 'overall');
   const rated = players.filter((p) => col.val(p) != null);
   rated.sort((a, b) => (col.val(a) - col.val(b)) * (view.asc ? 1 : -1) || (b.overallRating ?? 0) - (a.overallRating ?? 0));
   const me = players.find((p) => p.me);
@@ -3945,10 +4033,11 @@ function fillBoard(sec, players, view) {
   const cell = (v) => (v == null ? '–' : v);
   const tb = sec.querySelector('tbody');
   tb.replaceChildren(...rows.map((p) => el(`<tr class="${p.me ? 'me' : ''}"><td>${rated.includes(p) ? rated.indexOf(p) + 1 : '–'}</td>
-    <td>${esc(p.name)}${p.me ? ' <span class="you">you</span>' : ''}</td>${HUB_COLS.map((c, i) => {
+    <td>${lbName(p)}</td>${HUB_COLS.map((c) => {
+      if (c.key === 'cohort') return `<td class="lb-coh">${cohortCell(p.cohort)}</td>`;
       const v = c.val(p);
       const txt = c.acc ? pctText(v) : cell(v);
-      return `<td class="${c.acc ? 'lb-acc' : ''}">${i === 0 ? `<b>${txt}</b>` : txt}</td>`;
+      return `<td class="${c.acc ? 'lb-acc' : ''}">${c.key === 'overall' ? `<b>${txt}</b>` : txt}</td>`;
     }).join('')}</tr>`)));
   sec.querySelectorAll('.lb-sort').forEach((b) => {
     const on = b.dataset.k === col.key;
@@ -4320,13 +4409,14 @@ function showReview() {
            ${themes.length ? `<div class="review-themes"><span class="tp-label">Due by theme <small>a set from one theme</small></span>
              <div class="chips">${themes.map(([k, n]) => `<button type="button" class="chip-btn" data-k="${esc(k)}">${esc(themeName(k))} <small>${tabOf(k)}</small> <b>${n}</b></button>`).join('')}</div></div>` : ''}
            <div class="vt-scroll"><table class="theme-table review-table"><thead><tr><th>Puzzle</th><th>Theme</th><th>Tab</th><th>Rating</th><th>Reviews</th><th>Due</th></tr></thead><tbody>
-           ${rows.slice(0, 200).map(([id, r]) => `<tr class="${dueAt(r) <= Date.now() ? 'is-due' : ''}"><td><a href="https://lichess.org/training/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a></td>
+           ${rows.slice(0, 200).map(([id, r]) => `<tr class="${dueAt(r) <= Date.now() ? 'is-due' : ''}"><td><button type="button" class="link-btn rv-open" data-id="${esc(id)}" title="Review this puzzle">${esc(id)}</button></td>
                <td>${esc(themeName(r.k))}</td><td>${tabOf(r.k)}</td><td>${r.r}</td><td>${steps(r)}</td><td>${dueText(r)}</td></tr>`).join('')}</tbody></table></div>
            ${rows.length > 200 ? `<p class="muted">Showing the first 200 of ${rows.length.toLocaleString()}.</p>` : ''}`
         : '<div class="empty-card">Nothing to review. Puzzles you miss land here and come back on a schedule.</div>'}
     </section>
   </div>`);
   $app.replaceChildren(page);
+  page.querySelectorAll('.rv-open').forEach((b) => (b.onclick = () => reviewById(b.dataset.id)));
   page.querySelector('#rStart')?.addEventListener('click', () => startReviewRun({ due: true }));
   page.querySelector('#rAhead')?.addEventListener('click', () => startReviewRun({ order: rs.order }));
   if (ids.length) pruneReview().then((n) => n && location.hash === '#/review' && showReview());
@@ -4876,6 +4966,7 @@ const standingView = { cohortOnly: savedCohortOnly(), sort: 'solved', asc: false
 // Leaderboard columns you can sort by. `low` means lower is better, so it sorts that way first.
 const LB_COLS = [
   { key: 'name', label: 'Dojoer', val: (p) => p.name?.toLowerCase() ?? '', low: true },
+  { key: 'cohort', label: 'Cohort', val: (p) => cohortMid(p.cohort) },
   { key: 'solved', label: 'Solved', val: (p) => p.solved },
   { key: 'sets', label: 'Sets', val: (p) => p.setsCleared },
   { key: 'accuracy', label: 'Accuracy', val: (p) => p.accuracy },
@@ -5017,7 +5108,7 @@ async function showStanding() {
       if (x !== y) return (typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y) * dir;
       return b.solved - a.solved;
     });
-    tb.replaceChildren(...ranked.map((p, i) => el(`<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(p.name)}${p.me ? ' <span class="you">you</span>' : ''}</td>
+    tb.replaceChildren(...ranked.map((p, i) => el(`<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td>${lbName(p)}</td><td class="lb-coh">${cohortCell(p.cohort)}</td>
       <td>${p.solved.toLocaleString()}</td><td>${p.setsCleared.toLocaleString()}</td>
       <td>${p.accuracy == null ? '–' : `${Math.round(p.accuracy * 100)}%`}</td>
       <td>${p.avgMs == null ? '–' : fmtSec(p.avgMs)}</td><td><b>${p.overallRating ?? '–'}</b></td><td>${p.openingsRating ?? '–'}</td><td>${p.rating ?? '–'}</td><td>${p.endgamesRating ?? '–'}</td></tr>`)));
@@ -5574,13 +5665,17 @@ function showSessions() {
         <div class="attempts">${s.attempts.map(([k, r, good, ms, id, d]) => {
           const mv = d?.moves?.length ? `\nMoves: ${d.moves.map(([u, t, c]) => `${u} ${fmtSec(t)}${c ? '' : ' ✗'}`).join(', ')}` : '';
           const extra = d ? `\nFirst move ${d.first != null ? fmtSec(d.first) : '–'} · total ${fmtSec(d.total)}${d.sol ? ' · viewed solution' : ''}` : '';
-          return `<a class="att ${good ? 'ok' : 'bad'}" href="https://lichess.org/training/${esc(id)}" target="_blank" rel="noopener" title="${esc(themeName(k))} · ${r} · ${fmtSec(ms)}${esc(extra)}${esc(mv)}">${good ? '✓' : '✗'} ${r} <small>${fmtSec(d?.total ?? ms)}</small></a>`;
+          return `<button type="button" class="att ${good ? 'ok' : 'bad'}" data-id="${esc(id)}" title="Review this puzzle · ${esc(themeName(k))} · ${r} · ${fmtSec(ms)}${esc(extra)}${esc(mv)}">${good ? '✓' : '✗'} ${r} <small>${fmtSec(d?.total ?? ms)}</small></button>`;
         }).join('')}</div>
       </div>
     </details>`);
     sl.append(card);
   });
   page.append(list);
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('.att[data-id]');
+    if (b) reviewById(b.dataset.id);
+  });
   $app.replaceChildren(page);
 }
 
@@ -5591,6 +5686,10 @@ async function showLadder(key) {
   $app.replaceChildren(el(`<div class="loading">Loading ${esc(meta.name)}…</div>`));
   const theme = await loadTheme(key);
   const tp = themeProgress(key);
+  // A set whose puzzles you've already solved first try elsewhere (Review, Custom, Top Puzzles...)
+  // clears here too, by the same rule as Keep training. Otherwise it shows 10/10 but not cleared.
+  const owed = theme.sets.map((_, f) => f).filter((f) => !(tp.stars[f] > 0) && theme.sets[f].puzzles.some((q) => isSolved(q.id)));
+  if (owed.length) await clearFromRun(owed.map((flat) => ({ track, key, flat }))).catch(() => []);
   const page = el(`<div class="ladder-page">
     <div class="ladder-head">
       <a class="back" href="${hrefHome()}">${ICON.back}All ${T().nounPl}</a>
@@ -5663,11 +5762,12 @@ async function showLadder(key) {
       const wait = st ? 0 : waitLeft(tp, f);
       const state = st ? 'done' : wait ? 'wait' : f === here ? 'next' : 'open';
       const known = theme.sets[f].puzzles.filter((pz) => isSolved(pz.id)).length;
-      const node = el(`<button class="node ${state}"
-        title="Set ${theme.sets[f].n + 1} · ${b.min}–${b.max} · ${known}/${theme.sets[f].puzzles.length} puzzles solved${wait ? ` · practice only, clear it in ${fmtWait(wait)}` : ''}">
+      const open = openSet(sessionKey(key), f);
+      const node = el(`<button class="node ${state} ${open ? 'resume' : ''}"
+        title="Set ${theme.sets[f].n + 1} · ${b.min}–${b.max} · ${open ? `in progress, ${open.idx}/${theme.sets[f].puzzles.length} done · ` : ''}${known}/${theme.sets[f].puzzles.length} puzzles solved${wait ? ` · practice only, clear it in ${fmtWait(wait)}` : ''}">
         <span class="node-n">${theme.sets[f].n + 1}</span>
-        <span class="node-stars">${st ? starStr(st) : state === 'next' ? 'GO' : state === 'wait' ? ICON.lock : ''}</span>
-        ${known && !st ? `<span class="node-known">${known}/${theme.sets[f].puzzles.length}</span>` : ''}
+        <span class="node-stars">${open ? `${open.idx}/${theme.sets[f].puzzles.length}` : st ? starStr(st) : state === 'next' ? 'GO' : state === 'wait' ? ICON.lock : ''}</span>
+        ${known && !st && !open ? `<span class="node-known">${known}/${theme.sets[f].puzzles.length}</span>` : ''}
       </button>`);
       node.onclick = () => (location.hash = hrefPlay(key, f));
       wrap.append(node);
@@ -5700,66 +5800,229 @@ let cg = null;
 let timers = [];
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 let ticker = null;
+// ---- Stockfish (review window) ------------------------------------------------------
+// The site's own small Stockfish (/static/engine), in a worker inside this page. It's loaded the
+// first time you turn it on and then kept; searches stop when the review window closes.
+const ENGINE_DIR = document.querySelector('meta[name="asset-base"]')?.content.replace(/board\/?$/, 'engine') || '/engine';
+const ENGINE_LIMIT = 'depth 24 movetime 12000';
+const engine = {
+  worker: null,
+  ready: null,
+  searching: false, // a "go" that hasn't answered with bestmove yet
+  next: null, // the search to start once the current one has stopped
+  job: null,
+  load() {
+    return (this.ready ??= new Promise((resolve, reject) => {
+      const w = new Worker(`${ENGINE_DIR}/stockfish-19-lite.js#${ENGINE_DIR}/stockfish-19-lite.wasm`);
+      this.worker = w;
+      const fail = () => { clearTimeout(slow); this.reset(); reject(new Error('Stockfish did not start')); };
+      const slow = setTimeout(fail, 45000);
+      w.onerror = fail;
+      w.onmessage = ({ data }) => {
+        const line = String(data);
+        if (line === 'uciok') {
+          w.postMessage(`setoption name Threads value ${Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1))}`);
+          w.postMessage('isready');
+        } else if (line === 'readyok') {
+          clearTimeout(slow);
+          // If it dies later, say so instead of thinking forever.
+          w.onerror = () => { const job = this.job; this.reset(); job?.onFail(); };
+          resolve();
+        } else if (line.startsWith('bestmove')) {
+          this.searching = false;
+          if (this.next) this.start();
+        } else if (line.startsWith('info ') && this.job && !this.next) {
+          const m = line.match(/ depth (\d+).* score (cp|mate) (-?\d+)\b(?! (?:lower|upper)bound).* pv (.+)/);
+          if (m) this.job.onInfo({ depth: Number(m[1]), kind: m[2], value: Number(m[3]), pv: m[4].trim().split(/\s+/) });
+        }
+      };
+      w.postMessage('uci');
+    }));
+  },
+  reset() {
+    this.worker?.terminate();
+    Object.assign(this, { worker: null, ready: null, searching: false, next: null, job: null });
+  },
+  start() {
+    this.job = this.next;
+    this.next = null;
+    this.searching = true;
+    this.worker.postMessage(`position fen ${this.job.fen}`);
+    this.worker.postMessage(`go ${ENGINE_LIMIT}`);
+  },
+  // Only one search runs at a time: a new one waits for the old one's bestmove, so its lines never mix.
+  analyse(job) {
+    this.next = job;
+    if (this.searching) this.worker.postMessage('stop');
+    else this.start();
+  },
+  stop() {
+    this.next = null;
+    this.job = null;
+    if (this.searching) this.worker?.postMessage('stop');
+  },
+};
 // ---- Reviewing a puzzle --------------------------------------------------------------
 // A window over the puzzle page: the puzzle on its own board, the solution to step through
-// (buttons, arrow keys or the move list), and a link to analyse it with an engine. On
-// chessdojo.club that opens the site's analysis board with Stockfish; elsewhere, Lichess.
+// (buttons, arrow keys or the move list), your own moves to try from any position, and Stockfish.
 let review = null;
 function closeReview() {
   if (!review) return;
+  engine.stop();
   review.cg.destroy();
   review.node.remove();
   document.removeEventListener('keydown', review.keys, true);
   review = null;
 }
-function openReview(p, n) {
+// opts.retry adds Try again: solve it yourself as practice (not offered mid-run, where it would end the run).
+function openReview(p, n, opts = {}) {
   closeReview();
   const c = new Chess(p.fen);
   const solver = c.turn() === 'w' ? 'black' : 'white';
-  const fens = [p.fen];
-  const sans = [];
-  const lasts = [undefined];
+  // main: the start position and one entry per solution move. side: your own moves, from main[sideFrom].
+  const main = [{ fen: p.fen }];
   for (const u of p.moves) {
     try {
-      sans.push(c.move(uciToMove(u)).san);
-      fens.push(c.fen());
-      lasts.push([u.slice(0, 2), u.slice(2, 4)]);
+      const m = c.move(uciToMove(u));
+      main.push({ fen: c.fen(), san: m.san, uci: m.from + m.to + (m.promotion ?? ''), last: [m.from, m.to] });
     } catch {
       break;
     }
   }
+  let side = [];
+  let sideFrom = 0;
   const node = el(`<div class="review-modal" role="dialog" aria-label="Review puzzle">
     <div class="rv-card">
-      <div class="rv-head"><div><b>Puzzle ${n}</b> · rated ${p.rating}${p.key ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}
-        <small>${solver === 'white' ? 'White' : 'Black'} to play</small></div>
+      <div class="rv-head"><div><b>${n ? `Puzzle ${n}` : 'Puzzle'}</b> · rated ${p.rating}${p.key ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}
+        <small>${solver === 'white' ? 'White' : 'Black'} to play · try any move on the board</small></div>
         <button type="button" class="rv-x" aria-label="Close">✕</button></div>
-      <div class="rv-board cg-board-wrap dojo-board"></div>
+      <div class="rv-frame"><div class="rv-board cg-board-wrap dojo-board"></div></div>
+      <div class="rv-engine">
+        <button type="button" class="rv-sf" role="switch" aria-checked="false" title="Turn Stockfish on or off">Stockfish</button>
+        <div class="rv-eval" aria-live="off"></div>
+      </div>
       <div class="rv-nav">
         <button type="button" class="btn ghost small" data-go="first" aria-label="Start">⏮</button>
         <button type="button" class="btn ghost small" data-go="prev" aria-label="Back">◀</button>
         <button type="button" class="btn ghost small" data-go="next" aria-label="Forward">▶</button>
         <button type="button" class="btn ghost small" data-go="last" aria-label="End">⏭</button>
       </div>
-      <div class="rv-moves">${sans.map((san, i) => `<button type="button" class="rv-mv ${i === 0 ? 'opp' : ''}" data-i="${i + 1}" title="${i === 0 ? 'Their move' : ''}">${esc(san)}</button>`).join('')}</div>
+      <div class="rv-moves">${main.slice(1).map((m, i) => `<button type="button" class="rv-mv ${i === 0 ? 'opp' : ''}" data-i="${i + 1}" title="${i === 0 ? 'Their move' : ''}">${esc(m.san)}</button>`).join('')}</div>
+      <div class="rv-moves rv-side" hidden></div>
       ${voteButtons(p)}
       <div class="rv-actions">
-        ${HOSTED ? '<button type="button" class="btn primary" id="rvAnalyze">Analyze with Stockfish</button>' : ''}
+        ${opts.retry ? '<button type="button" class="btn primary" id="rvRetry">Try again</button>' : ''}
+        ${HOSTED ? '<button type="button" class="btn ghost" id="rvAnalyze">Analysis board</button>' : ''}
         <a class="btn ghost" href="https://lichess.org/training/${esc(p.id)}" target="_blank" rel="noopener">Open on Lichess</a>
         <button type="button" class="btn ghost rv-close">Close</button>
       </div>
     </div>
   </div>`);
   document.body.append(node);
+  const frame = node.querySelector('.rv-frame');
   const boardEl = node.querySelector('.rv-board');
+  const $side = node.querySelector('.rv-side');
+  const $sf = node.querySelector('.rv-sf');
+  const $eval = node.querySelector('.rv-eval');
   applyBoardLook(boardEl);
-  let at = Math.min(1, fens.length - 1); // just after their move: the position you solved
-  const rcg = Chessground(boardEl, { viewOnly: true, orientation: solver, coordinates: true, animation: { enabled: true, duration: 180 } });
-  const show = (i) => {
-    at = Math.max(0, Math.min(fens.length - 1, i));
-    rcg.set({ fen: fens[at], lastMove: lasts[at], check: new Chess(fens[at]).inCheck() });
-    node.querySelectorAll('.rv-mv').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === at));
+  let at = Math.min(1, main.length - 1); // just after their move: the position you solved
+  let inSide = false; // at counts within side when true
+  let pos; // the position on the board
+  const rcg = Chessground(boardEl, {
+    orientation: solver,
+    coordinates: true,
+    animation: { enabled: true, duration: 180 },
+    movable: { free: false, showDests: true, events: { after: onMove } },
+    premovable: { enabled: false },
+    trustAllEvents: new URLSearchParams(location.search).has('test'),
+  });
+  const show = (i, onSide = false) => {
+    node.querySelector('.promo-pick')?.click(); // leaving a half-made promotion cancels it
+    inSide = onSide && side.length > 0;
+    at = Math.max(0, Math.min((inSide ? side : main).length - 1, i));
+    const here = (inSide ? side : main)[at];
+    pos = new Chess(here.fen);
+    const turn = colorName(pos.turn());
+    rcg.set({ fen: here.fen, turnColor: turn, lastMove: here.last, check: pos.inCheck(), movable: { color: turn, dests: dests(pos) } });
+    node.querySelectorAll('.rv-mv').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === at && (b.dataset.side === '1') === inSide));
+    think();
   };
-  const go = { first: () => show(0), prev: () => show(at - 1), next: () => show(at + 1), last: () => show(fens.length - 1) };
+  const go = {
+    first: () => show(0),
+    prev: () => (inSide && at === 0 ? show(sideFrom) : show(at - 1, inSide)),
+    next: () => show(at + 1, inSide),
+    last: () => (inSide ? show(side.length - 1, true) : show(main.length - 1)),
+  };
+  function onMove(from, to) {
+    const promo = pos.get(from)?.type === 'p' && (to[1] === '8' || to[1] === '1');
+    if (!promo) return play(from, to, '');
+    choosePromotion(frame, to, colorName(pos.turn()), solver).then((k) => {
+      if (!node.isConnected) return;
+      if (k) play(from, to, k);
+      else show(at, inSide);
+    });
+  }
+  // Your move: steps along the solution (or your line) if it's the move there, else starts a new line here.
+  function play(from, to, promo) {
+    const uci = from + to + promo;
+    const m = pos.move(uciToMove(uci));
+    playSound(m.san.includes('+') || m.san.includes('#') ? 'check' : m.captured ? 'capture' : 'move');
+    if (!inSide && main[at + 1]?.uci === uci) return show(at + 1);
+    const follows = inSide ? side[at + 1] : sideFrom === at ? side[0] : null;
+    if (follows?.uci !== uci) {
+      const made = { fen: pos.fen(), san: m.san, uci, last: [from, to] };
+      if (inSide) side = [...side.slice(0, at + 1), made];
+      else { side = [made]; sideFrom = at; }
+      renderSide();
+    }
+    show(inSide ? at + 1 : 0, true);
+  }
+  function renderSide() {
+    $side.hidden = false;
+    $side.innerHTML = `<span class="rv-lbl">Your line</span>${side.map((m, i) => `<button type="button" class="rv-mv" data-side="1" data-i="${i}">${esc(m.san)}</button>`).join('')}`;
+    $side.querySelectorAll('.rv-mv').forEach((b) => (b.onclick = () => show(Number(b.dataset.i), true)));
+  }
+  // Stockfish on the position shown: score (from White's side), depth, best line and an arrow.
+  const engineOn = () => !!progress.settings.reviewEngine;
+  const best = (u) => rcg.setAutoShapes(u ? [{ orig: u.slice(0, 2), dest: u.slice(2, 4), brush: 'paleGreen' }] : []);
+  async function think() {
+    const on = engineOn();
+    $sf.setAttribute('aria-checked', String(on));
+    best(null);
+    if (!on) { engine.stop(); $eval.textContent = ''; return; }
+    if (pos.isGameOver()) {
+      engine.stop();
+      $eval.innerHTML = `<b>${pos.isCheckmate() ? 'Checkmate' : 'Draw'}</b>`;
+      return;
+    }
+    const fen = pos.fen();
+    const current = () => node.isConnected && engineOn() && pos.fen() === fen;
+    const failed = () => {
+      if (node.isConnected && engineOn()) $eval.textContent = navigator.onLine ? 'Stockfish couldn’t start here.' : 'Stockfish needs a connection.';
+    };
+    $eval.textContent = engine.worker ? 'Thinking…' : 'Loading Stockfish…';
+    try { await engine.load(); } catch { return failed(); }
+    if (!current()) return;
+    engine.analyse({
+      fen,
+      onFail: failed,
+      onInfo: ({ depth, kind, value, pv }) => {
+        if (!current()) return;
+        const v = pos.turn() === 'w' ? value : -value;
+        const score = kind === 'mate' ? `${v < 0 ? '-' : ''}M${Math.abs(v)}` : `${v > 0 ? '+' : ''}${(v / 100).toFixed(1)}`;
+        const t = new Chess(fen);
+        const sans = [];
+        for (const u of pv.slice(0, 8)) { try { sans.push(t.move(uciToMove(u)).san); } catch { break; } }
+        $eval.innerHTML = `<b class="${v < 0 ? 'neg' : ''}">${score}</b><small>depth ${depth}</small><span>${esc(sans.join(' '))}</span>`;
+        best(pv[0]);
+      },
+    });
+  }
+  $sf.onclick = () => {
+    progress.settings.reviewEngine = !engineOn();
+    saveProgress();
+    think();
+  };
   node.querySelectorAll('[data-go]').forEach((b) => (b.onclick = go[b.dataset.go]));
   node.querySelectorAll('.rv-mv').forEach((b) => (b.onclick = () => show(Number(b.dataset.i))));
   node.querySelector('.rv-x').onclick = closeReview;
@@ -5767,10 +6030,12 @@ function openReview(p, n) {
   // A click on the backdrop closes it. (No return value: returning false from onclick would cancel
   // every other click in the window, like Open on Lichess.)
   node.onclick = (e) => { if (e.target === node) closeReview(); };
+  node.querySelector('#rvRetry')?.addEventListener('click', () => retryPuzzles([p], { title: 'Try again' }));
   node.querySelector('#rvAnalyze')?.addEventListener('click', () => {
     askHost('analyze', { fen: p.fen, moves: p.moves, orientation: solver, title: `Puzzle ${p.id} · ${p.rating}` }).catch(() => toast('Couldn’t open the analysis board'));
   });
   const keys = (e) => {
+    if (node.querySelector('.promo-pick')) return; // the promotion picker has its own keys
     if (e.key === 'Escape') closeReview();
     else if (e.key === 'ArrowLeft') go.prev();
     else if (e.key === 'ArrowRight') go.next();
@@ -5783,6 +6048,69 @@ function openReview(p, n) {
   document.addEventListener('keydown', keys, true);
   review = { cg: rcg, node, keys };
   show(at);
+}
+// Reviews a puzzle you've played, by id (Stats › Sessions, the Review queue): the review window
+// with Try again. Falls back to Lichess for a puzzle that's no longer in the puzzle data.
+async function reviewById(id) {
+  const p = await findPuzzle(id).catch(() => null);
+  if (p) return openReview(p, null, { retry: true });
+  window.open(`https://lichess.org/training/${encodeURIComponent(id)}`, '_blank', 'noopener');
+}
+// Where a retry goes back to when it's done: the results screen it was started from (kept as it
+// was), or else the page it was started on.
+function returnPoint() {
+  const hash = location.hash;
+  const node = $app.firstElementChild;
+  const fromResult = node?.classList.contains('result');
+  return () => {
+    cleanupBoard();
+    if (fromResult) $app.replaceChildren(node);
+    else if (location.hash === hash) route();
+    else location.hash = hash;
+  };
+}
+// Plays puzzles again as practice: no XP, no stats, and nothing on your review schedule or sets
+// changes. Used by Retry missed and Try again.
+function retryPuzzles(puzzles, { title = 'Retry missed', back = returnPoint() } = {}) {
+  closeReview();
+  cleanupBoard();
+  playRun({
+    mode: 'retry',
+    practice: true,
+    puzzles,
+    backHref: location.hash || '#/',
+    backLabel: '',
+    head: `<h2>${esc(title)}</h2><div class="set-sub">Practice · doesn't count toward your stats, XP or sets</div>`,
+    finish: (r) => {
+      const missed = puzzles.filter((_, i) => !r.results[i]);
+      runResult(r, puzzles, {
+        title: missed.length ? 'Practice done' : 'All solved!',
+        again: missed.length ? [`Retry missed (${missed.length})`, () => retryPuzzles(missed, { back })] : ['Back', back],
+        back: missed.length ? ['Back', back] : ['Play again', () => retryPuzzles(puzzles, { title, back })],
+        practice: true,
+      });
+    },
+  });
+}
+// A finished run's puzzles, one row each in the order played. A row opens
+// the puzzle for review (with Try again); Retry missed replays the misses as practice.
+function resultListHtml(puzzles, results, ms) {
+  const rows = puzzles.map((p, i) => ({ p, i, ok: !!results[i], t: ms[i] }));
+  const missed = results.filter((x) => !x).length;
+  return `<div class="res-list">
+    <div class="res-head"><span>${missed ? `${missed} missed · tap a puzzle to review it` : 'Tap a puzzle to review it'}</span>
+      ${missed ? `<button type="button" class="btn primary small res-retry">Retry missed (${missed})</button>` : ''}</div>
+    ${rows.map(({ p, i, ok, t }) => `<button type="button" class="res-row ${ok ? 'ok' : 'bad'}" data-i="${i}">
+      <span class="res-mark">${ok ? '✓' : '✗'}</span><span class="res-n">${i + 1}</span>
+      <span class="res-theme">${esc(themeName(sessionKey(p.key, p.track)))}</span>
+      <span class="res-r">${p.rating}</span><span class="res-t">${t != null ? fmtSec(t) : ''}</span><span class="res-go" aria-hidden="true">›</span></button>`).join('')}
+  </div>`;
+}
+function wireResultList(panel, puzzles, results) {
+  panel.querySelectorAll('.res-row').forEach((b) => {
+    b.onclick = () => openReview(puzzles[Number(b.dataset.i)], Number(b.dataset.i) + 1, { retry: true });
+  });
+  panel.querySelector('.res-retry')?.addEventListener('click', () => retryPuzzles(puzzles.filter((_, i) => !results[i])));
 }
 function cleanupBoard() {
   closeReview();
@@ -5805,6 +6133,40 @@ function dests(chess) {
 const uciToMove = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 const colorName = (c) => (c === 'w' ? 'white' : 'black');
 
+// The promotion picker: queen, rook, bishop, knight over the promotion file, like Lichess.
+// Resolves with the piece letter, or null if the player clicks away (the pawn goes back).
+function choosePromotion(frame, dest, color, orientation) {
+  return new Promise((resolve) => {
+    const file = dest.charCodeAt(0) - 97;
+    const col = orientation === 'white' ? file : 7 - file;
+    const fromTop = (orientation === 'white') === (dest[1] === '8');
+    const pieces = [['q', 'queen'], ['r', 'rook'], ['b', 'bishop'], ['n', 'knight']];
+    const pick = el(`<div class="promo-pick" role="dialog" aria-label="Promote to">
+      <div class="promo-col" style="left:${col * 12.5}%;${fromTop ? 'top:0' : 'bottom:0;flex-direction:column-reverse'}">
+        ${pieces.map(([k, name]) => `<button type="button" class="promo-btn" data-p="${k}" aria-label="${name}" title="${name[0].toUpperCase() + name.slice(1)}"><i class="cg-piece-img" style="background-image:var(--${color}-${name})"></i></button>`).join('')}
+      </div></div>`);
+    applyBoardLook(pick);
+    const done = (p) => {
+      pick.remove();
+      document.removeEventListener('keydown', keys, true);
+      resolve(p);
+    };
+    const keys = (e) => {
+      const k = { Escape: null, q: 'q', r: 'r', b: 'b', n: 'n' }[e.key];
+      if (k === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      done(k);
+    };
+    pick.onclick = (e) => {
+      const b = e.target.closest('.promo-btn');
+      done(b ? b.dataset.p : null);
+    };
+    document.addEventListener('keydown', keys, true);
+    frame.append(pick);
+  });
+}
+
 async function showPlay(key, flat) {
   const meta = catalog(track).themes.find((t) => t.key === key);
   if (!meta) return (location.hash = hrefHome());
@@ -5812,7 +6174,11 @@ async function showPlay(key, flat) {
   const tp = themeProgress(key);
   const set = theme.sets[flat];
   if (!set) return (location.hash = hrefTheme(key));
-  const tryingAhead = flat > lowestUncleared(tp, theme.sets.length);
+  // Trying ahead: past an uncleared set at or above where your ladder starts (not set 1: placement
+  // and Rating start skip the easy sets, which are never cleared).
+  let home = ladderStart(meta, tp);
+  while (home < theme.sets.length && tp.stars[home] > 0) home++;
+  const tryingAhead = flat > home;
   const waitMs = waitLeft(tp, flat); // > 0: practice only, can't clear it yet
   tp.at = flat; // your place is wherever you play
   const cleared = Object.values(tp.stars).filter((s) => s > 0).length;
@@ -5821,25 +6187,37 @@ async function showPlay(key, flat) {
   // Puzzles an admin removed are skipped and count as solved, so the set is still out of 10.
   const removedN = set.puzzles.length - livePuzzles(set.puzzles).length;
   const setPuzzles = livePuzzles(set.puzzles).map((p) => ({ ...p, key, track: tr }));
+  const sk = sessionKey(key);
+  const oid = openSetId(sk, flat);
+  let resume = openSet(sk, flat);
+  // Only if it's still the same puzzles (an admin may have removed one since).
+  if (resume && (resume.ids?.join() !== setPuzzles.map((p) => p.id).join() || !(resume.idx < setPuzzles.length))) {
+    delete progress.openSets[oid];
+    resume = null;
+  }
   playRun({
     mode: 'set',
     puzzles: setPuzzles,
+    resume,
+    save: (st) => { (progress.openSets ??= {})[oid] = st; saveProgress(); },
     backHref: hrefTheme(key),
     backLabel: '', // the title links back to the ladder
     head: `<a class="set-name" href="${hrefTheme(key)}" title="Back to the ${esc(theme.name)} ladder"><span class="set-back" aria-hidden="true">‹</span><h2>${esc(theme.name)}</h2></a>
       ${waitMs ? `<div class="wait-badge" title="You missed this set. Play it as much as you like; it can be cleared again in ${fmtWait(waitMs)}.">Practice only · clear it in ${fmtWait(waitMs)}</div>` : ''}
       ${tryingAhead && !waitMs ? `<div class="ahead-badge" title="You've skipped ahead of sets you haven't cleared. Clearing this one saves its stars and fills your ring; the lower sets stay open.">Trying ahead</div>` : ''}
+      ${resume ? `<div class="resume-badge" title="You left this set partway; your results so far are kept.">Resumed · ${resume.idx}/${setPuzzles.length} done</div>` : ''}
       <div class="set-sub"><b>${set.min}–${set.max}</b> · Stage ${set.band + 1}/${theme.bands.length} · Set ${set.n + 1}/${theme.sets.filter((s) => s.band === set.band).length}${known ? ` · <span class="known-note" title="Puzzles you've solved before are underlined in the progress row.">${known}/${set.puzzles.length} seen before</span>` : ''}</div>`,
     progress: `<div class="theme-progress">
         <div class="tp-row"><span>Sets cleared</span><span>${cleared}/${theme.sets.length}</span></div>
         <div class="bar"><div style="width:${pct(cleared, theme.sets.length)}%"></div></div>
       </div>`,
-    rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : '',
+    rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : 'Your place is saved after every puzzle: you can leave and pick up where you left off.',
     passScore: PASS_SCORE - removedN,
     finish: finishSet,
   });
 
   function finishSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
+    if (progress.openSets) delete progress.openSets[oid];
     const score = results.filter(Boolean).length + removedN;
     const prev = tp.stars[flat] || 0;
     const practice = waitMs > 0 && prev === 0; // started while waiting: can't clear it this time
@@ -5893,7 +6271,7 @@ async function showPlay(key, flat) {
         <div class="result-stars">${starStr(stars)}</div>
         <h1>${passed ? (stars === 3 ? 'Perfect set!' : 'Set cleared!') : practice && score >= PASS_SCORE ? 'Nice practice!' : 'Not quite'}</h1>
         <div class="result-score"><b>${score}</b>/${SET_SIZE}</div>
-        <div class="pips big">${results.map((r) => `<span class="pip ${r ? 'ok' : 'bad'}"></span>`).join('')}</div>
+        ${resultListHtml(setPuzzles, results, puzzleMs)}
         <div class="result-time">
           <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
           <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
@@ -5937,6 +6315,7 @@ async function showPlay(key, flat) {
     if (canNext) btn('Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
     btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
     btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
+    wireResultList(panel, setPuzzles, results);
     $app.replaceChildren(panel);
     animateRings(panel);
     xpb.play(panel);
@@ -6093,10 +6472,12 @@ function showDailyLimit() {
 function playRun(run) {
   if (dailyLimitReached()) return showDailyLimit();
   const N = run.puzzles.length;
-  const snapAtStart = ratingSnap();
-  const solvedAtStart = solvedCount();
-  const results = Array(N).fill(null);
-  let idx = 0;
+  // A set you left partway carries on from where you were (run.resume is what run.save kept).
+  const saved = run.resume;
+  const snapAtStart = saved?.snap ?? ratingSnap();
+  const solvedAtStart = saved?.solvedAtStart ?? solvedCount();
+  const results = saved ? saved.results.slice() : Array(N).fill(null);
+  let idx = saved?.idx ?? 0;
   if (new URLSearchParams(location.search).has('test')) window.__run = { run, idx: () => idx };
 
   const page = el(`<div class="play">
@@ -6128,7 +6509,7 @@ function playRun(run) {
         <label class="ps-row"><span>Board</span><select id="setBoard">${Object.entries(BOARDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <label class="ps-row"><span>Pieces</span><select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <div class="ps-row"><span id="lblSound">Sound</span><button class="ps-switch" id="setSound" type="button" role="switch" aria-labelledby="lblSound"></button></div>
-        <div class="ps-row" title="Stop after each puzzle so you can review it before the next one"><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
+        <div class="ps-row" title="Stop after each puzzle so you can review it before the next one. A missed puzzle always stops."><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
         <div class="ps-row" title="Hide the run and puzzle timer while you solve (times are still recorded)"><span id="lblTimer">Hide timer</span><button class="ps-switch" id="setTimer" type="button" role="switch" aria-labelledby="lblTimer"></button></div>
       </details>
     </aside>
@@ -6159,10 +6540,10 @@ function playRun(run) {
   $setSound.onclick = () => { progress.settings.sound = !progress.settings.sound; saveProgress(); soundLabel(); };
   const $setPause = page.querySelector('#setPause');
   const pauseLabel = () => {
-    $setPause.setAttribute('aria-checked', String(!!progress.settings.pauseAfter));
+    $setPause.setAttribute('aria-checked', String(pauseOn()));
   };
   pauseLabel();
-  $setPause.onclick = () => { progress.settings.pauseAfter = !progress.settings.pauseAfter; saveProgress(); pauseLabel(); };
+  $setPause.onclick = () => { progress.settings.pauseAfter = !pauseOn(); saveProgress(); pauseLabel(); };
   // Hide timer: the clock above the board goes away; times are still recorded for your stats.
   const $setTimer = page.querySelector('#setTimer');
   const timerLabel = () => {
@@ -6230,8 +6611,10 @@ function playRun(run) {
   // "Next puzzle" (after a pause or the solution) goes right under the board so you don't have
   // to scroll to the side panel for it; every other button stays in the side panel.
   const $boardNext = page.querySelector('#boardNext');
+  // The button that moves on: on the last puzzle it goes to the results.
+  const nextLabel = () => (idx >= N - 1 ? 'See results →' : 'Next puzzle →');
   const controls = (buttons) => {
-    const under = buttons.some(([label]) => label.startsWith('Next puzzle'));
+    const under = buttons.some(([label]) => label === nextLabel());
     const made = buttons.map(([label, fn, cls]) => {
       const b = el(`<button class="btn ${cls || ''}">${label}</button>`);
       b.onclick = fn;
@@ -6256,23 +6639,31 @@ function playRun(run) {
 
   let chess, moves, ply, player, failed, done, tStart, tDecided, recorded;
   // Timing: one "run" per attempt at this set.
-  const runId = Date.now();
-  const runStart = Date.now();
-  const puzzleMs = [];
+  const runId = saved?.runId ?? Date.now();
+  const runStart = saved?.runStart ?? Date.now();
+  const puzzleMs = saved ? saved.puzzleMs.slice() : [];
   let tTurn = 0; // when it last became your turn
   let moveLog = [];
   let idleMark = 0;
   let sawSolution = false;
-  let newlySolved = 0;
-  let newBests = 0;
+  let newlySolved = saved?.newlySolved ?? 0;
+  let newBests = saved?.newBests ?? 0;
   let solvedLine = false;
+  // Saves your place in a set (after each puzzle, and as soon as the current one is missed, so
+  // leaving and coming back can't undo a miss).
+  const keepPlace = (missIdx = null) => run.save?.({
+    ids: run.puzzles.map((p) => p.id), idx, results, puzzleMs, runId, runStart,
+    snap: snapAtStart, solvedAtStart, newlySolved, newBests, missIdx, at: Date.now(),
+  });
+  // Set time is solving time: the puzzles' own times, not time away or on a pause screen.
+  const solvingMs = () => sum(puzzleMs) + (!recorded && tStart && ply > 0 ? (tEnd ?? performance.now()) - tStart : 0);
   let tEnd = null;
   const $clock = page.querySelector('#clock');
   const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
   const tick = () => {
     if (!$clock.isConnected) return;
     const pz = tStart && ply > 0 ? (tEnd ?? performance.now()) - tStart : 0;
-    $clock.innerHTML = `<span title="Time on this run">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(Date.now() - runStart)}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
+    $clock.innerHTML = `<span title="Solving time on this ${run.mode === 'set' ? 'set' : 'run'} (time away doesn't count)">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(solvingMs())}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
   };
   ticker = setInterval(tick, 200);
   tick();
@@ -6315,14 +6706,15 @@ function playRun(run) {
     moveLog = [];
     sawSolution = false;
     solvedLine = false;
+    if (saved?.missIdx === idx && results[idx] === false) failed = true; // missed before you left: still a miss
     player = chess.turn() === 'w' ? 'black' : 'white';
     cg.cancelPremove();
     // You can pick up a piece before the opponent's first move too.
     cg.set({ orientation: player, fen: p.fen, turnColor: colorName(chess.turn()), lastMove: undefined, check: false, movable: { color: player, dests: new Map(), events: { after: onUserMove } } });
     renderPips();
     // Only the theme name, where the run mixes themes (custom, review). Placement gives no hints.
-    $meta.innerHTML = ['practice', 'review'].includes(run.mode) ? esc(themeName(sessionKey(p.key, p.track))) : '';
-    status('', `<span class="dot ${player}"></span> <b>${player === 'white' ? 'White' : 'Black'} to play</b>`);
+    $meta.innerHTML = ['practice', 'review', 'retry'].includes(run.mode) ? esc(themeName(sessionKey(p.key, p.track))) : '';
+    status('', `<span class="dot ${player}"></span> <b>${player === 'white' ? 'White' : 'Black'} to play</b>${failed ? ' <small>· you missed this one before leaving, so it counts as a miss</small>' : ''}`);
     controls([]);
     later(playComputer, 550);
   }
@@ -6331,44 +6723,9 @@ function playRun(run) {
     const piece = chess.get(orig);
     const isPromo = piece?.type === 'p' && (dest[1] === '8' || dest[1] === '1');
     // A pawn on the last rank: ask which piece (picking for the player would give the answer away).
-    if (isPromo) return choosePromotion(dest, player).then((promo) => (promo ? judgeMove(orig, dest, promo) : sync()));
+    if (isPromo) return choosePromotion(page.querySelector('.board-frame'), dest, player, player).then((promo) => (promo ? judgeMove(orig, dest, promo) : sync()));
     judgeMove(orig, dest, '');
   }
-  // The promotion picker: queen, rook, bishop, knight over the promotion file, like Lichess.
-  // Resolves with the piece letter, or null if the player clicks away (the pawn goes back).
-  function choosePromotion(dest, color) {
-    return new Promise((resolve) => {
-      const frame = page.querySelector('.board-frame');
-      const file = dest.charCodeAt(0) - 97;
-      const col = player === 'white' ? file : 7 - file;
-      const fromTop = (player === 'white') === (dest[1] === '8');
-      const pieces = [['q', 'queen'], ['r', 'rook'], ['b', 'bishop'], ['n', 'knight']];
-      const pick = el(`<div class="promo-pick" role="dialog" aria-label="Promote to">
-        <div class="promo-col" style="left:${col * 12.5}%;${fromTop ? 'top:0' : 'bottom:0;flex-direction:column-reverse'}">
-          ${pieces.map(([k, name]) => `<button type="button" class="promo-btn" data-p="${k}" aria-label="${name}" title="${name[0].toUpperCase() + name.slice(1)}"><i class="cg-piece-img" style="background-image:var(--${color}-${name})"></i></button>`).join('')}
-        </div></div>`);
-      applyBoardLook(pick);
-      const done = (p) => {
-        pick.remove();
-        document.removeEventListener('keydown', keys, true);
-        resolve(p);
-      };
-      const keys = (e) => {
-        const k = { Escape: null, q: 'q', r: 'r', b: 'b', n: 'n' }[e.key];
-        if (k === undefined) return;
-        e.preventDefault();
-        e.stopPropagation();
-        done(k);
-      };
-      pick.onclick = (e) => {
-        const b = e.target.closest('.promo-btn');
-        done(b ? b.dataset.p : null);
-      };
-      document.addEventListener('keydown', keys, true);
-      frame.append(pick);
-    });
-  }
-
   function judgeMove(orig, dest, promo) {
     const expected = moves[ply];
     const uci = orig + dest + promo;
@@ -6391,13 +6748,15 @@ function playRun(run) {
         combo = 0;
         results[idx] = false;
         renderPips();
+        keepPlace(idx);
       }
       playSound('move');
       status('bad', `✗ Not the move. Try again, or see the solution.`);
       controls([['Show solution', showSolution], ['Skip', finishPuzzle, 'ghost']]);
       later(() => sync(ply ? [moves[ply - 1].slice(0, 2), moves[ply - 1].slice(2, 4)] : undefined), 180);
-      page.querySelector('.play-board').classList.add('shake');
-      later(() => page.querySelector('.play-board').classList.remove('shake'), 400);
+      // Nudge the board itself: on phones .play-board is display: contents, which browsers move inconsistently.
+      page.querySelector('.board-frame').classList.add('shake');
+      later(() => page.querySelector('.board-frame').classList.remove('shake'), 400);
       return;
     }
     moveSound(chess.move(uciToMove(uci)));
@@ -6436,26 +6795,44 @@ function playRun(run) {
       results[idx] = true;
       combo++;
       const p = run.puzzles[idx];
-      const xp = xpPreview(p);
-      addSessionXp(xp);
+      const xp = run.practice ? 0 : xpPreview(p);
+      if (xp) addSessionXp(xp);
       const ms = Math.round(tEnd - tStart);
       const prevRec = puzzleRec(p.id);
       const note = !prevRec?.ok ? ' <span class="pz-tag new">+1 puzzle solved</span>'
         : ms < prevRec.best ? ` <span class="pz-tag best">New best! ${fmtSec(ms)}</span>`
         : ` <small>(best ${fmtSec(prevRec.best)})</small>`;
-      status('good', `✓ Solved in ${fmtSec(ms)}! <span class="xp">+${xp} XP</span>${note}`);
+      status('good', run.practice ? `✓ Solved in ${fmtSec(ms)}!` : `✓ Solved in ${fmtSec(ms)}! <span class="xp">+${xp} XP</span>${note}`);
     } else {
       status('bad', 'Line finished <small>· not on the first try, so it counts as a miss</small>');
     }
     renderPips();
     showVote();
-    if (progress.settings.pauseAfter) return pauseHere();
-    later(finishPuzzle, failed ? 1100 : 750);
+    if (failed) return pauseHere(); // a miss always waits, so you can see what went wrong
+    if (progress.settings.pauseAfter == null) return askPause();
+    if (pauseOn()) return pauseHere();
+    later(finishPuzzle, 750);
+  }
+  // Your first correct solve asks whether to pause after each one (Yes is the default, and has
+  // focus); the answer becomes the "Pause after each puzzle" setting.
+  function askPause() {
+    recordResult();
+    $status.insertAdjacentHTML('beforeend', `<div class="pause-ask"><b>Pause after each puzzle?</b> You get time to review it before the next one. <small>You can change this in Settings.</small></div>`);
+    const answer = (on) => {
+      progress.settings.pauseAfter = on;
+      saveProgress();
+      pauseLabel();
+      $status.querySelector('.pause-ask')?.remove();
+      if (on) pauseHere();
+      else finishPuzzle();
+    };
+    controls([['Yes', () => answer(true), 'primary'], ['No', () => answer(false), 'ghost']]);
+    $controls.querySelector('.btn.primary')?.focus({ preventScroll: true });
   }
   // Pause after a puzzle (setting): it's saved now; the next one waits for you.
   function pauseHere() {
     recordResult();
-    controls([['Next puzzle →', finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
+    controls([[nextLabel(), finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
   }
 
   function showSolution() {
@@ -6465,6 +6842,7 @@ function playRun(run) {
       combo = 0;
       results[idx] = false;
       renderPips();
+      keepPlace(idx);
     }
     done = true;
     sawSolution = true;
@@ -6474,7 +6852,7 @@ function playRun(run) {
     status('bad', 'Solution:');
     const step = () => {
       if (ply >= moves.length) {
-        controls([['Next puzzle →', finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
+        controls([[nextLabel(), finishPuzzle, 'primary'], ['Review', () => openReview(run.puzzles[idx], idx + 1)]]);
         return;
       }
       playComputer();
@@ -6494,12 +6872,17 @@ function playRun(run) {
     if (idx < N) {
       // An adaptive run (the placement test) picks each next puzzle from the answers so far.
       if (run.pick) run.puzzles[idx] = run.pick(idx, results.slice(0, idx), run.puzzles.slice(0, idx));
+      keepPlace();
       return startPuzzle();
     }
-    run.finish({
-      results, puzzleMs, runId, runStart, runMs: Date.now() - runStart,
+    const out = {
+      results, puzzleMs, runId, runStart, runMs: sum(puzzleMs),
       snapAtStart, newlySolved, newBests, solvedAtStart,
-    });
+    };
+    // Set runs clear their own set. Any other run (Review, Custom, Top Puzzles, placement...) also
+    // clears the ladder sets its first-try solves complete, before the result screen draws.
+    if (run.mode === 'set' || run.practice) return run.finish(out);
+    settleClears(run.puzzles.slice(0, idx)).catch(() => []).then(() => run.finish(out));
   }
   // Saves the current puzzle's result once (on finishing it, or when pausing after it).
   function recordResult() {
@@ -6514,6 +6897,10 @@ function playRun(run) {
       const total = Math.round(end - tStart);
       puzzleMs.push(total);
       const sk = sessionKey(p.key, p.track);
+      if (run.practice) { // Retry / Try again: only the time counts (toward your training plan)
+        logTrainingTime(total);
+        return;
+      }
       const seen = progress.puzzles[p.id]?.n ?? 0;
       const change = recordPuzzle(p, sk, results[idx], total);
       const sc = scoreNow(end);

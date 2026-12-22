@@ -811,6 +811,8 @@ input, textarea { caret-color: var(--accent); }
   .hub-board .lb .you { font-size: 10px; }
   /* No room for the accuracy columns too: they'd squeeze the names to nothing */
   .hub-board .lb .lb-acc { display: none !important; }
+  /* Cohort: just the badge (the range is in its tooltip), or it runs into Overall */
+  .hub-board .lb .lb-coh-t { display: none; }
 }
 @media (max-width: 640px) {
   /* Full leaderboard: every column, scroll sideways with the name pinned */
@@ -1862,3 +1864,34 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
 }
 /* Openings: "Starting point" at the top right of the repertoire card, as on the ring card. */
 .rep-hero > .start-link { display: block; margin: 0 0 0 auto; padding: 0 2px 4px; text-align: right; }
+/* Leaderboard: Cohort column with the site's cohort icon and color; names link to profiles. */
+.lb-coh { white-space: nowrap; }
+.lb-cohort { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--cc) 70%, #fff); }
+.lb-cohort img { width: 20px; height: 20px; flex: none; }
+.lb-cohort img.glow-silver { filter: drop-shadow(0 0 3px silver); }
+.lb-cohort img.glow-gold { filter: drop-shadow(0 0 3px #fedf53); }
+a.lb-who { color: inherit; text-decoration: none; }
+a.lb-who:hover { color: var(--accent); text-decoration: underline; }
+@media (max-width: 760px) { .lb-cohort { font-size: 11px; gap: 4px; } .lb-cohort img { width: 18px; height: 18px; } }
+
+/* Phones: a set's results fit one screen, from the score through all ten puzzles to the
+   "You need 8/10" line. Stars, title and score share a line; the rest of the card is below. */
+@media (max-width: 700px) {
+  .result:has(.res-list) { padding-top: 0; }
+  .result-card:has(> .res-list) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 12px; padding: 10px 14px 18px; border-radius: 20px; }
+  .result-card:has(> .res-list) > * { flex: 0 0 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .result-card:has(> .res-list) > :is(.result-stars, h1, .result-score) { flex: none; margin: 0; }
+  .result-card:has(> .res-list) .result-stars { font-size: 20px; letter-spacing: 2px; }
+  .result-card:has(> .res-list) h1 { font-size: 20px !important; }
+  .result-card:has(> .res-list) .result-score { font-size: 15px; }
+  .result-card:has(> .res-list) .result-score b { font-size: 24px; }
+  .result-card .res-list { margin: 6px 0; }
+  .result-card .res-head { margin-bottom: 4px; }
+  .result-card .res-head .btn { padding: 5px 12px; min-height: 0; }
+  .result-card .res-row { margin: 2px 0; padding: 0 10px; min-height: clamp(30px, 5vh, 36px); }
+  .result-card > .res-list + .result-time { margin: 0 0 6px; }
+  .result-card > .res-list + .result-time div { padding: 5px 4px; }
+  .result-card > .res-list + .result-time b { font-size: 15px; }
+  .result-card > .res-list + .result-time + p { margin: 0 0 12px; font-size: 13px; line-height: 1.35; }
+}

@@ -124,9 +124,25 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; min-width: 0;
 .pip.bad { background: var(--bad); border-color: var(--bad); color: #2a0503; }
 .pips.big { max-width: 320px; margin: 14px auto; }
 .pips.big .pip { height: 14px; }
+/* Results: one row per puzzle (misses first); a row opens it for review */
+.res-list { margin: 14px auto; max-width: 420px; text-align: left; }
+.res-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.res-row { display: grid; grid-template-columns: 22px 26px 1fr auto auto 14px; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; margin: 3px 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.res-row:hover, .res-row:focus-visible { border-color: var(--muted); }
+.res-row.ok .res-mark { color: var(--good); } .res-row.bad .res-mark { color: var(--bad); }
+.res-row.bad { border-color: #5a2522; }
+.res-mark { font-weight: 700; text-align: center; }
+.res-n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.res-theme { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-r, .res-t { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.res-go { color: var(--muted); }
+button.att { border: 0; font: inherit; font-size: 11px; cursor: pointer; }
 .status { padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 48px; }
 .status.good { border-color: var(--good); color: #9be3b4; }
 .status.bad { border-color: var(--bad); color: #f3a7a2; }
+.pause-ask { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--text); font-size: 14px; }
+.pause-ask small { display: block; color: var(--muted); margin-top: 2px; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; border: 1px solid #888; }
 .dot.white { background: #fff; }
 .dot.black { background: #000; }
@@ -136,8 +152,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; min-width: 0;
 .controls.center { justify-content: center; }
 .rule { color: var(--muted); font-size: 13px; margin: 0; }
 .xp { color: var(--accent); font-weight: 700; }
-.shake { animation: shake .35s; }
-@keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+/* Wrong move: one small, soft nudge of the board (it used to swing 6px twice). */
+.shake { animation: shake .3s ease-out; }
+@keyframes shake { 30% { transform: translateX(-3px); } 65% { transform: translateX(2px); } 100% { transform: none; } }
+@media (max-width: 700px) { @keyframes shake { 35% { transform: translateX(-2px); } 100% { transform: none; } } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
 
 /* Result */
 .result { display: flex; justify-content: center; padding-top: 30px; }
@@ -1212,7 +1231,24 @@ html.embed .nav { margin-left: 0; }
 .rv-x:hover { color: var(--text); }
 /* flex: none: Safari (iPhone) shrinks a square flex item's height when the card is short of room, and a
    non-square board puts the pieces off their squares. The card scrolls instead. */
+.rv-frame { position: relative; flex: none; }
 .rv-board { width: 100%; flex: none; }
+.rv-engine { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.rv-sf { flex: none; display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 10px; border: 0; border-radius: 999px; background: var(--panel-2); color: var(--muted); cursor: pointer; }
+.rv-sf::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.rv-sf[aria-checked="true"] { color: var(--text); }
+.rv-sf[aria-checked="true"]::before { background: var(--good); }
+/* One line, so the board and buttons don't move while it thinks. */
+.rv-eval { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.rv-eval b { flex: none; min-width: 42px; text-align: center; padding: 2px 6px; border-radius: 6px; background: #f2f2f2; color: #111; font-variant-numeric: tabular-nums; }
+.rv-eval b.neg { background: #000; color: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.rv-eval small { flex: none; }
+.rv-eval span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.rv-side { align-items: center; }
+.rv-side[hidden] { display: none; }
+.rv-lbl { font-size: 12px; color: var(--muted); margin-right: 4px; }
+/* Phones: the calibration strip makes way for the puzzle while you solve, and for the results. */
+@media (max-width: 700px) { html:has(.play-board, .res-list) .cal-strip { display: none; } }
 .rv-nav { display: flex; justify-content: center; gap: 6px; }
 .rv-moves { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .rv-mv { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }
@@ -1232,6 +1268,10 @@ html.embed .nav { margin-left: 0; }
   .play-side .status { min-height: 48px; height: 48px; font-size: 14px; display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; white-space: nowrap; overflow: hidden; }
   .play-side .status small { display: none; }
   .play-side .status .pz-tag { font-size: 11px; padding: 1px 6px; }
+  /* The one-time pause question needs its own lines */
+  .play-side .status:has(.pause-ask) { height: auto; flex-wrap: wrap; white-space: normal; overflow: visible; }
+  .play-side .status .pause-ask { flex: 1 0 100%; margin-top: 2px; }
+  .play-side .status .pause-ask small { display: block; }
 }
 /* Phones: no resize handle. The board already fills the width, and the handle would sit on the
    corner square where it gets in the way of moving a piece. */
@@ -1278,3 +1318,8 @@ html.embed .nav { margin-left: 0; }
 .cm-tier.done .cm-bar div { background: var(--good); }
 .cm-tier .cm-goal-top span:first-child { color: var(--muted); }
 .cm-tier .cm-goal-top b { color: var(--text); }
+
+/* A set you left partway: badge on the set page, and its ladder node shows how far you got */
+.resume-badge { display: inline-block; margin: 4px 0; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #1d2a3a; color: var(--primary, #90caf9); border: 1px solid #2c4560; }
+.node.resume { outline: 2px dashed var(--primary, #90caf9); outline-offset: 2px; }
+.node.resume .node-stars { font-size: 11px; font-weight: 700; }

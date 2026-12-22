@@ -59,7 +59,8 @@ Rules (`SET_SIZE`, `PASS_SCORE`, XP) are at the top of `app.js`.
 `tactics-forger/scripts/export_to_site.sh` copies the app into the site at
 `frontend/public/static/tactics-forger/<version>/` and writes that version to the
 `/tactics-forger` page (`frontend/src/app/[locale]/(scoreboard)/tactics-forger/`), which shows it
-under the site navbar. The site copy uses the site's own board images (`/static/board`). Run it
+under the site navbar. The site copy uses the site's own board images (`/static/board`) and Stockfish
+(`/static/engine`, in the review window). Run it
 after every change here and commit both this folder and the export in the same PR. The export only
 changes when the app or its data changes, so a scripts-only change exports nothing new.
 
