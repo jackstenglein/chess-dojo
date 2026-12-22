@@ -5,6 +5,7 @@ import {
     deleteAdminComplimentary,
     getAdminUser,
     putAdminComplimentary,
+    putAdminRoles,
     type AdminUserResponse,
 } from '@/api/userApi';
 import { getConfig } from '@/config';
@@ -21,10 +22,12 @@ import {
     Button,
     Divider,
     FormControl,
+    FormControlLabel,
     InputLabel,
     MenuItem,
     Select,
     Stack,
+    Switch,
     Typography,
 } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers-pro';
@@ -248,6 +251,22 @@ export function ProfileAdminTab({
             .catch((e: unknown) => mutateRequest.onFailure(e));
     };
 
+    const onChangeJuniorAdmin = (isJuniorAdmin: boolean) => {
+        if (!user) {
+            return;
+        }
+        mutateRequest.onStart();
+        putAdminRoles(profileUsername, isJuniorAdmin)
+            .then((r) => {
+                mutateRequest.onSuccess(r.data);
+                onProfileUserUpdated?.(r.data);
+                if (loadRequest.data) {
+                    loadRequest.onSuccess({ ...loadRequest.data, user: { ...user, ...r.data } });
+                }
+            })
+            .catch((e: unknown) => mutateRequest.onFailure(e));
+    };
+
     if (hidden) {
         return (
             <Stack
@@ -456,6 +475,37 @@ export function ProfileAdminTab({
                         </Button>
                     </Stack>
                 </Stack>
+            </Box>
+
+            <Divider />
+
+            <Box>
+                <Typography variant='h6' sx={{ mb: 1 }}>
+                    Admin role
+                </Typography>
+                {user.isAdmin ? (
+                    <Typography variant='body2'>
+                        This user is a full admin and can already open every admin page.
+                    </Typography>
+                ) : (
+                    <>
+                        <FormControlLabel
+                            label='Junior admin'
+                            control={
+                                <Switch
+                                    checked={Boolean(user.isJuniorAdmin)}
+                                    disabled={mutateRequest.isLoading()}
+                                    onChange={(_, checked) => onChangeJuniorAdmin(checked)}
+                                />
+                            }
+                        />
+                        <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                            Can manage banners and What's New cards, and see the landing pages page,
+                            which includes sign-up emails. No other admin access. They find these
+                            pages at /admin after reloading the site.
+                        </Typography>
+                    </>
+                )}
             </Box>
 
             <Divider />

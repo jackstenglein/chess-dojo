@@ -1,5 +1,6 @@
 import { QueryCommand, QueryCommandInput } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
+import { isSiteContentAdmin } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
     LANDING_PAGES,
     LandingPageKey,
@@ -106,12 +107,12 @@ export async function landingPageResults(): Promise<LandingPageResultsResponse> 
     return { generatedAt: new Date().toISOString(), signups, tacticsRuns };
 }
 
-/** Handles GET /admin/landing-pages. Admins only. */
+/** Handles GET /admin/landing-pages. Admins and junior admins only. */
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         const { username } = requireUserInfo(event);
         const caller = await getUser(username);
-        if (!caller.isAdmin) {
+        if (!isSiteContentAdmin(caller)) {
             throw new ApiError({
                 statusCode: 403,
                 publicMessage: 'You must be an admin to perform this action',

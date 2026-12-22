@@ -46,6 +46,8 @@ export interface User {
     isAdmin: boolean;
     isCalendarAdmin: boolean;
     isTournamentAdmin: boolean;
+    /** Whether the user is a junior admin. See isSiteContentAdmin for what they can do. */
+    isJuniorAdmin?: boolean;
     isBetaTester: boolean;
     isCoach: boolean;
     createdAt: string;
@@ -537,4 +539,14 @@ function adjustRatingDeviation(overview: PuzzleThemeOverview): PuzzleThemeOvervi
         );
     }
     return overview;
+}
+
+/**
+ * Returns whether the user can manage banners and What's New cards and see the landing page
+ * results. Admins and junior admins can; everything else for admins needs isAdmin.
+ */
+export function isSiteContentAdmin(
+    user?: Partial<Pick<User, 'isAdmin' | 'isJuniorAdmin'>>,
+): boolean {
+    return Boolean(user?.isAdmin || user?.isJuniorAdmin);
 }
