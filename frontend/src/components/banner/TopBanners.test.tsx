@@ -54,4 +54,15 @@ describe('TopBanners', () => {
             isAdmin: true,
         });
     });
+
+    it('lets a junior admin edit the banners', () => {
+        auth.value = {
+            status: AuthStatus.Authenticated,
+            user: { free: true, isAdmin: false, isJuniorAdmin: true },
+        };
+        render(<TopBanners />);
+        expect(JSON.parse(screen.getByTestId('site-banners').textContent)).toMatchObject({
+            isAdmin: true,
+        });
+    });
 });
