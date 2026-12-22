@@ -1874,3 +1874,24 @@ html.on-hub .overall-stat, html.on-hub .rank-stat { display: none !important; }
 a.lb-who { color: inherit; text-decoration: none; }
 a.lb-who:hover { color: var(--accent); text-decoration: underline; }
 @media (max-width: 760px) { .lb-cohort { font-size: 11px; gap: 4px; } .lb-cohort img { width: 18px; height: 18px; } }
+
+/* Phones: a set's results fit one screen, from the score through all ten puzzles to the
+   "You need 8/10" line. Stars, title and score share a line; the rest of the card is below. */
+@media (max-width: 700px) {
+  .result:has(.res-list) { padding-top: 0; }
+  .result-card:has(> .res-list) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 12px; padding: 10px 14px 18px; border-radius: 20px; }
+  .result-card:has(> .res-list) > * { flex: 0 0 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .result-card:has(> .res-list) > :is(.result-stars, h1, .result-score) { flex: none; margin: 0; }
+  .result-card:has(> .res-list) .result-stars { font-size: 20px; letter-spacing: 2px; }
+  .result-card:has(> .res-list) h1 { font-size: 20px !important; }
+  .result-card:has(> .res-list) .result-score { font-size: 15px; }
+  .result-card:has(> .res-list) .result-score b { font-size: 24px; }
+  .result-card .res-list { margin: 6px 0; }
+  .result-card .res-head { margin-bottom: 4px; }
+  .result-card .res-head .btn { padding: 5px 12px; min-height: 0; }
+  .result-card .res-row { margin: 2px 0; padding: 0 10px; min-height: clamp(30px, 5vh, 36px); }
+  .result-card > .res-list + .result-time { margin: 0 0 6px; }
+  .result-card > .res-list + .result-time div { padding: 5px 4px; }
+  .result-card > .res-list + .result-time b { font-size: 15px; }
+  .result-card > .res-list + .result-time + p { margin: 0 0 12px; font-size: 13px; line-height: 1.35; }
+}
