@@ -45,14 +45,15 @@ test.describe('Navbar (unauthenticated)', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 
     test('should have limited options when unauthenticated', async ({ page }) => {
-        await page.setViewportSize({ width: 1200, height: 660 });
+        await page.setViewportSize({ width: 1300, height: 660 });
         await page.goto('/');
 
         const navbar = page.getByTestId('navbar');
         await expect(navbar.getByText('Live Classes')).toBeVisible();
+        await expect(navbar.getByText('Pricing')).toBeVisible();
         await expect(navbar.getByText('Tournaments')).toBeVisible();
         await expect(navbar.getByText('Blog')).toBeVisible();
-        await expect(navbar.getByText('Shop')).toBeVisible();
+        await expect(navbar.getByRole('button', { name: 'Shop' })).toBeVisible();
         await expect(navbar.getByText('Sign In')).toBeVisible();
         await expect(navbar.getByText('Sign Up')).toBeVisible();
         await expect(navbar.getByText('Profile')).not.toBeVisible();
@@ -64,6 +65,7 @@ test.describe('Navbar (unauthenticated)', () => {
 
         const menu = page.locator('#menu-appbar');
         await expect(menu.getByRole('menuitem', { name: /Live Classes/ })).toBeVisible();
+        await expect(menu.getByRole('menuitem', { name: 'Pricing' })).toBeVisible();
         await expect(menu.getByRole('menuitem', { name: 'Tournaments' })).toBeVisible();
         await expect(menu.getByRole('menuitem', { name: 'Blog' })).toBeVisible();
         await expect(menu.getByRole('menuitem', { name: 'Shop' })).toBeVisible();
