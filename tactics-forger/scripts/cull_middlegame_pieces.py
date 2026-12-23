@@ -14,9 +14,12 @@ left is used, and within it the closest rating (then the most popular):
   2. popularity 80+, 200+ plays, full board
   3. popularity 80+, 200+ plays
   4. the ladder's own minimum (popularity 50+, 50+ plays)
-  5. the same minimum, from another stage at most NEAR rating points away
-A slot with no replacement at all is marked out of play (a trailing 1 in the ladder file): the app
-skips it and counts it as solved, like a puzzle an admin removed, so its set keeps its number.
+Where a stage has run out, the ladder's own minimum still applies, and the first of these with a
+puzzle left is used:
+  5. the same theme, at most 200 rating points away, then 300
+  6. a related theme (RELATED) in the same stage. Underpromotion takes ordinary promotions: Lichess
+     has too few underpromotions, and telling the two apart is part of the skill
+  7. the same theme, at most 400 points away
 
 Usage: python3 scripts/cull_middlegame_pieces.py /path/to/lichess_db_puzzle.csv[.zst] [--dry-run]
 """
@@ -29,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_ladder as L  # noqa: E402
 import swap_unpopular as S  # noqa: E402
 
-NEAR = 200
+RELATED = {"underPromotion": "promotion"}
 FULL_PIECES = 7  # Lichess calls a position with 6 or fewer pieces an endgame
 
 TIERS = [
@@ -54,7 +57,7 @@ def main():
         docs[d["key"]] = (f, d)
         for b in d["bands"]:
             for i, p in enumerate(b["puzzles"]):
-                if not L.enough_pieces(p[1]) and len(p) == 4:
+                if not L.enough_pieces(p[1]):
                     need[(d["key"], b["min"])].append((i, p))
     print(f"to replace: {sum(map(len, need.values()))}", file=sys.stderr)
 
@@ -90,10 +93,10 @@ def main():
             by_tier[tier] += 1
             band["puzzles"][i] = [best[3], best[4], best[5], best[0]]
 
-    # Tier 5: the same theme at a nearby rating. Sets with the most gaps pick first.
+    # Sets with the most gaps pick first.
     near = defaultdict(list)
     if short:
-        themes = {k for k, *_ in short}
+        themes = {k for k, *_ in short} | {RELATED[k] for k, *_ in short if k in RELATED}
         for row in S.rows(src):
             keys = themes.intersection(row[7].split())
             if not keys or row[0] in everywhere or row[0] in used or not L.enough_pieces(row[1]):
@@ -102,27 +105,35 @@ def main():
             if pop < 50 or plays < 50 or (rating >= L.TOP_FROM and rd > L.TOP_MAX_RD):
                 continue
             for t in keys:
-                near[t].append((rating, pop, plays, row[0], row[1], row[2]))
+                near[t].append((rating, pop, plays, row[0], row[1], row[2], L.piece_count(row[1])))
     gaps = Counter((k, s, i // 10) for k, s, i, _ in short)
-    out_of_play = Counter()
-    while short:
-        slot = max(short, key=lambda x: (gaps[(x[0], x[1], x[2] // 10)], -L.piece_count(x[3][1]), x[0], x[1], x[2]))
-        short.remove(slot)
-        key, stage, i, old = slot
-        band = next(b for b in docs[key][1]["bands"] if b["min"] == stage)
-        best = min((c for c in near[key] if c[3] not in used and abs(c[0] - old[3]) <= NEAR),
-                   key=lambda c: (abs(c[0] - old[3]), -c[1], -c[2], c[3]), default=None)
-        if best:
+    steps = [
+        (5, lambda c, old, stage: abs(c[0] - old[3]) <= 200, False),
+        (5, lambda c, old, stage: abs(c[0] - old[3]) <= 300, False),
+        (6, lambda c, old, stage: stage <= c[0] < stage + L.BAND and TIERS[1](c), True),
+        (7, lambda c, old, stage: abs(c[0] - old[3]) <= 400, False),
+    ]
+    for tier, fits, related in steps:
+        todo, short = short, []
+        while todo:
+            slot = max(todo, key=lambda x: (gaps[(x[0], x[1], x[2] // 10)], -L.piece_count(x[3][1]), x[0], x[1], x[2]))
+            todo.remove(slot)
+            key, stage, i, old = slot
+            pool = near[RELATED[key]] if related and key in RELATED else [] if related else near[key]
+            best = min((c for c in pool if c[3] not in used and fits(c, old, stage)),
+                       key=lambda c: (abs(c[0] - old[3]), -c[1], -c[2], c[3]), default=None)
+            if not best:
+                short.append(slot)
+                continue
             used.add(best[3])
-            by_tier[5] += 1
+            by_tier[tier] += 1
             gaps[(key, stage, i // 10)] -= 1
+            band = next(b for b in docs[key][1]["bands"] if b["min"] == stage)
             band["puzzles"][i] = [best[3], best[4], best[5], best[0]]
-        else:
-            out_of_play[key] += 1
-            band["puzzles"][i] = [*old[:4], 1]
+    unfilled = Counter((k, s) for k, s, *_ in short)
 
     print(f"swapped {sum(by_tier.values())}, by tier {dict(sorted(by_tier.items()))}", file=sys.stderr)
-    print(f"out of play: {sum(out_of_play.values())} {dict(out_of_play)}", file=sys.stderr)
+    print(f"no replacement (left as they are): {sum(unfilled.values())} {dict(unfilled)}", file=sys.stderr)
     if dry:
         return
     for key in {k for k, _ in need}:
