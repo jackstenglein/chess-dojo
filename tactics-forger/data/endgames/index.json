@@ -12,7 +12,7 @@
   {
    "key": "skills",
    "name": "Endgame Skills",
-   "sub": "Passed pawns, tactics and mates with few pieces left"
+   "sub": "Passed pawns, tactics, mates and zugzwang with few pieces left"
   }
  ],
  "themes": [
@@ -1554,6 +1554,98 @@
      1450,
      5
     ],
+    [
+     1500,
+     5
+    ],
+    [
+     1550,
+     5
+    ],
+    [
+     1600,
+     5
+    ],
+    [
+     1650,
+     5
+    ],
+    [
+     1700,
+     5
+    ],
+    [
+     1750,
+     5
+    ],
+    [
+     1800,
+     5
+    ],
+    [
+     1850,
+     5
+    ],
+    [
+     1900,
+     5
+    ],
+    [
+     1950,
+     5
+    ],
+    [
+     2000,
+     5
+    ],
+    [
+     2050,
+     5
+    ],
+    [
+     2100,
+     5
+    ],
+    [
+     2150,
+     5
+    ],
+    [
+     2200,
+     5
+    ],
+    [
+     2250,
+     5
+    ],
+    [
+     2300,
+     5
+    ],
+    [
+     2350,
+     5
+    ],
+    [
+     2400,
+     5
+    ],
+    [
+     2450,
+     5
+    ]
+   ]
+  },
+  {
+   "key": "zugzwang",
+   "name": "Zugzwang",
+   "group": "skills",
+   "puzzles": 1000,
+   "sets": 100,
+   "bands": 20,
+   "min": 1500,
+   "max": 2500,
+   "bandSets": [
     [
      1500,
      5
