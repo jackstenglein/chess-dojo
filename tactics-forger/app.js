@@ -162,7 +162,7 @@ function ladderStart(meta, tp, tr = track) {
     const u = unitOf(tr, meta.key);
     const target = eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0;
     let f = 0;
-    for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+    for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
     s = Math.max(s, f);
   }
   return Math.min(s, meta.sets - 1);
@@ -508,7 +508,11 @@ const TRACKS = {
   endgames: { dir: 'data/endgames', store: 'endgames', prefix: '/e', label: 'Endgames', nounPl: 'endgames', kp: 'eg:' },
 };
 // Session/puzzle keys carry the track as a prefix ('op:', 'eg:'); tactics keys have none.
+// Ladders that moved to another tab: old key -> new key. Their puzzles, sets and stars move with them
+// (see moveLadders); old votes and links still carry the old key.
+const MOVED = { zugzwang: 'eg:zugzwang' }; // nearly all of it is endgame positions
 function splitKey(k) {
+  k = MOVED[k] ?? k;
   for (const [tr, t] of Object.entries(TRACKS)) if (t.kp && k.startsWith(t.kp)) return [tr, k.slice(t.kp.length)];
   return ['tactics', k];
 }
@@ -724,7 +728,7 @@ function placeFromPlacement(tr) {
     const s = placementStart(r);
     if (s > (progress.start[tr]?.rating ?? 400)) progress.start[tr] = { rating: s, auto: true };
     for (const meta of catalog(tr)?.themes ?? []) {
-      const u = `${tr}:${meta.key}`;
+      const u = unitOf(tr, meta.key);
       const from = placementStart(eng.units[u]?.games.length ? eng.estOf(u) : r);
       let flat = 0;
       for (const [min, n] of meta.bandSets) if (min < from) flat += n;
@@ -960,7 +964,10 @@ function estimateRating(games, prior) {
 // Tactics splits into checkmate themes (every stage's mates list) and all other tactical themes.
 let mateKeys = null;
 const isMateKey = (k) => (mateKeys ??= new Set(TACTIC_STAGES.flatMap((st) => st.mates))).has(k);
-const unitOf = (tr, key) => (tr === 'tactics' ? (isMateKey(key) ? 'tactics:mates' : 'tactics:themes') : `${tr}:${key}`);
+// Endgame ladders that count toward another section's rating instead of having their own, so adding
+// one doesn't send everyone back to placement.
+const SHARED_UNIT = { zugzwang: 'endgameTactics' };
+const unitOf = (tr, key) => (tr === 'endgames' ? `endgames:${SHARED_UNIT[key] ?? key}` : tr === 'tactics' ? (isMateKey(key) ? 'tactics:mates' : 'tactics:themes') : `${tr}:${key}`);
 function unitName(u) {
   if (u === 'tactics:themes') return 'Tactical themes';
   if (u === 'tactics:mates') return 'Checkmates';
@@ -971,7 +978,7 @@ function unitName(u) {
 function tabUnits(tr) {
   if (tr === 'tactics') return ['tactics:themes', 'tactics:mates'];
   if (tr === 'openings') return (catalogs.openings?.slots ?? []).map((s) => (progress.specialty?.[s.key] ? unitOf('openings', progress.specialty[s.key]) : null));
-  return (catalog('endgames')?.themes.map((t) => t.key) ?? ENDGAME_SECTIONS).map((k) => unitOf('endgames', k));
+  return [...new Set((catalog('endgames')?.themes.map((t) => t.key) ?? ENDGAME_SECTIONS).map((k) => unitOf('endgames', k)))];
 }
 // ---- Weekly rating updates ----------------------------------------------------------------
 // One fixed time for everyone: Fridays 13:00 UTC (8am New York in winter, 9am in summer), the first on WEEKLY.start. Before that, only
@@ -1252,7 +1259,7 @@ const TACTIC_STAGES = [
   {
     name: 'Advanced Tactics', icon: '🧠',
     blurb: 'Subtle and deep — quiet moves, in-between moves, line clearance and long mates.',
-    tactics: ['clearance', 'interference', 'intermezzo', 'xRayAttack', 'quietMove', 'defensiveMove', 'zugzwang', 'queensideAttack', 'underPromotion', 'castling'],
+    tactics: ['clearance', 'interference', 'intermezzo', 'xRayAttack', 'quietMove', 'defensiveMove', 'queensideAttack', 'underPromotion', 'castling'],
     mates: ['mateIn3', 'mateIn4', 'bodenMate', 'doubleBishopMate', 'dovetailMate', 'vukovicMate', 'pillsburysMate', 'balestraMate', 'blindSwineMate', 'epauletteMate', 'morphysMate', 'swallowstailMate'],
   },
 ];
@@ -1383,14 +1390,15 @@ function animateRings(root) {
   }, 250));
 }
 
+// Stages are index.bandSize wide unless a theme's bandSets gives their top ([min, sets, max]).
 function bandOfFlat(theme, flat) {
   let acc = 0;
-  for (const [min, n] of theme.bandSets) {
-    if (flat < acc + n) return { min, max: min + index.bandSize, n: flat - acc, count: n };
+  for (const [min, n, max] of theme.bandSets) {
+    if (flat < acc + n) return { min, max: max ?? min + index.bandSize, n: flat - acc, count: n };
     acc += n;
   }
-  const [min, n] = theme.bandSets.at(-1);
-  return { min, max: min + index.bandSize, n: n - 1, count: n, done: true };
+  const [min, n, max] = theme.bandSets.at(-1);
+  return { min, max: max ?? min + index.bandSize, n: n - 1, count: n, done: true };
 }
 
 function toast(msg) {
@@ -2190,7 +2198,7 @@ function nextUp() {
         const u = unitOf(track, key);
         const target = eng.units[u]?.games.length ? eng.estOf(u) : r;
         let f = 0;
-        for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+        for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
         f = Math.min(Math.max(f, tp?.at ?? 0), meta.sets - 1);
         while (f < meta.sets && (tp?.stars[f] > 0 || waitLeft(tp, f) > 0)) f++;
         if (f < meta.sets) return { key, flat: f, meta, band: bandOfFlat(meta, f) };
@@ -2960,7 +2968,8 @@ function nextThemes(tr) {
     const all = tr === 'openings'
       ? [...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))
       : tr === 'tactics' ? stageKeys(r < 1000 ? 0 : r < 1500 ? 1 : 2)
-      : STAGES.flatMap((_, si) => stageKeys(si));
+      // Not ladders that start well above your rating (Zugzwang starts at 1500).
+      : STAGES.flatMap((_, si) => stageKeys(si)).filter((k) => themeMeta(k).min <= Math.max(RATING_FLOOR, r) + 100);
     const open = all.filter((k) => clearedCount(k) < themeMeta(k).sets);
     return open.length ? open : all;
   } finally {
@@ -5682,7 +5691,7 @@ function showSessions() {
 // ---- Ladder ---------------------------------------------------------------------
 async function showLadder(key) {
   const meta = catalog(track).themes.find((t) => t.key === key);
-  if (!meta) return (location.hash = hrefHome());
+  if (!meta) return (location.hash = track === 'tactics' && MOVED[key] ? hrefTheme(splitKey(key)[1], splitKey(key)[0]) : hrefHome());
   $app.replaceChildren(el(`<div class="loading">Loading ${esc(meta.name)}…</div>`));
   const theme = await loadTheme(key);
   const tp = themeProgress(key);
@@ -6169,7 +6178,7 @@ function choosePromotion(frame, dest, color, orientation) {
 
 async function showPlay(key, flat) {
   const meta = catalog(track).themes.find((t) => t.key === key);
-  if (!meta) return (location.hash = hrefHome());
+  if (!meta) return (location.hash = track === 'tactics' && MOVED[key] ? hrefPlay(splitKey(key)[1], flat, splitKey(key)[0]) : hrefHome());
   const theme = await loadTheme(key);
   const tp = themeProgress(key);
   const set = theme.sets[flat];
@@ -7049,6 +7058,7 @@ function askHost(type, body, timeoutMs = 20000) {
 // best stars per set, every puzzle record (most plays, any first-try solve, fastest time), every
 // session (by id), the higher XP, and settings from whichever copy was saved last.
 function mergeProgress(a, b) {
+  for (const p of [a, b]) { moveLadders(p); resizeLadders(p); }
   const newer = (a.savedAt ?? 0) >= (b.savedAt ?? 0) ? a : b;
   const older = newer === a ? b : a;
   const out = { ...older, ...newer };
@@ -7141,11 +7151,74 @@ function mergeProgress(a, b) {
   return out;
 }
 
+// Moves saved progress for ladders that changed tabs (MOVED) to their new key: stars and place, puzzle
+// records, session history and half-played sets. Runs on every load, since a copy saved by an older
+// version (another device) can still have the old key; when both are there, the best of each is kept.
+function moveLadders(p) {
+  for (const [from, to] of Object.entries(MOVED)) {
+    const [tr, key] = splitKey(to);
+    const old = p.themes?.[from];
+    if (old) {
+      const all = (p[TRACKS[tr].store] ??= {});
+      const cur = all[key];
+      if (!cur) all[key] = old;
+      else {
+        cur.stars ??= {};
+        for (const [f, n] of Object.entries(old.stars ?? {})) cur.stars[f] = Math.max(cur.stars[f] ?? 0, n);
+        for (const [f, t] of Object.entries(old.failed ?? {})) (cur.failed ??= {})[f] = Math.max(cur.failed?.[f] ?? 0, t);
+        cur.at ??= old.at;
+      }
+      delete p.themes[from];
+    }
+    for (const r of Object.values(p.puzzles ?? {})) if (r.k === from) r.k = to;
+    for (const s of p.sessions ?? []) {
+      for (const a of s.attempts ?? []) if (a[0] === from) a[0] = to;
+      for (const x of s.sets ?? []) if (x[0] === from) x[0] = to;
+    }
+    for (const id of Object.keys(p.openSets ?? {})) {
+      if (!id.startsWith(`${from}#`)) continue;
+      p.openSets[`${to}${id.slice(from.length)}`] ??= p.openSets[id];
+      delete p.openSets[id];
+    }
+  }
+}
+
+// Ladders rebuilt with a different number of sets: theme key -> [sets before, sets now]. Set numbers in
+// saved progress are scaled to the new size, so the same share of the ladder stays cleared.
+// progress.resized marks a copy as done; both copies are done before a merge, so numbers never mix.
+const RESIZED = { underPromotion: [45, 33] };
+function resizeLadders(p) {
+  for (const [key, [was, now]] of Object.entries(RESIZED)) {
+    if (p.resized?.[key] === now) continue;
+    (p.resized ??= {})[key] = now;
+    const to = (f) => Math.min(now - 1, Math.floor((Number(f) * now) / was));
+    const tp = p.themes?.[key];
+    if (tp) {
+      const best = (old) => {
+        const out = {};
+        for (const [f, v] of Object.entries(old ?? {})) out[to(f)] = Math.max(out[to(f)] ?? 0, v);
+        return out;
+      };
+      tp.stars = best(tp.stars);
+      tp.failed = best(tp.failed);
+      for (const f of Object.keys(tp.failed)) if (tp.stars[f] > 0) delete tp.failed[f];
+      if (tp.at != null) tp.at = to(tp.at);
+      if (tp.floor != null) tp.floor = to(tp.floor);
+      tp.start = 0;
+      tp.frontier = lowestUncleared(tp, now);
+    }
+    for (const s of p.sessions ?? []) for (const x of s.sets ?? []) if (x[0] === key) x[1] = to(x[1]);
+    for (const id of Object.keys(p.openSets ?? {})) if (id.startsWith(`${key}#`)) delete p.openSets[id];
+  }
+}
+
 // Swaps in a new progress object and refreshes everything computed from it.
 function setProgress(next) {
   progress = next;
   progress.puzzles ??= {};
   progress.sessions ??= [];
+  moveLadders(progress);
+  resizeLadders(progress);
   progress.settings ??= { board: 'standard', pieces: 'standard', sound: true };
   progress.ratingV2 ??= Date.now(); // a copy from before calibration: all of it is rating history
   for (const tr of Object.keys(TRACKS)) {
@@ -7421,6 +7494,8 @@ function setupOffline() {
     return;
   }
   await migrateProgress();
+  moveLadders(progress);
+  resizeLadders(progress);
   backfillPuzzles();
   // Everything played before this version is rating history (see Ratings).
   if (progress.ratingV2 == null) {
@@ -7515,6 +7590,8 @@ async function migrateProgress() {
   //    Map by rating rung: clearing k of a rung's old sets clears the same share of its new sets.
   const remapAll = (progress.tacticsLayout ?? 1) === 1 && (index.layout ?? 1) === 2;
   if (remapAll || castlingPending) {
+    // This maps straight onto today's sets, so they don't need resizing after.
+    if (remapAll) progress.resized = Object.fromEntries(Object.entries(RESIZED).map(([k, [, now]]) => [k, now]));
     const locate = (bandSets, flat) => {
       let acc = 0;
       for (const [min, n] of bandSets) {
@@ -7526,7 +7603,8 @@ async function migrateProgress() {
     for (const [key, tp] of Object.entries(store)) {
       if (!remapAll && key !== 'castling') continue;
       const oldBands = v1.themes[key];
-      const meta = index.themes.find((t) => t.key === key);
+      const meta = index.themes.find((t) => t.key === key)
+        ?? (MOVED[key] ? catalog(splitKey(key)[0])?.themes.find((t) => t.key === splitKey(key)[1]) : null);
       if (!oldBands || !meta) continue;
       const newStart = {};
       let acc = 0;
