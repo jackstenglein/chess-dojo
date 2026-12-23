@@ -6510,6 +6510,7 @@ function playRun(run) {
         <label class="ps-row"><span>Pieces</span><select id="setPieces">${Object.entries(PIECES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
         <div class="ps-row"><span id="lblSound">Sound</span><button class="ps-switch" id="setSound" type="button" role="switch" aria-labelledby="lblSound"></button></div>
         <div class="ps-row" title="Stop after each puzzle so you can review it before the next one. A missed puzzle always stops."><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
+        <div class="ps-row" title="Shake the board when you play a wrong move"><span id="lblShake">Shake on wrong moves</span><button class="ps-switch" id="setShake" type="button" role="switch" aria-labelledby="lblShake"></button></div>
         <div class="ps-row" title="Hide the run and puzzle timer while you solve (times are still recorded)"><span id="lblTimer">Hide timer</span><button class="ps-switch" id="setTimer" type="button" role="switch" aria-labelledby="lblTimer"></button></div>
       </details>
     </aside>
@@ -6544,6 +6545,11 @@ function playRun(run) {
   };
   pauseLabel();
   $setPause.onclick = () => { progress.settings.pauseAfter = !pauseOn(); saveProgress(); pauseLabel(); };
+  // Shaking the board on a wrong move is off unless you turn it on.
+  const $setShake = page.querySelector('#setShake');
+  const shakeLabel = () => $setShake.setAttribute('aria-checked', String(!!progress.settings.shake));
+  shakeLabel();
+  $setShake.onclick = () => { progress.settings.shake = !progress.settings.shake; saveProgress(); shakeLabel(); };
   // Hide timer: the clock above the board goes away; times are still recorded for your stats.
   const $setTimer = page.querySelector('#setTimer');
   const timerLabel = () => {
@@ -6755,8 +6761,10 @@ function playRun(run) {
       controls([['Show solution', showSolution], ['Skip', finishPuzzle, 'ghost']]);
       later(() => sync(ply ? [moves[ply - 1].slice(0, 2), moves[ply - 1].slice(2, 4)] : undefined), 180);
       // Nudge the board itself: on phones .play-board is display: contents, which browsers move inconsistently.
-      page.querySelector('.board-frame').classList.add('shake');
-      later(() => page.querySelector('.board-frame').classList.remove('shake'), 400);
+      if (progress.settings.shake) {
+        page.querySelector('.board-frame').classList.add('shake');
+        later(() => page.querySelector('.board-frame').classList.remove('shake'), 400);
+      }
       return;
     }
     moveSound(chess.move(uciToMove(uci)));
