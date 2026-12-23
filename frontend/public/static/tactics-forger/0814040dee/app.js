@@ -3930,6 +3930,10 @@ function catCard(tr, i, next) {
     return EG_SHORT[n] ?? n;
   };
   const status = c.done ? '' : tr === next ? '<em class="cc-status next">Up next</em>' : c.have ? '<em class="cc-status">In progress</em>' : '';
+  // The rating so far. Once one tab has it, the others count down to theirs, so the cards line up.
+  const prov = c.done ? null : provisionalRating(tr);
+  const provRow = c.done || !Object.keys(TRACKS).some((t) => provisionalRating(t) != null) ? ''
+    : `<div class="cc-prov"${prov != null ? ` title="${PROV_TIP}"` : ''}><small>Rating</small>${prov != null ? `<b>${provText(prov)}</b>` : `<span>${Math.max(1, PROV_MIN - c.have)} to go</span>`}</div>`;
   const href = c.done ? hrefHome(tr) : calHref(tr, c);
   const label = c.done ? 'Continue solving' : c.missingRep && !c.open ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
@@ -3938,6 +3942,7 @@ function catCard(tr, i, next) {
     ${c.done ? `<b class="cc-rating">${trackRating(tr).rating}</b>` : ''}
     ${c.done ? '' : `<div class="cc-ring">${catRing(c.have / c.total)}
       <div class="cc-center"><b>${c.have}</b><small>of ${c.total}</small></div></div>`}
+    ${provRow}
     ${c.done ? tabAccPerf(tr) : ''}
     <ul class="cc-units">${rows.map(([name, n, note, u, slot]) => {
       const rated = n >= c.need;
