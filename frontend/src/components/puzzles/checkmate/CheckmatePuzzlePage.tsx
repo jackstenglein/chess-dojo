@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiContextType, useApi } from '@/api/Api';
-import { Request, useRequest } from '@/api/Request';
+import { Request, RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { getPieceSx } from '@/board/boardThemes';
 import { formatTime } from '@/board/pgn/boardTools/underboard/clock/ClockUsage';
@@ -264,6 +264,11 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
         return [chess.renderPgn(), chess.history()[1].color];
     }, [currentPuzzle]);
 
+    const retryNextPuzzle = () => {
+        // No previousPuzzle: the failed request may already have saved its result.
+        void fetchNextPuzzle({ api, request: { nextId: id }, requestTracker });
+    };
+
     const onNextPuzzle = () => {
         if (id) {
             router.push('/puzzles/checkmate');
@@ -276,6 +281,9 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
             setResult(undefined);
             setComplete(false);
             setCurrentPuzzle(undefined);
+            if (requestTracker.isFailure()) {
+                retryNextPuzzle();
+            }
         }
     };
 
@@ -402,6 +410,19 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
         setDisplayedRating(puzzleOverview.rating);
     }, [currentPuzzle]);
 
+    if (!currentPuzzle && requestTracker.isFailure()) {
+        return (
+            <Container maxWidth={false} sx={{ py: 4 }}>
+                <Stack sx={{ alignItems: 'center' }}>
+                    <Button variant='contained' onClick={retryNextPuzzle}>
+                        {t('nextPuzzle')}
+                    </Button>
+                </Stack>
+                <RequestSnackbar request={requestTracker} />
+            </Container>
+        );
+    }
+
     return (
         <Container maxWidth={false} sx={{ py: 4 }}>
             <PgnBoard
@@ -451,6 +472,7 @@ function AuthCheckmatePuzzlePage({ user, id }: { user: User; id?: string }) {
                     afterPgnText: <AfterPgnText result={result} onNextPuzzle={onNextPuzzle} />,
                 }}
             />
+            <RequestSnackbar request={requestTracker} />
         </Container>
     );
 }
