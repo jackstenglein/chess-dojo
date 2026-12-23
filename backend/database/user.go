@@ -223,6 +223,10 @@ type User struct {
 	// Whether the user has admin privileges for tournaments
 	IsTournamentAdmin bool `dynamodbav:"isTournamentAdmin" json:"isTournamentAdmin"`
 
+	// Whether the user is a junior admin, who can manage banners and What's New cards
+	// and see the landing page results, but nothing else an admin can
+	IsJuniorAdmin bool `dynamodbav:"isJuniorAdmin" json:"isJuniorAdmin"`
+
 	// Whether the user is a beta tester or not
 	IsBetaTester bool `dynamodbav:"isBetaTester" json:"isBetaTester"`
 
@@ -991,6 +995,10 @@ type UserUpdate struct {
 
 	// The user's coach info. This field cannot be manually set by the user.
 	CoachInfo *CoachInfo `dynamodbav:"coachInfo,omitempty" json:"-"`
+
+	// Whether the user is a junior admin. Cannot be passed by the user; only admins can
+	// set it, through the admin roles endpoint.
+	IsJuniorAdmin *bool `dynamodbav:"isJuniorAdmin,omitempty" json:"-"`
 
 	// The IDs of the user's pinned tasks.
 	PinnedTasks *[]string `dynamodbav:"pinnedTasks,omitempty" json:"pinnedTasks,omitempty"`
