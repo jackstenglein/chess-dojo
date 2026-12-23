@@ -169,6 +169,9 @@ services:
     path: chatBotService
     params:
       httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+      RequirementsTableArn: ${chess-dojo-scheduler.RequirementsTableArn}
 
   yearReviewService:
     path: yearReviewService

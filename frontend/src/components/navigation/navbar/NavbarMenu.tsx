@@ -1,5 +1,6 @@
 import { useNotifications } from '@/api/cache/Cache';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { DojoAiDrawerButton, DojoAiMenuItem } from '@/components/help/chat/DojoAiDrawerButton';
 import { Link } from '@/components/navigation/Link';
 import NotificationButton from '@/components/notifications/NotificationButton';
 import { WhatsNewButton, WhatsNewMenuItem } from '@/components/whatsNew/WhatsNewButton';
@@ -660,9 +661,11 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
     }
 
     if (showHelp) {
+        endItems.push(<DojoAiDrawerButton key='dojoAi' />);
         endItems.push(<NavIconButton key='help' item={helpItem} />);
     } else {
         menuItems.push(
+            <DojoAiMenuItem key='dojoAi' onClick={onClose} />,
             <NavMenuItem key='help' item={helpItem} openItems={openItems} handleClose={onClose} />,
         );
     }
