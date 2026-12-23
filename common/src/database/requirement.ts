@@ -27,6 +27,16 @@ export type CustomTaskCategory = Extract<
     | RequirementCategory.Opening
 >;
 
+/** A task can link to a course or a directory of the member's games. */
+export type TaskMaterial =
+    | {
+          kind: 'COURSE';
+          /** A string lets the client read tasks with unfamiliar course types. */
+          courseType: string;
+          courseId: string;
+      }
+    | { kind: 'DIRECTORY'; owner: string; directoryId: string };
+
 /** A custom non-dojo task created by a user. */
 export interface CustomTask {
     /** The id of the CustomTask. */
@@ -77,6 +87,9 @@ export interface CustomTask {
      * perform operations on objects of type Requirement|CustomTask.
      */
     startCount?: number;
+
+    /** The task's study material, if any. */
+    material?: TaskMaterial[];
 }
 
 /** Defines how the requirement is displayed on the scoreboard. */

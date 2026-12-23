@@ -15,6 +15,8 @@ provider:
   logRetentionInDays: 14
   environment:
     stage: ${sls:stage}
+    courseSummaryIndex: ${env:COURSE_SUMMARY_INDEX, 'CourseSummaryIndex'}
+    memberCourses: ${env:MEMBER_COURSES, 'admins'}
   httpApi:
     id: ${param:httpApiId}
 
@@ -83,6 +85,10 @@ functions:
           - Fn::Join:
               - ''
               - - !GetAtt CoursesTable.Arn
+                - '/index/CourseSummaryIndex'
+          - Fn::Join:
+              - ''
+              - - !GetAtt CoursesTable.Arn
                 - '/index/SummaryIdx'
       - Effect: Allow
         Action:
@@ -130,7 +136,7 @@ functions:
           - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-stripeKey-*
 
   set:
-    handler: set/main.go
+    handler: ./set
     events:
       - httpApi:
           path: /courses
@@ -146,8 +152,81 @@ functions:
         Resource: !GetAtt CoursesTable.Arn
       - Effect: Allow
         Action:
+          - dynamodb:Query
+        Resource:
+          - Fn::Join:
+              - ''
+              - - !GetAtt CoursesTable.Arn
+                - '/index/SummaryIndex'
+          - Fn::Join:
+              - ''
+              - - !GetAtt CoursesTable.Arn
+                - '/index/CourseSummaryIndex'
+      - Effect: Allow
+        Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+
+  cover:
+    handler: cover/main.go
+    environment:
+      picturesBucket: ${param:PicturesBucket}
+    events:
+      - httpApi:
+          path: /courses/{type}/{id}/cover
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+        Resource: !GetAtt CoursesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - s3:PutObject
+          - s3:DeleteObject
+        Resource: !Join
+          - ''
+          - - 'arn:aws:s3:::'
+            - ${param:PicturesBucket}
+            - /course-covers/*
+
+  delete:
+    environment:
+      picturesBucket: ${param:PicturesBucket}
+    handler: delete/main.go
+    events:
+      - httpApi:
+          path: /courses/{type}/{id}
+          method: delete
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:DeleteItem
+        Resource: !GetAtt CoursesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - s3:DeleteObject
+        Resource: !Join
+          - ''
+          - - 'arn:aws:s3:::'
+            - ${param:PicturesBucket}
+            - /course-covers/*
 
   reviews:
     handler: ./reviews
@@ -256,3 +335,28 @@ resources:
                 - ownerDisplayName
                 - imageUrl
                 - status
+          - IndexName: CourseSummaryIndex
+            KeySchema:
+              - AttributeName: type
+                KeyType: HASH
+              - AttributeName: id
+                KeyType: RANGE
+            Projection:
+              ProjectionType: INCLUDE
+              NonKeyAttributes:
+                - name
+                - description
+                - whatsIncluded
+                - color
+                - cohorts
+                - cohortRange
+                - includedWithSubscription
+                - availableForFreeUsers
+                - purchaseOptions
+                - owner
+                - ownerDisplayName
+                - imageUrl
+                - status
+                - milestoneCount
+                - coverUrl
+                - kind
