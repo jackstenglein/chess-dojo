@@ -42,6 +42,10 @@ STAGE_RANGES = [
 ]
 DEFAULT_RANGE = (1500, 2500)  # Advanced Tactics (incl. castling, whose puzzles are mostly 1450+), and any theme not listed above
 THEME_RANGE = {k: rng for rng, keys in STAGE_RANGES for k in keys}
+# At the starting position, at least this many pieces besides kings and pawns (both sides together):
+# one more than the Endgames tab allows (MAX_PIECES in build_endgames.py), so a position is in one or
+# the other. scripts/cull_middlegame_pieces.py applies it to the existing ladders in place.
+MIN_PIECES = 5
 MIN_PUZZLES_PER_THEME = 50  # drop themes too thin to make a ladder
 
 # Tactical motifs and mating patterns (phase/length/evaluation tags are left out).
@@ -70,7 +74,6 @@ THEMES = {
     "underPromotion": "Underpromotion",
     "quietMove": "Quiet Move",
     "defensiveMove": "Defensive Move",
-    "zugzwang": "Zugzwang",
     "mateIn1": "Mate in 1",
     "mateIn2": "Mate in 2",
     "mateIn3": "Mate in 3",
@@ -97,6 +100,14 @@ THEMES = {
     "enPassant": "En Passant",
     "castling": "Castling",
 }
+
+
+def piece_count(fen):
+    return sum(ch in "nbrqNBRQ" for ch in fen.split()[0])
+
+
+def enough_pieces(fen):
+    return piece_count(fen) >= MIN_PIECES
 
 
 def quality(popularity, plays, rd):
@@ -152,7 +163,7 @@ def main():
             if plays < 50 or pop < 50:
                 continue
             themes = wanted.intersection(row[7].split())
-            if not themes:
+            if not themes or not enough_pieces(row[1]):
                 continue
             rd = int(row[4])
             if rating >= TOP_FROM and rd > TOP_MAX_RD:
