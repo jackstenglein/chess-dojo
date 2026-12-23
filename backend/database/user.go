@@ -1581,6 +1581,34 @@ func (repo *dynamoRepository) ScanUsers(startKey string) ([]*User, string, error
 	return users, lastKey, nil
 }
 
+const yearReviewUserProjection = "username, displayName, createdAt, updatedAt, hasCreatedProfile, dojoCohort, ratingSystem, ratings, ratingHistories"
+
+// ScanYearReviewUsers returns users with only the fields needed to calculate a
+// year review. startKey can be passed to perform pagination.
+func (repo *dynamoRepository) ScanYearReviewUsers(startKey string) ([]*User, string, error) {
+	input := scanYearReviewUsersInput()
+
+	var users []*User
+	lastKey, err := repo.scan(input, startKey, &users)
+	if err != nil {
+		return nil, "", err
+	}
+	return users, lastKey, nil
+}
+
+func scanYearReviewUsersInput() *dynamodb.ScanInput {
+	return &dynamodb.ScanInput{
+		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
+			":statistics": {
+				S: new("STATISTICS"),
+			},
+		},
+		FilterExpression:     new("username <> :statistics"),
+		ProjectionExpression: new(yearReviewUserProjection),
+		TableName:            new(userTable),
+	}
+}
+
 const ratingsProjection = "username, dojoCohort, subscriptionStatus, paymentInfo, wixEmail, updatedAt, progress, minutesSpent, ratingSystem, ratings, ratingHistories, lichessBan"
 
 // ListUserRatings returns a list of Users matching the provided cohort, up to 1MB of data.
