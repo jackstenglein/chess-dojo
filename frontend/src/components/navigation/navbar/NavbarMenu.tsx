@@ -72,7 +72,6 @@ import { TimerButton, TimerMenuItem } from '../../timer/TimerButton';
 import DarkModeToggle from './DarkModeToggle';
 import ProfileButton from './ProfileButton';
 import UnauthenticatedMenu from './UnauthenticatedMenu';
-import { WCC_EXTRA, wccNavItem } from './wccNavItem';
 
 function searchNavbarItem(t: ReturnType<typeof useTranslations>): NavbarItem {
     return {
@@ -130,7 +129,6 @@ function allStartItems(
     t: ReturnType<typeof useTranslations>,
 ): NavbarItem[] {
     return [
-        wccNavItem(),
         {
             id: 'training-plan',
             name: t('trainingPlan'),
@@ -569,9 +567,8 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
     const auth = useAuth();
     const t = useTranslations('navbar');
 
-    // 150px more than before for the 2026 WCC item; lower it again with the item.
     // Every width here is 40px more than before for the What's New button.
-    const showAll = useMediaQuery('(min-width:1690px)');
+    const showAll = useMediaQuery('(min-width:1540px)');
     const hide2 = useMediaQuery('(min-width:1381px)');
     const hide3 = useMediaQuery('(min-width:1257px)');
     const hide4 = useMediaQuery('(min-width:1040px)');
@@ -590,21 +587,19 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
         t,
     );
 
-    // The 2026 WCC item is extra, so one more item folds into the menu at each
-    // width than before. Drop WCC_EXTRA (and the showAll change) with the item.
     let startItemCount = 0;
     if (showAll) {
         startItemCount = startItems.length;
     } else if (hide2) {
-        startItemCount = startItems.length - 2 - WCC_EXTRA;
+        startItemCount = startItems.length - 2;
     } else if (hide3) {
-        startItemCount = startItems.length - 3 - WCC_EXTRA;
+        startItemCount = startItems.length - 3;
     } else if (hide4) {
-        startItemCount = startItems.length - 4 - WCC_EXTRA;
+        startItemCount = startItems.length - 4;
     } else if (hide5) {
-        startItemCount = startItems.length - 5 - WCC_EXTRA;
+        startItemCount = startItems.length - 5;
     } else if (hide6) {
-        startItemCount = startItems.length - 6 - WCC_EXTRA;
+        startItemCount = startItems.length - 6;
     }
     startItemCount = Math.max(0, startItemCount);
 
