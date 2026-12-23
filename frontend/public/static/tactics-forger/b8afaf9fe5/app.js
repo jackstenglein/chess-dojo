@@ -162,7 +162,7 @@ function ladderStart(meta, tp, tr = track) {
     const u = unitOf(tr, meta.key);
     const target = eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0;
     let f = 0;
-    for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+    for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
     s = Math.max(s, f);
   }
   return Math.min(s, meta.sets - 1);
@@ -1390,14 +1390,15 @@ function animateRings(root) {
   }, 250));
 }
 
+// Stages are index.bandSize wide unless a theme's bandSets gives their top ([min, sets, max]).
 function bandOfFlat(theme, flat) {
   let acc = 0;
-  for (const [min, n] of theme.bandSets) {
-    if (flat < acc + n) return { min, max: min + index.bandSize, n: flat - acc, count: n };
+  for (const [min, n, max] of theme.bandSets) {
+    if (flat < acc + n) return { min, max: max ?? min + index.bandSize, n: flat - acc, count: n };
     acc += n;
   }
-  const [min, n] = theme.bandSets.at(-1);
-  return { min, max: min + index.bandSize, n: n - 1, count: n, done: true };
+  const [min, n, max] = theme.bandSets.at(-1);
+  return { min, max: max ?? min + index.bandSize, n: n - 1, count: n, done: true };
 }
 
 function toast(msg) {
@@ -2197,7 +2198,7 @@ function nextUp() {
         const u = unitOf(track, key);
         const target = eng.units[u]?.games.length ? eng.estOf(u) : r;
         let f = 0;
-        for (const [min, n] of meta.bandSets) { if (min + index.bandSize > target - 50) break; f += n; }
+        for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
         f = Math.min(Math.max(f, tp?.at ?? 0), meta.sets - 1);
         while (f < meta.sets && (tp?.stars[f] > 0 || waitLeft(tp, f) > 0)) f++;
         if (f < meta.sets) return { key, flat: f, meta, band: bandOfFlat(meta, f) };
@@ -7057,6 +7058,7 @@ function askHost(type, body, timeoutMs = 20000) {
 // best stars per set, every puzzle record (most plays, any first-try solve, fastest time), every
 // session (by id), the higher XP, and settings from whichever copy was saved last.
 function mergeProgress(a, b) {
+  for (const p of [a, b]) { moveLadders(p); resizeLadders(p); }
   const newer = (a.savedAt ?? 0) >= (b.savedAt ?? 0) ? a : b;
   const older = newer === a ? b : a;
   const out = { ...older, ...newer };
@@ -7181,12 +7183,42 @@ function moveLadders(p) {
   }
 }
 
+// Ladders rebuilt with a different number of sets: theme key -> [sets before, sets now]. Set numbers in
+// saved progress are scaled to the new size, so the same share of the ladder stays cleared.
+// progress.resized marks a copy as done; both copies are done before a merge, so numbers never mix.
+const RESIZED = { underPromotion: [45, 33] };
+function resizeLadders(p) {
+  for (const [key, [was, now]] of Object.entries(RESIZED)) {
+    if (p.resized?.[key] === now) continue;
+    (p.resized ??= {})[key] = now;
+    const to = (f) => Math.min(now - 1, Math.floor((Number(f) * now) / was));
+    const tp = p.themes?.[key];
+    if (tp) {
+      const best = (old) => {
+        const out = {};
+        for (const [f, v] of Object.entries(old ?? {})) out[to(f)] = Math.max(out[to(f)] ?? 0, v);
+        return out;
+      };
+      tp.stars = best(tp.stars);
+      tp.failed = best(tp.failed);
+      for (const f of Object.keys(tp.failed)) if (tp.stars[f] > 0) delete tp.failed[f];
+      if (tp.at != null) tp.at = to(tp.at);
+      if (tp.floor != null) tp.floor = to(tp.floor);
+      tp.start = 0;
+      tp.frontier = lowestUncleared(tp, now);
+    }
+    for (const s of p.sessions ?? []) for (const x of s.sets ?? []) if (x[0] === key) x[1] = to(x[1]);
+    for (const id of Object.keys(p.openSets ?? {})) if (id.startsWith(`${key}#`)) delete p.openSets[id];
+  }
+}
+
 // Swaps in a new progress object and refreshes everything computed from it.
 function setProgress(next) {
   progress = next;
   progress.puzzles ??= {};
   progress.sessions ??= [];
   moveLadders(progress);
+  resizeLadders(progress);
   progress.settings ??= { board: 'standard', pieces: 'standard', sound: true };
   progress.ratingV2 ??= Date.now(); // a copy from before calibration: all of it is rating history
   for (const tr of Object.keys(TRACKS)) {
@@ -7463,6 +7495,7 @@ function setupOffline() {
   }
   await migrateProgress();
   moveLadders(progress);
+  resizeLadders(progress);
   backfillPuzzles();
   // Everything played before this version is rating history (see Ratings).
   if (progress.ratingV2 == null) {
@@ -7557,6 +7590,8 @@ async function migrateProgress() {
   //    Map by rating rung: clearing k of a rung's old sets clears the same share of its new sets.
   const remapAll = (progress.tacticsLayout ?? 1) === 1 && (index.layout ?? 1) === 2;
   if (remapAll || castlingPending) {
+    // This maps straight onto today's sets, so they don't need resizing after.
+    if (remapAll) progress.resized = Object.fromEntries(Object.entries(RESIZED).map(([k, [, now]]) => [k, now]));
     const locate = (bandSets, flat) => {
       let acc = 0;
       for (const [min, n] of bandSets) {
