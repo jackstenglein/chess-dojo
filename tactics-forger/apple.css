@@ -766,6 +766,10 @@ input, textarea { caret-color: var(--accent); }
 .cc-center b { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .cat-card.done .cc-center b { color: var(--cat); }
 .cc-center small { margin-top: 2px; color: var(--muted); font-size: 11px; }
+.cc-prov { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; padding: 6px 9px; border-radius: 10px;
+  background: color-mix(in srgb, var(--cat) 12%, transparent); white-space: nowrap; }
+.cc-prov small, .cc-prov span { color: var(--muted); font-size: 11px; }
+.cc-prov b { color: var(--cat); font-size: 18px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cc-units { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
 .cc-units li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; font-size: 12px; }
 .cu-bar { grid-column: 1 / -1; height: 4px !important; }
@@ -793,7 +797,7 @@ input, textarea { caret-color: var(--accent); }
   .cat-card .cc-ring { grid-column: 2; grid-row: 1; width: 68px; height: 68px; margin: 0; }
   .cat-card .cc-center b { font-size: 18px; }
   .cat-card .cc-center small { font-size: 10px; }
-  .cat-card .cc-units, .cat-card .cc-btn { grid-column: 1 / -1; }
+  .cat-card .cc-prov, .cat-card .cc-units, .cat-card .cc-btn { grid-column: 1 / -1; }
   .cat-card .cc-btn { margin-top: 2px; }
   .hub-welcome, .hub-ratings { padding: 16px; border-radius: 20px; }
   .hub-welcome h2 { font-size: 18px; }
