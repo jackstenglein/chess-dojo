@@ -4315,9 +4315,18 @@ function dojoLevel(players, place = 200) {
   });
   return { rows, ...(rows.find((r) => !r.done) ?? rows.at(-1)) };
 }
+// The Dojo-wide accuracy box: the level reached so far and one bar to the next.
+function dojoAccuracyBox(players) {
+  const { rows } = dojoLevel(players);
+  const have = rows[0].players;
+  const level = rows.filter((r) => r.done).at(-1)?.tier, next = rows.find((r) => !r.done)?.tier;
+  return `<div class="cm-goal all">
+      <div class="cm-goal-top"><span>Dojo accuracy: <b>${level?.name ?? 'Unrated'}</b></span><span>${have.toLocaleString()}${next ? ` / ${next.dojo.toLocaleString()} to <b>${next.name}</b>` : ' rated players'}</span></div>
+      <div class="cm-bar"><div style="width:${next ? (have / next.dojo) * 100 : 100}%"></div></div>
+    </div>`;
+}
 function ratingAccuracySection(players, myCohort) {
   const bar = (v, goal) => `<div class="cm-bar"><div style="width:${goal ? Math.min(100, (v / goal) * 100) : 0}%"></div></div>`;
-  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: Math.min(r.players, r.playersGoal), goal: r.playersGoal, done: r.done }));
   const cl = myCohort ? cohortLevel(players, myCohort) : null;
   const mine = cl?.rated ?? 0, myTier = cl?.level, nextTier = cl?.next;
   return `<section class="panel community">
@@ -4328,12 +4337,7 @@ function ratingAccuracySection(players, myCohort) {
       ${bar(mine, nextTier?.per ?? mine)}
       <p>Accuracy: <b>${myTier ? myTier.name : 'Unrated'}</b>.${nextTier ? ` When ${(nextTier.per - mine).toLocaleString()} more Dojoer${nextTier.per - mine === 1 ? '' : 's'} in your cohort finish placement, it becomes <b>${nextTier.name}</b>.` : ''}</p>
     </div>` : ''}
-    <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Dojo-wide</b><span>rated players at each level</span></div>
-      ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.dojo.toLocaleString()} rated players</span><span>${t.done ? '✓ ' : ''}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
-        ${bar(t.have, t.goal)}</div>`).join('')}
-    </div>
+    ${dojoAccuracyBox(players)}
   </section>`;
 }
 
@@ -4848,8 +4852,6 @@ function communitySection(players, myCohort) {
   const bar = (v, goal) => `<div class="cm-bar"><div style="width:${goal ? Math.min(100, (v / goal) * 100) : 0}%"></div></div>`;
   const inCohort = (c) => players.filter((p) => p.cohort === c);
   const when = liveLeaderboard.cache?.at ? new Date(liveLeaderboard.cache.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null;
-  // Same levels as Rating Accuracy: rated (placed) players per cohort, 2000+ combined while thin.
-  const tiers = dojoLevel(players).rows.map((r) => ({ ...r.tier, have: Math.min(r.players, r.playersGoal), goal: r.playersGoal, done: r.done }));
   const cl = mine ? cohortLevel(players, myCohort) : null;
   const ratedIn = (c) => inCohort(c).filter(isCalibrated).length;
   const TOP = ACCURACY_TIERS.at(-1).per;
@@ -4861,13 +4863,7 @@ function communitySection(players, myCohort) {
       <div><b>${fmtHours(st.all.ms)}</b><small>time spent</small></div>
       <div><b>${st.all.accuracy == null ? '–' : `${Math.round(st.all.accuracy * 100)}%`}</b><small>first-try accuracy</small></div>
     </div>
-    <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Rating accuracy</b><span>rated players at each level</span></div>
-      <p>A Dojoer is rated after finishing placement. Each level needs rated players in your cohort and in the whole Dojo.</p>
-      ${tiers.map((t) => `<div class="cm-tier ${t.done ? 'done' : ''}">
-        <div class="cm-goal-top"><span><b class="cm-tname">${t.name}</b>· ${t.per} per cohort · ${t.dojo.toLocaleString()} Dojo-wide</span><span>${t.done ? '✓ ' : ''}${t.have.toLocaleString()} / ${t.goal.toLocaleString()}</span></div>
-        ${bar(t.have, t.goal)}</div>`).join('')}
-    </div>
+    ${dojoAccuracyBox(players)}
     <div class="cm-goal all">
       <div class="cm-goal-top"><b>Dojo Milestones</b><span>everyone together</span></div>
       ${[['Sets cleared', st.all.sets], ['Puzzles solved', st.all.solved]].map(([label, v]) => {
