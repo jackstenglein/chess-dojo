@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
+import { isSiteContentAdmin } from '@jackstenglein/chess-dojo-common/src/database/user';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import EditIcon from '@mui/icons-material/Edit';
 import InboxIcon from '@mui/icons-material/Inbox';
@@ -32,7 +33,7 @@ export function WhatsNewButton() {
     const t = useTranslations('whatsNew');
     const { cards, loading, error, lastSeen, unreadCount, markAllSeen, retry } = useWhatsNew();
     // Admins get a shortcut to edit, hide and delete the cards.
-    const isAdmin = !!useAuth().user?.isAdmin;
+    const isAdmin = isSiteContentAdmin(useAuth().user);
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
     // Opening the box does not mark anything read: the badge stays until the member
