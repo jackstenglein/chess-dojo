@@ -549,6 +549,7 @@ function setTrack(tr) {
   STAGES = tr === 'tactics' ? TACTIC_STAGES : groupStages(tr);
 }
 const themeCache = new Map();
+const outOfPlay = new Set(); // puzzle ids the ladder files mark as out of play: skipped, like removed ones
 async function loadTheme(key, tr = track) {
   const ck = `${tr}:${key}`;
   if (!themeCache.has(ck)) {
@@ -561,9 +562,11 @@ async function loadTheme(key, tr = track) {
           min: band.min,
           max: band.max,
           n: i / SET_SIZE,
-          puzzles: band.puzzles.slice(i, i + SET_SIZE).map(([id, fen, moves, rating]) => ({
-            id, fen, moves: moves.split(' '), rating,
-          })),
+          // A trailing 1 marks a slot that's out of play (scripts/cull_middlegame_pieces.py).
+          puzzles: band.puzzles.slice(i, i + SET_SIZE).map(([id, fen, moves, rating, out]) => {
+            if (out) outOfPlay.add(id);
+            return { id, fen, moves: moves.split(' '), rating };
+          }),
         });
       }
     });
@@ -4494,8 +4497,8 @@ try { votes.mine = JSON.parse(localStorage.getItem(VOTES_KEY) || '{}') || {}; } 
 try { votes.removed = new Map((JSON.parse(localStorage.getItem(REMOVED_KEY) || '[]') || []).map((r) => [r.puzzleId, r])); } catch {}
 const keepMyVotes = () => { try { localStorage.setItem(VOTES_KEY, JSON.stringify(votes.mine)); } catch {} };
 const keepRemoved = () => { try { localStorage.setItem(REMOVED_KEY, JSON.stringify([...votes.removed.values()])); } catch {} };
-const isRemoved = (id) => votes.removed.has(id);
-const livePuzzles = (ps) => (votes.removed.size ? ps.filter((p) => !votes.removed.has(p.id)) : ps);
+const isRemoved = (id) => votes.removed.has(id) || outOfPlay.has(id);
+const livePuzzles = (ps) => (votes.removed.size || outOfPlay.size ? ps.filter((p) => !isRemoved(p.id)) : ps);
 // Off the site the only votes are yours (kept with the puzzle's key and rating).
 function localVoteTotals() {
   const all = new Map();

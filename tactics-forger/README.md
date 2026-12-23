@@ -47,7 +47,7 @@ python3 scripts/build_openings.py /path/to/lichess_db_puzzle.csv
 python3 scripts/build_endgames.py /path/to/lichess_db_puzzle.csv   # MAX_RATING sets how high the endgame ladders go
 ```
 
-To swap endgame positions out of the Middlegames ladders in place (fewer than 5 pieces besides kings and pawns), the same way: `python3 scripts/cull_middlegame_pieces.py /path/to/lichess_db_puzzle.csv[.zst]` (`--dry-run` only reports).
+To swap endgame positions out of the Middlegames ladders in place (fewer than 5 pieces besides kings and pawns), the same way: `python3 scripts/cull_middlegame_pieces.py /path/to/lichess_db_puzzle.csv[.zst]` (`--dry-run` only reports). Slots with no replacement are marked out of play with a trailing `1`: the app skips them and counts them as solved.
 
 To swap unpopular puzzles (Lichess popularity under 80) for more popular ones in place, keeping every set's size and number so saved progress stays: `python3 scripts/swap_unpopular.py /path/to/lichess_db_puzzle.csv[.zst]` (`--dry-run` writes only the log).
 
