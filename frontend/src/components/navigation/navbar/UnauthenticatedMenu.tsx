@@ -6,6 +6,7 @@ import { fontFamily } from '@/style/font';
 import { PresenterIcon } from '@/style/PresenterIcon';
 import {
     ChevronRight,
+    Diamond,
     ExpandLess,
     ExpandMore,
     Forum,
@@ -64,6 +65,12 @@ function unauthenticatedStartItems(
             href: '/live-classes',
         },
         {
+            id: 'pricing',
+            name: t('pricing'),
+            icon: <Diamond />,
+            href: '/prices',
+        },
+        {
             id: 'tournaments',
             name: t('tournaments'),
             icon: <Tournaments />,
@@ -110,7 +117,8 @@ function useNavbarItems(handleClose: () => void) {
     const t = useTranslations('navbar');
 
     // 150px more than before for the 2026 WCC item; lower it again with the item.
-    const showAll = useMediaQuery('(min-width:1162px)');
+    const showAll = useMediaQuery('(min-width:1290px)');
+    const showPricing = useMediaQuery('(min-width:980px)');
     const hide2 = useMediaQuery('(min-width:840px)');
     const hide3 = useMediaQuery('(min-width:676px)');
 
@@ -124,12 +132,14 @@ function useNavbarItems(handleClose: () => void) {
     let startItemCount = 0;
     if (showAll) {
         startItemCount = startItems.length;
-    } else if (hide2) {
+    } else if (showPricing) {
         startItemCount = startItems.length - 2 - WCC_EXTRA;
-    } else if (hide3) {
+    } else if (hide2) {
         startItemCount = startItems.length - 3 - WCC_EXTRA;
-    } else {
+    } else if (hide3) {
         startItemCount = startItems.length - 4 - WCC_EXTRA;
+    } else {
+        startItemCount = startItems.length - 5 - WCC_EXTRA;
     }
     startItemCount = Math.max(0, startItemCount);
 
