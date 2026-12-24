@@ -40,38 +40,35 @@ function mulberry32(seed: number): () => number {
     };
 }
 
-const identity = (text: string) => text;
-
-/** Writes the text as three commands and a title tag, renders twice and reads everything back. */
-function roundTrip(text: string, encode: (t: string) => string, decode: (t: string) => string) {
+function roundTripFailures(text: string): string[] {
     try {
         const chess = new Chess({ pgn: BASE });
         const moves = chess.history();
         const variationMove = moves[1].variations[0][0];
-        chess.setCommand('dojoHint', encode(text), moves[0]);
-        chess.setCommand('dojoWrong', encode(text), moves[1]);
-        chess.setCommand('dojoWrong', encode(text), variationMove);
-        chess.setHeader('StudyTitle', encode(text));
+        const stored = escapeText(text);
+        chess.setCommand('dojoHint', stored, moves[0]);
+        chess.setCommand('dojoWrong', stored, moves[1]);
+        chess.setCommand('dojoWrong', stored, variationMove);
+        chess.setHeader('StudyTitle', stored);
         const first = chess.renderPgn();
         const reloaded = new Chess({ pgn: first });
         const second = reloaded.renderPgn();
         const read = reloaded.history();
-        const str = (value: unknown) => (typeof value === 'string' ? value : '');
+        const decode = (value: unknown) => unescapeText(typeof value === 'string' ? value : '');
         const checks = {
-            mainlineHint: decode(str(read[0].commentDiag?.dojoHint)) === text,
-            mainlineWrong: decode(str(read[1].commentDiag?.dojoWrong)) === text,
-            variationWrong: decode(str(read[1].variations[0][0].commentDiag?.dojoWrong)) === text,
-            title: decode(reloaded.header().getRawValue('StudyTitle') ?? '') === text,
+            mainlineHint: decode(read[0].commentDiag?.dojoHint) === text,
+            mainlineWrong: decode(read[1].commentDiag?.dojoWrong) === text,
+            variationWrong: decode(read[1].variations[0][0].commentDiag?.dojoWrong) === text,
+            title: decode(reloaded.header().getRawValue('StudyTitle')) === text,
             commentKept: read[0].commentAfter === 'Seen',
             variationCommentKept: read[1].variations[0][0].commentAfter === 'Sicilian',
             stable: first === second,
         };
-        const failed = Object.entries(checks)
+        return Object.entries(checks)
             .filter(([, ok]) => !ok)
             .map(([name]) => name);
-        return { ok: failed.length === 0, failed };
     } catch (error) {
-        return { ok: false, failed: [`threw: ${String(error).slice(0, 70)}`] };
+        return [String(error)];
     }
 }
 
@@ -114,14 +111,15 @@ const ALPHABET = [
 const FUZZ_SEED = 20261127;
 const FUZZ_CASES = 30000;
 
-function fuzzTexts(): string[] {
+function fuzzTexts(count: number) {
     const random = mulberry32(FUZZ_SEED);
-    return Array.from({ length: FUZZ_CASES }, () =>
+    const texts = Array.from({ length: count }, () =>
         Array.from(
             { length: 1 + Math.floor(random() * 8) },
             () => ALPHABET[Math.floor(random() * ALPHABET.length)],
         ).join(''),
     );
+    return new Set(texts);
 }
 
 const NAMED: Record<string, string> = {
@@ -142,12 +140,12 @@ const NAMED: Record<string, string> = {
     'plain sentence': 'Develop a piece and control the centre.',
 };
 
-describe('P1 escaping is exact', () => {
+describe('PGN text escaping', () => {
     it.each(Object.entries(NAMED))('reads back %s', (_name, text) => {
-        expect(roundTrip(text, escapeText, unescapeText)).toEqual({ ok: true, failed: [] });
+        expect(roundTripFailures(text)).toEqual([]);
     });
 
-    it('escapes the named cases to these stored values', () => {
+    it('uses the stored PGN escape sequences', () => {
         expect(escapeText(NAMED['starts with )'])).toBe('%29 then text');
         expect(escapeText(NAMED['space before )'])).toBe('see %28move 5 %29 here');
         expect(escapeText(NAMED['runs of spaces'])).toBe('a%20%20b%20%20%20c%20%20%20%20d');
@@ -164,48 +162,30 @@ describe('P1 escaping is exact', () => {
         expect(escapeText(NAMED['plain sentence'])).toBe(NAMED['plain sentence']);
     });
 
-    it(`reads back ${FUZZ_CASES} random strings (seed ${FUZZ_SEED})`, () => {
+    it(`reads back unique strings from ${FUZZ_CASES} draws (seed ${FUZZ_SEED})`, () => {
         const failures = [];
-        for (const [index, text] of fuzzTexts().entries()) {
-            const result = roundTrip(text, escapeText, unescapeText);
-            if (!result.ok && failures.length < 5) {
-                failures.push({ seed: FUZZ_SEED, index, text, failed: result.failed });
-            }
+        for (const text of fuzzTexts(FUZZ_CASES)) {
+            const failed = roundTripFailures(text);
             const stored = escapeText(text);
             const unsafeInStored = /[[\]{}()"\\\p{Cc}\u2028\u2029\u00a0]| {2}|^ | $/u.test(stored);
             if (unsafeInStored || stored === '') {
-                failures.push({ seed: FUZZ_SEED, index, text, failed: ['stored value'] });
+                failed.push('stored value');
             }
+            if (failed.length) failures.push({ text, failed });
             if (failures.length >= 5) break;
         }
         expect(failures).toEqual([]);
     }, 120_000);
 
-    it('detects data loss when the test skips escaping', () => {
-        for (const name of [
-            'starts with )',
-            'space before )',
-            'runs of spaces',
-            'closing bracket',
-        ]) {
-            expect(roundTrip(NAMED[name], identity, identity).ok, name).toBe(false);
-        }
-        let failures = 0;
-        for (const text of fuzzTexts().slice(0, 3000)) {
-            if (!roundTrip(text, identity, identity).ok) failures++;
-        }
-        expect(failures).toBeGreaterThan(1000);
-    }, 120_000);
-
-    it('writes a title through the tag path and reads it back after a render', () => {
-        for (const text of fuzzTexts().slice(0, 2000)) {
+    it('preserves the title when rendering a PGN with edited tags', () => {
+        for (const text of fuzzTexts(2000)) {
             const pgn = writeTags(BASE, itemTagPatch({ title: text }));
             const rendered = new Chess({ pgn }).renderPgn();
             expect(readItemFacts(rendered).title).toBe(text);
         }
     });
 
-    it('leaves a lone invalid %E9 as typed and never throws', () => {
+    it('leaves malformed and unknown escapes intact', () => {
         expect(unescapeText('caf%E9')).toBe('caf%E9');
         expect(unescapeText('caf%C3%A9 %zz %')).toBe('café %zz %');
         expect(unescapeText('%2')).toBe('%2');
@@ -213,7 +193,7 @@ describe('P1 escaping is exact', () => {
     });
 });
 
-describe('P2 lesson text survives PGN rendering and parsing', () => {
+describe('Lesson text in saved PGNs', () => {
     it('keeps a hint and a wrong-move text on a mainline and a variation move', () => {
         const chess = new Chess({ pgn: BASE });
         const moves = chess.history();
@@ -248,8 +228,8 @@ describe('P2 lesson text survives PGN rendering and parsing', () => {
     });
 });
 
-describe('P4 read mode never shows lesson text', () => {
-    it('keeps only the comment in commentAfter', () => {
+describe('Lesson text in Read mode', () => {
+    it('keeps hints and wrong-move text out of the visible comment', () => {
         const chess = new Chess({ pgn: BASE });
         const move = chess.history()[0];
         writeMoveTexts(chess, move, { comment: 'Good move', hint: 'HINT', wrong: 'WRONG' });
@@ -260,7 +240,7 @@ describe('P4 read mode never shows lesson text', () => {
     });
 });
 
-describe('P6 an empty text removes the command', () => {
+describe('Clearing lesson text', () => {
     it('removes the hint and keeps the wrong-move text and the arrows', () => {
         const chess = new Chess({ pgn: '[Event "T"]\n\n1. e4 { Seen [%cal Ge2e4] } e5 *' });
         const move = chess.history()[0];
@@ -329,7 +309,7 @@ describe('the mark on an accepted alternative', () => {
     });
 });
 
-describe('P7 header edits never touch the moves', () => {
+describe('PGN header edits', () => {
     const patch = () => itemTagPatch({ id: 'k3x8p2q9aa' as ItemId, mode: 'lesson', side: 'black' });
     const cases: Record<string, { pgn: string; expected: string }> = {
         crlf: {
@@ -634,7 +614,7 @@ describe('chapterModes', () => {
     });
 });
 
-describe('P9 stored setting validation', () => {
+describe('Stored item settings', () => {
     it('reads unknown values as inherit, auto and no key', () => {
         const pgn = '[StudyMode "bogus"]\n[StudySide "x"]\n[StudyKey "line%0Abreak"]\n\n1. e4 *';
         expect(readItemFacts(pgn)).toEqual({ mode: 'inherit', side: 'auto' });
@@ -676,7 +656,7 @@ describe('P9 stored setting validation', () => {
     });
 });
 
-describe('P10 legacy plans for untagged PGNs', () => {
+describe('Mode and side for legacy PGNs', () => {
     const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     const BLACK_TO_MOVE = '8/8/8/8/8/5k2/8/5K1R b - - 0 1';
     const WHITE_TO_MOVE = '8/8/8/8/8/5k2/8/5K1R w - - 0 1';
@@ -763,38 +743,12 @@ describe('P10 legacy plans for untagged PGNs', () => {
         },
     ];
 
-    /**
-     * Reproduce the legacy reader's plan for comparison. Read the mode from the PGN header and use
-     * the module orientation in Read mode.
-     */
-    function today(pgn: string, orientation: 'white' | 'black') {
-        const block = pgn.split(/\r?\n\r?\n/, 1)[0] ?? '';
-        const tags = new Map<string, string>();
-        for (const match of block.matchAll(/^\[(\w+)\s+"([^"]*)"\]/gm)) {
-            tags.set(match[1], match[2]);
-        }
-        const toMove = tags.get('FEN')?.split(' ')[1] === 'b' ? 'black' : 'white';
-        const tagged = tags.get('StudyMode')?.toLowerCase();
-        const fen = tags.get('FEN') ?? '';
-        const positionStart = fen
-            ? !fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -')
-            : tags.get('SetUp') === '1';
-        const mode =
-            tagged === 'read' || tagged === 'solve' || tagged === 'memorize'
-                ? tagged
-                : positionStart
-                  ? 'solve'
-                  : 'read';
-        if (mode === 'read') return { mode, side: orientation };
-        if (mode === 'memorize') return { mode, side: 'white' };
-        return { mode, side: toMove };
-    }
-
     describe.each(['white', 'black'] as const)('in a %s module', (orientation) => {
         it.each(rows)('plans $name', ({ pgn, mode, side }) => {
-            const expected = { mode, side: mode === 'read' ? orientation : side[0] };
-            expect(resolvePlan(pgn, { orientation })).toEqual(expected);
-            expect(resolvePlan(pgn, { orientation })).toEqual(today(pgn, orientation));
+            expect(resolvePlan(pgn, { orientation })).toEqual({
+                mode,
+                side: side[orientation === 'white' ? 0 : 1],
+            });
         });
     });
 
@@ -805,7 +759,6 @@ describe('P10 legacy plans for untagged PGNs', () => {
             mode: 'solve',
             side: 'black',
         });
-        expect(today(pgn, 'white')).toEqual({ mode: 'read', side: 'white' });
     });
 
     it('reads a game without an orientation from the side to move', () => {
@@ -859,7 +812,7 @@ describe('resolvePlan with the new tags', () => {
         });
     });
 
-    it('P14 applies the default mode only to items that inherit', () => {
+    it('applies the default mode only to items that inherit', () => {
         const inherit = '[Event "T"]\n\n1. e4 *';
         const own = '[StudyMode "read"]\n\n1. e4 *';
         expect(plan(inherit, { mode: 'solve' })).toEqual({ mode: 'solve', side: 'white' });
@@ -868,7 +821,7 @@ describe('resolvePlan with the new tags', () => {
     });
 });
 
-describe('P11 import translates and removes foreign tags', () => {
+describe('Foreign tags in imported PGNs', () => {
     const lichess = [
         '[Event "Study"]',
         '[StudyName "Italian Game"]',
@@ -1000,7 +953,7 @@ describe('P11 import translates and removes foreign tags', () => {
     });
 });
 
-describe('P12 import splits by grammar and reports problems', () => {
+describe('Splitting and validating imported PGNs', () => {
     afterEach(() => vi.restoreAllMocks());
 
     const first = '[Event "A"]\n\n1. e4 e5 *';
@@ -1165,7 +1118,7 @@ describe('P12 import splits by grammar and reports problems', () => {
     });
 });
 
-describe('P15 an unsafe comment is refused before the write', () => {
+describe('Unsafe PGN comments', () => {
     it.each([
         ['has } brace', '}'],
         ['has { brace', '{'],

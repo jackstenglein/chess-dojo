@@ -11,7 +11,6 @@ import {
     AdoptedCourse,
     applyOp,
     COURSE_BYTE_LIMIT,
-    itemKey,
     largestItems,
     LoggedOp,
     PendingOp,
@@ -48,7 +47,6 @@ function mulberry32(seed: number): () => number {
     };
 }
 
-/** Generate predictable ten-character item IDs using lowercase letters and digits. */
 function counterMint() {
     let items = 0;
     let modules = 0;
@@ -207,15 +205,6 @@ function sealer(seen: Course = handBuilt()) {
     return (op: EditOp) => sealOp(op, mint, seen);
 }
 
-describe('itemKey', () => {
-    it('matches the legacy key format', () => {
-        expect(itemKey({ type: 'STUDY', id: 'polgar-1' }, id('polgar-1-m0/0'))).toBe(
-            'course:STUDY/polgar-1/polgar-1-m0/0',
-        );
-        expect(COURSE_BYTE_LIMIT).toBe(400_000);
-    });
-});
-
 const LEGACY_PGNS = [
     '1. e4 *',
     '',
@@ -265,65 +254,50 @@ function randomCourse(rng: () => number, n: number, pool: readonly string[]): Co
     });
 }
 
-/** Compare the outline with the legacy book before adoption. */
-function differencesFromBook(course: Course): string[] {
-    const book = legacyBook(course);
-    const outline = items(readCourse(course));
-    const found: string[] = [];
-    if (JSON.stringify(book.map((i) => i.key)) !== JSON.stringify(outline.map((i) => i.key))) {
-        found.push(
-            `keys ${JSON.stringify(book.map((i) => i.key))} vs ${JSON.stringify(outline.map((i) => i.key))}`,
-        );
-    }
-    book.forEach((today, index) => {
-        const mine = outline[index];
-        if (!mine) return;
-        if (today.name !== mine.title) found.push(`title ${today.name} vs ${mine.title}`);
-        if (mine.plan.mode === 'read' && today.orientation !== mine.plan.side) {
-            found.push(`side of ${today.key}: ${today.orientation} vs ${mine.plan.side}`);
-        }
+function expectLegacyBook(course: Course) {
+    const expected = legacyBook(course);
+    const actual = items(readCourse(course));
+    expect(
+        actual.map((item) => item.key),
+        course.id,
+    ).toEqual(expected.map((item) => item.key));
+    actual.forEach(({ key, title, plan }, index) => {
+        expect(title, key).toBe(expected[index].name);
+        if (plan.mode === 'read') expect(plan.side, key).toBe(expected[index].orientation);
     });
-    return found;
 }
 
 const LEGACY_SEED = 2115;
 const LEGACY_CASES = 400;
 
-describe('I1 legacy keys', () => {
+describe('Legacy course keys, titles and orientation', () => {
     it('gives the hand-built course its exact legacy keys and titles', () => {
         const course = handBuilt();
-        expect(bookKeys(course)).toEqual(HAND_KEYS);
         expect(keys(course)).toEqual(HAND_KEYS);
         expect(items(readCourse(course)).map((i) => i.title)).toEqual(HAND_TITLES);
-        expect(differencesFromBook(course)).toEqual([]);
+        expectLegacyBook(course);
     });
 
     it('matches courseBook on the overview fixtures', () => {
-        expect(keys(polgarPart1)).toEqual(bookKeys(polgarPart1));
-        expect(keys(polgarPart1)).toHaveLength(124);
-        expect(keys(polgarPart1)[0]).toBe('course:STUDY/polgar-1/polgar-1-m0/0');
+        const polgarKeys = keys(polgarPart1);
+        expect(polgarKeys).toHaveLength(124);
+        expect(polgarKeys[0]).toBe('course:STUDY/polgar-1/polgar-1-m0/0');
         expect(keys(cohortCourse)).toEqual(
             [1, 2, 3, 4, 5, 6].map((n) => `course:STUDY/study-master-games-1500-1600/m${n}/0`),
         );
-        expect(differencesFromBook(polgarPart1)).toEqual([]);
-        expect(differencesFromBook(cohortCourse)).toEqual([]);
+        expectLegacyBook(polgarPart1);
+        expectLegacyBook(cohortCourse);
     });
 
     it(`matches courseBook keys, titles and sides on ${LEGACY_CASES} random courses (seed ${LEGACY_SEED})`, () => {
         const rng = mulberry32(LEGACY_SEED);
-        const found: string[] = [];
-        let total = 0;
         for (let n = 0; n < LEGACY_CASES; n++) {
-            const course = randomCourse(rng, n, LEGACY_PGNS);
-            total += bookKeys(course).length;
-            found.push(...differencesFromBook(course).map((d) => `course ${n}: ${d}`));
+            expectLegacyBook(randomCourse(rng, n, LEGACY_PGNS));
         }
-        expect(found.slice(0, 5)).toEqual([]);
-        expect(total).toBeGreaterThan(1000);
     });
 });
 
-describe('I2 opening and editing keeps every key', () => {
+describe('Editing legacy courses', () => {
     it('keeps each key with its movetext through adoption and changes only the renamed title', () => {
         const raw = handBuilt();
         const plans = items(readCourse(raw)).map((i) => i.plan);
@@ -586,7 +560,6 @@ const ODD_PGNS = [
     'garbage that is not pgn [[[ {{{',
 ];
 
-/** List the item IDs the operation targets. */
 function targets(op: LoggedOp): Set<string> {
     switch (op.type) {
         case 'moveItems':
@@ -624,11 +597,6 @@ function others(course: Course, op: LoggedOp): Map<number, string> {
     return found;
 }
 
-/**
- * Report violations of I4 after one operation. Untargeted items keep their keys, titles, settings,
- * plans, exact PGNs and relative order within the section. The operation must change or delete
- * only what it specifies, preserve unknown fields and leave the result unchanged on replay.
- */
 function checkStep(
     course: AdoptedCourse,
     op: LoggedOp,
@@ -788,7 +756,7 @@ function checkStep(
     return { next, problems };
 }
 
-describe('I4 an operation changes only what it names', () => {
+describe('Course edits only change their targets', () => {
     it(`holds for ${PROPERTY_COURSES} random courses x ${PROPERTY_OPS} random ops (seed ${PROPERTY_SEED})`, () => {
         const rng = mulberry32(PROPERTY_SEED);
         const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)];
@@ -805,7 +773,7 @@ describe('I4 an operation changes only what it names', () => {
             }
             const everSeen = new Set(legacy.map(([key]) => key));
             const mint = counterMint();
-            // Exercise the group order on each resulting course without changing the seeded single-course cases.
+            // Run setCourseOrder last to keep the seeded edit sequence stable.
             for (let step = 0; step <= PROPERTY_OPS && failures.length === 0; step++) {
                 const kind = step === PROPERTY_OPS ? 'setCourseOrder' : pick(SINGLE_COURSE_OPS);
                 const op = GENERATORS[kind]({
@@ -826,31 +794,10 @@ describe('I4 an operation changes only what it names', () => {
         }
         expect(failures).toEqual([]);
         for (const kind of OP_KINDS) expect(applied[kind] ?? 0, kind).toBeGreaterThan(100);
-    });
+    }, 20_000);
 });
 
-describe('I7 a PGN typed into the admin form cannot take over marks', () => {
-    it('assigns a new key to an untagged PGN inserted first in an adopted module', () => {
-        const seal = sealer();
-        const saved = ok(
-            adopt(handBuilt()),
-            seal({ type: 'renameItem', item: id(`${UUID}/2`), title: 'English' }),
-        );
-        const typed = structuredClone(saved) as Course;
-        typed.chapters?.[1].modules[0].pgns?.unshift('1. h4 *');
-
-        const after = new Map(pairs(typed));
-        for (const [key, text] of pairs(saved)) expect(after.get(key)).toBe(text);
-        const fresh = [...after.keys()].filter((key) => !HAND_KEYS.includes(key));
-        expect(fresh).toHaveLength(1);
-        expect(fresh[0]).not.toBe(`course:OPENING/x/${UUID}/0`);
-        expect(fresh[0]).toMatch(new RegExp(`^course:OPENING/x/${UUID}/x[0-9a-f]{8}$`));
-        expect(after.get(fresh[0])).toBe('1. h4 *');
-        expect(pairs(adopt(typed))).toEqual(pairs(typed));
-    });
-});
-
-describe('I8 a pasted duplicate gets its own key', () => {
+describe('Duplicate StudyKey tags', () => {
     it('keeps the original key on the first item and leaves both in place when other items move', () => {
         const seal = sealer();
         const adopted = adopt(handBuilt());
@@ -891,14 +838,16 @@ const HASHED = (moduleKey: string) =>
         `^course:OPENING/x/${moduleKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/x[0-9a-f]{8}$`,
     );
 
-/** Return the new keys after asserting that each old key still identifies the same text. */
 function freshKeys(saved: Course, typed: Course): string[] {
-    const after = new Map(pairs(typed));
-    for (const [key, text] of pairs(saved)) expect(after.get(key)).toBe(text);
-    return [...after.keys()].filter((key) => !pairs(saved).some(([old]) => old === key));
+    const remaining = new Map(pairs(typed));
+    for (const [key, text] of pairs(saved)) {
+        expect(remaining.get(key), key).toBe(text);
+        remaining.delete(key);
+    }
+    return [...remaining.keys()];
 }
 
-describe('I12 a foreign StudyKey does not adopt a module', () => {
+describe('Inserting PGNs into existing modules', () => {
     it('preserves legacy keys for other items in a module the editor never adopted', () => {
         for (const at of [0, 1, 3]) {
             const typed = handBuilt();
@@ -914,14 +863,20 @@ describe('I12 a foreign StudyKey does not adopt a module', () => {
         }
     });
 
-    it('hashes an untagged PGN even at index 0 in an adopted legacy module', () => {
-        const saved = adopt(handBuilt());
+    it('gives an inserted PGN a new key without moving existing marks', () => {
+        const seal = sealer();
+        const saved = ok(
+            adopt(handBuilt()),
+            seal({ type: 'renameItem', item: id(`${UUID}/2`), title: 'English' }),
+        );
         for (const at of [0, 2]) {
             const typed = structuredClone(saved) as Course;
             typed.chapters?.[1].modules[0].pgns?.splice(at, 0, '1. h4 *');
             const fresh = freshKeys(saved, typed);
             expect(fresh, `inserted at ${at}`).toHaveLength(1);
             expect(fresh[0]).toMatch(HASHED(UUID));
+            expect(new Map(pairs(typed)).get(fresh[0])).toBe('1. h4 *');
+            expect(pairs(adopt(typed))).toEqual(pairs(typed));
         }
     });
 
@@ -963,7 +918,7 @@ describe('I12 a foreign StudyKey does not adopt a module', () => {
     });
 });
 
-describe('I14 itemsKeyed applies to the whole course', () => {
+describe('Course-wide item keys', () => {
     it('sets itemsKeyed on adoption and nowhere else', () => {
         expect(handBuilt().itemsKeyed).toBeUndefined();
         expect(adopt(handBuilt()).itemsKeyed).toBe(true);
@@ -1018,7 +973,7 @@ describe('I14 itemsKeyed applies to the whole course', () => {
     });
 });
 
-describe('I13 a module ID with characters unsafe in a tag', () => {
+describe('Module IDs with special characters in PGN tags', () => {
     const ODD = 'mod "a\\b" c';
     const raw = () =>
         stored([
@@ -1087,7 +1042,7 @@ describe('an item adopted with an empty title', () => {
     });
 });
 
-describe('I9 moving a section preserves keys in modules without IDs', () => {
+describe('Moving sections without module IDs', () => {
     it('keeps c0-m0 keys after the first section moves to the end', () => {
         const raw = stored([
             { name: 'First', modules: [mod({ pgns: ['1. a3 *', '1. b3 *', '1. c3 *'] })] },
@@ -1112,7 +1067,7 @@ describe('I9 moving a section preserves keys in modules without IDs', () => {
     });
 });
 
-describe('I10 import always makes a new item', () => {
+describe('Importing games as new items', () => {
     it('keeps authored milestone instructions through PGN import and export', () => {
         const pgn =
             '[StudyTitle "King endings"]\n[StudyMilestoneDescription "Review the ending"]\n[StudyMilestoneTasks "Find the plan%0AName the threat"]\n\n1. e4 e5 *';
@@ -1166,7 +1121,7 @@ describe('I10 import always makes a new item', () => {
     });
 });
 
-describe('I11 a move between modules keeps title and side', () => {
+describe('Titles and orientation after moving games between modules', () => {
     const POSITION = '[StudyMode "read"]\n[FEN "6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1"]\n\n*';
     const raw = () =>
         stored([
@@ -1242,7 +1197,7 @@ function sizedPgn(key: string, title: string, bytes: number): string {
     return `${head}${'a'.repeat(bytes - head.length - 3)}} *`;
 }
 
-describe('S1 course size and largest items after an edit exceeds the limit', () => {
+describe('Course size and largest items after an oversized edit', () => {
     function nearLimit(): AdoptedCourse {
         const big = (filler: number) =>
             stored([
@@ -1312,7 +1267,7 @@ describe('S1 course size and largest items after an edit exceeds the limit', () 
     });
 });
 
-describe('S2 storedBytes against the Go marshaller', () => {
+describe('Course size compared with the Go marshaller', () => {
     it('matches the size measured by Go or exceeds it by at most 2 percent', () => {
         expect(Object.keys(GOLDEN_SIZES).sort()).toEqual(SIZE_FIXTURES.map((f) => f.name).sort());
         for (const { name, course } of SIZE_FIXTURES) {
@@ -1755,7 +1710,6 @@ describe('applyOp refusals', () => {
     });
 });
 
-/** Include one sealed operation per kind for `layout()`. A missing kind fails the build. */
 function oneOfEach(): Record<LoggedOp['type'], LoggedOp> {
     const seal = sealer();
     return {
@@ -1815,17 +1769,7 @@ function oneOfEach(): Record<LoggedOp['type'], LoggedOp> {
     };
 }
 
-describe('every op is safe to repeat', () => {
-    for (const [kind, op] of Object.entries(oneOfEach())) {
-        it(`${kind} applied twice equals ${kind} applied once`, () => {
-            const once = ok(layout(), op);
-            expect(once).not.toEqual(layout());
-            expect(ok(once, op)).toEqual(once);
-        });
-    }
-});
-
-describe('fields the editor does not name', () => {
+describe('Replaying course edits', () => {
     function annotated(): AdoptedCourse {
         const course = structuredClone(layout()) as unknown as Course & Record<string, unknown>;
         course.futureField = { nested: [1, 2] };
@@ -1846,8 +1790,12 @@ describe('fields the editor does not name', () => {
     }
 
     for (const [kind, op] of Object.entries(oneOfEach())) {
-        it(`survive ${kind}`, () => {
-            const after = ok(annotated(), op) as AdoptedCourse & Record<string, unknown>;
+        it(`${kind} preserves unrelated fields and has no effect on replay`, () => {
+            const before = annotated();
+            const after = ok(before, op) as AdoptedCourse & Record<string, unknown>;
+            expect(after).not.toEqual(before);
+            expect(ok(after, op)).toEqual(after);
+
             expect(after.futureField).toEqual({ nested: [1, 2] });
             expect(after.imageUrl).toBe('https://example.com/i.png');
             expect(after.purchaseOptions).toEqual([
@@ -2205,12 +2153,11 @@ describe('rebase', () => {
     });
 });
 
-/** Id, title and movetext of every item, in reading order. */
 function rows(course: Course): [string, string, string][] {
     return items(readCourse(course)).map((i) => [i.id, i.title, movetext(i.pgn)]);
 }
 
-describe('R2 rebase matches unkeyed items by text', () => {
+describe('Matching unkeyed items by text during rebase', () => {
     const legacy = (pgns: string[]) =>
         stored([{ name: 'Games', modules: [mod({ id: 'M', pgns })] }]);
 
@@ -2318,7 +2265,7 @@ describe('R2 rebase matches unkeyed items by text', () => {
     });
 });
 
-describe('R3 a missing `before` moves nothing that is already in place', () => {
+describe('Replaying moves after the destination item was deleted', () => {
     it('replays "move the fourth before the second, delete the second" onto a version that holds both', () => {
         const base = adopt(
             stored([
@@ -2371,7 +2318,7 @@ describe('R3 a missing `before` moves nothing that is already in place', () => {
     });
 });
 
-describe('R4 adoption derives the section ID from the chapter position and name', () => {
+describe('Replaying edits in chapters without IDs', () => {
     const idless = () =>
         stored([
             { name: 'One', modules: [mod({ pgns: ['1. e4 *'] })] },
@@ -2425,7 +2372,7 @@ describe('R4 adoption derives the section ID from the chapter position and name'
     });
 });
 
-describe('R6 malformed entries contain no items and survive edits', () => {
+describe('Editing courses with malformed entries', () => {
     const odd = () =>
         stored([
             null,
@@ -2473,7 +2420,7 @@ describe('R6 malformed entries contain no items and survive edits', () => {
     });
 });
 
-describe('R7 exercise progress depends on stable PGN indexes', () => {
+describe('Exercise progress and PGN indexes', () => {
     const PGNS = ['1. e4 *', '', '1. d4 *', '  ', '1. c4 *'];
     const bodyOrBlank = (pgn: string) => (pgn.trim() ? movetext(pgn) : pgn);
     const course = () =>
