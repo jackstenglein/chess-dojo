@@ -150,13 +150,16 @@ type Course struct {
 type CourseAbout []CourseAboutField
 
 type CourseAboutField struct {
-	Key        string            `dynamodbav:"key" json:"key"`
-	Title      string            `dynamodbav:"title,omitempty" json:"title,omitempty"`
-	Hidden     bool              `dynamodbav:"hidden,omitempty" json:"hidden,omitempty"`
-	Text       string            `dynamodbav:"text,omitempty" json:"text,omitempty"`
-	Steps      []string          `dynamodbav:"steps,omitempty" json:"steps,omitempty"`
-	Outcomes   []string          `dynamodbav:"outcomes,omitempty" json:"outcomes,omitempty"`
-	References []CourseReference `dynamodbav:"references,omitempty" json:"references,omitempty"`
+	Key         string            `dynamodbav:"key" json:"key"`
+	Title       string            `dynamodbav:"title,omitempty" json:"title,omitempty"`
+	Hidden      bool              `dynamodbav:"hidden,omitempty" json:"hidden,omitempty"`
+	Text        string            `dynamodbav:"text,omitempty" json:"text,omitempty"`
+	Author      string            `dynamodbav:"author,omitempty" json:"author,omitempty"`
+	SourceLabel string            `dynamodbav:"sourceLabel,omitempty" json:"sourceLabel,omitempty"`
+	SourceURL   string            `dynamodbav:"sourceUrl,omitempty" json:"sourceUrl,omitempty"`
+	Steps       []string          `dynamodbav:"steps,omitempty" json:"steps,omitempty"`
+	Outcomes    []string          `dynamodbav:"outcomes,omitempty" json:"outcomes,omitempty"`
+	References  []CourseReference `dynamodbav:"references,omitempty" json:"references,omitempty"`
 }
 
 type CourseReference struct {

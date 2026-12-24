@@ -27,7 +27,13 @@ export interface CourseReference {
     url?: string;
 }
 export type CourseAboutField = { title?: string; hidden?: boolean } & (
-    | { key: 'introduction'; text?: string }
+    | {
+          key: 'introduction';
+          text?: string;
+          author?: string;
+          sourceLabel?: string;
+          sourceUrl?: string;
+      }
     | { key: 'steps'; steps?: string[] }
     | { key: 'whenToCheck'; text?: string }
     | { key: 'outcomes'; outcomes?: string[] }
@@ -65,7 +71,20 @@ function cleanAboutField(field: CourseAboutField): CourseAboutField {
     const title = field.title?.trim();
     const options = { ...(title && { title }), ...(field.hidden && { hidden: true }) };
     switch (field.key) {
-        case 'introduction':
+        case 'introduction': {
+            const text = field.text?.trim();
+            const author = field.author?.trim();
+            const sourceLabel = field.sourceLabel?.trim();
+            const sourceUrl = field.sourceUrl?.trim();
+            return {
+                key: field.key,
+                ...options,
+                ...(text && { text }),
+                ...(author && { author }),
+                ...(sourceLabel && { sourceLabel }),
+                ...(sourceUrl && { sourceUrl }),
+            };
+        }
         case 'whenToCheck': {
             const text = field.text?.trim();
             return { key: field.key, ...options, ...(text && { text }) };
@@ -112,6 +131,10 @@ export function normalizeCourseAbout(fields?: CourseAbout | null): CourseAbout |
 export function invalidCourseAboutField(about: CourseAbout): CourseAboutKey | 'fields' | undefined {
     const limit = COURSE_ABOUT_LIMITS;
     const length = (text: string) => Array.from(text.trim()).length;
+    const invalidUrl = (value?: string) => {
+        const url = value?.trim();
+        return !!url && (length(url) > limit.url || !isCourseSourceUrl(url));
+    };
     if (
         about.length &&
         (about[0].key !== 'introduction' ||
@@ -122,12 +145,22 @@ export function invalidCourseAboutField(about: CourseAbout): CourseAboutKey | 'f
     for (const field of about) {
         if (!COURSE_ABOUT_KEYS.includes(field.key)) return 'fields';
         if (field.title && length(field.title) > limit.title) return field.key;
-        const allowed =
-            field.key === 'introduction' || field.key === 'whenToCheck' ? 'text' : field.key;
-        if (Object.keys(field).some((k) => !['key', 'title', 'hidden', allowed].includes(k)))
-            return field.key;
+        const allowed = ['key', 'title', 'hidden'];
+        if (field.key === 'introduction')
+            allowed.push('text', 'author', 'sourceLabel', 'sourceUrl');
+        else if (field.key === 'whenToCheck') allowed.push('text');
+        else allowed.push(field.key);
+        if (Object.keys(field).some((k) => !allowed.includes(k))) return field.key;
         switch (field.key) {
             case 'introduction':
+                if (
+                    (field.text && length(field.text) > limit.introduction) ||
+                    (field.author && length(field.author) > limit.label) ||
+                    (field.sourceLabel && length(field.sourceLabel) > limit.label) ||
+                    invalidUrl(field.sourceUrl)
+                )
+                    return field.key;
+                break;
             case 'whenToCheck':
                 if (field.text && length(field.text) > limit[field.key]) return field.key;
                 break;
@@ -156,9 +189,7 @@ export function invalidCourseAboutField(about: CourseAbout): CourseAboutKey | 'f
                         (ref) =>
                             !ref.label.trim() ||
                             length(ref.label) > limit.label ||
-                            (ref.url?.trim() &&
-                                (length(ref.url) > limit.url ||
-                                    !isCourseSourceUrl(ref.url.trim()))),
+                            invalidUrl(ref.url),
                     )
                 )
                     return field.key;

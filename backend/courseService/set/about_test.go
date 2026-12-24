@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 
@@ -12,6 +14,40 @@ func guide(fields ...database.CourseAboutField) *database.CourseAbout {
 	a := database.CourseAbout(fields)
 	return &a
 }
+
+func TestAboutAttributionWithoutText(t *testing.T) {
+	cases := coursetest.LoadCases(t)
+	r := cases.Repository(t, "memberDraftA")
+	useRepository(t, r)
+	c := cases.Course(t, "memberDraftA")
+	for _, tc := range []struct {
+		field       database.CourseAboutField
+		name, value string
+	}{
+		{database.CourseAboutField{Author: " Paul Morphy "}, "author", "Paul Morphy"},
+		{database.CourseAboutField{SourceLabel: " Workbook "}, "sourceLabel", "Workbook"},
+		{database.CourseAboutField{SourceURL: " https://example.org "}, "sourceUrl", "https://example.org"},
+	} {
+		tc.field.Key = "introduction"
+		c.About = guide(tc.field)
+		c = mustSave(t, r, "memberA", c)
+		if c.About == nil || len(*c.About) != 5 {
+			t.Fatalf("lost the introduction with only %s", tc.name)
+		}
+		var got map[string]string
+		if err := json.Unmarshal([]byte(mustJSON(t, (*c.About)[0])), &got); err != nil {
+			t.Fatal(err)
+		}
+		if !maps.Equal(got, map[string]string{"key": "introduction", tc.name: tc.value}) {
+			t.Fatalf("unexpected introduction with %s: %v", tc.name, got)
+		}
+	}
+	c.About = guide(database.CourseAboutField{Key: "introduction", Author: " ", SourceLabel: " ", SourceURL: " "})
+	if got := mustSave(t, r, "memberA", c); got.About != nil {
+		t.Fatal("blank attribution kept the empty guide")
+	}
+}
+
 func TestAboutSettingsRoundTrip(t *testing.T) {
 	cases := coursetest.LoadCases(t)
 	r := cases.Repository(t, "memberDraftA")
@@ -41,6 +77,9 @@ func TestInvalidAbout(t *testing.T) {
 		{Key: "steps", Title: strings.Repeat("x", 101)}, {Key: "steps", Text: "wrong shape"},
 		{Key: "steps", Steps: []string{"a", "b", "c", "d", "e"}}, {Key: "steps", Steps: []string{strings.Repeat("♞", 161)}},
 		{Key: "whenToCheck", Text: strings.Repeat("x", 301)},
+		{Key: "whenToCheck", Author: "Paul Morphy"},
+		{Key: "steps", SourceLabel: "Workbook"},
+		{Key: "references", SourceURL: "https://example.org"},
 		{Key: "outcomes", Outcomes: []string{"a", "b", "c", "d", "e", "f"}},
 		{Key: "outcomes", Outcomes: []string{strings.Repeat("x", 161)}},
 		{Key: "references", References: []database.CourseReference{{Label: "a"}, {Label: "b"}, {Label: "c"}, {Label: "d"}}},
@@ -53,6 +92,8 @@ func TestInvalidAbout(t *testing.T) {
 	}
 	for _, a := range []*database.CourseAbout{
 		guide(database.CourseAboutField{Key: "introduction", Text: strings.Repeat("x", 321)}),
+		guide(database.CourseAboutField{Key: "introduction", Author: strings.Repeat("x", 301)}),
+		guide(database.CourseAboutField{Key: "introduction", SourceLabel: strings.Repeat("x", 301)}),
 		guide(database.CourseAboutField{Key: "steps"}, first),
 	} {
 		if normalizeAbout(&database.Course{About: a}) == nil {
@@ -60,6 +101,9 @@ func TestInvalidAbout(t *testing.T) {
 		}
 	}
 	for _, url := range []string{"javascript:alert(1)", "//example.org/book", "https://user:pass@example.org", "https://example.org/" + strings.Repeat("x", 2048), "http://:80", "https://example.org/a b"} {
+		if normalizeAbout(&database.Course{About: guide(database.CourseAboutField{Key: "introduction", SourceURL: url})}) == nil {
+			t.Fatalf("accepted source URL %s", url)
+		}
 		if normalizeAbout(&database.Course{About: guide(first, database.CourseAboutField{Key: "references", References: []database.CourseReference{{Label: "Book", URL: url}}})}) == nil {
 			t.Fatalf("accepted URL %s", url)
 		}
