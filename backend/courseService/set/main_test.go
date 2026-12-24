@@ -135,9 +135,13 @@ func TestOfferedModes(t *testing.T) {
 			{[]string{}, 200},
 			{[]string{"solve"}, 200},
 			{[]string{"book"}, 200},
+			{[]string{"memorize"}, 200},
+			{[]string{"lesson"}, 200},
 			{[]string{"read", "solve", "book"}, 200},
+			{[]string{"read", "solve", "memorize", "lesson", "book"}, 200},
 			{[]string{"book", "book"}, 400},
-			{[]string{"lesson"}, 400},
+			{[]string{"lesson", "lesson"}, 400},
+			{[]string{"watch"}, 400},
 			{[]string{"read", "read"}, 400},
 		} {
 			t.Run(name+mustJSON(t, tc.modes), func(t *testing.T) {

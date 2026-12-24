@@ -1,4 +1,4 @@
-export const OFFERED_MODES = ['read', 'solve', 'book'] as const;
+export const OFFERED_MODES = ['read', 'solve', 'memorize', 'lesson', 'book'] as const;
 export type OfferedMode = (typeof OFFERED_MODES)[number];
 
 /** The Reader offers Read and Solve when a course omits offeredModes. */
