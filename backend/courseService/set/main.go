@@ -517,7 +517,15 @@ func authorizeAbout(user *database.User, course, stored *database.Course, owner 
 	return nil
 }
 
+func validateAboutURL(field, value string) error {
+	if value != "" && (utf8.RuneCountInString(value) > 2048 || !database.ValidCourseSourceURL(value)) {
+		return invalidField(field, "must be an absolute HTTP or HTTPS URL without credentials, at most 2048 characters")
+	}
+	return nil
+}
+
 func normalizeAbout(course *database.Course) error {
+	const labelLimit = 300
 	if course.About == nil {
 		return nil
 	}
@@ -531,7 +539,11 @@ func normalizeAbout(course *database.Course) error {
 			return invalidField("about", "must contain each predefined question at most once")
 		}
 		seen[f.Key] = true
-		if f.Key != "steps" && len(f.Steps) > 0 || f.Key != "outcomes" && len(f.Outcomes) > 0 || f.Key != "references" && len(f.References) > 0 || f.Key != "introduction" && f.Key != "whenToCheck" && f.Text != "" {
+		if f.Key != "steps" && len(f.Steps) > 0 ||
+			f.Key != "outcomes" && len(f.Outcomes) > 0 ||
+			f.Key != "references" && len(f.References) > 0 ||
+			f.Key != "introduction" && f.Key != "whenToCheck" && f.Text != "" ||
+			f.Key != "introduction" && f.HasAttribution() {
 			return invalidField("about."+f.Key, "has an answer for the wrong question")
 		}
 	}
@@ -544,13 +556,22 @@ func normalizeAbout(course *database.Course) error {
 			return invalidField("about."+f.Key+".title", "must have at most 100 characters")
 		}
 		switch f.Key {
-		case "introduction", "whenToCheck":
-			limit := 320
-			if f.Key == "whenToCheck" {
-				limit = 300
+		case "introduction":
+			if utf8.RuneCountInString(f.Text) > 320 {
+				return invalidField("about.introduction", "must have at most 320 characters")
 			}
-			if utf8.RuneCountInString(f.Text) > limit {
-				return invalidField("about."+f.Key, fmt.Sprintf("must have at most %d characters", limit))
+			if utf8.RuneCountInString(f.Author) > labelLimit {
+				return invalidField("about.introduction.author", fmt.Sprintf("must have at most %d characters", labelLimit))
+			}
+			if utf8.RuneCountInString(f.SourceLabel) > labelLimit {
+				return invalidField("about.introduction.sourceLabel", fmt.Sprintf("must have at most %d characters", labelLimit))
+			}
+			if err := validateAboutURL("about.introduction.sourceUrl", f.SourceURL); err != nil {
+				return err
+			}
+		case "whenToCheck":
+			if utf8.RuneCountInString(f.Text) > 300 {
+				return invalidField("about.whenToCheck", "must have at most 300 characters")
 			}
 		case "steps", "outcomes":
 			items, limit := f.Steps, 4
@@ -570,13 +591,11 @@ func normalizeAbout(course *database.Course) error {
 				return invalidField("about.references", "must have at most three references")
 			}
 			for _, r := range f.References {
-				if r.Label == "" || utf8.RuneCountInString(r.Label) > 300 {
-					return invalidField("about.references.label", "must have between 1 and 300 characters")
+				if r.Label == "" || utf8.RuneCountInString(r.Label) > labelLimit {
+					return invalidField("about.references.label", fmt.Sprintf("must have between 1 and %d characters", labelLimit))
 				}
-				if r.URL != "" {
-					if utf8.RuneCountInString(r.URL) > 2048 || !database.ValidCourseSourceURL(r.URL) {
-						return invalidField("about.references.url", "must be an absolute HTTP or HTTPS URL without credentials, at most 2048 characters")
-					}
+				if err := validateAboutURL("about.references.url", r.URL); err != nil {
+					return err
 				}
 			}
 		}
