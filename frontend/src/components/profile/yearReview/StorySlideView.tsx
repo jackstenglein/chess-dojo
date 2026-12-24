@@ -816,6 +816,7 @@ export function StorySlideView({
                             reduced={reduced}
                             again={labels.again}
                             onPress={actions.engage}
+                            onNext={() => actions.step('next')}
                         />
                     </Box>
                 </Slide>

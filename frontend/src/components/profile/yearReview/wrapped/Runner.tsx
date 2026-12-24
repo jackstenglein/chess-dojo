@@ -33,20 +33,23 @@ function RunnerDrawing({ kind }: { kind: 'rabbit' | 'turtle' }) {
 }
 
 /**
- * The rabbit or the turtle comes in once and stops on the disc. A press plays it again.
+ * The rabbit or the turtle comes in once and stops on the disc. The first press plays it again,
+ * the next one moves the story on, so a viewer who taps through is never held here.
  */
 export function Runner({
     pace,
     reduced,
     again,
     onPress,
+    onNext,
 }: {
     pace: 'fast' | 'slow';
     reduced: boolean;
     /** The accessible name of the replay press. */
     again: string;
     /** The viewer played it again. The slide waits for them. */
-    onPress?: () => void;
+    onPress: () => void;
+    onNext: () => void;
 }) {
     const [run, setRun] = useState(0);
     const fast = pace === 'fast';
@@ -58,8 +61,12 @@ export function Runner({
             data-testid='wrapped-runner'
             onClick={(event) => {
                 event.stopPropagation();
-                onPress?.();
-                setRun((current) => current + 1);
+                if (reduced || run > 0) {
+                    onNext();
+                    return;
+                }
+                onPress();
+                setRun(1);
             }}
             sx={{
                 display: 'block',
