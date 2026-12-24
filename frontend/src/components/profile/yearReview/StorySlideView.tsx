@@ -1,6 +1,5 @@
 'use client';
 
-import kostyaImage from '@/components/landing/kostya.webp';
 import boardsImage from '@/components/landing/pricing-background.webp';
 import CohortIcon from '@/scoreboard/CohortIcon';
 import { ChessDojoIcon } from '@/style/ChessDojoIcon';
@@ -18,15 +17,13 @@ import {
     TaskRow,
     TrendPoint,
 } from './share/buildStory';
+import { LogoDisc } from './wrapped/LogoDisc';
 import { Runner, runnerKeyframes } from './wrapped/Runner';
 import { scrubSurface, SlideActions, useScrub } from './wrapped/scrub';
 import { BLUE_BAND, DOJO, PHOTO_INK } from './wrapped/tokens';
 import { bodySx, condensedSx, displaySx, fitDisplay } from './wrapped/type';
 
 export type { SlideActions } from './wrapped/scrub';
-
-/** A name on a picture is not translated. */
-const COVER_SENSEI = 'IM Kostya Kavutskiy';
 
 export function slideAnnouncement(slide: StorySlide): string {
     switch (slide.id) {
@@ -563,18 +560,12 @@ export function StorySlideView({
                     <Box
                         sx={{
                             position: 'absolute',
-                            right: '-13cqw',
-                            bottom: '-3cqh',
-                            width: 'min(86cqw, 50cqh)',
+                            right: '-16cqw',
+                            bottom: '-7cqh',
+                            width: 'min(92cqw, 52cqh)',
                         }}
                     >
-                        <Image
-                            src={kostyaImage}
-                            alt=''
-                            priority
-                            sizes='(min-width: 600px) 420px, 86vw'
-                            style={{ display: 'block', width: '100%', height: 'auto' }}
-                        />
+                        <LogoDisc />
                     </Box>
                     <Logo />
                     <Box
@@ -618,19 +609,6 @@ export function StorySlideView({
                         }}
                     >
                         {hint}
-                    </Box>
-                    <Box
-                        component='p'
-                        sx={{
-                            ...condensedSx,
-                            position: 'relative',
-                            mt: 'auto',
-                            width: '25cqw',
-                            fontSize: BODY_SIZE,
-                            color: DOJO.white,
-                        }}
-                    >
-                        {COVER_SENSEI}
                     </Box>
                 </Slide>
             );

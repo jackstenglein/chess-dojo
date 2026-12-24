@@ -586,7 +586,8 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
     const showWrapped = showLoudEntry(wrappedStatus, now);
 
     // Every width here is 40px more than before for the What's New button.
-    const showAll = useMediaQuery('(min-width:1540px)');
+    // The Wrapped item takes another 180px when every item shows.
+    const showAll = useMediaQuery(showWrapped ? '(min-width:1720px)' : '(min-width:1540px)');
     const hide2 = useMediaQuery('(min-width:1381px)');
     const hide3 = useMediaQuery('(min-width:1257px)');
     const hide4 = useMediaQuery('(min-width:1040px)');

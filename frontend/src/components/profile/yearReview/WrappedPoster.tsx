@@ -1,16 +1,14 @@
 'use client';
 
 import { AuthStatus, useAuth } from '@/auth/Auth';
-import kostyaImage from '@/components/landing/kostya.webp';
 import { Link } from '@/components/navigation/Link';
-import { ChessDojoIcon } from '@/style/ChessDojoIcon';
 import { PlayArrowRounded } from '@mui/icons-material';
 import { Box, Button } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import Image from 'next/image';
 import { isPostmortemOwner } from './share/audience';
 import { YearReviewCardSource } from './share/cardModel';
 import { useWrappedStatus } from './useWrappedStatus';
+import { LogoDisc } from './wrapped/LogoDisc';
 import { DOJO } from './wrapped/tokens';
 import { displaySx, mainButtonSx } from './wrapped/type';
 
@@ -81,25 +79,16 @@ export function WrappedPoster({ entry }: { entry: WrappedEntry }) {
                 '&:hover .wrapped-play': { bgcolor: DOJO.orangeHover },
             }}
         >
-            <Box sx={{ position: 'absolute', right: '-1.5cqw', bottom: '-2.3cqw', width: '50cqw' }}>
-                <Image
-                    src={kostyaImage}
-                    alt=''
-                    priority
-                    sizes='(min-width: 900px) 300px, 50vw'
-                    style={{ display: 'block', width: '100%', height: 'auto' }}
-                />
+            <Box sx={{ position: 'absolute', right: '-5cqw', bottom: '-10cqw', width: '56cqw' }}>
+                <LogoDisc />
             </Box>
-            <ChessDojoIcon
-                sx={{ position: 'absolute', left: '6cqw', top: '4.5cqw', fontSize: '8cqw' }}
-            />
             <Box
                 component='span'
                 sx={{
                     ...displaySx,
                     position: 'absolute',
                     left: '6cqw',
-                    top: '14cqw',
+                    top: '6cqw',
                     width: '44cqw',
                     fontSize: '7.4cqw',
                     lineHeight: 1.12,
