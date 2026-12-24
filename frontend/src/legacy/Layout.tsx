@@ -2,6 +2,7 @@ import { ApiProvider } from '@/api/Api';
 import { CacheProvider } from '@/api/cache/Cache';
 import { AuthProvider } from '@/auth/Auth';
 import { RequireProfile } from '@/components/auth/RequireProfile';
+import { FolderErrorSnackbar } from '@/components/games/edit/FolderErrorSnackbar';
 import { LocalizationProvider } from '@/components/mui/LocalizationProvider';
 import Navbar from '@/components/navigation/navbar/Navbar';
 import { TimerContextProvider } from '@/components/timer/TimerContext';
@@ -23,6 +24,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                                     <TimerContextProvider>
                                         <Navbar />
                                         {children}
+                                        <FolderErrorSnackbar />
                                     </TimerContextProvider>
                                 </LocalizationProvider>
                             </TranslationProvider>
