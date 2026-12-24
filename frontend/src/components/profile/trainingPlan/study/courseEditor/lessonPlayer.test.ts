@@ -32,7 +32,6 @@ function withFen(pgn: string, fen?: string): string {
     return fen ? `[SetUp "1"]\n[FEN "${fen}"]\n\n${pgn}` : pgn;
 }
 
-/** Read the lesson from the stored PGN just as the player does. */
 function lessonOf(pgn: string, plan: ItemPlan, written: Written = {}): Lesson {
     const chess = new Chess({ pgn: withFen(pgn, written.fen) });
     const history = chess.history();
@@ -118,7 +117,6 @@ function drive(lesson: Lesson) {
     };
 }
 
-/** The move the student plays, as the board reports it. */
 function play(lesson: Lesson, san: string, after: Move | null = null): LessonEvent {
     const position = new Chess();
     const before = (after ? after.after : lesson.after(null)?.expected.before) ?? '';
@@ -154,7 +152,7 @@ describe('a full lesson as White', () => {
         },
     });
 
-    it('lets the student move beside the intro, pauses only on their own comments and completes after the last move', () => {
+    it('shows the intro and pauses for comments on student moves before continuing', () => {
         const p = drive(lesson);
         expect(see({ state: p.state, effects: [] })).toEqual({
             state: { phase: 'intro', text: 'The Ruy Lopez' },
@@ -402,7 +400,7 @@ describe('wrong moves', () => {
         expect(result.effects).toEqual([]);
     });
 
-    it('judges a promotion by its piece', () => {
+    it('checks the promotion piece', () => {
         const promotion = lessonOf('1. a8=Q Kg6 2. Qb8 *', WHITE, { fen: FEN_PROMOTION });
         const p = drive(promotion);
         p.send({ type: 'start' });
@@ -417,10 +415,7 @@ describe('accepted alternatives', () => {
     const retry: LessonEvent = { type: 'retry' };
     const reset: LessonEvent = { type: 'reset' };
 
-    /**
-     * Start the lesson and apply events and effects to its own game as LessonBoard does. The game
-     * then also contains every move the student plays off the script.
-     */
+    /** Use one game for the board and lesson, including moves the student adds off the main line. */
     function onBoard(pgn: string, plan: ItemPlan = WHITE) {
         const chess = new Chess({ pgn });
         chess.seek(null);
@@ -446,7 +441,7 @@ describe('accepted alternatives', () => {
     const TWO_ACCEPTED =
         '1. e4 (1. d4 {[%dojoAccept 1] Just as good} 1... d5 {Not played} 2. c4 (2. e3 {[%dojoAccept 1]}) 2... e6) 1... e5 {Black answers} 2. Nf3 {[%dojoWrong Hit e5]} (2. Nc3 {[%dojoAccept 1] Vienna} 2... Nf6) 2... Nc6 *';
 
-    it('waits with its comment and the main move, then plays the main line to its end', () => {
+    it('shows feedback and resumes the main line on Next', () => {
         const p = onBoard(TWO_ACCEPTED);
         const [, e5, , nc6] = p.chess.history();
         expect(p.play('d4')).toEqual({
@@ -516,7 +511,7 @@ describe('accepted alternatives', () => {
         });
     });
 
-    it('completes on the main move when the main line ends there, also on a replay', () => {
+    it('finishes on the last mainline move even on replay', () => {
         const p = onBoard(
             '1. e4 {Best by test} (1. d4 {[%dojoAccept 1] Also fine} 1... d5 2. c4) *',
         );
@@ -543,7 +538,7 @@ describe('accepted alternatives', () => {
         expect(p.play('e4').effects).toEqual([{ type: 'complete' }]);
     });
 
-    it('finds alternatives nested on the first move of another variation, also on a replay', () => {
+    it('finds nested alternatives on the first play and on replay', () => {
         const chess = new Chess({
             pgn: '1. e4 (1. d4 (1. c4 e5) (1. Nf3) 1... d5) 1... e5 2. Nf3 *',
         });
@@ -576,7 +571,7 @@ describe('accepted alternatives', () => {
         }
     });
 
-    it('starts over from the first turn on a reset while it waits', () => {
+    it('returns to the first turn when reset while waiting', () => {
         const p = onBoard(TWO_ACCEPTED);
         p.play('d4');
         expect(p.send(reset)).toEqual({
@@ -586,7 +581,7 @@ describe('accepted alternatives', () => {
         expect(p.play('e4').state).toEqual({ phase: 'waiting', text: '', timer: 1 });
     });
 
-    it("lets a Black student deviate and keeps the main move's comment above the reply's", () => {
+    it('keeps the mainline comment above the reply after Black plays an accepted alternative', () => {
         const p = onBoard(
             '1. e4 (1. d4 {[%dojoAccept 1]}) 1... e5 {Claims space} (1... c5 {[%dojoAccept 1] Sicilian} 2. Nf3) 2. Nc3 {Vienna} 2... Nf6 *',
             BLACK,
@@ -615,18 +610,18 @@ describe('accepted alternatives', () => {
         });
     });
 
-    it('stays wrong in Memorize mode', () => {
+    it('rejects alternatives in Memorize mode', () => {
         const p = onBoard(TWO_ACCEPTED, { mode: 'memorize', side: 'white' });
         expect(p.play('d4').state).toMatchObject({ phase: 'wrong', feedback: 'Just as good' });
     });
 });
 
-describe('the hint', () => {
+describe('Hints', () => {
     const lesson = lessonOf('1. e4 (1. d4 { Not today }) e5 2. Nf3 *', WHITE, {
         texts: { 0: { hint: 'The king pawn' } },
     });
 
-    it('is not offered where the expected move has none', () => {
+    it('ignores hint requests when the expected move has no hint', () => {
         const p = drive(lesson);
         p.send({ type: 'start' });
         p.send(moveAt(p.state, 'e4'));
@@ -657,7 +652,7 @@ describe('the hint', () => {
         });
     });
 
-    it('can be hidden and shown again, stays hidden through a retry and resets on a replay', () => {
+    it('remembers the hint choice on retry and resets it on replay', () => {
         const p = drive(lesson);
         p.send({ type: 'start' });
         for (const choice of ['shown', 'hidden', 'shown', 'hidden'] as const) {
@@ -673,7 +668,7 @@ describe('the hint', () => {
         expect(p.send({ type: 'reset' }).state).toMatchObject({ phase: 'turn', hint: 'auto' });
     });
 
-    it('starts each turn from the setting, whatever the student chose on the turn before', () => {
+    it('uses the hint setting at the start of each turn', () => {
         const p = drive(
             lessonOf('1. e4 e5 2. Nf3 *', WHITE, {
                 texts: { 0: { hint: 'The king pawn' }, 2: { hint: 'The knight' } },
@@ -699,7 +694,7 @@ describe('the hint', () => {
         expect(p.send({ type: 'retry' }).state).toMatchObject({ phase: 'turn', hint: 'auto' });
     });
 
-    it('keeps its text on the step for the UI to show', () => {
+    it('keeps the hint text on the current lesson step', () => {
         const p = drive(lesson);
         p.send({ type: 'start' });
         p.send(showHint);
@@ -708,7 +703,7 @@ describe('the hint', () => {
     });
 });
 
-describe('show the move', () => {
+describe('Show the move', () => {
     const lesson = lessonOf('1. e4 (1. d4 { Not today }) e5 2. Nf3 *', WHITE, {
         texts: { 0: { hint: 'The king pawn' } },
     });
@@ -735,7 +730,7 @@ describe('show the move', () => {
         expect(p.send(moveAt(p.state, 'e4')).state.phase).toBe('waiting');
     });
 
-    it('replaces a shown hint and gives way to a requested one', () => {
+    it('switches between a hint and the expected move', () => {
         const p = atStart();
         p.send(showHint);
         expect(p.send(showMove).state).toEqual(shown);
@@ -744,7 +739,7 @@ describe('show the move', () => {
         expect(p.send(showMove).state).toEqual(hidden);
     });
 
-    it('gives way when the setting turns hints on and stays when it turns them off', () => {
+    it('hides the expected move when hints turn on', () => {
         const p = atStart();
         p.send(showMove);
         expect(p.send(hideHint).state).toEqual(shown);
@@ -842,7 +837,7 @@ describe('timers', () => {
     });
 });
 
-describe('events outside their expected phases', () => {
+describe('Events outside their expected phases', () => {
     const lesson = lessonOf('1. e4 e5 2. Nf3 Nc6 *', WHITE, {
         texts: { 0: { comment: 'Good' } },
     });
@@ -853,7 +848,7 @@ describe('events outside their expected phases', () => {
         expect(result.effects).toEqual([]);
     }
 
-    it('ignores a move during the opponent turn', () => {
+    it("ignores moves during the opponent's turn", () => {
         const p = drive(lesson);
         p.send({ type: 'start' });
         const e4 = moveAt(p.state, 'e4');
@@ -865,13 +860,13 @@ describe('events outside their expected phases', () => {
         expectIgnored(black.state, play(lesson, 'e4'));
     });
 
-    it('ignores a next on the student turn', () => {
+    it("ignores Next during the student's turn", () => {
         const p = drive(lesson);
         p.send({ type: 'start' });
         expectIgnored(p.state, { type: 'next' });
     });
 
-    it('ignores a retry with no wrong move on the board', () => {
+    it('ignores Retry when there is no wrong move to undo', () => {
         const p = drive(lesson);
         expectIgnored(p.state, { type: 'retry' });
         p.send({ type: 'start' });
@@ -880,7 +875,7 @@ describe('events outside their expected phases', () => {
         expectIgnored(p.state, { type: 'retry' });
     });
 
-    it('ignores a start during a lesson', () => {
+    it('ignores Start while a lesson is in progress', () => {
         const p = drive(lesson);
         p.send({ type: 'start' });
         expectIgnored(p.state, { type: 'start' });
@@ -888,7 +883,7 @@ describe('events outside their expected phases', () => {
         expectIgnored(p.state, { type: 'start' });
     });
 
-    it('ignores hint, show the move and moves before the start', () => {
+    it('ignores hint requests, move reveals and moves before the lesson starts', () => {
         const p = drive(lesson);
         expectIgnored(p.state, showHint);
         expectIgnored(p.state, { type: 'showMove' });
@@ -992,7 +987,7 @@ describe('reset', () => {
     );
 });
 
-describe('random lessons and random events', () => {
+describe('Random lessons and events', () => {
     const POOL: { fen?: string; pgn: string }[] = [
         { pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *' },
         { pgn: '1. d4 d5 2. c4 e6 3. Nc3 *' },
@@ -1059,10 +1054,7 @@ describe('random lessons and random events', () => {
         return steps;
     }
 
-    /**
-     * Apply effects to the board as the UI would. Check every automatic move against the main
-     * line.
-     */
+    /** Apply board effects and check each automatic move against the main line. */
     function board(lesson: Lesson) {
         const line = mainline(lesson);
         const chess = new Chess({ fen: line[0].expected.before });
@@ -1105,7 +1097,7 @@ describe('random lessons and random events', () => {
         };
     }
 
-    it('never throws, plays out only the expected move and reports completion at most once a run', () => {
+    it('plays only mainline replies and reports completion at most once per run', () => {
         const rand = random(20261127);
         const seen = new Set<string>();
         for (let run = 0; run < 120; run++) {

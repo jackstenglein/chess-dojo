@@ -72,9 +72,9 @@ export interface StudyPanelProps {
     bookContent?: ReactNode;
     /** Replaces the text settings in Book, including the edit button beside them. */
     bookControls?: ReactNode;
-    /** The mode the chapter opens in. */
+    /** The initial mode for this chapter. */
     chapterMode?: ItemMode;
-    /** The active mode defaults to the one inferred from the status and content. */
+    /** Defaults to the mode inferred from the current status and content. */
     mode?: ItemMode;
     solveReview?: SolveReview;
     practiceExport?: { getPgn: () => string; beforeFinish: boolean };
@@ -97,10 +97,6 @@ function inferMode(
     return chapterMode === 'memorize' ? 'memorize' : 'solve';
 }
 
-/**
- * The panel shows the move list or puzzle prompt alongside the timer and navigation controls.
- * Done changes to Undo for the most recent mark.
- */
 export function StudyPanel({
     book,
     current,
@@ -138,7 +134,7 @@ export function StudyPanel({
             lesson.send({ type: 'hint', choice: always ? 'auto' : 'hidden' });
         },
     };
-    // Read, Book and Lesson open directly on their text and name their region instead.
+    // In Read, Book and Lesson, use the chapter title as the accessible name of the text region.
     const titled = status !== undefined && !inLesson;
     const onNext = next ? () => onSelect(next) : undefined;
     const undo = mark?.canUndo ? mark : undefined;

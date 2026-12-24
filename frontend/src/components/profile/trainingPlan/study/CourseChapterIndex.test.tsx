@@ -39,7 +39,7 @@ describe('CourseChapterIndex', () => {
         ]);
         expect(screen.getAllByTestId('course-map-cell')).toHaveLength(124);
     });
-    it('draws a cell per chapter, keeps one tab stop per part, and lets members open the exact focused chapter', () => {
+    it('keeps one tab stop per part and opens the focused chapter', () => {
         const a = courseBook(polgarPart1).chapters,
             b = courseBook(polgarPart2).chapters;
         const items = a.concat(b).flatMap((c) => c.items);

@@ -66,7 +66,7 @@ const groupedFile = new File(
 );
 
 describe('PGN file selection', () => {
-    it('imports the last file selected even if the earlier read finishes later', async () => {
+    it('imports the last selected file even when an earlier read finishes later', async () => {
         const { editor } = openDialog();
         fireEvent.click(screen.getByRole('tab', { name: 'Upload file' }));
         const input = screen.getByTestId('add-file');
@@ -113,7 +113,7 @@ describe('PGN file selection', () => {
     });
 });
 
-describe('Add chapters disclosure', () => {
+describe('Import preview', () => {
     it('omits the section notice when a new course has no other destination', async () => {
         openDialog([]);
         fireEvent.change(screen.getByRole('textbox', { name: 'PGN' }), {
@@ -131,7 +131,7 @@ describe('Add chapters disclosure', () => {
         expect(screen.getByText('The import creates a section named "Practice".')).toBeVisible();
     });
 
-    it('shows only effective import choices and previews the same file with Advanced on or off', async () => {
+    it('keeps the import preview consistent when toggling Advanced', async () => {
         const { preview } = openDialog();
         expect(screen.getAllByRole('tab')).toHaveLength(5);
         expect(screen.queryAllByRole('combobox')).toHaveLength(0);
@@ -195,7 +195,7 @@ describe('Add chapters disclosure', () => {
         expect(screen.getByText('The import creates a section named "Practice".')).toBeVisible();
     });
 
-    it('names the default destination among several sections and omits defaults overridden by PGN tags', async () => {
+    it('shows the destination and hides defaults that PGN tags override', async () => {
         openDialog();
         const file = new File(['[StudyMode "read"]\n[StudySide "white"]\n\n1. e4 *'], 'tagged.pgn');
         await upload(file);
@@ -238,7 +238,7 @@ describe('Add chapters disclosure', () => {
         },
     );
 
-    it('names five parse failures, counts the rest and shows skipped chapters in both views', async () => {
+    it('lists the first five parse failures and reports skipped chapters in both views', async () => {
         openDialog();
         await upload(
             new File(
@@ -273,7 +273,7 @@ describe('Add chapters disclosure', () => {
         }
     });
 
-    it('keeps the stale preview notice visible when the switch changes', async () => {
+    it('keeps the stale preview warning visible when toggling Advanced', async () => {
         const { editor } = openDialog();
         await upload(new File(['1. e4 *'], 'game.pgn'));
         editor.apply({ type: 'addSection', name: 'Edited while previewing' });

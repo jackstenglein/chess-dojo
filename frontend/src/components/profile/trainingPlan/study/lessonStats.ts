@@ -1,10 +1,9 @@
 /**
- * Report each question once per board visit, including retries. The question ends when the
- * student answers, resets or leaves. An accepted alternative counts as the answer. Later
- * questions use the main line even when the student chose an alternative.
+ * Group retries in one report until the student answers, resets or leaves.
+ * An accepted alternative ends the question. The next question follows the main line.
  *
- * A visit lasts until the board unmounts. Replaying a question after a reset would skew
- * first attempts, but the first completion still counts. Reports carry no reader identifier.
+ * Report each question and the first completion once per visit, even after a reset.
+ * A visit ends when the board unmounts. Reports omit the reader's identity.
  */
 import type { LessonReport, LessonTurnReport } from '@/api/lessonStatsApi';
 import type { Move } from '@jackstenglein/chess';
@@ -17,16 +16,12 @@ const PATH_LIMIT = 600;
 
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 
-/** The course item a lesson board plays. */
 export interface LessonStatsSource {
     course: CourseRef;
     item: string;
 }
 
-/**
- * Only a course's own chapter counts. Skip the member's games and personal copies, including the
- * preview of a chapter saved over a copy.
- */
+/** Skip personal games and working copies, even when the member previews the saved chapter. */
 export function lessonStatsSource(
     course: CourseRef | undefined,
     item: StudyItem,

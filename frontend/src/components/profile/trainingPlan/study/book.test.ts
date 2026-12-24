@@ -212,7 +212,7 @@ describe('courseBook', () => {
         ]);
     });
 
-    it('carries the PGN, the read side of its module and the export flag', () => {
+    it('preserves the PGN, module orientation in Read, and export permission', () => {
         const items = itemsOf(book);
         expect(items[0]).toMatchObject({
             kind: 'canonical',
@@ -239,11 +239,7 @@ const READ_POSITION =
     '[Event "Endgame"]\n[StudyMode "read"]\n[FEN "8/8/8/4k3/8/8/4P3/4K3 b - - 0 1"]\n[SetUp "1"]\n\n1... Kd5 *';
 const SOLVE_GAME = '[Event "Find the plan"]\n[StudyMode "SOLVE"]\n\n1. e4 *';
 
-/**
- * This legacy course includes modules with and without IDs, blank PGNs, several games per module
- * and a chapter without games. It covers both board orientations and every mode the reader
- * presets.
- */
+// Missing module IDs and blank PGNs affect how the legacy Reader assigned item keys.
 const legacyCourse = {
     type: CourseType.Study,
     id: 'legacy-1',
@@ -283,7 +279,7 @@ const legacyCourse = {
 } as unknown as Course;
 
 describe('courseBook section settings', () => {
-    it('applies the section before the course, item by item, and hides its storage', () => {
+    it('prefers section settings over course defaults and strips the settings tag from the PGN', () => {
         const value = escapeText(
             JSON.stringify({ v: 1, s: { one: { d: 'Start here.', m: 'book', o: 'solve' } } }),
         );
@@ -362,7 +358,7 @@ describe('courseBook offered modes', () => {
         }
     });
 
-    it('takes the practice mode of an own game from its PGN', () => {
+    it('uses the PGN to choose the practice mode for a personal game', () => {
         const own: StudyItem = {
             kind: 'own',
             key: 'game:1',

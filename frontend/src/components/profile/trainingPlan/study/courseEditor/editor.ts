@@ -64,11 +64,11 @@ import {
 export interface EditorDeps {
     api: EditorCourseApi;
     user: User;
-    /** Autosave after this many milliseconds without edits. The default is 2000. */
+    /** Autosave delay in milliseconds after the last edit. Defaults to 2000. */
     autosaveMs?: number;
     /**
-     * Only an explicit `flush` writes to the server. Manual sessions skip automatic retries
-     * and leave the draft unsaved on `close`.
+     * Manual sessions save only on `flush`. They skip automatic retries and keep the draft
+     * local on `close`.
      */
     manual?: boolean;
 }
@@ -79,9 +79,8 @@ export interface EditorState {
     /** False before the first save and after confirmed deletion. */
     stored: boolean;
     /**
-     * Increment when the server version replaces the bound item's moves or the author discards
-     * unsaved board edits. Key the board by this value to remount it with the draft PGN and ignore
-     * edits from the old board.
+     * Remount the board with the draft PGN when this value changes. The editor increments it
+     * when the server replaces the moves or the author discards unsaved board edits.
      */
     epoch: number;
     /** Skipped and overwritten edits accumulate until `dismissReport`. */
@@ -133,7 +132,7 @@ export interface CourseEditor {
     /** List the source author's courses, including previous parts. */
     listImportCourses(): Promise<ListResult>;
 
-    /** Prepares ordered, size-checked parts without changing or saving any course. */
+    /** Check the order and size of each import part without changing the course. */
     previewImport(
         sections: ImportSection[],
         options: ImportOptions,
@@ -149,21 +148,19 @@ export interface CourseEditor {
      */
     bindBoard(item: ItemId, chess: Chess): BoundBoard;
 
-    /** Save now and resolve when the draft is saved or saving cannot continue. */
+    /** Save now. Resolve when the save succeeds or cannot continue. */
     flush(): Promise<SaveState>;
 
-    /** Flushes ordinary edits first, then serializes the cover update with later course saves. */
+    /** Save pending edits before updating the cover. Queue later saves behind the cover update. */
     setCover(image: string | null): Promise<WriteResult['kind'] | 'unsaved'>;
 
     /**
-     * Resolve a `conflict`. `keepMine` replays local edits on the saved course and overwrites the
-     * boards and chapter fields listed in the report. If later edits would skip or overwrite
-     * anything else, keep the conflict open with an updated report. `takeTheirs` discards unsaved
-     * local edits.
+     * `keepMine` replays local edits and replaces the boards and fields listed in the report.
+     * If replay would skip or overwrite anything else, update the report and ask again.
+     * `takeTheirs` discards unsaved edits.
      */
     resolveConflict(choice: 'keepMine' | 'takeTheirs'): Promise<SaveState>;
 
-    /** Empties `report` once the caller has shown it. */
     dismissReport(): void;
 
     /**
@@ -173,25 +170,24 @@ export interface CourseEditor {
     discardBoardEdits(item: ItemId): void;
 
     /**
-     * Drop every unsaved edit, return to the latest known saved version and increment `epoch`.
-     * Sends nothing. Does nothing while a request is in flight.
+     * Revert to the last saved version and increment `epoch` without sending a request.
+     * Ignore the call while a request is in flight.
      */
     discardDraft(): void;
 
-    /** The unsaved edits as text for `restoreDraft`, or undefined if nothing is unsaved. */
+    /** Serialize pending edits for `restoreDraft`. Return undefined if the draft is clean. */
     takeDraft(): string | undefined;
 
     /** `changed` means the course was saved elsewhere after `takeDraft` produced this text. */
     checkDraft(text: string): 'current' | 'changed' | 'unusable';
 
     /**
-     * Continue with the edits from `takeDraft` in a session without edits. If the course changed
-     * since then, the next save rebases them as after any other conflict. Return false if the
-     * text is unusable.
+     * Restore pending edits in a clean session. The next save rebases them if the course
+     * changed. Return false for an unusable draft.
      */
     restoreDraft(text: string): boolean;
 
-    /** Releases the board and flushes. A manual session keeps its unsaved edits local. */
+    /** Release the board and flush pending edits. Manual sessions keep their edits local. */
     close(): Promise<SaveState>;
 }
 
@@ -224,8 +220,8 @@ export function openCourse(deps: EditorDeps, ref: CourseRef): Promise<OpenResult
 }
 
 /**
- * Choose the course ID now so the UI can route to it and retries of the first save create only one
- * course. Wait for the first edit before sending a request.
+ * Assign the ID before saving so the UI can route to the course and retries reuse the same ID.
+ * Send the first request after the first edit.
  */
 export function newCourse(
     deps: EditorDeps,
@@ -576,10 +572,7 @@ function createSession(
         return view && writeTags(view.pgn, UNTAGGED);
     }
 
-    /**
-     * When a server update replaces the bound item's moves, ignore edits from the old board.
-     * Otherwise the next board edit would restore those moves.
-     */
+    /** Detach the old board so its next edit cannot undo moves saved elsewhere. */
     function remountIfChanged(before: string | undefined) {
         if (bound && boundBody() !== before) {
             detach(bound);
@@ -599,9 +592,8 @@ function createSession(
     }
 
     /**
-     * Board.tsx reuses the same Chess instance for the next item. Capture the PGN on each edit
-     * event so a game switch during the debounce delay cannot erase the previous item's final
-     * edits.
+     * Board.tsx reuses a Chess instance across items. Capture the PGN on each edit so a
+     * switch during the debounce delay cannot erase the last edit.
      */
     function takeSnapshot(binding: Binding) {
         const pgn = binding.chess.renderPgn();
@@ -631,8 +623,7 @@ function createSession(
         binding.snapshot = { kind: 'held' };
         binding.taken = pgn;
 
-        // Keep oversized board edits in the draft because the author already sees them. Report the
-        // size error on save.
+        // Keep oversized edits visible in the draft and report the size error on save.
         const op: LoggedOp = { type: 'boardEdit', item: binding.item, pgn };
         const result = applyOp(doc, op);
         if (!result.ok) {
@@ -810,10 +801,9 @@ function createSession(
     }
 
     /**
-     * On HTTP 409, replay local edits on the other editor's version. Ask the author to choose if
-     * replay would skip or overwrite any edits, or if an earlier save may have succeeded without
-     * confirmation. In that case, the other editor may have deliberately removed those edits.
-     * Replaying them could undo that work.
+     * On HTTP 409, replay local edits on the saved course. Ask before skipping or overwriting
+     * edits. Also ask if a previous save went unconfirmed. Another editor may have removed
+     * those changes since the save.
      */
     function merge(theirs: Course, outbox: Outbox) {
         pullBoard();
@@ -1060,7 +1050,7 @@ function createSession(
             return new Promise((resolve) => {
                 waiters.push(resolve);
                 submitting = true;
-                // The author asked for this save, so ask the server again even without a new edit.
+                // An explicit save retries a rejected draft even without a new edit.
                 if (manual && phase.kind === 'blocked') {
                     phase = { kind: 'idle', doubt: phase.doubt };
                 }

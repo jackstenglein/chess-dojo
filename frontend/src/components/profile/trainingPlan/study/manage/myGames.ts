@@ -29,9 +29,9 @@ export type GameProblem =
 export type MyGamesProblem = GameProblem & { name: string };
 
 export interface MyGamesImport {
-    /** Include selected games outside checked folders. If sections are off, include every game. */
+    /** Selected games outside checked folders, or all games when sections are off. */
     loose: NewGame[];
-    /** Create one section per nonempty folder in the selection, with parents before subfolders. */
+    /** One section per nonempty folder, with parents before subfolders. */
     sections: { name: string; games: NewGame[] }[];
     problems: MyGamesProblem[];
 }
@@ -111,8 +111,8 @@ interface FolderGames {
 }
 
 /**
- * Read selected games and folders recursively. Skip individual selections inside a checked
- * folder to avoid importing the same game twice. The source controls caching.
+ * Read selected folders recursively. Ignore individual selections inside those folders
+ * to avoid importing the same game twice. The source controls caching.
  */
 export async function readMyGames(
     picks: MyGamesPick[],
@@ -256,8 +256,7 @@ function createGameReader(
 
         const [, release] = await slots.acquire();
         try {
-            // Share requests only after they start. A new selection can still request a game if the
-            // previous selection was canceled while waiting for a slot.
+            // Wait for a slot before caching the request. A new selection can cancel queued games.
             signal?.throwIfAborted();
             const started = reads.get(key);
             if (started) return await started;

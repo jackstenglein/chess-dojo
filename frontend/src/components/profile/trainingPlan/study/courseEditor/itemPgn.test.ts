@@ -194,7 +194,7 @@ describe('PGN text escaping', () => {
 });
 
 describe('Lesson text in saved PGNs', () => {
-    it('keeps a hint and a wrong-move text on a mainline and a variation move', () => {
+    it('keeps hints and wrong-move text on mainline moves and variations', () => {
         const chess = new Chess({ pgn: BASE });
         const moves = chess.history();
         const variationMove = moves[1].variations[0][0];
@@ -255,7 +255,7 @@ describe('Clearing lesson text', () => {
         expect(rendered).toContain('{ Seen }');
     });
 
-    it('does nothing to a move that never had the text', () => {
+    it('leaves a move without lesson text unchanged', () => {
         const chess = new Chess({ pgn: BASE });
         const before = chess.renderPgn();
         expect(writeMoveTexts(chess, chess.history()[0], { hint: '', wrong: '' })).toEqual({
@@ -265,11 +265,11 @@ describe('Clearing lesson text', () => {
     });
 });
 
-describe('the mark on an accepted alternative', () => {
+describe('Accepted alternatives', () => {
     const NESTED = '[Event "T"]\n\n1. e4 e5 (1... c5 2. Nf3 (2. c3 d5)) 2. Nf3 *';
     const c3 = (chess: Chess) => chess.history()[1].variations[0][1].variations[0][0];
 
-    it('survives rendering beside the other texts and leaves them intact when removed', () => {
+    it('preserves other lesson text when adding and removing an acceptance mark', () => {
         const chess = new Chess({ pgn: NESTED });
         const texts = { comment: 'Solid.', hint: 'Support (d4)', wrong: 'Look at d4' };
         chess.setDrawables(['Gc2c3'], undefined, c3(chess));
@@ -358,7 +358,7 @@ describe('PGN header edits', () => {
         expect(writeTags('1. e4 *', { StudyMode: null })).toBe('1. e4 *');
     });
 
-    it('maps each domain change to its tag', () => {
+    it('maps item edits to PGN tags', () => {
         expect(itemTagPatch({})).toEqual({});
         expect(itemTagPatch({ title: 'The "Opera" (1858)' })).toEqual({
             StudyTitle: 'The %22Opera%22 %281858%29',
@@ -397,7 +397,7 @@ describe('PGN header edits', () => {
         expect(sans(new Chess({ pgn: written }))).toEqual(['e4', 'e5']);
     });
 
-    it('leaves a tag named like a built-in property alone', () => {
+    it('preserves tags named after built-in properties', () => {
         const pgn = '[toString "x"]\n[constructor "y"]\n\n1. e4 *';
         expect(writeTags(pgn, { StudyMode: 'solve' })).toBe(
             '[toString "x"]\n[constructor "y"]\n[StudyMode "solve"]\n\n1. e4 *',
@@ -437,7 +437,7 @@ describe('PGN header edits', () => {
 });
 
 describe('takeBoardPgn', () => {
-    it('keeps milestone instructions owned by the creator when a stale board changes the moves', () => {
+    it('preserves milestone instructions when a stale board changes the moves', () => {
         const stored =
             '[StudyMilestoneDescription "Saved"]\n[StudyMilestoneTasks "One%0ATwo"]\n\n1. e4 *';
         const board = '[StudyMilestoneTasks "Old"]\n\n1. e4 e5 *';
@@ -459,7 +459,7 @@ describe('takeBoardPgn', () => {
     });
 });
 
-describe('the modes a chapter offers', () => {
+describe('Modes available for a chapter', () => {
     const tagged = (value: string) => `[StudyOfferedModes "${value}"]\n\n1. e4 *`;
     const allowed = (value: string) => `[StudyAllowedModes "${value}"]\n\n1. e4 *`;
     const read = (pgn: string) => readItemFacts(pgn).offeredModes;
@@ -483,7 +483,7 @@ describe('the modes a chapter offers', () => {
         },
     );
 
-    it('clears the list only when an edit names it', () => {
+    it('clears the list only when the edit specifies it', () => {
         for (const pgn of [tagged('own'), allowed('none')]) {
             expect(read(writeTags(pgn, itemTagPatch({ mode: 'book', side: 'black' })))).toEqual([]);
             expect(writeTags(pgn, itemTagPatch({ offeredModes: undefined }))).toBe('1. e4 *');
@@ -519,7 +519,7 @@ describe('the modes a chapter offers', () => {
         expect(read(tagged(value))).toEqual(expected);
     });
 
-    it('keeps the stored list over the one a stale board carries', () => {
+    it('preserves the saved list when the board has a stale copy', () => {
         expect(read(takeBoardPgn(tagged('own'), tagged('read,book')))).toEqual([]);
         expect(read(takeBoardPgn('1. e4 *', tagged('read,book')))).toBeUndefined();
         expect(read(takeBoardPgn(allowed('lesson'), allowed('read')))).toEqual(['lesson']);
@@ -534,7 +534,7 @@ describe('the modes a chapter offers', () => {
         expect(plain.settings).not.toHaveProperty('offeredModes');
     });
 
-    it('imports every mode and reads an older list the way its chapter did', () => {
+    it('imports all modes and respects how legacy chapters group practice modes', () => {
         const pgns = [
             `[StudyMode "lesson"]\n${allowed('solve,memorize')}`,
             `[StudyMode "lesson"]\n${tagged('solve,book')}`,
@@ -638,7 +638,7 @@ describe('Stored item settings', () => {
         expect(readItemFacts('[StudyKey "a.b_c~d/e-1"]\n\n*').id).toBe('a.b_c~d/e-1');
     });
 
-    it('round-trips an id with a space, a quote and a backslash', () => {
+    it('round-trips an ID with a space, a quote and a backslash', () => {
         const odd = 'mod "a\\b" c/0' as ItemId;
         for (const plain of [
             '3b241101-e2bb-4255-8caf-4136c566a962/x0a1b2c3d~2',
@@ -770,7 +770,7 @@ describe('Mode and side for legacy PGNs', () => {
     });
 });
 
-describe('resolvePlan with the new tags', () => {
+describe('resolvePlan with StudyMode and StudySide', () => {
     const BLACK_TO_MOVE = '8/8/8/8/8/5k2/8/5K1R b - - 0 1';
     const plan = (pgn: string, defaults: PlanDefaults = {}) => resolvePlan(pgn, defaults);
 
@@ -880,7 +880,7 @@ describe('Foreign tags in imported PGNs', () => {
         expect(read.sections?.[1].games[0].pgn).toContain('{ A note. }');
     });
 
-    it('reads a set-up position without moves as a chapter, not as a heading', () => {
+    it('imports a position without moves as a chapter', () => {
         const position =
             '[ChapterName "Mate in one"]\n[SetUp "1"]\n[FEN "7k/6pp/8/8/8/8/6PP/4R1K1 w - - 0 1"]\n\n*';
         const game = '[ChapterName "Game"]\n\n1. e4 *';
@@ -893,7 +893,7 @@ describe('Foreign tags in imported PGNs', () => {
         ]);
     });
 
-    it('uses the event as a heading title while preserving the ordinary flat import', () => {
+    it('uses the event as a heading without changing flat imports', () => {
         const read = readPgnImport('[Event "Endings"]\n\n; Opening note\n*');
         expect(read.sections?.[0].heading?.title).toBe('Endings');
         expect(read.sections?.[0].games[0]).toBe(read.sections?.[0].heading);
@@ -979,7 +979,7 @@ describe('Splitting and validating imported PGNs', () => {
         expect(result.problems[0]).toMatchObject({ game: 2, kind: 'cutShort', readMoves: 2 });
     });
 
-    it('reports text that is not PGN as unreadable and leaves it out', () => {
+    it('skips non-PGN text and reports it as unreadable', () => {
         const result = readPgnImport('hello world');
         expect(result.games).toEqual([]);
         expect(result.problems).toHaveLength(1);
@@ -1002,7 +1002,7 @@ describe('Splitting and validating imported PGNs', () => {
         expect(games[0].pgn).toContain('{ first\n\nsecond }');
     });
 
-    it('splits three games whose comments hold blank lines, results, brackets and tag lines', () => {
+    it('ignores blank lines, results, brackets and tag lines inside comments when splitting games', () => {
         const moves = [
             '1. e4 { one\n\ntwo } e5 { 1-0 } 2. Nf3 *',
             '1. d4 { [ } d5 { text\n[Event "fake"]\nmore } *',
@@ -1039,13 +1039,13 @@ describe('Splitting and validating imported PGNs', () => {
         expect(importAll(`[Event "R"]\n\n*\n\n${first}`)).toHaveLength(2);
     });
 
-    it('treats two header blocks without movetext as two games when the second starts with Event', () => {
+    it('splits consecutive headers when the second block starts with Event', () => {
         const result = readPgnImport('[Event "A"]\n\n[Event "B"]\n\n1. e4 e5 *');
         expect(result.games).toHaveLength(1);
         expect(result.problems).toMatchObject([{ game: 1, kind: 'unreadable' }]);
     });
 
-    it('treats two header blocks without movetext as one game when the second starts with another tag', () => {
+    it('keeps consecutive headers together when the second block starts with another tag', () => {
         expect(importAll('[Event "A"]\n\n[White "x"]\n\n1. e4 e5 *')).toHaveLength(1);
     });
 
@@ -1058,7 +1058,7 @@ describe('Splitting and validating imported PGNs', () => {
         expect(result.games.length + result.problems.length).toBe(1);
     });
 
-    it('returns exactly the games that were joined, for 300 random texts', () => {
+    it('recovers the games in 300 randomly generated PGNs', () => {
         const random = mulberry32(12);
         const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
         const pool = [
@@ -1158,7 +1158,7 @@ describe('Unsafe PGN comments', () => {
         expect(readIntro(reloaded)).toBe(text);
     });
 
-    it('removes the intro for an empty text and keeps the intro through render cycles', () => {
+    it('preserves the intro across renders and removes it when cleared', () => {
         const chess = new Chess({ pgn: BASE });
         expect(readIntro(chess)).toBe('');
         writeIntro(chess, 'Intro one.\n\nPara two.');
@@ -1190,7 +1190,7 @@ describe('checkSnapshot', () => {
         expect(result.ok).toBe(false);
     });
 
-    it('counts the moves of variations', () => {
+    it('includes variation moves in the count', () => {
         const chess = new Chess({ pgn: BASE });
         const result = checkSnapshot(chess, '[Event "T"]\n\n1. e4 e5 2. Nf3 *');
         expect(result).toMatchObject({ ok: false });

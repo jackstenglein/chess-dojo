@@ -85,7 +85,6 @@ function watchTaskBook(
     };
 }
 
-/** Loads the overview data, updates the model, and prefetches books for the study page. */
 export function useReaderOverview(): ReaderOverviewState {
     const api = useApi();
     const cache = useCache();

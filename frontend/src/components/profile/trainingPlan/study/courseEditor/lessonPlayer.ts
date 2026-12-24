@@ -1,11 +1,10 @@
 /**
  * The UI sends board events and timeouts to the reducer and applies the returned effects.
- * Wait for Next before replacing a comment on the student's move with the reply.
- * Accepted alternatives always wait for Next, which puts the main move on the board
- * before play resumes.
+ * Wait for Next before replacing feedback on a student move with the opponent's reply.
+ * After an accepted alternative, Next restores the main move before play resumes.
  *
- * When the opponent moves first, keep the intro above the reply. After an accepted
- * alternative, keep the main move's comment there instead.
+ * Keep the intro above the reply when the opponent moves first. After an accepted alternative,
+ * show the main move's comment above the reply instead.
  */
 import { Move } from '@jackstenglein/chess';
 import { Lesson, LessonStep } from './lesson';
@@ -223,8 +222,8 @@ function judge(state: Extract<LessonState, { phase: 'turn' }>, move: MoveInput):
     const base = shared(state);
     const token = state.serial + 1;
     if (!sameMove(move, step.expected)) {
-        // The UI adds unknown moves to the same game, and an author can nest a move under itself.
-        // Look past an unmarked or uncommented duplicate to the answer the author wrote.
+        // The UI and nested variations can add duplicate moves to the same game.
+        // Check all matches for an accepted answer or feedback.
         const answers = step.answered.filter((answer) => sameMove(move, answer.move));
         const accepted = answers.find((answer) => answer.accepted);
         if (accepted) {
@@ -296,7 +295,7 @@ function takeBack(state: Extract<LessonState, { phase: 'wrong' | 'takingBack' }>
     };
 }
 
-/** Enter `complete` here so the player reports completion once. */
+/** Report completion once when entering `complete`. */
 function complete(state: Shared, text: string): LessonResult {
     return {
         state: { ...shared(state), phase: 'complete', text },

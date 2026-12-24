@@ -46,7 +46,7 @@ describe('listMemberCoursePage', () => {
         expect(get.mock.calls[0][1]?.params).toEqual({});
     });
 
-    it("sends an admin's owner parameter and the start key", async () => {
+    it('sends the owner and pagination key for an admin', async () => {
         get.mockResolvedValueOnce({ data: { courses: null } });
 
         await listMemberCoursePage('memberA', 'k1');
@@ -56,7 +56,7 @@ describe('listMemberCoursePage', () => {
 });
 
 describe('deleteCourse', () => {
-    it('deletes a course by type and id', async () => {
+    it('deletes a course by type and ID', async () => {
         del.mockResolvedValueOnce({ data: {} });
 
         await deleteCourse(CourseType.Member, 'memberA.draft-0001');
@@ -64,7 +64,7 @@ describe('deleteCourse', () => {
         expect(del.mock.calls[0][0]).toBe('/courses/MEMBER/memberA.draft-0001');
     });
 
-    it('encodes the id as one path segment', async () => {
+    it('encodes the course ID as one path segment', async () => {
         del.mockResolvedValueOnce({ data: {} });
 
         await deleteCourse(CourseType.Member, 'a/b c');

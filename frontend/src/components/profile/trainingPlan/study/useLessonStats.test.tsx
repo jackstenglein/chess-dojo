@@ -143,7 +143,7 @@ describe('useLessonStats', () => {
         });
     });
 
-    it.each(['rejects', 'throws'])('never lets a report that %s reach the lesson', (failure) => {
+    it.each(['rejects', 'throws'])('keeps the lesson running when a report %s', (failure) => {
         const post = accepting();
         if (failure === 'rejects') post.mockRejectedValue(new Error('offline'));
         else

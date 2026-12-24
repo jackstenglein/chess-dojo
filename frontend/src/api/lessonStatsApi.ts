@@ -2,11 +2,11 @@ import { axiosService } from './axiosService';
 
 /** The reader's attempts at one position. */
 export interface LessonTurnReport {
-    /** The moves before the question in UCI, separated by spaces. Empty at the start position. */
+    /** Space-separated UCI moves leading to this position. Empty at the start. */
     path: string;
-    /** Distinct wrong moves in the order played. The first try is `wrong[0]`, or else the answer. */
+    /** Distinct wrong moves in the order played. */
     wrong: string[];
-    /** The move that ended the question. Missing if the reader left it open. */
+    /** The move that ended the turn. Absent if the reader left before answering. */
     answer?: { move: string; kind: 'right' | 'accepted' };
     /** Whether the hint first appeared on request or through "Always show hints". */
     hint?: 'user' | 'auto';
@@ -17,14 +17,14 @@ export interface LessonTurnReport {
 export interface LessonReport {
     /** Reuse this UUID when retrying the same report. */
     id: string;
-    /** The course item's ID, which survives moves within the course. */
+    /** Moving an item within the course preserves its ID. */
     item: string;
     turn?: LessonTurnReport;
     /** The reader played the lesson to its end. */
     completed?: true;
 }
 
-/** Off until the route is deployed. */
+/** Enable only after deploying the lesson stats endpoint. */
 export function lessonStatsEnabled(): boolean {
     return process.env.NEXT_PUBLIC_LESSON_STATS_ENABLED === 'true';
 }

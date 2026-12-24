@@ -65,7 +65,6 @@ function useQuestion(chess: Chess, side: Side) {
     return { current, question: findQuestion(chess, side, current), show };
 }
 
-/** Edit the lesson question at the selected board position. */
 export function LessonSteps({
     chess,
     binding,
@@ -80,7 +79,7 @@ export function LessonSteps({
     const { current, question, show } = useQuestion(chess, plan.side);
     const playFrom = (move: Move | null) => {
         show(move);
-        // On a phone, the board can be above the visible part of the page.
+        // On mobile, the board may be offscreen.
         boardRef?.current?.scrollIntoView({ block: 'nearest' });
     };
 
@@ -325,10 +324,7 @@ function IntroField({ chess, binding }: { chess: Chess; binding: BoundBoard }) {
     );
 }
 
-/**
- * Edit feedback for the solution, a specific alternative or all other moves.
- * Write changes to the PGN immediately so switching moves preserves the text.
- */
+/** Write feedback to the PGN as the author types so switching moves preserves it. */
 function AnswerFeedback({
     chess,
     binding,
@@ -372,14 +368,13 @@ function AnswerFeedback({
     // Undo and other edits can replace or promote the move while its menu is open.
     if (menu && !alternatives.includes(menu.move)) setMenu(undefined);
     const openMenu = (move: Move, anchor: HTMLElement) => {
-        // Closing the menu returns the focus here. Safari doesn't focus a button on click.
+        // Focus the button explicitly in Safari so the menu can return focus on close.
         anchor.focus({ preventScroll: true });
         setMenu({ move, anchor });
     };
     const answersRef = useRef<HTMLDivElement>(null);
     const [deletions, countDeletion] = useReducer((count: number) => count + 1, 0);
     useEffect(() => {
-        // The deleted chip had the focus.
         if (deletions === 0) return;
         answersRef.current
             ?.querySelector<HTMLElement>('[aria-pressed="true"]')
@@ -554,7 +549,7 @@ function MoveChip({
     pressed: boolean;
     accepted?: boolean;
     onClick: () => void;
-    /** Opens the context menu of the move. Without it, the browser shows its own. */
+    /** Omit to use the browser context menu. */
     onMenu?: (anchor: HTMLElement) => void;
 }) {
     const t = useTranslations('study.edit.steps');
@@ -580,7 +575,7 @@ function MoveChip({
                 onMenu(event.currentTarget);
             }}
             onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
-                // Not every system turns this key into a context menu event.
+                // Some platforms skip the context menu event for this key.
                 if (!onMenu || !event.shiftKey || event.key !== 'F10') return;
                 event.preventDefault();
                 onMenu(event.currentTarget);

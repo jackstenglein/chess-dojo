@@ -229,7 +229,7 @@ function MyGamesBrowser({ onChange }: { onChange: (reading: MyGamesReading) => v
     );
 }
 
-/** Users can check games inside All My Uploads but cannot check the folder itself. */
+/** Only individual games are selectable in All My Uploads. */
 function uploadsRow(name: string): DirectoryItem {
     return {
         type: DirectoryItemTypes.DIRECTORY,
@@ -238,7 +238,7 @@ function uploadsRow(name: string): DirectoryItem {
     };
 }
 
-/** Load all pages of the owner's games the first time they open All My Uploads. */
+/** Fetch every page when the owner first opens All My Uploads. */
 function useUploads(
     owner: string,
     open: boolean,

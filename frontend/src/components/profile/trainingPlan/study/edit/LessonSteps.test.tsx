@@ -66,7 +66,6 @@ function openLesson(pgn = FRENCH, side: Side = 'black') {
             </UndoDeleteProvider>
         </ChessContext.Provider>,
     );
-    /** The PGN that the course keeps once the board closes. */
     const savedPgn = () => {
         act(() => {
             expect(binding.release()).toBe(true);
@@ -120,7 +119,7 @@ describe('main line', () => {
         expect(screen.getByText('Position 3 of 4')).toBeVisible();
     });
 
-    it('stores every text where the lesson reads it', () => {
+    it('reads back the lesson intro and the prompts and feedback for each move', () => {
         const { chess, plan } = openLesson();
         type('Chapter intro', 'Attack the base of the chain.');
         expect(readIntro(chess)).toBe('Attack the base of the chain.');
@@ -164,7 +163,7 @@ describe('main line', () => {
         expect(readMoveTexts(chess.history()[1]).comment).toBe('What now?');
     });
 
-    it('returns the board to the field being edited and stays there while the author types', () => {
+    it('shows the position for the focused field while the author types', () => {
         const { chess } = openLesson();
         const [, , , , , , c3, nc6] = chess.history();
         seek(chess, nc6);
@@ -189,7 +188,7 @@ describe('main line', () => {
         expect(readMoveTexts(chess.history()[1]).hint).toBe('Prepare d5.');
     });
 
-    it('keeps board shortcuts away from its controls', () => {
+    it('prevents editor controls from triggering board shortcuts', () => {
         openLesson();
         for (const control of [button('Add move'), field('Question')]) {
             expect(control.closest(`.${BlockBoardKeyboardShortcuts}`)).not.toBeNull();
@@ -198,7 +197,7 @@ describe('main line', () => {
 });
 
 describe('answers', () => {
-    it('edits the feedback of one move at a time and keeps the text of the others', () => {
+    it('edits feedback for one answer without changing the others', () => {
         const { chess } = openLesson();
         const [, , , , , , c3, nc6] = chess.history();
         const [[qb6]] = nc6.variations;
@@ -213,7 +212,7 @@ describe('answers', () => {
             'Main move',
         );
         expect(field('Feedback for 4... Nc6')).toHaveValue('The knight attacks d4.');
-        // The main move is always correct, so only the others can be accepted.
+        // The main move is always correct.
         expect(screen.queryByRole('checkbox', { name: 'Accept as correct' })).toBeNull();
         type('Feedback for 4... Nc6', 'Good. The knight attacks d4.');
 
@@ -244,7 +243,7 @@ describe('answers', () => {
         expect(field('Feedback for other moves')).toHaveValue('Look at d4.');
     });
 
-    it('offers every answer in the PGN and keeps the question while the author picks one', () => {
+    it('lists all PGN answers and keeps the question in view when selecting one', () => {
         const { chess } = openLesson();
         const c3 = chess.history()[6];
         seek(chess, c3);
@@ -260,7 +259,7 @@ describe('answers', () => {
             'Add move',
         ]);
 
-        // This answer is a variation of another variation.
+        // This answer belongs to a nested variation.
         fireEvent.click(answers().getByRole('button', { name: '4... a6' }));
         const a6 = chess.currentMove();
         expect(a6?.san).toBe('a6');
@@ -276,7 +275,7 @@ describe('answers', () => {
         expect(field('Feedback for other moves')).toHaveValue('');
     });
 
-    it('accepts an answer and takes that back', () => {
+    it('marks an alternative as correct and removes the mark', () => {
         const { chess } = openLesson();
         const nc6 = chess.history()[7];
         const qb6 = nc6.variations[0][0];
@@ -310,7 +309,7 @@ describe('answers', () => {
             (dialog) =>
                 fireEvent.click(within(dialog).getByRole('button', { name: 'Close explanation' })),
         ],
-    ])('explains Accept as correct without changing it and closes with %s', (_, close) => {
+    ])('closes "Accept as correct" help on %s without changing the answer', (_, close) => {
         const { chess } = openLesson();
         const qb6 = chess.history()[7].variations[0][0];
         seek(chess, qb6);
@@ -343,7 +342,7 @@ describe('answers', () => {
         expect(chess.renderPgn()).toBe(before);
     });
 
-    it('opens the steps of a variation at any depth and returns to the main line', () => {
+    it('returns to the main line after navigating nested variations', () => {
         const { chess } = openLesson();
         const qb6 = chess.history()[7].variations[0][0];
         seek(chess, qb6);
@@ -375,7 +374,7 @@ describe('answers', () => {
         expect(screen.queryByRole('navigation', { name: 'Line' })).toBeNull();
     });
 
-    it('adds the move the author plays from the question', () => {
+    it('adds an alternative played from the question position', () => {
         const { chess } = openLesson();
         const [, , , , , , c3, nc6] = chess.history();
         const help = 'Play another move on the board to add it here.';
@@ -391,7 +390,7 @@ describe('answers', () => {
         expect(chess.currentMove()?.commentAfter).toBe('Keep the tension.');
     });
 
-    it('invites a first alternative when there is none', () => {
+    it('prompts the author to add the first alternative', () => {
         const { chess } = openLesson('1. e4 e6 *');
         const empty = /^Add a move to give it its own feedback/;
         expect(screen.getByText(empty)).toBeVisible();
@@ -422,7 +421,7 @@ describe('deleting a variation', () => {
         chooseDelete();
         confirmDelete();
     }
-    /** The answers to the question after `path`, as a fresh board reads them from the PGN. */
+    /** Read the answers after `path` from the saved PGN. */
     function reload(pgn: string, path: string[], side: Side = 'black') {
         const chess = new Chess({ pgn });
         chess.seek(null);
@@ -432,7 +431,7 @@ describe('deleting a variation', () => {
     }
     const TO_C3 = ['e4', 'e6', 'd4', 'd5', 'e5', 'c5', 'c3'];
 
-    it('names the move and what goes with it, then deletes that line only', () => {
+    it('confirms the move and its continuation before deleting only that line', () => {
         const { chess, board, savedPgn } = openLesson();
         const [, , , , , , c3, nc6] = chess.history();
         seek(chess, c3);
@@ -465,7 +464,6 @@ describe('deleting a variation', () => {
         expect(nc6.next?.san).toBe('Nf3');
         expect(readMoveTexts(nc6).wrong).toBe('Look at d4.');
 
-        // The move list renders this PGN.
         expect(chess.renderPgn()).not.toMatch(/Qb6|Too early|6\. a3/);
         const saved = savedPgn();
         expect(saved).not.toMatch(/Qb6|Too early|6\. a3/);
@@ -475,7 +473,7 @@ describe('deleting a variation', () => {
     it.each([
         ['4... Bd7', ['Nc6', 'Qb6', 'a6']],
         ['4... a6', ['Nc6', 'Qb6', 'Bd7']],
-    ])('deletes %s without the answers nested around it', (name, left) => {
+    ])('deletes %s and preserves the other nested answers', (name, left) => {
         const { chess, savedPgn } = openLesson();
         seek(chess, chess.history()[6]);
         fireEvent.contextMenu(chip(name));
@@ -512,7 +510,7 @@ describe('deleting a variation', () => {
         expect(nf3.next?.next?.san).toBe('d4');
     });
 
-    it('deletes an alternative first move and keeps the game', () => {
+    it('deletes an alternative first move and keeps the main line', () => {
         const { chess } = openLesson('1. e4 (1. d4 d5) (1. c4) 1... e5 *', 'white');
         deleteMove('1. d4');
         expect(chess.currentMove()).toBeNull();
@@ -581,7 +579,7 @@ describe('deleting a variation', () => {
         expect(chess.renderPgn()).toBe(pgn);
     });
 
-    it('drops the confirmation when the board replaces the move', () => {
+    it('closes the confirmation when the board replaces the move', () => {
         const { chess } = openLesson();
         seek(chess, chess.history()[6]);
         fireEvent.contextMenu(chip('4... Qb6'));
@@ -591,7 +589,7 @@ describe('deleting a variation', () => {
         expect(names()).toEqual(['4... Nc6', '4... Qb6', '4... Bd7', '4... a6']);
     });
 
-    it('brings the line back with Undo', () => {
+    it('restores the deleted line on Undo', () => {
         const { chess, savedPgn } = openLesson();
         seek(chess, chess.history()[6]);
         deleteMove('4... Bd7');

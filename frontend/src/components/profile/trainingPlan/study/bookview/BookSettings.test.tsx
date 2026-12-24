@@ -36,7 +36,7 @@ function openAs(username?: string) {
     };
 }
 
-describe('Book settings of each account', () => {
+describe('Book settings by account', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => {
         cleanup();

@@ -111,8 +111,7 @@ vi.mock('@/api/cache/requirements', () => ({
     }),
 }));
 vi.mock('@/loading/LoadingPage', () => ({ default: () => <div data-testid='loading' /> }));
-// Render the panel and actions so tests can use Done and toggle the engine. Record the engine
-// settings and PGN. Parse the PGN first so invalid games fail as they do on the board.
+// Parse the PGN so the mock rejects the same invalid games as the board.
 vi.mock('@/board/pgn/PgnBoard', async () => {
     const { Chess } = await import('@jackstenglein/chess');
     const { createContext, useContext } = await import('react');
@@ -154,7 +153,6 @@ vi.mock('@/board/pgn/PgnBoard', async () => {
         default: PgnBoardMock,
     };
 });
-// Clicking the button simulates solving the puzzle.
 vi.mock('@/components/profile/trainingPlan/study/SolveBoard', () => ({
     SolveBoard: ({
         pgn,
@@ -208,7 +206,7 @@ vi.mock('next-navigation-guard', () => ({
 const TASK = { kind: 'task', taskId: 'task-1' } as const;
 const PREVIEW_RETURN = '/study/course/STUDY/polgar-1/manage?task=task-1&tab=contents&scroll=217';
 
-describe('StudyPage: the cohort param', () => {
+describe('StudyPage cohort links', () => {
     beforeEach(() => {
         mocks.useStudy.mockReset().mockReturnValue({ status: 'loading' });
     });
@@ -217,14 +215,14 @@ describe('StudyPage: the cohort param', () => {
         cleanup();
     });
 
-    it("keeps the session when the cohort param is the member's own", async () => {
+    it("keeps the study session for links to the member's own cohort", async () => {
         mocks.searchParams = new URLSearchParams({ cohort: '1500-1600', item: 'k1' });
         renderWithIntl(<StudyPage source={TASK} />);
         await screen.findByTestId('loading');
         expect(mocks.useStudy).toHaveBeenCalledWith(TASK, 'k1', false, 'reader');
     });
 
-    it("browses another cohort's share when the cohort param differs", async () => {
+    it('opens links to another cohort in browse mode', async () => {
         mocks.searchParams = new URLSearchParams({ cohort: '1000-1100' });
         renderWithIntl(<StudyPage source={TASK} />);
         await screen.findByTestId('loading');
@@ -396,7 +394,7 @@ describe('StudyPage: course overview navigation', () => {
         );
     });
 
-    it('passes the card destination to Contents and preserves its cohort on a chapter link', () => {
+    it('links the card to Contents and preserves the cohort in chapter links', () => {
         mocks.searchParams = new URLSearchParams({
             view: 'contents',
             cohort: '1000-1100',
@@ -445,7 +443,7 @@ describe('StudyPage: course overview navigation', () => {
         );
     });
 
-    it('shows and manages the same assigned part on empty multipart Contents', () => {
+    it('shows and manages the same course part when the assignment has no chapters', () => {
         mocks.searchParams = new URLSearchParams({ view: 'contents' });
         const courses = ['first', 'second'].map((id) => ({
             type: CourseType.Member,
@@ -483,7 +481,7 @@ describe('StudyPage: course overview navigation', () => {
         { admin: true, done: [first.key, second.key], destination: 'part-1' },
         { admin: false, done: [], destination: undefined },
     ])(
-        'opens the course-wide manager regardless of the next chapter or completion: %o',
+        'chooses the Manage destination by access and course order: %o',
         ({ admin, done, destination }) => {
             mocks.searchParams = new URLSearchParams({ view: 'manage', resume: second.key });
             mocks.user.isAdmin = admin;
@@ -581,7 +579,7 @@ describe('StudyPage: editing a chapter', () => {
     });
     afterEach(cleanup);
 
-    it('toggles in place for an owner without posting progress or navigating', async () => {
+    it('lets the owner edit in place without navigating or recording progress', async () => {
         const location = window.location.href;
         const session = readyOn(mapping, { course: memberCourse });
         expect(mocks.setStudyBoardMounted).toHaveBeenLastCalledWith(true);
@@ -616,7 +614,6 @@ describe('StudyPage: editing a chapter', () => {
         expect(gear()).toHaveFocus();
         expect(await titleField()).toHaveValue('Problem 307');
 
-        // Choosing the open item returns to its own fields.
         fireEvent.click(gear());
         fireEvent.click(screen.getAllByTestId('study-item')[0]);
         await waitFor(() => expect(screen.queryByTestId('section-settings')).toBeNull());
@@ -678,7 +675,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(screen.getByRole('button', { name: '1. d4' })).toBeVisible();
     });
 
-    it('keeps the pencil beside the Book settings with every mode offered', async () => {
+    it('keeps the edit button next to Book settings when all modes are available', async () => {
         readyOn(mapping, {
             course: {
                 ...memberCourse,
@@ -722,7 +719,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(mocks.guard).toHaveBeenLastCalledWith(false);
     });
 
-    it('stays on the chapter or discards its edits when the member picks another', async () => {
+    it('lets the member stay or discard edits before switching chapters', async () => {
         readyOn(mapping, { course: memberCourse });
         fireEvent.click(pencil());
         const title = await rename('Never saved');
@@ -741,7 +738,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(mocks.setCourse).not.toHaveBeenCalled();
     });
 
-    it('asks in the editor before a route change', async () => {
+    it('asks about unsaved edits before navigating away', async () => {
         readyOn(mapping, { course: memberCourse });
         expect(mocks.confirmLeave).toBeUndefined();
         fireEvent.click(pencil());
@@ -760,7 +757,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(mocks.setCourse).not.toHaveBeenCalled();
     });
 
-    it('reopens the editor after a reload to offer the unsaved edits', async () => {
+    it('offers to restore unsaved edits after a reload', async () => {
         readyOn(mapping, { course: memberCourse });
         fireEvent.click(pencil());
         await rename('Local name');
@@ -868,7 +865,7 @@ describe('StudyPage: editing a chapter', () => {
         { edit: false, offersRead: false },
         { edit: true, offersRead: false },
     ])(
-        'returns to authored Book after the editor (saved $edit, Read offered $offersRead)',
+        'returns to Book after editing (saved $edit, Read available $offersRead)',
         async ({ edit, offersRead }) => {
             await openMemberReader(`student.book-${edit}-${offersRead}`, {
                 defaultMode: 'book',
@@ -897,7 +894,7 @@ describe('StudyPage: editing a chapter', () => {
     );
 
     it.each(['solve', 'memorize', 'lesson'])(
-        'returns to the authored %s after editing a chapter the author was reading',
+        'returns to the default %s mode after editing in Read',
         async (mode) => {
             await openMemberReader(`student.practice-${mode}`, { defaultMode: mode });
             const pressed = (kind: string) =>
@@ -934,7 +931,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(mocks.solvePgn).toHaveBeenLastCalledWith(copyPgn);
     });
 
-    it('leaves the reader when the store drops its course', async () => {
+    it('leaves the Reader when the course disappears from the store', async () => {
         const course = await openMemberReader('student.drop-clean');
         const missing = Object.assign(new Error('Course not found'), {
             isAxiosError: true,
@@ -999,7 +996,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(mocks.setStudyBoardMounted).not.toHaveBeenCalled();
     });
 
-    it('can enter the editor from a running lesson', async () => {
+    it('opens the editor during a lesson', async () => {
         readyOn(mapping, {
             course: memberCourse,
             lesson: { side: 'white', pgn: '{Start here.} 1. e4 e5 *' },
@@ -1011,7 +1008,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(mocks.setStudyBoardMounted).toHaveBeenLastCalledWith(false);
     });
 
-    it('leaves other readers in reading mode even with an edit link', () => {
+    it('ignores edit links for readers without edit access', () => {
         const key = courseBook(dojoCourse).chapters[0].items[0].key;
         mocks.searchParams = new URLSearchParams({ item: key, edit: '1' });
         readyOn(mapping, { course: dojoCourse });
@@ -1019,7 +1016,7 @@ describe('StudyPage: editing a chapter', () => {
         expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
     });
 
-    it('does not edit a fallback chapter for an obsolete management link', () => {
+    it('never edits a different chapter when the linked chapter is missing', () => {
         mocks.searchParams = new URLSearchParams({ item: 'removed', edit: '1' });
         readyOn(mapping, { course: memberCourse });
         expect(screen.getByTestId('study-panel')).toBeVisible();
@@ -1036,7 +1033,7 @@ describe('StudyPage: a malformed PGN', () => {
         cleanup();
     });
 
-    it("shows the error in the board's place and lets the member open another item", async () => {
+    it('shows the PGN error in place of the board and lets the member switch chapters', async () => {
         const bad = { ...first, pgn: '[Event "A"]\n\n1. e4 (1. d4 e5 *' };
         const session = {
             task: { id: 'task-1', name: 'Games', counts: { '1500-1600': 10 }, startCount: 0 },
@@ -1051,7 +1048,6 @@ describe('StudyPage: a malformed PGN', () => {
             undoMark: vi.fn().mockResolvedValue(undefined),
             canUndo: false,
         } as unknown as StudySessionState;
-        // Let the test select an item and check which one opens.
         mocks.useStudy.mockImplementation(() => {
             const [current, setCurrent] = useState<CanonicalItem>(bad);
             return {
@@ -1109,7 +1105,7 @@ describe('StudyPage: the catalog header', () => {
         cleanup();
     });
 
-    it('counts in the unit only for a workbook whose book maps onto its count', async () => {
+    it('shows the workbook unit only when chapters map to progress counts', async () => {
         readyOn({ mapped: true, startCount: 0, unit: 'problems' });
         const mapped = await screen.findByTestId('study-catalog-progress');
         expect(mapped.textContent).toBe('0 of 2 problems');
@@ -1121,7 +1117,7 @@ describe('StudyPage: the catalog header', () => {
     });
 });
 
-describe('StudyPage: Done in read mode', () => {
+describe('StudyPage completion in Read mode', () => {
     beforeEach(() => {
         mocks.useStudy.mockReset();
     });
@@ -1130,7 +1126,7 @@ describe('StudyPage: Done in read mode', () => {
         cleanup();
     });
 
-    it('records one mark without a dialog when Done is pressed twice on a book counted in pages', async () => {
+    it('marks a page once without a dialog when the member clicks Done twice', async () => {
         const session = readyOn({ mapped: false, startCount: 30, unit: 'pages' });
         const done = await screen.findByTestId('study-mark-done');
         fireEvent.click(done);
@@ -1141,7 +1137,7 @@ describe('StudyPage: Done in read mode', () => {
     });
 });
 
-describe('StudyPage: a puzzle the board solves', () => {
+describe('StudyPage puzzle completion', () => {
     beforeEach(() => {
         mocks.useStudy.mockReset();
     });
@@ -1150,7 +1146,7 @@ describe('StudyPage: a puzzle the board solves', () => {
         cleanup();
     });
 
-    it('marks the item without stopping the clock, once', async () => {
+    it('marks a solved puzzle once and leaves the clock running', async () => {
         const session = readyOn(
             { mapped: true, startCount: 0, unit: 'problems' },
             { mode: { kind: 'solve', playBothSides: false } },
@@ -1163,7 +1159,7 @@ describe('StudyPage: a puzzle the board solves', () => {
     });
 });
 
-describe('StudyPage: the engine in read mode', () => {
+describe('StudyPage engine in Read mode', () => {
     beforeEach(() => {
         mocks.useStudy.mockReset();
         mocks.board.mockReset();
@@ -1173,7 +1169,7 @@ describe('StudyPage: the engine in read mode', () => {
         cleanup();
     });
 
-    it('is off until the row under the board turns it on, through the context alone', async () => {
+    it('keeps the engine off until the member turns it on below the board', async () => {
         readyOn({ mapped: true, startCount: 0, unit: 'problems' });
         const toggle = await screen.findByTestId('study-engine-toggle');
         expect(mocks.board).toHaveBeenLastCalledWith({ enabled: false, disableEngine: undefined });
@@ -1190,7 +1186,7 @@ describe('StudyPage: the engine in read mode', () => {
     });
 });
 
-describe('StudyPage: the PGN a board loads', () => {
+describe('StudyPage board PGN', () => {
     beforeEach(() => {
         mocks.useStudy.mockReset();
         mocks.boardPgn.mockReset();
@@ -1201,7 +1197,7 @@ describe('StudyPage: the PGN a board loads', () => {
         cleanup();
     });
 
-    it("takes the hook's latest PGN at each mount and keeps it while the board lives", async () => {
+    it('loads the latest PGN on mount and keeps it until the board remounts', async () => {
         const latestPgn = vi.fn(() => '[Event "A"]\n\n1. e4 *');
         const session = {
             task: { id: 'task-1', name: 'Games', counts: { '1500-1600': 10 }, startCount: 0 },
@@ -1329,7 +1325,7 @@ describe('StudyPage: the PGN a board loads', () => {
     });
 });
 
-describe('StudyPage: offered modes', () => {
+describe('StudyPage mode selection', () => {
     afterEach(cleanup);
     const [section] = polgarPart1.chapters ?? [];
     const course = {
@@ -1352,7 +1348,6 @@ describe('StudyPage: offered modes', () => {
         expect(settings()).toBeNull();
         expect(panel().queryByText('Problem 307')).toBeNull();
         expect(panel().getByRole('region', { name: 'Problem 307' })).toBeVisible();
-        // The chapter list still names the chapter.
         expect(screen.getAllByTestId('study-item')[0]).toHaveTextContent('Problem 307');
         fireEvent.click(book());
         expect(settings()).toBeVisible();
@@ -1505,7 +1500,7 @@ describe('StudyPage: offered modes', () => {
         }
     });
 
-    it('keeps saved Book sizes including 16 until Reset restores automatic sizing', () => {
+    it('keeps the saved Book text size until Reset restores automatic sizing', () => {
         localStorage.setItem(
             'study.bookSettings',
             JSON.stringify({ size: 16, spacing: 'compact', width: 'standard' }),
@@ -1549,7 +1544,7 @@ describe('StudyPage: offered modes', () => {
         resize(1536);
         const saved = { size: 21, spacing: 'compact' };
         if (font) {
-            // Older settings also hold a width preset, which is no longer read.
+            // Older versions also saved the page width.
             localStorage.setItem(
                 'study.bookSettings',
                 JSON.stringify({ ...saved, width: 'narrow', ...font }),
@@ -1559,7 +1554,6 @@ describe('StudyPage: offered modes', () => {
             wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
         });
         const [settings, , size] = result.current;
-        // Replacing the font keeps the other saved settings.
         expect(settings).toEqual({
             ...(font ? saved : { spacing: 'regular' }),
             font: selected,
@@ -1601,7 +1595,7 @@ describe('StudyPage: offered modes', () => {
         expect(screen.queryByRole('button', { name: 'Open in Read' })).toBeNull();
     });
 
-    it('opens Solve, Memorize and Lesson from one chapter that offers every mode', () => {
+    it('opens Solve, Memorize and Lesson in the same chapter', () => {
         const line = '1. e4 e5 *';
         const tags = '[StudyMode "read"]\n[StudyAllowedModes "solve,memorize,lesson,book"]';
         const modules = [{ ...section.modules[0], pgns: [`${tags}\n\n${line}`] }];
@@ -1690,7 +1684,7 @@ describe('StudyPage: offered modes', () => {
         },
     );
 
-    it('opens the solution in Read when Read is the chapter start mode', async () => {
+    it('shows the solution in Read when the chapter starts in Read', async () => {
         readyOn(mapping, {
             course: { ...course, defaultMode: 'read', offeredModes: ['solve'] },
             copyPgn: pgn,
@@ -1701,7 +1695,7 @@ describe('StudyPage: offered modes', () => {
     });
 
     it.each([true, false])(
-        'keeps a lesson playable and applies the course export decision (%s) on completion',
+        'keeps the lesson playable and respects the export setting (%s) after completion',
         async (exportAllowed) => {
             readyOn(mapping, {
                 course: { ...course, defaultMode: 'lesson', offeredModes: ['solve'] },
@@ -1752,14 +1746,14 @@ describe('StudyPage: playing a lesson', () => {
         });
     }
 
-    it('plays the annotated line with only the current text and records one mark across replays', async () => {
+    it('shows only the current annotation and counts the lesson once across replays', async () => {
         const session = readyOn(mapping, {
             lesson: {
                 side: 'white',
                 pgn: '[Event "Training"]\n\n{Start here.} {[%cal Bg1f3]} 1. e4 {[%dojoHint Advance] Central space.} (1. d4 {Try the other pawn.}) e5 {Now develop.} {[%csl Re5]} 2. Nf3 {Well played.} *',
             },
         });
-        // The first move is playable beside the intro and its hint, and nothing reveals it.
+        // The hint must not reveal the first move.
         expect(await studentTurn()).toBeVisible();
         expect(screen.getByText('Start here.')).toBeVisible();
         expect(screen.getByText('Advance')).toBeVisible();
@@ -1789,7 +1783,6 @@ describe('StudyPage: playing a lesson', () => {
         fireEvent.click(button('Show the move'));
         expectMoveShown();
         expectNoText('Advance');
-        // The author's shapes stay, and the student still has to play the move.
         expect(ground().drawable.shapes).toEqual([{ orig: 'g1', dest: 'f3', brush: 'blue' }]);
         expect(ground().pieces.has('e2')).toBe(true);
         expect(ground().movable.color).toBe('white');
@@ -1839,7 +1832,6 @@ describe('StudyPage: playing a lesson', () => {
         expect(button('Open in Read')).toBeEnabled();
         fireEvent.click(button('Play again'));
         expect(screen.getByText('Start here.')).toBeVisible();
-        // A replay starts with the hint again and without the move.
         expect(button('Hide hint')).toBeVisible();
         expect(screen.getByText('Advance')).toBeVisible();
         expectMoveHidden();
@@ -1851,7 +1843,7 @@ describe('StudyPage: playing a lesson', () => {
         expect(session.markItemDone).toHaveBeenCalledTimes(1);
     });
 
-    it('answers a move without a comment on its own and prompts on a turn without text', async () => {
+    it('prompts on an unannotated turn and replies without waiting for Continue', async () => {
         readyOn(mapping, {
             lesson: { side: 'white', pgn: '1. e4 e5 {Black answers.} 2. Nf3 *' },
         });
@@ -1868,7 +1860,7 @@ describe('StudyPage: playing a lesson', () => {
         expect(screen.getByText('Lesson complete')).toBeVisible();
     });
 
-    it('shows a chapter without moves and leaves marking it done to the student', async () => {
+    it('lets the student mark a chapter without moves as done', async () => {
         const session = readyOn(mapping, {
             lesson: { side: 'white', pgn: '[Event "Intro"]\n\n{Welcome} *' },
         });
@@ -1890,7 +1882,7 @@ describe('StudyPage: playing a lesson', () => {
         expect(await studentTurn()).not.toHaveAttribute('aria-keyshortcuts');
         expectNoText('Space');
         move('e2', 'e4');
-        // The keycap is only visual, so the button's name stays exactly Continue.
+        // Keep Space out of the button name. aria-keyshortcuts exposes it separately.
         const continueButton = button('Continue');
         expect(continueButton).toBeEnabled();
         expect(continueButton).toHaveAttribute('aria-keyshortcuts', 'Space');
@@ -1913,7 +1905,7 @@ describe('StudyPage: playing a lesson', () => {
         expect(spaceDown().defaultPrevented).toBe(false);
         expect(ground().movable.color).toBe('white');
         expect(ground().drawable.autoShapes).toEqual([]);
-        // The automatic hint belongs to the new turn. Space reveals nothing beyond it.
+        // The next turn shows its hint, but Space must not reveal the move.
         expect(screen.getByText('Knight')).toBeVisible();
         expect(button('Show the move')).toHaveAttribute('aria-expanded', 'false');
     });
@@ -1936,7 +1928,7 @@ describe('StudyPage: playing a lesson', () => {
         };
         const expectHint = (text: string) => expect(screen.getByText(text)).toBeVisible();
 
-        it('keeps a hidden or requested hint through a retry, but only for that turn', async () => {
+        it('keeps the hint choice on retries and resets it on the next turn', async () => {
             await start();
             fireEvent.click(button('Hide hint'));
             retryWrongMove();
@@ -1951,7 +1943,7 @@ describe('StudyPage: playing a lesson', () => {
             expect(ground().drawable.autoShapes).toEqual([]);
         });
 
-        it('follows the switch and Reset on the current turn without restarting the lesson', async () => {
+        it('applies hint settings and Reset without restarting the lesson', async () => {
             await start();
             continueToSecondTurn();
             const boards = vi.mocked(Chessground).mock.calls.length;
@@ -1965,7 +1957,6 @@ describe('StudyPage: playing a lesson', () => {
             expect(toggle).not.toBeChecked();
             expect(localStorage.getItem(setting)).toBe('false');
             expectNoText('Knight');
-            // Switching hints on again also overrides the earlier Hide hint.
             fireEvent.click(toggle);
             expectHint('Knight');
             fireEvent.click(toggle);
@@ -1985,7 +1976,7 @@ describe('StudyPage: playing a lesson', () => {
             expect(vi.mocked(Chessground).mock.calls).toHaveLength(boards);
         });
 
-        it('remembers the setting for each account and still offers the hint on request', async () => {
+        it('remembers hint settings per account and lets the student request a hint', async () => {
             onTestFinished(() => {
                 mocks.user.username = 'student';
             });
@@ -2018,7 +2009,7 @@ describe('StudyPage: playing a lesson', () => {
         move('e2', 'e4');
         const board = screen.getByTestId('lesson-board');
         expect(board).toHaveFocus();
-        // Only the board's frame continues, not elements inside it such as promotion choices.
+        // Controls inside the board, such as promotion choices, handle their own Space presses.
         expect(spaceDown(screen.getByTestId('chessground-board')).defaultPrevented).toBe(false);
         expect(spaceDown(board, { ctrlKey: true }).defaultPrevented).toBe(false);
         const dialog = render(<dialog open />);
@@ -2069,7 +2060,7 @@ describe('StudyPage: playing a lesson', () => {
         expect(spaceDown().defaultPrevented).toBe(false);
     });
 
-    it('faces Black, plays White automatically and restores an unannotated wrong move', async () => {
+    it('plays White automatically and takes back an incorrect reply by Black', async () => {
         readyOn(mapping, { lesson: { side: 'black', pgn: '1. e4 e5 *' } });
         expect(spaceDown().defaultPrevented).toBe(false);
         expect(ground().pieces.has('e4')).toBe(false);

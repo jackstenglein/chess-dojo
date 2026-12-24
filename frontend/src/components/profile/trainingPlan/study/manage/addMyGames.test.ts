@@ -74,7 +74,7 @@ describe('previewMyGames', () => {
         ]);
     });
 
-    it('starts the new section for loose games before the folder sections', async () => {
+    it('creates the section for loose games before the folder sections', async () => {
         const { editor } = course();
         const plan = previewMyGames(
             editor,
@@ -95,7 +95,7 @@ describe('previewMyGames', () => {
         ]);
     });
 
-    it('starts no section for loose games when only folders were checked', async () => {
+    it('creates only folder sections when no loose games are selected', async () => {
         const { editor } = course();
         const plan = previewMyGames(
             editor,
@@ -109,7 +109,7 @@ describe('previewMyGames', () => {
         expect(outline(editor).map(([name]) => name)).toEqual(['Mine', 'Openings']);
     });
 
-    it('keeps a folder together in a new part while adding loose games to the current course', async () => {
+    it('keeps a folder together in a new part and adds loose games to the current course', async () => {
         const { editor, mine, server } = course();
         expect(await editor.flush()).toEqual({ status: 'saved' });
         const before = outline(editor);

@@ -18,10 +18,7 @@ export function useManualSizesRef() {
     return useContext(ManualSizesContext);
 }
 
-/**
- * Restores the board and right panel widths if the available width still matches
- * and the saved board fits.
- */
+/** Restore saved widths only if the layout still has room for them. */
 export function restoreManualSizes(
     measured: AreaSizes,
     saved: AreaSizes | undefined,

@@ -131,7 +131,7 @@ describe('finish', () => {
         );
     });
 
-    it('takes the minutes off a paused clock and leaves it paused', () => {
+    it('deducts minutes without restarting a paused clock', () => {
         expect(finish(paused('task-a', 125), 'task-a', 2, NOW)).toEqual(paused('task-a', 5));
     });
 
@@ -184,7 +184,7 @@ describe('foreignClock', () => {
         });
     });
 
-    it('is undefined for a clock that is idle, without a task, or on the task', () => {
+    it('returns undefined unless the clock belongs to another task', () => {
         expect(foreignClock(idle, 'task-a', NOW)).toBeUndefined();
         expect(foreignClock(running('', 600, NOW), 'task-a', NOW)).toBeUndefined();
         expect(foreignClock(paused('task-a', 600), 'task-a', NOW)).toBeUndefined();

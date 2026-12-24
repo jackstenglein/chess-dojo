@@ -352,8 +352,8 @@ function StudyReadyView({
     const [catalogOpen, setCatalogOpen] = useLocalStorage('study.catalogOpen', true);
     const markRequest = useRequest();
 
-    // The board guards saved games. Until the first save creates a copy, the page must protect
-    // unsaved edits. The chapter editor asks whether to save or discard its own.
+    // The page guards edits until the first save creates a copy. The board guards the copy.
+    // The chapter editor handles its own save or discard prompt.
     const confirmEditorExit = useCallback(
         async () => (await editorPane.current?.flush()) ?? true,
         [],
@@ -497,7 +497,7 @@ function StudyReadyView({
     const onMarkDone = () => {
         if (!markRequest.isLoading()) mark({ stop: true });
     };
-    // Unlike Done, solving a puzzle leaves the clock running for the next one.
+    // Keep the clock running between puzzles. Done stops it.
     const onSolveComplete = () => {
         if (!isDone) mark();
     };
@@ -609,7 +609,7 @@ function StudyReadyView({
                 ) : !board || !shownBoard ? (
                     <LoadingPage />
                 ) : (
-                    // The board remounts when the mode changes, so keep its dragged size per item.
+                    // Switching modes remounts the board. Remember the size for this item.
                     <ManualSizesProvider key={current.key}>
                         <PgnErrorBoundary
                             key={shownBoard.key}
@@ -690,7 +690,7 @@ function StudyReadyView({
     );
 }
 
-// Only time reading, puzzles and lessons. Opening the chapter editor unmounts this subtree.
+// Opening the editor unmounts this component so editing time does not count toward study.
 function StudyBoardVisit({ onChange }: { onChange: (mounted: boolean) => void }) {
     useEffect(() => {
         onChange(true);

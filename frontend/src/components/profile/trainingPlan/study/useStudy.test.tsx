@@ -885,7 +885,7 @@ describe('useStudy: the board for the current item', () => {
         return stored;
     }
 
-    it('skips a sticky Book in a chapter that does not offer it and keeps it elsewhere', async () => {
+    it('preserves the Book preference across chapters where Book is unavailable', async () => {
         restrictSecond('[StudyOfferedModes "solve"]');
         const { study } = await ready(KEY_A);
         const [open, restricted] = itemsOf(study().book);
@@ -936,8 +936,7 @@ describe('useStudy: the board for the current item', () => {
             study().setMode(study().current, 'read');
         });
         expect(study().board?.mode.kind).toBe('solve');
-        // Without its own list the chapter offers the course's modes again. The earlier choice of
-        // Read does not come back.
+        // Restoring the course modes must not restore the earlier choice of Read.
         act(() => study().showSavedChapter(saved));
         expect(study().board?.mode.kind).toBe('solve');
         act(() => {
@@ -980,7 +979,7 @@ describe('useStudy: the board for the current item', () => {
         },
     );
 
-    it('returns to the mode the author set after an edit, not to Read or an earlier choice', async () => {
+    it('returns to the mode the author set after an edit', async () => {
         const stored = restrictSecond('[StudyMode "memorize"]\n[StudyAllowedModes "read,solve"]');
         const { study } = await ready(KEY_B);
         act(() => {
@@ -1138,7 +1137,7 @@ describe('useStudy: working copies on first edit', () => {
         expect(result.current.status === 'ready' && result.current.pendingEdits).toBe(false);
     });
 
-    it('stays canonical after a failed create and creates again on the next edit', async () => {
+    it('keeps the original game after copy creation fails and retries on the next edit', async () => {
         mocks.api.createGame
             .mockRejectedValueOnce(new Error('boom'))
             .mockResolvedValue({ data: copyOf('copy-a', KEY_A, PGN_A) });
@@ -1222,7 +1221,7 @@ describe('useStudy: working copies on first edit', () => {
         expect(mocks.api.getGame).toHaveBeenCalledTimes(2);
     });
 
-    it('refuses to change item while edits are unsaved after a failed create', async () => {
+    it('blocks item changes after a failed save leaves edits pending', async () => {
         mocks.api.createGame.mockRejectedValue(new Error('boom'));
         const { study } = await ready(KEY_A);
         await waitFor(() => expect(study().board).toBeDefined());
@@ -1241,7 +1240,7 @@ describe('useStudy: working copies on first edit', () => {
         expect(study().current.key).toBe(KEY_A);
     });
 
-    it('refuses to change item while a write is pending', async () => {
+    it('blocks item changes while a write is pending', async () => {
         const create = deferred<{ data: Game }>();
         mocks.api.createGame.mockReturnValue(create.promise);
         const { study } = await ready(KEY_A);
@@ -1268,7 +1267,7 @@ describe('useStudy: workbook chapters by cohort', () => {
         return study().book.chapters.flatMap((c) => c.items.map((i) => i.name));
     }
 
-    it('loads every material entry and shows the cohort share of the book', async () => {
+    it('loads every part and shows the chapters assigned to the cohort', async () => {
         const { study } = await ready(null, POLGAR_SOURCE);
         expect(mocks.api.getCourse).toHaveBeenCalledTimes(2);
         expect(study().book.title).toBe('Solve Polgar M2s through Problem 12');
@@ -1289,7 +1288,7 @@ describe('useStudy: workbook chapters by cohort', () => {
         expect(study().session?.totalCount).toBe(12);
     });
 
-    it('is blocked when any part is blocked', async () => {
+    it('blocks the workbook if any part is blocked', async () => {
         mocks.api.getCourse.mockImplementation((_type: string, id: string) =>
             Promise.resolve({
                 data: { course: id === 'p2' ? part2 : part1, isBlocked: id === 'p2' },
@@ -1319,8 +1318,7 @@ describe('useStudy: workbook chapters by cohort', () => {
     });
 
     it('includes out-of-order marks in the saved count', async () => {
-        // A count of 10 means four completed problems starting at 7. Problem 12 already accounts
-        // for one, so only 7 through 9 count as complete before the Reader opens problem 10.
+        // Four problems count as complete. The mark on 12 leaves three to infer at the start.
         mocks.user = {
             ...mocks.user,
             progress: {
@@ -1476,7 +1474,7 @@ describe('useStudy: the plan of a course item', () => {
         mocks.api.getCourse.mockResolvedValue({ data: { course: single, isBlocked: false } });
     }
 
-    it('opens an authored Book, clears its local choice and leaves the next chapter in its own mode', async () => {
+    it('opens Book by default and keeps a local mode change specific to that chapter', async () => {
         const first = { name: 'Book', modules: [pgnModule('m1', '[StudyMode "book"]\n' + PGN_A)] };
         const second = { name: 'Game', modules: [pgnModule('m2', PGN_B)] };
         const stored = { ...course, offeredModes: ['read', 'book'], chapters: [first, second] };
@@ -1510,7 +1508,7 @@ describe('useStudy: the plan of a course item', () => {
         expect(study().board?.mode.kind).toBe('lesson');
     });
 
-    it('returns to an authored Book after editing and keeps Book chosen on a different chapter', async () => {
+    it('restores the default Book mode after editing and keeps Book selected on another chapter', async () => {
         const stored: Course = {
             ...course,
             offeredModes: ['read', 'book'],
@@ -1555,7 +1553,7 @@ describe('useStudy: the plan of a course item', () => {
         { side: '', expected: 'white' },
         { side: '[StudySide "black"]\n', expected: 'black' },
     ])(
-        'uses $expected in Solve after Read with a black board and "$side"',
+        'orients Solve to $expected after reading from Black with "$side"',
         async ({ side, expected }) => {
             serve(`[StudyMode "read"]\n${side}\n1. d4 d5 *`, 'black');
             const { study } = await ready(KEY_A, COURSE_SOURCE);
@@ -1590,7 +1588,7 @@ describe('useStudy: the plan of a course item', () => {
         { side: '', orientation: 'black' },
         { side: '[StudySide "white"]\n', orientation: 'white' },
     ])(
-        'plays a lesson chosen on a memorize chapter from $orientation with "$side"',
+        'orients Lesson to $orientation after switching from Memorize with "$side"',
         async ({ side, orientation }) => {
             const tags = `${side}[StudyMode "memorize"]\n[StudyAllowedModes "lesson"]\n`;
             serve(
@@ -1608,7 +1606,7 @@ describe('useStudy: the plan of a course item', () => {
         },
     );
 
-    it("takes the mode from the course item, not from the member's copy of it", async () => {
+    it('uses the course mode even when the working copy specifies another mode', async () => {
         serve(PUZZLE);
         const copy = copyOf('copy-a', KEY_A, PUZZLE.replace('\n\n', '\n[StudyMode "read"]\n\n'));
         mocks.api.listGamesByOwner.mockResolvedValue({ data: { games: [copy] } });
@@ -1622,7 +1620,7 @@ describe('useStudy: the plan of a course item', () => {
         });
     });
 
-    it("takes the board side from the course item, not from the member's copy of it", async () => {
+    it('uses the course orientation even when the working copy specifies another side', async () => {
         serve(PGN_A, 'black');
         const copy = { ...copyOf('copy-a', KEY_A, PGN_A), orientation: 'white' } as Game;
         mocks.api.listGamesByOwner.mockResolvedValue({ data: { games: [copy] } });
@@ -1793,7 +1791,7 @@ describe('useStudy: a newer version of an open course', () => {
         await waitFor(() => expect(result.current).toMatchObject({ current: { key: KEY_A } }));
     });
 
-    it('keeps the editor open after a course drop until the author releases the draft', async () => {
+    it('keeps a removed course open in the editor until the author releases the draft', async () => {
         const { result, rerender } = renderHook(
             (dirty: boolean) => useStudy(COURSE_SOURCE, KEY_B, dirty),
             { wrapper, initialProps: false },
@@ -1839,7 +1837,7 @@ describe('useStudy: a newer version of an open course', () => {
         expect(mocks.api.listGamesByOwner).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the open item as it is while its edits are unsaved', async () => {
+    it('preserves the current chapter while it has unsaved edits', async () => {
         mocks.api.createGame.mockRejectedValue(new Error('offline'));
         const { study } = await ready(KEY_A);
         await waitFor(() => expect(study().board).toBeDefined());
@@ -2354,7 +2352,7 @@ describe('useStudy: marking an item without the dialog', () => {
         { pageSize: 4, refreshPages: 1 },
         { pageSize: 2, refreshPages: 2 },
     ])(
-        'refreshes $refreshPages timeline page(s) per solve with a $pageSize-row page',
+        'uses $refreshPages timeline requests to mark a solve with $pageSize entries per page',
         async ({ pageSize, refreshPages }) => {
             Settings.defaultZone = 'Europe/Amsterdam';
             liveServer(6);
@@ -2685,7 +2683,7 @@ describe('useStudy: marking an item without the dialog', () => {
         expect(study().session?.done.has(item.key)).toBe(true);
     });
 
-    it('keeps the minutes on the same entry through Undo, a re-mark and the next chapter', async () => {
+    it('keeps logged minutes on one entry through Undo, a new mark and the next chapter', async () => {
         mocks.user = { ...mocks.user, ...toUserFields(running('polgar', 420)) };
         liveServer();
         const { study } = await ready(null, POLGAR_SOURCE);
@@ -2825,7 +2823,7 @@ describe('useStudy: marking an item without the dialog', () => {
         });
     });
 
-    it('offers undo only on the item that was marked last', async () => {
+    it('offers Undo only for the last item marked', async () => {
         mocks.api.updateUserProgress.mockImplementation(answer);
         const { study } = await ready(null, POLGAR_SOURCE);
         const first = study().current;
@@ -2933,7 +2931,7 @@ describe('useStudy: marking an item without the dialog', () => {
         expect(mocks.api.updateUserTimeline).not.toHaveBeenCalled();
     });
 
-    it('keeps the older mark ineligible when the server dropped lastMark', async () => {
+    it('keeps Undo unavailable for an older mark when the server omits lastMark', async () => {
         liveServer(8);
         const reader = await ready(null, POLGAR_SOURCE);
         const [first, second] = reader.study().book.chapters[0].items.slice(2);
@@ -3094,7 +3092,7 @@ describe('useStudy: marking an item without the dialog', () => {
         expect(mocks.api.updateUserTimeline).not.toHaveBeenCalled();
     });
 
-    it('posts one mark for two requests for the same item while the first is pending', async () => {
+    it('sends one request for duplicate marks on the same item', async () => {
         const release = deferred<undefined>();
         mocks.api.updateUserProgress.mockImplementation((posted: UpdateUserProgressRequest) =>
             release.promise.then(() => answer(posted)),
@@ -3316,7 +3314,7 @@ describe('useStudy: the clock on another task', () => {
         mocks.api.getUser.mockImplementation(() => Promise.resolve({ data: mocks.user }));
     };
 
-    it('skips the switch when the clock moved elsewhere before the queued post ran', async () => {
+    it('cancels a queued switch if the clock has moved to another task', async () => {
         onOther(1_400);
         const release = deferred<undefined>();
         mocks.api.updateUserProgress.mockImplementation(() =>
@@ -3354,7 +3352,7 @@ describe('useStudy: the clock on another task', () => {
         expect(clockFrom(mocks.user)).toEqual(running('task-2', 0));
     });
 
-    it('logs the minutes on the other task as time only and moves the clock here at zero', async () => {
+    it('logs whole minutes on the previous task and starts this timer at zero', async () => {
         onOther(1_400);
         const created = { id: 'time-only', requirementId: 'task-1', minutesSpent: 23 };
         mocks.api.updateUserProgress.mockResolvedValue({
@@ -3467,7 +3465,7 @@ describe('useStudy: the clock on another task', () => {
         expect(study().session?.timer).toEqual(foreign);
     });
 
-    it('remembers showing the first timer notice for the reader visit when the clock moves', async () => {
+    it('remembers the timer notice when the clock switches to this task', async () => {
         onOther(40);
         const { study, rerender } = await ready(null, POLGAR_SOURCE);
         expect(study().session?.timerNoticeShown).toBe(false);

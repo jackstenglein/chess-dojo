@@ -17,9 +17,7 @@ const isNobody = (session: Session | undefined) =>
 
 type Timeout = ReturnType<typeof setTimeout>;
 
-/**
- * The latest tab to claim a task's timer wins. Tab IDs break ties on simultaneous restores.
- */
+// The latest claim wins. Tab IDs break ties when tabs restore at the same time.
 const CHANNEL = 'dojo-reader-timer';
 interface HandOff {
     taskId: string;
@@ -32,29 +30,25 @@ const HANDED_OFF: Session = { kind: 'handed-off' };
 const newTabId = () => Math.random().toString(36).slice(2);
 
 /**
- * Start or resume the task's clock on open. A clock without a task is available immediately.
- * The newest tab controls the timer. Moving it from another task requires an explicit switch.
+ * Start or resume the timer when the task opens. Only move it from another task on request.
  * Pause on exit or after a grace period in a hidden tab. Check the server before resuming.
- * Within a session only the member can resume a manual pause. After Done, the next game
- * in the same task resumes the clock.
+ * Only the member can resume a manual pause during a session. Done pauses until the next game.
  */
 export function useTimerSession(
     readerTaskId: string | undefined,
     enabled: boolean,
 ): {
-    /** Undefined while there is no task. */
     session: Session | undefined;
     /** Returns whole minutes from the supplied user record or the current clock. */
     peek: (fresh?: User) => number;
     /**
-     * Deducts the posted minutes from the current clock. With `stop`, it pauses with the remaining
-     * seconds and records Done until `reopen`. Otherwise it preserves the running or paused state.
-     * The promise resolves when the write finishes or immediately if no write is needed.
+     * Deduct posted minutes from the current clock. With `stop`, pause the remaining
+     * seconds until `reopen`. Wait for any clock write before resolving.
      */
     commit: (minutes: number, opts: { stop: boolean }) => Promise<void>;
     /** Resumes from the remaining seconds only if Done paused the clock. */
     reopen: () => Promise<void>;
-    /** Returns the other task and its whole minutes, or undefined if there is no other task. */
+    /** Returns the other task and its whole minutes, if any. */
     foreign: () => { taskId: string; minutes: number } | undefined;
     /**
      * Claims the session and starts this task at zero in one write. Skips the switch if the clock
@@ -81,8 +75,7 @@ export function useTimerSession(
     }, [readerTaskId, handedOff, clock, isRunning]);
     const session = readSession();
 
-    // A render between Done and the clock update can still show the old time. Preserve the pause
-    // reason until the clock or visit changes.
+    // Done can precede the clock update. Keep the pause reason until the clock or visit changes.
     useEffect(() => {
         sessionRef.current = readSession();
     }, [readSession]);
@@ -223,8 +216,7 @@ export function useTimerSession(
                 void resume();
             }
         };
-        // A full page load can skip React cleanup. Pause on pagehide and handle pageshow when the
-        // browser restores the page from the back-forward cache.
+        // A page load can skip React cleanup. Handle pagehide and pageshow for history restores.
         const onPageHide = () => {
             cancelGrace();
             alive.current = undefined;
@@ -307,8 +299,7 @@ export function useTimerSession(
     );
     const switchHere = useCallback(
         (fromTaskId: string) => {
-            // While a switch waits in the queue, the member may leave the page or change tasks.
-            // Verify both tasks before moving the clock.
+            // Recheck both tasks after a queued switch waits for pending marks.
             if (!taskId || alive.current !== taskId) {
                 return Promise.resolve();
             }

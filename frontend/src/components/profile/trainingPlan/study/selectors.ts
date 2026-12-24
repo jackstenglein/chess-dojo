@@ -119,16 +119,15 @@ export interface DayEdit {
 }
 
 /**
- * Update the daily entry and task progress together. Match the server by subtracting the score at
- * the entry's previous count from the score at the new count. Custom tasks earn no points. Undoing
- * the last item keeps the entry and its minutes.
+ * Match the server's score change for the day. Custom tasks earn no points.
+ * Undoing the last item keeps the entry and its minutes.
  */
 export function editDayEntry(
     entry: TimelineEntry,
     change: {
         studyInfo: StudyEntry['studyInfo'];
         newCount: number;
-        /** The minutes the change adds to the entry and to the progress. */
+        /** Add these minutes to both the entry and the task total. */
         minutes: number;
         task: Requirement | CustomTask;
         cohort: string;
@@ -260,7 +259,6 @@ export function pointerDone(
     return keys;
 }
 
-/** How the reader opens an item. */
 export type StudyMode =
     | { kind: 'read' }
     | { kind: 'book' }
@@ -279,7 +277,6 @@ export function planMode(plan: ItemPlan): StudyMode {
     return MODES[plan.mode];
 }
 
-/** The mode after the member's own choice for the item, when there is one. */
 export function resolveMode(preset: StudyMode, override?: StudyMode['kind']): StudyMode {
     return override ? MODES[override] : preset;
 }

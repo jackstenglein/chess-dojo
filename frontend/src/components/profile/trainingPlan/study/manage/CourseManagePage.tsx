@@ -308,7 +308,7 @@ function ManageView({
         setRefusal(result.ok ? undefined : result.error);
         return result;
     };
-    // Moving focus to the leave dialog must not commit the draft the user might discard.
+    // Skip the blur commit when the leave dialog opens so the author can still discard edits.
     const commitField = (op: EditOp) => !asking && editable && apply(op).ok;
 
     const [fieldDrafts, setFieldDrafts] = useState(
@@ -374,7 +374,7 @@ function ManageView({
 
     const confirm = useCallback(async () => {
         const settled = await group.flush();
-        // The server may have saved the change before the request failed. The session will retry.
+        // The server may have saved the change. Wait for the session to retry.
         if (settled.status === 'failed') return false;
         if (settled.status === 'saved' && pendingDrafts.current === 0) return true;
         if (decision.current) return false;
@@ -434,7 +434,7 @@ function ManageView({
 
     const deleteUser = !taskId && outline.family === 'personal' && exists ? user : undefined;
     const removeCourse = async (user: User) => {
-        // A pending write could recreate the course after deletion if the course has no revision.
+        // A late save can recreate a deleted course that has no revision.
         const settled = await group.flush();
         if (settled.status === 'failed') return { ok: false, error: 'savePending' } as const;
         const request = deleteCourse({ api, user }, outline.ref);

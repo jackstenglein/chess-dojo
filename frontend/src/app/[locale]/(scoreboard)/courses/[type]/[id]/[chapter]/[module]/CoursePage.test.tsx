@@ -43,7 +43,7 @@ function open(course: Course) {
     );
 }
 
-describe('old links to course modules', () => {
+describe('Bookmarked course modules', () => {
     it.each([{ offeredModes: ['solve'] }, { offeredModes: [] }, { allowExport: true }])(
         'redirects a configured study before mounting its module (%o)',
         (settings) => {
@@ -52,12 +52,12 @@ describe('old links to course modules', () => {
         },
     );
 
-    it('keeps the bookmarked module of a study with neither setting', () => {
+    it('opens the bookmarked module for a study without Reader settings', () => {
         open(polgarPart1);
         expect(screen.getByTestId('legacy-module')).toHaveTextContent('Problem 308');
     });
 
-    it('keeps catalogue courses in the old viewer', () => {
+    it('keeps catalog courses in the old viewer', () => {
         open({ ...polgarPart1, type: CourseType.Opening, allowExport: true });
         expect(screen.getByTestId('legacy-module')).toHaveTextContent('Problem 308');
     });

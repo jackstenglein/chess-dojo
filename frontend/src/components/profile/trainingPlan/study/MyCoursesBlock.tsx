@@ -28,7 +28,6 @@ const MEMBER_COURSE_LIMIT = 20;
 interface MyCoursesProps {
     user: User;
     onCoursesLoaded?: (courses: CourseSummary[]) => void;
-    /** Show the admin preview label. */
     adminPreview?: boolean;
 }
 

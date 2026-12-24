@@ -1,15 +1,15 @@
 import { Chess, Move } from '@jackstenglein/chess';
 import { Side } from '../courseEditor';
 
-/** A position in which the student has to find a move, with its place in the PGN tree. */
+/** A position where the student must find a move. */
 export interface LessonQuestion {
     /** The opponent's move that leads to the position. Null at the start of the game. */
     before: Move | null;
     /** The move to find. Null until the author plays it. */
     expected: Move | null;
-    /** Every other move the PGN has for this position, including those in nested variations. */
+    /** Other moves from this position, including nested variations. */
     alternatives: Move[];
-    /** The first move of each variation around the question, outermost first. */
+    /** First move of each enclosing variation, outermost first. */
     lines: Move[];
     /** The moves to find in the innermost line, in order. */
     steps: Move[];
@@ -74,7 +74,7 @@ export function findQuestion(
     };
 }
 
-/** Count the moves that continue an answer, with their variations. Other answers don't count. */
+/** Count continuations and their variations, excluding alternative answers. */
 export function movesAfter(answer: Move): number {
     let count = 0;
     for (let move = answer.next; move; move = move.next) {
@@ -87,7 +87,7 @@ export function movesAfter(answer: Move): number {
  * Delete the alternative and its continuation, then return to the question.
  * Keep variations on its first move because they answer the same question.
  *
- * @returns false if the move is not an alternative, for example because it became the main move.
+ * @returns false if the move is no longer an alternative.
  */
 export function deleteAlternative(chess: Chess, expected: Move, alternative: Move): boolean {
     const holder = [expected, ...siblings(expected)].find((move) =>

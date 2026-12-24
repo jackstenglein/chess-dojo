@@ -258,7 +258,7 @@ describe('CustomTaskEditor', () => {
         expect(saved[0].material).toEqual(task.material);
     });
 
-    it('keeps every material entry of a task that has several', async () => {
+    it('preserves all study materials when a task has several', async () => {
         const parts: CustomTask = {
             ...task,
             material: [
@@ -314,7 +314,7 @@ describe('CustomTaskEditor', () => {
             .map((option) => option.textContent);
     }
 
-    it('lists the home subfolders and the courses the user can open, without study courses', async () => {
+    it('lists home subfolders and accessible courses but excludes study courses', async () => {
         renderWithIntl(
             <CustomTaskEditor open onClose={vi.fn()} initialCategory={RequirementCategory.Games} />,
         );
@@ -365,7 +365,7 @@ describe('CustomTaskEditor', () => {
         ]);
     });
 
-    it('offers a subscriber their own courses once alongside public courses and folders', async () => {
+    it('lists each personal course once alongside public courses and folders', async () => {
         vi.stubEnv('NEXT_PUBLIC_MEMBER_COURSES', 'subscribers');
         const shared = course({
             type: CourseType.Member,
@@ -444,7 +444,7 @@ describe('CustomTaskEditor', () => {
         ).toBeNull();
     });
 
-    it('starts from a course chosen elsewhere and saves it as the material', async () => {
+    it('prefills and saves the course as study material', async () => {
         renderWithIntl(
             <CustomTaskEditor
                 open
@@ -539,7 +539,7 @@ describe('CustomTaskEditor', () => {
         expect(mocks.request.onFailure).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps material that is not among the options and lists no subscriber course for a free user', async () => {
+    it('keeps unavailable material and hides subscriber courses from free users', async () => {
         mocks.auth.user.subscriptionStatus = SubscriptionStatus.NotSubscribed;
         const elsewhere: CustomTask = {
             ...task,
@@ -586,7 +586,7 @@ describe('CustomTaskEditor', () => {
         await waitFor(() => expect(mocks.timeline?.resetRequest).toHaveBeenCalledTimes(1));
     });
 
-    it('saves the same edit where no timeline provider is mounted', async () => {
+    it('saves edits without a timeline provider', async () => {
         mocks.timeline = undefined;
         const onClose = vi.fn();
         renderWithIntl(

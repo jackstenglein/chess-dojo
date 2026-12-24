@@ -1,4 +1,4 @@
-// Gateway methods return failures as results, including Axios errors.
+// The gateway returns failures, including Axios errors, as results.
 import {
     CourseApiContextType,
     deleteCourse,
@@ -18,7 +18,7 @@ export type CourseApi = Pick<CourseApiContextType, 'getCourse' | 'listCourses' |
     listMemberCoursePage: typeof listMemberCoursePage;
 };
 
-/** The network failed, or the server answered with a status the protocol does not name. */
+/** Network failure or unexpected HTTP status. */
 interface Unavailable {
     kind: 'unavailable';
     error: unknown;
@@ -39,17 +39,15 @@ export type WriteResult =
      * Rebase on the course in the response or fetch it if absent.
      */
     | { kind: 'conflict'; current: Course }
-    /** 413. DynamoDB refused the item for its size. Nothing was written. */
+    /** HTTP 413. DynamoDB rejected the oversized course. */
     | { kind: 'tooLarge' }
-    /** 403. */
+    /** HTTP 403. */
     | { kind: 'forbidden' }
-    /** 400, or another 4xx the protocol does not name, with the server's message. */
+    /** The server message for HTTP 400 or an unrecognized 4xx response. */
     | { kind: 'invalid'; message: string }
-    /** 404. The request carried a revision and the course no longer exists. */
+    /** HTTP 404. The request specified a revision for a deleted course. */
     | { kind: 'notFound' }
-    /**
-     * DynamoDB can store the course before a 5xx or a lost response. Retry the same body.
-     */
+    /** DynamoDB can store the course before a 5xx or a lost response. Retry the same body. */
     | Unavailable;
 
 export type ListResult = { kind: 'ok'; courses: CourseSummary[] } | Unavailable;
@@ -68,9 +66,9 @@ export interface CourseGateway {
     read(ref: CourseRef): Promise<ReadResult>;
 
     /**
-     * Replace the entire stored course. Set `course.revision` to the revision the caller loaded.
-     * Omit it for a new course. Retrying the same body with the same base revision is safe because
-     * the server accepts a request whose computed revision already matches the stored one.
+     * Replace the course. Use the revision the caller loaded, or omit it for a new course.
+     * Retries with the same body and base revision are safe. The server accepts a write
+     * when its computed revision already matches the stored revision.
      */
     write(course: Course): Promise<WriteResult>;
     writeCover(course: Course, image: string | null): Promise<WriteResult>;
@@ -194,7 +192,7 @@ export function courseApiOf(api: EditorCourseApi): CourseApi {
     };
 }
 
-/** What a failed write means, or `unread` for a 409 whose body lacks the stored course. */
+/** Return `unread` for a 409 response that omits the saved course. */
 function writeFailure(error: unknown): WriteResult | 'unread' {
     const answer = readCourseRequestError(error);
     if (!answer || answer.status >= 500) return { kind: 'unavailable', error };

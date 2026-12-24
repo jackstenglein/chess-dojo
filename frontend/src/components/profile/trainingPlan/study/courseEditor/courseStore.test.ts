@@ -102,7 +102,7 @@ describe('load', () => {
         expect(server.requests).toHaveLength(1);
     });
 
-    it('does not keep a course the caller may not open in full', async () => {
+    it('does not cache a course with restricted content', async () => {
         const server = createFakeCourseServer();
         server.seed({ ...course('Paid'), type: 'OPENING', id: 'paid', status: 'PUBLISHED' });
         const api = server.api(() => ({
@@ -119,7 +119,7 @@ describe('load', () => {
 });
 
 describe('put', () => {
-    it('replaces the course, tells its subscribers and no others, and posts a notice', async () => {
+    it('notifies other tabs and only the subscribers to the updated course', async () => {
         const { api, saveElsewhere } = fixture();
         const hub = channelHub();
         const store = createCourseStore({ channel: hub.channel(), visibility: null });
@@ -203,7 +203,7 @@ describe('refresh', () => {
         expect((await store.load(api, REF)).course.name).toBe('Saved');
     });
 
-    it('lets an overview observe saved edits without refreshing an ordinary prefetched course', async () => {
+    it('shows saved edits in the overview without refreshing a prefetched course', async () => {
         const { api, server } = fixture();
         let time = 0;
         const visibility = visibilityHub();
@@ -260,7 +260,7 @@ describe('refresh', () => {
         expect(server.requests).toHaveLength(1);
     });
 
-    it('keeps the held course when a refresh fails', async () => {
+    it('keeps the cached course when a refresh fails', async () => {
         const { server, api } = fixture();
         let time = 0;
         const visibility = visibilityHub();
@@ -303,7 +303,7 @@ function response(answer: Course): AxiosResponse<GetCourseResponse> {
 
 const version = (name: string, revision: string): Course => ({ ...course(name), revision });
 
-describe('out-of-order responses (F6)', () => {
+describe('Out-of-order responses', () => {
     it('ignores a refresh response after a newer save', async () => {
         const { api, answer } = heldAnswers();
         const store = createCourseStore({ channel: null, visibility: null });
@@ -347,7 +347,7 @@ describe('out-of-order responses (F6)', () => {
     });
 });
 
-describe('listeners (F6)', () => {
+describe('Course listeners', () => {
     it('notifies every listener even if one throws', () => {
         const store = createCourseStore({ channel: null, visibility: null });
         const error = vi.spyOn(logger, 'error').mockImplementation(() => null);
@@ -364,7 +364,7 @@ describe('listeners (F6)', () => {
         error.mockRestore();
     });
 
-    it('tells the subscribers of a course on its first put', () => {
+    it('notifies subscribers on the first put', () => {
         const store = createCourseStore({ channel: null, visibility: null });
         const listener = vi.fn();
         store.subscribe(REF, listener);
@@ -387,8 +387,8 @@ describe('listeners (F6)', () => {
     });
 });
 
-describe('every held course can be refreshed (F6)', () => {
-    it("refreshes a locally saved course on another tab's save before the first reader load", async () => {
+describe('Refreshing cached courses', () => {
+    it('refreshes a local save when another tab saves before the first load', async () => {
         const { server, api, saveElsewhere } = fixture();
         const hub = channelHub();
         const tab = createCourseStore({ channel: hub.channel(), visibility: null });
@@ -406,7 +406,7 @@ describe('every held course can be refreshed (F6)', () => {
         expect((await tab.load(api, REF)).course.name).toBe('Saved in the other tab');
     });
 
-    it('refreshes a course this tab put when the tab becomes visible after five minutes', async () => {
+    it('refreshes a local save when the tab becomes visible after five minutes', async () => {
         const { api, saveElsewhere } = fixture();
         let time = 0;
         const visibility = visibilityHub();
@@ -456,7 +456,6 @@ describe('every held course can be refreshed (F6)', () => {
     });
 });
 
-/** Reject getCourse with the server's status. */
 function refusal(status: number): AxiosError {
     return new AxiosError('Refused', 'ERR_BAD_REQUEST', undefined, undefined, {
         data: { message: 'Refused' },
@@ -486,7 +485,7 @@ function heldReads() {
 }
 
 describe('deleted or inaccessible courses', () => {
-    it('drops a course a refresh finds deleted, tells its listeners, and reads it again on load', async () => {
+    it('notifies listeners of deletion and fetches the course again on the next load', async () => {
         const { server, api } = fixture();
         const store = createCourseStore({ channel: null, visibility: null });
         await store.load(api, REF);
@@ -591,7 +590,7 @@ describe('deleted or inaccessible courses', () => {
 });
 
 describe('confirmed deletion and overlapping reads', () => {
-    it('rejects a cold load whose answer arrives after a confirmed delete', async () => {
+    it('rejects a first load that returns after a confirmed deletion', async () => {
         const { api, answer } = heldReads();
         const store = createCourseStore({ channel: null, visibility: null });
         const load = store.load(api, REF);
@@ -609,7 +608,7 @@ describe('confirmed deletion and overlapping reads', () => {
         expect((await load).course.name).toBe('Recreated');
     });
 
-    it('a delayed delete acknowledgement preserves a newer successful recreation', async () => {
+    it('keeps a recreated course when the earlier deletion completes late', async () => {
         const { api } = heldReads();
         const store = createCourseStore({ channel: null, visibility: null });
         const deletion = store.mark();
@@ -631,7 +630,7 @@ describe('confirmed deletion and overlapping reads', () => {
         expect((await store.load(api, REF)).course.name).toBe('Recreated');
     });
 
-    it('an explicit delete drops the course from another tab and invalidates its pending read', async () => {
+    it('removes a deleted course from other tabs and invalidates their pending reads', async () => {
         const { server, api } = fixture();
         const hub = channelHub();
         const editing = createCourseStore({ channel: hub.channel(), visibility: null });
@@ -653,7 +652,7 @@ describe('confirmed deletion and overlapping reads', () => {
         await expect(cold).rejects.toBeTruthy();
     });
 
-    it('loads a recreation when an old deletion notice reaches the tab after its successful save', async () => {
+    it('reloads a recreated course when a delayed deletion notice arrives', async () => {
         const { api, server } = fixture();
         const hub = channelHub();
         const reading = createCourseStore({ channel: hub.channel(), visibility: null });
@@ -718,7 +717,7 @@ describe('confirmed deletion and overlapping reads', () => {
         }
     });
 
-    it('rejects a successful GET with no course and preserves the held version', async () => {
+    it('rejects an empty GET response and preserves the cached course', async () => {
         const store = createCourseStore({ channel: null, visibility: null });
         const malformed = { getCourse: vi.fn().mockResolvedValue({ data: { isBlocked: false } }) };
         store.put(version('Held', 'r1'), store.mark());

@@ -64,9 +64,7 @@ export type { StudyMode } from './selectors';
 
 export type StudyTask = Requirement | CustomTask;
 
-/**
- * Open a task or a standalone course. Specifying a cohort disables progress tracking.
- */
+/** A cohort in the URL opens the task in browse mode without tracking progress. */
 export type StudySource =
     | { kind: 'task'; taskId: string; cohort?: string }
     | { kind: 'course'; courseType: string; courseId: string };
@@ -101,22 +99,20 @@ export interface StudySessionState {
     /** True if the automatic timer notice has appeared during this Reader visit. */
     timerNoticeShown: boolean;
     /**
-     * Create or update today's feed entry with the mark and whole minutes. Tasks that count
-     * items advance up to the target. Done passes `stop` to keep the remaining seconds on
-     * pause until the next game opens. Solving on the board leaves the clock running.
+     * Add the mark and whole minutes to today's entry. Item counts stop at the target.
+     * Done passes `stop` to pause until the next game. Solving keeps the clock running.
      */
     markItemDone: (item: StudyItem, opts?: { stop?: boolean }) => Promise<void>;
     /**
-     * Removes the latest mark only if it belongs to this item and still qualifies for Undo.
-     * Reverses any count increase, keeps the logged minutes and resumes a clock paused by Done.
+     * Undo only the latest eligible mark on this item. Reverse any count increase,
+     * keep the logged minutes and resume the clock if Done paused it.
      */
     undoMark: (itemKey: string) => Promise<void>;
     /** True while the last mark belongs to the current item. */
     canUndo: boolean;
     /**
-     * Queues the switch with pending marks. Logs whole minutes on the previous task without
-     * changing its count, reusing today's Reader entry if available. Skips the log for less than a
-     * minute, then starts this task at zero.
+     * Wait for pending marks, then log whole minutes on the previous task without changing
+     * its count. Reuse today's entry when possible. Start this task at zero.
      */
     switchTimer: () => Promise<void>;
     onTimerNoticeShown: () => void;
@@ -141,12 +137,11 @@ export interface StudyReady {
     bookMode: boolean;
     /** Book applies to this course. Every other mode applies to the selected item. */
     setMode: (item: StudyItem, kind: StudyMode['kind']) => boolean;
-    /** Returns from the course editor to the saved chapter in the Reader. */
     showSavedChapter: (item?: ItemView) => void;
     workedOn: Set<string>;
     /** True from the first edit until the working copy includes all changes. */
     pendingEdits: boolean;
-    /** The board reports unsaved edits here to block item changes until the save finishes. */
+    /** Block navigation until the board saves its edits. */
     onBoardUnsaved: (unsaved: boolean) => void;
     copyRequest: Request;
     board?: StudyBoard;
@@ -160,12 +155,12 @@ export interface StudyBoard {
     /** The item's PGN as loaded. */
     pgn: string;
     /**
-     * Return the last Read board's PGN or the original PGN before the first Read board mounts.
+     * Return the latest PGN from Read mode or the original if the member has never opened it.
      * Call only on mount because changing the PGN reloads the board.
      */
     latestPgn: () => string;
     mode: StudyMode;
-    /** The chapter's mode before the reader selects another view. */
+    /** The initial mode for this chapter. */
     chapterMode: ItemMode;
     orientation: 'white' | 'black';
     context: GameContextType;
@@ -299,7 +294,7 @@ export function useStudy(
         [],
     );
     const hasLocalWork = pendingEdits || boardUnsaved || editorDirty;
-    // Keep timer and progress updates to the API object from reloading the book.
+    // Timer and progress updates can replace the API object without changing the book.
     const apiRef = useRef(api);
     apiRef.current = api;
     // Keep a version ref for each item so a late save response updates the correct game.
@@ -559,8 +554,8 @@ export function useStudy(
     );
     const done = useMemo(() => new Set([...marks, ...passed]), [marks, passed]);
 
-    // Wait for the book, working copies and any session marks before choosing the initial item.
-    // Keep its key so Back restores it when the URL omits the item.
+    // Select the initial item once copies and marks load. Keep its key for Back when
+    // the original URL omitted the item.
     const initialKeyRef = useRef<string | undefined>(undefined);
     useEffect(() => {
         if (
@@ -740,8 +735,8 @@ export function useStudy(
         [onEdit, source.preview],
     );
 
-    // Queue marks and undos because each request sends an absolute count. Queue restarts too so
-    // Done finishes pausing the clock before the next game starts it.
+    // Marks and undos send absolute counts, so post them in order. Queue restarts
+    // so Done can pause the clock before the next game resumes it.
     const markQueue = useRef<Promise<unknown>>(Promise.resolve());
     const enqueue = useCallback((step: () => Promise<void>) => {
         const run = markQueue.current.then(step, step);
@@ -788,8 +783,7 @@ export function useStudy(
         [applySelection, updateSearchParams, canLeaveBoard],
     );
 
-    // Follow browser history changes unless edits are pending. Selection updates state before
-    // the URL, so ignore URL values this hook has already processed.
+    // Selection updates state before the URL. Ignore URL changes already handled here.
     const seenUrlKey = useRef(urlItemKey);
     useEffect(() => {
         if (urlItemKey === seenUrlKey.current) return;
@@ -928,7 +922,7 @@ export function useStudy(
                 new_count: newCount,
                 incremental_minutes: minutes,
             });
-            // The next mark refreshes the record, and it must read the clock after this deduction.
+            // Finish deducting time before the next mark reads the clock.
             await commit(minutes, { stop });
         },
         [task, cohort, mapping, totalCount, readProgress, peek, commit],
@@ -1157,7 +1151,7 @@ export function useStudy(
     const mode = plan && resolveMode(planMode(plan), override);
     const board = useMemo<StudyBoard | undefined>(() => {
         if (view === 'contents' || !current || !plan || !mode) return undefined;
-        // applySelection clears chessRef when the item changes, so chessRef holds this item's game.
+        // applySelection clears chessRef on item changes, so any game here belongs to this item.
         const latest = (pgn: string) => () => chessRef.current?.renderPgn() ?? pgn;
         const sourcePgn = current.kind === 'canonical' ? current.pgn : loadedGame?.game.pgn;
         const solveOverride = mode.kind === 'solve' && plan.mode !== 'solve';

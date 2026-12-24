@@ -55,7 +55,6 @@ function axiosError(status?: number, data?: unknown): AxiosError {
     return new AxiosError('failed', 'ERR', config, {}, response);
 }
 
-/** An API whose every call rejects with `error`. */
 function failing(error: unknown): CourseApi {
     const reject = () => Promise.reject(error);
     return {
@@ -178,7 +177,7 @@ describe('write', () => {
         });
     });
 
-    it('never throws past the gateway, not even for an error without a response', async () => {
+    it('returns unavailable when the request fails without a response', async () => {
         const error = new TypeError('boom');
 
         await expect(httpCourseGateway(failing(error)).write(memberCourse())).resolves.toEqual({
@@ -187,7 +186,7 @@ describe('write', () => {
         });
     });
 
-    it('fetches the stored course for a conflict when the 409 omits it (F7)', async () => {
+    it('fetches the saved course when the 409 response omits it', async () => {
         const { server } = fixture();
         const theirs = server.put(memberA, memberCourse({ name: 'Theirs' })).body as Course;
         const api = server.api(() => memberA);
@@ -258,7 +257,7 @@ describe('listMember', () => {
         });
     });
 
-    it("lists another member's courses for an admin who names them", async () => {
+    it("lets admins list another member's courses", async () => {
         const { server } = fixture();
         const gateway = httpCourseGateway(server.api(() => admin));
 
@@ -269,7 +268,7 @@ describe('listMember', () => {
         ]);
     });
 
-    it('follows pagination through empty pages (F9)', async () => {
+    it('continues past empty pages', async () => {
         const server = createFakeCourseServer({ pageSize: 1 });
         server.seed(memberCourse({ id: 'memberB.other-0001', owner: 'memberB' }));
         server.seed(memberCourse());

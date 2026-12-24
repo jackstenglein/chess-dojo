@@ -150,7 +150,7 @@ describe('Study course administration', () => {
         expect(row('Alpha').getByAltText('')).toHaveAttribute('src', coverUrl);
     });
 
-    it('shows the active tasks and their cohorts, and distinguishes courses with no task', async () => {
+    it('shows active tasks and cohorts and identifies unassigned courses', async () => {
         const lower = task(
             'lower',
             'Workbook through {{count}}',
@@ -191,7 +191,7 @@ describe('Study course administration', () => {
         expect(row('Bravo').getByRole('link', { name: 'Manage' })).toBeVisible();
     });
 
-    it('lists each course at its first appearance for the selected cohort and reads tasks once', async () => {
+    it('orders courses by their first task in the selected cohort and fetches tasks once', async () => {
         api.listRequirements.mockResolvedValue([
             task(
                 'later',
@@ -224,7 +224,7 @@ describe('Study course administration', () => {
         expect(api.listRequirements.mock.calls).toEqual([[ALL_COHORTS, false]]);
     });
 
-    it('sorts by cohort in rating order and includes a task for all cohorts', async () => {
+    it('sorts cohorts by rating and includes tasks open to every cohort', async () => {
         api.listRequirements.mockResolvedValue([
             task('upper', 'Advanced book', { '1100-1200': 5 }, ['draft']),
             task('all', 'Everyone reads', { [ALL_COHORTS]: 1 }, ['legacy']),
@@ -242,7 +242,7 @@ describe('Study course administration', () => {
         expect(row('Bravo').getByText('Everyone reads')).toBeVisible();
     });
 
-    it('keeps unknown assignments distinct from courses with no task and retries a failed task list', async () => {
+    it('distinguishes a failed assignment lookup from an unassigned course and allows retries', async () => {
         const request = Promise.withResolvers<Requirement[]>();
         api.listRequirements.mockReturnValueOnce(request.promise).mockResolvedValueOnce([]);
         renderWithIntl(<StudyCoursesPage />);
@@ -261,7 +261,7 @@ describe('Study course administration', () => {
         expect(api.listRequirements).toHaveBeenCalledTimes(2);
     });
 
-    it('lists study summaries with reader chapter counts, legacy audiences and both destinations', async () => {
+    it('shows chapter counts, legacy audiences and the Manage and Read links', async () => {
         renderWithIntl(<StudyCoursesPage />);
         await screen.findByText('Lesson');
         expect(api.listCourses).toHaveBeenCalledWith(CourseType.Study);
@@ -294,7 +294,7 @@ describe('Study course administration', () => {
         expect(screen.queryByText('Alpha')).toBeNull();
     });
 
-    it('keeps both links and marks missing detail when one course cannot load', async () => {
+    it('keeps both links when course details fail to load', async () => {
         api.getCourse.mockRejectedValueOnce(new Error('Unavailable'));
         renderWithIntl(<StudyCoursesPage />);
         await screen.findByRole('alert');
@@ -303,7 +303,7 @@ describe('Study course administration', () => {
         expect(row('Bravo').getByText('0')).toBeVisible();
     });
 
-    it('lists every page for the submitted member and shows private drafts', async () => {
+    it('loads all courses for the selected member, including private drafts', async () => {
         api.listMemberCoursePage
             .mockResolvedValueOnce({ data: { courses: null, lastEvaluatedKey: 'next' } })
             .mockResolvedValueOnce({
@@ -342,7 +342,7 @@ describe('Study course administration', () => {
         );
     });
 
-    it('sorts by reader chapter count', async () => {
+    it('sorts by Reader chapter count', async () => {
         renderWithIntl(<StudyCoursesPage />);
         await screen.findByText('Lesson');
         const header = screen.getByRole('columnheader', { name: 'Chapters' });
@@ -358,7 +358,7 @@ describe('Study course administration', () => {
         await waitFor(() => expect(orderedNames()).toEqual(['Alpha', 'Bravo']));
     });
 
-    it('keeps the latest username lookup when earlier results arrive late', async () => {
+    it('ignores late responses for previous usernames', async () => {
         const first = Promise.withResolvers<{ data: { courses: Course[] } }>();
         api.listMemberCoursePage.mockReturnValueOnce(first.promise).mockResolvedValueOnce({
             data: {

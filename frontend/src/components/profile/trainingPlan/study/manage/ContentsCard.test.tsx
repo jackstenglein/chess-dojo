@@ -62,7 +62,7 @@ function open() {
 
 const click = (name: string, role = 'button') => fireEvent.click(screen.getByRole(role, { name }));
 
-it('finds a collapsed chapter by name and restores the original sections after searching', () => {
+it('finds a chapter in a collapsed section and restores the outline after search', () => {
     const { onCopy, sections } = open();
     click('Compact');
     expect(screen.getByRole('button', { name: 'Compact' })).toHaveAttribute('aria-pressed', 'true');
@@ -122,7 +122,7 @@ it('keeps individual chapter commands separate from checked chapters', () => {
     expect(screen.getByRole('checkbox', { name: 'Select London' })).toBeChecked();
 });
 
-it('supports reordering sections by drag and by their menu', () => {
+it('reorders sections by dragging or using the menu', () => {
     const { sections } = open();
     const handle = screen
         .getByText('Endings')

@@ -67,16 +67,15 @@ function lineEnds(chess: Chess): boolean {
 }
 
 /**
- * The member plays the main line for the selected side. The board plays the replies and
- * briefly shows an incorrect move before taking it back. A new PGN requires a new board key
- * because the board reads the PGN only on mount.
+ * The board plays the opponent's replies and takes back incorrect moves after a short delay.
+ * Change the board key for each new PGN because the board reads it only on mount.
  */
 export function SolveBoard({ pgn, side, givenUp, onStatus, onComplete }: SolveBoardProps) {
     const playBothSides = side === 'both';
     const [chess] = useState(() => new Chess());
     const [board, setBoard] = useState<BoardApi>();
     const run = useRef<Run>({ phase: 'solving' });
-    // Keep onMove stable to avoid rebinding the handler. Read the latest callbacks through a ref.
+    // Read current callbacks without rebinding onMove.
     const callbacks = useRef({ onStatus, onComplete });
     useEffect(() => {
         callbacks.current = { onStatus, onComplete };

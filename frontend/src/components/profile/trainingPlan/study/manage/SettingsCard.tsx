@@ -29,10 +29,7 @@ import { SettingRow } from './SettingRow';
 
 const AUDIENCES: Audience[] = ['editors', 'members'];
 
-/**
- * The deployed server accepts only these modes in a course's list. Offer the others here once
- * courseService/set accepts them in every environment.
- */
+/** Offer only course modes that all deployments of courseService/set accept. */
 const COURSE_MODES = ['read', 'solve', 'book'] as const satisfies readonly OfferedMode[];
 
 export interface SettingsCardProps {

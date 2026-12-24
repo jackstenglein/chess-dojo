@@ -11,7 +11,7 @@ import { ManageCard } from './ManageCard';
 
 export interface SelectedItemCardProps {
     item: ItemView;
-    /** The item's section. Its mode settings come before the course's. */
+    /** Section modes override course modes. */
     section: SectionView | undefined;
     course: Pick<CourseSettings, 'defaultMode' | 'offeredModes'>;
     fieldDraft: FieldDraft;
@@ -37,7 +37,7 @@ export function SelectedItemCard({
     return (
         <ManageCard title={t('selected.title')} data-testid='selected-item'>
             <Stack sx={{ gap: 2.5 }}>
-                {/* Keyed by the item, so a title typed for one chapter never commits to another. */}
+                {/* Reset the title draft when switching chapters. */}
                 <CommitField
                     key={item.id}
                     fieldDraft={fieldDraft}

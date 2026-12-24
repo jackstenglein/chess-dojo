@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl';
 type Intro = Extract<CourseAboutField, { key: 'introduction' }>;
 export type Attribution = Pick<Intro, 'author' | 'sourceLabel' | 'sourceUrl'>;
 
-// Some training tasks consist solely of a link to the original study. Keep prose as Markdown.
+// Treat a single link as the source. Keep longer descriptions as Markdown.
 export function contentsDetails(
     title: string,
     about?: CourseAbout,

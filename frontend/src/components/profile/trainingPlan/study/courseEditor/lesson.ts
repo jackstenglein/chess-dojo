@@ -13,9 +13,9 @@ export interface LessonStep {
      */
     texts: MoveTexts;
     /**
-     * Each variation offers an alternative to the expected move. Use its first move and the
-     * comment after that move for feedback. The same move can appear more than once. `accepted`
-     * means the author marked the move as correct. It is always false outside Lesson mode.
+     * Each variation starts with an alternative move. Its comment supplies the feedback.
+     * The same move can appear more than once. Only Lesson mode honors alternatives the
+     * author marked as correct.
      */
     answered: { move: Move; feedback: string; accepted: boolean }[];
 }
@@ -23,32 +23,19 @@ export interface LessonStep {
 export interface Lesson {
     plan: ItemPlan;
     intro: string;
-    /**
-     * Return the step after a main-line move. Pass null to start with the first step. At the end
-     * of the main line, return undefined.
-     */
+    /** Pass null for the first step. The last mainline move has no next step. */
     after(move: Move | null): LessonStep | undefined;
 
-    /**
-     * Find the step for the selected move so the editor can show the corresponding lesson field.
-     * Return undefined for moves outside the main line.
-     */
+    /** Return the selected move's lesson step, or undefined for a variation. */
     step(move: Move): LessonStep | undefined;
 }
 
-/**
- * List the first move of every variation that replaces the move. PGN can also nest an alternative
- * on the first move of another variation, as in `1. e4 (1. d4 (1. c4))`.
- */
+/** PGN can nest alternatives on the first move of a variation, as in `1. e4 (1. d4 (1. c4))`. */
 function alternativesTo(move: Move): Move[] {
     return move.variations.flatMap(([first]) => [first, ...alternativesTo(first)]);
 }
 
-/**
- * @param chess The player's game, loaded from the item's PGN.
- * @param plan The outline's item plan. The student plays `plan.side`, or both sides in Memorize
- *     mode.
- */
+/** The student plays `plan.side`, or both sides in Memorize mode. */
 export function readLesson(chess: Chess, plan: ItemPlan): Lesson {
     const first = chess.history()[0];
 

@@ -1,6 +1,6 @@
 /**
- * The reader and editor share the outline from `readCourse`. Edits copy the stored course
- * so videos, sparring positions and fields unknown to the editor survive a save.
+ * The reader and editor share the outline from `readCourse`. Edit a copy of the stored course
+ * to preserve videos, sparring positions and fields the editor does not recognize.
  */
 import {
     Chapter,
@@ -75,9 +75,8 @@ import {
 declare const adopted: unique symbol;
 
 /**
- * `adopt` records each item's ID, title and any required side in its PGN. It also gives every
- * chapter at least one module with an ID. `applyOp` requires this type so that moving an item
- * cannot change its identity.
+ * `adopt` writes IDs, titles and required sides into the PGNs. It gives each chapter at least
+ * one module with an ID. These IDs let `applyOp` move items without losing their progress.
  */
 export type AdoptedCourse = Course & { readonly [adopted]: true };
 
@@ -189,15 +188,12 @@ function walk(course: Course): Located[] {
 }
 
 /**
- * Adopt in memory on open or after accepting the server version. The first save
+ * Adopt the course in memory on open or after accepting a server version. The first save
  * persists the tags. Repeating adoption leaves the course unchanged.
  *
- * Store inferred IDs, titles and any required side in each PGN so moves preserve reading
- * progress and working copies. Give each chapter a module ID for its section.
- * Keep non-string entries and preserve blank strings in EXERCISES modules because progress
- * depends on PGN indexes.
- *
- * A missing Dojo status means published on read but draft on write. Set PUBLISHED explicitly.
+ * Keep non-string entries. Preserve blanks in EXERCISES modules because progress depends on
+ * PGN indexes. Set missing Dojo status to PUBLISHED because the server otherwise reads it as
+ * published but saves it as a draft.
  */
 export function adopt(course: Course): AdoptedCourse {
     const next = structuredClone(course);
@@ -253,15 +249,11 @@ function isBlank(pgn: unknown): boolean {
 }
 
 /**
- * Preserve the legacy board orientation after a move. Before adoption, Read and Book use the
- * module's `boardOrientation`, which defaults to White. After adoption, `resolvePlan` uses the
- * starting side to move unless StudySide overrides it. Save the orientation only if those sides
- * differ.
+ * Before adoption, Read and Book use the module orientation or White. After adoption they
+ * default to the side to move. Set StudySide only when these differ. Solve and Lesson already
+ * use the side to move, and Memorize defaults to White.
  *
- * Solve and Lesson already use the side to move. Memorize defaults to White. These modes need no
- * override.
- *
- * @param legacyMode The item's mode before adoption, including any course default.
+ * @param legacyMode The original mode, including any course default.
  */
 function freezeLegacySide(
     legacyMode: ItemMode,
@@ -374,10 +366,7 @@ function isLocked(chapter: Chapter): boolean {
     );
 }
 
-/**
- * The course viewer tracks exercise progress by index in `pgns`. Adding, moving or deleting an
- * item in a chapter with an EXERCISES module could shift those indexes.
- */
+/** Exercise progress uses PGN indexes. Adding, moving or deleting an item can shift them. */
 function holdsExercises(chapter: Chapter): boolean {
     return (chapter.modules ?? []).some((module) => module?.type === CourseModuleType.Exercises);
 }
@@ -532,13 +521,13 @@ function overwrittenTags(mine: Located, latest: Located, merged: Located): Field
     const lost = (field: 'title' | 'mode' | 'side' | 'offeredModes') =>
         !deepEqual(original[field], stored[field], { strict: true }) &&
         !deepEqual(saved[field], result[field], { strict: true });
-    // The notice has one label for both reading mode settings.
+    // The notice groups both reading mode settings under one label.
     return (['title', 'mode', 'side'] as const)
         .filter((field) => lost(field) || (field === 'mode' && lost('offeredModes')))
         .map((field) => ({ item: latest.id, field, title: latest.title }));
 }
 
-/** Resolves each target against this version and keeps only effects that actually applied. */
+/** Resolve targets against this version and keep only the edits that took effect. */
 export function replayOp(
     course: AdoptedCourse,
     op: PendingOp,
@@ -703,7 +692,7 @@ function aboutFields(course: Course) {
     return normalizeCourseAbout(course.about) ?? defaultCourseAbout();
 }
 
-/** Applies `op` to `draft` and the settings of its sections in place. */
+/** Apply `op` to the draft and its section settings in place. */
 function edit(draft: Course, op: LoggedOp, sections: HeldSettings): Edit {
     const tooLong = (text?: Partial<MilestoneText>) =>
         (text?.description?.length ?? 0) > MILESTONE_TEXT_LIMIT ||
@@ -844,7 +833,7 @@ function edit(draft: Course, op: LoggedOp, sections: HeldSettings): Edit {
             if (op.ids.length !== op.games.length) {
                 return {
                     ok: false,
-                    error: { kind: 'invalid', message: 'Every game needs one id.' },
+                    error: { kind: 'invalid', message: 'Provide one ID per game.' },
                 };
             }
             const created = { items: op.ids };
@@ -958,7 +947,7 @@ function edit(draft: Course, op: LoggedOp, sections: HeldSettings): Edit {
         }
         default: {
             const unknown: never = op;
-            throw new Error(`Unknown op ${JSON.stringify(unknown)}`);
+            throw new Error(`Unknown course edit ${JSON.stringify(unknown)}`);
         }
     }
 }
@@ -974,7 +963,7 @@ function sectionLocked(section: SectionId): Edit {
 function missingItems(items: ItemId[]): Edit {
     return items.length
         ? { ok: false, error: { kind: 'missingItem', item: items[0] } }
-        : { ok: false, error: { kind: 'invalid', message: 'The op names no item.' } };
+        : { ok: false, error: { kind: 'invalid', message: 'The edit does not specify an item.' } };
 }
 
 function remove(draft: Course, items: Located[]) {
@@ -1019,31 +1008,25 @@ function insert(
 }
 
 /**
- * Replay unsaved operations on the latest server version. Resolve targets and `before` anchors
- * against `theirs` before applying an edit.
- * - Match an item that owns its StudyKey in `base` by that key. If no item owns it in `theirs`,
- *   the original item is gone.
- * - For positional or hashed IDs, compare PGNs without item tags. The text must be unique among
- *   unkeyed items in `base`. Exactly one item in `theirs` must match the text and either lack its
- *   own StudyKey or have the original ID. Use that item's ID. Otherwise skip the operation as
- *   `unidentifiedItem`. A key alone can identify the wrong item if another editor adopted the
- *   course after the admin form reordered it.
- * - Keep the IDs of items added by earlier local operations.
- * - Let `applyOp` report missing targets unless adoption assigned the ID to a different item.
- *   Report that case as `unidentifiedItem`.
+ * Replay edits on the course from the HTTP 409 response. Resolve targets and `before` anchors
+ * before applying the edit. The caller decides whether to save.
  *
- * Skip and report edits to missing targets. Deleting an absent game needs no action. Keep a game
- * if its stored PGN changed, even if a local edit hides the change.
+ * - Match items by StudyKey when they own that key in `base`. If the key has no owner in
+ *   `theirs`, treat the item as missing. Keep IDs assigned by earlier local edits.
+ * - A reorder before adoption can give a positional ID to a different game. For positional
+ *   and hashed IDs, compare PGNs without item tags. The text must be unique among unkeyed
+ *   items in `base` and match exactly one item in `theirs` with no key or the original ID.
+ *   Report ambiguous or reassigned IDs as `unidentifiedItem`.
+ * - Report skipped edits to missing targets. Ignore deletions of absent games. Keep games
+ *   whose stored PGN changed, even when a local edit hides the change.
+ * - Board edits preserve concurrent renames and settings. Report an overwrite if the PGN
+ *   changed outside the item tags. Tag edits preserve new comments in the movetext. Report
+ *   title, mode, side or placement conflicts only if the final replay would overwrite them.
  *
- * Apply `boardEdit` and report an overwrite if the PGN changed outside the item tags. Board edits
- * preserve concurrent renames and settings changes. Tag edits preserve new comments in the saved
- * movetext. Report changes to title, mode, side or placement only if the final replay would
- * overwrite them. The caller decides whether to save.
- *
- * `kept` contains the applied operations with IDs from `theirs` for the next replay.
+ * `kept` holds the applied edits with their updated IDs for the next replay.
  *
  * @param base The server version the author edited.
- * @param theirs The current course from the HTTP 409 response. Rebase needs no second request.
+ * @param theirs The current course from the conflict response.
  */
 export function rebase(
     base: Course,
@@ -1303,7 +1286,7 @@ export function rebase(
     return { course, kept, report };
 }
 
-/** Every item an op names, its targets first, then `before`. */
+/** List target IDs first, then the `before` anchor. */
 function namedItems(op: LoggedOp): ItemId[] {
     switch (op.type) {
         case 'addItems':
@@ -1322,7 +1305,7 @@ function namedItems(op: LoggedOp): ItemId[] {
     }
 }
 
-/** The op with each item id replaced by its entry in `ids`. */
+/** Map each item ID to its entry in `ids`. */
 function renameItems<T extends LoggedOp>(op: T, ids: Map<ItemId, ItemId>): T {
     const to = (itemId: ItemId) => ids.get(itemId) ?? itemId;
     const placed = (placement: Placement) =>
@@ -1534,7 +1517,7 @@ export function storedBytes(course: Course): number {
     );
 }
 
-/** Return the largest PGNs by stored byte count, largest first. */
+/** List PGNs by stored byte count, largest first. */
 export function largestItems(course: Course, count: number): TooLarge['largest'] {
     return walk(course)
         .map((item) => ({ item: item.id, title: item.title, bytes: utf8Bytes(item.pgn) }))
@@ -1568,11 +1551,11 @@ export interface ImportPart {
 }
 
 function importBytes(course: Course) {
-    // The server assigns even a first save a 16-character revision.
+    // The server adds a 16-character revision on the first save.
     return storedBytes({ ...course, revision: course.revision || '0'.repeat(16) });
 }
 
-/** Uses the same sealed ops, tags and size calculation for preview and confirmation. */
+/** Preview and confirmation use the same operations, tags and size calculation. */
 export function planImport(
     source: AdoptedCourse,
     sections: ImportSection[],

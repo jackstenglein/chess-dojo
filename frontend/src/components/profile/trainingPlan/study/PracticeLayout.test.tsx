@@ -54,7 +54,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-it('fits the board below the top of the pane, also after a resize', async () => {
+it('fits the board in the pane before and after a resize', async () => {
     setWindow(1080, 96, 1572);
     renderLayout();
     expect(boxHeight('Board')).toBe(920);
@@ -75,7 +75,7 @@ it('ends the panel at the board toolbar when the width limits the board', () => 
     expect(boxHeight('Panel') - boxHeight('Board')).toBeCloseTo(48);
 });
 
-it('fits the actions below the board and above the phone viewport edge', () => {
+it('keeps the actions below the board in view on a phone', () => {
     setWindow(844, 140, 390);
     renderLayout();
     expect(boxHeight('Board')).toBe(384);

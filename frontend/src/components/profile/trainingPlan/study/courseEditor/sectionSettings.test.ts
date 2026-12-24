@@ -123,7 +123,7 @@ const full: SectionSettings = {
 };
 
 describe('section settings storage', () => {
-    it('round-trips every setting through one tag that the chess library keeps', () => {
+    it('preserves every setting in one tag when the chess library renders the PGN', () => {
         const course = edit(adopt(raw()), set('b', full), set('c', { offeredModes: [] }));
 
         expect(settings(course, 'b')).toEqual(full);
@@ -134,7 +134,6 @@ describe('section settings storage', () => {
         const rendered = new Chess({ pgn: pgns(course)[0] }).renderPgn();
         expect(readTags(rendered).get(TAG)).toBe(readTags(pgns(course)[0]).get(TAG));
         expect(rendered).toContain('king');
-        // The server returns the same JSON without fields it does not know.
         expect(settings(adopt(JSON.parse(JSON.stringify(course)) as Course), 'b')).toEqual(full);
     });
 
@@ -158,7 +157,7 @@ describe('section settings storage', () => {
         expect(storedBytes(course)).toBeGreaterThan(storedBytes(adopt(raw())));
     });
 
-    it('leaves milestones, item tags, item keys and movetext alone', () => {
+    it('preserves milestones, item tags, keys and movetext', () => {
         const milestone = { description: 'Practice', tasks: 'Annotate' };
         const before = edit(
             adopt(raw()),
@@ -228,7 +227,7 @@ describe('section settings survive other edits', () => {
         expect(carriers(course)).toHaveLength(1);
     };
 
-    it('stays byte for byte through renames, reordering and new items', () => {
+    it('keeps the tag unchanged after renames, reordering and additions', () => {
         const course = edit(
             start,
             { type: 'renameSection', section: sid('a'), name: 'Renamed' },
@@ -263,7 +262,7 @@ describe('section settings survive other edits', () => {
         }
     });
 
-    it('moves the tag with its game and rehomes it when the game or its section goes', () => {
+    it('transfers the tag to another game when its game or section is deleted', () => {
         const moved = edit(start, {
             type: 'moveItems',
             items: [iid('a/0')],
@@ -303,7 +302,7 @@ describe('section settings survive other edits', () => {
         ]);
     });
 
-    it('drops the settings a pasted game brings along', () => {
+    it('discards section settings from pasted games', () => {
         const pasted = pgns(start)[0];
         expect(readPgnImport(pasted).games[0].pgn).not.toContain(TAG);
         const course = edit(adopt(raw()), {
@@ -331,7 +330,7 @@ describe('unexpected section settings tags', () => {
     const json = (data: unknown) => escapeText(JSON.stringify(data));
     const rename: EditOp = { type: 'renameItem', item: iid('b/0'), title: 'English' };
 
-    it('ignores unknown values and modes without failing', () => {
+    it('ignores unknown values and modes', () => {
         const course = tagged(
             json({
                 v: 1,
@@ -345,7 +344,7 @@ describe('unexpected section settings tags', () => {
             expect(settings(tagged(value), 'a')).toEqual({});
     });
 
-    it('leaves a damaged tag alone until the author sets something', () => {
+    it('preserves a damaged tag until the first settings edit', () => {
         const course = tagged('damaged');
         const renamed = edit(course, rename);
         expect(readTags(pgns(renamed)[0]).get(TAG)).toBe('damaged');
@@ -354,7 +353,7 @@ describe('unexpected section settings tags', () => {
         expect(carriers(fixed)).toEqual(['a/0']);
     });
 
-    it('keeps the settings of a newer editor and refuses to replace them', () => {
+    it('protects settings written by a newer editor', () => {
         const newer = json({ v: 2, s: { a: { z: 1 } } });
         const course = tagged(newer);
         const result = applyOp(course, set('a', { defaultMode: 'book' }) as LoggedOp);
@@ -364,7 +363,7 @@ describe('unexpected section settings tags', () => {
         expect(readTags(pgns(next)[0]).get(TAG)).toBe(newer);
     });
 
-    it('settles on the first of two tags', () => {
+    it('uses the first of two settings tags', () => {
         const value = (mode: string) => json({ v: 1, s: { b: { m: mode } } });
         const course = tagged(value('book'), value('lesson'));
         expect(settings(course, 'b')).toEqual({ defaultMode: 'book' });
@@ -415,7 +414,7 @@ describe('section settings after a save conflict', () => {
         expect(settings(without.course, 'c')).toEqual({ defaultMode: 'book' });
     });
 
-    it('keeps a deleted section whose settings someone else changed', () => {
+    it('skips deletion if another editor changed the section settings', () => {
         const theirs = edit(base, set('b', { description: 'Theirs' }));
         const mine = run(base, { type: 'deleteSection', section: sid('b') });
         const { report, course } = rebase(base, theirs, mine.effects);
@@ -456,7 +455,7 @@ describe('the reading order of linked courses', () => {
         expect(x.sections[0].id).toBe('a');
     });
 
-    it('survives a board edit and moves to another game without leaking into imports', () => {
+    it('preserves the order through board edits and moves but excludes it from imports', () => {
         const updated = applyOp(first, { type: 'boardEdit', item: iid('a/0'), pgn: '1. g3 *' });
         if (!updated.ok) throw new Error('board edit refused');
         const next = edit(updated.course, set('b', full), {

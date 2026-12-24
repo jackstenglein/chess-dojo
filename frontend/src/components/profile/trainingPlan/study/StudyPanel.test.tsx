@@ -75,7 +75,6 @@ const session: StudySessionState = {
     timerNoticeShown: false,
     onTimerNoticeShown: vi.fn(),
 };
-/** Mock the banner controls for a timer running elsewhere. */
 const elsewhere = (timer: StudySessionState['timer'], timerNoticeShown = false) => ({
     ...session,
     timer,
@@ -211,7 +210,7 @@ describe('chapter mode choices', () => {
         }
     });
 
-    it('names a list that is not Read and one kind of practice by its modes', () => {
+    it('labels the mode switch "Solve or Lesson" when Read is unavailable', () => {
         renderPanel({
             current: { ...first, plan: { mode: 'lesson', side: 'white' }, offeredModes: ['solve'] },
         });
@@ -338,7 +337,7 @@ describe('StudyPanel and the Next arrow', () => {
         chapters: [{ name: 'Problems', items: [first, second, third] }],
     };
 
-    it('sends Next past an item already done, and to the plain neighbour when none is done', () => {
+    it('skips completed items on Next and otherwise opens the next item in order', () => {
         const { props } = renderPanel({
             book: longer,
             session: { ...session, done: new Set(['k2']) },
@@ -351,7 +350,7 @@ describe('StudyPanel and the Next arrow', () => {
         expect(plain.props.onSelect).toHaveBeenCalledWith(second);
     });
 
-    it('sends Next after a mark past an item already done as well', () => {
+    it('skips completed items on Next after marking the current item', () => {
         const { props } = renderPanel({
             book: longer,
             status: undefined,
@@ -466,7 +465,7 @@ describe('StudyPanel in solve mode', () => {
         expect(onUndo).toHaveBeenCalledTimes(1);
     });
 
-    it('flips the mode from the footer switch', () => {
+    it('switches modes from the footer', () => {
         const { props } = renderPanel();
         fireEvent.click(screen.getByTestId('study-mode-read'));
         expect(props.onSetMode).toHaveBeenCalledWith('read');
@@ -577,7 +576,7 @@ describe('StudyPanel in lesson mode', () => {
         expect(screen.getByTestId('study-lesson-hint')).toBeVisible();
     });
 
-    it('scrolls to help the student asked for but not past the text above an automatic hint', () => {
+    it('scrolls to a requested hint but keeps the text above an automatic hint in view', () => {
         const offsetTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(120);
         onTestFinished(() => offsetTop.mockRestore());
         const { rerender } = renderPanel({ current, status: after(start) });
@@ -726,7 +725,7 @@ describe('StudyPanel in lesson mode', () => {
         expect(screen.getByTestId('study-lesson-actions')).toBeEmptyDOMElement();
     });
 
-    it('leaves the chapter arrows out of the footer, also beside Undo, and keeps the rest', () => {
+    it('hides chapter navigation throughout a lesson, including when Undo appears', () => {
         const expectNoArrows = () => {
             for (const id of ['study-prev', 'study-next', 'study-mark-next']) {
                 expect(screen.queryByTestId(id)).toBeNull();
@@ -785,7 +784,7 @@ describe('StudyPanel in read mode', () => {
         expect(await screen.findByRole('tooltip', { name: 'Previous' })).toBeVisible();
     });
 
-    it('keeps Done off while the mark posts', () => {
+    it('disables Done while the mark is pending', () => {
         renderPanel({
             status: undefined,
             mark: { canUndo: false, saving: true, onUndo: vi.fn() },
@@ -813,7 +812,7 @@ describe('StudyPanel in read mode', () => {
         expect(props.onSelect).toHaveBeenCalledWith(second);
     });
 
-    it('keeps Undo off while the undo posts', () => {
+    it('disables Undo while the request is pending', () => {
         renderPanel({
             status: undefined,
             isDone: true,
@@ -823,7 +822,7 @@ describe('StudyPanel in read mode', () => {
         expect(screen.getByTestId('study-mark-next')).toBeEnabled();
     });
 
-    it('offers Undo with the chevron still off on the last item', () => {
+    it('offers Undo on the last item and keeps Next disabled', () => {
         renderPanel({
             current: second,
             status: undefined,
@@ -835,7 +834,7 @@ describe('StudyPanel in read mode', () => {
         expect(screen.getByTestId('study-next')).toBeDisabled();
     });
 
-    it('brings Done and the chevron back once the mark is undone', () => {
+    it('restores Done and Next after Undo', () => {
         const { rerender } = renderPanel({
             status: undefined,
             isDone: true,
@@ -929,7 +928,7 @@ describe('Reader text size', () => {
         ['Read', { status: undefined }],
         ['Solve', {}],
         ['Memorize', { current: { ...first, plan: { mode: 'memorize', side: 'white' } } }],
-    ])('leaves the hint setting out of %s and its Reset', (_, overrides) => {
+    ])('hides the hint setting and preserves it when resetting %s', (_, overrides) => {
         localStorage.setItem(key, '28');
         localStorage.setItem('study.alwaysShowHints:student', 'false');
         renderPanel(overrides);
@@ -1034,7 +1033,7 @@ describe('StudyPanel timer', () => {
         expect(s.switchTimer).toHaveBeenCalledTimes(1);
     });
 
-    it('shows hours once the other task has them', () => {
+    it('shows hours when the other task has run for at least an hour', () => {
         renderPanel(
             { session: elsewhere(foreign) },
             { ...timer, isRunning: true, clock: onPolgarM3, task: polgarM3, timerSeconds: 3_900 },
@@ -1057,7 +1056,7 @@ describe('StudyPanel timer', () => {
         );
     });
 
-    it('offers a plain switch under one minute', () => {
+    it('offers to switch without logging time when less than a minute has passed', () => {
         const s = elsewhere(foreign);
         renderPanel(
             { session: s },
@@ -1071,7 +1070,7 @@ describe('StudyPanel timer', () => {
         expect(s.switchTimer).toHaveBeenCalledTimes(1);
     });
 
-    it('takes one switch at a time and reports a failed one', async () => {
+    it('prevents concurrent timer switches and reports a failed switch', async () => {
         const s = elsewhere(foreign);
         let reject!: (reason: unknown) => void;
         vi.mocked(s.switchTimer).mockReturnValue(

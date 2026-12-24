@@ -8,7 +8,7 @@ export enum CourseType {
     Endgame = 'ENDGAME',
     Workshop = 'WORKSHOP',
     Study = 'STUDY',
-    /** A course a member writes for themselves and may share with other subscribers. */
+    /** Members can share their own courses with other subscribers. */
     Member = 'MEMBER',
 }
 
@@ -81,7 +81,7 @@ export interface Course {
     /** The thumbnail image of the course. */
     imageUrl?: string;
 
-    /** Reader cover stored by the dedicated image endpoint. */
+    /** The cover upload returns this URL. */
     coverUrl?: string;
     about?: CourseAbout;
 
@@ -113,8 +113,8 @@ export interface Course {
     allowExport?: boolean;
 
     /**
-     * The server sets this revision on each save. The client sends the revision it loaded. A
-     * conflicting save returns 409. Older courses may have no revision.
+     * Send the revision from the last read or save. A stale revision causes a 409 conflict.
+     * Older courses may have no revision.
      */
     revision?: string;
 
@@ -148,9 +148,9 @@ export function isCoursePublished(course: Course): boolean {
 }
 
 /**
- * Admins can open any course. Other users need a published course they purchased or that their
- * subscription includes. Users without a subscription can open a purchased course only if it
- * allows free users.
+ * Admins can open any course. Other users need a published course they bought or one
+ * their subscription covers. Buyers without a subscription also need the course to allow
+ * free users.
  */
 export function canOpenCourse(user: User | undefined, course: Course): boolean {
     if (user?.isAdmin) {

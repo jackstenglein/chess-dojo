@@ -45,7 +45,7 @@ describe('the Contents frame', () => {
         expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull();
     });
 
-    it('manages the part that owns the cover and About even when every chapter is in a later part', () => {
+    it('uses the first part for the cover, About and Manage even if it has no chapters', () => {
         viewer = user({ isAdmin: true });
         const first: Course = {
             ...cohortCourse,

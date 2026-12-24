@@ -248,7 +248,7 @@ describe('Contents', () => {
         expect(head.getByText('42m · Last studied Nov 28, 2026')).toBeVisible();
     });
 
-    it('continues after time alone without inventing a last study date', () => {
+    it('offers Continue without a last study date for time-only progress', () => {
         showContents({ session: { ...freshSession, minutesSpent: 18 } });
         const head = within(screen.getByRole('banner'));
         expect(
@@ -259,7 +259,7 @@ describe('Contents', () => {
         expect(head.queryByText(/last studied/i)).toBeNull();
     });
 
-    it('opens with the visible, answered About notes under their authored titles in order', () => {
+    it('shows answered About fields in the order the author chose', () => {
         showContents({
             courses: [
                 {
@@ -485,7 +485,7 @@ describe('Contents stages and chapter browsing', () => {
         expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
     });
 
-    it('keeps every section in the menu and the learning position while browsing', () => {
+    it('keeps all sections in the menu and preserves progress while browsing', () => {
         showSections(
             Array.from({ length: 11 }, (_, i) => section('Set ' + String(i + 1), i + 1)),
             6,

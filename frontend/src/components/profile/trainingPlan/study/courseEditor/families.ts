@@ -46,7 +46,7 @@ export function memberCoursesOpen(): boolean {
     return process.env.NEXT_PUBLIC_MEMBER_COURSES === 'subscribers';
 }
 
-/** A former subscriber can still have courses to read or delete. */
+/** Former subscribers can still read or delete their courses. */
 export function canShowMyCourses(user: User | undefined): boolean {
     return !!user && (user.isAdmin || memberCoursesOpen());
 }
@@ -55,7 +55,7 @@ function canWriteAsSubscriber(user: User): boolean {
     return canShowMyCourses(user) && user.subscriptionStatus === SubscriptionStatus.Subscribed;
 }
 
-/** The limit the server puts on a member course's name and section names, in characters. */
+/** Maximum length of member course and section names in Unicode code points. */
 const MEMBER_TEXT_LIMIT = 100;
 
 function numberedPart(name: string) {
@@ -81,7 +81,7 @@ export function continuationOf(source: Course, courses: CourseSummary[]) {
     if (numbered) {
         if (names.includes(numbered.stem)) stem = numbered.stem;
         else if (family === 'personal') {
-            // The suffix may have displaced part of the original course name.
+            // The suffix can shorten the original course name.
             const parent = names.find((name) => {
                 const sibling = numberedPart(name);
                 return (

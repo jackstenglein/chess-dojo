@@ -166,7 +166,7 @@ export function BookPane({
                     '--book-font-size': `${size / 16}rem`,
                     '--book-leading': { compact: 1.4, regular: 1.75, loose: 2.1 }[settings.spacing],
                 }}
-                // Inline, so dragging the slider does not generate a new class per step.
+                // Inline width avoids a new CSS class for each slider step.
                 style={{ '--book-width': width.css } as CSSProperties}
             >
                 {screen && fullscreenHeader && (

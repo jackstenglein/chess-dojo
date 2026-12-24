@@ -10,9 +10,8 @@ const id = 'chapter' as ItemId;
 
 interface Options {
     itemId?: ItemId;
-    /** The chapter's own list. */
     own?: OfferedMode[];
-    /** The list comes from the older tag, in which `solve` stands for any practice. */
+    /** In the legacy tag, `solve` includes all practice modes. */
     older?: boolean;
     section?: ItemMode[];
     course?: OfferedMode[];
@@ -88,7 +87,7 @@ it.each<[ItemMode, string]>([
             expect(input).not.toHaveAccessibleDescription();
             expect(lock).toBeNull();
         }
-        // The outlined tile is the label, so its text and empty space toggle the checkbox.
+        // The whole tile acts as the checkbox label.
         expect(input.closest('label')).toContainElement(within(group()).getByText(label));
     }
     expect(apply).not.toHaveBeenCalled();
@@ -109,7 +108,7 @@ it.each<[ItemMode, OfferedMode[] | undefined, string[]]>([
     expect(apply).not.toHaveBeenCalled();
 });
 
-it("shows the section's literal list as the chapter default", () => {
+it('uses the section modes as the chapter default', () => {
     const { apply, rerender } = renderModes('lesson', {
         section: ['solve', 'memorize'],
         course: ['book'],
@@ -125,7 +124,7 @@ it("shows the section's literal list as the chapter default", () => {
     expect(apply.mock.calls.map(([op]) => op)).toStrictEqual([offer(undefined)]);
 });
 
-it('follows a course list that changes while the chapter inherits it', () => {
+it('tracks course mode changes until the chapter overrides them', () => {
     const { rerender } = renderModes('read', { course: ['solve'] });
     expect(checked()).toEqual(['Read', 'Solve']);
     rerender('read', { course: ['book'] });
@@ -141,10 +140,9 @@ it.each<{ mode: ItemMode; options: Options; click: string; saved: OfferedMode[] 
     { mode: 'lesson', options: { course: ['book'] }, click: 'Read', saved: ['read', 'book'] },
     { mode: 'memorize', options: { course: [] }, click: 'Book', saved: ['book'] },
     { mode: 'read', options: { course: ['solve'] }, click: 'Solve', saved: [] },
-    // The saved order never follows the click order, and the starting mode is left out.
+    // Save modes in display order and omit the opening mode.
     { mode: 'book', options: { own: ['solve', 'book'] }, click: 'Read', saved: ['read', 'solve'] },
     { mode: 'lesson', options: { own: ['solve', 'read'] }, click: 'Read', saved: ['solve'] },
-    // Every kind of practice is a choice of its own.
     { mode: 'lesson', options: {}, click: 'Solve', saved: ['read', 'solve'] },
     {
         mode: 'read',
@@ -152,14 +150,14 @@ it.each<{ mode: ItemMode; options: Options; click: string; saved: OfferedMode[] 
         click: 'Lesson',
         saved: ['solve', 'memorize', 'lesson', 'book'],
     },
-    // An older list gains no Solve when the author edits another mode.
+    // Changing a different mode must not add Solve to a legacy list.
     {
         mode: 'lesson',
         options: { own: ['read', 'solve'], older: true },
         click: 'Book',
         saved: ['read', 'book'],
     },
-])('saves $saved after $click is clicked in a $mode chapter with $options', (testCase) => {
+])('saves $saved after toggling $click in a $mode chapter with $options', (testCase) => {
     const { mode, options, click, saved } = testCase;
     const { apply } = renderModes(mode, options);
     fireEvent.click(box(click));
@@ -176,7 +174,7 @@ it('restores the course default in one action and keeps focus in the group', () 
     if (!button) throw new Error('Missing the reset action');
     fireEvent.click(button);
     expect(apply).toHaveBeenCalledOnce();
-    // toStrictEqual tells an explicit undefined, which restores the default, from a missing key.
+    // An explicit undefined restores the default. A missing key leaves the override intact.
     expect(apply.mock.calls[0][0]).toStrictEqual(offer(undefined));
     rerender('book', { course: ['read'] });
     expect(checked()).toEqual(['Read', 'Book']);
@@ -225,7 +223,7 @@ it('saves a previewed opening mode only when the author changes the available mo
     ]);
 });
 
-it('shows and edits only the chapter it is given', () => {
+it('applies edits only to the selected chapter', () => {
     const other = 'other' as ItemId;
     const { apply, rerender } = renderModes('book', { own: ['read'] });
     fireEvent.click(box('Solve'));

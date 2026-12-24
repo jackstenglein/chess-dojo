@@ -30,7 +30,7 @@ const study: Course = {
 
 afterEach(cleanup);
 
-it('lists the other course groups in order and directs study courses to the Reader', async () => {
+it('lists courses by type and links to the Reader for studies', async () => {
     vi.mocked(listAdminCourses).mockResolvedValueOnce([
         { ...study, type: CourseType.Workshop, id: 'tactics', name: 'Tactics' },
         study,
@@ -60,7 +60,7 @@ it('lists the other course groups in order and directs study courses to the Read
     );
 });
 
-it('shows the catalogue empty state and Reader link when all courses are studies', async () => {
+it('shows the empty catalog and Reader link when every course is a study', async () => {
     vi.mocked(listAdminCourses).mockResolvedValueOnce([study]);
     renderWithIntl(<AdminCourseListPage />);
 

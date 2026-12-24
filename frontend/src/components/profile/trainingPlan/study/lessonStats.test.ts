@@ -21,7 +21,7 @@ function moveOf(uci: string): MoveInput {
     return { from, to, promotion: uci.slice(4) || undefined };
 }
 
-/** Play a lesson through the real reducer, as LessonBoard does. */
+/** Use the same reducer as LessonBoard. */
 function play(
     pgn: string,
     { side = 'white', alwaysShowHints = true }: { side?: Side; alwaysShowHints?: boolean } = {},
@@ -44,14 +44,13 @@ function play(
         settings,
         send,
         move: (uci: string) => send({ type: 'move', move: moveOf(uci) }),
-        /** Let the pending automatic move or take-back happen. */
         wait() {
             if ('timer' in state && state.timer !== null) {
                 send({ type: 'timeout', token: state.timer });
             }
         },
         leave: (unloading = false) => stats.leave(settings.alwaysShowHints, unloading),
-        /** The reports without their random IDs. */
+        /** Omit random report IDs so tests can compare the remaining fields. */
         reports: () =>
             sent.map(({ report: { turn, completed } }) => ({
                 ...(turn && { turn }),
@@ -108,7 +107,7 @@ describe('questions', () => {
         ]);
     });
 
-    it('ignores actions the player ignores', () => {
+    it('excludes events that leave the lesson state unchanged', () => {
         const p = play('1. e4 {Central.} (1. d4 {No.}) e5 2. Nf3 *');
         p.send({ type: 'next' });
         p.send({ type: 'start' });
@@ -152,7 +151,7 @@ describe('an accepted alternative', () => {
     const next: LessonEvent = { type: 'next' };
     const accepted = (move: string) => ({ move, kind: 'accepted' as const });
 
-    it('answers its question once, and the next question has a main-line path', () => {
+    it('records the alternative once and uses the main line for the next question', () => {
         const p = play(
             '1. e4 {Central.} (1. d4 {[%dojoAccept 1] Also good.} 1... d5 2. c4) 1... e5 2. Nf3 *',
         );
@@ -289,7 +288,7 @@ describe('leaving', () => {
         ]);
     });
 
-    it('ends the question on a reset and reports only new questions and one completion after it', () => {
+    it('ends the question on reset and reports each question and completion only once', () => {
         const p = play(pgn);
         p.move('e2e4');
         p.send({ type: 'next' });

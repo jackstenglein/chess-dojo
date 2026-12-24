@@ -33,7 +33,7 @@ export interface CanonicalItem {
     /** The course item's plan. A working copy never changes it. */
     plan: ItemPlan;
     allowExport: boolean;
-    /** Compare items against this mode in the course contents when the section sets one. */
+    /** Contents flags chapters that open in a different mode from the section default. */
     sectionDefaultMode?: ItemMode;
     /** The modes the member can choose. Omit for the Reader's default choices. */
     offeredModes?: ItemMode[];
@@ -218,9 +218,7 @@ export function itemsOf(book: StudyBook): StudyItem[] {
     return book.chapters.flatMap((chapter) => chapter.items);
 }
 
-/**
- * Combine books in material order. Preserve item keys, which already include the course.
- */
+/** Combine books in material order. Course item keys already include the course ID. */
 export function concatBooks(title: string, books: StudyBook[]): StudyBook {
     return {
         title,
@@ -252,8 +250,8 @@ export function chapterOf(book: StudyBook, item: StudyItem): StudyChapter | unde
 }
 
 /**
- * Follow reading order across chapters. Next skips completed items unless all remaining items
- * are complete. In that case it advances one item. Prev always goes back one item.
+ * Next skips completed items unless all remaining items are complete.
+ * In that case it advances one item. Prev always goes back one item.
  */
 export function neighbours(
     book: StudyBook,

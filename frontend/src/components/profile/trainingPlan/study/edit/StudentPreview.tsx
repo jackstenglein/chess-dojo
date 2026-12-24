@@ -11,7 +11,7 @@ import type { StudyBoard } from '../useStudy';
 
 const recordNothing = () => undefined;
 
-/** Plays the chapter on its own copy of the game, so it changes neither the PGN nor progress. */
+/** Play a copy of the game without changing the PGN or student progress. */
 export function StudentPreview({
     pgn,
     side,

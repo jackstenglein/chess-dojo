@@ -153,7 +153,6 @@ function rename(title: string) {
     fireEvent.blur(field);
 }
 
-/** Answer the question about unsaved edits. */
 async function answer(choice: 'Save' | 'Discard' | 'Stay') {
     const dialog = await screen.findByRole('dialog', { name: 'Save your changes?' });
     fireEvent.click(within(dialog).getByRole('button', { name: choice }));
@@ -200,7 +199,7 @@ it('saves board moves and chapter settings before returning to the reader', asyn
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 });
 
-it('keeps the editor open when a flush cannot save', async () => {
+it('keeps the editor open when it cannot read the board changes', async () => {
     const { editor, item, onClose, onDirtyChange } = await fixture();
     const chess = mountBoard();
     act(() => {
@@ -214,7 +213,7 @@ it('keeps the editor open when a flush cannot save', async () => {
     expect(editor.getState().save).toMatchObject({ status: 'blocked', reason: { item: item.id } });
 });
 
-it('waits for a fresh binding after a discarded board, then ignores old board edits', async () => {
+it('waits for the new board and ignores edits from the discarded board', async () => {
     const { editor, item } = await fixture();
     const boardRoot = screen.getByTestId('study-panel').closest<HTMLElement>('[inert]');
     expect(boardRoot).not.toBeNull();
@@ -249,7 +248,7 @@ it('waits for a fresh binding after a discarded board, then ignores old board ed
     expect(editor.getState().outline.sections[0].items[0].pgn).not.toContain('1. e4');
 });
 
-it('lets the author leave when the PGN board fails to initialize and keeps other keyboard handlers working', async () => {
+it('allows leaving the editor and passes key events through when the board fails to load', async () => {
     mocks.brokenBoard = true;
     const { ref, onClose } = await fixture();
     const keydown = vi.fn();
@@ -267,7 +266,7 @@ it('lets the author leave when the PGN board fails to initialize and keeps other
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
-it('opens the requested chapter and releases its board when switching away, before the next board binds', async () => {
+it('ignores moves from the previous board after switching chapters', async () => {
     const { editor, items, select } = await fixture(1);
     const oldBoard = mountBoard();
     const staleInitialize = mocks.initialize;
@@ -291,7 +290,7 @@ it('opens the requested chapter and releases its board when switching away, befo
     expect(second.pgn).not.toContain('e5');
 });
 
-it('offers the live course modes and keeps a chapter change after switching chapters', async () => {
+it('tracks course modes and preserves chapter overrides across chapter switches', async () => {
     const { editor, items, select } = await fixture();
     const group = () => within(screen.getByRole('group', { name: 'Available modes' }));
     const box = (name: string) => group().getByRole('checkbox', { name });
@@ -303,7 +302,7 @@ it('offers the live course modes and keeps a chapter change after switching chap
         editor.apply({ type: 'setCourseSettings', settings: { offeredModes: ['book'] } });
     });
     expect(box('Book')).toBeChecked();
-    // Read is the starting mode, so it stays although the course no longer offers it.
+    // The chapter always offers its opening mode.
     expect(box('Read')).toBeChecked();
     expect(box('Read')).toBeDisabled();
     expect(box('Solve')).not.toBeChecked();
@@ -380,7 +379,6 @@ it.each<[string, FixtureOptions, string]>([
     expect(screen.queryByText('Move list')).toBeNull();
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
 
-    // The settings need no extra click, and the effective mode shows without being saved.
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Opens in' })).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Student plays' })).toBeVisible();
@@ -391,7 +389,6 @@ it.each<[string, FixtureOptions, string]>([
     expect(modes.getByRole('checkbox', { name: 'Read' })).toBeEnabled();
 
     const moves = screen.getByRole('button', { name: 'Moves' });
-    // Arrow keys on these controls must not also step through the board.
     for (const control of [
         moves,
         screen.getByRole('button', { name: 'Next' }),
@@ -442,7 +439,7 @@ it.each<[string, FixtureOptions, string]>([
     ]);
 });
 
-it('saves the previewed lesson with the modes the author picks, and nothing before that', async () => {
+it('saves the lesson preview and selected modes in one request', async () => {
     const { editor, onClose, setCourse } = await fixture(0, { pgn: LESSON, lessonPreview: true });
     mountBoard();
     const box = (name: string) =>
@@ -473,7 +470,7 @@ it('saves the previewed lesson with the modes the author picks, and nothing befo
     expect(saved.pgn).toContain('[StudyAllowedModes "solve,memorize,book"]');
 });
 
-it('keeps the step editor through a change of modes, but not of the opening mode', async () => {
+it('shows the step editor only when the chapter opens in Lesson mode', async () => {
     const { editor, item } = await fixture(0, {
         pgn: `[StudyMode "read"]\n\n${LESSON}`,
         lessonPreview: true,
@@ -552,7 +549,7 @@ it.each<[string, FixtureOptions, string]>([
     expect(setCourse).not.toHaveBeenCalled();
 });
 
-it('previews unsaved edits as a student without saving them or leaving the step', async () => {
+it('previews unsaved edits as a student and returns to the same step', async () => {
     const { onClose, setCourse } = await fixture(0, { pgn: LESSON, defaultMode: 'lesson' });
     const chess = mountBoard();
     const [e4] = chess.history();
@@ -568,7 +565,7 @@ it('previews unsaved edits as a student without saving them or leaving the step'
     const student = within(screen.getByTestId('student-board'));
     expect(student.getByText('Which pawn takes space?')).toBeVisible();
     expect(student.getByRole('region', { name: 'Student preview' })).toHaveTextContent(
-        'Progress won’t be saved.',
+        'Progress will not be saved.',
     );
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     const before = chess.renderPgn();
@@ -586,7 +583,7 @@ it('previews unsaved edits as a student without saving them or leaving the step'
     expect(onClose).not.toHaveBeenCalled();
 });
 
-it('sends nothing until Save, however long the author waits, hides the page or leaves', async () => {
+it('does not autosave when idle, hidden or unmounted', async () => {
     const { onDirtyChange, setCourse, unmount } = await fixture();
     const chess = mountBoard();
     vi.useFakeTimers();
@@ -613,7 +610,7 @@ it('closes without a request when nothing changed', async () => {
     expect(setCourse).not.toHaveBeenCalled();
 });
 
-it('asks before Cancel drops edits, then returns the unmodified chapter', async () => {
+it('asks before discarding changes on Cancel', async () => {
     const { editor, item, onClose, onDirtyChange, setCourse } = await fixture();
     const chess = mountBoard();
     act(() => {
@@ -634,7 +631,7 @@ it('asks before Cancel drops edits, then returns the unmodified chapter', async 
     expect(sessionStorage).toHaveLength(0);
 });
 
-it('lets the reader change chapters only after an explicit choice', async () => {
+it('asks whether to save pending edits before switching chapters', async () => {
     const { ref, editor, item, items, select, setCourse } = await fixture();
     const leave = () => {
         const left = ref.current?.flush();
@@ -669,7 +666,7 @@ it('lets the reader change chapters only after an explicit choice', async () => 
     expect(editor.getState().outline.sections[0].items[0].title).toBe('Second');
 });
 
-it('counts text that a field has not committed as an unsaved edit', async () => {
+it('treats text in a focused field as an unsaved edit', async () => {
     const { onClose, onDirtyChange, setCourse } = await fixture();
     mountBoard();
     const field = screen.getByRole('textbox', { name: 'Chapter name' });
@@ -752,7 +749,7 @@ describe('after a reload', () => {
         return first;
     }
 
-    it('restores the edits on request and saves them only with Save', async () => {
+    it('restores the draft on request and waits for Save', async () => {
         await reloadWithEdits();
         const { onClose, onDirtyChange, setCourse } = await fixture();
         const offer = screen.getByTestId('recovered-draft');
@@ -772,7 +769,7 @@ describe('after a reload', () => {
         expect(sessionStorage).toHaveLength(0);
     });
 
-    it('drops the edits on request', async () => {
+    it('discards the draft on request', async () => {
         const { item } = await reloadWithEdits();
         const { setCourse } = await fixture();
         press('Discard');
@@ -782,7 +779,7 @@ describe('after a reload', () => {
         expect(setCourse).not.toHaveBeenCalled();
     });
 
-    it('keeps the offer until the author decides', async () => {
+    it('keeps the recovery prompt open until the author decides', async () => {
         await reloadWithEdits();
         const { onClose, ref, unmount } = await fixture();
         await act(async () => {
@@ -796,7 +793,7 @@ describe('after a reload', () => {
         expect(screen.getByTestId('recovered-draft')).toBeVisible();
     });
 
-    it('never offers the edits to another user', async () => {
+    it('never offers a draft to another user', async () => {
         await reloadWithEdits();
         viewer = user({ username: 'other', isAdmin: true });
         await fixture();

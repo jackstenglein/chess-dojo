@@ -24,7 +24,7 @@ import {
 /** Regex which matches the timer in the title of the page */
 const TIMER_TITLE_REGEX = /^[\d:]+ - /;
 
-/** Consumers of the controls alone skip the timer's per-second updates. */
+/** Components that use only the controls can skip per-second renders. */
 export interface TimerControls {
     isRunning: boolean;
     isPaused: boolean;
@@ -42,16 +42,16 @@ export interface TimerControls {
     /** Returns the latest clock, including changes made since the last render. */
     getClock: () => Clock;
     /**
-     * Fetches the user record, applies it and returns its clock. Returns undefined if the fetch
-     * fails or the local clock changes during the request.
+     * Sync the clock with the server. Return undefined if the request fails or the local
+     * clock changes before the response arrives.
      */
     reconcile: () => Promise<Clock | undefined>;
 }
 
-/** Includes elapsed seconds and updates every second while the timer runs. */
+/** Updates once per second while the timer runs. */
 export interface Timer extends TimerControls {
     timerSeconds: number;
-    /** Returns the task's button label using the elapsed seconds for this render. */
+    /** Uses the same elapsed time as the displayed clock. */
     getLabel: (taskId?: string) => string;
 }
 
@@ -216,7 +216,6 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
         () => ({ ...ops, clock, isRunning, isPaused, task, showTask, setShowTask }),
         [ops, clock, isRunning, isPaused, task, showTask],
     );
-    // Build the label from this render's clock so it matches the displayed time.
     const held = clock.kind === 'idle' ? '' : clock.taskId;
     const getLabel = useCallback(
         (taskId?: string) => {

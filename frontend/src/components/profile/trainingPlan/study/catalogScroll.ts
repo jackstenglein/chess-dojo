@@ -7,9 +7,8 @@ export interface RowPlacement {
 }
 
 /**
- * Returns the scroll distance in pixels. Selecting a visible row should keep it under the pointer.
- * Align nearby rows with the nearest edge for Prev and Next. Centre rows at least one viewport
- * away. If a row fills the viewport or exceeds it, align its top edge.
+ * Keep a visible row under the pointer. Align nearby rows to the nearest edge.
+ * Centre rows at least one viewport away. Align rows as tall as the viewport or taller at the top.
  */
 export function scrollDelta({ offset, rowHeight, listHeight }: RowPlacement): number {
     if (rowHeight >= listHeight) {

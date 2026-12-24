@@ -77,10 +77,7 @@ function checkResponse(status: number, responseBody: unknown, want: Want) {
     }
 }
 
-/**
- * Match coursetest.CheckCourse by treating a missing field as null when the expected value is
- * null.
- */
+/** Match coursetest.CheckCourse, which treats missing fields as null. */
 function checkCourse(course: unknown, want: Record<string, unknown>) {
     const fields = course as Record<string, unknown>;
     for (const [field, value] of Object.entries(want)) {
@@ -88,7 +85,7 @@ function checkCourse(course: unknown, want: Record<string, unknown>) {
     }
 }
 
-describe('the access cases shared with the Go handlers (S16)', () => {
+describe('Access rules shared with the Go handlers', () => {
     describe.each(CASES.write)('write: $row', (tc) => {
         it('answers as the Go handler does', () => {
             const server = createFakeCourseServer();
@@ -235,7 +232,7 @@ describe('when member courses are closed', () => {
     });
 });
 
-describe('what the server stores (S14)', () => {
+describe('Course storage', () => {
     it.each([
         ['chapter', '', '', 'StudyMilestoneTasks', '%25'.repeat(2000), 200],
         ['section', '😀'.repeat(1000), '', '', '', 200],
@@ -261,7 +258,7 @@ describe('what the server stores (S14)', () => {
             expect(server.put(memberA, sent).status).toBe(status);
         },
     );
-    it('drops unknown fields on the course, a chapter and a module, in the answer and the next read', () => {
+    it('drops unknown course, chapter and module fields on write and read', () => {
         const server = createFakeCourseServer();
         server.seed(body('memberDraftA'));
         const sent = body('memberDraftA', {
@@ -354,7 +351,7 @@ describe('what the server stores (S14)', () => {
         );
     });
 
-    it('leaves out empty omitempty fields and writes the others as Go does', () => {
+    it('matches Go when omitting empty fields marked omitempty', () => {
         const server = createFakeCourseServer();
 
         const response = server.put(memberA, body('memberDraftA', { id: 'memberA.fresh-0001' }));
@@ -368,7 +365,7 @@ describe('what the server stores (S14)', () => {
         expect(stored.includedWithSubscription).toBe(false);
     });
 
-    it('reads an empty list back as null, because dynamodbattribute stores it as NULL', () => {
+    it('reads empty lists as null after a DynamoDB round trip', () => {
         const server = createFakeCourseServer();
 
         const put = server.put(memberA, body('memberDraftA', { chapters: [] }));
@@ -378,7 +375,7 @@ describe('what the server stores (S14)', () => {
         expect(read).toMatchObject({ status: 200, body: { course: { chapters: null } } });
     });
 
-    it('preserves nested list structure in the PUT and normalizes the stored empty leaves', () => {
+    it('preserves nested lists on PUT and normalizes empty lists in storage', () => {
         const server = createFakeCourseServer();
         const chapters = [
             { name: 'Empty', modules: [] },
@@ -401,7 +398,7 @@ describe('what the server stores (S14)', () => {
         });
     });
 
-    it('counts an empty list as the NULL value Go stores', () => {
+    it('counts an empty list as a DynamoDB NULL', () => {
         const sized = (length: number, modules: unknown[] | null) =>
             body('memberDraftA', {
                 chapters: [
@@ -423,7 +420,7 @@ describe('what the server stores (S14)', () => {
         expect(fits(low, [])).toBe(true);
     });
 
-    it('computes the revision from the base revision and content (A13)', () => {
+    it('computes the revision from the base revision and content', () => {
         const server = createFakeCourseServer();
         server.seed(body('memberDraftA'));
 
@@ -441,7 +438,7 @@ describe('what the server stores (S14)', () => {
         expect(server.stored('MEMBER', 'memberA.draft-0001')?.revision).toBe(next);
     });
 
-    it('rejects a delayed duplicate even if the course content matches again (A13)', () => {
+    it('rejects a delayed duplicate even if the course content matches again', () => {
         const server = createFakeCourseServer();
         server.seed(body('memberDraftA'));
         const base = server.put(memberA, body('memberDraftA')).body as Course;
@@ -470,7 +467,7 @@ describe('what the server stores (S14)', () => {
         expect(repeat.body).toEqual(first.body);
     });
 
-    it('answers a stale revision with 409, a code, a message and the stored course', () => {
+    it('returns the stored course and error details on HTTP 409', () => {
         const server = createFakeCourseServer();
         server.seed(body('memberDraftA'));
         const base = server.put(memberA, body('memberDraftA')).body as Course;
@@ -484,7 +481,7 @@ describe('what the server stores (S14)', () => {
         expect(server.stored('MEMBER', 'memberA.draft-0001')?.name).toBe('Theirs');
     });
 
-    it('answers 413 for a course over 409,600 bytes and stores nothing', () => {
+    it('returns 413 without storing courses larger than 409,600 bytes', () => {
         const server = createFakeCourseServer();
         server.seed(body('memberDraftA'));
         const big = 'x'.repeat(205_000);
@@ -500,7 +497,7 @@ describe('what the server stores (S14)', () => {
         ).toEqual(['1. e4 e5 *']);
     });
 
-    it('answers 400 for a body the Go structs cannot decode', () => {
+    it('returns 400 for a body the Go structs cannot decode', () => {
         const server = createFakeCourseServer();
 
         expect(server.put(memberA, body('memberDraftA', { name: 5 })).status).toBe(400);
@@ -530,7 +527,7 @@ describe('what the server stores (S14)', () => {
         expect(server.writes).toBe(0);
     });
 
-    it('stores an empty status as a draft, for a member course and a Dojo course', () => {
+    it('saves member and Dojo courses with empty status as drafts', () => {
         const server = createFakeCourseServer();
         server.seed(body('dojoCourse'));
 
@@ -543,7 +540,7 @@ describe('what the server stores (S14)', () => {
         expect(server.stored('OPENING', 'dojo-opening')?.status).toBe('DRAFT');
     });
 
-    it('drops an unknown field inside a position, in the answer and the next read', () => {
+    it('drops unknown position fields from the response and later reads', () => {
         const server = createFakeCourseServer();
         server.seed(body('dojoCourse'));
         const position = { title: 'Lucena', fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1' };
@@ -570,7 +567,7 @@ describe('what the server stores (S14)', () => {
     });
 });
 
-describe('member course ids belong to their owner (A12)', () => {
+describe('Member course IDs', () => {
     it("requires the owner's ID prefix even for admins and generates missing IDs", () => {
         const server = createFakeCourseServer();
 
@@ -594,7 +591,7 @@ describe('member course ids belong to their owner (A12)', () => {
         expect(server.writes).toBe(2);
     });
 
-    it('leaves an existing course alone and still refuses a foreign prefix from a member', () => {
+    it('lets admins edit legacy courses and checks ID prefixes for members', () => {
         const server = createFakeCourseServer();
         server.seed(body('memberDraftA', { id: 'legacy-free-id' }));
 
@@ -610,7 +607,7 @@ describe('lists', () => {
         return server;
     }
 
-    it('return only the fields the summary index projects', () => {
+    it('returns only the fields in the summary index', () => {
         const server = createFakeCourseServer();
         server.seed(
             body('memberDraftA', {
@@ -646,7 +643,7 @@ describe('lists', () => {
         }
     });
 
-    it('paginate before filtering by owner and omit the cursor on the last page', () => {
+    it('paginates before filtering by owner and omits the cursor on the last page', () => {
         const server = seededAll(1);
         const pages: { courses: Course[]; lastEvaluatedKey?: string }[] = [];
         let startKey: string | undefined;
@@ -666,20 +663,20 @@ describe('lists', () => {
         expect(pages[pages.length - 1]).not.toHaveProperty('lastEvaluatedKey');
     });
 
-    it('return one page when the caller omits the page size', () => {
+    it('returns one page when the caller omits the page size', () => {
         const listed = seededAll().list(memberA, { type: 'MEMBER' }).body;
 
         expect(listed).not.toHaveProperty('lastEvaluatedKey');
         expect((listed as { courses: Course[] }).courses).toHaveLength(2);
     });
 
-    it("return [] for an empty page like Go's UnmarshalListOfMaps", () => {
+    it('returns an empty array for an empty page', () => {
         const listed = createFakeCourseServer().list(memberA, { type: 'MEMBER' });
 
         expect(listed).toEqual({ status: 200, body: { courses: [] } });
     });
 
-    it('resumes both the compact and Go-emitted cursors on the same page', () => {
+    it('resumes from compact and Go cursors on the same page', () => {
         const server = createFakeCourseServer({ pageSize: 1 });
         for (const id of ['memberA.a', 'memberA.b']) server.seed(body('memberDraftA', { id }));
         const compact = server.list(memberA, { type: 'MEMBER' }).body;
@@ -706,7 +703,7 @@ describe('lists', () => {
         ).toMatchObject({ status: 200, body: { courses: [{ id: 'memberA.b' }] } });
     });
 
-    it('return 400 for a start key that cannot decode as a JSON key', () => {
+    it('returns 400 for an invalid start key', () => {
         const server = seededAll(1);
         const first = server.list(memberA, { type: 'MEMBER' }).body as { lastEvaluatedKey: string };
 
@@ -725,7 +722,7 @@ describe('lists', () => {
 });
 
 describe('reads', () => {
-    it('restrict draft Dojo courses to admins', () => {
+    it('restricts draft Dojo courses to admins', () => {
         const server = createFakeCourseServer();
         server.seed(body('dojoCourse', { status: 'DRAFT' }));
 
@@ -733,7 +730,7 @@ describe('reads', () => {
         expect(server.get(admin, 'OPENING', 'dojo-opening').status).toBe(200);
     });
 
-    it('return 400 before lookup when type or ID is missing', () => {
+    it('returns 400 before lookup when the type or ID is missing', () => {
         const server = createFakeCourseServer();
 
         for (const [type, courseId] of [
@@ -750,11 +747,10 @@ describe('reads', () => {
     });
 });
 
-describe('the owner rule (S15)', () => {
-    it("refuses a member's write to a course under their name that someone else owns", () => {
+describe('Member course ownership', () => {
+    it("checks ownership even when the course ID starts with the caller's username", () => {
         const server = createFakeCourseServer();
-        // Legacy course IDs can start with someone else's username. Always verify ownership
-        // separately.
+        // Legacy course IDs can start with a different username.
         const planted = body('memberDraftA', { id: 'memberB.planted-0001' });
         server.seed(planted);
 
@@ -804,7 +800,7 @@ describe('the transport', () => {
         vi.useRealTimers();
     });
 
-    it('answers through the course API the gateway calls, with axios errors', async () => {
+    it('returns Axios errors through the course API', async () => {
         const api = server.api(() => memberB);
 
         await expect(api.getCourse('MEMBER', 'memberA.draft-0001')).rejects.toSatisfy(
@@ -830,7 +826,7 @@ describe('the transport', () => {
         expect(server.stored('MEMBER', 'memberA.draft-0001')?.name).toBe('Kept');
     });
 
-    it('stores nothing for a failed request, and answers with the status it was given', async () => {
+    it('returns the requested error status without storing the course', async () => {
         const api = server.api(() => memberA);
         server.schedule({ kind: 'fail' });
         server.schedule({ kind: 'fail', status: 500 });
@@ -864,7 +860,7 @@ describe('the transport', () => {
     });
 });
 
-describe('course guide at the save boundary', () => {
+describe('Saving the course guide', () => {
     it.each([
         ['memberDraftA', 'memberA', 'MEMBER'],
         ['dojoCourse', 'admin', 'STUDY'],
@@ -886,7 +882,7 @@ describe('course guide at the save boundary', () => {
             expect(server.stored(type, course.id)?.about).toBeUndefined();
         },
     );
-    it('rejects a foreign admin clearing a personal guide', () => {
+    it("rejects an admin clearing another member's guide", () => {
         const server = createFakeCourseServer();
         const course = body('memberDraftA', { about: [{ key: 'introduction', hidden: true }] });
         server.seed(course);

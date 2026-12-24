@@ -52,7 +52,6 @@ function user(username: string, fields: Partial<User> = {}): User {
 const memberA = user('memberA');
 const admin = user('admin', { isAdmin: true });
 
-/** A keyed item, as the editor stores one. */
 function item(key: string, title: string, moves: string, extraTags = ''): string {
     return `[StudyKey "${key}"]\n[StudyTitle "${title}"]${extraTags}\n\n${moves}`;
 }
@@ -161,7 +160,6 @@ function counterMint(prefix: string): Mint {
     };
 }
 
-/** Record each write response. */
 function recording(gateway: CourseGateway) {
     const writes: WriteResult['kind'][] = [];
     const sent: Course[] = [];
@@ -215,7 +213,6 @@ function setup(initial: Course = memberCourse(), owner: User = memberA): Fixture
     };
 }
 
-/** The stored course as the reader would show it. */
 function storedOutline(server: FakeCourseServer, ref: CourseRef = MEMBER_REF) {
     const stored = server.stored(ref.type, ref.id);
     if (!stored) throw new Error('not stored');
@@ -241,7 +238,6 @@ function move(editor: CourseEditor, item: string, section: string, before?: stri
     expect(result.ok).toBe(true);
 }
 
-/** The board supplies the PGN movetext. */
 function movetext(pgn: string): string {
     return pgn.replace(/^(\s*\[[^\]]*\]\s*)*/, '').trim();
 }
@@ -293,8 +289,8 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('identity across a save', () => {
-    it('opening a legacy course and closing it writes nothing (I3)', async () => {
+describe('Item identity across saves', () => {
+    it('opens and closes a legacy course without saving', async () => {
         const fixture = setup(legacyStudy(), admin);
         const before = JSON.stringify(fixture.server.stored(STUDY_REF.type, STUDY_REF.id));
         const writes = fixture.server.writes;
@@ -308,7 +304,7 @@ describe('identity across a save', () => {
         expect(JSON.stringify(fixture.server.stored(STUDY_REF.type, STUDY_REF.id))).toBe(before);
     });
 
-    it('a done mark stays on its item through insert, move and delete (I5)', async () => {
+    it('keeps a done mark on the same item through inserts, moves and deletions', async () => {
         const fixture = setup(legacyStudy(), admin);
         const legacy = itemsOf(courseBook(legacyStudy()));
         const [keyA, keyB, keyC] = legacy.map((view) => view.key);
@@ -343,7 +339,7 @@ describe('identity across a save', () => {
         expect(movetext(book.find((view) => view.key === keyB)?.pgn ?? '')).toBe('1. d4 d5 *');
     });
 
-    it('a working copy still resolves after a reorder (I6)', async () => {
+    it('finds the original working copy after a reorder', async () => {
         const fixture = setup(legacyStudy(), admin);
         const keyB = 'course:STUDY/study-legacy/g1/1';
         const games = [
@@ -363,7 +359,7 @@ describe('identity across a save', () => {
         expect(book[0].key).toBe(keyB);
     });
 
-    it('ids an editor showed survive a conflict (I12)', async () => {
+    it('preserves the IDs of newly added items across a save conflict', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -424,7 +420,7 @@ describe('board snapshots and waiting saves', () => {
         { response: 'saved', rename: 'b', remove: ['a', 'b'], remaining: ['C'] },
         { response: 'conflict', rename: 'a', remove: ['a'], remaining: ['B', 'C'] },
     ])(
-        'deletes locally edited chapters while their save is awaiting a $response response',
+        'deletes edited chapters while waiting for the $response response',
         async ({ response, rename, remove, remaining }) => {
             const fixture = setup();
             const { editor, writes } = await fixture.open(memberA);
@@ -531,7 +527,7 @@ describe('board snapshots and waiting saves', () => {
         expect(fixture.server.maxInFlight).toBe(1);
     });
 
-    it('reverting a waiting move to the initial board needs no write', async () => {
+    it('skips the write when the board returns to its initial position', async () => {
         const fixture = setup();
         const { editor, states, sent } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -601,7 +597,7 @@ describe('board snapshots and waiting saves', () => {
         expect(mine.writes).toEqual(['conflict', 'saved']);
     });
 
-    it('removes its observer and refuses both text writes on each binding exit', async () => {
+    it('removes the observer and rejects text edits when the binding ends', async () => {
         for (const exit of ['close', 'discard', 'release', 'load', 'replace'] as const) {
             const fixture = setup();
             const { editor } = await fixture.open(memberA);
@@ -657,7 +653,7 @@ describe('board snapshots and waiting saves', () => {
         expect(chess.observers).toHaveLength(0);
     });
 
-    it('flushes the final drawing, removes the observer during the request, and ignores later drawings', async () => {
+    it('saves drawings made before close and ignores later changes', async () => {
         const fixture = setup();
         const { editor, writes } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -684,7 +680,7 @@ describe('board snapshots and waiting saves', () => {
 });
 
 describe('flushing from a subscriber', () => {
-    it('a move scheduled by a save subscriber is stored before flush answers', async () => {
+    it('saves moves made by a subscriber before flush resolves', async () => {
         const fixture = setup();
         const { editor, writes } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -704,7 +700,7 @@ describe('flushing from a subscriber', () => {
         }).toEqual({ status: 'saved', moves: '1. e4 e5 2. Nf3 *', writes: ['saved', 'saved'] });
     });
 
-    it('flush called from a draft notification and a concurrent flush wait for the acknowledgement', async () => {
+    it('resolves both flushes only after the server confirms the save', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -800,7 +796,7 @@ describe('board bindings and retries', () => {
 });
 
 describe('the board', () => {
-    it('keeps the draft item tags and uses the board moves (P8)', async () => {
+    it('saves board moves with the item tags from the draft', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -840,7 +836,7 @@ describe('the board', () => {
         );
     });
 
-    it('a board PGN that does not parse is not stored (P13)', async () => {
+    it('rejects an unreadable board PGN', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -883,7 +879,7 @@ describe('the board', () => {
         expect(fixture.server.requests.filter((r) => r.method === 'PUT')).toHaveLength(0);
     });
 
-    it('lesson texts set through the bound board are saved on the move', async () => {
+    it('saves lesson text on the corresponding move', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -999,7 +995,7 @@ describe('course settings', () => {
         },
     );
 
-    it('a default mode changes only items that inherit, and the server keeps it (P14)', async () => {
+    it('saves the default mode and applies it only to items that inherit it', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
 
@@ -1023,7 +1019,7 @@ describe('course settings', () => {
         );
     });
 
-    it('maps the audience to the status the server keeps', async () => {
+    it('saves the course status for the selected audience', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
 
@@ -1079,7 +1075,7 @@ function nearLimit(under: number): Course {
     return course;
 }
 
-describe('the size guard', () => {
+describe('Course size limit', () => {
     it('counts pending board comments when checking whether an import fits', async () => {
         const { editor } = await setup(nearLimit(2000)).open(memberA);
         const chess = boardOf(editor, 'small');
@@ -1097,7 +1093,7 @@ describe('the size guard', () => {
     });
 
     it.each([200, 413])(
-        'shows the size of the completed Dojo body after a blank study is named (HTTP %i)',
+        'includes required Dojo fields in the size after naming a blank study (HTTP %i)',
         async (status) => {
             const fixture = setup();
             const gateway = httpCourseGateway(fixture.server.api(() => admin));
@@ -1127,7 +1123,7 @@ describe('the size guard', () => {
         },
     );
 
-    it('rejects an addition over the limit and names the largest items (S1)', async () => {
+    it('rejects an addition over the limit and names the largest items', async () => {
         const fixture = setup(nearLimit(1000));
         const { editor } = await fixture.open(memberA);
         const outline = editor.getState().outline;
@@ -1154,7 +1150,7 @@ describe('the size guard', () => {
         expect(fixture.server.requests.filter((r) => r.method === 'PUT')).toHaveLength(0);
     });
 
-    it('keeps a board edit over the limit, blocks the save, and saves after a delete (S3)', async () => {
+    it('keeps an oversized board edit and saves it after a deletion frees space', async () => {
         const fixture = setup(nearLimit(1000));
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'big1');
@@ -1211,7 +1207,7 @@ describe('replaying chapter order', () => {
             ],
         },
     ])(
-        'saves without asking when both authors finish before $before in $section',
+        'merges matching moves before $before in $section without asking',
         async ({ section, before, expected }) => {
             const fixture = setup();
             const local = await fixture.open(memberA);
@@ -1226,7 +1222,7 @@ describe('replaying chapter order', () => {
         },
     );
 
-    it('merges my move to another section with their move of a different chapter', async () => {
+    it('moves a chapter across sections while another chapter changes position', async () => {
         const fixture = setup();
         const local = await fixture.open(memberA);
         const remote = await fixture.open(admin);
@@ -1240,7 +1236,7 @@ describe('replaying chapter order', () => {
         ]);
     });
 
-    it('merges my reorder with their reorder of a different chapter', async () => {
+    it('merges independent chapter reorders', async () => {
         const fixture = setup();
         const local = await fixture.open(memberA);
         const remote = await fixture.open(admin);
@@ -1264,7 +1260,7 @@ describe('replaying chapter order', () => {
         });
     });
 
-    it('merges my move of a chapter whose neighbour they moved to another section', async () => {
+    it('moves a chapter after another editor moved its neighbor out of the section', async () => {
         const fixture = setup();
         const local = await fixture.open(memberA);
         const remote = await fixture.open(admin);
@@ -1392,7 +1388,7 @@ describe('two editors', () => {
         expect(itemOf(storedOutline(fixture.server), 'a').title).toBe('A1');
     });
 
-    it('edits of different items merge without a prompt (S4)', async () => {
+    it('merges edits to different items without a prompt', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -1438,14 +1434,14 @@ describe('two editors', () => {
         return { fixture, a, b, conflict };
     }
 
-    it('asks which board edits to keep when both editors change the same item (S5)', async () => {
+    it('asks which board edits to keep when both editors change the same item', async () => {
         const { conflict } = await sameItemOnTwoBoards();
 
         expect(conflict.status).toBe('conflict');
         expect(conflict.status === 'conflict' && conflict.report.overwritten).toEqual(['a']);
     });
 
-    it('takeTheirs shows the stored course and remounts the board (S5)', async () => {
+    it('takeTheirs shows the stored course and remounts the board', async () => {
         const { fixture, b } = await sameItemOnTwoBoards();
         const epoch = b.editor.getState().epoch;
 
@@ -1460,7 +1456,7 @@ describe('two editors', () => {
         expect(b.editor.getState().epoch).toBeGreaterThan(epoch);
     });
 
-    it("keepMine stores my moves in the item and the other editor's changes elsewhere (S5)", async () => {
+    it("keepMine saves local moves and preserves the other editor's unrelated changes", async () => {
         const { fixture, b } = await sameItemOnTwoBoards();
 
         expect((await b.editor.resolveConflict('keepMine')).status).toBe('saved');
@@ -1470,7 +1466,7 @@ describe('two editors', () => {
         expect(itemOf(stored, 'd').title).toBe('Renamed by A');
     });
 
-    it('an op whose target the other editor deleted is reported, and keepMine saves the rest (S6)', async () => {
+    it('reports deleted targets and saves the remaining edits on keepMine', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -1643,7 +1639,7 @@ describe('two editors', () => {
         expect(titles(storedOutline(fixture.server))[1]).toEqual(['D by B']);
     });
 
-    it('replays a section delete when the section holds what the author saw', async () => {
+    it('deletes a section that still matches the original draft', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -1657,7 +1653,7 @@ describe('two editors', () => {
         expect(titles(storedOutline(fixture.server))).toEqual([['A by B', 'B', 'C']]);
     });
 
-    it('reports the chapters of a bulk edit that the other editor deleted, and keepMine sets the rest', async () => {
+    it('reports deleted chapters and applies the bulk edit to the rest on keepMine', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -1810,7 +1806,7 @@ describe('manual sessions', () => {
         expect(titles(storedOutline(fixture.server))[0]).toEqual(['Mine', 'Theirs', 'C']);
     });
 
-    it('discards every edit without a request, also after a conflict', async () => {
+    it('discards edits without a request, even after a conflict', async () => {
         const fixture = setup();
         const { editor, writes } = await open(fixture);
         const chess = boardOf(editor, 'a');
@@ -1872,7 +1868,7 @@ describe('manual sessions', () => {
             expect(itemOf(stored, 'a').settings.offeredModes).toBeUndefined();
         });
 
-        it('checks a changed course for conflicts, and a discard shows its current version', async () => {
+        it('checks for conflicts and shows the latest saved course on discard', async () => {
             const fixture = setup();
             const first = await open(fixture);
             rename(first.editor, 'a', 'Mine');
@@ -1912,7 +1908,7 @@ describe('manual sessions', () => {
 });
 
 describe('interrupted saves', () => {
-    it('retries the same request body after a lost response (S7)', async () => {
+    it('retries the same request body after a lost response', async () => {
         const fixture = setup();
         const b = await fixture.open(memberA);
         fixture.server.schedule({ kind: 'drop' }, 'PUT');
@@ -1932,7 +1928,7 @@ describe('interrupted saves', () => {
         expect(itemOf(storedOutline(fixture.server), 'a').title).toBe('Once');
     });
 
-    it('keeps every edit through an outage, repeats the first body, and stores the later edits next (S8, F1)', async () => {
+    it('retries the original request after an outage before sending later edits', async () => {
         const fixture = setup();
         const b = await fixture.open(memberA);
         for (let i = 0; i < 3; i++) fixture.server.schedule({ kind: 'fail', status: 500 }, 'PUT');
@@ -1963,7 +1959,7 @@ describe('interrupted saves', () => {
         expect(b.editor.getState().save.status).toBe('saved');
     });
 
-    it('never has two requests in flight (S9)', async () => {
+    it('sends one request at a time', async () => {
         const fixture = setup();
         const b = await fixture.open(memberA);
         for (let i = 0; i < 60; i++) fixture.server.schedule({ kind: 'delay', ms: 150 }, 'PUT');
@@ -1988,7 +1984,7 @@ describe('interrupted saves', () => {
         );
     });
 
-    it('creates a new course once even if the first response is lost (S10)', async () => {
+    it('creates a new course once even if the first response is lost', async () => {
         const fixture = setup();
         const recorder = recording(httpCourseGateway(fixture.server.api(() => memberA)));
         const env: SessionEnv = {
@@ -2036,7 +2032,7 @@ describe('interrupted saves', () => {
     });
 });
 
-describe('a refused save (S11)', () => {
+describe('Rejected saves', () => {
     async function refused(prepare: (fixture: Fixture, caller: User) => void) {
         const fixture = setup();
         const caller = user('memberA');
@@ -2171,7 +2167,7 @@ describe('a refused save (S11)', () => {
 });
 
 describe('open readers', () => {
-    it('an open reader sees a saved edit, in this tab and in others (S12)', async () => {
+    it('shows saved edits in this tab and other tabs', async () => {
         const fixture = setup();
         const hub = channelHub();
         const tab = createCourseStore({ channel: hub(), visibility: null });
@@ -2215,8 +2211,8 @@ describe('open readers', () => {
     });
 });
 
-describe('the admin form and the editor (S13)', () => {
-    it('share a course without losing either side', async () => {
+describe('Concurrent edits in the admin form and course editor', () => {
+    it('rejects a stale form submission and preserves lesson edits after a reload', async () => {
         const fixture = setup(legacyStudy(), admin);
         const form = fixture.server.api(() => admin);
         const loaded = (await form.getCourse(STUDY_REF.type, STUDY_REF.id)).data.course;
@@ -2260,7 +2256,6 @@ describe('the admin form and the editor (S13)', () => {
     });
 });
 
-/** Simulate an Axios error with an HTTP status. */
 function axiosError(status: number, data: unknown): AxiosError {
     const config = { headers: new AxiosHeaders() };
     return new AxiosError(
@@ -2278,7 +2273,6 @@ function axiosError(status: number, data: unknown): AxiosError {
     );
 }
 
-/** Open a session with the supplied API in place of the fixture API. */
 async function openOn(fixture: Fixture, api: CourseApi, who: User = memberA, ref = MEMBER_REF) {
     const recorder = recording(httpCourseGateway(api));
     const env: SessionEnv = {
@@ -2558,7 +2552,7 @@ describe('cover revisions', () => {
     });
 });
 
-describe('retrying the same request body after a lost response (F1)', () => {
+describe('Retries after a lost response', () => {
     it('stores edits once when the server saves the course but returns 500', async () => {
         const fixture = setup();
         const inner = fixture.server.api(() => memberA);
@@ -2629,7 +2623,7 @@ describe('retrying the same request body after a lost response (F1)', () => {
     });
 });
 
-describe('a 409 after a repeated request (F2)', () => {
+describe('HTTP 409 on retry', () => {
     it('keeps a new chapter renamed after its first save response was lost', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
@@ -2692,7 +2686,7 @@ describe('a 409 after a repeated request (F2)', () => {
         expect(itemOf(a.editor.getState().outline, 'aitem1').title).toBe('X');
     });
 
-    it('takes the other version on takeTheirs and sends nothing', async () => {
+    it('loads the saved version without writing on takeTheirs', async () => {
         const { fixture, a } = await lostThenDeleted();
         const puts = putCount(fixture);
 
@@ -2702,7 +2696,7 @@ describe('a 409 after a repeated request (F2)', () => {
         expect(titles(a.editor.getState().outline)).toEqual(titles(storedOutline(fixture.server)));
     });
 
-    it('stores my edits on the other version on keepMine', async () => {
+    it('applies local edits to the saved version on keepMine', async () => {
         const { fixture, a } = await lostThenDeleted();
 
         expect((await a.editor.resolveConflict('keepMine')).status).toBe('saved');
@@ -2731,8 +2725,8 @@ describe('a 409 after a repeated request (F2)', () => {
     });
 });
 
-describe('accumulated conflict reports (F3)', () => {
-    it('stops again when keepMine would skip an op the report did not show, and keeps both reports', async () => {
+describe('accumulated conflict reports', () => {
+    it('asks again and lists both skipped edits when keepMine would skip another edit', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -2762,7 +2756,7 @@ describe('accumulated conflict reports (F3)', () => {
         expect(b.editor.getState().report).toEqual({ skipped: [], overwritten: [] });
     });
 
-    it('stops again when keepMine would overwrite moves of an item the report did not name', async () => {
+    it('asks again when keepMine would overwrite previously unreported moves', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -2801,8 +2795,8 @@ describe('accumulated conflict reports (F3)', () => {
     });
 });
 
-describe('unreadable board PGNs (F5)', () => {
-    it('blocks while a request is in flight, saves the legal move before it, and stays blocked after release', async () => {
+describe('unreadable board PGNs', () => {
+    it('saves the last valid move and keeps the board blocked after release', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -2873,8 +2867,8 @@ describe('unreadable board PGNs (F5)', () => {
     });
 });
 
-describe('one Chess reused for the next item (F4)', () => {
-    it('saves a same-chapter Undo even when it is the last edit', async () => {
+describe('Reusing a Chess instance across items', () => {
+    it('saves an undo as the final edit to a chapter', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -2912,7 +2906,7 @@ describe('one Chess reused for the next item (F4)', () => {
         );
     });
 
-    it('ends the binding when the board loads another game, keeping the edits made before', async () => {
+    it('ends the binding and keeps earlier edits when the board loads another game', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -3010,7 +3004,7 @@ describe('one Chess reused for the next item (F4)', () => {
         expect(putCount(fixture)).toBe(0);
     });
 
-    it('refuses texts through a released handle', async () => {
+    it('rejects text edits through a released handle', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -3023,7 +3017,7 @@ describe('one Chess reused for the next item (F4)', () => {
     });
 });
 
-describe('synchronizing pending board edits (F4)', () => {
+describe('synchronizing pending board edits', () => {
     it('captures the current board before binding another', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
@@ -3122,7 +3116,7 @@ describe('synchronizing pending board edits (F4)', () => {
         expect(await flushed).toMatchObject({ status: 'conflict', report: { overwritten: ['a'] } });
     });
 
-    it('remounts the board after a clean merge replaced its moves, and the old board writes nothing', async () => {
+    it('remounts the board after a merge changes its moves and ignores the old board', async () => {
         const fixture = setup();
         const a = await fixture.open(memberA, MEMBER_REF, 'a');
         const b = await fixture.open(admin, MEMBER_REF, 'b');
@@ -3179,7 +3173,7 @@ describe('editing and saving a session', () => {
         );
     });
 
-    it('saves on its own two seconds after the last edit', async () => {
+    it('autosaves two seconds after the last edit', async () => {
         const fixture = setup();
         const { editor } = await fixture.open(memberA);
 
@@ -3192,7 +3186,7 @@ describe('editing and saving a session', () => {
         expect(itemOf(storedOutline(fixture.server), 'a').title).toBe('Auto');
     });
 
-    it('accepts an op that shrinks a course over the limit and refuses one that grows it', async () => {
+    it('allows edits that shrink an oversized course and rejects edits that enlarge it', async () => {
         const fixture = setup(nearLimit(1000));
         const { editor } = await fixture.open(memberA);
         const chess = boardOf(editor, 'big1');
@@ -3233,7 +3227,7 @@ describe('editing and saving a session', () => {
         ]);
     });
 
-    it('does not open a course for someone who may read it but not edit it', async () => {
+    it('refuses to open the editor for a reader without edit access', async () => {
         const fixture = setup();
         const owner = await fixture.open(memberA);
         owner.editor.apply({ type: 'setCourseSettings', settings: { audience: 'members' } });
@@ -3250,7 +3244,7 @@ describe('editing and saving a session', () => {
         });
     });
 
-    it('does not open a course the caller may see only without its content', async () => {
+    it('refuses to open the editor for a caller without access to the course content', async () => {
         const fixture = setup();
         fixture.server.seed({ ...legacyStudy(), type: 'OPENING', id: 'paid' });
         const free = user('free', { subscriptionStatus: SubscriptionStatus.NotSubscribed });
@@ -3267,7 +3261,7 @@ describe('editing and saving a session', () => {
     });
 });
 
-describe('the course store and a conflict (F6)', () => {
+describe('Course cache after a save conflict', () => {
     async function conflictOverDeletedItem() {
         const fixture = setup();
         const readerApi = fixture.server.api(() => memberA);
@@ -3283,7 +3277,7 @@ describe('the course store and a conflict (F6)', () => {
         return { fixture, a, b, held };
     }
 
-    it('puts the other version into the store on takeTheirs', async () => {
+    it('caches the saved version on takeTheirs', async () => {
         const fixture = setup();
         const readerApi = fixture.server.api(() => admin);
         const store = createCourseStore({ channel: null, visibility: null });
@@ -3326,7 +3320,7 @@ describe('the course store and a conflict (F6)', () => {
         expect(titles(held)).toEqual([['Remote B', 'C'], ['D']]);
     });
 
-    it('puts the other version into the store when keepMine leaves nothing to send', async () => {
+    it('caches the saved version when keepMine leaves no edits to send', async () => {
         const fixture = setup();
         const readerApi = fixture.server.api(() => admin);
         const store = createCourseStore({ channel: null, visibility: null });
@@ -3351,7 +3345,7 @@ describe('the course store and a conflict (F6)', () => {
         expect(titles(held)).toEqual([['B', 'C'], ['D']]);
     });
 
-    it('GET started while DELETE is pending cannot keep the pre-delete copy after success', async () => {
+    it('ignores a stale GET that started during a successful DELETE', async () => {
         const { server, store } = setup();
         const api = server.api(() => memberA);
         const gateway = httpCourseGateway(api);
@@ -3375,7 +3369,7 @@ describe('the course store and a conflict (F6)', () => {
             response: { status: 404 },
         });
     });
-    it('a dropped delete response followed by a confirmed absence invalidates the copy', async () => {
+    it('clears the cache when a read confirms deletion after a lost response', async () => {
         const { server, store } = setup();
         const api = server.api(() => memberA);
         const env = { store, gateway: httpCourseGateway(api) };
@@ -3390,7 +3384,7 @@ describe('the course store and a conflict (F6)', () => {
         });
     });
     it.each(['keepMine', 'takeTheirs'] as const)(
-        'a first-save conflict with %s enables stored-only actions and agrees with the reader',
+        'keeps the editor and reader in sync after %s resolves a first-save conflict',
         async (choice) => {
             const { server, store } = setup();
             const api = server.api(() => memberA);
@@ -3442,7 +3436,7 @@ describe('the course store and a conflict (F6)', () => {
         await expect(fixture.store.load(api, MEMBER_REF)).rejects.toBeTruthy();
     });
 
-    it('never puts the other version over a newer one the store holds', async () => {
+    it('preserves a newer cached version when resolving a conflict', async () => {
         const { a, b, held } = await conflictOverDeletedItem();
         a.editor.apply({ type: 'renameItem', item: id('b'), title: 'B newest' });
         await a.editor.flush();
@@ -3479,8 +3473,8 @@ describe('the course store and a conflict (F6)', () => {
     });
 });
 
-describe('a 409 without the stored course (F7)', () => {
-    it('reads the course and rebases on it', async () => {
+describe('HTTP 409 without a course in the response', () => {
+    it('fetches the latest course and rebases local edits', async () => {
         const fixture = setup();
         const inner = fixture.server.api(() => memberA);
         const api: CourseApi = {
@@ -3504,8 +3498,8 @@ describe('a 409 without the stored course (F7)', () => {
     });
 });
 
-describe('whether the server holds the course', () => {
-    it('is false for a new course until its first save and true once it is saved', async () => {
+describe('The stored flag', () => {
+    it('changes from false to true on the first successful save', async () => {
         const fixture = setup();
         const env: SessionEnv = {
             gateway: httpCourseGateway(fixture.server.api(() => memberA)),
@@ -3649,7 +3643,7 @@ describe('replaying concurrent course edits', () => {
         ]);
     });
 
-    it('traces a safe delete across two 409 replays and protects a later incoming item', async () => {
+    it('cancels a section deletion when a chapter moves into it on retry', async () => {
         const fixture = setup();
         const inner = fixture.server.api(() => memberA);
         let request = 0;
@@ -3682,7 +3676,7 @@ describe('replaying concurrent course edits', () => {
     });
 
     it.each(['moveItems', 'setItemSettings'] as const)(
-        'retains identifiable survivors in first-edit legacy %s',
+        'applies %s to the remaining item after a concurrent deletion in a legacy course',
         async (type) => {
             const fixture = setup(legacyStudy(), admin);
             const local = await fixture.open(admin, STUDY_REF, 'local');
@@ -3714,7 +3708,7 @@ describe('replaying concurrent course edits', () => {
         },
     );
 
-    it('accepts a bulk subset once through a second unrelated 409', async () => {
+    it('applies a partial bulk edit after a second, unrelated conflict', async () => {
         const fixture = setup();
         const local = await fixture.open(memberA, MEMBER_REF, 'local');
         const remote = await fixture.open(memberA, MEMBER_REF, 'remote');
@@ -3738,7 +3732,7 @@ describe('replaying concurrent course edits', () => {
         expect.soft(itemOf(storedOutline(fixture.server), 'b').settings.mode).toBe('solve');
     });
 
-    it('keeps a previously accepted bulk survivor when a later admin restores the other item', async () => {
+    it('keeps a restored item out of a previously approved bulk edit', async () => {
         const initial = { ...legacyStudy(), itemsKeyed: true, chapters: memberCourse().chapters };
         const fixture = setup(initial, admin);
         const local = await fixture.open(admin, STUDY_REF, 'local');
@@ -3770,7 +3764,7 @@ describe('replaying concurrent course edits', () => {
         expect(itemOf(stored, 'b').settings.mode).toBe('solve');
     });
 
-    it('silently drops an already deleted chapter and leaves it alone if restored on retry', async () => {
+    it('skips a missing chapter and leaves it intact if restored on retry', async () => {
         const fixture = setup();
         const archived = gamesOf(memberCourse())[0];
         const inner = fixture.server.api(() => memberA);
@@ -3930,7 +3924,7 @@ describe('replaying concurrent course edits', () => {
         expect(titles(storedOutline(fixture.server))).toEqual([[], ['D', 'B']]);
     });
 
-    it('sends a named Dojo as a draft with its name as description, and leaves personal descriptions empty', async () => {
+    it('uses the course name as the default description only for Dojo drafts', async () => {
         const fixture = setup();
         for (const family of ['dojo', 'personal'] as const) {
             const created = newCourseVia(
@@ -4133,7 +4127,7 @@ describe('competing edits to a chapter field', () => {
         expect(local.writes).toEqual(['conflict']);
     });
 
-    it('names the one chapter whose mode a bulk edit would replace before keeping mine', async () => {
+    it('identifies the chapter whose saved mode conflicts with a bulk edit', async () => {
         const fixture = setup();
         const local = await fixture.open(memberA);
         const remote = await fixture.open(admin);
@@ -4436,7 +4430,7 @@ describe('course milestones', () => {
         expect(reread.sections[1].milestone?.description).toBe(description);
     });
 
-    it('can take a competing off setting without losing the saved milestone notes', async () => {
+    it('keeps saved notes when accepting a change that disables milestones', async () => {
         const fixture = setup({ ...memberCourse(), milestoneMode: 'chapter' });
         const local = (await fixture.open(memberA)).editor;
         const remote = (await fixture.open(admin)).editor;
@@ -4487,7 +4481,7 @@ describe('previewing a chapter import', () => {
         [memberCourse(), memberA],
         [legacyStudy(), admin],
     ] as const)(
-        'keeps whole sections together, settings and ownership across parts of $0.type',
+        'keeps sections intact and preserves settings and ownership when splitting $0.type',
         async (source, owner) => {
             const fixture = setup(
                 { ...source, allowExport: true, milestoneMode: 'section', offeredModes: ['solve'] },
@@ -4623,7 +4617,7 @@ describe('previewing a chapter import', () => {
         expect(editor.getState()).toBe(before);
     });
 
-    it('retries a failed continuation using its original ID without writing the finished part again', async () => {
+    it('retries the failed part with the same ID and skips completed parts', async () => {
         const fixture = setup(nearLimit(2000));
         const { editor, writes } = await fixture.open(memberA);
         const plan = editor.previewImport(
@@ -4656,7 +4650,7 @@ describe('previewing a chapter import', () => {
         expect(titles(storedOutline(fixture.server, plan.parts[1].ref))).toEqual([['Continued']]);
     });
 
-    it('keeps the part number in a member name at the 100-code-point limit', async () => {
+    it('keeps the part number in a member course name at the 100-character limit', async () => {
         const course = { ...nearLimit(2000), name: '😀'.repeat(96) + ' (9)' };
         const fixture = setup(course);
         const { editor } = await fixture.open(memberA);
@@ -4751,7 +4745,7 @@ describe('previewing a chapter import', () => {
         });
     });
 
-    it('checks the 20-course cap before any part is written, with the same admin exemption as the server', async () => {
+    it('checks the 20-course limit before saving and exempts admins', async () => {
         const fixture = setup(nearLimit(2000));
         const names = Array.from({ length: 19 }, (_, i) =>
             i === 0 ? 'Openings' : `Existing ${i}`,

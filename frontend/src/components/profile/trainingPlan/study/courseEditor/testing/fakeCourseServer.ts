@@ -1,7 +1,7 @@
 /**
- * The in-memory server shares access cases with the Go handlers in
- * backend/courseService/testdata/access_cases.json. Match Go's decoding and encoding rules
- * so tests catch dependencies on fields the server discards.
+ * The fake server uses the same access cases as the Go handlers in
+ * backend/courseService/testdata/access_cases.json. Match Go encoding and decoding so tests
+ * catch dependencies on fields the server discards.
  */
 import { ListMemberCoursesResponse } from '@/api/courseApi';
 import { countCourseMilestones, Course } from '@/database/course';
@@ -343,9 +343,9 @@ function contentRevision(text: string): string {
 }
 
 /**
- * Hash the base revision, a line feed and the content without the revision field.
- * Retries produce the same revision, but an old request still fails if the content
- * later returns to its original value.
+ * Hash the base revision, a line feed and the content without the revision field. Retries
+ * produce the same revision. Including the base revision prevents an old request from
+ * succeeding when the content later returns to its original value.
  */
 function revisionOf(course: GoCourse, base: string): string {
     const content = JSON.stringify(encodeStruct(COURSE, { ...course, revision: '' }));
@@ -424,7 +424,7 @@ export interface FakeCourseServer {
 
     /** Simulate the signed-in caller's asynchronous course API, including Axios errors. */
     api(caller: () => User | undefined): CourseApi;
-    /** Applies `fault` to the next request, of `method` when given. Faults apply in order. */
+    /** Apply faults in order to the next matching request. Omit `method` to match any request. */
     schedule(fault: Fault, method?: FakeMethod): void;
     /** Every request the transport received, in order. */
     readonly requests: { method: FakeMethod; caller?: string }[];
@@ -727,7 +727,7 @@ export function createFakeCourseServer(
         });
     }
 
-    /** The condition putCourseInput sends with the PutItem. */
+    /** Match the DynamoDB condition in `putCourseInput`. */
     function putAllowed(course: GoCourse, base: string, requireOwner: boolean): boolean {
         const stored = courses.get(key(course.type, course.id));
         if (requireOwner && stored && stored.owner !== course.owner) return false;
@@ -874,7 +874,7 @@ export function createFakeCourseServer(
     ): unknown {
         const signedIn = request.publicRoute ? undefined : caller;
         const isAdmin = !!signedIn?.isAdmin;
-        // DynamoDB applies `keep` after the query or scan reads a page with `read`.
+        // DynamoDB filters each page after reading it.
         let read: (course: GoCourse) => boolean;
         let keep: (course: GoCourse) => boolean;
         if (request.type === MEMBER) {

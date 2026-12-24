@@ -31,7 +31,7 @@ function read(pgn = annotated) {
 }
 
 describe('the chapter text', () => {
-    it('sets every variation into the text and shows where the game resumes', () => {
+    it('shows variations inline and marks where the main line resumes', () => {
         const text = read();
         expect(
             text.getAllByRole('button').map((button) => button.getAttribute('aria-label')),

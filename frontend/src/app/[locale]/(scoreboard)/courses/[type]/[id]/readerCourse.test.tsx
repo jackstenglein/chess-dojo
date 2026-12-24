@@ -25,33 +25,33 @@ vi.mock('./[chapter]/[module]/CoursePage', () => ({ CoursePage: () => null }));
 const params = (type: string, locale = 'en') =>
     Promise.resolve({ locale, type, id: 'c-123', chapter: '1', module: '2' });
 
-describe('course routes under the old viewer', () => {
+describe('Legacy course links', () => {
     beforeEach(() => {
         mocks.redirect.mockClear();
         mocks.hasAuthSession.mockReset().mockResolvedValue(true);
         mocks.getPublicCourse.mockReset().mockResolvedValue(null);
     });
 
-    it('redirects the course page to the reader', async () => {
+    it('redirects member courses to the Reader', async () => {
         await expect(CourseLandingPage({ params: params('MEMBER') })).rejects.toThrow(
             'NEXT_REDIRECT en /study/course/MEMBER/c-123',
         );
     });
 
-    it('redirects a chapter and module page to the reader, in the same locale', async () => {
+    it('preserves the locale when redirecting a module to the Reader', async () => {
         await expect(ModulePage({ params: params('MEMBER', 'de') })).rejects.toThrow(
             'NEXT_REDIRECT de /study/course/MEMBER/c-123',
         );
     });
 
-    it('redirects a visitor who is not signed in, so sign-in leads to the reader', async () => {
+    it('redirects signed-out visitors to the Reader before sign-in', async () => {
         mocks.hasAuthSession.mockResolvedValue(false);
         await expect(CourseLandingPage({ params: params('MEMBER') })).rejects.toThrow(
             'NEXT_REDIRECT en /study/course/MEMBER/c-123',
         );
     });
 
-    it('redirects the public landing of a configured Dojo study before showing it', async () => {
+    it('redirects public studies with Reader settings before rendering the landing page', async () => {
         mocks.hasAuthSession.mockResolvedValue(false);
         mocks.getPublicCourse.mockResolvedValue({
             course: { ...polgarPart1, offeredModes: ['solve'] },
@@ -61,14 +61,14 @@ describe('course routes under the old viewer', () => {
         );
     });
 
-    it('keeps a public Dojo study landing with neither setting', async () => {
+    it('shows the public landing page for a study without Reader settings', async () => {
         mocks.hasAuthSession.mockResolvedValue(false);
         mocks.getPublicCourse.mockResolvedValue({ course: polgarPart1 });
         await expect(CourseLandingPage({ params: params('STUDY') })).resolves.toBeTruthy();
         expect(mocks.redirect).not.toHaveBeenCalled();
     });
 
-    it('leaves catalogue courses in the old viewer', async () => {
+    it('keeps catalog courses in the old viewer', async () => {
         await expect(CourseLandingPage({ params: params('OPENING') })).resolves.toBeTruthy();
         await expect(ModulePage({ params: params('ENDGAME') })).resolves.toBeTruthy();
         expect(mocks.redirect).not.toHaveBeenCalled();

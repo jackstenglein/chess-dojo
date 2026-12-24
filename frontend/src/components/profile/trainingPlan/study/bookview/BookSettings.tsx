@@ -68,7 +68,6 @@ function moveSharedSettingsToFirstAccount(key: string) {
     }
 }
 
-/** Return this account's browser settings, their setter and the effective size in pixels. */
 export function useBookSettings() {
     const { user } = useAuth();
     const username = user?.username;

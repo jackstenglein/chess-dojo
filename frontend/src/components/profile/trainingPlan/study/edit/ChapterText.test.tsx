@@ -80,7 +80,7 @@ function seek(chess: Chess, move: Move | null) {
 }
 
 describe('chapter text in the move list', () => {
-    it('edits each student prompt from the position before the move and keeps it on reopening', () => {
+    it('edits prompts before each student move and restores them on reopen', () => {
         const { chess, reopen } = openChapter();
         expect(fieldNames()).toEqual(['Chapter intro', 'Hint', WRONG]);
         expect(field('Hint')).toHaveAttribute(
@@ -167,7 +167,7 @@ describe('chapter text in the move list', () => {
         expect(readMoveTexts(chess.history()[0]).hint).toBe('Start with the queen pawn.');
     });
 
-    it('writes to the restored first move after an undo at the start', () => {
+    it('edits the restored first move after Undo', () => {
         const { chess } = openChapter();
         type('Hint', 'Before undo.');
         const [stale] = chess.history();
@@ -191,7 +191,7 @@ describe('chapter text in the move list', () => {
         expect(handleScroll).not.toHaveBeenCalled();
     });
 
-    it('shows the reason beside a refused intro or comment and preserves the last accepted text', () => {
+    it('explains why an intro or comment was rejected and keeps the last valid text', () => {
         const { chess } = openChapter({ mode: 'read', side: 'black' });
         expect(fieldNames()).toEqual(['Chapter intro']);
         type('Chapter intro', 'Start here.');

@@ -72,7 +72,7 @@ describe('start of the game', () => {
 describe('who plays', () => {
     const pgn = '1. e4 e5 2. Nf3 Nc6 *';
 
-    it('alternates from white', () => {
+    it('alternates turns with the student as White', () => {
         const lesson = readLesson(game(pgn), WHITE);
         expect(walk(lesson).map((step) => step.by)).toEqual([
             'student',
@@ -82,7 +82,7 @@ describe('who plays', () => {
         ]);
     });
 
-    it('alternates from black', () => {
+    it('alternates turns with the student as Black', () => {
         const lesson = readLesson(game(pgn), BLACK);
         expect(walk(lesson).map((step) => step.by)).toEqual([
             'opponent',
@@ -92,7 +92,7 @@ describe('who plays', () => {
         ]);
     });
 
-    it('starts with the student for black from a FEN with Black to move', () => {
+    it('lets the student play first when the FEN specifies Black to move', () => {
         const chess = new Chess({ fen: FEN_BLACK });
         chess.move('Kf8');
         chess.move('Rd8+');
@@ -100,7 +100,7 @@ describe('who plays', () => {
         expect(walk(lesson).map((step) => step.by)).toEqual(['student', 'opponent']);
     });
 
-    it('assigns every move to the student in memorize mode', () => {
+    it('asks the student to play both sides in Memorize mode', () => {
         const lesson = readLesson(game(pgn), { mode: 'memorize', side: 'white' });
         expect(walk(lesson).map((step) => step.by)).toEqual(Array(4).fill('student'));
     });
@@ -124,12 +124,12 @@ describe('following the main line', () => {
         expect(lesson.after(history[3])).toBeUndefined();
     });
 
-    it('step returns the step for a mainline move', () => {
+    it('finds the lesson step for a mainline move', () => {
         expect(lesson.step(history[1])?.expected).toBe(history[1]);
         expect(lesson.step(history[1])).toEqual(lesson.after(history[0]));
     });
 
-    it('step returns undefined for a move inside a variation', () => {
+    it('returns undefined for a move inside a variation', () => {
         const inside = history[1].variations[0][0];
         expect(inside.san).toBe('c5');
         expect(lesson.step(inside)).toBeUndefined();
@@ -150,7 +150,7 @@ describe('answered', () => {
         ]);
     });
 
-    it('includes alternatives nested on the first move of a variation and marks accepted ones in Lesson mode', () => {
+    it('recognizes nested alternatives and marks accepted moves only in Lesson mode', () => {
         const pgn =
             '1. e4 (1. d4 (1. c4 {[%dojoAccept 1] English} 1... e5) 1... d5) (1. Nf3) 1... e5 *';
         const answers = (plan: ItemPlan) =>
@@ -176,7 +176,7 @@ describe('answered', () => {
 });
 
 describe('decoded texts', () => {
-    it('returns hint and wrong text exactly, and the plain comment', () => {
+    it('preserves the hint, wrong-move text and plain comment', () => {
         const hint = 'a ] b\nline two';
         const wrong = ') starts here (and ] ends';
         const chess = new Chess();
@@ -235,7 +235,7 @@ describe('an imported Lichess interactive lesson', () => {
         expect(game(games[2].pgn).setUpFen()).toBe(NO_KNIGHT);
     });
 
-    it('keeps comments, arrows and variation feedback after a board edit, inventing no hints', () => {
+    it('preserves comments, arrows and variation feedback without adding hints', () => {
         for (const chess of [game(games[0].pgn), game(render(game(games[0].pgn)))]) {
             const lesson = readLesson(chess, WHITE);
             const [, e5] = chess.history();
@@ -260,7 +260,7 @@ describe('an imported Lichess interactive lesson', () => {
 });
 
 describe('lesson text in working copies', () => {
-    it('keeps key, title, mode, side, intro, hint and wrong text through the game service steps', () => {
+    it('preserves item identity, settings and lesson text when the game service makes a copy', () => {
         const chess = new Chess();
         chess.move('e4');
         chess.move('e5');

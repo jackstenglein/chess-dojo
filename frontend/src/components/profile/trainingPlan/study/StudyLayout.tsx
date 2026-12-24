@@ -17,10 +17,7 @@ export interface StudyLayoutProps {
 const CATALOG_WIDTH = 300;
 const COLLAPSED_WIDTH = 36;
 
-/**
- * At the medium breakpoint and above, the catalog matches the board's height. On smaller
- * screens it opens in a drawer.
- */
+/** The catalog matches the board height on desktop and opens in a drawer on small screens. */
 export function StudyLayout({
     catalog,
     catalogOpen,

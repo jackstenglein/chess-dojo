@@ -102,7 +102,7 @@ describe('an accepted alternative', () => {
         move('c7', 'c5');
         expect(screen.getByText('Correct! 1... c5 works too.')).toBeVisible();
         expect(screen.getByText('Sicilian.')).toBeVisible();
-        expect(screen.getByText('We’ll continue with 1... e5.')).toBeVisible();
+        expect(screen.getByText('The lesson continues with 1... e5.')).toBeVisible();
         wait(10_000);
         expectLastMove('c7', 'c5');
 
@@ -121,7 +121,7 @@ describe('an accepted alternative', () => {
         const { onComplete } = mount('1. e4 {Central.} (1. d4 {[%dojoAccept 1]}) *', 'white');
         move('d2', 'd4');
         expect(screen.getByText('Correct! 1. d4 works too.')).toBeVisible();
-        expect(screen.getByText('We’ll continue with 1. e4.')).toBeVisible();
+        expect(screen.getByText('The lesson continues with 1. e4.')).toBeVisible();
         expect(screen.queryByText('Lesson complete')).toBeNull();
         expect(onComplete).not.toHaveBeenCalled();
 

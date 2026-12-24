@@ -63,7 +63,7 @@ describe('clockFrom', () => {
 });
 
 describe('toUserFields', () => {
-    it('writes idle as the three empty fields', () => {
+    it('clears all three fields for an idle clock', () => {
         expect(toUserFields({ kind: 'idle' })).toEqual({
             timerSeconds: 0,
             timerStartedAt: '',
@@ -71,7 +71,7 @@ describe('toUserFields', () => {
         });
     });
 
-    it('writes paused as the seconds and the task, with no start time', () => {
+    it('saves seconds and task without a start time for a paused clock', () => {
         expect(toUserFields(paused('task-a', 125))).toEqual({
             timerSeconds: 125,
             timerStartedAt: '',
@@ -79,7 +79,7 @@ describe('toUserFields', () => {
         });
     });
 
-    it('writes running as the base, the start time and the task', () => {
+    it('saves base time, start time and task for a running clock', () => {
         expect(toUserFields(running('task-a', 60, secondsAgo(30)))).toEqual({
             timerSeconds: 60,
             timerStartedAt: '2026-05-27T11:59:30.000Z',
@@ -87,7 +87,7 @@ describe('toUserFields', () => {
         });
     });
 
-    it('round-trips through clockFrom for all three kinds', () => {
+    it('round-trips all three clock states through clockFrom', () => {
         const clocks: Clock[] = [
             { kind: 'idle' },
             paused('task-a', 125),
@@ -100,7 +100,7 @@ describe('toUserFields', () => {
 });
 
 describe('isExpired', () => {
-    it('is true only for a running clock whose start is older than ten minutes', () => {
+    it('returns true only for running clocks over ten minutes past their last check-in', () => {
         expect(isExpired(running('task-a', 0, secondsAgo(11 * 60)), NOW)).toBe(true);
         expect(isExpired(running('task-a', 0, secondsAgo(10 * 60)), NOW)).toBe(false);
         expect(isExpired(running('task-a', 0, secondsAgo(30)), NOW)).toBe(false);
@@ -123,7 +123,7 @@ describe('elapsedSeconds', () => {
         expect(elapsedSeconds(running('task-a', 60, secondsAgo(30.9)), NOW)).toBe(90);
     });
 
-    it('stops at the base once the clock has expired', () => {
+    it('returns the last saved total after expiry', () => {
         expect(elapsedSeconds(running('task-a', 600, secondsAgo(11 * 60)), NOW)).toBe(600);
     });
 
@@ -149,7 +149,7 @@ describe('sameClock', () => {
 });
 
 describe('start', () => {
-    it('starts an idle clock on the task from zero', () => {
+    it('starts the assigned task at zero', () => {
         expect(start({ kind: 'idle' }, 'task-a', NOW)).toEqual(running('task-a', 0, NOW));
     });
 
@@ -217,7 +217,7 @@ describe('checkIn', () => {
         );
     });
 
-    it('writes an expired clock as paused at its base', () => {
+    it('pauses an expired clock at the last saved total', () => {
         expect(checkIn(running('task-a', 600, secondsAgo(11 * 60)), NOW)).toEqual(
             paused('task-a', 600),
         );

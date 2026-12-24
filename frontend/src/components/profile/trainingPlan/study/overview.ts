@@ -57,12 +57,9 @@ export interface CohortStudy {
     lastEntry?: StudyEntry;
     /** The task title includes the cohort's target. */
     name: string;
-    /**
-     * For sets, show the item after the last mark or fall back to the first item. Workbooks use
-     * `nextPosition`.
-     */
+    /** Sets resume after the last mark or start at the first item. Workbooks use `nextPosition`. */
     next?: StudyItem;
-    /** True for a workbook, which the member reads in order with one count across cohorts. */
+    /** Workbooks share one progress count across cohorts. */
     workbook: boolean;
     /** The task's lowercase suffix identifies the unit. An empty suffix means games. */
     unit: string;

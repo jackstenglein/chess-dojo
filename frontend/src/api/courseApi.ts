@@ -245,11 +245,8 @@ export function setCourseCover(
 }
 
 /**
- * deleteCourse lets the owner or an admin delete a member course. Other signed-in users get the
- * same 404 as for a missing course. The server returns 400 for other course types.
- * @param type The type of the course.
- * @param id The id of the course.
- * @returns An AxiosResponse containing the deleted course.
+ * Only owners and admins can delete member courses. Other signed-in users get a 404
+ * even if the course exists. For other course types the server returns 400.
  */
 export function deleteCourse(type: string, id: string) {
     return axiosService.delete<Course>(`/courses/${type}/${encodeURIComponent(id)}`, {
@@ -279,18 +276,15 @@ export function listMemberCoursePage(owner?: string, startKey?: string) {
     });
 }
 
-/** The server's error response to a course request. */
 export interface CourseRequestError {
     status: number;
-    /** The response message, or an empty string if the body has no message. */
+    /** Empty if the response has no message. */
     message: string;
-    /** The stored course in the body of a 409 from setCourse. */
+    /** Current server version after a save conflict (HTTP 409). */
     course?: Course;
 }
 
-/**
- * Returns the status and body of a failed course request, or undefined without a response.
- */
+/** Returns undefined if the server never responded. */
 export function readCourseRequestError(error: unknown): CourseRequestError | undefined {
     if (!isAxiosError(error) || !error.response) {
         return undefined;

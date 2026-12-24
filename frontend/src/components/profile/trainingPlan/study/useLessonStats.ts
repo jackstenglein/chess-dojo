@@ -13,11 +13,8 @@ function quietly(run: () => void) {
 }
 
 /**
- * Report lesson answers for one board. Remount the board when the item changes.
- *
- * @param source The course item to report, or undefined to report nothing.
- * @param post Sends one report.
- * @returns Call this after each `reduceLesson` with the previous state, the event and the result.
+ * Call the returned function after each `reduceLesson` with the previous state, event and result.
+ * Remount the board when the item changes. Omit the source to skip reports.
  */
 export function useLessonStats(
     source: LessonStatsSource | undefined,

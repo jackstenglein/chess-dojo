@@ -9,9 +9,9 @@ export type Clock =
     | { kind: 'running'; taskId: string; base: number; since: number }
     | { kind: 'paused'; taskId: string; seconds: number };
 
-/** A running clock saves elapsed time and updates `since` at this interval. */
+/** Time between check-ins while the clock runs. */
 export const CHECK_IN_MS = 5 * 60_000;
-/** A running clock expires if it goes longer than this without a check-in. */
+/** Maximum time a clock can run without a check-in. */
 export const EXPIRY_MS = 10 * 60_000;
 
 export type ClockFields = Pick<User, 'timerSeconds' | 'timerStartedAt' | 'timerTaskId'>;

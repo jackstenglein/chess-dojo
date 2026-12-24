@@ -88,7 +88,7 @@ function ChapterText({ chess, binding, plan, move }: TextEditorProps & { move: M
     const answer =
         replaced?.by === 'student' && replaced.answered.some((entry) => entry.move === move);
 
-    // The hint and wrong-move text apply to this position but are stored on the move to find.
+    // The PGN stores the hint and wrong-move feedback on the solution move.
     const next = onMainLine ? lesson?.after(move) : undefined;
     const studentToMove =
         !!lesson &&
@@ -155,12 +155,12 @@ export function TextEntry({
     write,
     onFocus,
 }: {
-    /** Set this when the caller shows the label, which can then refer to the field. */
+    /** Connects an external label to this field. */
     id?: string;
     label: string;
     placeholder?: string;
     outlinedLabel?: boolean;
-    /** Keep this height until the field is focused. By default the field fits its text. */
+    /** Fixed height until focus. Defaults to the height of the text. */
     rows?: number;
     value: string;
     write: (text: string) => TextResult;
@@ -203,7 +203,7 @@ export function TextEntry({
                     sx: {
                         typography: 'body2',
                         p: labelled ? (outlinedLabel ? 1 : '6px 8px') : '4px',
-                        // iOS zooms the page in when a focused field has smaller text.
+                        // iOS zooms in on focused fields with smaller text.
                         ...(id !== undefined && {
                             '@media (pointer: coarse)': { fontSize: '1rem' },
                         }),

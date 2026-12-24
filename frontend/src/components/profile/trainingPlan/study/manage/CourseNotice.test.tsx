@@ -73,7 +73,7 @@ function Notice({
 }
 
 describe('CourseNotice', () => {
-    it('offers the blocked exit only when the host provides a discard action', async () => {
+    it('offers to discard blocked edits only when the page supports it', async () => {
         const { local } = await sharedCourse();
         renderWithIntl(
             <CourseNotice
@@ -89,7 +89,7 @@ describe('CourseNotice', () => {
         expect(screen.queryByRole('button', { name: 'Discard changes and leave' })).toBeNull();
     });
 
-    it('names the retained section and invites review before another delete, before and after the conflict', async () => {
+    it('keeps the review warning for a changed section after resolving a deletion conflict', async () => {
         const { local, remote, id, stored } = await sharedCourse();
         renderWithIntl(<Notice editor={local} />);
         await act(async () => {
@@ -111,7 +111,7 @@ describe('CourseNotice', () => {
         expect(stored().sections[0].items.at(-1)?.title).toBe('English');
     });
 
-    it('identifies competing milestone changes before and after keeping them', async () => {
+    it('identifies milestone conflicts before and after keeping local edits', async () => {
         const { local, remote, id, items } = await sharedCourse();
         for (const [editor, value, milestoneMode] of [
             [local, 'Local notes', 'chapter'],
@@ -146,7 +146,7 @@ describe('CourseNotice', () => {
         );
     });
 
-    it('shows the current title and the reason before and after keeping the other deletions', async () => {
+    it('explains why a renamed chapter survives bulk deletion and shows its current title', async () => {
         const { local, remote, items, stored } = await sharedCourse();
         local.apply({ type: 'deleteItems', items: items.slice(0, 2) });
         remote.apply({ type: 'renameItem', item: items[1], title: 'Modern Benoni' });
@@ -247,7 +247,7 @@ describe('CourseNotice', () => {
         );
     });
 
-    it('names each missing chapter and distinguishes the rest of the bulk edit after saving', async () => {
+    it('lists missing chapters and reports which bulk edits succeeded', async () => {
         const { local, remote, id, items, stored } = await sharedCourse();
         renderWithIntl(<Notice editor={local} />);
         await act(async () => {
@@ -285,7 +285,7 @@ describe('CourseNotice', () => {
         expect(alert).toHaveTextContent(/shorten/i);
     });
 
-    it('gives a correction for an unknown refusal without exposing the server message', async () => {
+    it('suggests a correction for unknown errors without exposing the server message', async () => {
         const { local } = await sharedCourse();
         const error = { kind: 'invalid', message: 'Internal validation detail' } as const;
         renderWithIntl(

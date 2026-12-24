@@ -44,7 +44,7 @@ describe('StudyBoardActions', () => {
         expect(screen.getByTestId('study-play-bot')).toBeInTheDocument();
     });
 
-    it('leaves the engine button out when no page owns the engine, and keeps the links', () => {
+    it('keeps the links and hides the engine button when the page has no engine', () => {
         renderActions();
         expect(screen.queryByTestId('study-engine-toggle')).toBeNull();
         expect(screen.getByTestId('study-play-bot')).toBeInTheDocument();

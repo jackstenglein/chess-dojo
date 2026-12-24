@@ -110,7 +110,7 @@ afterEach(() => {
 describe('SolveBoard', () => {
     beforeEach(() => mount(PGN));
 
-    it('opens on the position, oriented to the side to move, with only that side movable', () => {
+    it('orients the board to the side to move and lets only that side play', () => {
         expect(fake.current().fen).toBe(START);
         expect(fake.current().orientation).toBe('white');
         expect(movable().color).toBe('white');
@@ -143,8 +143,7 @@ describe('SolveBoard', () => {
                 feedback: 'Threatens nothing; the king slips away.',
             },
         ]);
-        // Leave the wrong move visible until the takeback. Disable moves without resetting the
-        // position.
+        // Keep the wrong move on screen with input disabled until the takeback.
         expect(sets()).toEqual([{ movable: { color: undefined, dests: undefined } }]);
 
         await act(() => vi.advanceTimersByTimeAsync(600));
@@ -154,7 +153,7 @@ describe('SolveBoard', () => {
         expect(fake.moves).toEqual([]);
     });
 
-    it('reports a move with no authored variation as plainly wrong', () => {
+    it('reports a wrong move without feedback when the author supplied no variation', () => {
         play('c4', 'e6');
         expect(statuses).toEqual([PROMPT, { kind: 'wrong', toMove: 'white', feedback: undefined }]);
     });
@@ -285,7 +284,7 @@ describe('SolveBoard with an optional tail', () => {
 describe('SolveBoard with a malformed PGN', () => {
     const bad = PGN.replace('21. Qf7# *', '(21. Qf7# *');
 
-    it('throws out of the board on mount, and PgnErrorBoundary shows its fallback instead', () => {
+    it('shows the PgnErrorBoundary fallback when the board rejects the PGN on mount', () => {
         expect(() => mount(bad)).toThrow('end of input');
         cleanup();
 

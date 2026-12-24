@@ -1,7 +1,7 @@
 /**
- * Store the description and mode settings of every section in one `StudySectionSettings` tag. The
- * API drops JSON fields it doesn't know but preserves PGN tags, so one game of the course carries
- * a versioned map keyed by section ID. `readCourse` removes the tag from the items it returns.
+ * The API drops unknown JSON fields but preserves PGN tags. Store section descriptions and
+ * mode settings in one StudySectionSettings tag on one game. The tag holds a versioned map
+ * keyed by section ID. `readCourse` strips the tag from the items it returns.
  */
 import { Course, isNonblankCourseText } from '@/database/course';
 import { z } from 'zod';
@@ -22,7 +22,7 @@ type SettingsMap = ReadonlyMap<string, SectionSettings>;
 export interface StoredSectionSettings {
     /** Settings by section ID. Sections without settings have no entry. */
     settings: SettingsMap;
-    /** The tag value a newer version of the editor wrote. Keep it and refuse section edits. */
+    /** Preserve tags from newer editors and reject section edits. */
     newer?: string;
 }
 
@@ -71,7 +71,7 @@ export function mergeSectionSettings(
     return Object.keys(merged).length ? merged : undefined;
 }
 
-/** Ignore values of the wrong type and unknown modes, as the item tags do. */
+/** Ignore unknown modes and values of the wrong type. */
 function decodeEntry(entry: unknown): SectionSettings | undefined {
     if (!isRecord(entry)) return undefined;
     const { d, m, o } = entry;

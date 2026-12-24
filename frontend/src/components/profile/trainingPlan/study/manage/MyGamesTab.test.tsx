@@ -212,7 +212,7 @@ describe('Add chapters from My Games', () => {
         if (seeded.status !== 200) throw new Error(JSON.stringify(seeded.body));
     });
 
-    it('takes the selected mode when copying an empty page from My Games', async () => {
+    it('applies the selected mode to a game without moves', async () => {
         mocks.tree.pgns.set('g1', '[StudyTitle "Notes"]\n\n{Intro.} *');
         const dialog = await openTab();
         fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
@@ -231,7 +231,7 @@ describe('Add chapters from My Games', () => {
         );
     }, 10_000);
 
-    it('includes the current paste in the leave and reload warnings until cancelled', async () => {
+    it('warns before leaving or reloading until the author cancels the paste', async () => {
         const dialog = await openTab();
         fireEvent.click(dialog.getByRole('tab', { name: 'Paste PGN' }));
         const paste = dialog.getByRole('textbox', { name: 'PGN' });
@@ -273,7 +273,7 @@ describe('Add chapters from My Games', () => {
         expect(mocks.gameRequests.filter((id) => id.startsWith('folder-'))).toHaveLength(4);
     });
 
-    it('keeps the oversized upload preview visible when a background My Games read finishes', async () => {
+    it('keeps the oversized upload preview when My Games finishes loading', async () => {
         const dialog = await openTab();
         const held = Promise.withResolvers<undefined>();
         mocks.holdGames = held.promise;
@@ -292,7 +292,7 @@ describe('Add chapters from My Games', () => {
         expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled();
     });
 
-    it('keeps the replacement selection when a deselected game finishes last', async () => {
+    it('keeps the new selection when a deselected game finishes loading last', async () => {
         const dialog = await openTab();
         const held = Promise.withResolvers<undefined>();
         mocks.holdGames = held.promise;
@@ -328,7 +328,7 @@ describe('Add chapters from My Games', () => {
         expect(stored().at(-1)).toEqual(['Endgames', ['Rook ending', 'Anand vs Carlsen']]);
     });
 
-    it('uses the course audience for a copy of a listed game from another player', async () => {
+    it('applies course permissions to a listed game copied from another player', async () => {
         mocks.gameVisibility.set('g1', { owner: 'another', unlisted: false });
         const dialog = await openTab();
         fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
@@ -488,7 +488,7 @@ describe('Add chapters from My Games', () => {
         ]);
     });
 
-    it('lists every page of All My Uploads and adds a game from it', async () => {
+    it('loads every page of All My Uploads and imports a selected game', async () => {
         const dialog = await openTab();
         const uploads = await dialog.findByRole('button', { name: /All My Uploads/ });
         expect(dialog.queryByRole('checkbox', { name: 'All My Uploads' })).toBeNull();

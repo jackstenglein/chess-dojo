@@ -1,4 +1,3 @@
-/** The overview model and page tests share a member in 1500-1600 and the Dojo studies. */
 import { Course, CourseModuleType, CourseStatus, CourseType } from '@/database/course';
 import {
     CustomTask,
@@ -88,7 +87,6 @@ function polgarPart(id: string, from: number, to: number): Course {
 }
 export const polgarPart1 = polgarPart('polgar-1', 307, 430);
 export const polgarPart2 = polgarPart('polgar-2', 431, 650);
-/** The first part as the overview would load it. */
 export const polgarPartBook = courseBook(polgarPart1);
 
 export const memberAt1000 = user({

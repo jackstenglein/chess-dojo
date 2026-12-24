@@ -35,7 +35,7 @@ export interface SectionTarget {
     itemKey: string;
 }
 
-/** Never match a section of another course, because copies can share section IDs. */
+/** Check the course first. Copies can share section IDs. */
 export function findSection(
     { ref, sections }: Pick<CourseOutline, 'ref' | 'sections'>,
     { course, id, itemKey }: SectionTarget,
@@ -68,7 +68,7 @@ export function SectionSettingsPane({
     const tm = useTranslations('study.manage');
     const titleId = useId();
     const heading = useRef<HTMLHeadingElement>(null);
-    // The button that opens the pane is in the catalog, on the other side of the board.
+    // Move focus from the catalog button to the pane on the other side of the board.
     useEffect(() => heading.current?.focus({ preventScroll: true }), []);
     const section = findSection(outline, target);
 
@@ -223,7 +223,7 @@ function OfferedModes({
     section: SectionView;
     /** Undefined when the position decides how each item opens. */
     opening: ItemMode | undefined;
-    /** The course's list, which applies until the chapter has its own. */
+    /** Course modes to use until the chapter overrides them. */
     inherited: readonly ItemMode[];
     disabled: boolean;
     onChange: (modes: ItemMode[] | undefined) => boolean;
@@ -240,7 +240,7 @@ function OfferedModes({
                   item.settings.mode === 'inherit' ? [item.plan.mode] : [],
               ),
     );
-    // Items that open in different modes share no mode to lock.
+    // Lock a mode only if every inheriting item opens in it.
     const locked = openingModes.size === 1 ? [...openingModes][0] : undefined;
     const setOffered = (mode: ItemMode, checked: boolean) =>
         onChange(
@@ -277,7 +277,7 @@ function OfferedModes({
                         size='small'
                         disabled={disabled}
                         onClick={() => {
-                            // The button disappears, so keep keyboard focus in the group.
+                            // Keep focus in the group when the button disappears.
                             if (onChange(undefined)) group.current?.focus();
                         }}
                         sx={{
@@ -340,7 +340,7 @@ function OfferedModes({
                                             (theme.vars ?? theme).palette.primary.main,
                                             0.12,
                                         ),
-                                    // The locked tile is part of the choice, so it is not dimmed.
+                                    // The locked mode stays selected, so keep its label at full contrast.
                                     '& .MuiFormControlLabel-label.Mui-disabled': {
                                         color: 'text.primary',
                                     },

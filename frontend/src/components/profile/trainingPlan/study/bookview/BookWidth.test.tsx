@@ -50,7 +50,6 @@ function Reader() {
 }
 
 function open() {
-    // Rerenders keep the wrapper.
     const view = render(<Reader />, { wrapper: Providers });
     fireEvent.click(screen.getByRole('button', { name: 'Book settings' }));
     return view;
@@ -71,7 +70,7 @@ describe('Book text width', () => {
         localStorage.clear();
     });
 
-    it('runs from the narrowest column through the comfortable one to the full pane', () => {
+    it('maps the width slider to a narrow column, a 64ch midpoint and the full pane', () => {
         const lower = 'calc(min(36ch, 80%) + (min(64ch, 90%) - min(36ch, 80%))';
         const upper = 'calc(min(64ch, 90%) + (100% - min(64ch, 90%))';
         expect(columnWidth(0)).toBe(`${lower} * 0)`);
@@ -124,7 +123,7 @@ describe('Book text width', () => {
         expect(localStorage.getItem('study.bookWidth:student')).toBe('33.7');
     });
 
-    it('restores each account its own width after a reload or an account change', () => {
+    it('restores the saved width for each account after a reload or account switch', () => {
         const view = open();
         slide(0);
         view.unmount();

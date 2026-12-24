@@ -117,7 +117,7 @@ describe('ReaderPage', () => {
         },
     );
 
-    it('shows the own courses to admins only, marked as a preview', async () => {
+    it('limits the My Courses preview to admins', async () => {
         await renderReader();
         expect(screen.queryByTestId('reader-my-courses')).toBeNull();
         expect(mocks.listMemberCoursePage).not.toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe('ReaderPage', () => {
         expect(within(block).getByTestId('reader-admin-preview').textContent).toBe('Admin preview');
     });
 
-    it('shows the own courses to every member, without the preview mark, once they are open', async () => {
+    it('shows My Courses to all members without the preview label once enabled', async () => {
         const restore = allowSubscriberCourses();
         try {
             await renderReader();
@@ -268,7 +268,7 @@ describe('ReaderPage', () => {
         expect(screen.getByText('Continue · Game 6')).toBeTruthy();
     });
 
-    it('reuses a blocked part when a personal course list arrives after the cohort study', async () => {
+    it('reuses a blocked course response when the personal course list loads later', async () => {
         const mine = {
             ...cohortCourse,
             type: 'MEMBER',
@@ -324,7 +324,7 @@ describe('ReaderPage', () => {
         ]);
     });
 
-    it('keeps the next game in the accessible prefix of a set', async () => {
+    it('offers the next game even if a later part of the set is blocked', async () => {
         mocks.requirements = [
             {
                 ...cohortTask,
@@ -433,7 +433,7 @@ describe('ReaderPage', () => {
         expect(mocks.api.listUserTimeline).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps earlier history unread when logged pages cannot identify a milestone', async () => {
+    it('skips older history when page counts cannot identify a milestone', async () => {
         mocks.requirements = [{ ...cohortTask, progressBarSuffix: 'Pages' }];
         const course = { ...cohortCourse, milestoneMode: 'chapter' };
         mocks.api.listAllCourses.mockResolvedValue([{ ...course, milestoneCount: 6 }]);
@@ -575,7 +575,7 @@ describe('ReaderPage', () => {
             );
         });
 
-        it('shows the saved course-wide cover from an empty first part while its index entry still has the old cover', async () => {
+        it('uses the updated cover from an empty first part even when the index is stale', async () => {
             mocks.auth.user = memberAt1000;
             mocks.requirements = [polgarTask];
             mocks.api.listAllCourses.mockResolvedValue([
@@ -659,7 +659,7 @@ describe('ReaderPage', () => {
             );
         });
 
-        it('reads on into the next part when the pointer is past the first', async () => {
+        it('loads the next part when the next exercise falls outside the first part', async () => {
             mocks.auth.user = user({
                 dojoCohort: '1000-1100',
                 progress: {

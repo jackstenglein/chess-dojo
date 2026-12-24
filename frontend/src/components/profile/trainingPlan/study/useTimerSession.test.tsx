@@ -228,7 +228,7 @@ describe('useTimerSession in Strict Mode', () => {
 });
 
 describe('useTimerSession while hidden and visible', () => {
-    it('pauses after a minute hidden and resumes when shown again', async () => {
+    it('pauses after one minute in a hidden tab and resumes when the tab becomes visible', async () => {
         const { result, setClock, reconcile } = mount(running('task-a', 10, secondsAgo(30)));
         await show('hidden');
         advance(59_000);
@@ -287,7 +287,7 @@ describe('useTimerSession while hidden and visible', () => {
         expect(setClock).not.toHaveBeenCalled();
     });
 
-    it('resumes after the member starts the clock the reader had paused', async () => {
+    it('resumes a clock the member restarted after the Reader paused it', async () => {
         const { result, setClock, member } = mount(running('task-a', 10, secondsAgo(30)));
         await show('hidden');
         advance(60_000);
@@ -297,7 +297,7 @@ describe('useTimerSession while hidden and visible', () => {
         expect(setClock.mock.calls).toEqual([[paused('task-a', 100)]]);
     });
 
-    it('resumes on pageshow, as after a restore from the back-forward cache', async () => {
+    it('resumes on pageshow after a restore from the back-forward cache', async () => {
         const { setClock } = mount(running('task-a', 10, secondsAgo(30)));
         pageHide();
         expect(setClock.mock.calls).toEqual([[paused('task-a', 40)]]);
@@ -396,7 +396,7 @@ describe('useTimerSession on leave', () => {
         expect(result.current.session).toEqual({ kind: 'attached', pausedBy: 'reader' });
     });
 
-    it('writes nothing when the page hides on a paused clock', () => {
+    it('skips the write on pagehide if the clock is paused', () => {
         const { setClock, member } = mount(running('task-a', 10, secondsAgo(30)));
         member(paused('task-a', 40));
         pageHide();
@@ -491,7 +491,7 @@ describe('useTimerSession when Done stops the clock', () => {
         expect(result.current.session).toEqual(done);
     });
 
-    it('writes nothing and stays foreign when the clock moved to another task', async () => {
+    it('leaves the clock on the other task without a write', async () => {
         const { result, setClock, member } = mount(running('task-a', 479, NOW));
         member(running('task-b', 0, NOW));
         await act(() => result.current.commit(7, { stop: true }));
@@ -696,7 +696,7 @@ describe('useTimerSession across tabs', () => {
         expect(result.current.session).toEqual(handedOff);
     });
 
-    it('takes a running clock back without a write and tells the other tab', async () => {
+    it('reclaims the running clock and notifies the other tab without a server write', async () => {
         const { result, setClock } = mount(running('task-a', 10, secondsAgo(30)));
         await opensElsewhere('task-a');
         await act(() => result.current.takeOver());

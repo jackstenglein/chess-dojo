@@ -42,9 +42,9 @@ export interface StudyCatalogProps {
     unit?: string;
     /** Show the target once the session count reaches it. */
     targetReached?: number;
-    /** While the member edits a course, its chapters get a settings button. */
+    /** Only chapters in the course being edited get a settings button. */
     sectionSettings?: {
-        /** The open course. A combined book can hold chapters of others. */
+        /** A combined book can include chapters from other courses. */
         course: CourseRef;
         /** The chapter whose settings are open. */
         open?: SectionId;
@@ -91,7 +91,7 @@ export function StudyCatalog({
     const currentChapter = book.chapters.findIndex((c) =>
         c.items.some((item) => item.key === current.key),
     );
-    // Remember open chapters for this visit. Keep the current one closed only until a switch.
+    // Reopen a manually collapsed chapter when the member returns to it.
     const [opened, setOpened] = useState<number[]>([]);
     const [collapsed, setCollapsed] = useState<number>();
     if (collapsed !== undefined && collapsed !== currentChapter) {

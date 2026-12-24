@@ -82,8 +82,7 @@ export async function prepareCourseCover(file: File): Promise<string> {
         const side = Math.min(width, height);
         let output = await drawSquare(image, side, Math.min(side, MAX_EDGE));
         if (output.type === 'image/png' && output.size > COURSE_COVER_BYTE_LIMIT) {
-            // A 768 px RGBA image with lots of noise can exceed 2 MiB as a PNG. At 512 px, the raw
-            // pixels take 1 MiB.
+            // A noisy 768 px PNG can exceed 2 MiB. At 512 px the raw RGBA pixels take 1 MiB.
             output = await drawSquare(image, side, Math.min(side, 512));
         }
         if (output.size > COURSE_COVER_BYTE_LIMIT) throw new Error('invalid');

@@ -83,7 +83,7 @@ function titles(read: MyGamesImport) {
 }
 
 describe('rowsOf', () => {
-    it('lists folders before games, each in the folder order, once', () => {
+    it('lists folders before games and preserves directory order without duplicates', () => {
         const home = folderOf('home');
         const doubled = { ...home, itemIds: [...home.itemIds, 'f-open', 'missing'] };
         expect(rowsOf(doubled).map((row) => row.id)).toEqual([
@@ -99,7 +99,7 @@ describe('rowsOf', () => {
 });
 
 describe('readMyGames', () => {
-    it('reads checked games in the order of the tree and names them like an upload', async () => {
+    it('reads selected games in tree order and uses the upload naming rules', async () => {
         const read = await readMyGames([pick([], 'g2'), pick([], 'g1')], true, source);
         expect(titles(read)).toEqual({
             loose: ['Anand vs Carlsen', 'Polgar vs Kasparov'],
@@ -108,7 +108,7 @@ describe('readMyGames', () => {
         expect(read.problems).toEqual([]);
     });
 
-    it('makes a section of each folder and of each subfolder, leaving out folders without games', async () => {
+    it('creates one section per nonempty folder, including subfolders', async () => {
         const read = await readMyGames(
             [pick([], 'f-open'), pick([], 'f-holder'), pick([], 'f-empty'), pick([], 'g1')],
             true,
@@ -124,7 +124,7 @@ describe('readMyGames', () => {
         });
     });
 
-    it('puts every game into one list in the order of the tree without sections', async () => {
+    it('lists all games in tree order when sections are off', async () => {
         const read = await readMyGames([pick([], 'g1'), pick([], 'f-open')], false, source);
         expect(titles(read)).toEqual({
             loose: [
@@ -137,7 +137,7 @@ describe('readMyGames', () => {
         });
     });
 
-    it('takes a game or subfolder checked inside a checked folder only once', async () => {
+    it('avoids duplicates when a folder and its contents are both selected', async () => {
         const read = await readMyGames(
             [
                 pick(['f-open'], 'g4'),
@@ -158,7 +158,7 @@ describe('readMyGames', () => {
     });
 
     it.each([false, true])(
-        'imports a game found through two folders only once with sections %s',
+        'imports a game shared by two folders only once with split=%s',
         async (split) => {
             const shared = folderOf('f-open').items['1500-1600/g4'];
             const alsoIn = folderOf('f-inner');
@@ -203,7 +203,7 @@ describe('readMyGames', () => {
         },
     );
 
-    it('keeps every game of a 240-game folder in folder order', async () => {
+    it('preserves folder order for all 240 games', async () => {
         const names = Array.from({ length: 240 }, (_, i) => 'Player ' + String(i + 1));
         const tree = myGamesFixture('author', [
             {
@@ -229,7 +229,7 @@ describe('readMyGames', () => {
         expect(read.problems).toEqual([]);
     });
 
-    it('lists games and folders that cannot be read and still offers the others', async () => {
+    it('reports unreadable games and folders and imports the rest', async () => {
         const failing = createMyGamesSource(
             (id) =>
                 id === 'f-holder'
@@ -254,7 +254,7 @@ describe('readMyGames', () => {
         ]);
     });
 
-    it('reports the folders first, then each game read out of the total', async () => {
+    it('reports folder progress before counting the games read', async () => {
         const progress: unknown[] = [];
         await readMyGames([pick([], 'f-open'), pick([], 'g1')], true, source, (step) =>
             progress.push(step),
@@ -298,7 +298,7 @@ describe('createMyGamesSource', () => {
         expect(most).toBe(4);
     });
 
-    it('skips superseded queued games and shares the reads the final selection still needs', async () => {
+    it('skips canceled requests and reuses pending reads for the new selection', async () => {
         const active = Promise.withResolvers<undefined>();
         const firstFour = Promise.withResolvers<undefined>();
         const middleQueued = Promise.withResolvers<undefined>();
@@ -359,7 +359,7 @@ describe('createMyGamesSource', () => {
         expect(peak).toBe(4);
     });
 
-    it('fetches a game again after a failed fetch', async () => {
+    it('retries a failed game request', async () => {
         let calls = 0;
         const { game: read } = createMyGamesSource(folderOf as never, () =>
             ++calls === 1 ? Promise.reject(new Error('down')) : Promise.resolve('1. e4 *'),
@@ -369,7 +369,7 @@ describe('createMyGamesSource', () => {
         expect(calls).toBe(2);
     });
 
-    it('fetches each folder once, and again after a failed fetch', async () => {
+    it('caches successful folder requests and retries failures', async () => {
         const fetched: string[] = [];
         const { folder } = createMyGamesSource(
             (id) => {
@@ -388,7 +388,7 @@ describe('createMyGamesSource', () => {
 });
 
 describe('uploadsFolder', () => {
-    it('lists every uploaded game as a game row, in the order the list gave them', () => {
+    it('lists uploaded games in the order returned by the API', () => {
         const info = (id: string, white: string, black: string) =>
             ({
                 cohort: '1500-1600',

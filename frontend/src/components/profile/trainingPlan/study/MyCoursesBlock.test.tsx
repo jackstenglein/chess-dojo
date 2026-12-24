@@ -66,7 +66,7 @@ describe('MyCoursesBlock', () => {
         cleanup();
     });
 
-    it('hides a stale list milestone strip when the reader already holds the course with milestones off', async () => {
+    it('hides a stale milestone count when the loaded course has milestones turned off', async () => {
         mocks.user = subscriber;
         const ref = { type: CourseType.Member, id: 'student.disabled-milestones' };
         const result = mocks.server.put(subscriber, {
@@ -137,7 +137,7 @@ describe('MyCoursesBlock', () => {
         );
     });
 
-    it('offers neither a new course nor Manage to a member who may not create one', async () => {
+    it('hides New course and Manage after a subscription lapses', async () => {
         mocks.user = lapsed;
         renderWithIntl(<MyCoursesBlock user={lapsed} />);
 
@@ -148,14 +148,13 @@ describe('MyCoursesBlock', () => {
         expect(screen.queryByRole('button', { name: 'New course' })).toBeNull();
     });
 
-    /** Open the row menu to reach Delete. */
     function openDelete(row: HTMLElement) {
         expect(within(row).queryByRole('button', { name: 'Delete' })).toBeNull();
         fireEvent.click(within(row).getByRole('button', { name: /^Actions for / }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     }
 
-    it('lets an owner who may no longer edit delete their course after confirming', async () => {
+    it('lets owners confirm deletion after losing edit access', async () => {
         mocks.user = lapsed;
         renderWithIntl(<MyCoursesBlock user={lapsed} />);
         const rows = await screen.findAllByTestId('reader-own-course');
@@ -245,7 +244,7 @@ describe('MyCoursesBlock', () => {
         expect(mocks.server.stored(CourseType.Member, 'student.endgames-0001')).toBeTruthy();
     });
 
-    it('can confirm a deletion on retry when its first reply was lost', async () => {
+    it('lets the owner retry a deletion after a lost response', async () => {
         mocks.user = lapsed;
         renderWithIntl(<MyCoursesBlock user={lapsed} />);
         mocks.server.schedule({ kind: 'drop' }, 'DELETE');
@@ -265,7 +264,7 @@ describe('MyCoursesBlock', () => {
         expect(mocks.push).toHaveBeenCalledOnce();
     });
 
-    it('shows the current count and how far a former admin must go before creating a course', async () => {
+    it('shows former admins their course count and the limit for new courses', async () => {
         const admin = { ...subscriber, isAdmin: true };
         for (let i = 0; i < 19; i++) {
             expect(

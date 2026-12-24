@@ -82,26 +82,26 @@ describe('canEditCourse', () => {
         expect(canEditCourse(freeA, memberCourse)).toBe(false);
     });
 
-    it("rejects owner edits when the ID lacks the owner's username prefix (A10, A12)", () => {
+    it("rejects owner edits when the ID lacks the owner's username prefix", () => {
         for (const id of ['opening-repertoire', 'memberAx.draft-0001', 'memberB.draft-0001']) {
             expect(canEditCourse(memberA, { ...memberCourse, id }), id).toBe(false);
             expect(canEditCourse(admin, { ...memberCourse, id }), id).toBe(true);
         }
     });
 
-    it("refuses another member, and lets an admin edit any member's course", () => {
+    it('allows admins to edit member courses and rejects other members', () => {
         expect(canEditCourse(memberB, memberCourse)).toBe(false);
         expect(canEditCourse(admin, memberCourse)).toBe(true);
     });
 
-    it('refuses a visitor who is not signed in', () => {
+    it('rejects signed-out visitors', () => {
         expect(canEditCourse(undefined, memberCourse)).toBe(false);
         expect(canEditCourse(undefined, studyCourse)).toBe(false);
     });
 });
 
 describe('canCreateCourse', () => {
-    it('offers a new member course to a subscriber or an admin, and a Dojo course to an admin', () => {
+    it('offers member courses to subscribers and admins and Dojo courses only to admins', () => {
         expect(canCreateCourse(memberA, 'personal')).toBe(true);
         expect(canCreateCourse(admin, 'personal')).toBe(true);
         expect(canCreateCourse(lapsedA, 'personal')).toBe(false);
@@ -110,13 +110,13 @@ describe('canCreateCourse', () => {
         expect(canCreateCourse(memberA, 'dojo')).toBe(false);
     });
 
-    it('offers nothing to a visitor who is not signed in', () => {
+    it('hides course creation from signed-out visitors', () => {
         expect(canCreateCourse(undefined, 'personal')).toBe(false);
     });
 });
 
 describe('FAMILIES', () => {
-    it('lets a subscriber or an admin create a member course, and only an admin a Dojo course', () => {
+    it('reserves Dojo courses for admins and member courses for subscribers and admins', () => {
         expect(FAMILIES.personal.canCreate(memberA)).toBe(true);
         expect(FAMILIES.personal.canCreate(admin)).toBe(true);
         expect(FAMILIES.personal.canCreate(lapsedA)).toBe(false);
@@ -125,7 +125,7 @@ describe('FAMILIES', () => {
         expect(FAMILIES.dojo.canCreate(memberA)).toBe(false);
     });
 
-    it("puts a new member course under the owner's username with a suffix the server accepts", () => {
+    it("prefixes member course IDs with the owner's username", () => {
         const suffix = '3b241101-e2bb-4255-8caf-4136c566a962';
         const courseId = FAMILIES.personal.newId(memberA, suffix);
         expect(courseId).toBe(`memberA.${suffix}`);

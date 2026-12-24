@@ -11,7 +11,7 @@ export interface LessonControls {
     send: (event: LessonEvent) => void;
 }
 
-/** The board takes focus when the student plays a move, and Space continues from there. */
+/** Space continues the lesson when this board has focus. */
 export const LESSON_BOARD_ID = 'study-lesson-board';
 
 const DIALOGS = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
@@ -71,7 +71,6 @@ const ACTION_HEIGHT = 44;
 
 const actionSx = { color: 'text.secondary' };
 
-// Hide the keyboard shortcut on touch-only screens.
 const keycapSx = {
     display: 'none',
     '@media (hover: hover) and (pointer: fine)': { display: 'inline-block' },
@@ -208,7 +207,7 @@ export function LessonCard({
                 return;
             }
             if (event.repeat) {
-                // Continue may be gone by now, but the same press must not scroll.
+                // Holding Space must not scroll the page after Continue disappears.
                 if (handledPress) event.preventDefault();
                 return;
             }

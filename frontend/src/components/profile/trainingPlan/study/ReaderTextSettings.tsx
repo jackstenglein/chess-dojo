@@ -33,7 +33,7 @@ function useAutomaticSize() {
     return tablet ? 18 : 16;
 }
 
-/** This account's text size in pixels for Read, Solve and Lesson in this browser. */
+/** Read, Solve and Lesson share one text size per account in this browser. */
 export function useReaderTextSize() {
     const { user } = useAuth();
     const automaticSize = useAutomaticSize();
@@ -48,7 +48,7 @@ export function useReaderTextSize() {
 const ALWAYS_SHOW_HINTS = true;
 const hintsSchema = z.boolean().catch(ALWAYS_SHOW_HINTS);
 
-/** Whether to show hints at the start of each turn for this account in this browser. */
+/** Each account can choose whether hints appear at the start of each turn. */
 export function useAlwaysShowHints() {
     const { user } = useAuth();
     return useLocalStorage<boolean>(
@@ -76,7 +76,7 @@ export function readerTextStyle(size: number) {
     return { '--reader-text-size': `${size / 16}rem` } as CSSProperties;
 }
 
-/** Applies the Reader text size to the text in a container, but not to its buttons. */
+/** Buttons keep their own font size when the reader adjusts the text. */
 export const readerTextSx = {
     '& .MuiTypography-root': { fontSize: 'var(--reader-text-size)' },
 };

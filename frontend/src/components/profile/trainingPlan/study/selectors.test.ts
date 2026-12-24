@@ -104,7 +104,7 @@ const studied = (key: string, minutes = 0, at = '2026-10-24T18:00:00.000Z') => (
 });
 
 describe('doneKeys', () => {
-    it("collects the items of this task's entries, once each", () => {
+    it('collects each item once across all entries for this task', () => {
         const entries = [
             { requirementId: 't', studyInfo: { items: [studied('k1'), studied('k2')] } },
             { requirementId: 't' },
@@ -254,11 +254,11 @@ describe('isWorkbook', () => {
         expect(isWorkbook(efcwThrough)).toBe(true);
     });
 
-    it('is false for a single cohort with one count, whatever the book', () => {
+    it('excludes a single-cohort task that starts at zero', () => {
         expect(isWorkbook(efcwPlain)).toBe(false);
     });
 
-    it('is false for sets, whatever their suffix says, and for custom tasks', () => {
+    it('excludes custom tasks and sets regardless of suffix', () => {
         expect(isWorkbook(masterGames)).toBe(false);
         expect(isWorkbook(winningChessTactics)).toBe(false);
         expect(isWorkbook(logicalChess)).toBe(false);
@@ -280,7 +280,7 @@ describe('bookMapping', () => {
         });
     });
 
-    it('does not map a workbook whose items are not its units', () => {
+    it('leaves a workbook unmapped when its item count differs from the number of units', () => {
         expect(bookMapping(silmanPart2, 49)).toEqual({
             mapped: false,
             startCount: 30,
@@ -311,8 +311,7 @@ describe('countsItems', () => {
 });
 
 describe('dayEntry on the same local calendar day', () => {
-    // New York is four hours behind UTC in late October. 23:30 there on the 24th is 03:30Z on
-    // the 25th, so a UTC string's calendar date is not the local one.
+    // At 23:30 on October 24 in New York, the UTC date is already October 25.
     beforeEach(() => {
         Settings.defaultZone = 'America/New_York';
     });
@@ -435,7 +434,7 @@ describe('editDayEntry', () => {
         });
     });
 
-    it('keeps the same entry and minutes available for another mark after the last item leaves', () => {
+    it('keeps the entry and its minutes after removing the last item', () => {
         const edit = editDayEntry(
             { ...entry, createdAt: at },
             {
@@ -538,7 +537,7 @@ describe('cohortSlice and pointerDone', () => {
         expect(pointerDone(items, 420, bookMapping(silmanPart2, 49), new Set()).size).toBe(0);
     });
 
-    it('fills only the count the marks do not explain', () => {
+    it('infers only the progress missing from explicit marks', () => {
         // With a starting count of 306, 312 means six completed items. One mark past the pointer
         // leaves five to infer from the start.
         expect([...pointerDone(items, 312, mapping, new Set(['k15']))]).toEqual([
@@ -558,7 +557,7 @@ describe('cohortSlice and pointerDone', () => {
         ]);
     });
 
-    it('fills nothing once the marks account for the whole count', () => {
+    it('infers no extra progress when the marks account for the full count', () => {
         const skipped = new Set(['k1', 'k2', 'k8', 'k9', 'k10', 'k11', 'k12']);
         expect(pointerDone(items, 313, mapping, skipped).size).toBe(0);
         expect(pointerDone(items, 308, mapping, new Set(['k1', 'k2', 'k3'])).size).toBe(0);
@@ -591,7 +590,7 @@ describe('planMode', () => {
         expect(opens(POSITION)).toEqual({ kind: 'solve', playBothSides: false });
     });
 
-    it('opens a game from the initial position as read', () => {
+    it('opens a game from the initial position in Read', () => {
         expect(opens(GAME)).toEqual({ kind: 'read' });
         const startFen =
             '[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]\n[SetUp "1"]\n\n1. e4 *';
@@ -635,7 +634,7 @@ describe('planMode', () => {
         expect(resolvePlan(GAME, {}).side).toBe('white');
     });
 
-    it('opens each mode the member chooses, whatever the preset', () => {
+    it('uses the selected mode over the preset', () => {
         const chosen: StudyMode[] = [
             { kind: 'read' },
             { kind: 'solve', playBothSides: false },

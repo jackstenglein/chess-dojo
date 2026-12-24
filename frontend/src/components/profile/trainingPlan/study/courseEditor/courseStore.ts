@@ -1,4 +1,4 @@
-// Loads and saves share a cache in each tab and notify open readers of changes.
+// Each tab caches courses and notifies open readers of changes.
 import { CourseApiContextType, GetCourseResponse, readCourseRequestError } from '@/api/courseApi';
 import { Course } from '@/database/course';
 import { logger } from '@/logging/logger';
@@ -16,9 +16,9 @@ export interface CourseStore {
     load(api: CourseReader, ref: CourseRef): Promise<GetCourseResponse>;
 
     /**
-     * Fetch the latest version when another tab announces a save or a watched course is at least
-     * five minutes old when this tab becomes visible. Drop inaccessible courses as in `load`. Keep
-     * the cached copy on other failures.
+     * Refresh after a save in another tab or when this tab becomes visible and a watched
+     * course is at least five minutes old. Drop inaccessible courses as in `load`. Keep the
+     * cached copy on other failures.
      */
     refresh(api: CourseReader, ref: CourseRef): Promise<void>;
 
@@ -38,8 +38,8 @@ export interface WritableCourseStore extends CourseStore {
     mark(): number;
 
     /**
-     * Cache the saved version and notify listeners and other tabs unless the cache already has a
-     * later request's result. This method never throws.
+     * Cache the save and notify listeners and other tabs unless a later request has already
+     * updated the cache. This method never throws.
      */
     put(course: Course, mark: number): void;
 
@@ -62,16 +62,16 @@ export interface Visibility {
     onVisible(callback: () => void): () => void;
 }
 
-/** How old a held course may be before the tab refreshes it on becoming visible. */
+/** Refresh watched courses after this interval when the tab becomes visible. */
 const STALE_MS = 5 * 60_000;
 
 interface Entry {
     held?: { course: Course; fetchedAt: number };
-    /** Start of the request whose result the store accepted. */
+    /** Sequence number of the last accepted request. */
     mark: number;
-    /** Reads can overlap a delete. Only a later write can supersede its confirmation. */
+    /** Only a later write can supersede a confirmed deletion. */
     lastWrite: number;
-    /** A read already in flight when a delete was confirmed may still return the old course. */
+    /** Reject reads that started before the server confirmed deletion. */
     deletedAt: number;
 }
 
@@ -167,7 +167,7 @@ export function createCourseStore(
             if (status === 404 || status === 403) record(ref, mark, { kind: 'read' });
             throw error;
         }
-        if (!data?.course) throw new Error('The course response is missing its course');
+        if (!data?.course) throw new Error('The server response did not include a course');
         record(ref, mark, { kind: 'read', course: data.isBlocked ? undefined : data.course });
         return data;
     }

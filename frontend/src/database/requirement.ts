@@ -169,14 +169,9 @@ export interface Requirement {
     /** The subscription tiers that can view this requirement. */
     subscriptionTiers?: SubscriptionTier[];
 
-    /** The requirement's study material, if any. */
     material?: TaskMaterial[];
 }
 
-/**
- * Returns whether the task has study material.
- * @param task The requirement or custom task to check.
- */
 export function hasMaterial(task: Requirement | CustomTask): boolean {
     return (task.material?.length ?? 0) > 0;
 }

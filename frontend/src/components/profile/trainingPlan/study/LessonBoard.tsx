@@ -45,7 +45,7 @@ export function LessonBoard({
     board: StudyBoard;
     panel: (status: LessonControls & { kind: 'lesson' }) => ReactNode;
     onComplete: () => void;
-    /** The course item to collect anonymous statistics for. Omit for personal boards. */
+    /** Omit this on personal boards to skip anonymous lesson reports. */
     statsSource?: LessonStatsSource;
 }) {
     const recordStats = useLessonStats(statsSource);
@@ -127,8 +127,8 @@ export function LessonBoard({
 
     const onMove = useCallback(
         (_board: BoardApi, _chess: Chess, move: PrimitiveMove) => {
-            // Chessground prevents the default focus change, so a control used before the move,
-            // such as a catalog row, would keep focus and receive Space.
+            // Chessground leaves focus on the last control. Move it to the board so Space
+            // continues the lesson instead of activating that control.
             frame.current?.focus({ preventScroll: true });
             send({
                 type: 'move',

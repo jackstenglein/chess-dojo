@@ -83,7 +83,7 @@ export function ItemOfferedModesSelect({
                         size='small'
                         disabled={disabled}
                         onClick={() => {
-                            // The button disappears, so keep keyboard focus in the group.
+                            // Keep focus in the group when the button disappears.
                             if (save({ offeredModes: undefined })) group.current?.focus();
                         }}
                         sx={{

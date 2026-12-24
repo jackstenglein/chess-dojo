@@ -38,10 +38,10 @@ export function useManualDraft({
     editor: CourseEditor;
     state: EditorState;
     username?: string;
-    /** The open chapter's title, shown when a reloaded page offers the edits. */
+    /** Chapter title shown in the recovery prompt. */
     title: string;
 }) {
-    // Text in a field is not part of the draft until the field commits it.
+    // Track unsaved field text separately until it enters the draft.
     const fields = useRef(0);
     const [typing, setTyping] = useState(false);
     const countField = useCallback(() => {
@@ -60,7 +60,7 @@ export function useManualDraft({
         return kept && fit !== 'unusable' ? { ...kept, changed: fit === 'changed' } : undefined;
     });
     const sync = useEffectEvent(() => {
-        // Keep the offered edits until the author decides about them.
+        // Preserve the draft while the recovery prompt is open.
         if (recovery || !username) return;
         const draft = editor.takeDraft();
         if (draft) keepDraft(editor.ref, { username, title, draft });
@@ -74,7 +74,7 @@ export function useManualDraft({
             commitFocusedField();
             sync();
         };
-        // A phone can end a hidden page without another event.
+        // Mobile browsers may discard hidden pages without another event.
         const onVisibilityChange = () => {
             if (document.visibilityState === 'hidden') sync();
         };
@@ -128,7 +128,6 @@ export function useManualDraft({
         // A new epoch means the save merged someone else's moves. Show them before closing.
         return saved.status === 'saved' && epoch === editor.getState().epoch;
     };
-    /** Resolve true once the server has every edit. Ignore another click during a save. */
     const save = async () => {
         if (running.current) return false;
         const attempt = submit().finally(() => {
@@ -139,7 +138,6 @@ export function useManualDraft({
         return attempt;
     };
 
-    /** Wait for a pending save before deciding whether the author can leave. */
     const leave = async () => {
         if (running.current) return running.current;
         const committed = await commitFields();
@@ -204,7 +202,6 @@ function LeaveDraftDialog({
     );
 }
 
-/** Offer to restore unsaved edits before opening the editor after a reload. */
 export function RecoveredDraft({
     recovery,
     onClose,

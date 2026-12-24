@@ -90,7 +90,7 @@ function stored(chapters: Chapter[] | undefined, fields: Record<string, unknown>
 
 const UUID = '3b241101-e2bb-4255-8caf-4136c566a962';
 
-/** A video-only chapter, a module without id, a blank PGN between two games, and modules without PGNs. */
+/** Include a video chapter, a module without an ID, a blank PGN and modules without PGNs. */
 function handBuilt(): Course {
     return stored([
         {
@@ -880,7 +880,7 @@ describe('Inserting PGNs into existing modules', () => {
         }
     });
 
-    it('gives an untagged PGN a hashed key in a module emptied by moving all its items away', () => {
+    it('hashes untagged PGNs in a module emptied by moving its games', () => {
         const seal = sealer();
         const adopted = adopt(handBuilt());
         const saved = ok(
@@ -899,7 +899,7 @@ describe('Inserting PGNs into existing modules', () => {
         expect(fresh[0]).toMatch(HASHED(UUID));
     });
 
-    it('gives an untagged PGN in a section the editor created a hashed key', () => {
+    it('hashes untagged PGNs in sections created by the editor', () => {
         const seal = sealer();
         const saved = ok(adopt(handBuilt()), seal({ type: 'addSection', name: 'New' }));
         const created = section(saved, 'New');
@@ -1022,8 +1022,8 @@ describe('Module IDs with special characters in PGN tags', () => {
     });
 });
 
-describe('an item adopted with an empty title', () => {
-    it('keeps it empty when its section is renamed or it moves', () => {
+describe('Empty item titles', () => {
+    it('keeps the title empty after a section rename or an item move', () => {
         const seal = sealer();
         let course = adopt(
             stored([
@@ -1089,7 +1089,7 @@ describe('Importing games as new items', () => {
         });
     });
 
-    it('drops the id and copy tags of another course', () => {
+    it('removes the original item key and working copy tags', () => {
         const text =
             '[Event "Copied"]\n[StudyKey "other-mod/4"]\n[StudyItem "course:STUDY/other/other-mod/4"]\n[StudyStamp "1700000000000"]\n\n1. e4 e5 *';
         const { games } = readPgnImport(text);
@@ -1159,7 +1159,7 @@ describe('Titles and orientation after moving games between modules', () => {
         ]);
     });
 
-    it('keeps title and side wherever an adopted item goes', () => {
+    it('preserves title and side when an adopted item moves', () => {
         const seal = sealer();
         let course = adopt(raw());
         course = ok(
@@ -1191,7 +1191,7 @@ describe('Titles and orientation after moving games between modules', () => {
     });
 });
 
-/** A PGN of exactly `bytes` ASCII bytes that already states its key and title. */
+/** A PGN with a key and title that occupies exactly `bytes` ASCII bytes. */
 function sizedPgn(key: string, title: string, bytes: number): string {
     const head = `[StudyKey "${key}"]\n[StudyTitle "${title}"]\n\n{`;
     return `${head}${'a'.repeat(bytes - head.length - 3)}} *`;
@@ -1319,7 +1319,7 @@ describe('storedBytes', () => {
 });
 
 describe('readCourse', () => {
-    it('round-trips the questions, order and visibility and counts them in the saved course', () => {
+    it('preserves question order and visibility and counts the questions toward course size', () => {
         const seal = sealer();
         const original = adopt(stored([], { kind: 'endgame', coverUrl: '/covers/one.png' }));
         const fields: CourseAbout = [
@@ -1359,7 +1359,7 @@ describe('readCourse', () => {
         expect(readCourse(course).settings.offeredModes).toEqual(['read', 'solve', 'book']);
     });
 
-    it('reads settings from the stored fields and parses the new ones', () => {
+    it('reads settings for member drafts and published Dojo courses', () => {
         const outline = readCourse(
             stored([], { status: 'DRAFT', defaultMode: 'solve', kind: 'bogus', type: 'MEMBER' }),
         );
@@ -1383,7 +1383,7 @@ describe('readCourse', () => {
         expect(published.size).toEqual({ bytes: storedBytes(publishedCourse), limit: 400_000 });
     });
 
-    it('names sections by their first module id and locks those with other content', () => {
+    it('uses the first module ID and locks sections with hidden content', () => {
         const outline = readCourse(handBuilt());
         expect(outline.sections.map((s) => [s.id, s.name, s.locked, s.items.length])).toEqual([
             ['video-only', 'Empty chapter', true, 0],
@@ -1628,7 +1628,7 @@ describe('applyOp placement', () => {
 });
 
 describe('applyOp refusals', () => {
-    it('names a missing target, ignores missing ids among present ones, and keeps locked sections', () => {
+    it('reports missing targets, applies partial edits and protects locked sections', () => {
         const seal = sealer();
         const course = layout();
         expect(
@@ -1701,7 +1701,7 @@ describe('applyOp refusals', () => {
         ).toBe('PUBLISHED');
     });
 
-    it('stores the status the server reads for a Dojo course without one, and none for a member course', () => {
+    it('sets missing status to PUBLISHED only for Dojo courses', () => {
         const study = { ...handBuilt(), status: undefined };
         const member = { ...handBuilt(), type: CourseType.Member, status: undefined };
 
@@ -1841,7 +1841,7 @@ describe('sealOp', () => {
         expect(seal(rename)).toEqual(rename);
     });
 
-    it('seals the complete chapter a section delete would remove', () => {
+    it('records the entire chapter when sealing a section deletion', () => {
         const course = adopt(handBuilt());
         const chapter = course.chapters?.[1];
         expect(chapter?.name).toBe('Games');
@@ -1927,7 +1927,7 @@ describe('rebase', () => {
         expect(cleared).toEqual(base);
     });
 
-    it('imports offered modes from the game before the dialog defaults', () => {
+    it('prefers imported game modes over dialog defaults', () => {
         const course = layout();
         const op = sealer(course)({
             type: 'addItems',
@@ -1944,7 +1944,7 @@ describe('rebase', () => {
         expect(item(next, 'Default').settings.offeredModes).toEqual(['book']);
     });
 
-    it('reports an offered modes overwrite as a mode change and merges separate settings', () => {
+    it('reports conflicting mode lists as a mode change and merges independent settings', () => {
         const base = layout();
         const seal = sealer(base);
         const target = id('A/0');
@@ -2027,7 +2027,7 @@ describe('rebase', () => {
         expect(rebase(base, ok(base, mine), [mine]).report.overwrittenMilestones).toBeUndefined();
     });
 
-    it('keeps my mode change on top of their reorder', () => {
+    it('preserves a local mode change after a concurrent reorder', () => {
         const base = handBuilt();
         const theirs = ok(
             adopt(base),
@@ -2066,7 +2066,7 @@ describe('rebase', () => {
             'unidentifiedItem',
         ],
     ] as const)(
-        'skips and lists an op whose target they deleted, and applies the rest, on a base %s',
+        'reports the deleted target and applies the remaining edits for a course that was %s',
         (_name, base, kind) => {
             const theirs = ok(
                 adopt(base),
@@ -2183,7 +2183,7 @@ describe('Matching unkeyed items by text during rebase', () => {
         expect(rows(again.course)).toEqual(rows(result.course));
     });
 
-    it('skips and reports an op whose item or anchor has no unique text match, and applies the rest', () => {
+    it('skips edits with ambiguous targets or anchors and applies the rest', () => {
         const base = legacy(['1. e4 *', '1. d4 *', '1. c4 *']);
         const seal = sealer();
         const twice = seal({ type: 'renameItem', item: id('M/1'), title: 'Which one' });
@@ -2228,7 +2228,7 @@ describe('Matching unkeyed items by text during rebase', () => {
         expect(rows(result.course)).toEqual(rows(adopt(theirs)));
     });
 
-    it('does not trust a key another editor stamped after the admin form shifted the items', () => {
+    it('ignores keys assigned after the admin form reordered the items', () => {
         const base = legacy(['1. e4 *', '1. d4 *', '1. c4 *']);
         const seal = sealer();
         const shifted = adopt(legacy(['1. Nf3 *', '1. e4 *', '1. d4 *', '1. c4 *']));
@@ -2266,7 +2266,7 @@ describe('Matching unkeyed items by text during rebase', () => {
 });
 
 describe('Replaying moves after the destination item was deleted', () => {
-    it('replays "move the fourth before the second, delete the second" onto a version that holds both', () => {
+    it('keeps the order when replaying a move followed by deletion of its anchor', () => {
         const base = adopt(
             stored([
                 {
@@ -2354,7 +2354,7 @@ describe('Replaying edits in chapters without IDs', () => {
         ]);
     });
 
-    it('does not let another chapter take the id when an earlier chapter without ids is inserted', () => {
+    it('skips a rename after an insertion changes positional section IDs', () => {
         const base = idless();
         const two = readCourse(adopt(base)).sections[1].id;
         const rename = sealer()({ type: 'renameSection', section: two, name: 'Renamed by me' });

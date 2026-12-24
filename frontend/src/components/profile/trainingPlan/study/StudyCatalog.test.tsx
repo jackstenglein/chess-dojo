@@ -72,7 +72,7 @@ describe('StudyCatalog chapters', () => {
         expect(chapter('Problems 51-100')).toHaveAttribute('aria-expanded', 'true');
     });
 
-    it('opens a chapter the member closed again once they come back to it', () => {
+    it('reopens a manually closed chapter when the member returns to it', () => {
         const { rerender } = renderCatalog(a1);
         fireEvent.click(chapter('Problems 1-50'));
         expect(chapter('Problems 1-50')).toHaveAttribute('aria-expanded', 'false');
@@ -196,7 +196,7 @@ describe('StudyCatalog one-item chapters', () => {
         skipped: 0,
     };
 
-    it('closes a one-item chapter like the others in a book with longer chapters', () => {
+    it('allows one-game chapters to collapse in books that also have longer chapters', () => {
         const { rerender } = renderCatalog(a1, mixed);
         expect(chapter('Section 4')).toHaveAttribute('aria-expanded', 'true');
         expect(chapter('Section 5')).toHaveAttribute('aria-expanded', 'false');

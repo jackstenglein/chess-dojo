@@ -47,7 +47,7 @@ import { StudentPreview } from './StudentPreview';
 
 export interface ChapterEditorHandle {
     /**
-     * Before leaving a chapter, ask the author to save, discard or stay if edits are pending.
+     * Ask how to handle unsaved edits before leaving the chapter.
      * Resolve false if the author stays or the save fails.
      */
     flush: () => Promise<boolean>;
@@ -58,10 +58,10 @@ interface ChapterEditorProps {
     itemKey: string;
     /** Open the lesson editor without changing the chapter's inherited mode. */
     lessonPreview?: boolean;
-    /** Show the settings of this catalog chapter in place of the item's fields. */
+    /** Replace the item fields with settings for this catalog chapter. */
     sectionTarget?: SectionTarget;
     onCloseSection?: () => void;
-    /** Receives the saved chapter, or nothing if the chapter is the same as when it opened. */
+    /** Receives the saved chapter, or undefined if the chapter is unchanged. */
     onClose: (savedItem?: ItemView) => void;
     onDirtyChange?: (dirty: boolean) => void;
     ref?: Ref<ChapterEditorHandle>;
@@ -128,7 +128,7 @@ function OpenChapter({
     };
     const cancel = async () => {
         if (!(await leave())) return;
-        // An earlier save or a merge can have changed the chapter since the editor opened.
+        // A save or merge may have changed the chapter since it opened.
         const latest = itemIn(editor.getState().outline, itemKey);
         const unchanged = JSON.stringify(latest) === JSON.stringify(itemIn(opened, itemKey));
         onClose(unchanged ? undefined : latest);
@@ -196,7 +196,7 @@ function EditBoard({
     const engine = useMemo(() => ({ enabled: engineOn, setEnabled: setEngineOn }), [engineOn]);
     const [refusal, setRefusal] = useState<EditError>();
     const section = state.outline.sections.find((s) => s.items.some((i) => i.id === item.id));
-    // Only an explicit opening mode overrides the lesson preview. Available modes do not.
+    // Only an explicit opening mode overrides the lesson preview.
     const inherited = inheritedMode(item.pgn, section, state.outline.settings, !!lessonPreview);
     const openingMode = item.settings.mode === 'inherit' ? inherited.mode : item.settings.mode;
     const lesson = openingMode === 'lesson';
@@ -218,7 +218,7 @@ function EditBoard({
     }, [previewing]);
     const [title, setTitle] = useState<string>();
     useDirtyDraft(title !== undefined);
-    // The board is inert during a save, which drops the focus. Return it if the save fails.
+    // Saving makes the board inert. Restore focus if the save fails.
     const saveButton = useRef<HTMLButtonElement>(null);
     const wasClosing = useRef(false);
     useEffect(() => {
@@ -272,7 +272,6 @@ function EditBoard({
     const settings = (
         <Stack
             className={BlockBoardKeyboardShortcuts}
-            // Let the fields shrink more than the moves on short screens.
             sx={{
                 px: 1.5,
                 py: 1,

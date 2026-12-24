@@ -1,9 +1,8 @@
 import { Clock, elapsedSeconds, pause } from '@/components/timer/clock';
 
 /**
- * A foreign clock belongs to another task. A handed-off session belongs to another tab. The Reader
- * attaches to an idle clock, a clock without a task or one on the current task. The pause reason
- * determines when to resume. After Done, opening another game in this task restarts the clock.
+ * A foreign clock belongs to another task. A handed-off session belongs to another tab.
+ * For an attached clock, the pause reason determines when the Reader can resume it.
  */
 export type Session =
     | { kind: 'foreign' }
@@ -90,10 +89,7 @@ export function finish(
     return stopped.kind === 'paused' ? { ...stopped, taskId: stopped.taskId || taskId } : undefined;
 }
 
-/**
- * Returns the other task and its whole minutes for the banner and task switch. Returns undefined
- * for an attached clock.
- */
+/** Return the task and whole minutes only if the clock belongs to another task. */
 export function foreignClock(
     clock: Clock,
     taskId: string,
@@ -106,9 +102,8 @@ export function foreignClock(
 }
 
 /**
- * Returns the whole minutes to post and the clock after deduction. Once the post finishes, call
- * `deduct` on the latest clock with the same minutes to keep any time that elapsed during the
- * request.
+ * After posting, deduct the same whole minutes from the latest clock to preserve
+ * any time that elapsed during the request.
  */
 export function harvest(
     clock: Clock,

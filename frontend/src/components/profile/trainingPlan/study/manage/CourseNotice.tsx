@@ -93,7 +93,7 @@ export function invalidSaveText(t: Translate, message: string) {
     return t('blocked.invalidBody');
 }
 
-// The outline may no longer include a deleted chapter or section when the conflict appears.
+// A deleted chapter or section may already be missing from the outline.
 function outlineNames(
     outline: CourseOutline,
     previous?: { items: Map<ItemId, string>; sections: Map<SectionId, string> },
@@ -329,7 +329,7 @@ export function CourseNotice({
             key: 'failed',
             title: t('failed.title'),
             body: save.retrying ? t('failed.body') : tDraft('failedBody'),
-            // Without automatic retries, the view's own Save button tries again.
+            // Manual editors retry through their own Save button.
             actions: save.retrying && (
                 <Actions>
                     <Button

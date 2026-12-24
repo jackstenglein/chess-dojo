@@ -305,7 +305,7 @@ describe('ResizableContainer side panels', () => {
         });
     });
 
-    describe('dragged sizes', () => {
+    describe('Manual board and panel sizes', () => {
         const read = (item = 'a') => (
             <ManualSizesProvider key={item}>{board(false, false, true, false)}</ManualSizesProvider>
         );
@@ -337,7 +337,7 @@ describe('ResizableContainer side panels', () => {
             expect(readWidth()).toBe(300);
         });
 
-        it('forgets them when the window is resized', () => {
+        it('resets the saved sizes on window resize', () => {
             const { rerender } = render(read());
             fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
             rerender(lesson());
@@ -348,7 +348,7 @@ describe('ResizableContainer side panels', () => {
             expect(readWidth()).toBe(708);
         });
 
-        it('ignores them when the available space changed between modes', () => {
+        it('ignores saved sizes when the available space changes between modes', () => {
             const { rerender } = render(read());
             fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
             vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
@@ -359,7 +359,7 @@ describe('ResizableContainer side panels', () => {
             expect(lessonBoard()).not.toHaveStyle({ width: '300px' });
         });
 
-        it('does not carry them to another item', () => {
+        it('keeps saved sizes local to each item', () => {
             const { rerender } = render(read());
             fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
             rerender(read('b'));

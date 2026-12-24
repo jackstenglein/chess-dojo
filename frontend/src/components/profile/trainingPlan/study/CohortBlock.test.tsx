@@ -31,7 +31,6 @@ vi.mock('@/components/navigation/Link', () => ({
     ),
 }));
 
-/** Read Silman Endgame, Part 1 counts pages on dev. */
 const silmanPart1: Requirement = {
     ...polgarTask,
     id: 'silman1',
@@ -43,7 +42,6 @@ const silmanPart1: Requirement = {
     material: [{ kind: 'COURSE', courseType: 'STUDY', courseId: 'silman-1' }],
 };
 
-/** The Steinitz game on dev has no count suffix. */
 const steinitz: Requirement = {
     ...polgarTask,
     id: 'steinitz',
@@ -135,7 +133,7 @@ describe('CohortBlock: the unit on a set', () => {
         cleanup();
     });
 
-    it("counts a set in its task's suffix, and in games with a plural when there is none", () => {
+    it('uses the task unit or falls back to "studied" for a single game', () => {
         const member = user({
             dojoCohort: '1000-1100',
             progress: {
@@ -156,10 +154,9 @@ describe('CohortBlock: the unit on a set', () => {
         renderWithIntl(<CohortBlock studies={model.cohortStudies} />);
         const [pages, game] = screen.getAllByTestId('reader-cohort-study');
 
-        // Show the total only under the progress bar.
         expect(within(pages).queryByText('30 pages')).toBeNull();
         expect(within(pages).getByTestId('reader-cohort-count').textContent).toBe('30 of 30 pages');
-        // Sets have no target, regardless of the unit.
+        // Members can continue a set after reaching its full count.
         expect(within(pages).queryByText('Target reached')).toBeNull();
         expect(within(pages).getByText('Continue')).toBeTruthy();
 
@@ -195,7 +192,7 @@ describe('task progress with course milestones', () => {
         expect(within(tile).getByAltText('')).toHaveAttribute('src', coverUrl);
     });
 
-    it('keeps a mixed task on its ordinary card when the only marked part has milestones', () => {
+    it('hides milestone progress when only one part of a task has milestones', () => {
         const book = concatBooks('Two parts', [
             part,
             courseBook({ ...cohortCourse, id: 'part-2' }),
@@ -215,7 +212,7 @@ describe('task progress with course milestones', () => {
     });
 
     it.each([5, 22])(
-        'claims completion only if every item is marked and the task count of %i has reached its target',
+        'checks the task target at %i of 22 games after all six milestones are marked',
         (count) => {
             const taskId = 'study-1500-1600';
             const model = buildOverview({
@@ -349,7 +346,7 @@ describe('CohortBlock: Manage', () => {
             entries: [],
         }).cohortStudies;
 
-    it('links an admin to the management page of the course beside Contents', () => {
+    it('shows admins a Manage link next to Contents', () => {
         renderWithIntl(
             <CohortBlock
                 studies={studies()}
@@ -362,7 +359,7 @@ describe('CohortBlock: Manage', () => {
         );
     });
 
-    it('uses the first assigned part for the home cover and manager while the workbook pointer continues in the second', () => {
+    it('keeps the first cover and Manage link when the workbook reaches part two', () => {
         const studies = buildOverview({
             user: user({
                 dojoCohort: '1000-1100',
@@ -396,7 +393,7 @@ describe('CohortBlock: Manage', () => {
         expect(screen.getByTestId('reader-continue')).toHaveAttribute('href', '/study/polgar');
     });
 
-    it('does not offer the course-wide manager to a member who can edit only a later part', () => {
+    it('hides Manage when the member can edit only a later part', () => {
         const owner = user({ dojoCohort: '1000-1100' });
         const studies = buildOverview({
             user: owner,
@@ -448,7 +445,7 @@ describe('CohortBlock: Manage', () => {
         );
     });
 
-    it('offers Manage to nobody who may not edit the course', () => {
+    it('hides Manage from members without edit access', () => {
         renderWithIntl(
             <CohortBlock studies={studies()} user={user({ dojoCohort: '1000-1100' })} />,
         );

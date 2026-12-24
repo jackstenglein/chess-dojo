@@ -40,7 +40,7 @@ export const ITEM_TAGS = {
     offeredModes: 'StudyOfferedModes',
     description: 'StudyMilestoneDescription',
     tasks: 'StudyMilestoneTasks',
-    /** Settings of every section, on one item of the course. See sectionSettings.ts. */
+    /** One item stores the settings for all sections. See sectionSettings.ts. */
     sections: 'StudySectionSettings',
     order: 'StudyCourseOrder',
 } as const;
@@ -72,9 +72,9 @@ const FOREIGN_TAGS: Record<string, ((value: string) => Partial<ItemFacts>) | nul
 const START_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
 const ITEM_ID = /^\P{Cc}{1,200}$/u;
 /**
- * Match one tag and trailing whitespace through at most one line break. The name pattern accepts
- * every character in the library's `[-a-zA-Z0-9_.]` and more. An optional line break lets both
- * parsers read multiple tags on one line.
+ * Match a tag and trailing whitespace through at most one line break. Accept all characters
+ * in the library's `[-a-zA-Z0-9_.]` pattern. The optional line break lets both parsers read
+ * multiple tags on one line.
  */
 const TAG = /[ \t]*\[[ \t]*([^\s[\]"]+)\s+"((?:[^"\\]|\\.)*)"[ \t]*\][ \t]*(?:\r?\n)?/y;
 
@@ -167,10 +167,7 @@ function parseHead(pgn: string): { lines: TagLine[]; end: number } {
     return { lines, end };
 }
 
-/**
- * The header tags of a PGN, read from the leading run of tag lines without parsing the moves.
- * Values are raw. Use `readItemFacts` for the editor's own tags.
- */
+/** Read raw header values without parsing moves. Use `readItemFacts` for editor tags. */
 export function readTags(pgn: string): ReadonlyMap<string, string> {
     return new Map(parseHead(pgn).lines.map(({ name, value }) => [name, value]));
 }
@@ -262,11 +259,10 @@ export function takeBoardPgn(stored: string, board: string): string {
 }
 
 /**
- * Ignore unknown names and repeats. A value without any known name inherits the course setting, as
- * a missing tag does.
+ * Ignore duplicate and unknown names. If no known name remains, inherit the course setting.
  *
- * @param known The modes the tag can name.
- * @param none The value that stands for an empty list.
+ * @param known The modes the tag accepts.
+ * @param none The value for an empty list.
  */
 function parseModes(value: string | undefined, known: readonly ItemMode[], none: string) {
     const names = (value ?? '').toLowerCase().split(/[\s,]+/);
@@ -386,9 +382,8 @@ function text(value: unknown): string {
 }
 
 /**
- * The library keeps commands only in the comment after a move. To show a hint or wrong-move text
- * before the student plays, read the next mainline move's comment. The first hint belongs to the
- * first move. The introduction uses the game comment.
+ * The library stores commands in the comment after a move. Read the next mainline move's
+ * comment for hints and wrong-move feedback. Read the intro from the game comment.
  */
 export function readMoveTexts(move: Move): MoveTexts {
     const accepted = text(move.commentDiag?.[LESSON_COMMANDS.accepted]) === ACCEPTED;
@@ -478,8 +473,7 @@ export function checkSnapshot(
         : { ok: false, detail: `The PGN reads ${actual} of ${expected} moves.` };
 }
 
-// A tag line contains a name and a quoted value in brackets. An escaped quote `\"` stays in the
-// value.
+// Keep escaped quotes inside tag values.
 const TAG_LINE = /\[\s*([^\s"\]]*)[^"\]\n]*"(?:[^"\\]|\\.)*"[^\]\n]*\]?/y;
 
 /**

@@ -480,7 +480,7 @@ describe('CourseManagePage', () => {
         });
     });
 
-    it('offers a cover to the owner and rejects oversized and corrupt files before upload', async () => {
+    it('lets owners add a cover and rejects oversized or corrupt files before upload', async () => {
         await openPage();
         tab('Reader Overview');
         const input = screen.getByLabelText('Upload cover', { selector: 'input' });
@@ -554,7 +554,7 @@ describe('CourseManagePage', () => {
         }
     });
 
-    it('explains a size refusal without offering to retry the same image', async () => {
+    it('explains the cover size limit without offering a retry', async () => {
         decodedCover(4096, 4096);
         mocks.cover.mockRejectedValue({ isAxiosError: true, response: { status: 413, data: {} } });
         try {
@@ -569,7 +569,7 @@ describe('CourseManagePage', () => {
         }
     });
 
-    it('retries the encoded centered square bytes after a lost response', async () => {
+    it('retries the same cropped cover after a lost response', async () => {
         const { drawImage, encode } = decodedCover(2400, 1200);
         mocks.cover.mockRejectedValue(new Error('offline'));
         try {
@@ -683,7 +683,7 @@ describe('CourseManagePage', () => {
         vi.restoreAllMocks();
     });
 
-    it('shows the read-only message when a subscriber opens Manage while member courses are closed', async () => {
+    it('shows a read-only notice when member courses are disabled', async () => {
         vi.stubEnv('NEXT_PUBLIC_MEMBER_COURSES', 'admins');
         renderWithIntl(<CourseManagePage courseRef={REF} />);
         expect(await screen.findByTestId('course-open-failed')).toHaveTextContent(
@@ -981,7 +981,7 @@ describe('CourseManagePage', () => {
         expect(storedItem('Problem 1').settings.mode).toBe('inherit');
     });
 
-    it('edits the mode of a move-less chapter individually and in a mixed selection', async () => {
+    it('changes the mode of a chapter with no moves, individually and in a mixed selection', async () => {
         mocks.server.seed({
             ...polgar(),
             chapters: [
@@ -1131,7 +1131,7 @@ describe('CourseManagePage', () => {
         expect(storedItem('Exercise').settings.mode).toBe('read');
     });
 
-    it('uses the mode select alone for a new empty board or position', async () => {
+    it('uses the selected mode for a new empty board or position', async () => {
         await openPage();
         const dialog = await upload('pages.pgn', study);
         toggleAdvanced();
@@ -1256,7 +1256,7 @@ describe('CourseManagePage', () => {
         ).join('\n\n');
     }
 
-    it('blocks an import that would take a member from 19 to 21 courses before saving', async () => {
+    it('blocks imports over the 20-course limit before saving', async () => {
         for (let i = 2; i <= 19; i++) {
             mocks.server.seed({ ...polgar(), id: `member.course-${i}`, chapters: [] });
         }
@@ -1293,7 +1293,7 @@ describe('CourseManagePage', () => {
         expect(serverCourse()).toEqual(before);
     });
 
-    it('lets the author retry a failed course list before confirming a split', async () => {
+    it('lets the author reload the course list before confirming a split', async () => {
         await openPage();
         mocks.server.schedule({ kind: 'fail', status: 500 }, 'LIST');
         const writes = mocks.server.writes;
@@ -1311,7 +1311,7 @@ describe('CourseManagePage', () => {
         { kind: 'fail', status: 400, label: 'Not created' },
         { kind: 'drop', label: 'Save unconfirmed' },
     ] as const)(
-        'marks each course after a $kind and resumes from the failed part',
+        'reports the status of each part and retries the failed part after a $kind error',
         async (fault) => {
             await openPage();
             const dialog = await upload('four.pgn', largeChapters(4));
@@ -1351,7 +1351,7 @@ describe('CourseManagePage', () => {
         },
     );
 
-    it('explains when a section heading itself exceeds the course limit', async () => {
+    it('explains when a section heading alone exceeds the course size limit', async () => {
         await openPage();
         const content = `[ChapterName "${'h'.repeat(401_000)}"]\n\n*\n\n[ChapterName "Endgame example"]\n\n1. e4 e5 *`;
         const dialog = await upload('long-heading.pgn', content);
@@ -1456,7 +1456,7 @@ describe('CourseManagePage', () => {
         expect(storedItem('Problem 2').settings.offeredModes).toBeUndefined();
     });
 
-    it('skips an oversized pasted chapter and imports its neighbours into the selected section', async () => {
+    it('skips an oversized pasted chapter and imports the others into the selected section', async () => {
         await openPage();
         fireEvent.click(screen.getByRole('button', { name: 'Add chapters' }));
         const dialog = within(screen.getByRole('dialog'));
@@ -1481,7 +1481,7 @@ describe('CourseManagePage', () => {
         ).toEqual(['Problem 4', 'Before', 'After']);
     });
 
-    it('shows a save that fails and keeps the change', async () => {
+    it('reports a failed save and keeps the pending edit', async () => {
         await openPage();
         mocks.server.schedule({ kind: 'fail', status: 500 }, 'PUT');
 
@@ -1499,7 +1499,7 @@ describe('CourseManagePage', () => {
         expect(mocks.push).not.toHaveBeenCalled();
     });
 
-    describe('a conflict', () => {
+    describe('Conflicting edits', () => {
         /** Another editor deletes Problem 2 and renames Problem 1 while the page is open. */
         function theirEdit() {
             const course = mocks.server.stored(REF.type, REF.id);
@@ -1520,7 +1520,7 @@ describe('CourseManagePage', () => {
             return notice;
         }
 
-        it('names the competing About field and lets its author choose the saved version', async () => {
+        it('identifies the conflicting About field and lets the author use the saved version', async () => {
             await openPage();
             const remote = serverCourse();
             remote.about = [{ key: 'introduction', text: 'Their introduction' }];
@@ -1542,7 +1542,7 @@ describe('CourseManagePage', () => {
             });
         });
 
-        it('keeps my changes on top of theirs and says what could not be applied', async () => {
+        it('lists edits that "Keep my changes" could not apply', async () => {
             const notice = await conflicted();
 
             fireEvent.click(within(notice).getByRole('button', { name: 'Keep my changes' }));
@@ -1555,7 +1555,7 @@ describe('CourseManagePage', () => {
             expect(screen.queryByText('Problem 2')).toBeNull();
         });
 
-        it('takes their version and drops my unsaved changes', async () => {
+        it('discards local edits when the author selects "Take their version"', async () => {
             const notice = await conflicted();
 
             fireEvent.click(within(notice).getByRole('button', { name: 'Take their version' }));
@@ -1581,7 +1581,6 @@ describe('CourseManagePage', () => {
 
         expect(await screen.findByText(/Each game becomes a chapter\./)).toBeTruthy();
         expect(titleField().placeholder).toBe('Untitled course');
-        // The Reader needs a saved course.
         expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
     });
 
@@ -1618,7 +1617,7 @@ describe('CourseManagePage', () => {
         ]);
     });
 
-    it('counts a title being typed as unsaved until it is committed', async () => {
+    it('marks a title as unsaved while the author types', async () => {
         await openPage();
         const title = titleField();
         title.focus();
@@ -1726,7 +1725,7 @@ describe('CourseManagePage', () => {
         expect(chapter.settings.mode).toBe('memorize');
     });
 
-    it('asks before another page replaces changes that cannot be saved', async () => {
+    it('asks before leaving the page with changes that cannot be saved', async () => {
         await openPage();
         const field = titleField();
         fireEvent.change(field, { target: { value: '' } });
@@ -1746,7 +1745,7 @@ describe('CourseManagePage', () => {
         await expect(leaving).resolves.toBe(true);
     });
 
-    it('lets another page open without asking once the changes are saved', async () => {
+    it('allows navigation without a prompt after saving', async () => {
         await openPage();
         choose(within(rowOf('Problem 2')).getByRole('combobox', { name: 'Mode' }), 'Solve');
 
@@ -1774,7 +1773,7 @@ describe('CourseManagePage', () => {
         expect(field.value).toBe('Changed elsewhere');
     });
 
-    it('retires a directly opened course after another tab deletes it', async () => {
+    it('disables preview when another tab deletes a course opened by direct link', async () => {
         const ref = { ...REF, id: 'member.opened-directly' };
         mocks.server.seed({ ...polgar(), ...ref });
         await openPage(ref);
@@ -1787,7 +1786,7 @@ describe('CourseManagePage', () => {
     });
 
     it.each([503, 403, 404, 'blocked'] as const)(
-        'checks availability after a direct open when the next read answers %s',
+        'checks access to a directly linked course when the next request returns %s',
         async (answer) => {
             const ref = { ...REF, id: `member.direct-${answer}` };
             mocks.server.seed({ ...polgar(), ...ref });
@@ -1897,7 +1896,7 @@ describe('CourseManagePage', () => {
         expect(mocks.server.stored(REF.type, REF.id)).toBeUndefined();
     });
 
-    it('offers to discard a new course the server refuses at the course limit', async () => {
+    it('offers to discard a new course when the owner reaches the course limit', async () => {
         for (let i = 2; i <= 20; i++) {
             const answer = mocks.server.put(member, {
                 ...polgar(),
@@ -1941,7 +1940,7 @@ describe('CourseManagePage', () => {
         expect(mocks.server.stored(REF.type, REF.id)).toBeUndefined();
     });
 
-    it('keeps the delete dialog open with the reason when deleting fails, and tries again', async () => {
+    it('shows the deletion error in the dialog and lets the author retry', async () => {
         await openPage();
         mocks.server.schedule({ kind: 'fail', status: 500 }, 'DELETE');
         tab('Course Settings');
@@ -1958,7 +1957,7 @@ describe('CourseManagePage', () => {
         expect(mocks.server.stored(REF.type, REF.id)).toBeUndefined();
     });
 
-    it('stops offering edits when the owner can no longer edit, and still offers Delete', async () => {
+    it('lets the owner delete the course after losing edit access', async () => {
         const page = renderWithIntl(<CourseManagePage courseRef={REF} />);
         await screen.findByText('Problem 1');
         mocks.user = { ...member, subscriptionStatus: SubscriptionStatus.Canceled };
@@ -2022,7 +2021,7 @@ describe('CourseManagePage', () => {
         );
     });
 
-    it('allows clean navigation and leaves Ctrl-click and external new tabs to the browser', async () => {
+    it('leaves Ctrl-clicks and external links to the browser despite unsaved changes', async () => {
         await openPage();
         expect(guards()).toBe(false);
         fireEvent.change(titleField(), { target: { value: 'Pending title' } });
@@ -2055,7 +2054,7 @@ describe('CourseManagePage', () => {
         expect(stored().sections[0].items[0].title).toBe('Remote title');
     }, 10000);
 
-    it('retains refused text while editing a different chapter', async () => {
+    it('keeps rejected text when the author edits another chapter', async () => {
         await openPage();
         const huge = 'z'.repeat(450_000);
         fireEvent.change(chapterField(), { target: { value: huge } });
@@ -2069,7 +2068,7 @@ describe('CourseManagePage', () => {
         expect(guards()).toBe(false);
     });
 
-    it('cancels Add section without saving a section', async () => {
+    it('leaves the course unchanged when the author cancels "Add section"', async () => {
         await openPage();
         const writes = mocks.server.writes;
         fireEvent.click(screen.getByRole('button', { name: 'Add section' }));
@@ -2129,7 +2128,7 @@ describe('CourseManagePage', () => {
         },
     );
 
-    it('keeps a refused section rename in its dialog and accepts a correction', async () => {
+    it('keeps a rejected section name in the dialog for correction', async () => {
         await openPage();
         fireEvent.click(screen.getByRole('button', { name: 'Actions for Mate in one' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
@@ -2161,7 +2160,7 @@ describe('CourseManagePage', () => {
     });
 
     it.each(['Discard', 'Back'])(
-        'does not create a blocked course when choosing %s with a corrected title still focused',
+        'skips course creation on %s while the corrected title still has focus',
         async (action) => {
             const created = newCourse(
                 { api: api(), user: member },
@@ -2198,7 +2197,7 @@ describe('CourseManagePage', () => {
         },
     );
 
-    it('keeps focused text and asks after a flush with no outstanding course writes', async () => {
+    it('warns before leaving a title field with unsaved edits and preserves the draft on Stay', async () => {
         await openPage();
         titleField().focus();
         fireEvent.change(titleField(), { target: { value: 'A pending name' } });
@@ -2212,7 +2211,7 @@ describe('CourseManagePage', () => {
         expect(guards()).toBe(true);
     });
 
-    it('keeps the page open while a failed write can still retry', async () => {
+    it('keeps the page open while a failed save awaits a retry', async () => {
         await openPage();
         fireEvent.change(titleField(), { target: { value: 'Waiting for network' } });
         fireEvent.blur(titleField());
@@ -2242,7 +2241,7 @@ describe('CourseManagePage', () => {
         expect(chapterField()).toHaveValue('My unfinished name');
     });
 
-    it('clears private course details immediately on account change and reopens with the new account', async () => {
+    it('clears private course details when switching accounts and reloads for the new user', async () => {
         const page = renderWithIntl(<CourseManagePage courseRef={REF} />);
         await screen.findByText('Problem 1');
         mocks.user = { ...member, username: 'other' };
@@ -2253,7 +2252,7 @@ describe('CourseManagePage', () => {
     });
 
     it.each([true, false])(
-        'deletion stays final after unmount with pending edits, revision present %s',
+        'does not recreate a deleted course on unmount with pending edits, hasRevision=%s',
         async (revision) => {
             if (!revision) mocks.server.seed(polgar());
             await openPage();
@@ -2274,7 +2273,7 @@ describe('CourseManagePage', () => {
         },
     );
 
-    it('defers deletion when the last write can retry and explains how to finish', async () => {
+    it('asks the author to wait before deleting a course with a pending retry', async () => {
         await openPage();
         fireEvent.change(titleField(), { target: { value: 'Pending rename' } });
         fireEvent.blur(titleField());

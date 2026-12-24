@@ -36,10 +36,10 @@ export interface ItemSettings {
     /** For `auto`, `resolvePlan` determines the side. */
     side: Side | 'auto';
     /**
-     * Extra modes offered alongside the opening mode. Inherit from the section, then the
-     * course. An empty list offers only the opening mode. In edits, `undefined` restores
-     * inheritance and an omitted key leaves the list unchanged. Use `chapterModes` for
-     * older lists that group practice modes together.
+     * Extra modes the student can choose. Inherit from the section, then the course. An
+     * empty list offers only the opening mode. In edits, `undefined` restores inheritance
+     * and an omitted key leaves the list unchanged. Use `chapterModes` for legacy lists that
+     * group practice modes together.
      */
     offeredModes?: OfferedMode[];
 }
@@ -107,10 +107,7 @@ export interface ImportPreview {
 
 export type ImportProblem =
     | { game: number; kind: 'unreadable'; detail: string }
-    /**
-     * The chess library stops at an illegal move without an error. `readMoves` counts the moves it
-     * kept.
-     */
+    /** The chess library stops at the first illegal move. `readMoves` counts the moves it kept. */
     | { game: number; kind: 'cutShort'; readMoves: number; detail: string };
 
 export interface PgnImport {
@@ -135,16 +132,13 @@ export interface UnsafeText {
 /** A `released` handle can no longer edit the board, which may now show another item. */
 export type TextResult = { ok: true } | { ok: false; error: UnsafeText | { kind: 'released' } };
 
-/** The lesson texts of one move. An empty string means the text is absent. */
+/** An empty string means the move has no text for that field. Read mode shows only `comment`. */
 export interface MoveTexts {
-    /** The ordinary PGN comment after the move. Read mode shows it. */
+    /** The PGN comment after this move. */
     comment: string;
-    /** Shown when the student asks for help before playing this move. Read mode never shows it. */
+    /** Help the student can request before playing this move. */
     hint: string;
-    /**
-     * Shown when the student plays a wrong move without a comment of its own. Read mode never
-     * shows it.
-     */
+    /** Feedback for a wrong move when the variation has no comment. */
     wrong: string;
     /**
      * True on an alternative the author accepts as correct. Lesson mode gives full credit for it,
@@ -203,7 +197,7 @@ export interface ItemView {
     key: string;
     title: string;
     settings: ItemSettings;
-    /** The section's list, which applies before the course's while the item has none of its own. */
+    /** Use the section list before the course list when the item has no list of its own. */
     sectionOfferedModes?: ItemMode[];
     /** Opening inherited from the saved section before the catalog updates. */
     sectionDefaultMode?: ItemMode;
@@ -214,14 +208,13 @@ export interface ItemView {
 export const SECTION_DESCRIPTION_LIMIT = 1000;
 
 /**
- * Optional settings of one section. The mode settings apply independently to items without their
- * own and take precedence over the course's. In an edit, an explicit `undefined` clears a field and
- * an omitted key leaves it unchanged.
+ * Items inherit each mode setting from the section before the course. In an edit, `undefined`
+ * clears a field and an omitted key leaves it unchanged.
  */
 export interface SectionSettings {
     /** Shown to readers under the section name. The milestone description is separate. */
     description?: string;
-    /** The mode of every item in the section whose own mode is `inherit`. */
+    /** Applies to items whose mode is `inherit`. */
     defaultMode?: ItemMode;
     /** Omit to use the course's list. An empty list offers only the mode an item opens in. */
     offeredModes?: ItemMode[];
@@ -285,7 +278,7 @@ export type EditOp =
           /** Append the item's number to this label when a title is missing. */
           untitled: string;
       }
-    /** Reorders inside a section and moves between sections. The items keep their reading order. */
+    /** Move items within or between sections in reading order. */
     | { type: 'moveItems'; items: ItemId[]; to: Placement }
     | { type: 'deleteItems'; items: ItemId[] }
     | { type: 'setItemMilestone'; item: ItemId; milestone: Partial<MilestoneText> }
@@ -364,7 +357,7 @@ export interface RebaseReport {
     }[];
 }
 
-/** One of the caller's own courses, for the overview. A list row holds only summary fields. */
+/** A summary of one of the caller's own courses for the overview. */
 export interface CourseSummary {
     coverUrl?: string;
     kind?: string;
@@ -388,7 +381,7 @@ export type SaveBlock =
     | { kind: 'unreadableItem'; item: ItemId; detail: string }
     /** The server accepted the course but dropped author or source details. */
     | { kind: 'creditsNotSaved' }
-    /** The server answered 400, or the family's rules say it would. */
+    /** The server returned HTTP 400 or the course failed local validation. */
     | { kind: 'invalid'; message: string }
     /** The server answered 403. */
     | { kind: 'forbidden' }

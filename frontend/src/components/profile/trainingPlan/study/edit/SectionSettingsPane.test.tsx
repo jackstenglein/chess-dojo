@@ -164,7 +164,7 @@ it('changes the opening mode and the offered modes independently', () => {
     expect(section()?.defaultMode).toBeUndefined();
 });
 
-it('locks no mode while the items open in different ones', () => {
+it('leaves every mode editable when opening modes differ', () => {
     const { section } = open('mixed');
     for (const checkbox of modes().getAllByRole('checkbox')) expect(checkbox).toBeEnabled();
     fireEvent.click(box('Lesson'));
@@ -195,7 +195,7 @@ it('commits a one-line title and a separate description', () => {
     expect(ops).toHaveLength(3);
 });
 
-it('moves past the chapters the reader shows and keeps focus at either end', () => {
+it('skips empty sections when moving chapters and keeps focus at either end', () => {
     const { order, ops } = open('mixed');
     const up = screen.getByRole('button', { name: 'Move chapter up' });
     const down = screen.getByRole('button', { name: 'Move chapter down' });
@@ -216,7 +216,7 @@ it('moves past the chapters the reader shows and keeps focus at either end', () 
     expect(down).toHaveAttribute('aria-disabled', 'true');
 });
 
-it('offers no fields for a chapter of another course', () => {
+it('hides settings for a chapter from another course', () => {
     const course = { type: CourseType.Member, id: 'x' };
     const { onClose } = open('games', {}, targetOf('games', { course }));
     expect(screen.getByText('The chapter or section no longer exists.')).toBeVisible();
@@ -225,7 +225,7 @@ it('offers no fields for a chapter of another course', () => {
     expect(onClose).toHaveBeenCalledOnce();
 });
 
-it('finds a section by its item when opening the course gave it an ID', () => {
+it('finds a section by item key after the editor assigns a section ID', () => {
     const [first] = courseOf().chapters ?? [];
     const legacy = courseOf({
         chapters: [{ ...first, modules: first.modules.map((held) => ({ ...held, id: '' })) }],

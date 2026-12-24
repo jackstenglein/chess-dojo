@@ -20,7 +20,7 @@ function read(pgn = PGN) {
 }
 
 describe('Book', () => {
-    it('gives the text one column until the board opens and reclaims it on close', () => {
+    it('gives the text the full width when the board is closed', () => {
         read();
         const grid = screen.getByRole('article').closest('[data-book-scroll]')?.parentElement;
         if (!grid) throw new Error('Missing book grid');
@@ -84,7 +84,7 @@ describe('Book', () => {
         expect(liveBoard()?.state.lastMove).toEqual(['b8', 'c6']);
     });
 
-    it('opens the exact diagram in its one board and returns to that occurrence in the text', () => {
+    it('opens the selected diagram and returns to its position in the text', () => {
         const fen = '8/8/8/8/8/3k4/8/3K4 b - - 0 37';
         read(`1.e4 {Compare ![${fen}](fen) with ![${fen}](fen) and ![](fen).} e5 *`);
         const text = screen.getByRole('article');

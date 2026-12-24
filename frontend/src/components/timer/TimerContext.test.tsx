@@ -30,7 +30,7 @@ const authState = vi.hoisted(() => ({
     listeners: new Set<() => void>(),
 }));
 
-// Re-render on user updates as AuthProvider does. The timer reads the user record on each render.
+// TimerContext reads the user record on each render, as it would under AuthProvider.
 const updateUserImpl = vi.hoisted(() =>
     vi.fn((partial: Partial<User>) => {
         if (authState.user) {
@@ -266,14 +266,14 @@ describe('TimerContextProvider', () => {
         expect(screen.getByTestId('label')).toHaveTextContent('Clear and Restart Timer');
     });
 
-    it('returns Resume Timer label right after a pause', () => {
+    it('shows Resume Timer immediately after a pause', () => {
         authState.user = makeUser(RUNNING_SINCE_11_59);
         renderTimer('task-a');
         fireEvent.click(screen.getByTestId('pause'));
         expect(screen.getByTestId('label')).toHaveTextContent('Resume Timer (01:00)');
     });
 
-    it('starts the timer and persists to the API', async () => {
+    it('starts the timer and saves it to the server', async () => {
         renderTimer();
         fireEvent.click(screen.getByTestId('start'));
         await advance(0);
@@ -452,7 +452,7 @@ describe('TimerContextProvider', () => {
         expect(seen.at(-1)).toEqual({ kind: 'paused', taskId: 'task-a', seconds: 90 });
     });
 
-    it('checks in five minutes after the last check-in while running', async () => {
+    it('checks in five minutes after the last update while the timer runs', async () => {
         authState.user = makeUser(RUNNING_SINCE_11_59);
         renderTimer();
 
@@ -476,7 +476,7 @@ describe('TimerContextProvider', () => {
         );
     });
 
-    it('checks in immediately if five minutes have elapsed since the last check-in', async () => {
+    it('checks in immediately when the last check-in was at least five minutes ago', async () => {
         authState.user = makeUser({
             ...RUNNING_SINCE_11_59,
             timerStartedAt: '2026-05-27T11:53:00.000Z',
@@ -495,7 +495,7 @@ describe('TimerContextProvider', () => {
         expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
     });
 
-    it('adopts a pause from the server at the check-in instead of renewing', async () => {
+    it('pauses at check-in if the server clock is paused', async () => {
         authState.user = makeUser(RUNNING_SINCE_11_59);
         apiGetUser.mockResolvedValueOnce({
             data: { ...authState.user, timerStartedAt: '', timerSeconds: 200 },
@@ -509,7 +509,7 @@ describe('TimerContextProvider', () => {
         expect(screen.getByTestId('seconds')).toHaveTextContent('200');
     });
 
-    it('adopts another task from the server at the check-in instead of renewing', async () => {
+    it('switches tasks at check-in if the server clock changed tasks', async () => {
         authState.user = makeUser({
             ...RUNNING_SINCE_11_59,
             customTasks: [{ id: 'task-b', name: 'Task B' } as CustomTask],
@@ -531,7 +531,7 @@ describe('TimerContextProvider', () => {
         expect(screen.getByTestId('seconds')).toHaveTextContent('30');
     });
 
-    it('keeps a pause made while the check-in fetch was in flight', async () => {
+    it('keeps a local pause made during a check-in', async () => {
         authState.user = makeUser(RUNNING_SINCE_11_59);
         const fetch = deferred<{ data: User }>();
         apiGetUser.mockImplementationOnce(() => fetch.promise);
@@ -544,7 +544,7 @@ describe('TimerContextProvider', () => {
         const paused = { timerSeconds: 300, timerStartedAt: '', timerTaskId: 'task-a' };
         expect(apiUpdateUser.mock.calls).toEqual(written(paused));
 
-        // The server answers with the copy from before the pause.
+        // The response predates the local pause.
         await act(async () => {
             fetch.resolve({ data: makeUser(RUNNING_SINCE_11_59) });
             await vi.advanceTimersByTimeAsync(0);
@@ -718,7 +718,7 @@ describe('TimerContextProvider', () => {
         expect(settled).toBe(true);
     });
 
-    it('reconcile waits for a write in flight before it reads the record', async () => {
+    it('reconcile waits for pending writes before fetching the clock', async () => {
         authState.user = makeUser(RUNNING_SINCE_11_59);
         const first = deferred<{ data: Partial<User> }>();
         apiUpdateUser.mockImplementationOnce(() => first.promise);
@@ -755,7 +755,7 @@ describe('TimerContextProvider', () => {
         expect(apiUpdateUser).not.toHaveBeenCalled();
     });
 
-    it('reconcile returns undefined and keeps the local clock when the member acted during the fetch', async () => {
+    it('reconcile keeps local changes and returns undefined if the clock changes during the fetch', async () => {
         authState.user = makeUser(RUNNING_SINCE_11_59);
         const fetch = deferred<{ data: User }>();
         apiGetUser.mockImplementationOnce(() => fetch.promise);
@@ -768,7 +768,7 @@ describe('TimerContextProvider', () => {
         });
         fireEvent.click(screen.getByTestId('pause'));
 
-        // The server answers with the copy from before the pause.
+        // The response predates the local pause.
         await act(async () => {
             fetch.resolve({ data: makeUser(RUNNING_SINCE_11_59) });
             await vi.advanceTimersByTimeAsync(0);
