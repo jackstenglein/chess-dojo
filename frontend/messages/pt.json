@@ -4893,11 +4893,11 @@
     },
     "wrapped": {
         "name": "Dojo Wrapped",
-        "navNew": "NEW",
+        "navNew": "NOVO",
         "coverOwner": "{name}, o seu {year} no Dojo",
         "coverVisitor": "O {year} de {name} no Dojo",
-        "coverLineOwner": "Your {year} in the Dojo",
-        "coverLineVisitor": "{year} in the Dojo",
+        "coverLineOwner": "O seu {year} no Dojo",
+        "coverLineVisitor": "{year} no Dojo",
         "tapToStart": "Toque para começar",
         "lead": {
             "timeOwner": "Este ano você treinou",
@@ -4918,17 +4918,17 @@
             "graduationsVisitor": "Coortes em que {name} se graduou",
             "styleOwner": "Seu estilo de treino",
             "styleVisitor": "O estilo de treino de {name}",
-            "clockOwner": "On the clock",
-            "clockVisitor": "{name} on the clock",
-            "runOwner": "Your longest run",
-            "runVisitor": "{name}'s longest run"
+            "clockOwner": "Seu tempo no relógio",
+            "clockVisitor": "O tempo de {name} no relógio",
+            "runOwner": "Sua maior sequência",
+            "runVisitor": "A maior sequência de {name}"
         },
         "timePercentile": "Mais tempo de treino do que {percent}% dos membros ativos do Dojo",
-        "timeSayOwner": "You trained for {time} this year.",
-        "timeSayVisitor": "{name} trained for {time} this year.",
+        "timeSayOwner": "Você treinou {time} este ano.",
+        "timeSayVisitor": "{name} treinou {time} este ano.",
         "monthTime": "{time} de treino",
-        "monthBestOwner": "{time} of training, your biggest month",
-        "monthBestVisitor": "{time} of training, {name}'s biggest month",
+        "monthBestOwner": "{time} de treino, seu melhor mês",
+        "monthBestVisitor": "{time} de treino, o melhor mês de {name}",
         "focus": "{category} foi {percent}% do treino deste ano",
         "pointsPercentile": "Mais pontos Dojo do que {percent}% dos membros ativos do Dojo",
         "wins": "Vitórias",
@@ -4978,23 +4978,23 @@
         "metaDescription": "Um ano de treino, partidas e rating.",
         "metaGateDescription": "Uma história para percorrer um ano no Dojo.",
         "clock": {
-            "fastOwner": "You play fast.",
-            "fastVisitor": "{name} plays fast.",
-            "slowOwner": "You take your time.",
-            "slowVisitor": "{name} takes time.",
-            "fastBody": "On average, faster than the ideal clock curve in long games.",
-            "slowBody": "On average, slower than the ideal clock curve in long games.",
-            "rating": "time management rating",
-            "games": "{count, plural, =1 {game with a clock} other {games with a clock}}",
-            "again": "Play it again",
-            "cardFast": "Plays fast",
-            "cardSlow": "Takes time",
-            "cardLabel": "On the clock"
+            "fastOwner": "Você joga rápido.",
+            "fastVisitor": "{name} joga rápido.",
+            "slowOwner": "Você joga com calma.",
+            "slowVisitor": "{name} joga com calma.",
+            "fastBody": "Em média, mais rápido do que a curva ideal de tempo em partidas longas.",
+            "slowBody": "Em média, mais devagar do que a curva ideal de tempo em partidas longas.",
+            "rating": "rating de gestão do tempo",
+            "games": "{count, plural, =1 {partida com relógio} other {partidas com relógio}}",
+            "again": "Reproduzir de novo",
+            "cardFast": "Joga rápido",
+            "cardSlow": "Joga com calma",
+            "cardLabel": "No relógio"
         },
         "run": {
-            "label": "{count, plural, =1 {month in a row} other {months in a row}}",
-            "sentence": "{from} to {to}, an hour or more of training every month"
+            "label": "{count, plural, =1 {mês seguido} other {meses seguidos}}",
+            "sentence": "De {from} a {to}, uma hora ou mais de treino todos os meses"
         },
-        "scrubHint": "Hold and drag to read"
+        "scrubHint": "Segure e arraste"
     }
 }

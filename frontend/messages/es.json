@@ -4893,11 +4893,11 @@
     },
     "wrapped": {
         "name": "Dojo Wrapped",
-        "navNew": "NEW",
+        "navNew": "NUEVO",
         "coverOwner": "{name}, tu {year} en el Dojo",
         "coverVisitor": "El {year} de {name} en el Dojo",
-        "coverLineOwner": "Your {year} in the Dojo",
-        "coverLineVisitor": "{year} in the Dojo",
+        "coverLineOwner": "Tu {year} en el Dojo",
+        "coverLineVisitor": "{year} en el Dojo",
         "tapToStart": "Toca para empezar",
         "lead": {
             "timeOwner": "Este año entrenaste",
@@ -4918,17 +4918,17 @@
             "graduationsVisitor": "Cohortes de las que se graduó {name}",
             "styleOwner": "Tu estilo de entrenamiento",
             "styleVisitor": "El estilo de entrenamiento de {name}",
-            "clockOwner": "On the clock",
-            "clockVisitor": "{name} on the clock",
-            "runOwner": "Your longest run",
-            "runVisitor": "{name}'s longest run"
+            "clockOwner": "Tu tiempo en el reloj",
+            "clockVisitor": "El tiempo en el reloj de {name}",
+            "runOwner": "Tu racha más larga",
+            "runVisitor": "La racha más larga de {name}"
         },
         "timePercentile": "Más tiempo de entrenamiento que el {percent}% de los miembros activos del Dojo",
-        "timeSayOwner": "You trained for {time} this year.",
-        "timeSayVisitor": "{name} trained for {time} this year.",
+        "timeSayOwner": "Entrenaste {time} este año.",
+        "timeSayVisitor": "{name} entrenó {time} este año.",
         "monthTime": "{time} de entrenamiento",
-        "monthBestOwner": "{time} of training, your biggest month",
-        "monthBestVisitor": "{time} of training, {name}'s biggest month",
+        "monthBestOwner": "{time} de entrenamiento, tu mejor mes",
+        "monthBestVisitor": "{time} de entrenamiento, el mejor mes de {name}",
         "focus": "{category} fue el {percent}% del entrenamiento de este año",
         "pointsPercentile": "Más puntos Dojo que el {percent}% de los miembros activos del Dojo",
         "wins": "Victorias",
@@ -4978,23 +4978,23 @@
         "metaDescription": "Un año de entrenamiento, partidas y rating.",
         "metaGateDescription": "Una historia para recorrer un año en el Dojo.",
         "clock": {
-            "fastOwner": "You play fast.",
-            "fastVisitor": "{name} plays fast.",
-            "slowOwner": "You take your time.",
-            "slowVisitor": "{name} takes time.",
-            "fastBody": "On average, faster than the ideal clock curve in long games.",
-            "slowBody": "On average, slower than the ideal clock curve in long games.",
-            "rating": "time management rating",
-            "games": "{count, plural, =1 {game with a clock} other {games with a clock}}",
-            "again": "Play it again",
-            "cardFast": "Plays fast",
-            "cardSlow": "Takes time",
-            "cardLabel": "On the clock"
+            "fastOwner": "Juegas rápido.",
+            "fastVisitor": "{name} juega rápido.",
+            "slowOwner": "Te tomas tu tiempo.",
+            "slowVisitor": "{name} se toma su tiempo.",
+            "fastBody": "En promedio, más rápido que la curva ideal de tiempo en partidas largas.",
+            "slowBody": "En promedio, más lento que la curva ideal de tiempo en partidas largas.",
+            "rating": "rating de gestión del tiempo",
+            "games": "{count, plural, =1 {partida con reloj} other {partidas con reloj}}",
+            "again": "Reproducir otra vez",
+            "cardFast": "Juega rápido",
+            "cardSlow": "Se toma su tiempo",
+            "cardLabel": "En el reloj"
         },
         "run": {
-            "label": "{count, plural, =1 {month in a row} other {months in a row}}",
-            "sentence": "{from} to {to}, an hour or more of training every month"
+            "label": "{count, plural, =1 {mes seguido} other {meses seguidos}}",
+            "sentence": "De {from} a {to}, una hora o más de entrenamiento cada mes"
         },
-        "scrubHint": "Hold and drag to read"
+        "scrubHint": "Mantén pulsado y arrastra"
     }
 }

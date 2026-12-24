@@ -4893,11 +4893,11 @@
     },
     "wrapped": {
         "name": "Dojo Wrapped",
-        "navNew": "NEW",
+        "navNew": "NOUVEAU",
         "coverOwner": "{name}, ton {year} au Dojo",
         "coverVisitor": "Le {year} de {name} au Dojo",
-        "coverLineOwner": "Your {year} in the Dojo",
-        "coverLineVisitor": "{year} in the Dojo",
+        "coverLineOwner": "Ton {year} au Dojo",
+        "coverLineVisitor": "{year} au Dojo",
         "tapToStart": "Touche pour commencer",
         "lead": {
             "timeOwner": "Cette année, tu t'es entraîné pendant",
@@ -4918,17 +4918,17 @@
             "graduationsVisitor": "Cohortes validées par {name}",
             "styleOwner": "Ton style d'entraînement",
             "styleVisitor": "Le style d'entraînement de {name}",
-            "clockOwner": "On the clock",
-            "clockVisitor": "{name} on the clock",
-            "runOwner": "Your longest run",
-            "runVisitor": "{name}'s longest run"
+            "clockOwner": "Ton temps à la pendule",
+            "clockVisitor": "Le temps de {name} à la pendule",
+            "runOwner": "Ta plus longue série",
+            "runVisitor": "La plus longue série de {name}"
         },
         "timePercentile": "Plus de temps d'entraînement que {percent}% des membres actifs du Dojo",
-        "timeSayOwner": "You trained for {time} this year.",
-        "timeSayVisitor": "{name} trained for {time} this year.",
+        "timeSayOwner": "Cette année, ton entraînement a duré {time}.",
+        "timeSayVisitor": "Cette année, l’entraînement de {name} a duré {time}.",
         "monthTime": "{time} d'entraînement",
-        "monthBestOwner": "{time} of training, your biggest month",
-        "monthBestVisitor": "{time} of training, {name}'s biggest month",
+        "monthBestOwner": "{time} d’entraînement, ton meilleur mois",
+        "monthBestVisitor": "{time} d’entraînement, le meilleur mois de {name}",
         "focus": "{category} représentait {percent}% de l'entraînement de cette année",
         "pointsPercentile": "Plus de points Dojo que {percent}% des membres actifs du Dojo",
         "wins": "Victoires",
@@ -4978,23 +4978,23 @@
         "metaDescription": "Une année d’entraînement, de parties et de classement.",
         "metaGateDescription": "Une histoire à faire défiler sur une année au Dojo.",
         "clock": {
-            "fastOwner": "You play fast.",
-            "fastVisitor": "{name} plays fast.",
-            "slowOwner": "You take your time.",
-            "slowVisitor": "{name} takes time.",
-            "fastBody": "On average, faster than the ideal clock curve in long games.",
-            "slowBody": "On average, slower than the ideal clock curve in long games.",
-            "rating": "time management rating",
-            "games": "{count, plural, =1 {game with a clock} other {games with a clock}}",
-            "again": "Play it again",
-            "cardFast": "Plays fast",
-            "cardSlow": "Takes time",
-            "cardLabel": "On the clock"
+            "fastOwner": "Tu joues vite.",
+            "fastVisitor": "{name} joue vite.",
+            "slowOwner": "Tu prends ton temps.",
+            "slowVisitor": "{name} prend son temps.",
+            "fastBody": "En moyenne, plus vite que la courbe de temps idéale dans les parties longues.",
+            "slowBody": "En moyenne, plus lentement que la courbe de temps idéale dans les parties longues.",
+            "rating": "note de gestion du temps",
+            "games": "{count, plural, =1 {partie avec pendule} other {parties avec pendule}}",
+            "again": "Rejouer",
+            "cardFast": "Joue vite",
+            "cardSlow": "Prend son temps",
+            "cardLabel": "À la pendule"
         },
         "run": {
-            "label": "{count, plural, =1 {month in a row} other {months in a row}}",
-            "sentence": "{from} to {to}, an hour or more of training every month"
+            "label": "{count, plural, =1 {mois de suite} other {mois de suite}}",
+            "sentence": "{from} à {to}, une heure d’entraînement ou plus chaque mois"
         },
-        "scrubHint": "Hold and drag to read"
+        "scrubHint": "Maintiens et fais glisser"
     }
 }

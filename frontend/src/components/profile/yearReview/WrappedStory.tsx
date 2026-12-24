@@ -326,7 +326,13 @@ export function WrappedStory({
                 minutes: Number(values?.minutes ?? 0),
             });
         });
-    const close = () => router.push(`/profile/${encodeURIComponent(username)}`);
+    // A profile needs a sign-in. The postmortem is public.
+    const close = () => {
+        const profile = `/profile/${encodeURIComponent(username)}`;
+        router.push(
+            auth.status === AuthStatus.Authenticated ? profile : `${profile}/postmortem/${year}`,
+        );
+    };
     const step = (direction: 'next' | 'back') =>
         setPlace((current) => {
             const to = stepStory(current.index, slides.length, direction);
