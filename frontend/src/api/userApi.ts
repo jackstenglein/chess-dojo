@@ -13,9 +13,14 @@ import { DateTime } from 'luxon';
 import { FollowerEntry } from '../database/follower';
 import { Graduation } from '../database/graduation';
 import { UserStatistics } from '../database/statistics';
-import { TimelineEntry } from '../database/timeline';
+import { TimelineEntry, TimelineStudyInfo } from '../database/timeline';
 import { User, UserSummary } from '../database/user';
 import { axiosService } from './axiosService';
+
+export interface UpdateUserOptions {
+    /** Lets the request continue after the page unloads. */
+    keepalive?: boolean;
+}
 
 /**
  * UserApiContextType provides an API for interacting with the current signed-in user.
@@ -76,9 +81,14 @@ export interface UserApiContextType {
      * updateUser applies the given updates to the current signed-in user.
      * @param update The updates to apply.
      * @param autopickCohort Whether to automatically pick a cohort for the user based on the rating system and username.
+     * @param options Set `keepalive` to let the request continue after the page unloads.
      * @returns An AxiosResponse containing the updated user in the data field.
      */
-    updateUser: (update: Partial<User>, autopickCohort?: boolean) => Promise<AxiosResponse<User>>;
+    updateUser: (
+        update: Partial<User>,
+        autopickCohort?: boolean,
+        options?: UpdateUserOptions,
+    ) => Promise<AxiosResponse<User>>;
 
     /**
      * resetUserProgress clears the current user's training plan progress.
@@ -442,6 +452,7 @@ export async function searchUsers(query: string, fields: string[], startKey?: st
  * @param update The updates to apply.
  * @param callback A callback function to invoke with the update after it has succeeded on the backend.
  * @param autopickCohort Whether to automatically pick a cohort for the user based on the rating system and username.
+ * @param options Set `keepalive` to let the request continue after the page unloads.
  * @returns An AxiosResponse containing the updated user in the data field.
  */
 export async function updateUser(
@@ -449,6 +460,7 @@ export async function updateUser(
     update: Partial<User>,
     callback: (update: Partial<User>) => void,
     autopickCohort?: boolean,
+    options?: UpdateUserOptions,
 ) {
     const result = await axiosService.put<User>(`/user`, update, {
         headers: {
@@ -458,6 +470,8 @@ export async function updateUser(
             autopickCohort,
         },
         functionName: 'updateUser',
+        // Only the fetch adapter supports keepalive.
+        ...(options?.keepalive ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : {}),
     });
     callback(result.data);
     return result;
@@ -504,6 +518,16 @@ export interface UpdateUserProgressRequest {
     date: DateTime | null;
     /** The user's optional comments for the progress update. */
     notes: string;
+    /** Study items included in this progress update. */
+    studyInfo?: TimelineStudyInfo;
+}
+
+/**
+ * A progress response can predate a local pause. Only GET /user should sync the timer.
+ */
+function withoutClock(user: User): Partial<User> {
+    const { timerSeconds, timerStartedAt, timerTaskId, ...rest } = user;
+    return rest;
 }
 
 /**
@@ -531,7 +555,7 @@ export async function updateUserProgress(
             functionName: 'updateUserProgress',
         },
     );
-    callback(result.data.user);
+    callback(withoutClock(result.data.user));
     return result;
 }
 
@@ -564,7 +588,7 @@ export async function updateUserTimeline(
         },
         functionName: 'updateUserTimeline',
     });
-    callback(result.data);
+    callback(withoutClock(result.data));
     return result;
 }
 

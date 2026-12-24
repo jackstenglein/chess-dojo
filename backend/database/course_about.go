@@ -34,6 +34,10 @@ func trimmedAnswers(items []string) []string {
 	return out
 }
 
+func (f CourseAboutField) HasAttribution() bool {
+	return f.Author != "" || f.SourceLabel != "" || f.SourceURL != ""
+}
+
 // Canonical preserves custom order and hidden or renamed questions even without
 // answers. It returns nil for an unanswered guide with all defaults.
 func (a *CourseAbout) Canonical() *CourseAbout {
@@ -50,6 +54,9 @@ func (a *CourseAbout) Canonical() *CourseAbout {
 		seen[f.Key] = true
 		f.Title = strings.TrimSpace(f.Title)
 		f.Text = strings.TrimSpace(f.Text)
+		f.Author = strings.TrimSpace(f.Author)
+		f.SourceLabel = strings.TrimSpace(f.SourceLabel)
+		f.SourceURL = strings.TrimSpace(f.SourceURL)
 		f.Steps = trimmedAnswers(f.Steps)
 		f.Outcomes = trimmedAnswers(f.Outcomes)
 		var refs []CourseReference
@@ -61,7 +68,8 @@ func (a *CourseAbout) Canonical() *CourseAbout {
 			}
 		}
 		f.References = refs
-		meaningful = meaningful || f.Title != "" || f.Hidden || f.Text != "" || len(f.Steps) > 0 || len(f.Outcomes) > 0 || len(refs) > 0
+		meaningful = meaningful || f.Title != "" || f.Hidden || f.Text != "" || f.HasAttribution() ||
+			len(f.Steps) > 0 || len(f.Outcomes) > 0 || len(refs) > 0
 		fields = append(fields, f)
 	}
 	for _, key := range CourseAboutKeys {

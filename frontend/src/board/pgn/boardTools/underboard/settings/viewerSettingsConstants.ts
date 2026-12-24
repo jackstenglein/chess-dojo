@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 export const CoordinateSizeKey = 'coordinateSize';
 
 export enum CoordinateSize {
@@ -41,4 +43,20 @@ export function getPgnTextFontSx(size: PgnTextFontSize): PgnTextFontSx {
  */
 export function scalePgnRem(rem: number): string {
     return `calc(${rem}rem * var(--pgn-text-font-scale, 1))`;
+}
+
+/** Inline comments default to a smaller font than moves. */
+export const inlineCommentFontSize = `var(--pgn-inline-comment-font-size, ${scalePgnRem(0.75)})`;
+
+/**
+ * Overrides the viewer setting so moves and comments share one font size.
+ * Headings and move numbers scale with the moves.
+ * @param size The text size in px, at the default browser font size.
+ */
+export function getPgnTextSizeStyle(size: number) {
+    return {
+        // Moves and the game comment are 0.875rem (14px) at scale 1.
+        '--pgn-text-font-scale': size / 14,
+        '--pgn-inline-comment-font-size': `${size / 16}rem`,
+    } as CSSProperties;
 }

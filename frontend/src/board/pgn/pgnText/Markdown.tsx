@@ -4,7 +4,10 @@ import { Box, Link, Stack, SxProps, Typography, useTheme } from '@mui/material';
 import { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { scalePgnRem } from '../boardTools/underboard/settings/viewerSettingsConstants';
+import {
+    inlineCommentFontSize,
+    scalePgnRem,
+} from '../boardTools/underboard/settings/viewerSettingsConstants';
 import { ChessContext, useChess } from '../PgnBoard';
 
 const allowedElements = [
@@ -186,7 +189,8 @@ function Text(props: {
                 color: 'text.secondary',
                 p: props.p || '6px',
                 whiteSpace: 'pre-line',
-                fontSize: props.fontSize ?? scalePgnRem(props.inline ? 0.75 : 0.875),
+                fontSize:
+                    props.fontSize ?? (props.inline ? inlineCommentFontSize : scalePgnRem(0.875)),
                 ...sx,
                 wordBreak: 'break-word',
             }}

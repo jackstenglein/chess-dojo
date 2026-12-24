@@ -1,10 +1,11 @@
 import { Event, EventType } from '@jackstenglein/chess';
 import { Divider, Paper, Stack } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { commentTarget, InlineCommentInput, useInlineComment } from '../InlineCommentEditor';
 
 import { useChess } from '../PgnBoard';
 import Markdown from './Markdown';
+import { MoveTextSlot } from './MoveTextSlot';
 
 const GameComment = () => {
     const { chess } = useChess();
@@ -28,17 +29,21 @@ const GameComment = () => {
         }
     }, [chess, setForceRender]);
 
+    const slot = use(MoveTextSlot);
+    const field = slot?.move === null ? slot.field : undefined;
+    const text = chess?.pgn.gameComment.comment;
+
     if (target && !target.move)
         return <InlineCommentInput key={`${editing?.move?.ply}-${editing?.type}`} />;
 
-    if (!chess?.pgn.gameComment.comment || chess.pgn.gameComment.comment.trim() === '[#]') {
+    if (!field && (!text || text.trim() === '[#]')) {
         return null;
     }
 
     return (
         <Paper elevation={3} sx={{ boxShadow: 'none', color: 'text.secondary', borderRadius: 0 }}>
             <Stack>
-                <Markdown text={chess.pgn.gameComment.comment.trim()} />
+                {field ?? (text && <Markdown text={text.trim()} />)}
                 <Divider sx={{ width: 1 }} />
             </Stack>
         </Paper>
