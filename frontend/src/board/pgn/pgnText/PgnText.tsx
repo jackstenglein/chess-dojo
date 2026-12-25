@@ -3,6 +3,7 @@ import { UnpublishedGameBanner } from '@/components/games/edit/UnpublishedGameBa
 import { UnsavedGameBanner } from '@/components/games/edit/UnsavedGameBanner';
 import useGame from '@/context/useGame';
 import { useLightMode } from '@/style/useLightMode';
+import { MY_GAMES_DIRECTORY_ID } from '@jackstenglein/chess-dojo-common/src/database/directory';
 import { Box, Card, Stack } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Resizable, ResizeCallbackData } from 'react-resizable';
@@ -74,9 +75,12 @@ const PgnTextBody = () => {
 export function PgnTextBanners() {
     const { unsaved, game, isOwner } = useGame();
 
+    // Games kept elsewhere, such as studies, are usually unpublished on purpose.
+    const isInMyGames = game?.directories?.includes(`${game.owner}/${MY_GAMES_DIRECTORY_ID}`);
+
     return (
         <>
-            {game?.unlisted && isOwner && <UnpublishedGameBanner dismissable />}
+            {game?.unlisted && isOwner && isInMyGames && <UnpublishedGameBanner dismissable />}
             {unsaved && <UnsavedGameBanner dismissable />}
             <SaveAllVariationsButton />
         </>
