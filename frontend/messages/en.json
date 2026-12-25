@@ -4834,7 +4834,8 @@
         "open": "Open",
         "new": "NEW",
         "manage": "Manage cards",
-        "markRead": "Mark as read"
+        "markRead": "Mark as read",
+        "markAllRead": "Mark all as read"
     },
     "starterPlanSwitch": {
         "title": "Switch to the Starter Plan?",

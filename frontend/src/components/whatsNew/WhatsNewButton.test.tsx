@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     isAdmin: false,
     cards: [] as unknown[],
     unreadCount: 0,
+    markSeen: vi.fn(),
     markAllSeen: vi.fn(),
     track: vi.fn((_: unknown) => Promise.resolve({ data: {} })),
 }));
@@ -26,7 +27,8 @@ vi.mock('./useWhatsNew', async (importOriginal) => ({
         cards: mocks.cards,
         loading: false,
         error: false,
-        lastSeen: '',
+        isUnread: () => true,
+        markSeen: mocks.markSeen,
         unreadCount: mocks.unreadCount,
         markAllSeen: mocks.markAllSeen,
         retry: vi.fn(),
@@ -38,6 +40,7 @@ afterEach(() => {
     mocks.isAdmin = false;
     mocks.cards = [];
     mocks.unreadCount = 0;
+    mocks.markSeen.mockClear();
     mocks.markAllSeen.mockClear();
     mocks.track.mockClear();
 });
@@ -59,7 +62,7 @@ describe('WhatsNewButton', () => {
         expect(screen.queryByTestId('whats-new-manage')).toBeNull();
     });
 
-    it('keeps new cards unread until the member presses Mark as read', () => {
+    it('keeps new cards unread until the member marks them read', () => {
         mocks.cards = [
             {
                 type: 'WHATS_NEW',
@@ -77,6 +80,11 @@ describe('WhatsNewButton', () => {
 
         expect(screen.getByText('New: Dojo Rush trainer')).toBeInTheDocument();
         expect(screen.getByText('NEW')).toBeInTheDocument();
+        expect(mocks.markSeen).not.toHaveBeenCalled();
+        expect(mocks.markAllSeen).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByTestId('whats-new-mark-card-read'));
+        expect(mocks.markSeen).toHaveBeenCalledWith('1');
         expect(mocks.markAllSeen).not.toHaveBeenCalled();
 
         fireEvent.click(screen.getByTestId('whats-new-mark-read'));
