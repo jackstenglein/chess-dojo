@@ -3,6 +3,7 @@
 import { recordDojoDrillsEvents } from '@/api/dojoDrillsApi';
 import { useAuth } from '@/auth/Auth';
 import { Box } from '@mui/material';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { UsageQueue } from './usageQueue';
 
@@ -15,19 +16,23 @@ const FLUSH_MS = 15_000;
  */
 export function DojoDrillsFrame({ src }: { src: string }) {
     const frame = useRef<HTMLIFrameElement>(null);
+    const router = useRouter();
     const username = useAuth().user?.username;
 
     useEffect(() => {
         if (!username) return;
         const queue = new UsageQueue(username, (events) => recordDojoDrillsEvents({ events }));
         const flush = () => void queue.flush();
-        const onMessage = (e: MessageEvent<{ source?: string; event?: unknown } | null>) => {
+        const onMessage = (
+            e: MessageEvent<{ source?: string; event?: unknown; home?: boolean } | null>,
+        ) => {
             if (
                 e.origin === window.location.origin &&
                 e.source === frame.current?.contentWindow &&
                 e.data?.source === 'dojo-drills'
             ) {
-                queue.add(e.data.event);
+                if (e.data.home) router.push('/tests');
+                else queue.add(e.data.event);
             }
         };
         // Leaving the page: the app's last events arrive just after it is hidden.
@@ -44,7 +49,7 @@ export function DojoDrillsFrame({ src }: { src: string }) {
             clearInterval(timer);
             flush();
         };
-    }, [username]);
+    }, [username, router]);
 
     // The app is opened once the member is known, so its first event is not missed.
     return username ? (

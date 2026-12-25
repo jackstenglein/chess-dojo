@@ -1,88 +1,105 @@
-import { ExamCard } from '@/components/exams/ExamCard';
+import { GREEN_PUZZLE_PIECE } from '@/components/exams/paperPictures';
+import { PuzzleTile, PuzzleTiles } from '@/components/exams/PuzzleTile';
 import { PuzzleBaseCard } from '@/components/puzzles/base/PuzzleBaseCard';
-import { KingIcon, QueenIcon, RookIcon } from '@/style/ChessIcons';
-import { Bolt, EmojiEvents, Hardware, Visibility, VisibilityOff } from '@mui/icons-material';
-import { Chip, Container, Grid, Typography } from '@mui/material';
+import { Box, Container, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 
 /**
  * Renders a simple landing page that directs users to the different types of exams
- * (tactics, polgar, endgame, etc).
+ * (tactics, polgar, endgame, etc) and drills.
  */
 export default function ExamLandingPage() {
     const t = useTranslations('exams.landing');
     return (
         <Container maxWidth='lg' sx={{ py: 5 }}>
-            <Typography variant='h5' sx={{ mb: 2 }}>
-                {t('tacticsTrainers')}
-            </Typography>
-            <Grid container rowSpacing={2} columnSpacing={2}>
-                <ExamCard
+            <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
+                <Box
+                    component='svg'
+                    viewBox={GREEN_PUZZLE_PIECE.viewBox}
+                    aria-hidden
+                    sx={{ width: 72, height: 72 }}
+                >
+                    {GREEN_PUZZLE_PIECE.shapes}
+                </Box>
+                <Typography variant='h5' sx={{ fontWeight: 600 }}>
+                    {t('tacticsTrainers')}
+                </Typography>
+            </Stack>
+            <PuzzleTiles>
+                <PuzzleTile
                     name={t('puzzleRush')}
-                    description={t('allRatings')}
                     href='/puzzles/rush'
-                    icon={Bolt}
-                    badge={<Chip label={t('beta')} color='success' />}
+                    picture='rush'
+                    color='#c2410c'
+                    badge={t('beta')}
                 />
-
-                <ExamCard
+                <PuzzleTile
                     name={t('tacticsForger')}
-                    description={t('allRatings')}
                     href='/tactics-forger'
-                    icon={Hardware}
-                    badge={<Chip label={t('beta')} color='success' />}
+                    picture='forger'
+                    color='#4a566b'
+                    badge={t('beta')}
                 />
-
-                <ExamCard
+                <PuzzleTile
                     name={t('checkmatePuzzles')}
-                    description={t('allRatings')}
                     href='/puzzles/checkmate'
-                    icon={KingIcon}
+                    picture='cagedKing'
+                    color='#a82a35'
                 />
-
-                <ExamCard
+                <PuzzleTile
                     name={t('tacticsTests')}
-                    description={t('allRatings')}
                     href='/tests/tactics'
-                    icon={QueenIcon}
+                    picture='queen'
+                    color='#2458b8'
                 />
-
-                <ExamCard
+                <PuzzleTile
                     name={t('endgameTests')}
-                    description={t('allRatings')}
                     href='/tests/endgame'
-                    icon={RookIcon}
+                    picture='king'
+                    color='#0f766e'
                 />
-
                 <PuzzleBaseCard />
-            </Grid>
+            </PuzzleTiles>
 
-            <Typography variant='h5' sx={{ mt: 5, mb: 2 }}>
-                {t('drills')}
-            </Typography>
-            <Grid container rowSpacing={2} columnSpacing={2}>
-                <ExamCard
-                    name='Visualization Training'
-                    description={t('allRatings')}
-                    href='/dojo-drills'
-                    icon={VisibilityOff}
-                    badge={<Chip label={t('beta')} color='success' />}
+            <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mt: 4, mb: 1.5 }}>
+                <Box
+                    component='img'
+                    src='/static/dojo-drills/pawn.png'
+                    alt=''
+                    sx={{ width: 64, height: 64 }}
                 />
-
-                <ExamCard
+                <Typography variant='h5' sx={{ fontWeight: 600 }}>
+                    {t('drills')}
+                </Typography>
+            </Stack>
+            <PuzzleTiles>
+                <PuzzleTile
+                    name='Blindfold Puzzles'
+                    href='/dojo-drills?drill=puzzles'
+                    picture='blindfoldKnight'
+                    color='#7a3fc4'
+                    badge={t('beta')}
+                />
+                <PuzzleTile
+                    name='Opponent’s Resource'
+                    href='/dojo-drills?drill=resource'
+                    picture='slippingKing'
+                    color='#1f7a4d'
+                    badge={t('beta')}
+                />
+                <PuzzleTile
                     name={t('squareColorDrill')}
-                    description={t('allRatings')}
                     href='/puzzles/square-colors'
-                    icon={Visibility}
+                    picture='mysterySquare'
+                    color='#ad2c7a'
                 />
-
-                <ExamCard
-                    name='Mate in One Visualization Drill'
-                    description='All Ratings'
+                <PuzzleTile
+                    name='Mate in One Trainer'
                     href='/puzzles/mate-in-one'
-                    icon={EmojiEvents}
+                    picture='target'
+                    color='#946100'
                 />
-            </Grid>
+            </PuzzleTiles>
         </Container>
     );
 }
