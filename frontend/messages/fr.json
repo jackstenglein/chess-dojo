@@ -4838,7 +4838,8 @@
         "open": "Ouvrir",
         "new": "NOUVEAU",
         "manage": "Gérer les cartes",
-        "markRead": "Marquer comme lu"
+        "markRead": "Marquer comme lu",
+        "markAllRead": "Tout marquer comme lu"
     },
     "starterPlanSwitch": {
         "title": "Passer au plan de démarrage ?",
