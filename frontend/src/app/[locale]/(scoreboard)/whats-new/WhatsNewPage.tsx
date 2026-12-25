@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 /** Lists every active What's New card. */
 export function WhatsNewPage() {
     const t = useTranslations('whatsNew');
-    const { cards, loading, error, lastSeen, unreadCount, markAllSeen } = useWhatsNew();
+    const { cards, loading, error, isUnread, unreadCount, markSeen, markAllSeen } = useWhatsNew();
 
     if (loading) {
         return <LoadingPage />;
@@ -25,7 +25,7 @@ export function WhatsNewPage() {
                 <Typography variant='h5'>{t('title')}</Typography>
                 {unreadCount > 0 && (
                     <Button startIcon={<DoneAllIcon />} onClick={markAllSeen}>
-                        {t('markRead')}
+                        {t('markAllRead')}
                     </Button>
                 )}
             </Stack>
@@ -34,7 +34,7 @@ export function WhatsNewPage() {
             ) : !cards?.length ? (
                 <Typography color='text.secondary'>{t('empty')}</Typography>
             ) : (
-                <WhatsNewList cards={cards} lastSeen={lastSeen} />
+                <WhatsNewList cards={cards} isUnread={isUnread} onMarkRead={markSeen} />
             )}
         </Container>
     );
