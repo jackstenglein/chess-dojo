@@ -261,7 +261,12 @@ async function deleteTimelineEntry(game: Game, id: string) {
     }
 }
 
-async function updateDirectories(newGame: Game, oldGame: Game) {
+/**
+ * Copies the game's details to the directories containing it, if any of the details changed.
+ * @param newGame The game after the update.
+ * @param oldGame The game before the update.
+ */
+export async function updateDirectories(newGame: Game, oldGame: Game) {
     if (!newGame.directories?.length) {
         console.log('No directories to update.');
         return;
@@ -273,6 +278,7 @@ async function updateDirectories(newGame: Game, oldGame: Game) {
         newGame.headers.WhiteElo === oldGame.headers.WhiteElo &&
         newGame.headers.BlackElo === oldGame.headers.BlackElo &&
         newGame.headers.Result === oldGame.headers.Result &&
+        newGame.headers.Date === oldGame.headers.Date &&
         newGame.unlisted === oldGame.unlisted
     ) {
         console.log('No changes to game directory information, skipping update of directories.');

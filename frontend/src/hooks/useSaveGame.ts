@@ -2,8 +2,9 @@
 
 import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
-import { EditGameResponse, isGame } from '@/api/gameApi';
+import { CreateGameResponse, isGame } from '@/api/gameApi';
 import { Request, useRequest } from '@/api/Request';
+import { useFolderError } from '@/components/games/edit/FolderErrorSnackbar';
 import useGame from '@/context/useGame';
 import { Game } from '@/database/game';
 import { useRouter } from '@/hooks/useRouter';
@@ -33,11 +34,13 @@ export default function useSaveGame(): UseSaveGameFields {
     );
     const { game, updatedAtRef } = useGame();
     const router = useRouter();
+    const { showFolderError } = useFolderError();
 
     const createGame = async (createReq: CreateGameRequest, onNavigate?: () => void) => {
         request.onStart();
         try {
             const response = await api.createGame(createReq);
+            showFolderError(response.data);
             onCreateGame(createReq, response.data, router, onNavigate);
 
             if (isGame(response.data)) {
@@ -87,7 +90,7 @@ export default function useSaveGame(): UseSaveGameFields {
 
 function onCreateGame(
     req: CreateGameRequest,
-    data: Game | EditGameResponse,
+    data: CreateGameResponse,
     router: AppRouterInstance,
     onNavigate?: () => void,
 ) {
@@ -106,7 +109,7 @@ function onCreateGame(
         const urlSafeId = game.id.replaceAll('?', '%3F');
         let newUrl = `/games/${game.cohort.replaceAll('+', '%2B')}/${urlSafeId}`;
 
-        if (req.directory) {
+        if (req.directory && !data.directoryError) {
             newUrl += `?directory=${req.directory.id}&directoryOwner=${req.directory.owner}`;
         }
 
