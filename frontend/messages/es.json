@@ -4834,7 +4834,8 @@
         "open": "Abrir",
         "new": "NUEVO",
         "manage": "Gestionar tarjetas",
-        "markRead": "Marcar como leído"
+        "markRead": "Marcar como leído",
+        "markAllRead": "Marcar todo como leído"
     },
     "starterPlanSwitch": {
         "title": "¿Cambiar al Plan de Inicio?",

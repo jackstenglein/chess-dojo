@@ -31,13 +31,14 @@ const POPOVER_LIMIT = 5;
 /** The navbar button that opens the What's New cards. Sits next to the notifications button. */
 export function WhatsNewButton() {
     const t = useTranslations('whatsNew');
-    const { cards, loading, error, lastSeen, unreadCount, markAllSeen, retry } = useWhatsNew();
+    const { cards, loading, error, isUnread, unreadCount, markSeen, markAllSeen, retry } =
+        useWhatsNew();
     // Admins get a shortcut to edit, hide and delete the cards.
     const isAdmin = isSiteContentAdmin(useAuth().user);
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
     // Opening the box does not mark anything read: the badge stays until the member
-    // presses Mark as read. Cards stay listed either way.
+    // marks one or all of the cards read. Cards stay listed either way.
     const handleOpen = (event: React.MouseEvent<HTMLElement>) => {
         setAnchorEl(event.currentTarget);
         if (error) {
@@ -81,7 +82,7 @@ export function WhatsNewButton() {
                                 onClick={markAllSeen}
                                 data-testid='whats-new-mark-read'
                             >
-                                {t('markRead')}
+                                {t('markAllRead')}
                             </Button>
                         )}
                     </Stack>
@@ -98,7 +99,12 @@ export function WhatsNewButton() {
                             {t('empty')}
                         </Typography>
                     ) : (
-                        <WhatsNewList cards={shown} lastSeen={lastSeen} onDone={handleClose} />
+                        <WhatsNewList
+                            cards={shown}
+                            isUnread={isUnread}
+                            onMarkRead={markSeen}
+                            onDone={handleClose}
+                        />
                     )}
                     {(hasMore || isAdmin) && (
                         <>
