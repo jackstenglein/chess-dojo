@@ -23,7 +23,7 @@ vi.mock('@aws-sdk/client-dynamodb', async () => {
     };
 });
 
-import { applyUpdate } from './update';
+import { applyUpdate, updateDirectories } from './update';
 
 function makeGame(overrides: Partial<Game> = {}): Game {
     return {
@@ -187,5 +187,30 @@ describe('applyUpdate', () => {
             publicMessage:
                 'Invalid request: game not found or you do not have permission to update it',
         });
+    });
+});
+
+describe('updateDirectories', () => {
+    beforeEach(() => {
+        mockSend.mockReset();
+        mockSend.mockResolvedValue({});
+    });
+
+    const oldGame = makeGame({ directories: ['test-user/mygames'] });
+
+    it('updates the directories when only the date changes', async () => {
+        const newGame = { ...oldGame, headers: { ...oldGame.headers, Date: '2025.06.18' } };
+
+        await updateDirectories(newGame, oldGame);
+
+        expect(mockSend).toHaveBeenCalledOnce();
+        const [statement] = mockSend.mock.calls[0][0].input.Statements;
+        expect(statement.Parameters[0].M.date).toEqual({ S: '2025.06.18' });
+        expect(statement.Parameters.slice(1)).toEqual([{ S: 'test-user' }, { S: 'mygames' }]);
+    });
+
+    it('does nothing when no listed details change', async () => {
+        await updateDirectories({ ...oldGame, pgn: '1. d4 *' }, oldGame);
+        expect(mockSend).not.toHaveBeenCalled();
     });
 });
