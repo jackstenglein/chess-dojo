@@ -2,6 +2,10 @@ import { useNotifications } from '@/api/cache/Cache';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import NotificationButton from '@/components/notifications/NotificationButton';
+import { showLoudEntry } from '@/components/profile/yearReview/entryVisibility';
+import { recapYear } from '@/components/profile/yearReview/recapYear';
+import { useWrappedStatus } from '@/components/profile/yearReview/useWrappedStatus';
+import { WRAPPED_EXTRA, wrappedNavItem } from '@/components/profile/yearReview/wrappedNavItem';
 import { WhatsNewButton, WhatsNewMenuItem } from '@/components/whatsNew/WhatsNewButton';
 import { getConfig } from '@/config';
 import { hasCreatedProfile } from '@/database/user';
@@ -573,9 +577,17 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
     const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
     const auth = useAuth();
     const t = useTranslations('navbar');
+    const tWrapped = useTranslations('wrapped');
+    const now = new Date();
+    const wrappedStatus = useWrappedStatus(
+        auth.status === AuthStatus.Authenticated ? auth.user?.username : undefined,
+        recapYear(now),
+    );
+    const showWrapped = showLoudEntry(wrappedStatus, now);
 
     // Every width here is 40px more than before for the What's New button.
-    const showAll = useMediaQuery('(min-width:1540px)');
+    // The Wrapped item takes another 180px when every item shows.
+    const showAll = useMediaQuery(showWrapped ? '(min-width:1720px)' : '(min-width:1540px)');
     const hide2 = useMediaQuery('(min-width:1381px)');
     const hide3 = useMediaQuery('(min-width:1257px)');
     const hide4 = useMediaQuery('(min-width:1040px)');
@@ -589,24 +601,28 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
     const showNotifications = useMediaQuery('(min-width:567px)');
     const showProfileDropdown = useMediaQuery('(min-width:542px)');
 
-    const startItems = allStartItems(
+    const baseStartItems = allStartItems(
         (item: string) => setOpenItems((v) => ({ ...v, [item]: !(v[item] || false) })),
         t,
     );
+    const startItems = showWrapped
+        ? [wrappedNavItem(tWrapped('name'), tWrapped('navNew')), ...baseStartItems]
+        : baseStartItems;
+    const headerExtra = showWrapped ? WRAPPED_EXTRA : 0;
 
     let startItemCount = 0;
     if (showAll) {
         startItemCount = startItems.length;
     } else if (hide2) {
-        startItemCount = startItems.length - 2;
+        startItemCount = startItems.length - 2 - headerExtra;
     } else if (hide3) {
-        startItemCount = startItems.length - 3;
+        startItemCount = startItems.length - 3 - headerExtra;
     } else if (hide4) {
-        startItemCount = startItems.length - 4;
+        startItemCount = startItems.length - 4 - headerExtra;
     } else if (hide5) {
-        startItemCount = startItems.length - 5;
+        startItemCount = startItems.length - 5 - headerExtra;
     } else if (hide6) {
-        startItemCount = startItems.length - 6;
+        startItemCount = startItems.length - 6 - headerExtra;
     }
     startItemCount = Math.max(0, startItemCount);
 

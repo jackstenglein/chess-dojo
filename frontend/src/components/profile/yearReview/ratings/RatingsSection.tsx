@@ -1,9 +1,12 @@
 import { RatingSystem, formatRatingSystem } from '@/database/user';
 import { YearReviewRatingData } from '@/database/yearReview';
-import { Stack, Typography } from '@mui/material';
+import { Box, Stack } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { ReactNode } from 'react';
+import { PostmortemSection, SectionTitle } from '../PageParts';
+import { readReviewEndDate } from '../reviewEnd';
 import { SectionProps } from '../section';
+import { DOJO } from '../wrapped/tokens';
 import RatingCard from './RatingCard';
 
 const RatingsSection = ({ review }: SectionProps) => {
@@ -15,14 +18,9 @@ const RatingsSection = ({ review }: SectionProps) => {
         : undefined;
 
     const bold = (chunks: ReactNode) => (
-        <Typography
-            component='span'
-            sx={{
-                fontWeight: '800',
-            }}
-        >
+        <Box component='strong' sx={{ fontWeight: 600, color: DOJO.white }}>
             {chunks}
-        </Typography>
+        </Box>
     );
 
     function getDescription(system: RatingSystem, data: YearReviewRatingData): React.ReactNode {
@@ -50,86 +48,37 @@ const RatingsSection = ({ review }: SectionProps) => {
         }
     }
 
+    if (!preferred) {
+        return <PostmortemSection title={t('intro')} lead={t('noRatings')} />;
+    }
+
+    const others = Object.entries(review.ratings || {}).filter(
+        ([system]) => system !== preferred[0],
+    );
+    const card = (system: string, data: YearReviewRatingData) => (
+        <RatingCard
+            key={system}
+            cohort={review.currentCohort}
+            system={system as RatingSystem}
+            data={data}
+            period={review.period}
+            endDate={readReviewEndDate(review)}
+        />
+    );
+
     return (
-        <Stack
-            sx={{
-                alignItems: 'center',
-            }}
+        <PostmortemSection
+            title={t('intro')}
+            lead={getDescription(preferred[0] as RatingSystem, preferred[1])}
         >
-            <Typography
-                variant='h6'
-                sx={{
-                    fontWeight: '800',
-                    fontSize: 'clamp(16px,3vw,32px)',
-                    textAlign: 'center',
-                }}
-            >
-                {t('intro')}
-            </Typography>
-
-            {preferred ? (
-                <>
-                    <Typography
-                        sx={{
-                            my: 5,
-                            fontSize: 'clamp(16px,18px,30px)',
-                            textAlign: 'center',
-                        }}
-                    >
-                        {getDescription(preferred[0] as RatingSystem, preferred[1])}
-                    </Typography>
-
-                    <RatingCard
-                        cohort={review.currentCohort}
-                        system={preferred[0] as RatingSystem}
-                        data={preferred[1]}
-                        period={review.period}
-                    />
-
-                    <Typography
-                        sx={{
-                            my: 5,
-                            fontSize: 'clamp(16px,18px,30px)',
-                            textAlign: 'center',
-                        }}
-                    >
-                        {t('otherRatingsIntro')}
-                    </Typography>
-
-                    <Stack
-                        spacing={5}
-                        sx={{
-                            width: 1,
-                        }}
-                    >
-                        {Object.entries(review.ratings || {}).map(([system, data]) => {
-                            if (system === preferred[0]) {
-                                return null;
-                            }
-                            return (
-                                <RatingCard
-                                    key={system}
-                                    cohort={review.currentCohort}
-                                    system={system as RatingSystem}
-                                    data={data}
-                                    period={review.period}
-                                />
-                            );
-                        })}
-                    </Stack>
-                </>
-            ) : (
-                <Typography
-                    sx={{
-                        my: 5,
-                        fontSize: 'clamp(16px,18px,30px)',
-                        textAlign: 'center',
-                    }}
-                >
-                    {t('noRatings')}
-                </Typography>
-            )}
-        </Stack>
+            {card(preferred[0], preferred[1])}
+            {others.length > 0 ? (
+                <Stack spacing={6} sx={{ mt: { xs: 7, md: 10 } }}>
+                    <SectionTitle>{t('otherRatingsIntro')}</SectionTitle>
+                    {others.map(([system, data]) => card(system, data))}
+                </Stack>
+            ) : null}
+        </PostmortemSection>
     );
 };
 

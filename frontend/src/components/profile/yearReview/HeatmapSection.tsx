@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Heatmap } from '../info/Heatmap';
 import { getBlockSize, MIN_BLOCK_SIZE } from '../info/HeatmapCard';
 import { DEFAULT_WORK_GOAL } from '../trainingPlan/workGoal';
+import { heatmapMaxDate } from './reviewEnd';
 import { SectionProps } from './section';
 
 const endDateByPeriod: Record<string, string> = {
@@ -37,7 +38,7 @@ function Section({ review }: SectionProps) {
             blockSize={blockSize}
             description={`in ${review.period}`}
             minDate={`${review.period}-01-01`}
-            maxDate={endDateByPeriod[review.period]}
+            maxDate={heatmapMaxDate(review.period, endDateByPeriod, review)}
             workGoalHistory={[{ date: '', workGoal: DEFAULT_WORK_GOAL }]}
             slotProps={{
                 weekdayLabelPaper: {

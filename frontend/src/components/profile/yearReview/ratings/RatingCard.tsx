@@ -1,32 +1,36 @@
 import { getChartData, getMemberLink } from '@/components/profile/stats/RatingCard';
 import { RatingHistoryChart } from '@/components/profile/stats/RatingHistoryChart';
+import { ratingEndLabel } from '@/components/profile/yearReview/reviewEnd';
 import { RatingSystem, formatRatingSystem, getNormalizedRating, isCustom } from '@/database/user';
 import { YearReviewRatingData } from '@/database/yearReview';
-import { ArrowDownward, ArrowUpward, Help, OpenInNew } from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    Grid,
-    Link,
-    Stack,
-    Tooltip,
-    Typography,
-} from '@mui/material';
-import { useTranslations } from 'next-intl';
+import { OpenInNew } from '@mui/icons-material';
+import { Box, Link, Stack } from '@mui/material';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import { PostmortemStat, StatList } from '../PageParts';
+import { formatPercentile } from '../Percentiles';
+import { DOJO } from '../wrapped/tokens';
+import { BODY_FAMILY, bodySx, condensedSx } from '../wrapped/type';
 
 interface RatingCardProps {
     cohort: string;
     system: RatingSystem;
     data: YearReviewRatingData;
     period: string;
+    /** Set when the review carries an end date. Otherwise the card uses its year map. */
+    endDate?: string | null;
 }
 
-const RatingCard: React.FC<RatingCardProps> = ({ cohort, system, data, period }) => {
+const RatingCard: React.FC<RatingCardProps> = ({
+    cohort,
+    system,
+    data,
+    period,
+    endDate = null,
+}) => {
     const t = useTranslations('profile.yearReview.ratingCard');
     const tRating = useTranslations('enums.ratingSystem');
+    const locale = useLocale();
     const endDateByPeriod = useMemo<Record<string, string>>(
         () => ({
             '2025': t('endDate2025'),
@@ -35,6 +39,13 @@ const RatingCard: React.FC<RatingCardProps> = ({ cohort, system, data, period })
         }),
         [t],
     );
+    const endLabel = ratingEndLabel(
+        period,
+        endDateByPeriod,
+        endDate,
+        t('endOfPeriod', { period }),
+        locale,
+    );
     const historyData = useMemo(() => {
         const historyData = getChartData(
             data.history,
@@ -42,7 +53,7 @@ const RatingCard: React.FC<RatingCardProps> = ({ cohort, system, data, period })
             t('ratingChartLabel'),
         );
         const year = parseInt(period);
-        const endDate = `${year + 1}-01-07`;
+        const chartEnd = `${year + 1}-01-07`;
 
         let startIdx =
             historyData[0]?.data.findIndex((v) => v.date.toISOString() >= `${period}-01-01`) - 1;
@@ -51,7 +62,7 @@ const RatingCard: React.FC<RatingCardProps> = ({ cohort, system, data, period })
         }
 
         let lastIdx: number | undefined = historyData[0]?.data.findIndex(
-            (v) => v.date.toISOString() >= endDate,
+            (v) => v.date.toISOString() >= chartEnd,
         );
         if (lastIdx < 0) {
             lastIdx = undefined;
@@ -61,409 +72,86 @@ const RatingCard: React.FC<RatingCardProps> = ({ cohort, system, data, period })
         return historyData;
     }, [data, period, t]);
 
+    const change = t('change');
+    const stats: PostmortemStat[] = [
+        { label: t('jan1', { period }), value: data.startRating },
+        { label: endLabel, value: data.currentRating.value },
+        {
+            label: change,
+            value: data.ratingChange > 0 ? `+${data.ratingChange}` : data.ratingChange,
+        },
+    ];
+    if (!isCustom(system)) {
+        const name = formatRatingSystem(system, tRating);
+        stats.push(
+            {
+                label: t('normalized'),
+                value: Math.round(getNormalizedRating(data.currentRating.value, system)),
+                help: t('normalizedTooltip'),
+            },
+            {
+                label: t('percentile'),
+                value: formatPercentile(data.currentRating.percentile),
+                help: data.isPreferred
+                    ? t('percentileTooltipPreferred')
+                    : t('percentileTooltipNonPreferred', { system: name }),
+            },
+            {
+                label: t('cohortPercentile'),
+                value: formatPercentile(data.currentRating.cohortPercentile),
+                help: data.isPreferred
+                    ? t('cohortPercentileTooltipPreferred', { cohort })
+                    : t('cohortPercentileTooltipNonPreferred', { cohort, system: name }),
+            },
+        );
+    }
+
     return (
-        <Card variant='outlined' sx={{ width: 1 }}>
-            <CardContent>
-                <Stack
-                    direction='row'
-                    sx={{
-                        justifyContent: 'space-between',
-                    }}
-                >
-                    <Stack>
-                        <Typography variant='h6'>{formatRatingSystem(system, tRating)}</Typography>
-                        <Stack
-                            direction='row'
-                            sx={{
-                                alignItems: 'center',
-                                mb: 2,
-                            }}
-                        >
-                            {Boolean(data.username) && (
-                                <>
-                                    <Typography
-                                        variant='subtitle1'
-                                        sx={{
-                                            color: 'text.secondary',
-                                        }}
-                                    >
-                                        {data.username}
-                                    </Typography>
-                                    <Link
-                                        target='_blank'
-                                        rel='noopener noreferrer'
-                                        href={getMemberLink(system, data.username)}
-                                    >
-                                        <OpenInNew
-                                            color='primary'
-                                            sx={{
-                                                fontSize: '1rem',
-                                                ml: '3px',
-                                                mt: '4px',
-                                            }}
-                                        />
-                                    </Link>
-                                </>
-                            )}
-                        </Stack>
-                    </Stack>
-
-                    {data.isPreferred && (
-                        <Chip label={t('preferred')} variant='outlined' color='success' />
-                    )}
-                </Stack>
-
-                <Grid
-                    container
-                    rowSpacing={2}
-                    sx={{
-                        alignItems: 'center',
-                    }}
-                >
-                    <Grid
-                        size={{
-                            xs: 6,
-                            sm: 4,
-                            md: 'grow',
-                        }}
+        <Box sx={{ width: 1, pt: 3, borderTop: `1px solid ${DOJO.hairline}` }}>
+            <Stack direction='row' sx={{ alignItems: 'baseline', flexWrap: 'wrap', gap: 1.5 }}>
+                <Box component='h3' sx={{ ...condensedSx, fontSize: { xs: 28, md: 32 } }}>
+                    {formatRatingSystem(system, tRating)}
+                </Box>
+                {data.username ? (
+                    <Link
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        href={getMemberLink(system, data.username)}
                         sx={{
-                            display: 'flex',
-                            justifyContent: { xs: 'start', sm: 'center' },
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            fontFamily: BODY_FAMILY,
+                            fontSize: 18,
+                            color: '#90caf9',
                         }}
                     >
-                        <Stack
-                            sx={{
-                                alignItems: { xs: 'start', sm: 'center' },
-                            }}
-                        >
-                            <Typography
-                                variant='caption'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
-                                {t('jan1', { period })}
-                            </Typography>
-
-                            <Typography
-                                sx={{
-                                    fontSize: '2.25rem',
-                                    lineHeight: 1,
-                                    fontWeight: 'bold',
-                                }}
-                            >
-                                {data.startRating}
-                            </Typography>
-                        </Stack>
-                    </Grid>
-
-                    <Grid
-                        size={{
-                            xs: 6,
-                            sm: 4,
-                            md: 'grow',
-                        }}
-                        sx={{
-                            display: 'flex',
-                            justifyContent: { xs: 'end', sm: 'center' },
-                        }}
-                    >
-                        <Stack
-                            sx={{
-                                alignItems: { xs: 'end', sm: 'center' },
-                            }}
-                        >
-                            <Typography
-                                variant='caption'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
-                                {endDateByPeriod[period]}
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontSize: '2.25rem',
-                                    lineHeight: 1,
-                                    fontWeight: 'bold',
-                                }}
-                            >
-                                {data.currentRating.value}
-                            </Typography>
-                        </Stack>
-                    </Grid>
-
-                    <Grid
-                        size={{
-                            xs: 6,
-                            sm: 4,
-                            md: 'grow',
-                        }}
-                        sx={{
-                            display: 'flex',
-                            justifyContent: { xs: 'start', sm: 'center' },
-                        }}
-                    >
-                        <Stack
-                            sx={{
-                                alignItems: { xs: 'start', sm: 'center' },
-                            }}
-                        >
-                            <Typography
-                                variant='caption'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
-                                {t('change')}
-                            </Typography>
-
-                            <Stack
-                                direction='row'
-                                sx={{
-                                    alignItems: 'start',
-                                }}
-                            >
-                                {data.ratingChange >= 0 ? (
-                                    <ArrowUpward
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            fontWeight: 'bold',
-                                            mt: '-3px',
-                                        }}
-                                        color='success'
-                                    />
-                                ) : (
-                                    <ArrowDownward
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            fontWeight: 'bold',
-                                            mt: '-3px',
-                                        }}
-                                        color='error'
-                                    />
-                                )}
-
-                                <Typography
-                                    sx={{
-                                        fontSize: '2.25rem',
-                                        lineHeight: 1,
-                                        fontWeight: 'bold',
-                                    }}
-                                    color={data.ratingChange >= 0 ? 'success' : 'error'}
-                                >
-                                    {Math.abs(data.ratingChange)}
-                                </Typography>
-                            </Stack>
-                        </Stack>
-                    </Grid>
-
-                    {!isCustom(system) && (
-                        <>
-                            <Grid
-                                size={{
-                                    xs: 6,
-                                    sm: 4,
-                                    md: 'grow',
-                                }}
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: { xs: 'end', sm: 'center' },
-                                }}
-                            >
-                                <Stack
-                                    sx={{
-                                        alignItems: { xs: 'end', sm: 'center' },
-                                    }}
-                                >
-                                    <Stack
-                                        spacing={0.5}
-                                        direction='row'
-                                        sx={{
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        <Typography
-                                            variant='caption'
-                                            sx={{
-                                                color: 'text.secondary',
-                                            }}
-                                        >
-                                            {t('normalized')}
-                                        </Typography>
-                                        <Tooltip title={t('normalizedTooltip')}>
-                                            <Help
-                                                fontSize='inherit'
-                                                sx={{
-                                                    color: 'text.secondary',
-                                                }}
-                                            />
-                                        </Tooltip>
-                                    </Stack>
-
-                                    <Typography
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            lineHeight: 1,
-                                            fontWeight: 'bold',
-                                        }}
-                                    >
-                                        {Math.round(
-                                            getNormalizedRating(data.currentRating.value, system),
-                                        )}
-                                    </Typography>
-                                </Stack>
-                            </Grid>
-
-                            <Grid
-                                size={{
-                                    xs: 6,
-                                    sm: 4,
-                                    md: 'grow',
-                                }}
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: { xs: 'start', sm: 'center' },
-                                }}
-                            >
-                                <Stack
-                                    sx={{
-                                        alignItems: { xs: 'start', sm: 'center' },
-                                    }}
-                                >
-                                    <Stack
-                                        spacing={0.5}
-                                        direction='row'
-                                        sx={{
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        <Typography
-                                            variant='caption'
-                                            sx={{
-                                                color: 'text.secondary',
-                                            }}
-                                        >
-                                            {t('percentile')}
-                                        </Typography>
-                                        <Tooltip
-                                            title={
-                                                data.isPreferred
-                                                    ? t('percentileTooltipPreferred')
-                                                    : t('percentileTooltipNonPreferred', {
-                                                          system: formatRatingSystem(
-                                                              system,
-                                                              tRating,
-                                                          ),
-                                                      })
-                                            }
-                                        >
-                                            <Help
-                                                fontSize='inherit'
-                                                sx={{
-                                                    color: 'text.secondary',
-                                                }}
-                                            />
-                                        </Tooltip>
-                                    </Stack>
-
-                                    <Typography
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            lineHeight: 1,
-                                            fontWeight: 'bold',
-                                        }}
-                                    >
-                                        {Math.round(10 * data.currentRating.percentile) / 10}%
-                                    </Typography>
-                                </Stack>
-                            </Grid>
-
-                            <Grid
-                                size={{
-                                    xs: 6,
-                                    sm: 4,
-                                    md: 'grow',
-                                }}
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: { xs: 'end', sm: 'center' },
-                                }}
-                            >
-                                <Stack
-                                    sx={{
-                                        alignItems: { xs: 'end', sm: 'center' },
-                                    }}
-                                >
-                                    <Stack
-                                        spacing={0.5}
-                                        direction='row'
-                                        sx={{
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        <Typography
-                                            variant='caption'
-                                            sx={{
-                                                color: 'text.secondary',
-                                            }}
-                                        >
-                                            {t('cohortPercentile')}
-                                        </Typography>
-                                        <Tooltip
-                                            title={
-                                                data.isPreferred
-                                                    ? t('cohortPercentileTooltipPreferred', {
-                                                          cohort,
-                                                      })
-                                                    : t('cohortPercentileTooltipNonPreferred', {
-                                                          cohort,
-                                                          system: formatRatingSystem(
-                                                              system,
-                                                              tRating,
-                                                          ),
-                                                      })
-                                            }
-                                        >
-                                            <Help
-                                                fontSize='inherit'
-                                                sx={{
-                                                    color: 'text.secondary',
-                                                }}
-                                            />
-                                        </Tooltip>
-                                    </Stack>
-
-                                    <Typography
-                                        sx={{
-                                            fontSize: '2.25rem',
-                                            lineHeight: 1,
-                                            fontWeight: 'bold',
-                                        }}
-                                    >
-                                        {Math.round(10 * data.currentRating.cohortPercentile) / 10}%
-                                    </Typography>
-                                </Stack>
-                            </Grid>
-                        </>
-                    )}
-                </Grid>
-
-                <Stack>
-                    <Box
-                        sx={{
-                            height: 300,
-                            mt: 2,
-                        }}
-                    >
-                        <RatingHistoryChart
-                            data={historyData[0]?.data ?? []}
-                            label={historyData[0]?.label}
-                        />
+                        {data.username}
+                        <OpenInNew sx={{ fontSize: 16 }} />
+                    </Link>
+                ) : null}
+                {data.isPreferred ? (
+                    <Box component='span' sx={{ ...bodySx, fontSize: 15 }}>
+                        {t('preferred')}
                     </Box>
-                </Stack>
-            </CardContent>
-        </Card>
+                ) : null}
+            </Stack>
+            <Box sx={{ mt: 3 }}>
+                <StatList stats={stats} accent={data.ratingChange > 0 ? change : ''} />
+            </Box>
+            <Box
+                sx={{
+                    height: 300,
+                    mt: 3,
+                    '& .MuiLineElement-root, & .MuiLineChart-line': { stroke: DOJO.white },
+                }}
+            >
+                <RatingHistoryChart
+                    data={historyData[0]?.data ?? []}
+                    label={historyData[0]?.label}
+                />
+            </Box>
+        </Box>
     );
 };
 
