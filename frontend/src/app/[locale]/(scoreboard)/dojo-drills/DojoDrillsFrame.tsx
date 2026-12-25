@@ -51,7 +51,7 @@ export function DojoDrillsFrame({ src }: { src: string }) {
         <Box
             component='iframe'
             ref={frame}
-            title='Blindfold Training'
+            title='Visualization Training'
             src={src}
             sx={{
                 display: 'block',

@@ -122,7 +122,7 @@ export function DojoDrillsUsage() {
                 direction='row'
                 sx={{ mb: 3, gap: 2, flexWrap: 'wrap', justifyContent: 'space-between' }}
             >
-                <Typography variant='h5'>Blindfold Training usage</Typography>
+                <Typography variant='h5'>Visualization Training usage</Typography>
                 <ToggleButtonGroup
                     exclusive
                     size='small'

@@ -2,7 +2,7 @@ import { DojoDrillsFrame } from './DojoDrillsFrame';
 import { DOJO_DRILLS_VERSION } from './version';
 
 /**
- * Dojo Drills, called Blindfold Training on the site: Blindfold Puzzles and Opponent's Resource, a self-contained static app in
+ * Dojo Drills, called Visualization Training on the site: Blindfold Puzzles and Opponent's Resource, a self-contained static app in
  * public/static/dojo-drills/<version>, shown under the site navbar. The version folder changes
  * on every export, so the long-lived cache on /static never serves an old copy.
  */

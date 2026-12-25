@@ -62,7 +62,7 @@ export default function ExamLandingPage() {
             </Typography>
             <Grid container rowSpacing={2} columnSpacing={2}>
                 <ExamCard
-                    name='Blindfold Training'
+                    name='Visualization Training'
                     description={t('allRatings')}
                     href='/dojo-drills'
                     icon={VisibilityOff}
