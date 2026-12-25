@@ -84,6 +84,9 @@ main{max-width:1180px;margin:0 auto;padding:28px 32px 80px}
 .pc{position:absolute;inset:0;background:center/cover no-repeat;animation:fade .18s ease-out;pointer-events:none}
 .pc.out{opacity:0;transition:opacity .25s ease-out}
 .board.peeking .pc,.board.glance .pc{animation:none}
+/* The first puzzle: the pieces fade in and out behind the pop-up, then fade in and out once more for the real look. */
+.board.demo .pc{animation:demo 4s ease-in-out infinite}@keyframes demo{0%,6%,94%,100%{opacity:0}32%,68%{opacity:1}}
+.board.soft .pc{animation:softin .6s ease-out}@keyframes softin{from{opacity:0}}.board.soft .pc.out{transition-duration:.6s}
 @keyframes fade{from{opacity:0;transform:scale(.85)}}
 .board-next{display:flex;gap:8px;margin-top:12px}
 .board-next .btn{flex:1 1 auto;border-radius:14px}
@@ -300,6 +303,7 @@ body.hubbed #gear,body.anl #gear,#gear[hidden]{display:none}@media(max-width:600
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* The longer name goes on two lines beside the logo on phones. */
 @media(max-width:430px){body.hubbed .brand img{flex:none}body.hubbed #brand{width:min-content;white-space:normal;line-height:1.1}}
+body.only.home #front{display:none!important}
 </style>
 </head>
 <body>
@@ -6520,7 +6524,7 @@ const GLANCE_FADE=250;let glanceT=0;
 function endGlance(fade){if(!S.glance)return false;S.glance=false;S.seenMs=performance.now()-S.t0;S.lookMs=Math.min(S.look,S.seenMs);clearTimeout(glanceT);$("board").classList.remove("glance");
   if(!S.show&&!S.peeking){const ps=[...$("board").querySelectorAll(".pc")];
     if(!fade)for(const p of ps)p.remove();
-    else{for(const p of ps){p.style.animation="none";p.classList.add("out")}setTimeout(()=>{for(const p of ps)p.remove()},GLANCE_FADE)}}
+    else{for(const p of ps){p.style.animation="none";p.classList.add("out")}setTimeout(()=>{for(const p of ps)p.remove()},S.soft?600:GLANCE_FADE)}}S.soft=false;
   return true}
 // Listen reads the position out: who is to play, facing up the board, then that side’s pieces, then the other side’s, one at a time: king, queen, rooks, bishops, knights, then pawns from the a-file.
 let VO=null;
@@ -6549,7 +6553,7 @@ async function read(L){hush();const me=VO={on:[]};showListen();
 function load(){
   closePromo();hush();
   P=S.queue[S.idx];G=new Chess(P.fen);markSeen(P.id);const vis=!!P.bad,badMove=vis&&tryMove(G,P.bad);$("play").classList.toggle("vis",vis);$("board").setAttribute("aria-label",vis?"Chessboard":"Empty chessboard");
-  Object.assign(S,{gen:(S.gen||0)+1,shown:0,queued:null,review:null,ply:0,failMarks:{},peekPen:0,peekMs:0,missed:0,look:lookFor(totals().pp,P.n),lookMs:0,seenMs:0,badPen:0,hinted:false,glance:!vis,view:vis?new Chess(P.fen):null,bad:vis?badMove.san:"",good:"",at:null,edges:S.level===1,lastMv:null,me:G.turn(),side:vis?badMove.color:G.turn(),step:0,sel:null,hint:null,peeks:0,peeking:false,done:false,busy:false,show:vis,marks:{},log:vis?[{san:badMove.san+"?",c:badMove.color,n:1,u:P.bad}]:[],prev:null,t0:performance.now()});if(vis)S.look=0;
+  Object.assign(S,{gen:(S.gen||0)+1,shown:0,queued:null,review:null,ply:0,failMarks:{},peekPen:0,peekMs:0,missed:0,look:lookFor(totals().pp,P.n),lookMs:0,seenMs:0,badPen:0,hinted:false,glance:!vis,demo:false,soft:false,view:vis?new Chess(P.fen):null,bad:vis?badMove.san:"",good:"",at:null,edges:S.level===1,lastMv:null,me:G.turn(),side:vis?badMove.color:G.turn(),step:0,sel:null,hint:null,peeks:0,peeking:false,done:false,busy:false,show:vis,marks:{},log:vis?[{san:badMove.san+"?",c:badMove.color,n:1,u:P.bad}]:[],prev:null,t0:performance.now()});if(vis)S.look=0;
   const first=TUTORIAL&&!store.get("tut",{})[drill],coach=store.get("coach",{})[drill],tour=TUTORIAL&&!vis&&!first&&coach===2;S.coach=vis?first||!!coach:!first&&!!coach;S.grad=false;
   saveLive();setStatus();tip(vis?S.coach?"The arrow is your move. Play the reply.":"The move isn’t shown. Play the reply.":"Take a quick look…");
   render();reserve();fit();
@@ -6560,10 +6564,10 @@ function load(){
   if(!first&&!tour){glance();return}
   // Blindfold: the first puzzle is one pop-up, a flash, and then theirs to solve. The second starts with a tour of the buttons.
   // The pieces wait for "I'm ready", and the clock stops while a pop-up is open.
-  S.glance=false;render();
+  S.glance=false;S.demo=first&&!calm.matches;render();
   // At least two and a half seconds each time here. It does not count toward how long the next flashes are: the timer has its length once glance() has run.
   const flash=()=>{const usual=S.look;S.look=Math.max(usual,2500);S.glance=true;S.t0=performance.now();tip("Take a quick look…");render();glance();S.look=usual};
-  if(first)lesson([["board","Memorize the position",`The pieces show up for a moment, then disappear. The <b>list of pieces</b> stays, and you can look at it any time to figure out the position. Find ${COLOR[S.me]}’s best move!`,"I’m ready"]],()=>{coachStep(2);flash()});
+  if(first)lesson([["board","Memorize the position",`The pieces show up for a moment, then disappear. The <b>list of pieces</b> stays, and you can look at it any time to figure out the position. Find ${COLOR[S.me]}’s best move!`,"I’m ready"]],()=>{coachStep(2);S.demo=false;S.soft=true;flash()});
   else lesson([
       ["pos","You’re allowed to look here","This list shows where every piece is. Use it to figure out the position, or press the headphones to hear it. Both are free.","Next"],
       ["peek","Still stuck?","Hold this to see the pieces again. The time you look counts as board time.","Next"],
@@ -6673,10 +6677,10 @@ function renderBoard(){
     const f=flip?7-col:col,r=flip?row+1:8-row,sq=FILES[f]+r,light=(f+r)%2===0;
     const cls=["sq",light?"l":"d"];if(S.view&&!S.done&&S.view.get(sq)?.color===S.me)cls.push("can");if(S.marks[sq])cls.push(S.marks[sq]);
     let inner="";
-    if(S.show||S.peeking||S.glance){const p=B.get(sq);if(p)inner+=pieceHtml(p)}
+    if(S.show||S.peeking||S.glance||S.demo){const p=B.get(sq);if(p)inner+=pieceHtml(p)}
     h+=`<button class="${cls.join(" ")}" data-sq="${sq}" aria-label="${sq}">${inner}</button>`;
   }
-  const b=$("board");b.innerHTML=h;if(D){D.over=null;if(D.moving)sqEl(D.from)?.classList.add("from");moveGhost()}b.classList.toggle("theirs",seen());b.classList.toggle("peeking",S.peeking);b.classList.toggle("glance",S.glance);drawArrow();paint();
+  const b=$("board");b.innerHTML=h;if(D){D.over=null;if(D.moving)sqEl(D.from)?.classList.add("from");moveGhost()}b.classList.toggle("theirs",seen());b.classList.toggle("peeking",S.peeking);b.classList.toggle("glance",S.glance);b.classList.toggle("demo",!!S.demo);b.classList.toggle("soft",!!S.soft);drawArrow();paint();
   const o=[0,1,2,3,4,5,6,7];
   $("frame").classList.toggle("edges",S.level===1);$("play").classList.toggle("co",S.level===1);
   $("ranks").innerHTML=o.map(i=>`<span>${flip?i+1:8-i}</span>`).join("");
@@ -7018,7 +7022,7 @@ $("pager").addEventListener("click",e=>{const b=e.target.closest("button");if(b)
 $("pips").addEventListener("click",e=>{const i=[...$("pips").children].indexOf(e.target.closest(".pip"));if(i>=0)showPuzzle(i)});
 $("again").addEventListener("click",()=>start(S.mode));
 $("nextset").addEventListener("click",()=>{if(S.after)start(S.after)});
-$("tohome").addEventListener("click",showHome);$("front").addEventListener("click",showHub);$("back").addEventListener("click",()=>!$("an").hidden?closeAn():$("home").hidden?showHome():showHub());
+$("tohome").addEventListener("click",showHome);$("front").addEventListener("click",()=>ONLY?showHome():showHub());document.body.classList.toggle("only",!!ONLY);$("back").addEventListener("click",()=>!$("an").hidden?closeAn():$("home").hidden?showHome():showHub());
 $("hub").addEventListener("click",e=>{const b=e.target.closest("[data-drill]");if(b)openDrill(b.dataset.drill)});
 function go(g){if(g==="resume")resume();else{const [n,k]=g.split("-").map(Number);start({n,k})}}
 $("home").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||swiped)return;const d=b.dataset;
