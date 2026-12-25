@@ -1,13 +1,20 @@
 import { ExamCard } from '@/components/exams/ExamCard';
 import { PuzzleBaseCard } from '@/components/puzzles/base/PuzzleBaseCard';
 import { KingIcon, QueenIcon, RookIcon } from '@/style/ChessIcons';
-import { Bolt, EmojiEvents, Hardware, Visibility, VisibilityOff } from '@mui/icons-material';
+import {
+    Bolt,
+    EmojiEvents,
+    Hardware,
+    Shield,
+    Visibility,
+    VisibilityOff,
+} from '@mui/icons-material';
 import { Box, Chip, Container, Grid, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 
 /**
  * Renders a simple landing page that directs users to the different types of exams
- * (tactics, polgar, endgame, etc).
+ * (tactics, polgar, endgame, etc) and drills.
  */
 export default function ExamLandingPage() {
     const t = useTranslations('exams.landing');
@@ -68,10 +75,18 @@ export default function ExamLandingPage() {
             </Stack>
             <Grid container rowSpacing={2} columnSpacing={2}>
                 <ExamCard
-                    name='Dojo Drills'
+                    name='Blindfold Puzzles'
                     description={t('allRatings')}
-                    href='/dojo-drills'
+                    href='/dojo-drills?drill=puzzles'
                     icon={VisibilityOff}
+                    badge={<Chip label={t('beta')} color='success' />}
+                />
+
+                <ExamCard
+                    name='Opponent’s Resource'
+                    description={t('allRatings')}
+                    href='/dojo-drills?drill=resource'
+                    icon={Shield}
                     badge={<Chip label={t('beta')} color='success' />}
                 />
 

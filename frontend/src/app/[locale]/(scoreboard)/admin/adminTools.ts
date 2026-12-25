@@ -3,7 +3,7 @@ import { isSiteContentAdmin } from '@jackstenglein/chess-dojo-common/src/databas
 /** The tools listed on /admin. Those marked juniorAdmin are open to junior admins too. */
 export const ADMIN_TOOLS: { href: string; label: string; juniorAdmin?: boolean }[] = [
     { href: '/admin/stats', label: 'Site Stats' },
-    { href: '/admin/dojo-drills', label: 'Dojo Drills usage' },
+    { href: '/admin/dojo-drills', label: 'Drills usage' },
     { href: '/admin/landing-pages', label: 'Landing pages', juniorAdmin: true },
     { href: '/admin/whats-new', label: "What's New cards", juniorAdmin: true },
     { href: '/admin/banners', label: 'Banners', juniorAdmin: true },

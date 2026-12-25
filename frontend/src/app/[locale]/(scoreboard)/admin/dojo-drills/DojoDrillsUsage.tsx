@@ -122,7 +122,7 @@ export function DojoDrillsUsage() {
                 direction='row'
                 sx={{ mb: 3, gap: 2, flexWrap: 'wrap', justifyContent: 'space-between' }}
             >
-                <Typography variant='h5'>Dojo Drills usage</Typography>
+                <Typography variant='h5'>Drills usage</Typography>
                 <ToggleButtonGroup
                     exclusive
                     size='small'
