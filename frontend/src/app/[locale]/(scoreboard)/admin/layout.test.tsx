@@ -40,6 +40,7 @@ describe('admin pages', () => {
 
     it.each([
         '/admin/stats',
+        '/admin/dojo-drills',
         '/admin/game-review',
         '/admin/blog/new',
         '/admin/courses',
@@ -70,6 +71,6 @@ describe('admin pages', () => {
         cleanup();
         mocks.auth = { user: ADMIN };
         render(<Page />);
-        expect(screen.getAllByRole('link')).toHaveLength(7);
+        expect(screen.getAllByRole('link')).toHaveLength(8);
     });
 });

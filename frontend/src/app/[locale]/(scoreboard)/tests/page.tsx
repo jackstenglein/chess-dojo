@@ -1,8 +1,8 @@
 import { ExamCard } from '@/components/exams/ExamCard';
 import { PuzzleBaseCard } from '@/components/puzzles/base/PuzzleBaseCard';
 import { KingIcon, QueenIcon, RookIcon } from '@/style/ChessIcons';
-import { Bolt, EmojiEvents, Hardware, Visibility } from '@mui/icons-material';
-import { Chip, Container, Grid, Typography } from '@mui/material';
+import { Bolt, EmojiEvents, Hardware, Visibility, VisibilityOff } from '@mui/icons-material';
+import { Box, Chip, Container, Grid, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 
 /**
@@ -57,10 +57,24 @@ export default function ExamLandingPage() {
                 <PuzzleBaseCard />
             </Grid>
 
-            <Typography variant='h5' sx={{ mt: 5, mb: 2 }}>
-                {t('drills')}
-            </Typography>
+            <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mt: 5, mb: 2 }}>
+                <Box
+                    component='img'
+                    src='/static/dojo-drills/pawn.png'
+                    alt=''
+                    sx={{ width: 56, height: 56 }}
+                />
+                <Typography variant='h5'>{t('drills')}</Typography>
+            </Stack>
             <Grid container rowSpacing={2} columnSpacing={2}>
+                <ExamCard
+                    name='Dojo Drills'
+                    description={t('allRatings')}
+                    href='/dojo-drills'
+                    icon={VisibilityOff}
+                    badge={<Chip label={t('beta')} color='success' />}
+                />
+
                 <ExamCard
                     name={t('squareColorDrill')}
                     description={t('allRatings')}
