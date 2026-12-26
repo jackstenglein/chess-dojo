@@ -457,7 +457,11 @@ function getMaxBoardAreaHeight(): number {
     return window.innerHeight - (top ? top + 16 : navbarHeight + margin);
 }
 
-/** Narrow a side panel without changing its height, and give free width to the square board. */
+/**
+ * Resize a side panel without changing its height. A narrowed panel gives the width it frees to
+ * the square board. A widened panel takes the free space beside the board and keeps it, so the
+ * board stays the size the user made it.
+ */
 export function resizeSidePanel(
     sizes: AreaSizes,
     area: 'underboard' | 'pgn',
@@ -472,11 +476,15 @@ export function resizeSidePanel(
     );
     if (sizes.breakpoint === 'xs' || (area === 'underboard' && sizes.breakpoint === 'sm'))
         return next;
+
+    const leftWidth = next.breakpoint === 'md' ? next.underboard.width : 0;
+    const boardSize = Math.min(
+        next.board.width + Math.max(0, sizes[area].width - next[area].width),
+        next.availableWidth - leftWidth - next.pgn.width,
+        next.board.maxWidth,
+    );
     return getNewSizes(
-        {
-            ...next,
-            board: { ...next.board, width: next.board.maxWidth, height: next.board.maxHeight },
-        },
+        { ...next, board: { ...next.board, width: boardSize, height: boardSize } },
         hidePlayerHeaders,
         options,
     );
