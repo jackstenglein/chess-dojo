@@ -214,6 +214,51 @@ it('uses the available vertical space for the board when side panels can fit', (
     expect(sizes.pgn.width).toBeGreaterThanOrEqual(100);
 });
 
+describe('dragging a side panel after making the board smaller', () => {
+    const options = { showPanelControls: true };
+
+    function withSmallerBoard(width: number) {
+        Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            writable: true,
+            value: 900,
+        });
+        const start = getNewSizes(getSizes(width, true, false, options), false, options);
+        const size = start.board.width - 150;
+        return getNewSizes(
+            { ...start, board: { ...start.board, width: size, height: size } },
+            false,
+            options,
+        );
+    }
+
+    for (const width of [1000, 1440, 1800]) {
+        for (const area of ['pgn', 'underboard'] as const) {
+            it(`keeps the ${area} width and the board size in a ${width}px window`, () => {
+                const small = withSmallerBoard(width);
+                const start = small[area].width;
+                let sizes = small;
+                // A drag is many small steps, each limited by the sizes from the one before.
+                for (let step = 1; step <= 10; step++) {
+                    const next = Math.min(start + step * 10, sizes[area].maxWidth);
+                    sizes = resizeSidePanel(sizes, area, next, false, options);
+                }
+                expect(sizes[area].width).toBeCloseTo(start + 100);
+                expect(sizes.board.width).toBe(small.board.width);
+                const other = area === 'pgn' ? 'underboard' : 'pgn';
+                expect(sizes[other].width).toBe(small[other].width);
+            });
+        }
+    }
+
+    it('gives the board only the width a narrowed panel frees', () => {
+        const small = withSmallerBoard(1440);
+        const resized = resizeSidePanel(small, 'pgn', small.pgn.width - 50, false, options);
+        expect(resized.pgn.width).toBeCloseTo(small.pgn.width - 50);
+        expect(resized.board.width).toBeCloseTo(small.board.width + 50);
+    });
+});
+
 describe('large board layout', () => {
     beforeEach(() => {
         Object.defineProperty(window, 'innerHeight', {
