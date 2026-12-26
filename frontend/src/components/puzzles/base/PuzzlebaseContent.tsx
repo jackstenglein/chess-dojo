@@ -696,7 +696,9 @@ function ToolGroup({ label, children }: { label?: string; children: React.ReactN
             direction='row'
             sx={{
                 alignItems: 'center',
-                flexShrink: 0,
+                // On a phone the tools go onto more lines instead of off the side of the screen.
+                flexWrap: 'wrap',
+                minWidth: 0,
                 border: 1,
                 borderColor: 'divider',
                 borderRadius: 2,

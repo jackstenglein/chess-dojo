@@ -72,6 +72,21 @@ export function commonPrefixLen(a: string[], b: string[]): number {
 }
 
 /**
+ * The next line that asks the solver for something new, or undefined if there is none. A line that
+ * is wholly part of one already played (the same defense written twice, or one that stops earlier)
+ * has no move left to find, so it is passed over.
+ */
+export function nextLineToPlay(lines: string[][], current: number): number | undefined {
+    for (let i = current + 1; i < lines.length; i++) {
+        const played = lines
+            .slice(0, i)
+            .some((line) => commonPrefixLen(line, lines[i]) === lines[i].length);
+        if (!played) return i;
+    }
+    return undefined;
+}
+
+/**
  * Total user plies across a puzzle, counting shared prefixes once —
  * the trainer jumps back to the branch point instead of replaying them.
  */

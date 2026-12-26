@@ -31,10 +31,12 @@ import {
     FormControlLabel,
     IconButton,
     LinearProgress,
+    Paper,
     Stack,
     Switch,
     Tooltip,
     Typography,
+    useMediaQuery,
 } from '@mui/material';
 import { alpha, keyframes } from '@mui/material/styles';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,6 +50,7 @@ import {
     countUniqueUserMoves,
     formatClock,
     isExpectedMove,
+    nextLineToPlay,
     ratingForPuzzle,
     solutionPgns,
     TACTICS_PUZZLES,
@@ -62,6 +65,14 @@ import { TrainerSettingsDialog } from './TrainerSettingsDialog';
  */
 const REPLAY_START_MS = 350;
 const REPLAY_REPLY_MS = 550;
+
+/** The windows in which the trainer's panel goes under the board: PgnBoard stacks under 900px. */
+const STACKED_LAYOUT = '(max-width: 963px)';
+
+/** Chessground merges what it is given, so an empty `movable` would leave the old moves playable. */
+function lockBoard(board: BoardApi) {
+    board.set({ movable: { dests: new Map() }, premovable: { enabled: false } });
+}
 
 type Phase = 'idle' | 'solving' | 'puzzleDone' | 'sessionDone';
 
@@ -107,6 +118,11 @@ export interface TacticsTrainerPageProps {
      * puzzles do, or the solver ends it. The count and progress bar are not shown.
      */
     endless?: boolean;
+    /**
+     * Whether more puzzles are on their way. When the solver runs out while they are, the session
+     * waits for them instead of ending.
+     */
+    loadingMore?: boolean;
     /** Details of a finished puzzle, shown above the PGN beside the board. */
     renderPuzzleInfo?: (puzzle: TacticsPuzzle) => ReactNode;
     /** Shown under the PGN beside the board once a puzzle is finished, such as its tags. */
@@ -124,6 +140,7 @@ export function TacticsTrainerPage({
     onPuzzleFinished,
     timeLimitSeconds,
     endless = false,
+    loadingMore = false,
     renderPuzzleDone,
     renderPuzzleInfo,
     renderPuzzleFooter,
@@ -155,7 +172,6 @@ export function TacticsTrainerPage({
     const [plyIndex, setPlyIndex] = useState(0);
     const [attempts, setAttempts] = useState(0);
     const [feedback, setFeedback] = useState<string | null>(null);
-    /** An ALT solution the solver just played, waiting for them to choose what to do next. */
     /** Alternate lines the solver chose to play out, by puzzle. Each is added after the puzzle's own lines. */
     const [altLines, setAltLines] = useState<Record<string, string[]>>({});
     const puzzles = useMemo(
@@ -165,6 +181,7 @@ export function TacticsTrainerPage({
             ),
         [puzzlesProp, altLines],
     );
+    /** An ALT solution the solver just played, waiting for them to choose what to do next. */
     const [altPrompt, setAltPrompt] = useState<string | null>(null);
     const [feedbackKind, setFeedbackKind] = useState<'info' | 'error' | 'success'>('info');
 
@@ -212,11 +229,17 @@ export function TacticsTrainerPage({
     const solvedSoundRef = useRef(solvedSound);
     solvedSoundRef.current = solvedSound;
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const stacked = useMediaQuery(STACKED_LAYOUT);
 
     const chessRef = useRef<Chess | null>(null);
     const boardRef = useRef<BoardApi | null>(null);
     const showGlyphsRef = useRef(false);
     const lockedRef = useRef(false);
+    /**
+     * The last move the trainer put on the board, null at the start of the puzzle. Every move
+     * is played from here, so if anything has moved the board elsewhere the puzzle still goes on.
+     */
+    const positionRef = useRef<Move | null>(null);
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const mistakesRef = useRef(mistakes);
     mistakesRef.current = mistakes;
@@ -240,6 +263,20 @@ export function TacticsTrainerPage({
         if (!recorder || !onPuzzleFinishedRef.current) return;
         if (abandoned && !recorder.hasActivity) return;
         onPuzzleFinishedRef.current(recorder.finish(abandoned));
+    }, []);
+
+    // Read when a line ends, by which time more puzzles may have arrived.
+    const puzzleCountRef = useRef(puzzles.length);
+    puzzleCountRef.current = puzzles.length;
+    const loadingMoreRef = useRef(loadingMore);
+    loadingMoreRef.current = loadingMore;
+
+    /** Plays a move of the puzzle from where the puzzle is, wherever the solver is looking. */
+    const playFromPosition = useCallback((chess: Chess, move: Parameters<Chess['move']>[0]) => {
+        chess.seek(positionRef.current);
+        const moved = chess.move(move);
+        if (moved) positionRef.current = moved;
+        return moved;
     }, []);
 
     const puzzle = puzzles[puzzleIndex];
@@ -317,25 +354,26 @@ export function TacticsTrainerPage({
             const reply = targetLine[replyPly];
             setOpponentThinking(true);
             lockedRef.current = true;
-            board.set({ movable: {}, premovable: { enabled: false } });
+            lockBoard(board);
             setTimeout(() => {
+                let moved: Move | null = null;
                 try {
-                    const moved = chess.move(reply);
-                    if (moved) {
-                        reconcile(chess, board, showGlyphsRef.current, playSound);
-                        if (replyPly + 1 >= targetLine.length) {
-                            finishLineRef.current(chess.isCheckmate());
-                        } else {
-                            setPlyIndex(replyPly + 1);
-                        }
-                    }
-                } finally {
-                    setOpponentThinking(false);
-                    lockedRef.current = false;
+                    moved = playFromPosition(chess, reply);
+                } catch {
+                    // Handled below, like a move that could not be played.
+                }
+                setOpponentThinking(false);
+                lockedRef.current = false;
+                reconcile(chess, board, showGlyphsRef.current, moved ? playSound : undefined);
+                if (!moved || replyPly + 1 >= targetLine.length) {
+                    // A reply that cannot be played ends the line, so the solver is never stuck.
+                    finishLineRef.current(chess.isCheckmate());
+                } else {
+                    setPlyIndex(replyPly + 1);
                 }
             }, delayMs);
         },
-        [playSound, puzzles],
+        [playFromPosition, playSound, puzzles],
     );
 
     /**
@@ -362,27 +400,29 @@ export function TacticsTrainerPage({
             setAttempts(0);
             setFeedback(null);
             setPlyIndex(0);
-            board.set({ movable: {}, premovable: { enabled: false } });
+            lockBoard(board);
             // Only the last of the shared moves is shown being played. The ones before it are
             // already on the board by the time the solver looks.
             const lastShared = targetPly - 1;
             try {
+                positionRef.current = null;
                 chess.seek(null);
                 for (let i = 0; i < lastShared; i++) {
                     // A move that is already in the game is followed, not added a second time.
-                    chess.move(targetLine[i]);
+                    playFromPosition(chess, targetLine[i]);
                 }
             } catch {
                 // Carry on from wherever the game is; the line is the puzzle's own.
             }
             reconcile(chess, board, showGlyphsRef.current);
+            lockBoard(board);
             setPlyIndex(Math.max(0, lastShared));
 
             setTimeout(() => {
                 if (stateRef.current.phase !== 'solving') return;
                 if (targetPly > 0) {
                     try {
-                        chess.move(targetLine[lastShared]);
+                        playFromPosition(chess, targetLine[lastShared]);
                         reconcile(chess, board, showGlyphsRef.current, playSound);
                     } catch {
                         // The line is the puzzle's own, so this should not happen.
@@ -402,7 +442,7 @@ export function TacticsTrainerPage({
                 }
             }, REPLAY_START_MS);
         },
-        [playOpponentReply, playSound],
+        [playFromPosition, playOpponentReply, playSound],
     );
 
     /** Shared transition when the current line is fully played. */
@@ -410,7 +450,8 @@ export function TacticsTrainerPage({
         (mate: boolean) => {
             setEndedInMate((m) => m || mate);
             setLineComplete(true);
-            const isLastLine = lineIndex + 1 >= puzzle.lines.length;
+            const nextIndex = nextLineToPlay(puzzle.lines, lineIndex);
+            const isLastLine = nextIndex === undefined;
             if (isLastLine) reportPuzzle(false);
             setFeedback(null);
             vibrate(mate ? [80, 40, 80, 40, 200] : [80, 40, 120]);
@@ -421,12 +462,12 @@ export function TacticsTrainerPage({
                 if (!isLastLine) {
                     // Jump back to where the next defense diverges instead
                     // of replaying the shared opening moves.
-                    const nextLine = puzzle.lines[lineIndex + 1];
+                    const nextLine = puzzle.lines[nextIndex];
                     const shared = commonPrefixLen(line, nextLine);
                     const chess = chessRef.current;
                     const board = boardRef.current;
                     if (chess && board) {
-                        setLineIndex(lineIndex + 1);
+                        setLineIndex(nextIndex);
                         if (pieceSoundsEnabledRef.current) playWhoosh();
                         replayToBranch(chess, board, nextLine, shared);
                     }
@@ -447,7 +488,9 @@ export function TacticsTrainerPage({
                     const outOfTime =
                         timeLimitSeconds !== undefined && elapsedRef.current >= timeLimitSeconds;
                     if (pieceSoundsEnabledRef.current) playSolvedSound(solvedSoundRef.current);
-                    if (puzzleIndex + 1 < puzzles.length && !outOfTime) {
+                    const morePuzzles =
+                        puzzleIndex + 1 < puzzleCountRef.current || loadingMoreRef.current;
+                    if (morePuzzles && !outOfTime) {
                         setPhase('puzzleDone');
                     } else {
                         setPhase('sessionDone');
@@ -462,13 +505,11 @@ export function TacticsTrainerPage({
             lineIndex,
             puzzle,
             puzzleIndex,
-            puzzles,
             reportPuzzle,
             setRating,
             stopTimer,
             timeLimitSeconds,
             replayToBranch,
-            playOpponentReply,
         ],
     );
     finishLineRef.current = finishLine;
@@ -496,8 +537,20 @@ export function TacticsTrainerPage({
     const handleBoardMove = useCallback(
         (board: BoardApi, chess: Chess, primMove: PrimitiveMove) => {
             const s = stateRef.current;
-            if (s.phase !== 'solving' || lockedRef.current || lineComplete) return;
-            if (s.plyIndex % 2 === 1) return; // opponent's turn — auto-played
+            if (s.phase !== 'solving') return;
+            if (lockedRef.current || lineComplete || s.plyIndex % 2 === 1) {
+                // Not the solver's turn. The board has already moved the piece, so put it back.
+                reconcile(chess, board, showGlyphsRef.current);
+                return;
+            }
+            if (chess.currentMove() !== positionRef.current) {
+                // The board was on another position. Return to the puzzle, at no cost.
+                chess.seek(positionRef.current);
+                reconcile(chess, board, showGlyphsRef.current);
+                setFeedback('Back to the current position. Your move!');
+                setFeedbackKind('info');
+                return;
+            }
 
             const currentLine = puzzles[s.puzzleIndex].lines[s.lineIndex];
             const expected = currentLine[s.plyIndex];
@@ -530,7 +583,7 @@ export function TacticsTrainerPage({
 
             if (isExpectedMove(attempted.san, expected)) {
                 recorderRef.current?.recordCorrect(attempted.san);
-                const moved = chess.move({
+                const moved = playFromPosition(chess, {
                     from: primMove.orig,
                     to: primMove.dest,
                     promotion: primMove.promotion,
@@ -558,12 +611,13 @@ export function TacticsTrainerPage({
                     attempted.san,
                 );
                 lockedRef.current = true;
-                board.set({ movable: {}, premovable: { enabled: false } });
+                lockBoard(board);
                 if (alternate?.kind === 'alt2') {
                     recorderRef.current?.recordAlternate(attempted.san, 'alt2');
                     setFeedback('Good move, but you have a better one!');
                     setFeedbackKind('info');
                     setTimeout(() => {
+                        chess.seek(positionRef.current);
                         reconcile(chess, board, showGlyphsRef.current);
                         lockedRef.current = false;
                     }, 650);
@@ -584,9 +638,8 @@ export function TacticsTrainerPage({
                 playSample('/static/sounds/puzzles_incorrect_move.mp3', incorrectSound);
                 vibrate(120);
                 lockedRef.current = true;
+                lockBoard(board);
                 board.set({
-                    movable: {},
-                    premovable: { enabled: false },
                     drawable: {
                         autoShapes: [
                             { orig: primMove.dest, customSvg: { html: incorrectMoveGlyphHtml } },
@@ -601,12 +654,13 @@ export function TacticsTrainerPage({
                 );
                 setFeedbackKind('error');
                 setTimeout(() => {
+                    chess.seek(positionRef.current);
                     reconcile(chess, board, showGlyphsRef.current);
                     lockedRef.current = false;
                     if (newAttempts >= 2) {
                         // Reveal: play the correct move for the user.
                         try {
-                            const moved = chess.move(expected);
+                            const moved = playFromPosition(chess, expected);
                             if (moved) {
                                 recorderRef.current?.recordCorrect(expected, true);
                                 reconcile(chess, board, showGlyphsRef.current, playSound);
@@ -619,7 +673,15 @@ export function TacticsTrainerPage({
                 }, 650);
             }
         },
-        [advanceAfterUserMove, incorrectSound, lineComplete, playSound, puzzles, resetStreak],
+        [
+            advanceAfterUserMove,
+            incorrectSound,
+            lineComplete,
+            playFromPosition,
+            playSound,
+            puzzles,
+            resetStreak,
+        ],
     );
 
     /** The solver took an ALT solution and chose to look for another move. */
@@ -629,7 +691,10 @@ export function TacticsTrainerPage({
         if (altPrompt) recorderRef.current?.recordAlternate(altPrompt, 'alt');
         setAltPrompt(null);
         setFeedback(null);
-        if (chess && board) reconcile(chess, board, showGlyphsRef.current);
+        if (chess && board) {
+            chess.seek(positionRef.current);
+            reconcile(chess, board, showGlyphsRef.current);
+        }
         lockedRef.current = false;
     }, [altPrompt]);
 
@@ -651,8 +716,7 @@ export function TacticsTrainerPage({
         setFeedback(null);
         lockedRef.current = false;
         try {
-            reconcile(chess, board, showGlyphsRef.current);
-            if (!chess.move(expected)) return;
+            if (!playFromPosition(chess, expected)) return;
             recorderRef.current?.recordCorrect(expected, true);
             puzzleCleanRef.current = false;
             resetStreak();
@@ -661,9 +725,21 @@ export function TacticsTrainerPage({
         } catch {
             setFeedback(null);
         }
-    }, [advanceAfterUserMove, altPrompt, playSound, puzzles, resetStreak]);
+    }, [advanceAfterUserMove, altPrompt, playFromPosition, playSound, puzzles, resetStreak]);
+
+    // The solver is done with the last puzzle there is, and more are being fetched.
+    const waitingForPuzzles = phase === 'puzzleDone' && puzzleIndex + 1 >= puzzles.length;
+
+    useEffect(() => {
+        if (waitingForPuzzles && !loadingMore) {
+            // None came, so that was the last one.
+            setPhase('sessionDone');
+            stopTimer();
+        }
+    }, [waitingForPuzzles, loadingMore, stopTimer]);
 
     const nextPuzzle = useCallback(() => {
+        if (waitingForPuzzles) return;
         if (timeLimitSeconds !== undefined && elapsedRef.current >= timeLimitSeconds) {
             // The clock ran out while the solver was reading the result.
             setPhase('sessionDone');
@@ -680,7 +756,7 @@ export function TacticsTrainerPage({
         setFeedback(null);
         setLastGain(0);
         setPhase('solving');
-    }, [stopTimer, timeLimitSeconds]);
+    }, [stopTimer, timeLimitSeconds, waitingForPuzzles]);
 
     // The space bar goes on to the next puzzle once one is solved. It is taken before the analysis
     // board can use it (to play the engine's move), and left alone in a text field or a dialog.
@@ -765,8 +841,100 @@ export function TacticsTrainerPage({
             ? 0
             : Math.min(100, Math.round((100 * userMovesTotal) / totalUserMoves));
 
+    const nextPuzzleButton = (
+        <Button
+            variant='contained'
+            onClick={nextPuzzle}
+            disabled={waitingForPuzzles}
+            sx={{ minHeight: 48 }}
+        >
+            {waitingForPuzzles ? 'Loading the next puzzle…' : 'Next puzzle'}
+        </Button>
+    );
+
+    const feedbackBox = feedback && (
+        <Box
+            role='status'
+            sx={{
+                borderRadius: 1,
+                px: 1.5,
+                py: 1,
+                color: feedbackKind === 'info' ? undefined : 'common.white',
+                bgcolor:
+                    feedbackKind === 'error'
+                        ? 'error.dark'
+                        : feedbackKind === 'success'
+                          ? 'success.dark'
+                          : 'action.hover',
+            }}
+        >
+            <Typography variant='body2'>{feedback}</Typography>
+            {altPrompt && (
+                <Stack direction='row' sx={{ gap: 1, mt: 1 }}>
+                    <Button size='small' variant='contained' onClick={altTryAgain}>
+                        Try again
+                    </Button>
+                    <Button size='small' variant='outlined' color='inherit' onClick={altShowNext}>
+                        Show next move
+                    </Button>
+                </Stack>
+            )}
+        </Box>
+    );
+
+    // Where the panel sits under the board, what the solver has to read or press next would be off
+    // the screen, so it is kept at the bottom of it instead.
+    const solvedText =
+        puzzleMistakes === 0
+            ? 'Puzzle Solved!'
+            : `Puzzle Solved! ${puzzleMistakes} ${puzzleMistakes === 1 ? 'mistake' : 'mistakes'}`;
+    const bottomBar = !stacked ? null : phase === 'solving' ? (
+        feedbackBox
+    ) : phase === 'puzzleDone' || phase === 'sessionDone' ? (
+        <Stack sx={{ gap: 1 }}>
+            <Typography sx={{ color: 'success.main', fontWeight: 800, textAlign: 'center' }}>
+                {solvedText}
+                {phase === 'sessionDone' && (timeUp ? ' Time’s up.' : ' Session complete.')}
+            </Typography>
+            {phase === 'puzzleDone' ? (
+                nextPuzzleButton
+            ) : (
+                <Button
+                    variant='contained'
+                    onClick={onTrainAgain ?? startSession}
+                    sx={{ minHeight: 48 }}
+                >
+                    Train again
+                </Button>
+            )}
+        </Stack>
+    ) : null;
+
     return (
-        <Container maxWidth={false} sx={{ py: { xs: 2, sm: 4 } }}>
+        <Container
+            maxWidth={false}
+            sx={{ pt: { xs: 2, sm: 4 }, pb: stacked ? 14 : { xs: 2, sm: 4 } }}
+        >
+            {bottomBar && (
+                <Paper
+                    square
+                    elevation={8}
+                    data-testid='trainer-bottom-bar'
+                    sx={{
+                        position: 'fixed',
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        zIndex: 'appBar',
+                        px: 2,
+                        pt: 1.5,
+                        pb: 'calc(12px + env(safe-area-inset-bottom))',
+                        '& > *': { width: 1 },
+                    }}
+                >
+                    {bottomBar}
+                </Paper>
+            )}
             {showConfetti && <ConfettiBurst onDone={() => setShowConfetti(false)} />}
             {settingsOpen && <TrainerSettingsDialog onClose={() => setSettingsOpen(false)} />}
 
@@ -811,11 +979,15 @@ export function TacticsTrainerPage({
                     initialUnderboardTab='tactics'
                     // Once the puzzle is over the board is a normal analysis board.
                     disableEngine={!reviewPgn}
+                    // A stray scroll or key press must not take the solver off the position.
+                    disableNavigation={phase === 'solving'}
                     disableNullMoves={!reviewPgn}
                     onInitialize={(board, chess) => {
                         // Reviewing the finished puzzle is plain analysis: nothing to track.
                         if (reviewPgn) return;
                         chessRef.current = chess;
+                        positionRef.current = null;
+                        lockedRef.current = false;
                         boardRef.current = board;
                         // Solver to move from the start.
                         reconcile(chess, board, showGlyphsRef.current);
@@ -904,13 +1076,7 @@ export function TacticsTrainerPage({
                                             <Stack sx={{ gap: 1.5 }}>
                                                 {phase === 'puzzleDone' ? (
                                                     <>
-                                                        <Button
-                                                            variant='contained'
-                                                            onClick={nextPuzzle}
-                                                            sx={{ minHeight: 48 }}
-                                                        >
-                                                            Next puzzle
-                                                        </Button>
+                                                        {!stacked && nextPuzzleButton}
                                                         {endless && (
                                                             <Button
                                                                 variant='outlined'
@@ -925,12 +1091,14 @@ export function TacticsTrainerPage({
                                                         )}
                                                     </>
                                                 ) : (
-                                                    <Button
-                                                        onClick={onTrainAgain ?? startSession}
-                                                        sx={{ minHeight: 48 }}
-                                                    >
-                                                        Train again
-                                                    </Button>
+                                                    !stacked && (
+                                                        <Button
+                                                            onClick={onTrainAgain ?? startSession}
+                                                            sx={{ minHeight: 48 }}
+                                                        >
+                                                            Train again
+                                                        </Button>
+                                                    )
                                                 )}
                                             </Stack>
                                             <Divider />
@@ -1019,47 +1187,7 @@ export function TacticsTrainerPage({
                                                 )}
                                             </Stack>
 
-                                            {feedback && (
-                                                <Box
-                                                    sx={{
-                                                        borderRadius: 1,
-                                                        px: 1.5,
-                                                        py: 1,
-                                                        bgcolor:
-                                                            feedbackKind === 'error'
-                                                                ? 'error.dark'
-                                                                : feedbackKind === 'success'
-                                                                  ? 'success.dark'
-                                                                  : 'action.hover',
-                                                    }}
-                                                >
-                                                    <Typography variant='body2'>
-                                                        {feedback}
-                                                    </Typography>
-                                                    {altPrompt && (
-                                                        <Stack
-                                                            direction='row'
-                                                            sx={{ gap: 1, mt: 1 }}
-                                                        >
-                                                            <Button
-                                                                size='small'
-                                                                variant='contained'
-                                                                onClick={altTryAgain}
-                                                            >
-                                                                Try again
-                                                            </Button>
-                                                            <Button
-                                                                size='small'
-                                                                variant='outlined'
-                                                                color='inherit'
-                                                                onClick={altShowNext}
-                                                            >
-                                                                Show next move
-                                                            </Button>
-                                                        </Stack>
-                                                    )}
-                                                </Box>
-                                            )}
+                                            {!stacked && feedbackBox}
 
                                             <Divider />
 

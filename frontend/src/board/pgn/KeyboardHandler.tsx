@@ -20,6 +20,13 @@ import {
 } from './boardTools/underboard/settings/ViewerSettings';
 import { solitaireBlocksAction } from './solitaire/solitaireFrontier';
 
+/** The shortcuts that still work when the board is kept on its position. */
+const NON_NAVIGATION_ACTIONS: ShortcutAction[] = [
+    ShortcutAction.ToggleOrientation,
+    ShortcutAction.UnfocusTextField,
+    ShortcutAction.ViewShortcuts,
+];
+
 const SCROLL_THROTTLE_DELAY = 250; // milliseconds
 
 interface KeyboardHandlerProps {
@@ -82,6 +89,10 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
                 keydownMap?.current || {},
             );
             if (!matchedAction) {
+                return;
+            }
+
+            if (config?.disableNavigation && !NON_NAVIGATION_ACTIONS.includes(matchedAction)) {
                 return;
             }
 
@@ -181,7 +192,7 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
     );
 
     const onWheel = useCallback(() => {
-        if (!chess || !board || !scrollToMove) {
+        if (!chess || !board || !scrollToMove || config?.disableNavigation) {
             return;
         }
 
@@ -219,7 +230,7 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
                 );
             }
         };
-    }, [board, chess, scrollToMove, reconcile, solitaire]);
+    }, [board, chess, config?.disableNavigation, scrollToMove, reconcile, solitaire]);
 
     useEffect(() => {
         window.addEventListener('keydown', onKeyDown);

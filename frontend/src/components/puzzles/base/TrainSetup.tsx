@@ -224,7 +224,7 @@ export function TrainSetup({
                     </Typography>
                 </Stack>
 
-                <Paper variant='outlined' sx={{ p: 3 }}>
+                <Paper variant='outlined' sx={{ p: { xs: 2, sm: 3 } }}>
                     <Stack sx={{ gap: 3 }}>
                         <ToggleButtonGroup
                             value={selection.types}
@@ -234,7 +234,7 @@ export function TrainSetup({
                             aria-label='Type of puzzle'
                             sx={{
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(2, 1fr)',
+                                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                                 gap: 1.5,
                             }}
                         >
@@ -253,7 +253,7 @@ export function TrainSetup({
                             aria-label='Phase of the game'
                             sx={{
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(3, 1fr)',
+                                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                                 gap: 1.5,
                             }}
                         >
