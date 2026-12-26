@@ -316,6 +316,8 @@ export function AddPuzzlesDialog({
             <DialogTitle sx={{ fontWeight: 'bold' }}>Add puzzles</DialogTitle>
             <DialogContent>
                 <Tabs
+                    variant='scrollable'
+                    allowScrollButtonsMobile
                     value={tab}
                     onChange={(_, value: Source) => {
                         setTab(value);

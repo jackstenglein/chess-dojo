@@ -437,10 +437,11 @@ const MoveButton: React.FC<MoveButtonProps> = ({
 
     const onClickMove = useCallback(
         (move: Move | null) => {
+            if (config?.disableNavigation) return;
             chess?.seek(move);
             reconcile();
         },
-        [chess, reconcile],
+        [chess, config?.disableNavigation, reconcile],
     );
 
     useEffect(() => {

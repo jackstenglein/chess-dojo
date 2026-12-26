@@ -69,6 +69,7 @@ export function PuzzleTrainerPage({ client = getPuzzlebaseClient() }: PuzzleTrai
     const queued = useRef(0);
     const finished = useRef(0);
     const fetchingMore = useRef(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const noMore = useRef(false);
 
     useEffect(() => {
@@ -190,6 +191,7 @@ export function PuzzleTrainerPage({ client = getPuzzlebaseClient() }: PuzzleTrai
     const topUp = useCallback(async () => {
         if (fetchingMore.current || noMore.current) return;
         fetchingMore.current = true;
+        setLoadingMore(true);
         try {
             let more = await client.train({ ...query.current, exclude: played.current });
             if (more.length === 0) {
@@ -216,6 +218,7 @@ export function PuzzleTrainerPage({ client = getPuzzlebaseClient() }: PuzzleTrai
             // The session carries on with what it has. It tries again after the next puzzle.
         } finally {
             fetchingMore.current = false;
+            setLoadingMore(false);
         }
     }, [client]);
 
@@ -249,6 +252,7 @@ export function PuzzleTrainerPage({ client = getPuzzlebaseClient() }: PuzzleTrai
                     showRating={false}
                     timeLimitSeconds={length === 'unlimited' ? undefined : length * 60}
                     endless
+                    loadingMore={loadingMore}
                     onPuzzleFinished={onPuzzleFinished}
                     renderPuzzleInfo={(puzzle) =>
                         puzzle.info ? (
@@ -337,7 +341,8 @@ export function PuzzleTrainerPage({ client = getPuzzlebaseClient() }: PuzzleTrai
                 onClose={(_, reason) => {
                     if (reason !== 'clickaway') setNotice(undefined);
                 }}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+                // At the top, clear of the trainer's buttons at the bottom of a phone.
+                anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
             >
                 <Alert severity={notice?.severity ?? 'info'} onClose={() => setNotice(undefined)}>
                     {notice?.text}

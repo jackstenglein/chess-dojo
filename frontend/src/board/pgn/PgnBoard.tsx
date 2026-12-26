@@ -50,6 +50,8 @@ interface ChessConfig {
     disableTakebacks?: Color | 'both';
     disableNullMoves?: boolean;
     disableEngine?: boolean;
+    /** Keeps the board on the current position: no stepping through the moves, by any control. */
+    disableNavigation?: boolean;
     showElapsedMoveTimes?: boolean;
 }
 
@@ -152,6 +154,7 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
             disableTakebacks,
             disableNullMoves: disableNullMovesProp,
             disableEngine,
+            disableNavigation,
             showElapsedMoveTimes,
             slots,
             slotProps,
@@ -288,6 +291,7 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                     allowDeleteBefore,
                     disableTakebacks,
                     disableEngine,
+                    disableNavigation,
                     showElapsedMoveTimes,
                 },
                 toggleOrientation,
@@ -321,6 +325,7 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                 slotProps,
                 disableTakebacks,
                 disableEngine,
+                disableNavigation,
                 initKey,
                 showElapsedMoveTimes,
                 solitaire,

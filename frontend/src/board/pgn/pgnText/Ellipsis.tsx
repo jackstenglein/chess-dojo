@@ -3,11 +3,12 @@ import { Button, Grid, Typography } from '@mui/material';
 import { useChess } from '../PgnBoard';
 
 export const Ellipsis = ({ ply, firstMove }: { ply: number; firstMove?: boolean }) => {
-    const { chess } = useChess();
+    const { chess, config } = useChess();
     const reconcile = useReconcile();
 
     const onClick = firstMove
         ? () => {
+              if (config?.disableNavigation) return;
               chess?.seek(null);
               reconcile();
           }

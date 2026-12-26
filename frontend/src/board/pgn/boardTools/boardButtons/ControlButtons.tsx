@@ -24,7 +24,7 @@ const ControlButtons = () => {
         GoToEndButtonBehaviorKey,
         GoToEndButtonBehavior.SingleClick,
     );
-    const { chess, solitaire } = useChess();
+    const { chess, config, solitaire } = useChess();
     const reconcile = useReconcile();
 
     const onClickMove = (move: Move | null) => {
@@ -68,7 +68,7 @@ const ControlButtons = () => {
                 flexWrap: 'wrap',
             }}
         >
-            {goToEndBehavior !== GoToEndButtonBehavior.Hidden && (
+            {!config?.disableNavigation && goToEndBehavior !== GoToEndButtonBehavior.Hidden && (
                 <Tooltip title={t('firstMove')}>
                     <IconButton
                         aria-label={t('firstMoveAria')}
@@ -88,19 +88,23 @@ const ControlButtons = () => {
                 </Tooltip>
             )}
 
-            <Tooltip title={t('previousMove')}>
-                <IconButton aria-label={t('previousMoveAria')} onClick={onPreviousMove}>
-                    <ChevronLeft sx={{ color: 'text.secondary' }} />
-                </IconButton>
-            </Tooltip>
+            {!config?.disableNavigation && (
+                <>
+                    <Tooltip title={t('previousMove')}>
+                        <IconButton aria-label={t('previousMoveAria')} onClick={onPreviousMove}>
+                            <ChevronLeft sx={{ color: 'text.secondary' }} />
+                        </IconButton>
+                    </Tooltip>
 
-            <Tooltip title={t('nextMove')}>
-                <IconButton aria-label={t('nextMoveAria')} onClick={onNextMove}>
-                    <ChevronRight sx={{ color: 'text.secondary' }} />
-                </IconButton>
-            </Tooltip>
+                    <Tooltip title={t('nextMove')}>
+                        <IconButton aria-label={t('nextMoveAria')} onClick={onNextMove}>
+                            <ChevronRight sx={{ color: 'text.secondary' }} />
+                        </IconButton>
+                    </Tooltip>
+                </>
+            )}
 
-            {goToEndBehavior !== GoToEndButtonBehavior.Hidden && (
+            {!config?.disableNavigation && goToEndBehavior !== GoToEndButtonBehavior.Hidden && (
                 <Tooltip title={t('lastMove')}>
                     <IconButton
                         aria-label={t('lastMoveAria')}
