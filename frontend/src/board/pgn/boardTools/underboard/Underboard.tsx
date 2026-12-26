@@ -91,6 +91,8 @@ interface UnderboardProps {
     initialTab?: string;
     resizeData: ResizableData;
     onResize: (width: number, height: number) => void;
+    /** Element whose left edge drags are measured from. Defaults to the panel itself. */
+    dragOrigin?: HTMLElement;
     storageKey?: string;
     explorerStorageKey?: string;
     buttonTestIdPrefix?: string;
@@ -107,6 +109,7 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
             initialTab,
             resizeData,
             onResize,
+            dragOrigin,
             storageKey = 'underboardTab',
             explorerStorageKey,
             buttonTestIdPrefix = '',
@@ -313,6 +316,7 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
                 minConstraints={[resizeData.minWidth, resizeData.minHeight]}
                 maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
                 handle={<ResizeHandle />}
+                draggableOpts={{ offsetParent: dragOrigin }}
             >
                 <Stack
                     sx={{
