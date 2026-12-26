@@ -180,11 +180,13 @@ test('dragging the right panel follows the mouse and keeps the board size', asyn
     };
     const boardHandle = page
         .locator('.react-resizable', { has: board })
-        .getByTestId('HeightIcon')
+        .getByTestId('resize-handle')
+        .locator('svg')
         .last();
     const rightHandle = page
         .locator('.react-resizable', { has: right })
-        .getByTestId('HeightIcon')
+        .getByTestId('resize-handle')
+        .locator('svg')
         .last();
 
     const fullBoard = (await boardBounds(board)).width;
