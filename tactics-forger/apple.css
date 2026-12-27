@@ -1329,6 +1329,7 @@ button.cp-row.cp-switch:hover .cp-next { color: var(--text); transform: translat
 .info-lead { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 0 0 18px; }
 .info-sec { background: var(--fill); border-radius: 16px; padding: 16px 20px; margin-bottom: 12px; }
 .info-sec h2 { margin: 0 0 8px; font-size: 16px; }
+.info-video { display: block; width: 100%; max-width: 300px; height: auto; aspect-ratio: 9 / 16; margin: 4px auto 16px; border-radius: 14px; background: #0b0d11; }
 .info-sec ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--text); }
 .info-sec li::marker { color: var(--muted); }
 .info-sec ul.info-ranks { list-style: none; padding: 0; margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px 12px; }
