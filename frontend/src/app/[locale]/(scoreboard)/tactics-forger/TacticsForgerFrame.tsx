@@ -409,7 +409,8 @@ function puzzlesIn(entry: TimelineEntry): number {
     return Number(/Solved (\d+) puzzle/.exec(entry.notes ?? '')?.[1] ?? 0);
 }
 
-/** "Solved 34 puzzles in the Dojo Tactics Forger". */
+/** "Solved 34 puzzles in the Dojo Tactics Forger", or "Reviewed puzzles ..." for review alone. */
 function forgerNotes(n: number): string {
+    if (n < 1) return 'Reviewed puzzles in the Dojo Tactics Forger';
     return `Solved ${n} puzzle${n === 1 ? '' : 's'} in the Dojo Tactics Forger`;
 }
