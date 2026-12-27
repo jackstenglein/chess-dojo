@@ -285,6 +285,11 @@ function getTaskRating(user: User, req?: Requirement): number {
 
     const reqCounts = Object.entries(req.counts).sort((lhs, rhs) => compareCohorts(lhs[0], rhs[0]));
 
+    if (reqCounts.length === 0) {
+        // Retired tasks keep members' progress but have no target scores.
+        return -1;
+    }
+
     for (let i = 0; i < reqCounts.length; i++) {
         const [cohort, reqCount] = reqCounts[i];
         if (reqCount >= count) {
