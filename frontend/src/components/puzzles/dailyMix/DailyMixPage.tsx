@@ -35,6 +35,7 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
 import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
+import { InfoDialog } from './InfoDialog';
 import { Leaderboard } from './Leaderboard';
 import { isDone, LevelTile } from './LevelTile';
 import { BOOK, GOLD, headingSx, numberSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
@@ -197,17 +198,20 @@ function Home() {
                         pb: 0.5,
                     }}
                 >
-                    <Box
-                        component='h1'
-                        sx={{
-                            ...headingSx,
-                            fontSize: 'clamp(27px, 8.4vw, 36px)',
-                            lineHeight: 1.1,
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
-                        Daily Mix
-                    </Box>
+                    <Stack direction='row' sx={{ gap: 0.25 }}>
+                        <Box
+                            component='h1'
+                            sx={{
+                                ...headingSx,
+                                fontSize: 'clamp(27px, 8.4vw, 36px)',
+                                lineHeight: 1.1,
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            Daily Mix
+                        </Box>
+                        <InfoDialog />
+                    </Stack>
                     <Box
                         aria-live='polite'
                         sx={{
