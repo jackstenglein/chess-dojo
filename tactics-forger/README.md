@@ -73,6 +73,8 @@ On the site, progress is saved to the player's Dojo account: the page around the
 `backend/tacticsTrainerService`). The app merges the saved copy with the browser's at start,
 saves a few seconds after each change, and merges and retries if another device saved first. The
 Leaderboard tab shows ChessDojo members with a My cohort filter. Standalone, it stays browser-only.
+The ratings video on the How it works page is `frontend/public/static/tactics/forger-ratings.mp4`: it only
+shows on the site, and to change it you replace that file (no export needed).
 `scripts/host-test.html` stands in for the site (fake API) to test this locally.
 
 Locally, `python3 scripts/serve.py` (or the Launch command) serves the app with caching off.
