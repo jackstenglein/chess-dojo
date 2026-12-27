@@ -128,6 +128,11 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
         [signedIn, getUser, updateUser],
     );
 
+    const title = (
+        <Typography variant='h6' component='h1'>
+            {LEVEL_TEXT[level].name} · {formatDay(date)}
+        </Typography>
+    );
     return (
         <Stack sx={{ gap: { xs: 1.5, md: 3 } }}>
             <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
@@ -138,10 +143,7 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
                 >
                     <ArrowBack />
                 </IconButton>
-                <Typography variant='h6' component='h1' sx={{ flexGrow: 1 }}>
-                    {LEVEL_TEXT[level].name} · {formatDay(date)}
-                </Typography>
-                {set && !set.review && <MixSettings />}
+                {set && !set.review ? <MixSettings>{title}</MixSettings> : title}
             </Stack>
             {!set && !request.isFailure() && <LoadingPage />}
             {set &&
