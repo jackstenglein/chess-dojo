@@ -158,9 +158,7 @@ function ladderStart(meta, tp, tr = track) {
   if (sr != null) { let f = 0; for (const [min, n] of meta.bandSets) if (min < sr) f += n; s = Math.max(s, f); }
   const rt = trackRating(tr);
   if (rt.calibrated) {
-    const eng = ratingEngine();
-    const u = unitOf(tr, meta.key);
-    const target = eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0;
+    const target = liveLevel(tr, meta.key);
     let f = 0;
     for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
     s = Math.max(s, f);
@@ -197,13 +195,13 @@ const nextSet = (tp, total) => {
 const nextFlat = (tp, total) => Math.min(nextSet(tp, total), total - 1);
 // ---- Next set (scripts/test_next_set.mjs) -- begin ----------------------------------------------
 // Which set Continue solving opens once a tab is rated, worked out from the sets you've played:
-//  - a theme you haven't played lately starts NEXT.ease below your rating in it, where about 6 sets
-//    in 10 are cleared;
-//  - after a clear: the next set. Below your start, the next stage up instead, so stepping down
-//    doesn't mean replaying every set on the way back;
-//  - after a miss: one stage easier (two under NEXT.bigMiss), never above your start.
+//  - a theme you haven't played lately starts NEXT.ease below your level in it (liveLevel: your rating
+//    plus this week's puzzles, so it doesn't wait for the weekly update);
+//  - 9 or 10: a stage up. A plain clear (8): the next set. Below your start both move up faster;
+//  - a near miss (7): another set in the same stage;
+//  - 6 or less: one stage easier than the set you played; 4 or less: two, and never above your start.
 // Ratings here are on the puzzle scale. A band (stage) is { from, n, max }: its first set and size.
-const NEXT = { ease: 225, days: 30, bigMiss: 6 };
+const NEXT = { ease: 175, days: 30, strong: 9, near: 7, bigMiss: 4 };
 function setBands(bandSets, size) {
   let from = 0;
   return bandSets.map(([min, n, max]) => {
@@ -224,11 +222,17 @@ function placeAfter(bands, start, { flat, score }, pass, playable) {
     for (let f = from; f < from + n; f++) if (playable(f)) return f;
     return -1;
   };
+  const up = (from) => {
+    for (let i = from; i < bands.length; i++) if (openIn(i) >= 0) return openIn(i);
+    return flat;
+  };
   if (score >= pass) {
-    for (let i = b + 1; i <= start; i++) if (openIn(i) >= 0) return openIn(i);
-    return flat; // the next playable set from here
+    if (b < start) return up(b + Math.max(1, Math.ceil((start - b) / 2))); // halfway back up to your start
+    return score >= NEXT.strong ? up(b + 1) : flat; // flat: the next playable set from here
   }
-  for (let i = Math.max(0, Math.min(b - (score < NEXT.bigMiss ? 2 : 1), start)); i >= 0; i--) if (openIn(i) >= 0) return openIn(i);
+  if (score >= NEXT.near && openIn(b) >= 0) return openIn(b);
+  const to = score <= NEXT.bigMiss ? Math.min(b - 2, start) : b - 1;
+  for (let i = Math.max(0, to); i >= 0; i--) if (openIn(i) >= 0) return openIn(i);
   return flat;
 }
 // Whose turn it is: a different theme after every set, the weakest third coming up twice as often.
@@ -267,10 +271,8 @@ function goFlat(meta) {
   let at;
   if (tp?.own || (left && (left.at ?? 0) > (last?.at ?? 0))) at = tp.at;
   else {
-    const eng = ratingEngine();
-    const u = unitOf(track, meta.key);
     const bands = setBands(meta.bandSets, index.bandSize);
-    const start = startBand(bands, eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0);
+    const start = startBand(bands, liveLevel(track, meta.key));
     at = last && last.at > Date.now() - NEXT.days * 864e5
       ? placeAfter(bands, start, last, PASS_SCORE, (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f))
       : bands[start].from;
@@ -767,6 +769,7 @@ function seedRating() {
 const START_POINTS = [400, 1000, 1500];
 const startOpen = {}; // tabs where "change starting point" is open
 const knowsStart = () => !!(progress.seed?.cohort || cloud.cohort || progress.placement);
+const tierOf = (r) => (r < 1000 ? 0 : r < 1500 ? 1 : 2);
 const tierStart = (r) => (r < 1000 ? 400 : r < 1500 ? 1000 : 1500);
 function cohortStart(cohort) {
   if (!cohort && !knowsStart()) return null;
@@ -790,11 +793,11 @@ function ensureStart(tr, force = false) {
 const startName = (tr, r) => (tr === 'tactics' ? TACTIC_STAGES[Math.max(0, START_POINTS.indexOf(tierStart(r)))].name : r <= 400 ? 'The whole ladder' : `From ${shownEdge(tr, r)}`);
 function startCard(tr) {
   const asked = needsStart(tr);
-  if (!asked && !startOpen[tr]) return '';
+  if (!asked && (!startOpen[tr] || trackRating(tr).calibrated)) return '';
   const sug = knowsStart() ? autoStartPoint(tr) : null;
   const cur = progress.start?.[tr]?.rating;
   const points = tr === 'tactics' || !sug || START_POINTS.includes(sug) ? START_POINTS : [...START_POINTS, sug].sort((a, b) => a - b);
-  const sub = (r) => tr === 'tactics' ? `Puzzles from ${shownEdge(tr, r)}` : r === 400 ? 'Every stage' : `Skip the stages below ${shownEdge(tr, r)}`;
+  const sub = (r) => tr === 'tactics' ? TACTIC_STAGES[START_POINTS.indexOf(r)].blurb : r === 400 ? 'Every stage' : `Skip the stages below ${shownEdge(tr, r)}`;
   return `<section class="start-card">
     <h2>${asked ? 'Where do you want to start?' : 'Change your starting point'}</h2>
     <p>${sug ? `Suggested for you: <b>${startName(tr, sug)}</b>. ` : ''}Every stage stays open, so you can always go back to the easier ones.</p>
@@ -803,7 +806,8 @@ function startCard(tr) {
     ${asked ? '' : `<button type="button" class="btn small ghost" data-start-cancel="${tr}">Cancel</button>`}
   </section>`;
 }
-const startLink = (tr) => (needsStart(tr) || startOpen[tr] ? '' :
+// Only before the tab is rated: after that your results decide.
+const startLink = (tr) => (needsStart(tr) || startOpen[tr] || trackRating(tr).calibrated ? '' :
   `<button type="button" class="start-link" data-start-open="${tr}">Starting point: <b>${startName(tr, progress.start?.[tr]?.rating ?? 400)}</b> · change</button>`);
 function applyStart(tr, rating) {
   placeStart(tr, rating, false);
@@ -1286,6 +1290,22 @@ function sinceUpdate(tr) {
   const eng = ratingEngine();
   const games = eng.rows.filter((r) => r.pend && r.tr === tr).map((r) => [r.a[1], r.a[2] ? 1 : 0, r.wt]);
   return { n: games.length, perf: games.length ? shownRating(tr, estimateRating(games, trackRating(tr, eng).exact)) : null };
+}
+// Your level right now, for picking puzzles only: the rating plus the puzzles waiting for the weekly
+// update, so a good (or bad) week changes what you get straight away. One theme's level, or without a
+// key the whole tab's. The rating you see still moves once a week.
+let liveMemo = { eng: null, by: {} };
+function liveLevel(tr, key = null) {
+  const eng = ratingEngine();
+  if (liveMemo.eng !== eng) liveMemo = { eng, by: {} };
+  const one = (u) => (liveMemo.by[u] ??= (() => {
+    const games = [...(eng.units[u]?.games ?? []), ...eng.rows.filter((x) => x.pend && x.unit === u).map((x) => [x.a[1], x.a[2] ? 1 : 0, x.wt])];
+    return games.length ? estimateRating(games, eng.prior) : null;
+  })());
+  const tab = trackRating(tr, eng).rating ?? 0;
+  if (key) return one(unitOf(tr, key)) ?? tab;
+  const all = tabUnits(tr).map((u) => u && one(u)).filter((x) => x != null);
+  return all.length ? sum(all) / all.length : tab;
 }
 // During placement: a provisional rating from that tab's placement puzzles so far (all of them
 // pooled, so a few in each section already say something), once there are PROV_MIN. Shown as
@@ -2341,7 +2361,7 @@ function nextUp() {
   if (track === 'openings' && !rt.calibrated) return null;
   if (rt.calibrated) {
     const eng = ratingEngine();
-    const r = rt.rating ?? 0;
+    const r = liveLevel(track);
     const at = (key, flat) => ({ key, flat, meta: themeMeta(key), band: bandOfFlat(themeMeta(key), flat) });
     const runs = setRuns().list.map((x) => ({ ...x, tr: splitKey(x.sk)[0], key: splitKey(x.sk)[1] })).filter((x) => x.tr === track);
     const left = Object.entries(progress.openSets ?? {}).map(([id, o]) => {
@@ -2350,7 +2370,7 @@ function nextUp() {
       return { tr, key, flat: Number(flat), t: o.at ?? 0 };
     }).filter((o) => o.tr === track && o.t > (runs.at(-1)?.at ?? 0) && o.flat < (themeMeta(o.key)?.sets ?? 0)).sort((x, y) => y.t - x.t)[0];
     if (left) return at(left.key, left.flat);
-    const want = r < 1000 ? 0 : r < 1500 ? 1 : 2;
+    const want = tierOf(r - NEXT.ease);
     const tiers = [...STAGES.keys()];
     const groups = track === 'openings' ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))]
       : track === 'endgames' ? [tiers.flatMap(stageKeys)]
@@ -3124,17 +3144,17 @@ const wPick = (xs, w) => {
 // The tabs Keep training mixes: the ones you've been placed in (placement puzzles don't come from ladders).
 const nextTracks = () => NEXT_TRACKS.filter((tr) => indexes[tr] && calibrationStatus(tr).done && !tabLocked(tr));
 // The themes Keep training draws from in one tab: your repertoire for Openings; for Middlegames the
-// tier for your rating (Basic under 1000, Intermediate to 1500, Advanced above), whatever tier your
+// tier for the puzzles you'd get (Basic under 1000, Intermediate to 1500, Advanced above), whatever tier your
 // ladder started in; for Endgames every theme.
 function nextThemes(tr) {
   const was = track;
   setTrack(tr);
   try {
     catchUpPlacement(tr); // ladders start where your rating put you
-    const r = trackRating(tr).rating ?? 0;
+    const r = liveLevel(tr);
     const all = tr === 'openings'
       ? [...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))
-      : tr === 'tactics' ? stageKeys(r < 1000 ? 0 : r < 1500 ? 1 : 2)
+      : tr === 'tactics' ? stageKeys(tierOf(r - 50))
       // Not ladders that start well above your rating (Zugzwang starts at 1500).
       : STAGES.flatMap((_, si) => stageKeys(si)).filter((k) => themeMeta(k).min <= Math.max(RATING_FLOOR, r) + 100);
     const open = all.filter((k) => clearedCount(k) < themeMeta(k).sets);
@@ -3161,9 +3181,7 @@ async function nextPuzzleIn(tr, key, taken) {
   const theme = await loadTheme(key, tr);
   const total = theme.sets.length;
   const tp = store(tr)[key];
-  const eng = ratingEngine();
-  const u = unitOf(tr, key);
-  const target = eng.units[u]?.games.length ? eng.estOf(u) : trackRating(tr).rating ?? 0;
+  const target = liveLevel(tr, key);
   let near = theme.sets.findIndex((st) => st.max > target - 50);
   if (near < 0) near = total - 1; // above the whole theme: its top set
   const from = Math.max(near, tp ? nextFlat(tp, total) : 0);
