@@ -55,6 +55,9 @@ export const formatPlayers = (players: number) =>
 export interface SharedResult extends Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'> {
     /** The performance rating. */
     rating: number;
+    /** The name of the member, or the one a visitor entered. */
+    name: string;
+    cohort?: string;
     /** The place on the set's leaderboard, for members. */
     rank?: { place: number; players: number };
 }

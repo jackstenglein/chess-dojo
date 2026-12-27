@@ -48,11 +48,19 @@ export function ReviewSet({
     const { rating } = review;
     const place = review.results.findIndex((r) => r.username === user?.username) + 1;
     const players = review.results.length;
-    const shared = useMemo(
-        () => ({ ...mine, rating, ...(place > 0 && { rank: { place, players } }) }),
-        [mine, rating, place, players],
-    );
     const guest = user ? '' : getGuestName();
+    const name = user?.displayName || user?.username || guest;
+    const cohort = user?.dojoCohort;
+    const shared = useMemo(
+        () => ({
+            ...mine,
+            rating,
+            name,
+            cohort,
+            ...(place > 0 && { rank: { place, players } }),
+        }),
+        [mine, rating, name, cohort, place, players],
+    );
     // Visitors are not saved, but they see where they would stand.
     const me = { ...mine, rating, username: GUEST, displayName: guest, cohort: '' };
     const results = guest

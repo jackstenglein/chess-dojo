@@ -32,7 +32,7 @@ it('writes percentages', () => {
 
 it('writes a result to share', () => {
     const marks = [true, false, true, true, true, false, true, true];
-    const result = { marks, correct: 6, ms: 161_000, rating: 1480 };
+    const result = { marks, correct: 6, ms: 161_000, rating: 1480, name: 'Jesse' };
     const rank = { place: 3, players: 12 };
     const text = shareText({ ...result, rank }, '2026-12-27', 'easy', 'https://example.com/daily');
     expect(text.split('\n')).toEqual([
