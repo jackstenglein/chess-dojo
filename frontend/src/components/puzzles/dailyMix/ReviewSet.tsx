@@ -5,13 +5,11 @@ import {
     DailyMixResult,
     dailyMixScorecard,
     DailyMixSet,
-    DailyMixSolution,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { ChevronLeft, ChevronRight, IosShare } from '@mui/icons-material';
+import { IosShare } from '@mui/icons-material';
 import {
     Box,
     Button,
-    IconButton,
     Paper,
     Stack,
     Table,
@@ -28,8 +26,8 @@ import { getGuestName } from './guestSets';
 import { JoinInvite } from './JoinInvite';
 import { Marks } from './Marks';
 import { Member } from './Member';
-import { afterMoves, MixBoard, squaresOf, toSan } from './MixBoard';
 import { layoutSx } from './PlaySet';
+import { PuzzleReview } from './PuzzleReview';
 import { ShareDialog } from './ShareDialog';
 
 /** Stands for the visitor in the results. No member can have it as a username. */
@@ -92,12 +90,14 @@ export function ReviewSet({
             </Stack>
 
             <Box sx={layoutSx}>
+                <Box sx={{ gridColumn: '1 / -1' }}>
+                    <Marks marks={marks} size={32} current={index} onSelect={setIndex} />
+                </Box>
                 <PuzzleReview
                     key={index}
                     puzzle={set.puzzles[index]}
                     answer={set.answers[index]}
                     solution={review.solutions[index]}
-                    marks={<Marks marks={marks} size={32} current={index} onSelect={setIndex} />}
                 />
             </Box>
 
@@ -126,128 +126,6 @@ function Total({ label, value }: { label: string; value: string }) {
                 {label}
             </Typography>
         </Box>
-    );
-}
-
-/** One puzzle with what was played, the best move and how it goes on. */
-function PuzzleReview({
-    puzzle,
-    answer,
-    solution,
-    marks,
-}: {
-    puzzle: DailyMixSet['puzzles'][number];
-    answer: DailyMixSet['answers'][number];
-    solution: DailyMixSolution;
-    marks: React.ReactNode;
-}) {
-    /** How many moves of the solution are on the board. */
-    const [ply, setPly] = useState(0);
-    const { moves } = solution;
-    const orientation = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
-    const san = useMemo(() => toSan(puzzle.fen, moves), [puzzle.fen, moves]);
-    const [answerSan] = useMemo(
-        () => toSan(puzzle.fen, answer.move ? [answer.move] : []),
-        [puzzle.fen, answer.move],
-    );
-    const fen = useMemo(
-        () => (ply ? afterMoves(puzzle.fen, moves.slice(0, ply)) : puzzle.fen),
-        [puzzle.fen, moves, ply],
-    );
-    const shapes = useMemo(() => {
-        if (ply) return [];
-        const arrow = (uci: string, brush: string) => {
-            const [orig, dest] = squaresOf(uci);
-            return { orig, dest, brush };
-        };
-        return [
-            ...(answer.correct || !answer.move ? [] : [arrow(answer.move, 'red')]),
-            arrow(answer.correct ? answer.move : moves[0], 'green'),
-        ];
-    }, [ply, answer, moves]);
-
-    const [, turn, , , , number] = puzzle.fen.split(' ');
-    const label = (i: number) => {
-        const half = i + (turn === 'w' ? 0 : 1);
-        const n = Number(number) + Math.floor(half / 2);
-        return half % 2 === 0 ? `${n}. ` : i === 0 ? `${n}… ` : '';
-    };
-
-    return (
-        <>
-            <MixBoard
-                fen={fen}
-                last={ply ? moves[ply - 1] : puzzle.last}
-                orientation={orientation}
-                shapes={shapes}
-            />
-            <Stack sx={{ gap: 2 }}>
-                {marks}
-                <Box>
-                    <Typography variant='h5' sx={{ fontWeight: 600 }}>
-                        {KIND_TEXT[solution.kind]}
-                    </Typography>
-                    <Typography sx={{ color: 'text.secondary' }}>
-                        {solution.theme} · {solution.rating}
-                    </Typography>
-                    {solution.game && (
-                        <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                            {solution.game}
-                        </Typography>
-                    )}
-                </Box>
-                {answerSan ? (
-                    <Typography>
-                        You played {label(0)}
-                        <b>{answerSan}</b> in {formatTime(answer.ms)}
-                    </Typography>
-                ) : (
-                    <Typography>Time ran out</Typography>
-                )}
-                <Stack direction='row' sx={{ flexWrap: 'wrap', columnGap: 0.5 }}>
-                    {san.map((m, i) => (
-                        <Box
-                            key={i}
-                            component='button'
-                            type='button'
-                            onClick={() => setPly(i + 1)}
-                            aria-current={ply === i + 1 ? 'true' : undefined}
-                            sx={{
-                                border: 0,
-                                borderRadius: 1,
-                                px: 0.75,
-                                py: 0.5,
-                                font: 'inherit',
-                                color: 'inherit',
-                                cursor: 'pointer',
-                                fontWeight: i === 0 ? 700 : 400,
-                                bgcolor: ply === i + 1 ? 'action.selected' : 'transparent',
-                                '&:hover': { bgcolor: 'action.hover' },
-                            }}
-                        >
-                            {label(i)}
-                            {m}
-                        </Box>
-                    ))}
-                </Stack>
-                <Stack direction='row'>
-                    <IconButton
-                        aria-label='Previous move'
-                        disabled={ply === 0}
-                        onClick={() => setPly(ply - 1)}
-                    >
-                        <ChevronLeft />
-                    </IconButton>
-                    <IconButton
-                        aria-label='Next move'
-                        disabled={ply === moves.length}
-                        onClick={() => setPly(ply + 1)}
-                    >
-                        <ChevronRight />
-                    </IconButton>
-                </Stack>
-            </Stack>
-        </>
     );
 }
 

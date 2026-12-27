@@ -98,6 +98,8 @@ export interface DailyMixPuzzle {
 
 /** What a puzzle was about, shown once the set is finished. */
 export interface DailyMixSolution {
+    /** The id of the puzzle. For a tactical one, it is the id on Lichess. */
+    id?: string;
     kind: DailyMixKind;
     /** The best move and how the game could go on. */
     moves: string[];

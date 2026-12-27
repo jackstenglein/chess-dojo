@@ -192,7 +192,8 @@ export function viewSet(
     if (mine && isFinished(mine)) {
         const saved = 'username' in mine ? mine : undefined;
         set.review = {
-            solutions: puzzles.map(({ kind, moves, rating, theme, game }) => ({
+            solutions: puzzles.map(({ id, kind, moves, rating, theme, game }) => ({
+                id,
                 kind,
                 moves,
                 rating,
