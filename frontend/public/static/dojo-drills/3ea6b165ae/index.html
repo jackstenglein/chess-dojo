@@ -35,9 +35,11 @@ button{font:inherit;color:inherit}
 .chip.hit small{animation:hitlabel 1.4s ease-out}@keyframes hitlabel{0%,70%{color:#fff}}
 main{max-width:1180px;margin:0 auto;padding:28px 32px 80px}
 .play{display:grid;grid-template-columns:minmax(0,620px) minmax(280px,1fr);gap:32px;align-items:start}
-.board{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;background:url(board-purple.png) 0 0/100% 100% no-repeat;border-radius:4px;overflow:hidden;container-type:inline-size;user-select:none;-webkit-user-select:none}
+.board{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;border-radius:4px;overflow:hidden;container-type:inline-size;user-select:none;-webkit-user-select:none}
 /* Each drill has a board in its own color. */
-body[data-look=resource] .board{background-image:url(board-green.png)}
+/* The picture is a layer of its own, so lighting up a square never draws it again. */
+.board::before{content:"";position:absolute;inset:0;pointer-events:none;will-change:transform;background:url(board-purple.png) 0 0/100% 100% no-repeat}
+body[data-look=resource] .board::before{background-image:url(board-green.png)}
 .board.peeking{outline:3px solid var(--accent);outline-offset:3px}
 /* A wrong try: its square blinks red once. */
 .sq.no{background:rgba(255,69,58,.6);animation:nofade 1.1s ease-out forwards}@keyframes nofade{40%{background:rgba(255,69,58,.6)}to{background:transparent}}
@@ -6888,6 +6890,8 @@ function sound(name){if(muted)return;const c=audio();if(!c)return;const now=c.cu
 function moveSound(m){clip(/[+#]/.test(m.san)?"check":m.captured?"capture":"move")}
 async function clip(name){if(muted)return;const c=audio(),b=c&&await decoded[name];if(!b)return;
   const src=c.createBufferSource(),g=c.createGain();g.gain.value=.6;src.buffer=b;src.connect(g).connect(c.destination);src.start()}
+// Starting sound can hold up the page for a moment. With a mouse that would be felt on the first press, so it is done ahead, soon after the page opens.
+if(!muted&&matchMedia("(hover:hover)").matches)setTimeout(audio,400);
 // Browsers allow sound only after a tap or key, so get it ready on the first one.
 for(const ev of ["pointerdown","pointerup","keydown"])document.addEventListener(ev,()=>{if(!muted)audio()},true);
 const showMute=()=>$("mute").setAttribute("aria-pressed",muted);
