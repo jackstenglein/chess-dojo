@@ -19,6 +19,7 @@ import { isGame } from '@/api/gameApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { DirectorySelectButton } from '@/components/directories/select/DirectorySelectButton';
+import { useFolderError } from '@/components/games/edit/FolderErrorSnackbar';
 import { DirectoryCacheProvider } from '@/components/profile/directories/DirectoryCache';
 import { GameResult } from '@/database/game';
 import { useRouter } from '@/hooks/useRouter';
@@ -109,6 +110,7 @@ export function SaveMaiaGameDialog({
     const api = useApi();
     const router = useRouter();
     const request = useRequest<string>();
+    const { showFolderError } = useFolderError();
 
     const playerName = user?.displayName || 'You';
     const botName = `Maia ${maiaRating}`;
@@ -141,6 +143,7 @@ export function SaveMaiaGameDialog({
                 publish: false,
                 directory: addToFolder ? directory : undefined,
             });
+            showFolderError(resp.data);
             trackEvent(EventType.SubmitGame, { count: 1, method: GameImportTypes.manual });
 
             if (isGame(resp.data)) {
