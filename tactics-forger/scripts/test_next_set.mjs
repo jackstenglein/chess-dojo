@@ -13,22 +13,26 @@ if (!block) throw new Error('Next set block not found in app.js');
 const { setBands, startBand, placeAfter, themeTurn } = new Function(`${block[0]}\nreturn { setBands, startBand, placeAfter, themeTurn };`)();
 
 const PASS = 8;
-// 400-2400 in 50-point stages of 5 sets. Rated 1500: starts at 1250-1300 (stage 17, sets 85-89).
+// 400-2400 in 50-point stages of 5 sets. Rated 1500: starts at 1300-1350 (stage 19, sets 90-94).
 const bands = setBands(Array.from({ length: 40 }, (_, i) => [400 + 50 * i, 5]), 50);
 const start = startBand(bands, 1500);
 const after = (flat, score, done = [], s = start) => placeAfter(bands, s, { flat, score }, PASS, (f) => f !== flat && !done.includes(f));
 
-assert.equal(start, 17);
-assert.equal(startBand(bands, 500), 0, 'low ratings start at the bottom');
-assert.equal(startBand(bands, 9000), 39, 'ratings above the ladder start at the top stage');
-assert.equal(after(85, 8), 85, 'clear at your start: carry on from that set');
-assert.equal(after(120, 10), 120, 'clear above your start: carry on, no jump');
-assert.equal(after(75, 9), 80, 'clear below your start: one stage up');
-assert.equal(after(75, 9, [80, 81, 82, 83, 84]), 85, 'a finished stage is skipped');
-assert.equal(after(85, 7), 80, 'miss: one stage easier');
-assert.equal(after(85, 5), 75, 'bad miss: two stages easier');
-assert.equal(after(150, 7), 85, 'miss far above your start: back to your start');
-assert.equal(after(85, 7, [80, 81, 82, 83, 84]), 75, 'the easier stage is finished: the one below');
+assert.equal(start, 18);
+assert.equal(startBand(bands, 500), 0, 'low levels start at the bottom');
+assert.equal(startBand(bands, 9000), 39, 'levels above the ladder start at the top stage');
+assert.equal(after(90, 8), 90, 'plain clear at your start: carry on from that set');
+assert.equal(after(90, 9), 95, 'strong clear: a stage up');
+assert.equal(after(120, 10), 125, 'strong clear above your start: a stage up, no more');
+assert.equal(after(199, 10), 199, 'strong clear at the very top: stay');
+assert.equal(after(90, 9, [95, 96, 97, 98, 99]), 100, 'a finished stage is skipped');
+assert.equal(after(85, 8), 90, 'clear just below your start: back to it');
+assert.equal(after(50, 8), 70, 'clear far below your start: halfway back up');
+assert.equal(after(120, 7), 121, 'near miss: another set in the same stage');
+assert.equal(after(120, 6), 115, 'miss: one stage easier than the set you played');
+assert.equal(after(90, 4), 80, 'bad miss: two stages easier');
+assert.equal(after(150, 3), 90, 'bad miss far above your start: back to your start');
+assert.equal(after(90, 6, [85, 86, 87, 88, 89]), 80, 'the easier stage is finished: the one below');
 assert.equal(after(0, 3), 1, 'miss at the bottom: another set there');
 assert.equal(after(0, 3, [1, 2, 3, 4]), 0, 'nothing easier: stay (the next playable set is found from here)');
 
@@ -47,27 +51,33 @@ const many = play([...'abcdefghi'], () => null, 27);
 for (const k of 'abcdefghi') assert.equal(count(many, k), 3, 'with no strengths yet, every theme gets the same turns');
 assert.deepEqual(play(['a'], () => 1, 2), ['a', 'a']);
 
-// A player at their rating clears about 6 in 10 and settles instead of sliding or running away.
+// A player at their rating clears about half and settles; one much stronger than their rating is moved
+// up within a few sets, even while the start (their level) stays put.
 const solve = (rating, puzzle) => 1 / (1 + 10 ** ((puzzle - rating) / 400));
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-let cleared = 0, played = 0;
-for (let g = 0; g < 400; g++) {
-  const done = new Set();
-  let last = null;
-  for (let i = 0; i < 30; i++) {
-    const waiting = last?.score < PASS ? last.flat : -1;
-    const ok = (f) => !done.has(f) && f !== waiting;
-    let f = last ? placeAfter(bands, start, last, PASS, ok) : bands[start].from;
-    while (!ok(f)) f++;
-    const b = bands.findIndex((x) => f < x.from + x.n);
-    let score = 0;
-    for (let q = 0; q < 10; q++) score += rnd() < solve(1500, 400 + 50 * b + 25);
-    if (score >= PASS) { done.add(f); cleared++; }
-    played++;
-    last = { flat: f, score };
+function climb(skill, sets) {
+  let cleared = 0, played = 0, last8 = 0;
+  for (let g = 0; g < 400; g++) {
+    const done = new Set(), waiting = new Set();
+    let last = null;
+    const ok = (f) => !done.has(f) && !waiting.has(f);
+    for (let i = 0; i < sets; i++) {
+      let f = last ? placeAfter(bands, start, last, PASS, ok) : bands[start].from;
+      while (f < 199 && !ok(f)) f++;
+      const level = 400 + 50 * bands.findIndex((x) => f < x.from + x.n) + 25;
+      let score = 0;
+      for (let q = 0; q < 10; q++) score += rnd() < solve(skill, level);
+      if (score >= PASS) { done.add(f); cleared++; } else waiting.add(f);
+      played++;
+      if (i === 7) last8 += level;
+      last = { flat: f, score };
+    }
   }
+  return { rate: cleared / played, at8: last8 / 400 };
 }
-const rate = cleared / played;
-assert.ok(rate > 0.55 && rate < 0.75, `clear rate ${rate}`);
-console.log(`All good. A 1500 player clears ${Math.round(rate * 100)}% of the sets offered.`);
+const { rate } = climb(1500, 30);
+assert.ok(rate > 0.4 && rate < 0.6, `clear rate ${rate}`);
+const strong = climb(1800, 8);
+assert.ok(strong.at8 > 1500, `an 1800 player rated 1500 is at ${strong.at8} by their 8th set`);
+console.log(`All good. A 1500 player clears ${Math.round(rate * 100)}% of the sets offered; an 1800 player rated 1500 is on ${Math.round(strong.at8)} puzzles by set 8.`);
