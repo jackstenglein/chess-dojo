@@ -2704,7 +2704,10 @@ function showOpeningsHome() {
       <div class="rep-head">
         <div><h1>Your repertoire ${teamStyle(mine)}</h1>
           <p>Tactics from real games in the openings you play, from your side of the board. Get <b>${PASS_SCORE}/${SET_SIZE}</b> first try to clear a set.</p></div>
-        <a class="btn ghost" href="#/o/choose">⇄ Change repertoire</a>
+        <div class="rep-actions">
+          <button type="button" class="btn" id="tryOthers">Explore other openings</button>
+          <a class="btn" href="#/o/choose">Change repertoire</a>
+        </div>
       </div>
       <div class="rep-grid">${cat.slots.map((slot) => {
         const t = sp[slot.key] && cat.themes.find((x) => x.key === sp[slot.key]);
@@ -2728,6 +2731,7 @@ function showOpeningsHome() {
       }).join('')}
     </section>
   </div>`);
+  page.querySelector('#tryOthers').onclick = () => page.querySelector('.try-others').scrollIntoView({ behavior: 'smooth', block: 'start' });
   page.querySelectorAll('.rep-swap select').forEach((sel) => {
     sel.onchange = () => {
       setSpecialty(sel.dataset.slot, sel.value);

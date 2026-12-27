@@ -1977,3 +1977,11 @@ a.lb-who:hover { color: var(--accent); text-decoration: underline; }
 @media (min-width: 1000px) and (max-width: 1240px) {
   .cat-card:not(.done) .cc-head { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
+/* Openings: the two buttons beside "Your repertoire". */
+.rep-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.try-others { scroll-margin-top: 16px; }
+@media (max-width: 760px) {
+  .rep-actions { width: 100%; }
+  .rep-actions .btn { flex: 1; padding: 8px 6px; font-size: 13px; white-space: nowrap; }
+  .try-others { scroll-margin-top: 130px; }
+}
