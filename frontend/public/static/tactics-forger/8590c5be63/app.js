@@ -457,6 +457,7 @@ function scoreAttempt(a, cfg = SCORING) {
 }
 // ---- Puzzle scoring -- end ----------------------------------------------------------------------
 // Time the page is hidden (switched tab, locked phone) so timing-based scores can leave it out.
+const dotsOn = () => progress.settings.dots !== false;
 const idleClock = { since: document.visibilityState === 'hidden' ? performance.now() : null, ms: 0 };
 document.addEventListener('visibilitychange', () => {
   const now = performance.now();
@@ -6034,6 +6035,7 @@ const engine = {
 // A window over the puzzle page: the puzzle on its own board, the solution to step through
 // (buttons, arrow keys or the move list), your own moves to try from any position, and Stockfish.
 let review = null;
+let runState = null; // the puzzle on the board: 'solving', or 'review' once it's over; null with no run
 function closeReview() {
   if (!review) return;
   engine.stop();
@@ -6100,7 +6102,7 @@ function openReview(p, n, opts = {}) {
     orientation: solver,
     coordinates: true,
     animation: { enabled: true, duration: 180 },
-    movable: { free: false, showDests: true, events: { after: onMove } },
+    movable: { free: false, showDests: dotsOn(), events: { after: onMove } },
     premovable: { enabled: false },
     trustAllEvents: new URLSearchParams(location.search).has('test'),
   });
@@ -6282,6 +6284,7 @@ function wireResultList(panel, puzzles, results) {
 }
 function cleanupBoard() {
   closeReview();
+  runState = null;
   clearInterval(ticker);
   ticker = null;
   timers.forEach(clearTimeout);
@@ -6681,6 +6684,7 @@ function playRun(run) {
         <div class="ps-row" title="Stop after each puzzle so you can review it before the next one. A missed puzzle always stops."><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
         <div class="ps-row" title="Shake the board when you play a wrong move"><span id="lblShake">Shake on wrong moves</span><button class="ps-switch" id="setShake" type="button" role="switch" aria-labelledby="lblShake"></button></div>
         <div class="ps-row" title="Hide the run and puzzle timer while you solve (times are still recorded)"><span id="lblTimer">Hide timer</span><button class="ps-switch" id="setTimer" type="button" role="switch" aria-labelledby="lblTimer"></button></div>
+        <div class="ps-row" title="Show dots on the squares a piece can move to"><span id="lblDots">Legal move dots</span><button class="ps-switch" id="setDots" type="button" role="switch" aria-labelledby="lblDots"></button></div>
       </details>
     </aside>
   </div>`);
@@ -6727,6 +6731,12 @@ function playRun(run) {
   };
   timerLabel();
   $setTimer.onclick = () => { progress.settings.hideTimer = !progress.settings.hideTimer; saveProgress(); timerLabel(); };
+
+  // Legal move dots: on unless you turn them off.
+  const $setDots = page.querySelector('#setDots');
+  const dotsLabel = () => $setDots.setAttribute('aria-checked', String(dotsOn()));
+  dotsLabel();
+  $setDots.onclick = () => { progress.settings.dots = !dotsOn(); saveProgress(); dotsLabel(); cg.set({ movable: { showDests: dotsOn() } }); };
 
   const $live = page.querySelector('#liveSession');
   const renderLive = () => {
@@ -6803,7 +6813,7 @@ function playRun(run) {
   cg = Chessground(page.querySelector('#board'), {
     animation: { enabled: true, duration: 220 },
     highlight: { lastMove: true, check: true },
-    movable: { free: false, showDests: true },
+    movable: { free: false, showDests: dotsOn() },
     // You can pick up your next piece (click or drag) while the opponent's reply is still coming,
     // and finish the move once it lands. These aren't premoves: a move made before the reply is
     // dropped (the piece goes back), so every move is judged against the position you see.
@@ -6838,7 +6848,7 @@ function playRun(run) {
   const tick = () => {
     if (!$clock.isConnected) return;
     const pz = tStart && ply > 0 ? (tEnd ?? performance.now()) - tStart : 0;
-    $clock.innerHTML = `<span title="Solving time on this ${run.mode === 'set' ? 'set' : 'run'} (time away doesn't count)">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(solvingMs())}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
+    $clock.innerHTML = `<span title="Solving time on this ${run.mode === 'set' ? 'set' : 'run'} (time away doesn't count)">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(solvingMs())}</b></span><span title="Time on this puzzle">Puzzle <b>${Math.floor(pz / 1000)}s</b></span>`; // whole seconds here; the exact time is what's saved
   };
   ticker = setInterval(tick, 200);
   tick();
@@ -6876,6 +6886,7 @@ function playRun(run) {
     recorded = false;
     tStart = performance.now();
     idleMark = idleClock.ms + (idleClock.since != null ? performance.now() - idleClock.since : 0);
+    runState = 'solving';
     tDecided = null;
     tEnd = null;
     moveLog = [];
@@ -6959,6 +6970,7 @@ function playRun(run) {
     solvedLine = true;
     tDecided ??= performance.now();
     tEnd = performance.now();
+    runState = 'review';
     sync(lastMove);
     if (placing) {
       results[idx] = !failed;
@@ -7024,6 +7036,7 @@ function playRun(run) {
     done = true;
     sawSolution = true;
     tEnd ??= performance.now();
+    runState = 'review';
     controls([]);
     showVote();
     status('bad', 'Solution:');
@@ -7044,6 +7057,7 @@ function playRun(run) {
     timers = [];
     closeReview();
     recordResult();
+    runState = null;
     idx++;
     if (idx < N && dailyLimitReached()) return showDailyLimit();
     if (idx < N) {
@@ -7107,11 +7121,12 @@ function playRun(run) {
 }
 
 // ---- Time on your Dojo training plan (only inside chessdojo.club) --------------------------
-// Puzzle-solving time goes to the "Dojo Tactics Forger" task on your training plan, in whole
+// Solving and review time goes to the "Dojo Tactics Forger" task on your training plan, in whole
 // minutes: about once a minute while you play, and what's left (half a minute or more) when you
 // leave the page. The page makes the API calls ('logTime'); one timeline entry grows per visit.
 // Time not sent yet is kept on this device, so time played offline goes out once the connection
 // is back, or on the next visit if the page was closed first.
+const planEntry = { session: null, at: 0 };
 const trainingTime = { ms: 0, puzzles: 0, sending: false, owner: null };
 try { Object.assign(trainingTime, JSON.parse(localStorage.getItem(PENDING_TIME_KEY)) || {}); } catch {}
 function keepTrainingTime() {
@@ -7122,6 +7137,27 @@ function keepTrainingTime() {
     } else localStorage.removeItem(PENDING_TIME_KEY);
   } catch {}
 }
+// Review time counts too: a finished puzzle before you press Next, the review window, and the Review
+// tab. Not while the tab is hidden, or after 2 minutes without a click, key, scroll or mouse move.
+// It goes to the training plan only; puzzle times and stats stay solving time.
+const REVIEW_IDLE_MS = 2 * 60e3;
+let lastInput = performance.now();
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'touchmove']) {
+  window.addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
+}
+const reviewing = () => runState !== 'solving' && (runState === 'review' || !!review || location.hash === '#/review');
+let reviewTick = performance.now();
+let reviewSent = 0; // last try, so being offline doesn't retry every second
+if (HOSTED) setInterval(() => {
+  const now = performance.now();
+  const ms = Math.min(now - reviewTick, 2000);
+  reviewTick = now;
+  if (!reviewing() || document.visibilityState === 'hidden' || now - lastInput > REVIEW_IDLE_MS) return;
+  trainingTime.ms += ms;
+  trainingTime.owner ??= cloud.username ?? progress.owner ?? null;
+  keepTrainingTime();
+  if (trainingTime.ms >= 60e3 && now - reviewSent > 30e3) { reviewSent = now; sendTrainingTime(); }
+}, 1000);
 function logTrainingTime(ms) {
   if (!HOSTED) return;
   trainingTime.ms += Math.max(0, ms);
@@ -7145,9 +7181,11 @@ async function sendTrainingTime(final = false) {
   trainingTime.puzzles = 0;
   trainingTime.sending = true;
   try {
-    const s = currentSession(false);
-    const res = await askHost('logTime', { minutes, puzzles, session: s?.id ?? null });
+    // Review with no recent puzzle has no session: it stays on the entry last used, or gets one of its own.
+    const session = currentSession(false)?.id ?? (Date.now() - planEntry.at < SESSION_GAP ? planEntry.session : Date.now());
+    const res = await askHost('logTime', { minutes, puzzles, session });
     if (!res?.ok) throw new Error('logTime failed');
+    Object.assign(planEntry, { session, at: Date.now() });
   } catch {
     // Keep it for the next try (e.g. offline).
     trainingTime.ms += minutes * 60e3;
