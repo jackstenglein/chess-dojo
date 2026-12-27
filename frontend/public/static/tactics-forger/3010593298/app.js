@@ -7422,31 +7422,52 @@ function moveLadders(p) {
 
 // Ladders rebuilt with a different number of sets: theme key -> [sets before, sets now]. Set numbers in
 // saved progress are scaled to the new size, so the same share of the ladder stays cleared.
+// Opening ladders give their old stages in index.json (`was`) and are scaled stage by stage, so a
+// cleared set stays at its own rating.
 // progress.resized marks a copy as done; both copies are done before a merge, so numbers never mix.
 const RESIZED = { underPromotion: [45, 33] };
+// Old set number -> new one, from each stage's sets then and now. A stage that's gone maps to the next one up.
+function stageMap(was, bands) {
+  const size = new Map(bands.map(([min, n]) => [min, n]));
+  const map = [];
+  let at = 0;
+  for (const [min, n] of was) {
+    const now = size.get(min) ?? 0;
+    for (let i = 0; i < n; i++) map.push(now ? { f: at + Math.min(now - 1, now >= n ? i : Math.floor((i * now) / n)) } : { f: at, gone: true });
+    at += now;
+  }
+  return (f) => map[f] ?? { f: at };
+}
 function resizeLadders(p) {
   for (const [key, [was, now]] of Object.entries(RESIZED)) {
-    if (p.resized?.[key] === now) continue;
-    (p.resized ??= {})[key] = now;
-    const to = (f) => Math.min(now - 1, Math.floor((Number(f) * now) / was));
-    const tp = p.themes?.[key];
-    if (tp) {
-      const best = (old) => {
-        const out = {};
-        for (const [f, v] of Object.entries(old ?? {})) out[to(f)] = Math.max(out[to(f)] ?? 0, v);
-        return out;
-      };
-      tp.stars = best(tp.stars);
-      tp.failed = best(tp.failed);
-      for (const f of Object.keys(tp.failed)) if (tp.stars[f] > 0) delete tp.failed[f];
-      if (tp.at != null) tp.at = to(tp.at);
-      if (tp.floor != null) tp.floor = to(tp.floor);
-      tp.start = 0;
-      tp.frontier = lowestUncleared(tp, now);
-    }
-    for (const s of p.sessions ?? []) for (const x of s.sets ?? []) if (x[0] === key) x[1] = to(x[1]);
-    for (const id of Object.keys(p.openSets ?? {})) if (id.startsWith(`${key}#`)) delete p.openSets[id];
+    resizeLadder(p, 'tactics', key, now, (f) => ({ f: Math.min(now - 1, Math.floor((f * now) / was)) }));
   }
+  for (const t of catalogs.openings?.themes ?? []) {
+    if (t.was) resizeLadder(p, 'openings', t.key, t.sets, stageMap(t.was, t.bandSets));
+  }
+}
+function resizeLadder(p, tr, key, now, map) {
+  if (p.resized?.[key] === now) return;
+  (p.resized ??= {})[key] = now;
+  const sk = sessionKey(key, tr);
+  const to = (f) => Math.min(now - 1, map(Number(f)).f);
+  const tp = p[TRACKS[tr].store]?.[key];
+  if (tp) {
+    const best = (old) => {
+      const out = {};
+      for (const [f, v] of Object.entries(old ?? {})) if (!map(Number(f)).gone) out[to(f)] = Math.max(out[to(f)] ?? 0, v);
+      return out;
+    };
+    tp.stars = best(tp.stars);
+    tp.failed = best(tp.failed);
+    for (const f of Object.keys(tp.failed)) if (tp.stars[f] > 0) delete tp.failed[f];
+    if (tp.at != null) tp.at = to(tp.at);
+    if (tp.floor != null) tp.floor = to(tp.floor);
+    tp.start = 0;
+    tp.frontier = lowestUncleared(tp, now);
+  }
+  for (const s of p.sessions ?? []) for (const x of s.sets ?? []) if (x[0] === sk) x[1] = to(x[1]);
+  for (const id of Object.keys(p.openSets ?? {})) if (id.startsWith(`${sk}#`)) delete p.openSets[id];
 }
 
 // Swaps in a new progress object and refreshes everything computed from it.
