@@ -2,7 +2,7 @@ import { ExamCard } from '@/components/exams/ExamCard';
 import { PuzzleBaseCard } from '@/components/puzzles/base/PuzzleBaseCard';
 import { getConfig } from '@/config';
 import { KingIcon } from '@/style/ChessIcons';
-import { Bolt, EmojiEvents, Hardware, Visibility } from '@mui/icons-material';
+import { Bolt, EmojiEvents, Hardware, Today, Visibility } from '@mui/icons-material';
 import { Chip, Container, Grid, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 
@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
  */
 export default function ExamLandingPage() {
     const t = useTranslations('exams.landing');
+    const tNavbar = useTranslations('navbar');
     return (
         <Container maxWidth='lg' sx={{ py: 5 }}>
             <Typography variant='h5' sx={{ mb: 2 }}>
@@ -48,6 +49,14 @@ export default function ExamLandingPage() {
                 {t('drills')}
             </Typography>
             <Grid container rowSpacing={2} columnSpacing={2}>
+                <ExamCard
+                    name='Daily Mix'
+                    description={t('allRatings')}
+                    href='/daily'
+                    icon={Today}
+                    badge={<Chip label={tNavbar('new')} color='success' />}
+                />
+
                 <ExamCard
                     name={t('squareColorDrill')}
                     description={t('allRatings')}

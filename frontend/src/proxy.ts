@@ -68,6 +68,7 @@ const publicPaths = [
     /^\/world-championship$/,
     /^\/world-championship\/live$/,
     /^\/live-classes$/,
+    /^\/daily$/,
     /^\/class$/,
     /^\/rush$/,
     /^\/tactics$/,
