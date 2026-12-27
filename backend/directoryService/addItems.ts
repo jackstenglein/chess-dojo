@@ -115,12 +115,15 @@ function getDirectoryItems(request: AddDirectoryItemsRequestV2, caller: string):
  * @param owner The owner of the directory.
  * @param id The id of the directory.
  * @param items The items to add.
+ * @param skipGames Whether to skip adding the directory to the game records. Used for new
+ * games, which are created with the directory already set.
  * @returns The updated directory.
  */
 export async function addDirectoryItems(
     owner: string,
     id: string,
     items: DirectoryItem[],
+    skipGames?: boolean,
 ): Promise<Directory> {
     try {
         let directory: Directory | undefined = undefined;
@@ -152,7 +155,9 @@ export async function addDirectoryItems(
             console.log('Input: %j', input);
             const result = await dynamo.send(input);
             directory = unmarshall(result.Attributes!) as Directory;
-            await addDirectoryToGames(owner, id, items);
+            if (!skipGames) {
+                await addDirectoryToGames(owner, id, items);
+            }
         }
 
         if (!directory) {
@@ -172,6 +177,15 @@ export async function addDirectoryItems(
                 cause: err,
             });
         }
+        if (isItemTooLarge(err)) {
+            throw new ApiError({
+                statusCode: 400,
+                publicMessage:
+                    'This folder is full. Use another folder, or remove some games first.',
+                privateMessage: 'DynamoDB item size limit exceeded',
+                cause: err,
+            });
+        }
         throw new ApiError({
             statusCode: 500,
             publicMessage: 'Temporary server error',
@@ -179,6 +193,18 @@ export async function addDirectoryItems(
             cause: err,
         });
     }
+}
+
+/**
+ * Returns true if the error means the directory would be larger than DynamoDB allows.
+ * @param err The error to check.
+ */
+function isItemTooLarge(err: unknown): boolean {
+    return (
+        err instanceof Error &&
+        err.name === 'ValidationException' &&
+        /item size.*exceeded/i.test(err.message)
+    );
 }
 
 /**
