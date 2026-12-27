@@ -3803,6 +3803,15 @@ function unitShort(tr, name) {
   const short = name.replace(/ Endgames?$/, '').replace(/^Endgame /, '').replace(/ & Promotion$/, '');
   return short === 'Tricks' ? 'Endgame Tricks' : short;
 }
+// Placement puzzles done in each category, beside the board. It doesn't mark which category the
+// current puzzle is from: that would give away a checkmate.
+function placementCounts(tr) {
+  const c = calibrationStatus(tr);
+  return `<ul class="${c.units.length > 3 ? 'many' : ''}" style="--cat:${CAT_LOOK[tr].color}">${c.units.map((x) => {
+    const n = Math.min(x.n, c.need);
+    return `<li class="${n >= c.need ? 'ok' : ''}"><span>${esc(unitShort(tr, unitName(x.unit)))}</span><b>${n}/${c.need}</b><i><u style="width:${(n / c.need) * 100}%"></u></i></li>`;
+  }).join('')}</ul>`;
+}
 function calibrationCard(tr) {
   const c = calibrationStatus(tr);
   if (c.done) return '';
@@ -3947,6 +3956,7 @@ async function showCalibration(tr) {
     backHref: hrefHome(tr),
     backLabel: L,
     head: `<h2>${L} placement</h2><div class="set-sub">Puzzles ${c.have + 1}–${c.have + n} of ${c.total} · they adapt to you</div>`,
+    counts: () => placementCounts(tr),
     pick: () => pickNext() ?? puzzles[0],
     finish: (r) => {
       const after = calibrationStatus(tr);
@@ -5320,12 +5330,14 @@ async function showStanding() {
 // totals are always complete. Ratings are replayed puzzle by puzzle (per tab) to know what your
 // rating was when you played each set.
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Dates show their year only when it isn't this one.
+const otherYear = (k) => (k.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' });
 const PERIODS = {
-  day: { label: 'Daily', key: (t) => ymd(new Date(t)), fmt: (k) => new Date(`${k}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) },
+  day: { label: 'Daily', key: (t) => ymd(new Date(t)), fmt: (k) => new Date(`${k}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...otherYear(k) }) },
   week: {
     label: 'Weekly',
     key: (t) => { const d = new Date(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); }, // Monday
-    fmt: (k) => `Week of ${new Date(`${k}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`,
+    fmt: (k) => `Week of ${new Date(`${k}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...otherYear(k) })}`,
   },
   month: { label: 'Monthly', key: (t) => ymd(new Date(t)).slice(0, 7), fmt: (k) => new Date(`${k}-01T12:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) },
   year: { label: 'Yearly', key: (t) => String(new Date(t).getFullYear()), fmt: (k) => k },
@@ -5416,15 +5428,16 @@ function setStats(tr) {
 }
 // ---- Stats graphs: accuracy and performance over sessions ---------------------------------
 // One point per session (the sessions list, oldest first). Accuracy is first-try accuracy over
-// the last ACC_WINDOW sessions that had puzzles in that tab (weighted by puzzles). Performance is
-// what each session's rating puzzles point to (the graph); ratings at the end of each session
+// the last avgWindow() sessions that had puzzles in that tab (weighted by puzzles). Performance is
+// what each session's rating puzzles point to, averaged the same way (the dots are single sessions); ratings at the end of each session
 // (snaps) feed the Today box and the period tables. Both start once that tab's placement is done.
-const ACC_WINDOW = 5;
+const AVG_CHOICES = [5, 10, 20]; // sessions each point on the charts averages over
+const avgWindow = () => (AVG_CHOICES.includes(progress.settings.statsAvg) ? progress.settings.statsAvg : 5);
 const PERF_MIN = 5; // rating puzzles in a tab before a session gets a performance point
 let historyMemo = { n: -1 };
 function sessionHistory() {
   const eng = ratingEngine();
-  const n = `${eng.rows.length}:${engineCache.spec}`;
+  const n = `${eng.rows.length}:${engineCache.spec}:${avgWindow()}`;
   if (historyMemo.n === n) return historyMemo.value;
   const tabs = Object.keys(TRACKS);
   const S = progress.sessions.length;
@@ -5447,7 +5460,7 @@ function sessionHistory() {
     perSession.forEach((c, i) => {
       if (!c[k][0]) return;
       win.push(c[k]);
-      if (win.length > ACC_WINDOW) win.shift();
+      if (win.length > avgWindow()) win.shift();
       const tot = sum(win.map((w) => w[0]));
       pts.push([i, (sum(win.map((w) => w[1])) / tot) * 100]);
     });
@@ -5493,16 +5506,21 @@ function sessionHistory() {
       const g = played[t];
       if (now[t] == null || g.length < PERF_MIN) continue;
       const v = dojoRating(t, estimateRating(g, now[t]));
-      perf[t].push([i, v]);
+      perf[t].push([i, v, g.length]);
       pn += g.length; psum += v * g.length;
     }
-    if (pn) perf.all.push([i, psum / pn]);
+    if (pn) perf.all.push([i, psum / pn, pn]);
   }
-  const value = { S, acc, rating, snaps, perf };
+  const perfAvg = Object.fromEntries(Object.entries(perf).map(([k, pts]) => [k, pts.map(([x], i) => {
+    const w = pts.slice(Math.max(0, i + 1 - avgWindow()), i + 1);
+    return [x, sum(w.map((p) => p[1] * p[2])) / sum(w.map((p) => p[2]))];
+  })]));
+  const value = { S, acc, rating, snaps, perf, perfAvg };
   historyMemo = { n, value };
   return value;
 }
-// A small responsive line chart. series: [{ name, color, pts: [[x, y]] }], x is a session index.
+// A small responsive line chart. series: [{ name, color, pts: [[x, y]], dots?: [[x, y]], bold?, faded? }],
+// x is a session index. dots: faint marks behind the lines (single sessions).
 function lineChart({ series, xMax, yMin, yMax, yTicks, yFmt, tipFmt, empty }) {
   const W = 640, H = 220, L = 40, R = 12, T = 12, B = 26;
   const live = series.filter((s) => s.pts.length);
@@ -5517,11 +5535,12 @@ function lineChart({ series, xMax, yMin, yMax, yTicks, yFmt, tipFmt, empty }) {
     <div class="chart-plot">
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         ${yTicks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>`).join('')}
-        ${live.map((s) => `<path d="${path(s.pts)}" fill="none" stroke="${s.color}" stroke-width="${s.bold ? 2.6 : 2}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}
+        ${[...live].sort((a, b) => !!a.bold - !!b.bold).map((s) => `<path d="${path(s.pts)}" fill="none" stroke="${s.color}" stroke-width="${s.bold ? 3 : 2}" ${s.faded ? 'opacity=".45" ' : ''}stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}
         <line class="hover-line" x1="0" x2="0" y1="${T}" y2="${H - B}" vector-effect="non-scaling-stroke"/>
       </svg>
+      ${live.flatMap((s) => (s.dots ?? []).map(([x, y]) => `<span class="pt" style="--c:${s.color};left:${(X(x) / W) * 100}%;top:${(Y(y) / H) * 100}%"></span>`)).join('')}
       ${yTicks.map((v) => `<span class="y-tick" style="top:${(Y(v) / H) * 100}%">${yFmt(v)}</span>`).join('')}
-      ${live.map((s) => `<span class="dot" style="--c:${s.color};left:${(X(s.pts.at(-1)[0]) / W) * 100}%;top:${(Y(s.pts.at(-1)[1]) / H) * 100}%"></span>`).join('')}
+      ${live.map((s) => `<span class="dot ${s.faded ? 'faded' : ''}" style="--c:${s.color};left:${(X(s.pts.at(-1)[0]) / W) * 100}%;top:${(Y(s.pts.at(-1)[1]) / H) * 100}%"></span>`).join('')}
       <div class="chart-tip" hidden></div>
     </div>
     <div class="chart-x"><span>${dateOf(0)}</span><span>${(xMax + 1).toLocaleString()} session${xMax ? 's' : ''}</span><span>${dateOf(xMax)}</span></div>
@@ -5555,13 +5574,14 @@ function statsGraphs(tr) {
   const h = sessionHistory();
   const tabs = tr === 'all' ? Object.keys(TRACKS) : [tr];
   const xMax = Math.max(0, h.S - 1);
-  const ser = (src, allName) => [
-    ...(tr === 'all' ? [{ name: allName, color: '#f5f5f7', pts: src.all, bold: true }] : []),
-    ...tabs.map((t) => ({ name: TRACKS[t].label, color: CAT_LOOK[t].color, pts: src[t] })),
+  // On All, the overall line leads and the three tabs sit behind it. Dots only for the leading line.
+  const ser = (src, allName, dots) => [
+    ...(tr === 'all' ? [{ name: allName, color: '#f5f5f7', pts: src.all, bold: true, dots: dots?.all }] : []),
+    ...tabs.map((t) => ({ name: TRACKS[t].label, color: CAT_LOOK[t].color, pts: src[t], ...(tr === 'all' ? { faded: true } : { bold: true, dots: dots?.[t] }) })),
   ];
   const accSeries = ser(h.acc, 'All');
-  const ratSeries = ser(h.perf, 'Overall');
-  const rv = ratSeries.flatMap((s) => s.pts.map((p) => p[1]));
+  const ratSeries = ser(h.perfAvg, 'Overall', h.perf);
+  const rv = ratSeries.flatMap((s) => [...s.pts, ...(s.dots ?? [])].map((p) => p[1]));
   const lo = rv.length ? Math.floor((Math.min(...rv) - 50) / 100) * 100 : 0;
   const hi = rv.length ? Math.ceil((Math.max(...rv) + 50) / 100) * 100 : 100;
   const step = hi - lo > 1200 ? 400 : hi - lo > 600 ? 200 : 100;
@@ -5574,9 +5594,16 @@ function statsGraphs(tr) {
   const aTicks = [];
   for (let v = 100; v >= aLo; v -= aStep) aTicks.unshift(v);
   const sec = el(`<section class="panel stats-graphs">
-    <div class="sg-card"><h2>Accuracy <span class="h2-meta">first try · average of your last ${ACC_WINDOW} sessions</span></h2><div class="sg-acc"></div></div>
-    <div class="sg-card"><h2>Performance <span class="h2-meta">rating per session · your weekly rating is in the Weekly report</span></h2><div class="sg-rat"></div></div>
+    <div class="sg-avg"><span id="avgLbl">Average of last</span>
+      <span class="seg-tabs small" role="group" aria-labelledby="avgLbl">${AVG_CHOICES.map((n) => `<button type="button" data-n="${n}" class="${n === avgWindow() ? 'on' : ''}" aria-pressed="${n === avgWindow()}">${n}</button>`).join('')}</span><span>sessions</span></div>
+    <div class="sg-card"><h2>Accuracy <span class="h2-meta">first try</span></h2><div class="sg-acc"></div></div>
+    <div class="sg-card"><h2>Performance <span class="h2-meta">dots are single sessions</span></h2><div class="sg-rat"></div></div>
   </section>`);
+  sec.querySelectorAll('.sg-avg button').forEach((b) => (b.onclick = () => {
+    progress.settings.statsAvg = Number(b.dataset.n);
+    saveProgress();
+    sec.replaceWith(statsGraphs(tr));
+  }));
   sec.querySelector('.sg-acc').append(lineChart({
     series: accSeries, xMax, yMin: aLo, yMax: 100, yTicks: aTicks,
     yFmt: (v) => `${Math.round(v)}%`, tipFmt: (v) => `${Math.round(v)}%`, empty: 'Solve some puzzles to see your accuracy here.',
@@ -5589,7 +5616,8 @@ function statsGraphs(tr) {
   return sec;
 }
 const STATS_FILTERS = [['all', 'All'], ['openings', 'Openings'], ['tactics', 'Middlegames'], ['endgames', 'Endgames']];
-const statsView = { tr: 'all', period: 'day', open: null, unplayed: false };
+const TOTALS_ROWS = 10; // before Show more
+const statsView = { tr: 'all', period: 'day', open: null, unplayed: false, rows: TOTALS_ROWS };
 const avg = (a) => (a.length ? Math.round(sum(a) / a.length) : null);
 const accCell = (ok, n) => (n ? `<span class="acc ${accClass(ok / n)}">${Math.round((ok / n) * 100)}%</span>` : '–');
 function showStats() {
@@ -5599,7 +5627,7 @@ function showStats() {
     <div class="sessions-head"><h1>Stats</h1>${statsTabs('overview')}
       <div class="seg-tabs" id="trf">${STATS_FILTERS.map(([k, l]) => `<button type="button" data-k="${k}" class="${k === tr ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   </div>`);
-  page.querySelectorAll('#trf button').forEach((b) => (b.onclick = () => { statsView.tr = b.dataset.k; statsView.open = null; showStats(); }));
+  page.querySelectorAll('#trf button').forEach((b) => (b.onclick = () => { statsView.tr = b.dataset.k; statsView.open = null; statsView.rows = TOTALS_ROWS; showStats(); }));
 
   // Current day / week / month / year at a glance.
   const now = Date.now();
@@ -5616,20 +5644,21 @@ function showStats() {
   const rows = periodTotals(statsView.period, tr);
   const rt = (r, t) => {
     if (r.end[t] == null) return '<td class="muted">–</td>';
-    if (r.start[t] == null) return `<td>${r.end[t]}</td>`;
-    const d = r.end[t] - r.start[t];
-    return `<td>${r.end[t]} <small class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</small></td>`;
+    const d = r.end[t] - (r.start[t] ?? r.end[t]);
+    if (!d) return `<td>${r.end[t]}</td>`;
+    return `<td>${r.end[t]} <small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</small></td>`;
   };
   const per = el(`<section class="panel"><h2>Totals <span class="seg-tabs small" id="pf">${Object.entries(PERIODS).map(([k, P]) =>
       `<button type="button" data-k="${k}" class="${k === statsView.period ? 'on' : ''}">${P.label}</button>`).join('')}</span></h2>
-    ${rows.length ? `<div class="table-wrap"><table class="theme-table stats-table"><thead><tr><th>Period</th><th>Puzzles</th><th>New solves</th><th>Accuracy</th><th>Time</th>
-      <th>Sets played</th><th>Cleared</th><th>Avg puzzle</th>${trs.map((t) => `<th>${TRACKS[t].label} rating</th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r) => `<tr><td>${esc(PERIODS[statsView.period].fmt(r.k))}</td><td>${r.n.toLocaleString()}</td><td>${r.newSolves.toLocaleString()}</td>
-        <td>${accCell(r.ok, r.n)}</td><td>${fmtDur(r.ms)}</td><td>${r.setsPlayed}</td><td>${r.setsCleared}${r.perfect ? ` <small class="muted">(${r.perfect}★★★)</small>` : ''}</td>
-        <td>${r.n ? Math.round(r.ratingSum / r.n) : '–'}</td>${trs.map((t) => rt(r, t)).join('')}</tr>`).join('')}</tbody></table></div>`
+    ${rows.length ? `<div class="table-wrap"><table class="theme-table stats-table totals"><thead><tr><th>Period</th><th>Puzzles</th><th title="Solved for the first time">New</th><th title="First-try accuracy">Acc.</th><th>Time</th>
+      <th title="Sets cleared">Sets</th>${trs.map((t) => `<th title="${TRACKS[t].label} rating">${tr === 'all' ? { openings: 'Open.', tactics: 'Middle.', endgames: 'End.' }[t] : 'Rating'}</th>`).join('')}</tr></thead>
+      <tbody>${rows.slice(0, statsView.rows).map((r) => `<tr><td>${esc(PERIODS[statsView.period].fmt(r.k))}</td><td>${r.n.toLocaleString()}</td><td>${r.newSolves.toLocaleString()}</td>
+        <td>${accCell(r.ok, r.n)}</td><td>${fmtDur(r.ms)}</td><td>${r.setsCleared}${r.perfect ? ` <small class="muted">(${r.perfect}★★★)</small>` : ''}</td>${trs.map((t) => rt(r, t)).join('')}</tr>`).join('')}</tbody></table></div>
+      ${rows.length > statsView.rows ? '<div class="controls center"><button type="button" class="btn small" id="moreRows">Show more</button></div>' : ''}`
       : '<p class="muted">Nothing played yet. Totals appear here as you train.</p>'}
   </section>`);
-  per.querySelectorAll('#pf button').forEach((b) => (b.onclick = () => { statsView.period = b.dataset.k; showStats(); }));
+  per.querySelectorAll('#pf button').forEach((b) => (b.onclick = () => { statsView.period = b.dataset.k; statsView.rows = TOTALS_ROWS; showStats(); }));
+  per.querySelector('#moreRows')?.addEventListener('click', () => { statsView.rows += 20; const y = scrollY; showStats(); scrollTo(0, y); });
   page.append(per);
 
   // Sets: every ladder with sets available / played / cleared; click one for set-by-set stats.
@@ -6671,6 +6700,7 @@ function playRun(run) {
       </div>
       <div class="set-title">${run.head}</div>
       ${run.progress || ''}
+      ${run.counts ? `<div class="cat-counts" id="catCounts">${run.counts()}</div>` : ''}
       <div class="pips"></div>
       <div class="combo" id="combo"></div>
       <div class="clock" id="clock" ${progress.settings.hideTimer ? 'hidden' : ''}></div>
@@ -7066,6 +7096,7 @@ function playRun(run) {
     if (idx < N && dailyLimitReached()) return showDailyLimit();
     if (idx < N) {
       // An adaptive run (the placement test) picks each next puzzle from the answers so far.
+      if (run.counts) page.querySelector('#catCounts').innerHTML = run.counts();
       if (run.pick) run.puzzles[idx] = run.pick(idx, results.slice(0, idx), run.puzzles.slice(0, idx));
       keepPlace();
       return startPuzzle();
