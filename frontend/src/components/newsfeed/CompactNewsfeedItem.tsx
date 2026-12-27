@@ -9,6 +9,7 @@ import { TimelineEntry, TimelineSpecialRequirementId } from '@/database/timeline
 import Avatar from '@/profile/Avatar';
 import CohortIcon from '@/scoreboard/CohortIcon';
 import { CategoryColors } from '@/style/ThemeProvider';
+import { DAILY_MIX_TASK_ID } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { ChatBubbleOutlineOutlined, Check, Edit, Schedule } from '@mui/icons-material';
 import { Box, Button, IconButton, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
@@ -168,12 +169,13 @@ export function CompactNewsfeedItem({
                     )}
                     {!commentBox && <Box sx={{ flexGrow: 1 }} />}
                     {/* Published games and graduations aren't logged activity, and the Tactics
-                        Forger logs its own time, so none of them can be edited here. */}
+                        Forger and Daily Mix log their own time, so none of them can be edited here. */}
                     {onChangeActivity &&
                         entry.owner === user?.username &&
                         !isGame &&
                         !isGraduation &&
-                        entry.requirementId !== TACTICS_FORGER_TASK_ID && (
+                        entry.requirementId !== TACTICS_FORGER_TASK_ID &&
+                        entry.requirementId !== DAILY_MIX_TASK_ID && (
                             <Tooltip title={t('editActivity')}>
                                 <IconButton
                                     size='small'
