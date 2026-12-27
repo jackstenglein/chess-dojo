@@ -66,6 +66,9 @@ export function MixBoard({
         if (!board) return;
         chess.load(fen);
         const color = chess.turn() === 'w' ? 'white' : 'black';
+        // A new puzzle appears at once. Otherwise the pieces of the last one would slide and fade
+        // over it. This has to be set before the position.
+        board.set({ animation: { enabled: !canMove } });
         board.set({
             fen,
             orientation,
