@@ -1,6 +1,7 @@
 import {
     DAILY_MIX_LEVELS,
     dailyMixDates,
+    dailyMixPerformance,
     dailyMixPoints,
     isDailyMixDate,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
@@ -8,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
     applyLimit,
     buildHistory,
-    buildLeaderboard,
+    buildLeaderboards,
     drawSets,
     judge,
     rank,
@@ -169,27 +170,64 @@ it('gives points for right answers, and more for fast ones', () => {
     expect(dailyMixPoints({ correct: true, ms: 600_000 }, 'hard')).toBe(100);
 });
 
-it('adds up the sets of a day for the leaderboard', () => {
-    const hard = { ...entry('a', 8, 120_000), level: 'hard' as const };
-    const leaders = buildLeaderboard([
-        entry('b', 8, 30_000),
-        entry('a', 1, 30_000),
-        hard,
-        entry('part', 7, 10, 7),
-    ]);
-    expect(leaders.map((l) => [l.username, l.points, l.correct, l.total, l.ms])).toEqual([
-        ['a', 900, 9, 16, 1_200_000],
-        ['b', 800, 8, 8, 240_000],
-    ]);
+describe('leaderboards', () => {
+    const at = (level: 'easy' | 'medium' | 'hard', ...args: Parameters<typeof entry>) => ({
+        ...entry(...args),
+        level,
+    });
+    const { leaders, sets } = buildLeaderboards(
+        [
+            at('easy', 'a', 7, 30_000),
+            at('medium', 'a', 6, 30_000),
+            at('hard', 'a', 5, 30_000),
+            at('easy', 'b', 6, 20_000),
+            at('medium', 'b', 6, 20_000),
+            at('hard', 'b', 6, 20_000),
+            at('easy', 'one', 8, 10_000),
+            at('easy', 'part', 7, 10, 7),
+        ],
+        SETS,
+    );
+
+    it('lists those who finished all three sets, with everything added up', () => {
+        expect(leaders.map((l) => [l.username, l.correct, l.total, l.ms])).toEqual([
+            ['b', 18, 24, 480_000],
+            ['a', 18, 24, 720_000],
+        ]);
+    });
+
+    it('gives the same score the same rating, and puts the faster one first', () => {
+        expect(leaders[0].rating).toBe(leaders[1].rating);
+    });
+
+    it('has a list for each set', () => {
+        expect(sets.easy.map((l) => l.username)).toEqual(['one', 'a', 'b']);
+        expect(sets.medium.map((l) => l.username)).toEqual(['b', 'a']);
+        expect(sets.hard.map((l) => l.username)).toEqual(['b', 'a']);
+    });
+});
+
+it('rates a performance as FIDE does', () => {
+    const puzzles = [1400, 1500, 1600, 1500];
+    expect(dailyMixPerformance(puzzles, 2)).toBe(1500);
+    expect(dailyMixPerformance(puzzles, 3)).toBe(1693);
+    expect(dailyMixPerformance(puzzles, 4)).toBe(2300);
+    expect(dailyMixPerformance(puzzles, 0)).toBe(700);
+});
+
+it('never rates a better score lower', () => {
+    const day = Object.values(SETS).flatMap((set) => set.map((p) => p.rating));
+    for (let right = 1; right <= day.length; right++) {
+        expect(dailyMixPerformance(day, right)).toBeGreaterThan(
+            dailyMixPerformance(day, right - 1),
+        );
+    }
 });
 
 it('ranks by score, then time, and leaves out unfinished sets', () => {
     const list = [entry('slow', 6, 2000), entry('part', 7, 10, 7), entry('fast', 6, 1000)];
-    expect(rank([...list, entry('best', 7, 9000)]).map((r) => r.username)).toEqual([
-        'best',
-        'fast',
-        'slow',
-    ]);
+    const results = rank([...list, entry('best', 7, 9000)], SETS.easy);
+    expect(results.map((r) => r.username)).toEqual(['best', 'fast', 'slow']);
 });
 
 it('adds up lifetime scores over finished sets', () => {

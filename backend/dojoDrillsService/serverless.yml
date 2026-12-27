@@ -153,6 +153,10 @@ functions:
     iamRoleStatements:
       - Effect: Allow
         Action:
+          - dynamodb:GetItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
           - dynamodb:Query
         Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
 

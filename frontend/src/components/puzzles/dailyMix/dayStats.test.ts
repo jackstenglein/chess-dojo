@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { dayStats } from './dayStats';
 
 const leader = (correct: number, total: number, ms: number) => ({
-    username: `${correct}-${ms}`,
+    username: ms > 500_000 ? 'slow' : 'fast',
     displayName: '',
     cohort: '',
     points: 0,
+    rating: 0,
     correct,
     total,
     ms,

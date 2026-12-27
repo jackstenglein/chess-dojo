@@ -2,6 +2,7 @@ import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import {
     DAILY_MIX_KINDS,
+    dailyMixPerformance,
     DailyMixResult,
     dailyMixScorecard,
     DailyMixSet,
@@ -43,12 +44,16 @@ export function ReviewSet({
     const [sharing, setSharing] = useState(false);
     const mine = useMemo(() => dailyMixScorecard(set.answers, set.level), [set]);
     const { marks } = mine;
+    const rating = dailyMixPerformance(
+        review.solutions.map((s) => s.rating),
+        mine.correct,
+    );
 
     return (
         <Stack sx={{ gap: 5 }}>
             <Stack sx={{ alignItems: 'center', gap: 2 }}>
                 <Stack direction='row' sx={{ gap: { xs: 2, sm: 6 }, textAlign: 'center' }}>
-                    <Total label='Score' value={String(mine.points)} />
+                    <Total label='Performance' value={String(rating)} />
                     <Total label='Correct' value={`${mine.correct}/${marks.length}`} />
                     <Total label='Time' value={formatTime(mine.ms)} />
                     {DAILY_MIX_KINDS.map((kind) => {
@@ -264,7 +269,7 @@ function Results({ results, username }: { results: DailyMixResult[]; username?: 
                                     <Marks marks={r.marks} size={18} />
                                 </TableCell>
                                 <TableCell align='right' sx={{ fontWeight: 700 }}>
-                                    {r.points}
+                                    {r.rating}
                                 </TableCell>
                                 <TableCell align='right'>
                                     {r.correct}/{r.marks.length}

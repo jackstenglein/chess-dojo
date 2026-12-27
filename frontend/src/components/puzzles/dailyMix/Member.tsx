@@ -33,13 +33,17 @@ export function Member({ member, detail }: { member: DailyMixMember; detail?: st
             <Avatar username={username} displayName={displayName} size={detail ? 32 : 28} />
             {detail ? (
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                    <Typography noWrap sx={{ lineHeight: 1.3 }}>
-                        {name}
-                    </Typography>
+                    <Stack direction='row' sx={{ alignItems: 'baseline', gap: 0.75 }}>
+                        <Typography noWrap sx={{ lineHeight: 1.2 }}>
+                            {name}
+                        </Typography>
+                        {/* Dots lead the eye to the score, as in an old table of contents. */}
+                        <Box sx={{ flex: '1 0 0', borderBottom: '2px dotted', opacity: 0.45 }} />
+                    </Stack>
                     <Typography
                         variant='caption'
                         component='div'
-                        sx={{ color: 'text.secondary', lineHeight: 1.3 }}
+                        sx={{ opacity: 0.8, lineHeight: 1.2 }}
                     >
                         {detail}
                     </Typography>

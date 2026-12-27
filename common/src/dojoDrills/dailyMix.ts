@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fideDpTable } from '../ratings/performanceRating';
 
 /** The three sets of a day, easiest first. */
 export const DAILY_MIX_LEVELS = ['easy', 'medium', 'hard'] as const;
@@ -154,6 +155,23 @@ export function dailyMixScorecard(
     };
 }
 
+/** What FIDE adds to the average rating for a perfect score, and takes off for a zero. */
+const PERFECT_DP = 800;
+
+/**
+ * The performance rating for solving some of the given puzzles, as FIDE works it out for a
+ * tournament: the average rating of the puzzles, and more or less by the share solved. The same
+ * score on the same puzzles always gives the same rating.
+ * @param ratings The rating of every puzzle, solved or not.
+ */
+export function dailyMixPerformance(ratings: number[], correct: number): number {
+    const average = ratings.reduce((total, r) => total + r, 0) / ratings.length;
+    // The table stops at 400 for these, which would put a perfect score below a nearly perfect one.
+    if (correct === ratings.length) return Math.round(average + PERFECT_DP);
+    if (correct === 0) return Math.round(average - PERFECT_DP);
+    return Math.round(average + fideDpTable[Math.round((correct / ratings.length) * 100)]);
+}
+
 /** A member in a list of results. */
 export interface DailyMixMember {
     username: string;
@@ -162,20 +180,29 @@ export interface DailyMixMember {
 }
 
 /** How a member did on a set. */
-export type DailyMixResult = DailyMixMember & DailyMixScorecard;
+export type DailyMixResult = DailyMixMember &
+    DailyMixScorecard & {
+        /** The performance rating, which the results are ranked by. If two are the same, by time. */
+        rating: number;
+    };
 
-/** How a member did on a day, over the sets they finished. */
+/** How a member did on a set, or on a whole day. */
 export interface DailyMixLeader extends DailyMixMember {
+    /** The performance rating, which the leaderboard is ranked by. If two are the same, by time. */
+    rating: number;
     points: number;
     correct: number;
-    /** How many puzzles the finished sets have. */
+    /** How many puzzles there were. */
     total: number;
     ms: number;
 }
 
-/** The leaderboard of a day, best first. */
+/** The leaderboards of a day, best first. */
 export interface DailyMixLeaderboard {
+    /** Everyone who finished all three sets. */
     leaders: DailyMixLeader[];
+    /** Everyone who finished each set. */
+    sets: Record<DailyMixLevel, DailyMixLeader[]>;
 }
 
 /** A set as the member may see it. */

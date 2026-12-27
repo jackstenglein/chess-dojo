@@ -3,7 +3,6 @@
 import { checkDailyMix, getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
-import { barlow } from '@/components/landing/fonts';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import {
@@ -27,8 +26,9 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
 import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
-import { boxSx, Leaderboard } from './Leaderboard';
-import { CONDENSED, glossSx, headingSx, isDone, LEVEL_COLOR, LevelTile } from './LevelTile';
+import { Leaderboard } from './Leaderboard';
+import { isDone, LevelTile } from './LevelTile';
+import { FELL, GOLD, headingSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
 import { PlaySet } from './PlaySet';
 import { ReviewSet } from './ReviewSet';
 
@@ -151,37 +151,57 @@ function Home() {
                 gap: 4,
                 maxWidth: 640,
                 mx: 'auto',
-                '& .MuiTypography-root': { fontFamily: barlow.style.fontFamily },
+                fontFamily: FELL,
+                '& .MuiTypography-root': { fontFamily: FELL },
             }}
         >
             <Stack sx={{ gap: 1.25 }}>
                 <Stack
                     direction='row'
-                    sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}
+                    sx={{
+                        ...ruleSx,
+                        alignItems: 'baseline',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                        pb: 0.5,
+                    }}
                 >
-                    <Box component='h1' sx={{ ...headingSx, fontSize: 34 }}>
+                    <Box
+                        component='h1'
+                        sx={{
+                            ...headingSx,
+                            fontSize: 'clamp(38px, 11.8vw, 46px)',
+                            lineHeight: 0.95,
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
                         Daily Mix
                     </Box>
                     <Box
                         sx={{
-                            fontFamily: CONDENSED,
-                            fontWeight: 600,
-                            fontSize: 18,
-                            letterSpacing: '0.03em',
-                            textTransform: 'uppercase',
-                            color: 'dojoOrange.main',
+                            fontSize: 'clamp(16px, 4.8vw, 19px)',
+                            fontStyle: 'italic',
+                            whiteSpace: 'nowrap',
                         }}
                     >
                         {today ? formatDay(today, true) : `Starts ${formatDay(DAILY_MIX_START)}`}
                     </Box>
                 </Stack>
-                <Box component='ul' sx={{ m: 0, pl: 2.25 }}>
+                <Box
+                    component='ul'
+                    sx={{
+                        m: 0,
+                        pl: 2.25,
+                        listStyleType: "'◆  '",
+                        '& ::marker': { fontSize: 9, color: GOLD },
+                    }}
+                >
                     {INSTRUCTIONS.map((text) => (
                         <Typography
                             key={text}
                             component='li'
                             // Small enough for each line to fit on a narrow phone.
-                            sx={{ fontSize: 'clamp(12px, 3.7vw, 15px)', lineHeight: 1.4 }}
+                            sx={{ fontSize: 'clamp(13px, 4.15vw, 18px)', lineHeight: 1.25 }}
                         >
                             {text}
                         </Typography>
@@ -208,30 +228,28 @@ function Home() {
 
             {lifetime && lifetime.sets > 0 && (
                 <Box>
-                    <Box component='h2' sx={{ ...headingSx, mb: 1 }}>
+                    <Box component='h2' sx={{ ...headingSx, ...ruleSx, pb: 0.5, mb: 1 }}>
                         Lifetime
                     </Box>
-                    <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                    <Stack direction='row' sx={{ gap: 4 }}>
                         {DAILY_MIX_KINDS.map((kind) => (
-                            <Box key={kind} sx={{ ...boxSx, p: 2 }}>
-                                <Typography sx={{ color: 'text.secondary' }}>
-                                    {KIND_TEXT[kind]}
-                                </Typography>
-                                <Box sx={{ ...headingSx, fontSize: 36 }}>
+                            <Box key={kind}>
+                                <Box sx={{ ...headingSx, fontSize: 40 }}>
                                     {formatPercent(lifetime[kind])}
                                 </Box>
-                                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                                    {lifetime[kind].correct} of {lifetime[kind].total}
+                                <Typography sx={{ fontSize: 18 }}>
+                                    {KIND_TEXT[kind]}, {lifetime[kind].correct} of{' '}
+                                    {lifetime[kind].total}
                                 </Typography>
                             </Box>
                         ))}
-                    </Box>
+                    </Stack>
                 </Box>
             )}
 
             {past.length > 0 && (
                 <Box>
-                    <Box component='h2' sx={{ ...headingSx, mb: 1 }}>
+                    <Box component='h2' sx={{ ...headingSx, ...ruleSx, pb: 0.5, mb: 1 }}>
                         Past days
                     </Box>
                     <Stack sx={{ gap: 1 }}>
@@ -245,7 +263,7 @@ function Home() {
                                     gridTemplateColumns: '3.5rem repeat(3, 1fr)',
                                 }}
                             >
-                                <Typography>{formatDay(date)}</Typography>
+                                <Typography sx={{ fontSize: 18 }}>{formatDay(date)}</Typography>
                                 {DAILY_MIX_LEVELS.map((level) => (
                                     <PastSet
                                         key={level}
@@ -257,7 +275,17 @@ function Home() {
                         ))}
                     </Stack>
                     {past.length > days && (
-                        <Button sx={{ mt: 1 }} onClick={() => setDays(days + DAYS_SHOWN)}>
+                        <Button
+                            sx={{
+                                mt: 1,
+                                fontFamily: FELL,
+                                fontSize: 17,
+                                textTransform: 'none',
+                                color: 'inherit',
+                                textDecoration: 'underline',
+                            }}
+                            onClick={() => setDays(days + DAYS_SHOWN)}
+                        >
                             Show more
                         </Button>
                     )}
@@ -282,17 +310,11 @@ function PastSet({ set, record }: { set: GetDailyMixSetRequest; record?: DailyMi
                 height: 44,
                 minWidth: 0,
                 px: 0.5,
-                borderRadius: '8px',
-                textTransform: 'none',
-                fontFamily: CONDENSED,
-                fontWeight: 600,
+                fontFamily: FELL,
                 fontSize: 18,
-                ...(done
-                    ? glossSx(set.level, 3)
-                    : {
-                          color: 'text.primary',
-                          boxShadow: `inset 0 0 0 2px ${LEVEL_COLOR[set.level].main}`,
-                      }),
+                textTransform: 'none',
+                ...(done ? paintSx(set.level) : { color: 'text.primary', borderRadius: '2px' }),
+                border: `2px solid ${PIGMENT[set.level].field}`,
             }}
         >
             {done ? score : name}

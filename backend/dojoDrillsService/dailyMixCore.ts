@@ -7,7 +7,9 @@ import {
     DailyMixHistory,
     DailyMixKind,
     DailyMixLeader,
+    DailyMixLeaderboard,
     DailyMixLevel,
+    dailyMixPerformance,
     DailyMixPuzzle,
     DailyMixResult,
     dailyMixScorecard,
@@ -115,42 +117,58 @@ export function applyLimit(answers: StoredAnswer[], puzzles: StoredPuzzle[]): St
     return out;
 }
 
-/** Best score first. If two are the same, the faster one. */
-const byPoints = (a: { points: number; ms: number }, b: { points: number; ms: number }) =>
-    b.points - a.points || a.ms - b.ms;
+/** Best performance first. If two are the same, the faster one. */
+const byRating = (a: { rating: number; ms: number }, b: { rating: number; ms: number }) =>
+    b.rating - a.rating || a.ms - b.ms;
+
+const ratingsOf = (puzzles: Pick<StoredPuzzle, 'rating'>[]) => puzzles.map((p) => p.rating);
 
 /** Lists everyone who finished a set, best first. */
-export function rank(entries: StoredEntry[]): DailyMixResult[] {
+export function rank(
+    entries: StoredEntry[],
+    puzzles: Pick<StoredPuzzle, 'rating'>[],
+): DailyMixResult[] {
     return entries
         .filter(isFinished)
-        .map(({ username, displayName, cohort, answers, level }) => ({
-            username,
-            displayName,
-            cohort,
-            ...dailyMixScorecard(answers, level),
-        }))
-        .sort(byPoints);
+        .map(({ username, displayName, cohort, answers, level }) => {
+            const card = dailyMixScorecard(answers, level);
+            const rating = dailyMixPerformance(ratingsOf(puzzles), card.correct);
+            return { username, displayName, cohort, ...card, rating };
+        })
+        .sort(byRating);
 }
 
 /**
- * Lists everyone who finished a set on a day, best first, with their sets of the day added up.
+ * Builds the leaderboards of a day: one for each set, and one for those who finished all three,
+ * over all their puzzles.
  * @param entries All entries of the day.
  */
-export function buildLeaderboard(entries: StoredEntry[]): DailyMixLeader[] {
-    const leaders = new Map<string, DailyMixLeader>();
-    for (const { username, displayName, cohort, marks, correct, ms, points } of rank(entries)) {
-        const sofar = leaders.get(username);
-        leaders.set(username, {
-            username,
-            displayName,
-            cohort,
-            points: (sofar?.points ?? 0) + points,
-            correct: (sofar?.correct ?? 0) + correct,
-            total: (sofar?.total ?? 0) + marks.length,
-            ms: (sofar?.ms ?? 0) + ms,
-        });
-    }
-    return [...leaders.values()].sort(byPoints);
+export function buildLeaderboards(entries: StoredEntry[], sets: StoredSets): DailyMixLeaderboard {
+    const board = (level: DailyMixLevel): DailyMixLeader[] =>
+        rank(
+            entries.filter((e) => e.level === level),
+            sets[level],
+        ).map(({ marks, ...result }) => ({ ...result, total: marks.length }));
+    const boards = { easy: board('easy'), medium: board('medium'), hard: board('hard') };
+
+    const ratings = ratingsOf(DAILY_MIX_LEVELS.flatMap((level) => sets[level]));
+    const leaders = boards.easy.flatMap((easy) => {
+        const others = [boards.medium, boards.hard].flatMap((list) =>
+            list.filter((l) => l.username === easy.username),
+        );
+        if (others.length < 2) return [];
+        const all = [easy, ...others];
+        const correct = sum(all.map((l) => l.correct));
+        return {
+            ...easy,
+            rating: dailyMixPerformance(ratings, correct),
+            points: sum(all.map((l) => l.points)),
+            correct,
+            total: sum(all.map((l) => l.total)),
+            ms: sum(all.map((l) => l.ms)),
+        };
+    });
+    return { leaders: leaders.sort(byRating), sets: boards };
 }
 
 /**
@@ -182,10 +200,13 @@ export function viewSet(
                 ...(game && { game }),
             })),
             // The list of everyone can be a moment behind, so the member's own entry is put in fresh.
-            results: rank([
-                ...everyone.filter((e) => e.username !== saved?.username),
-                ...(saved ? [saved] : []),
-            ]),
+            results: rank(
+                [
+                    ...everyone.filter((e) => e.username !== saved?.username),
+                    ...(saved ? [saved] : []),
+                ],
+                puzzles,
+            ),
         };
     }
     return set;

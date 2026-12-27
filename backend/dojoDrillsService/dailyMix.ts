@@ -9,6 +9,7 @@ import {
     checkDailyMixSchema,
     DAILY_MIX_LEVELS,
     DAILY_MIX_SIZE,
+    DailyMixLeaderboard,
     getDailyMixLeaderboardSchema,
     GetDailyMixSetRequest,
     getDailyMixSetSchema,
@@ -27,7 +28,7 @@ import { dynamo, getUser } from '../directoryService/database';
 import {
     applyLimit,
     buildHistory,
-    buildLeaderboard,
+    buildLeaderboards,
     drawSets,
     judge,
     StoredAnswer,
@@ -225,16 +226,20 @@ export const checkHandler: APIGatewayProxyHandlerV2 = async (event) => {
 };
 
 /**
- * Handles GET /public/dojo-drills/daily-mix/leaderboard/{date}. Returns the best scores of a day.
+ * Handles GET /public/dojo-drills/daily-mix/leaderboard/{date}. Returns the best scores of a day,
+ * for each set and over all three.
  * @param event The API Gateway proxy event.
  */
 export const leaderboardHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         const { date } = parsePathParameters(event, getDailyMixLeaderboardSchema);
-        const entries = await Promise.all(
-            DAILY_MIX_LEVELS.map((level) => getEntries({ date, level })),
-        );
-        return success({ leaders: buildLeaderboard(entries.flat()) });
+        const [saved, ...entries] = await Promise.all([
+            get<{ sets: StoredSets }>({ pk: { S: SETS }, sk: { S: date } }),
+            ...DAILY_MIX_LEVELS.map((level) => getEntries({ date, level })),
+        ]);
+        // Without sets, nobody has opened the day yet.
+        const none: DailyMixLeaderboard = { leaders: [], sets: { easy: [], medium: [], hard: [] } };
+        return success(saved ? buildLeaderboards(entries.flat(), saved.sets) : none);
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }

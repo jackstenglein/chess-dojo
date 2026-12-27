@@ -5,6 +5,7 @@ import {
 
 /** How everyone did on a day, over the finished sets of members. */
 export interface DayStats {
+    /** Members who finished at least one set. */
     players: number;
     /** Finished sets. */
     sets: number;
@@ -16,13 +17,13 @@ export interface DayStats {
     ms: number;
 }
 
-/** Adds up the leaderboard of a day, which lists everyone who finished a set. */
+/** Adds up the leaderboards of sets, which list everyone who finished them. */
 export function dayStats(leaders: DailyMixLeader[]): DayStats {
     const sum = (key: 'correct' | 'total' | 'ms') => leaders.reduce((n, l) => n + l[key], 0);
     const sets = sum('total') / DAILY_MIX_SIZE;
     const solved = sum('correct');
     return {
-        players: leaders.length,
+        players: new Set(leaders.map((l) => l.username)).size,
         sets,
         solved,
         score: sets && solved / sets,
