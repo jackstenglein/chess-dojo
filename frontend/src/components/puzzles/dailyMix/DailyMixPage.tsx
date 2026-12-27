@@ -28,8 +28,9 @@ import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText'
 import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
 import { Leaderboard } from './Leaderboard';
 import { isDone, LevelTile } from './LevelTile';
-import { FELL, GOLD, headingSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
+import { BOOK, GOLD, headingSx, numberSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
 import { PlaySet } from './PlaySet';
+import { ReadyForm } from './ReadyForm';
 import { ReviewSet } from './ReviewSet';
 
 /** How many past days are listed at first, and how many more each time. */
@@ -73,6 +74,8 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
     const request = useRequest();
     const { onStart, onSuccess, onFailure } = request;
     const [set, setSet] = useState<DailyMixSet>();
+    const [ready, setReady] = useState(false);
+    const started = signedIn || ready || !!set?.answers.length;
 
     useEffect(() => {
         onStart();
@@ -100,7 +103,11 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
     return (
         <Stack sx={{ gap: { xs: 1.5, md: 3 } }}>
             <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
-                <IconButton component={Link} href='/daily-mix' aria-label='Back to Daily Mix'>
+                <IconButton
+                    component={Link}
+                    href={`/daily-mix?date=${date}`}
+                    aria-label='Back to Daily Mix'
+                >
                     <ArrowBack />
                 </IconButton>
                 <Typography variant='h6' component='h1'>
@@ -111,15 +118,20 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
             {set &&
                 (set.review ? (
                     <ReviewSet set={set} review={set.review} />
-                ) : (
+                ) : started ? (
                     <PlaySet set={set} onAnswer={onAnswer} />
+                ) : (
+                    <ReadyForm level={level} onReady={() => setReady(true)} />
                 ))}
             <RequestSnackbar request={request} />
         </Stack>
     );
 }
 
-/** Today's sets, lifetime scores and past days. */
+/**
+ * The sets and leaderboard of a day, today unless ?date=2026-12-27 says otherwise, and lifetime
+ * scores and past days.
+ */
 function Home() {
     const signedIn = useAuth().status === AuthStatus.Authenticated;
     const request = useRequest<DailyMixHistory>();
@@ -127,7 +139,9 @@ function Home() {
     const [days, setDays] = useState(DAYS_SHOWN);
     /** Today is missing until the first day has begun. */
     const [dates] = useState(() => dailyMixDates(localDate(new Date())));
-    const today = dates.at(0);
+    const from = useSearchParams().get('date');
+    const [day, setDay] = useState(() => Math.max(0, dates.indexOf(from ?? '')));
+    const shown = dates.at(day);
     const past = dates.slice(1);
     const [guestSets] = useState(() => getGuestRecords(dates));
 
@@ -151,8 +165,10 @@ function Home() {
                 gap: 4,
                 maxWidth: 640,
                 mx: 'auto',
-                fontFamily: FELL,
-                '& .MuiTypography-root': { fontFamily: FELL },
+                fontFamily: BOOK,
+                fontWeight: 500,
+                fontVariantNumeric: 'lining-nums',
+                '& .MuiTypography-root': { fontFamily: BOOK, fontWeight: 500 },
             }}
         >
             <Stack sx={{ gap: 1.25 }}>
@@ -170,21 +186,22 @@ function Home() {
                         component='h1'
                         sx={{
                             ...headingSx,
-                            fontSize: 'clamp(38px, 11.8vw, 46px)',
-                            lineHeight: 0.95,
+                            fontSize: 'clamp(27px, 8.4vw, 36px)',
+                            lineHeight: 1.1,
                             whiteSpace: 'nowrap',
                         }}
                     >
                         Daily Mix
                     </Box>
                     <Box
+                        aria-live='polite'
                         sx={{
                             fontSize: 'clamp(16px, 4.8vw, 19px)',
                             fontStyle: 'italic',
                             whiteSpace: 'nowrap',
                         }}
                     >
-                        {today ? formatDay(today, true) : `Starts ${formatDay(DAILY_MIX_START)}`}
+                        {shown ? formatDay(shown, true) : `Starts ${formatDay(DAILY_MIX_START)}`}
                     </Box>
                 </Stack>
                 <Box
@@ -218,12 +235,12 @@ function Home() {
                         <LevelTile
                             key={level}
                             level={level}
-                            record={today ? recordOf({ date: today, level }) : undefined}
-                            href={today && setHref({ date: today, level })}
+                            record={shown ? recordOf({ date: shown, level }) : undefined}
+                            href={shown && setHref({ date: shown, level })}
                         />
                     ))}
                 </Box>
-                {dates.length > 0 && <Leaderboard dates={dates} />}
+                {dates.length > 0 && <Leaderboard dates={dates} day={day} onDay={setDay} />}
             </Stack>
 
             {lifetime && lifetime.sets > 0 && (
@@ -234,7 +251,7 @@ function Home() {
                     <Stack direction='row' sx={{ gap: 4 }}>
                         {DAILY_MIX_KINDS.map((kind) => (
                             <Box key={kind}>
-                                <Box sx={{ ...headingSx, fontSize: 40 }}>
+                                <Box sx={{ ...numberSx, fontSize: 38, lineHeight: 1.1 }}>
                                     {formatPercent(lifetime[kind])}
                                 </Box>
                                 <Typography sx={{ fontSize: 18 }}>
@@ -278,7 +295,7 @@ function Home() {
                         <Button
                             sx={{
                                 mt: 1,
-                                fontFamily: FELL,
+                                fontFamily: BOOK,
                                 fontSize: 17,
                                 textTransform: 'none',
                                 color: 'inherit',
@@ -310,11 +327,13 @@ function PastSet({ set, record }: { set: GetDailyMixSetRequest; record?: DailyMi
                 height: 44,
                 minWidth: 0,
                 px: 0.5,
-                fontFamily: FELL,
+                fontFamily: BOOK,
+                fontWeight: done ? 700 : 500,
+                fontVariantNumeric: 'lining-nums',
                 fontSize: 18,
                 textTransform: 'none',
                 ...(done ? paintSx(set.level) : { color: 'text.primary', borderRadius: '2px' }),
-                border: `2px solid ${PIGMENT[set.level].field}`,
+                border: `2px solid ${PIGMENT[set.level]}`,
             }}
         >
             {done ? score : name}

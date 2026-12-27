@@ -2,7 +2,7 @@ import { Box } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import { formatTime } from './dailyMixText';
 import { DayStats } from './dayStats';
-import { headingSx, RUBRIC } from './oldWorld';
+import { numberSx, RUBRIC } from './oldWorld';
 
 /** How long the numbers take to run up. */
 const COUNT_MS = 900;
@@ -42,7 +42,10 @@ function Count({ value, format = whole }: { value: number; format?: (n: number) 
     }, [value]);
 
     return (
-        <Box component='span' sx={{ ...headingSx, fontSize: 21, lineHeight: 1, color: RUBRIC }}>
+        <Box
+            component='span'
+            sx={{ ...numberSx, fontSize: '1.15em', lineHeight: 1, color: RUBRIC }}
+        >
             {format(shown)}
         </Box>
     );

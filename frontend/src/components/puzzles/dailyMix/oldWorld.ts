@@ -1,30 +1,31 @@
 import { DailyMixLevel } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { Grenze_Gotisch, IM_Fell_English } from 'next/font/google';
+import { Cinzel, EB_Garamond } from 'next/font/google';
 
-const grenze = Grenze_Gotisch({ subsets: ['latin'], weight: ['600'], display: 'swap' });
-/** Cast from type of the 1600s, uneven edges and all. */
-const fell = IM_Fell_English({
+/** Roman capitals, as cut in stone. */
+const cinzel = Cinzel({ subsets: ['latin'], weight: ['700'], display: 'swap' });
+/** The classic book face, from the 1500s. */
+const garamond = EB_Garamond({
     subsets: ['latin'],
-    weight: '400',
+    weight: ['500', '700'],
     style: ['normal', 'italic'],
     display: 'swap',
 });
 
-/** The look of the front page: a tournament roll from the age of the Lewis chessmen. */
-export const BLACKLETTER = grenze.style.fontFamily;
-export const FELL = fell.style.fontFamily;
+/** The look of the front page: an old chess book. */
+export const TITLE = cinzel.style.fontFamily;
+export const BOOK = garamond.style.fontFamily;
 
 export const INK = '#2a1c10';
-/** The red in which scribes set what matters. */
+/** The red for what matters. */
 export const RUBRIC = '#96271a';
 export const IVORY = '#f0e4c6';
 export const GOLD = '#c79f55';
 
-/** The pigment of each set, and a darker mix of it for shadows. */
-export const PIGMENT: Record<DailyMixLevel, { field: string; shade: string }> = {
-    easy: { field: '#2f5a3c', shade: '#173220' },
-    medium: { field: '#27497d', shade: '#122645' },
-    hard: { field: '#8a2a20', shade: '#4a120c' },
+/** The pigment of each set. */
+export const PIGMENT: Record<DailyMixLevel, string> = {
+    easy: '#2f5a3c',
+    medium: '#27497d',
+    hard: '#8a2a20',
 };
 
 const svg = (body: string, size: number) =>
@@ -52,17 +53,24 @@ export const vellumSx = {
 export const paintSx = (level: DailyMixLevel) =>
     ({
         color: IVORY,
-        backgroundColor: PIGMENT[level].field,
+        backgroundColor: PIGMENT[level],
         backgroundImage: GRAIN,
         borderRadius: '2px',
     }) as const;
 
 export const headingSx = {
     m: 0,
-    fontFamily: BLACKLETTER,
-    fontWeight: 600,
-    fontSize: 28,
-    lineHeight: 1.1,
+    fontFamily: TITLE,
+    fontWeight: 700,
+    fontSize: 23,
+    lineHeight: 1.2,
+} as const;
+
+/** Scores and other numbers that matter. */
+export const numberSx = {
+    fontFamily: BOOK,
+    fontWeight: 700,
+    fontVariantNumeric: 'lining-nums tabular-nums',
 } as const;
 
 /** A thick and a thin line, as under the title of an old book. */

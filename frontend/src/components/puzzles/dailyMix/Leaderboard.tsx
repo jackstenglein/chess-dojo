@@ -6,22 +6,14 @@ import {
     DailyMixLeader,
     DailyMixLeaderboard,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { ChevronLeft, ChevronRight } from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    ButtonBase,
-    CircularProgress,
-    IconButton,
-    Stack,
-    Typography,
-} from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, Stack, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { formatDay, formatTime, LEVEL_TEXT } from './dailyMixText';
+import { formatTime, LEVEL_TEXT } from './dailyMixText';
+import { DayPicker } from './DayPicker';
 import { dayStats } from './dayStats';
 import { DayTally } from './DayTally';
 import { Member } from './Member';
-import { FELL, headingSx, RUBRIC, vellumSx } from './oldWorld';
+import { BOOK, headingSx, numberSx, RUBRIC, vellumSx } from './oldWorld';
 
 /** The leaderboards of a day. */
 const BOARDS = ['overall', ...DAILY_MIX_LEVELS] as const;
@@ -36,9 +28,17 @@ const LEADERS_SHOWN = 10;
 /**
  * The best performances of a day.
  * @param dates The days to choose from, newest first.
+ * @param day The index of the day shown. It is the one the whole page shows.
  */
-export function Leaderboard({ dates }: { dates: string[] }) {
-    const [day, setDay] = useState(0);
+export function Leaderboard({
+    dates,
+    day,
+    onDay,
+}: {
+    dates: string[];
+    day: number;
+    onDay: (day: number) => void;
+}) {
     const [board, setBoard] = useState<Board>('overall');
     return (
         <Box
@@ -47,42 +47,23 @@ export function Leaderboard({ dates }: { dates: string[] }) {
                 px: 2,
                 pt: 1,
                 pb: 1.5,
-                fontFamily: FELL,
-                '& .MuiTypography-root, & .MuiButton-root': { fontFamily: FELL },
+                fontFamily: BOOK,
+                fontWeight: 500,
+                fontVariantNumeric: 'lining-nums',
+                '& .MuiTypography-root, & .MuiButton-root': { fontFamily: BOOK, fontWeight: 500 },
                 '& .MuiTypography-body1': { fontSize: 18 },
                 '& .MuiTypography-caption': { fontSize: 14.5 },
-                '& .MuiIconButton-root, & .MuiButton-root': { color: 'inherit' },
-                '& .MuiIconButton-root.Mui-disabled': { color: 'inherit', opacity: 0.3 },
+                '& .MuiButton-root': { color: 'inherit' },
             }}
         >
             <Stack direction='row' sx={{ alignItems: 'center', minHeight: 40 }}>
-                <Box component='h2' sx={{ ...headingSx, flexGrow: 1 }}>
+                <Box
+                    component='h2'
+                    sx={{ ...headingSx, flexGrow: 1, fontSize: 'clamp(19px, 5.9vw, 23px)' }}
+                >
                     Leaderboard
                 </Box>
-                {dates.length > 1 && (
-                    <>
-                        <IconButton
-                            size='small'
-                            aria-label='Day before'
-                            disabled={day === dates.length - 1}
-                            onClick={() => setDay(day + 1)}
-                        >
-                            <ChevronLeft />
-                        </IconButton>
-                        <Typography sx={{ minWidth: '3.25rem', textAlign: 'center' }}>
-                            {formatDay(dates[day])}
-                        </Typography>
-                        <IconButton
-                            size='small'
-                            aria-label='Day after'
-                            edge='end'
-                            disabled={day === 0}
-                            onClick={() => setDay(day - 1)}
-                        >
-                            <ChevronRight />
-                        </IconButton>
-                    </>
-                )}
+                {dates.length > 1 && <DayPicker dates={dates} day={day} onDay={onDay} />}
             </Stack>
             <Stack direction='row' sx={{ gap: { xs: 2, sm: 2.5 }, mb: 0.5 }}>
                 {BOARDS.map((b) => (
@@ -92,8 +73,9 @@ export function Leaderboard({ dates }: { dates: string[] }) {
                         onClick={() => setBoard(b)}
                         sx={{
                             minHeight: 32,
-                            fontFamily: FELL,
-                            fontSize: 19,
+                            fontFamily: BOOK,
+                            fontSize: 18,
+                            fontWeight: 500,
                             borderBottom: '2px solid transparent',
                             ...(b === board && { color: RUBRIC, borderBottomColor: RUBRIC }),
                         }}
@@ -179,7 +161,6 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                             component='li'
                             direction='row'
                             sx={{
-                                position: 'relative',
                                 alignItems: 'center',
                                 minHeight: 45,
                                 gap: 1,
@@ -188,24 +169,16 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                                 },
                                 ...(me && {
                                     bgcolor: 'rgba(150, 39, 26, 0.12)',
-                                    // A hand in the margin, as readers once marked their books.
-                                    '&::before': {
-                                        content: "'☞\\fe0e'",
-                                        position: 'absolute',
-                                        left: -16,
-                                        fontSize: 17,
-                                        color: RUBRIC,
-                                    },
                                 }),
                             }}
                         >
                             <Box
                                 sx={{
-                                    ...headingSx,
+                                    ...numberSx,
                                     flexShrink: 0,
                                     minWidth: 24,
                                     textAlign: 'center',
-                                    fontSize: leader.rank > 3 ? 20 : 26,
+                                    fontSize: 20,
                                     color: leader.rank > 3 ? undefined : RUBRIC,
                                 }}
                             >
@@ -219,9 +192,9 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                             </Box>
                             <Box
                                 sx={{
-                                    ...headingSx,
+                                    ...numberSx,
                                     minWidth: 42,
-                                    fontSize: 24,
+                                    fontSize: 22,
                                     textAlign: 'right',
                                 }}
                             >

@@ -1,5 +1,4 @@
 import { useAuth } from '@/auth/Auth';
-import { Link } from '@/components/navigation/Link';
 import {
     DAILY_MIX_KINDS,
     dailyMixPerformance,
@@ -25,11 +24,16 @@ import {
 import { useMemo, useState } from 'react';
 import { Comments } from './Comments';
 import { formatTime, KIND_TEXT } from './dailyMixText';
+import { getGuestName } from './guestSets';
+import { JoinInvite } from './JoinInvite';
 import { Marks } from './Marks';
 import { Member } from './Member';
 import { afterMoves, MixBoard, squaresOf, toSan } from './MixBoard';
 import { layoutSx } from './PlaySet';
 import { ShareDialog } from './ShareDialog';
+
+/** Stands for the visitor in the results. No member can have it as a username. */
+const GUEST = '';
 
 /** A finished set: the score, every puzzle with its solution, and how everyone did. */
 export function ReviewSet({
@@ -48,6 +52,12 @@ export function ReviewSet({
         review.solutions.map((s) => s.rating),
         mine.correct,
     );
+    const guest = user ? '' : getGuestName();
+    // Visitors are not saved, but they see where they would stand.
+    const me = { ...mine, rating, username: GUEST, displayName: guest, cohort: '' };
+    const results = guest
+        ? [...review.results, me].sort((a, b) => b.rating - a.rating || a.ms - b.ms)
+        : review.results;
 
     return (
         <Stack sx={{ gap: 5 }}>
@@ -75,14 +85,7 @@ export function ReviewSet({
                 >
                     Share
                 </Button>
-                {!user && (
-                    <Button
-                        component={Link}
-                        href={`/signup?redirectUri=${encodeURIComponent('/daily-mix')}`}
-                    >
-                        Sign up to save your results
-                    </Button>
-                )}
+                {!user && <JoinInvite name={guest} />}
                 {sharing && (
                     <ShareDialog set={set} result={mine} onClose={() => setSharing(false)} />
                 )}
@@ -98,7 +101,7 @@ export function ReviewSet({
                 />
             </Box>
 
-            <Results results={review.results} username={user?.username} />
+            <Results results={results} username={user?.username ?? GUEST} />
             <Comments set={set} />
         </Stack>
     );
