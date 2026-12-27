@@ -5053,6 +5053,10 @@ const INFO_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
 const infoIcon = (sec, tip) => `<a class="info-i" href="#/info/${sec}" data-tip="${esc(tip)}" aria-label="${esc(tip)} More in How it works.">${INFO_ICON}</a>`;
 const INFO_SLUG = (t) => t.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 // Plain-language rules. Numbers come from the constants they describe, so the page stays true.
+// The ratings explainer video lives with the site's other media (/static/tactics), outside the
+// app's folder, so exports don't copy it and "Download for offline" doesn't fetch it.
+const MEDIA_DIR = document.querySelector('meta[name="asset-base"]')?.content.replace(/board\/?$/, 'tactics');
+
 function showAbout(focus) {
   const sec = (title, body) => `<section class="info-sec" id="info-${INFO_SLUG(title)}"><h2>${title}</h2>${body}</section>`;
   const ranks = RANKS.map((r, i) => `<li>${rankIcon(r[1], 22)}<b>${r[2]}</b><span>${rankXp(i, 'tactics').toLocaleString()} XP</span></li>`).join('');
@@ -5074,7 +5078,8 @@ function showAbout(focus) {
       <li>It sets your first rating, and your ladders start a bit below your level so you warm up on puzzles you can solve.</li>
     </ul>`)}
 
-    ${sec('Ratings', `<ul>
+    ${sec('Ratings', `${MEDIA_DIR && navigator.onLine ? `<video class="info-video" controls playsinline preload="none" width="720" height="1280"
+      poster="${MEDIA_DIR}/forger-ratings-poster.webp" src="${MEDIA_DIR}/forger-ratings.mp4" aria-label="How ratings work, a 29-second video"></video>` : ''}<ul>
       <li>Your ratings are on the <b>Dojo scale</b>, so they line up with cohorts: a typical 1200–1300 player is around 1250.</li>
       <li>Puzzle ratings use the same scale. They start from each puzzle's Lichess rating, converted with how Dojo players in each cohort do. Expect to solve about half the puzzles rated the same as you.</li>
       <li>Solving a harder puzzle on the first try counts for more; missing an easy one counts against you more.</li>
