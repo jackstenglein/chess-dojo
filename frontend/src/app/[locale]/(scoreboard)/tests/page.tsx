@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
  */
 export default function ExamLandingPage() {
     const t = useTranslations('exams.landing');
+    const tNavbar = useTranslations('navbar');
     return (
         <Container maxWidth='lg' sx={{ py: 5 }}>
             <Typography variant='h5' sx={{ mb: 2 }}>
@@ -53,7 +54,7 @@ export default function ExamLandingPage() {
                     description={t('allRatings')}
                     href='/daily'
                     icon={Today}
-                    badge={<Chip label={t('beta')} color='success' />}
+                    badge={<Chip label={tNavbar('new')} color='success' />}
                 />
 
                 <ExamCard
