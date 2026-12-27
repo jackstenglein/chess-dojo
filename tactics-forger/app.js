@@ -632,10 +632,48 @@ function setTrack(tr) {
   STAGES = tr === 'tactics' ? TACTIC_STAGES : groupStages(tr);
 }
 const themeCache = new Map();
+// Each release on chessdojo.club has its own folder and the old one goes away, so a page left open
+// across an update can't find puzzle files it hasn't loaded yet. Then the site page is reloaded: it
+// opens the new version on the same page (see mirrorPageToSite). Not in the middle of a puzzle, and
+// not twice in a row, in case the reload still brings the old version.
+const RELOADED_KEY = 'tacticsLadder.reloadedAt';
+function reloadForUpdate() {
+  if (!HOSTED || runState || review) return false;
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(RELOADED_KEY) ?? 0) < 60e3) return false;
+    sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+    window.parent.location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function loadPuzzleFile(url) {
+  try {
+    const res = await fetch(url);
+    if (res.status === 404 && reloadForUpdate()) return await new Promise(() => {}); // the page is going away
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    throw Object.assign(err, { puzzlesNotLoaded: true });
+  }
+}
+function showLoadError() {
+  const page = el(`<div class="result"><div class="result-card">
+    <h1>Couldn't load the puzzles</h1>
+    <p>${navigator.onLine ? 'Something went wrong. Try again, or refresh the page.' : "You're offline, and these puzzles aren't downloaded on this device."}</p>
+    <div class="controls center"><button type="button" class="btn primary">Try again</button> <a class="btn ghost" href="#">Dashboard</a></div></div></div>`);
+  page.querySelector('button').onclick = () => route();
+  $app.replaceChildren(page);
+}
+// Puzzles asked for from a button on a page (e.g. Custom): the page stays, with a message.
+window.addEventListener('unhandledrejection', (e) => {
+  if (e.reason?.puzzlesNotLoaded) toast("Couldn't load the puzzles. Try again, or refresh the page.");
+});
 async function loadTheme(key, tr = track) {
   const ck = `${tr}:${key}`;
   if (!themeCache.has(ck)) {
-    const data = await fetch(`${TRACKS[tr].dir}/${key}.json`).then((r) => r.json());
+    const data = await loadPuzzleFile(`${TRACKS[tr].dir}/${key}.json`);
     const sets = [];
     data.bands.forEach((band, bi) => {
       for (let i = 0; i < band.puzzles.length; i += SET_SIZE) {
@@ -2169,6 +2207,13 @@ function revealActiveTab() {
 }
 
 function route() {
+  const at = location.hash;
+  Promise.resolve(openPage()).catch((err) => {
+    if (!err?.puzzlesNotLoaded) throw err;
+    if (location.hash === at) showLoadError();
+  });
+}
+function openPage() {
   let h = location.hash.replace(/^#\/?/, '');
   const isHub = h === ''; // '#' is the Dashboard ('#/o' strips to '' below but is Openings)
   let tr = 'tactics';
@@ -6393,6 +6438,7 @@ async function showPlay(key, flat) {
   const setPuzzles = livePuzzles(set.puzzles).map((p) => ({ ...p, key, track: tr }));
   const sk = sessionKey(key);
   const oid = openSetId(sk, flat);
+  let showResult = null;
   let resume = openSet(sk, flat);
   // Only if it's still the same puzzles (an admin may have removed one since).
   if (resume && (resume.ids?.join() !== setPuzzles.map((p) => p.id).join() || !(resume.idx < setPuzzles.length))) {
@@ -6417,10 +6463,13 @@ async function showPlay(key, flat) {
       </div>`,
     rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : 'Your place is saved after every puzzle: you can leave and pick up where you left off.',
     passScore: PASS_SCORE - removedN,
-    finish: finishSet,
+    settle: (out) => { showResult = settleSet(out); },
+    finish: () => showResult(),
   });
 
-  function finishSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
+  // The set counts as soon as its last puzzle is done, even if you leave without opening the
+  // results. Returns the function that shows them.
+  function settleSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
     if (progress.openSets) delete progress.openSets[oid];
     delete tp.own;
     const score = results.filter(Boolean).length + removedN;
@@ -6454,76 +6503,78 @@ async function showPlay(key, flat) {
     }
     recordSet(sessionKey(key), flat, set.min, score, stars, bonus, { run: runId, start: runStart, end: Date.now(), ms: runMs, puzzleMs });
     renderStats();
-    cleanupBoard();
+    return () => {
+      cleanupBoard();
 
-    const next = theme.sets[flat + 1];
-    const newRung = next && next.band !== set.band && firstClear;
-    const passed = stars > 0;
-    const rungSets = theme.sets.map((s, f) => (s.band === set.band ? f : -1)).filter((f) => f >= 0);
-    const rungCleared = rungSets.filter((f) => tp.stars[f] > 0).length;
-    const themeCleared = Object.values(tp.stars).filter((s) => s > 0).length;
-    const xpb = xpBar(snapAtStart);
-    const changes = ratingChanges(snapAtStart, xpb.tr);
-    const solvedNote = newlySolved ? `<div class="solved-note">+${newlySolved} new puzzle${newlySolved === 1 ? '' : 's'} solved · ${solvedCount().toLocaleString()} total</div>` : '';
-    const themeDoneNow = firstClear && clearedCount(key) >= theme.sets.length;
-    const stageAfter = si >= 0 ? stageProgress(si).frac : 0;
-    const ringDoneNow = si >= 0 && stageBefore < 1 && stageAfter >= 1;
-    if (stars === 3 || themeDoneNow || ringDoneNow) confetti();
-    if (ringDoneNow) toast(`${STAGES[si].name} complete!${si < STAGES.length - 1 ? ` ${STAGES[si + 1].name} awaits.` : ''}`);
-    else if (themeDoneNow) toast(`${theme.name} slice complete!`);
-    const panel = el(`<div class="result ${passed ? 'pass' : 'fail'} ${stars === 3 ? 'perfect' : ''}">
-      <div class="result-card">
-        <div class="result-stars">${starStr(stars)}</div>
-        <h1>${passed ? (stars === 3 ? 'Perfect set!' : 'Set cleared!') : practice && score >= PASS_SCORE ? 'Nice practice!' : 'Not quite'}</h1>
-        <div class="result-score"><b>${score}</b>/${SET_SIZE}</div>
-        ${resultListHtml(setPuzzles, results, puzzleMs)}
-        <div class="result-time">
-          <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
-          <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
-          <div><b>${fmtSec(Math.min(...puzzleMs))}</b><small>fastest</small></div>
-          <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
-        </div>
-        <p>${passed
-          ? newRung ? `New stage unlocked: <b>${shownRange(track, next)}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
-          : practice ? `Practice run. You can clear this set in <b>${fmtWait(waitNow)}</b>.`
-          : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
-        ${xpb.html}
-        ${solvedNote}
-        ${changes}
-        ${voteButtons(setPuzzles.at(-1))}
-        ${si >= 0 ? `<div class="result-ring">
-          <div class="ring-wrap small">${ringsSvg({ stages: [si], size: 170, stroke: 18, gap: 0, highlight: key, before: { [key]: beforeFrac }, links: false })}
-            <div class="ring-center"><small>${esc(STAGES[si].name)}</small><b style="color:${STAGE_COLORS[si]}">${ringPct(stageAfter)}%</b></div>
+      const next = theme.sets[flat + 1];
+      const newRung = next && next.band !== set.band && firstClear;
+      const passed = stars > 0;
+      const rungSets = theme.sets.map((s, f) => (s.band === set.band ? f : -1)).filter((f) => f >= 0);
+      const rungCleared = rungSets.filter((f) => tp.stars[f] > 0).length;
+      const themeCleared = Object.values(tp.stars).filter((s) => s > 0).length;
+      const xpb = xpBar(snapAtStart);
+      const changes = ratingChanges(snapAtStart, xpb.tr);
+      const solvedNote = newlySolved ? `<div class="solved-note">+${newlySolved} new puzzle${newlySolved === 1 ? '' : 's'} solved · ${solvedCount().toLocaleString()} total</div>` : '';
+      const themeDoneNow = firstClear && clearedCount(key) >= theme.sets.length;
+      const stageAfter = si >= 0 ? stageProgress(si).frac : 0;
+      const ringDoneNow = si >= 0 && stageBefore < 1 && stageAfter >= 1;
+      if (stars === 3 || themeDoneNow || ringDoneNow) confetti();
+      if (ringDoneNow) toast(`${STAGES[si].name} complete!${si < STAGES.length - 1 ? ` ${STAGES[si + 1].name} awaits.` : ''}`);
+      else if (themeDoneNow) toast(`${theme.name} slice complete!`);
+      const panel = el(`<div class="result ${passed ? 'pass' : 'fail'} ${stars === 3 ? 'perfect' : ''}">
+        <div class="result-card">
+          <div class="result-stars">${starStr(stars)}</div>
+          <h1>${passed ? (stars === 3 ? 'Perfect set!' : 'Set cleared!') : practice && score >= PASS_SCORE ? 'Nice practice!' : 'Not quite'}</h1>
+          <div class="result-score"><b>${score}</b>/${SET_SIZE}</div>
+          ${resultListHtml(setPuzzles, results, puzzleMs)}
+          <div class="result-time">
+            <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
+            <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
+            <div><b>${fmtSec(Math.min(...puzzleMs))}</b><small>fastest</small></div>
+            <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
           </div>
-          <div class="result-ring-text">${stageAfter > stageBefore
-            ? `<b style="color:${STAGE_COLORS[si]}">+${ringPct(stageAfter - stageBefore)}%</b> ${esc(STAGES[si].name)}<br><small>${esc(theme.name)} slice ${ringPct(clearedCount(key) / theme.sets.length)}% full</small>`
-            : `<small>Clear the set to fill your ${esc(theme.name)} slice.</small>`}</div>
-        </div>` : ''}
-        <div class="result-progress">
-          <div class="tp-row"><span>Stage ${shownRange(track, set)}</span><span>${rungCleared}/${rungSets.length} sets</span></div>
-          <div class="segs">${rungSets.map((f) => `<span class="seg ${tp.stars[f] ? 'on' : ''} ${f === flat ? 'cur' : ''}"></span>`).join('')}</div>
-          <div class="tp-row"><span>${esc(theme.name)} ladder</span><span>${themeCleared}/${theme.sets.length} sets · ${pct(themeCleared, theme.sets.length)}%</span></div>
-          <div class="bar"><div style="width:${pct(themeCleared, theme.sets.length)}%"></div></div>
+          <p>${passed
+            ? newRung ? `New stage unlocked: <b>${shownRange(track, next)}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
+            : practice ? `Practice run. You can clear this set in <b>${fmtWait(waitNow)}</b>.`
+            : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
+          ${xpb.html}
+          ${solvedNote}
+          ${changes}
+          ${voteButtons(setPuzzles.at(-1))}
+          ${si >= 0 ? `<div class="result-ring">
+            <div class="ring-wrap small">${ringsSvg({ stages: [si], size: 170, stroke: 18, gap: 0, highlight: key, before: { [key]: beforeFrac }, links: false })}
+              <div class="ring-center"><small>${esc(STAGES[si].name)}</small><b style="color:${STAGE_COLORS[si]}">${ringPct(stageAfter)}%</b></div>
+            </div>
+            <div class="result-ring-text">${stageAfter > stageBefore
+              ? `<b style="color:${STAGE_COLORS[si]}">+${ringPct(stageAfter - stageBefore)}%</b> ${esc(STAGES[si].name)}<br><small>${esc(theme.name)} slice ${ringPct(clearedCount(key) / theme.sets.length)}% full</small>`
+              : `<small>Clear the set to fill your ${esc(theme.name)} slice.</small>`}</div>
+          </div>` : ''}
+          <div class="result-progress">
+            <div class="tp-row"><span>Stage ${shownRange(track, set)}</span><span>${rungCleared}/${rungSets.length} sets</span></div>
+            <div class="segs">${rungSets.map((f) => `<span class="seg ${tp.stars[f] ? 'on' : ''} ${f === flat ? 'cur' : ''}"></span>`).join('')}</div>
+            <div class="tp-row"><span>${esc(theme.name)} ladder</span><span>${themeCleared}/${theme.sets.length} sets · ${pct(themeCleared, theme.sets.length)}%</span></div>
+            <div class="bar"><div style="width:${pct(themeCleared, theme.sets.length)}%"></div></div>
+          </div>
+          <div class="controls center"></div>
         </div>
-        <div class="controls center"></div>
-      </div>
-    </div>`);
-    const ctr = panel.querySelector('.controls');
-    const btn = (label, fn, cls) => {
-      const b = el(`<button class="btn ${cls || ''}">${label}</button>`);
-      b.onclick = fn;
-      ctr.append(b);
+      </div>`);
+      const ctr = panel.querySelector('.controls');
+      const btn = (label, fn, cls) => {
+        const b = el(`<button class="btn ${cls || ''}">${label}</button>`);
+        b.onclick = fn;
+        ctr.append(b);
+      };
+      const replay = () => (route());
+      const nx = goFlat(meta);
+      const canNext = nx !== flat && !(tp.stars[nx] > 0);
+      if (canNext) btn(theme.sets[nx].band < set.band ? 'Easier set →' : 'Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
+      btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
+      btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
+      wireResultList(panel, setPuzzles, results);
+      $app.replaceChildren(panel);
+      animateRings(panel);
+      xpb.play(panel);
     };
-    const replay = () => (route());
-    const nx = goFlat(meta);
-    const canNext = nx !== flat && !(tp.stars[nx] > 0);
-    if (canNext) btn(theme.sets[nx].band < set.band ? 'Easier set →' : 'Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
-    btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
-    btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
-    wireResultList(panel, setPuzzles, results);
-    $app.replaceChildren(panel);
-    animateRings(panel);
-    xpb.play(panel);
   }
 
 }
@@ -6870,8 +6921,8 @@ function playRun(run) {
   let solvedLine = false;
   // Saves your place in a set (after each puzzle, and as soon as the current one is missed, so
   // leaving and coming back can't undo a miss).
-  const keepPlace = (missIdx = null) => run.save?.({
-    ids: run.puzzles.map((p) => p.id), idx, results, puzzleMs, runId, runStart,
+  const keepPlace = (missIdx = null, at = idx) => run.save?.({
+    ids: run.puzzles.map((p) => p.id), idx: at, results, puzzleMs, runId, runStart,
     snap: snapAtStart, solvedAtStart, newlySolved, newBests, missIdx, at: Date.now(),
   });
   // Set time is solving time: the puzzles' own times, not time away or on a pause screen.
@@ -7034,6 +7085,7 @@ function playRun(run) {
     if (failed) return pauseHere(); // a miss always waits, so you can see what went wrong
     if (progress.settings.pauseAfter == null) return askPause();
     if (pauseOn()) return pauseHere();
+    recordResult();
     later(finishPuzzle, 750);
   }
   // Your first correct solve asks whether to pause after each one (Yes is the default, and has
@@ -7073,6 +7125,7 @@ function playRun(run) {
     runState = 'review';
     controls([]);
     showVote();
+    recordResult();
     status('bad', 'Solution:');
     const step = () => {
       if (ply >= moves.length) {
@@ -7101,16 +7154,18 @@ function playRun(run) {
       keepPlace();
       return startPuzzle();
     }
-    const out = {
-      results, puzzleMs, runId, runStart, runMs: sum(puzzleMs),
-      snapAtStart, newlySolved, newBests, solvedAtStart,
-    };
+    const out = outcome();
     // Set runs clear their own set. Any other run (Review, Custom, Top Puzzles, placement...) also
     // clears the ladder sets its first-try solves complete, before the result screen draws.
     if (run.mode === 'set' || run.practice) return run.finish(out);
     settleClears(run.puzzles.slice(0, idx)).catch(() => []).then(() => run.finish(out));
   }
-  // Saves the current puzzle's result once (on finishing it, or when pausing after it).
+  const outcome = () => ({
+    results, puzzleMs, runId, runStart, runMs: sum(puzzleMs),
+    snapAtStart, newlySolved, newBests, solvedAtStart,
+  });
+  // Saves the current puzzle's result once, as soon as it's over. In a set, leaving now carries on
+  // from the next puzzle; after the last one the set is finished.
   function recordResult() {
     if (results[idx] === null) {
       results[idx] = false;
@@ -7148,6 +7203,8 @@ function playRun(run) {
       logTrainingTime(total);
       renderStats();
       renderLive();
+      if (idx < N - 1) keepPlace(null, idx + 1);
+      else run.settle?.(outcome());
     }
   }
 
