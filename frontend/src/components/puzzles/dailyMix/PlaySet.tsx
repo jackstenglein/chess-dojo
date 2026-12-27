@@ -9,13 +9,21 @@ import {
 import { Box, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatTime } from './dailyMixText';
+import { EvalDrop } from './EvalDrop';
 import { Marks } from './Marks';
 import { afterMoves, MixBoard } from './MixBoard';
 import { RIGHT, WRONG } from './shareCard';
+import { MoveLoss, useMoveLoss } from './useMoveLoss';
 import { useSolveTime } from './useSolveTime';
 
-/** How long right or wrong shows before the next puzzle. */
+/** How long right shows before the next puzzle. */
 const PAUSE_MS = 900;
+
+/** How long a wrong move shows once the eval bar has what it gave away. */
+const LOSS_MS = 2600;
+
+/** How long to wait for the eval bar, before the next puzzle comes without it. */
+const LOSS_WAIT_MS = 4000;
 
 /** How long to wait before the end of the time is sent again, if it could not be saved. */
 const RETRY_MS = 5000;
@@ -49,6 +57,9 @@ export function PlaySet({
     const { onStart, onSuccess, onFailure } = request;
     /** The move just played, and the updated set once it has been judged. */
     const [played, setPlayed] = useState<{ move: string; next?: DailyMixSet }>();
+    /** What the wrong move just played gave away. */
+    const [loss, setLoss] = useState<MoveLoss>();
+    const findLoss = useMoveLoss();
 
     const index = set.answers.length;
     const puzzle = set.puzzles[index];
@@ -93,12 +104,28 @@ export function PlaySet({
     useEffect(() => {
         const next = played?.next;
         if (!next) return;
-        const timer = setTimeout(() => {
+        const goOn = () => {
             onAnswer(next);
             setPlayed(undefined);
-        }, PAUSE_MS);
-        return () => clearTimeout(timer);
-    }, [played, onAnswer]);
+            setLoss(undefined);
+        };
+        const { move } = played;
+        const wrong = move && !next.answers[index].correct;
+        let timer = setTimeout(goOn, wrong ? LOSS_WAIT_MS : PAUSE_MS);
+        let left = false;
+        if (wrong) {
+            void findLoss(puzzle.fen, move).then((found) => {
+                if (left) return;
+                clearTimeout(timer);
+                setLoss(found ?? undefined);
+                timer = setTimeout(goOn, found ? LOSS_MS : PAUSE_MS);
+            });
+        }
+        return () => {
+            left = true;
+            clearTimeout(timer);
+        };
+    }, [played, onAnswer, index, puzzle.fen, findLoss]);
 
     const spent = played?.next?.answers[index]?.ms ?? shown;
     const left = Math.max(0, dailyMixTimeLeft(set.answers) - spent);
@@ -145,17 +172,21 @@ export function PlaySet({
                             ? 'Correct!'
                             : 'Wrong'}
                 </Typography>
-                <Typography
-                    role='timer'
-                    aria-live='off'
-                    sx={{
-                        fontSize: '1.5rem',
-                        fontVariantNumeric: 'tabular-nums',
-                        color: left < LAST_MS ? 'error.main' : undefined,
-                    }}
-                >
-                    {formatTime(left)}
-                </Typography>
+                {correct === false && played?.move ? (
+                    <EvalDrop loss={loss} />
+                ) : (
+                    <Typography
+                        role='timer'
+                        aria-live='off'
+                        sx={{
+                            fontSize: '1.5rem',
+                            fontVariantNumeric: 'tabular-nums',
+                            color: left < LAST_MS ? 'error.main' : undefined,
+                        }}
+                    >
+                        {formatTime(left)}
+                    </Typography>
+                )}
             </Stack>
             <RequestSnackbar request={request} />
         </Box>
