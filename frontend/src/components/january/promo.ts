@@ -41,6 +41,8 @@ export interface JanuarySeminar {
     startsAt: string;
     minutes: number;
     host: string;
+    /** The Google Meet room the seminar is held in. */
+    meetUrl: string;
 }
 
 /** The two live orientation seminars for the cohort, both at 10:00 am US Eastern. */
@@ -50,12 +52,14 @@ export const JANUARY_SEMINARS: JanuarySeminar[] = [
         startsAt: '2027-01-04T15:00:00.000Z',
         minutes: 60,
         host: 'GM Jesse Kraai',
+        meetUrl: 'https://meet.google.com/irs-zdas-qci',
     },
     {
         id: 'orientation-2',
         startsAt: '2027-01-05T15:00:00.000Z',
         minutes: 60,
         host: 'GM Jesse Kraai',
+        meetUrl: 'https://meet.google.com/jfz-pfwb-ssz',
     },
 ];
 
@@ -200,8 +204,10 @@ function calendarStamp(date: Date): string {
 }
 
 const SEMINAR_TITLE = 'ChessDojo January orientation seminar';
-const SEMINAR_DETAILS =
-    'Meet the senseis and the players starting with you. Bring your chess goals for the year. The link is on the Dojo calendar and in Discord. Recorded.';
+
+function seminarDetails(seminar: JanuarySeminar): string {
+    return `Meet the senseis and the players starting with you. Bring your chess goals for the year. Recorded. Join on Google Meet: ${seminar.meetUrl}`;
+}
 
 /** A link that adds the seminar to the viewer's Google Calendar. */
 export function seminarGoogleCalendarUrl(seminar: JanuarySeminar): string {
@@ -211,8 +217,8 @@ export function seminarGoogleCalendarUrl(seminar: JanuarySeminar): string {
         action: 'TEMPLATE',
         text: SEMINAR_TITLE,
         dates: `${calendarStamp(start)}/${calendarStamp(end)}`,
-        details: SEMINAR_DETAILS,
-        location: 'https://www.chessdojo.club/calendar',
+        details: seminarDetails(seminar),
+        location: seminar.meetUrl,
     });
     return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
@@ -225,7 +231,7 @@ export function formatSeminarDay(seminar: JanuarySeminar, timeZone?: string): st
 }
 
 /** When the seminar events were written, which calendars read as the event's version. */
-const SEMINAR_STAMP = '20261222T000000Z';
+const SEMINAR_STAMP = '20261227T000000Z';
 
 function icsText(value: string): string {
     return value.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1');
@@ -254,8 +260,9 @@ export function seminarIcs(seminar: JanuarySeminar): string {
         `DTSTART:${calendarStamp(start)}`,
         `DTEND:${calendarStamp(end)}`,
         `SUMMARY:${icsText(SEMINAR_TITLE)}`,
-        `DESCRIPTION:${icsText(SEMINAR_DETAILS)}`,
-        'URL:https://www.chessdojo.club/calendar',
+        `DESCRIPTION:${icsText(seminarDetails(seminar))}`,
+        `LOCATION:${icsText(seminar.meetUrl)}`,
+        `URL:${seminar.meetUrl}`,
         'END:VEVENT',
         'END:VCALENDAR',
     ]

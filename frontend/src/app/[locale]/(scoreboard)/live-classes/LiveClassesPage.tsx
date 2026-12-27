@@ -230,9 +230,7 @@ function SalesPage({
             {memberOffer && <JanuaryMemberSteps />}
             {promo && plans}
             {cohortOffer && (
-                <JanuarySeminars
-                    onAddSeminar={(_, calendar) => onTrack('hub_seminar', `calendar_${calendar}`)}
-                />
+                <JanuarySeminars onSeminarAction={(action) => onTrack('hub_seminar', action)} />
             )}
             {variant === 'gift' && invite}
 
