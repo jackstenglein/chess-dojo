@@ -137,6 +137,6 @@
         "use-intl": "^4.15.1",
         "vite": "^8.4.0",
         "vitest": "catalog:",
-        "zod-validation-error": "^5.0.0"
+        "zod-validation-error": "^5.0.1"
     }
 }
