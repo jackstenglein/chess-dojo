@@ -182,9 +182,29 @@ describe('seminars', () => {
         expect(formatSeminarDay(first, 'Asia/Tokyo')).toBe('Tuesday');
     });
 
+    it('sends Monday and Tuesday to their own Google Meet rooms', () => {
+        expect(
+            JANUARY_SEMINARS.map((s) => [formatSeminarDay(s, 'America/New_York'), s.meetUrl]),
+        ).toEqual([
+            ['Monday', 'https://meet.google.com/irs-zdas-qci'],
+            ['Tuesday', 'https://meet.google.com/jfz-pfwb-ssz'],
+        ]);
+    });
+
     it('builds a Google Calendar link with the start and end in UTC', () => {
         const url = new URL(seminarGoogleCalendarUrl(first));
         expect(url.searchParams.get('dates')).toBe('20270104T150000Z/20270104T160000Z');
+    });
+
+    it.each(JANUARY_SEMINARS)('puts the Meet room of $id in both calendar events', (seminar) => {
+        const { searchParams } = new URL(seminarGoogleCalendarUrl(seminar));
+        expect(searchParams.get('location')).toBe(seminar.meetUrl);
+        expect(searchParams.get('details')).toContain(seminar.meetUrl);
+
+        const ics = seminarIcs(seminar).replace(/\r\n /g, '');
+        expect(ics).toContain(`LOCATION:${seminar.meetUrl}\r\n`);
+        expect(ics).toContain(`URL:${seminar.meetUrl}\r\n`);
+        expect(ics).toMatch(new RegExp(`DESCRIPTION:.*${seminar.meetUrl}\r\n`));
     });
 
     it('builds an .ics event with the same times', () => {

@@ -16,7 +16,7 @@ import {
 import { anton } from '@/components/landing/fonts';
 import jesseImage from '@/components/landing/jesse.webp';
 import { fontFamily } from '@/style/font';
-import { CalendarMonth, FileDownload } from '@mui/icons-material';
+import { CalendarMonth, FileDownload, Videocam } from '@mui/icons-material';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import Image from 'next/image';
 import { useSyncExternalStore } from 'react';
@@ -99,16 +99,19 @@ function SeminarThumbnail({ day, background }: { day: string; background: string
 
 const THUMBNAIL_BACKGROUNDS = [INK, BLUE_BAND];
 
+/** What was clicked on a seminar card. */
+type SeminarAction = 'meet' | 'calendar_google' | 'calendar_ics';
+
 function SeminarCard({
     seminar,
     background,
     timeZone,
-    onAdd,
+    onAction,
 }: {
     seminar: JanuarySeminar;
     background: string;
     timeZone: string;
-    onAdd: (seminar: JanuarySeminar, calendar: 'google' | 'ics') => void;
+    onAction: (action: SeminarAction) => void;
 }) {
     return (
         <Box
@@ -129,13 +132,25 @@ function SeminarCard({
                     {seminar.minutes} minutes with {seminar.host}. Shown in your time,{' '}
                     {timeZone.replace(/_/g, ' ')}.
                 </Typography>
-                <Stack direction='row' sx={{ mt: 2, gap: 1, flexWrap: 'wrap' }}>
+                <Button
+                    component='a'
+                    href={seminar.meetUrl}
+                    target='_blank'
+                    rel='noopener'
+                    onClick={() => onAction('meet')}
+                    variant='contained'
+                    startIcon={<Videocam />}
+                    sx={{ mt: 2, minHeight: 44 }}
+                >
+                    Join on Google Meet
+                </Button>
+                <Stack direction='row' sx={{ mt: 1, gap: 1, flexWrap: 'wrap' }}>
                     <Button
                         component='a'
                         href={seminarGoogleCalendarUrl(seminar)}
                         target='_blank'
                         rel='noopener'
-                        onClick={() => onAdd(seminar, 'google')}
+                        onClick={() => onAction('calendar_google')}
                         variant='outlined'
                         color='inherit'
                         startIcon={<CalendarMonth />}
@@ -147,7 +162,7 @@ function SeminarCard({
                         component='a'
                         href={`data:text/calendar;charset=utf-8,${encodeURIComponent(seminarIcs(seminar))}`}
                         download={`chessdojo-${seminar.id}.ics`}
-                        onClick={() => onAdd(seminar, 'ics')}
+                        onClick={() => onAction('calendar_ics')}
                         color='inherit'
                         startIcon={<FileDownload />}
                         sx={{ minHeight: 44, color: MUTED }}
@@ -162,9 +177,9 @@ function SeminarCard({
 
 /** The two orientation seminars of the cohort's first week, in the viewer's own time. */
 export function JanuarySeminars({
-    onAddSeminar,
+    onSeminarAction,
 }: {
-    onAddSeminar: (seminar: JanuarySeminar, calendar: 'google' | 'ics') => void;
+    onSeminarAction: (action: SeminarAction) => void;
 }) {
     const timeZone = useTimeZone();
 
@@ -191,7 +206,7 @@ export function JanuarySeminars({
                         seminar={seminar}
                         background={THUMBNAIL_BACKGROUNDS[index % THUMBNAIL_BACKGROUNDS.length]}
                         timeZone={timeZone}
-                        onAdd={onAddSeminar}
+                        onAction={onSeminarAction}
                     />
                 ))}
             </Box>
