@@ -37,7 +37,7 @@ it('writes a result to share', () => {
     const text = shareText({ ...result, rank }, '2026-12-27', 'easy', 'https://example.com/daily');
     expect(text.split('\n')).toEqual([
         'Dojo Daily Mix · Dec 27',
-        'Light (Under 1400)',
+        'Light (0–1400)',
         'Solved 6/8 in 2:41',
         'Performance rating 1480',
         '3rd of 12 players',

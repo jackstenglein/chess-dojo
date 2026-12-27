@@ -56,7 +56,7 @@ export async function drawShareCard(
     };
     text('Daily Mix', 350, 84, 700);
     const { name, range } = LEVEL_TEXT[level];
-    text(`${formatDay(date)}  ·  ${name}  ·  ${range}`, 412, 40, 500, MUTED);
+    text(`${formatDay(date)} · ${name} (${range})`, 412, 40, 500, MUTED);
 
     const box = 128;
     const gap = 18;
