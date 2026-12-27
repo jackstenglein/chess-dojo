@@ -351,7 +351,7 @@ function Home() {
 function PastSet({ set, record }: { set: GetDailyMixSetRequest; record?: DailyMixRecord }) {
     const { name } = LEVEL_TEXT[set.level];
     const done = isDone(record);
-    const score = record && `${done ? record.correct : record.answered}/${DAILY_MIX_SIZE}`;
+    const score = done && `${record?.correct}/${DAILY_MIX_SIZE}`;
     return (
         <Button
             component={Link}
@@ -370,7 +370,7 @@ function PastSet({ set, record }: { set: GetDailyMixSetRequest; record?: DailyMi
                 border: `2px solid ${PIGMENT[set.level]}`,
             }}
         >
-            {done ? score : name}
+            {score || name}
         </Button>
     );
 }

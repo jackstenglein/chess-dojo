@@ -80,11 +80,7 @@ export function LevelTile({
                         lineHeight: 1.05,
                     }}
                 >
-                    {!record
-                        ? range
-                        : done
-                          ? formatTime(record.ms)
-                          : `${record.answered}/${DAILY_MIX_SIZE}`}
+                    {done && record ? formatTime(record.ms) : range}
                 </Box>
             </ButtonBase>
         </Box>
