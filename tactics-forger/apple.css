@@ -1977,3 +1977,31 @@ a.lb-who:hover { color: var(--accent); text-decoration: underline; }
 @media (min-width: 1000px) and (max-width: 1240px) {
   .cat-card:not(.done) .cc-head { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
+/* Openings: the two buttons beside "Your repertoire". */
+.rep-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.try-others { scroll-margin-top: 16px; }
+@media (max-width: 760px) {
+  .rep-actions { width: 100%; }
+  .rep-actions .btn { flex: 1; padding: 8px 6px; font-size: 13px; white-space: nowrap; }
+  .try-others { scroll-margin-top: 130px; }
+}
+/* Stats: average picker, single-session dots, and lines that sit behind the leading one. */
+.sg-avg { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: -6px; }
+.chart-plot .pt { position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--c); opacity: .35; pointer-events: none; }
+.chart-plot .dot.faded { opacity: .6; }
+.stats-page .sessions-head { margin-bottom: 14px; }
+.stats-table.totals td, .stats-table.totals th { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+/* Placement: puzzles done in each category. */
+.cat-counts ul { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 9px; }
+.cat-counts li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 13px; color: var(--muted); }
+.cat-counts li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-counts li b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cat-counts li i { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.cat-counts li u { display: block; height: 100%; border-radius: 2px; background: var(--cat); }
+.cat-counts li.ok b { color: var(--cat); }
+.cat-counts ul.many { grid-template-columns: 1fr 1fr; gap: 7px 14px; }
+.cat-counts ul.many li { font-size: 12px; }
+@media (max-width: 760px) {
+  .stats-table.totals th:nth-child(4), .stats-table.totals td:nth-child(4) { display: table-cell; }
+  .stats-table.totals th:nth-child(3), .stats-table.totals td:nth-child(3) { display: none; }
+}
