@@ -13,7 +13,7 @@ catalog:
   bad-words: ^4.1.5
   deep-equal: ^2.2.3
   eslint: ^10.11.0
-  globals: ^17.14.0
+  globals: ^17.15.1
   happy-dom: ^19.0.2
   jiti: ^2.7.0
   moment: ^2.31.0
