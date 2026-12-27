@@ -34,6 +34,8 @@ services:
     path: leadService
     params:
       httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
 
   wcLiveService:
     path: wcLiveService

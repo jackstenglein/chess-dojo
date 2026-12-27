@@ -18,7 +18,7 @@ export interface GameApiContextType {
      * @param req The CreateGameRequest.
      * @returns The newly created Game.
      */
-    createGame: (req: CreateGameRequest) => Promise<AxiosResponse<Game | EditGameResponse>>;
+    createGame: (req: CreateGameRequest) => Promise<AxiosResponse<CreateGameResponse>>;
 
     /**
      * getGame returns the requested game.
@@ -172,6 +172,12 @@ export interface EditGameResponse {
     count: number;
 }
 
+/** The response to creating one or more games. */
+export type CreateGameResponse = (Game | EditGameResponse) & {
+    /** Why the games could not be added to the requested folder. The games are still saved. */
+    directoryError?: string;
+};
+
 export function isGame(obj: Game | EditGameResponse): obj is Game {
     return !('count' in obj);
 }
@@ -183,7 +189,7 @@ export function isGame(obj: Game | EditGameResponse): obj is Game {
  * @returns The newly created Game.
  */
 export function createGame(idToken: string, req: CreateGameRequest) {
-    return axiosService.post<Game | EditGameResponse>('/game2', req, {
+    return axiosService.post<CreateGameResponse>('/game2', req, {
         headers: {
             Authorization: 'Bearer ' + idToken,
         },

@@ -7,6 +7,7 @@ import {
     GetAdminUsageResponse,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import { DiscordAuthRequest } from '@jackstenglein/chess-dojo-common/src/auth/discord';
+import { LandingPageResultsResponse } from '@jackstenglein/chess-dojo-common/src/lead/admin';
 import { AxiosResponse } from 'axios';
 import { DateTime } from 'luxon';
 import { FollowerEntry } from '../database/follower';
@@ -278,6 +279,16 @@ export function getAdminStatistics() {
 }
 
 /**
+ * Admin-only: returns every landing page's sign-ups and every run of the /tactics test.
+ * @returns An AxiosResponse containing the results.
+ */
+export function getAdminLandingPages() {
+    return axiosService.get<LandingPageResultsResponse>(`/admin/landing-pages`, {
+        functionName: 'getAdminLandingPages',
+    });
+}
+
+/**
  * Admin-only: returns training plan usage (progress logged, tasks completed, time
  * and points) for the admin stats page.
  * @param params The period to group by, the kind of member, the cohort (empty for
@@ -323,6 +334,20 @@ export function deleteAdminComplimentary(username: string) {
     return axiosService.delete<User>(`/admin/user/${encodeURIComponent(username)}/complimentary`, {
         functionName: 'deleteAdminComplimentary',
     });
+}
+
+/**
+ * Admin-only: makes the user a junior admin or removes that role.
+ * @param username The username of the user to update.
+ * @param isJuniorAdmin Whether the user should be a junior admin.
+ * @returns An AxiosResponse containing the updated user.
+ */
+export function putAdminRoles(username: string, isJuniorAdmin: boolean) {
+    return axiosService.put<User>(
+        `/admin/user/${encodeURIComponent(username)}/roles`,
+        { isJuniorAdmin },
+        { functionName: 'putAdminRoles' },
+    );
 }
 
 /**

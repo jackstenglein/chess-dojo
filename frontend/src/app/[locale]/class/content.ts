@@ -10,10 +10,11 @@ import { LiveClassLeadId } from '@jackstenglein/chess-dojo-common/src/lead/api';
 export const ClassId = LiveClassLeadId;
 export type ClassId = LiveClassLeadId;
 
+/** All-time totals from /admin/stats (Results, All), as of 2026-12-19, rounded down. */
 export const STATS = [
-    { target: 200000, label: 'Rating points gained' },
-    { target: 4900, label: 'Graduations' },
-    { target: 100000, label: 'Training hours logged' },
+    { target: 676000, label: 'Rating points gained' },
+    { target: 5000, label: 'Graduations' },
+    { target: 507000, label: 'Training hours logged' },
 ];
 
 export const STUCK_WEEK = [
@@ -722,7 +723,7 @@ export const FAQ = [
     },
     {
         question: 'Will I actually improve?',
-        answer: 'That depends on the work you put in, so we won’t promise you a number. Dojo members have moved up a rating group more than 4,900 times, and a graduation only happens once a member’s rating passes the top of their cohort. We ask for three hard sessions a week.',
+        answer: 'That depends on the work you put in, so we won’t promise you a number. Dojo members have moved up a rating group more than 5,000 times, and a graduation only happens once a member’s rating passes the top of their cohort. We ask for three hard sessions a week.',
     },
     {
         question: 'What does it cost?',

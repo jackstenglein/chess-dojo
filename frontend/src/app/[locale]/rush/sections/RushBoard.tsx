@@ -72,6 +72,7 @@ export function RushBoard({
     onWrongMove,
     onComplete,
     keepWrongMoves = false,
+    playAs,
     ref,
 }: {
     puzzle: RushBoardPuzzle;
@@ -79,12 +80,20 @@ export function RushBoard({
     onComplete?: () => void;
     /** The app keeps wrong tries in the game during a run. The demo has no use for them. */
     keepWrongMoves?: boolean;
+    /**
+     * The side the visitor plays, when the visitor makes the first move. Without it
+     * the first move is the opponent's and the visitor plays the other side.
+     */
+    playAs?: 'white' | 'black';
     ref?: Ref<RushBoardApi>;
 }) {
     const [chess] = useState(() => new Chess({ disableNullMoves: true }));
     const [board, setBoard] = useState<BoardApi>();
     const solitaire = useSolitaireChess(chess, board);
-    const { pgn, orientation } = useMemo(() => puzzleToPgn(puzzle), [puzzle]);
+    const { pgn, orientation } = useMemo(() => {
+        const line = puzzleToPgn(puzzle);
+        return playAs ? { ...line, orientation: playAs } : line;
+    }, [puzzle, playAs]);
     const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
     const callbacks = useRef({ onWrongMove, onComplete });

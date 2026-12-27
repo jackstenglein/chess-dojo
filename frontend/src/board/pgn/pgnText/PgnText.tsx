@@ -2,6 +2,7 @@ import { SolitaireAfterPgnText } from '@/board/pgn/solitaire/SolitaireAfterPgnTe
 import { UnpublishedGameBanner } from '@/components/games/edit/UnpublishedGameBanner';
 import { UnsavedGameBanner } from '@/components/games/edit/UnsavedGameBanner';
 import useGame from '@/context/useGame';
+import { useIsInMyGames } from '@/hooks/useIsInMyGames';
 import { useLightMode } from '@/style/useLightMode';
 import { Box, Card, Stack } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -84,9 +85,12 @@ const PgnTextBody = () => {
 export function PgnTextBanners() {
     const { unsaved, game, isOwner } = useGame();
 
+    // Games kept elsewhere, such as studies, are usually unpublished on purpose.
+    const showUnpublished = useIsInMyGames(game, Boolean(game?.unlisted && isOwner));
+
     return (
         <>
-            {game?.unlisted && isOwner && <UnpublishedGameBanner dismissable />}
+            {showUnpublished && <UnpublishedGameBanner dismissable />}
             {unsaved && <UnsavedGameBanner dismissable />}
             <SaveAllVariationsButton />
         </>
@@ -135,10 +139,12 @@ interface ResizablePgnTextProps {
     hidden?: boolean;
     resizeData: ResizableData;
     onResize: (width: number, height: number) => void;
+    /** Element whose left edge drags are measured from. Defaults to the panel itself. */
+    dragOrigin?: HTMLElement;
 }
 
 export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
-    const { resizeData, onResize, hidden } = props;
+    const { resizeData, onResize, dragOrigin, hidden } = props;
     const { chess, slots } = useChess();
 
     const handleResize = (_: React.SyntheticEvent, data: ResizeCallbackData) => {
@@ -175,6 +181,7 @@ export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
             maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
             onResize={handleResize}
             handle={<ResizeHandle />}
+            draggableOpts={{ offsetParent: dragOrigin }}
         >
             <Stack
                 ref={rootRef}

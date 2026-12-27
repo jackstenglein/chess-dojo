@@ -2,6 +2,7 @@
 
 import { QueryCommand, QueryCommandOutput } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
+import { isSiteContentAdmin } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
     sortWhatsNewCards,
     WHATS_NEW_EVENT_TYPE_PREFIX,
@@ -20,12 +21,12 @@ export const whatsNewTable = process.env.stage + '-whats-new';
 export { dynamo };
 
 /**
- * Throws a 403 if the given user is not an admin.
+ * Throws a 403 if the given user is not an admin or junior admin.
  * @param username The username of the caller.
  */
 export async function requireAdmin(username: string) {
     const user = await getUser(username);
-    if (!user.isAdmin) {
+    if (!isSiteContentAdmin(user)) {
         throw new ApiError({
             statusCode: 403,
             publicMessage: "You must be an admin to manage What's New cards",

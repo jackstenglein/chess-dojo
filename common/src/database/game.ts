@@ -305,6 +305,9 @@ export interface GameInfo extends GameKey {
     /** Whether the game is unlisted or not. */
     unlisted?: boolean;
 
+    /** The directories containing the game, in the form `owner/id`. */
+    directories?: string[];
+
     /**
      * The review status of the game. Omitted if the game
      * is not submitted for review.

@@ -276,3 +276,25 @@ export interface GetTacticsForgerFeedRequest {
     /** Items per page, 1-60. */
     limit?: number;
 }
+
+/** The median Tactics Forger ratings of the players in one Dojo cohort. */
+export interface TacticsForgerCohortRatings {
+    /** The Dojo cohort, e.g. "1200-1300". */
+    cohort: string;
+    /** Players in the cohort with at least one rated tab. */
+    players: number;
+    /** The median rating of each tab, or null when too few players have played it. */
+    median: {
+        tactics: number | null;
+        openings: number | null;
+        endgames: number | null;
+    };
+}
+
+/**
+ * The response to loading the public Tactics Forger cohort ratings. Only cohorts
+ * with enough players are listed, and no player is named.
+ */
+export interface GetTacticsForgerCohortRatingsResponse {
+    cohorts: TacticsForgerCohortRatings[];
+}

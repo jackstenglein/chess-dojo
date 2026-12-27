@@ -233,6 +233,132 @@ describe('register live class lead', () => {
     });
 });
 
+describe('register tactics test lead', () => {
+    const tactics = { overall: 1450, themes: 1380, mates: 1520 };
+
+    it('keeps the visitor id, which links the lead to their saved runs', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics,
+            visitorId: 'visitor-1234abcd',
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(putItem().Item.visitorId).toEqual({ S: 'visitor-1234abcd' });
+    });
+
+    it('saves the ratings under the lowercased email and emails the guide and code', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'Player@Example.com',
+            tactics,
+            attribution: { utm_source: 'youtube' },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.dynamoSend).toHaveBeenCalledTimes(1);
+        const { Item } = putItem();
+        expect(Item.hash).toEqual({ S: 'TACTICS_ASSESSMENT' });
+        expect(Item.range).toEqual({ S: 'player@example.com' });
+        expect(Item.overall).toEqual({ N: '1450' });
+        expect(Item.themes).toEqual({ N: '1380' });
+        expect(Item.mates).toEqual({ N: '1520' });
+        expect(Item.code).toEqual({ S: 'TACTICS20' });
+        expect(Item.ttl).toBeUndefined();
+
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            {
+                code: 'TACTICS20',
+                percentOff: '20',
+                overall: '1450',
+                ratingName: 'tactics rating',
+                breakdown: '1380 in tactical themes and 1520 in checkmates',
+            },
+            ['Player@Example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
+    it('still takes a result of the earlier three-area test', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1450, opening: 1380, middlegame: 1520, endgame: 1410 },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            expect.objectContaining({
+                ratingName: 'tactics rating',
+                breakdown:
+                    '1380 in opening tactics, 1520 in the middlegame and 1410 in the endgame',
+            }),
+            ['player@example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
+    it('takes a result with only one of the three tests', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1610, opening: 1610 },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            expect.objectContaining({
+                overall: '1610',
+                ratingName: 'opening tactics rating',
+                breakdown: 'from the 12-puzzle Openings test',
+            }),
+            ['player@example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
+    it('lists two finished tests', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1500, middlegame: 1520, themes: 1480, mates: 1560, endgame: 1480 },
+        });
+
+        expect(result.statusCode).toBe(200);
+        expect(mocks.sendEmailTemplate).toHaveBeenCalledWith(
+            'tacticsAssessment/guide',
+            expect.objectContaining({
+                ratingName: 'tactics rating',
+                breakdown: '1520 in the middlegame and 1480 in the endgame',
+            }),
+            ['player@example.com'],
+            'ChessDojo <chessdojo@chessdojo.club>',
+        );
+    });
+
+    it('refuses ratings with neither the two areas nor the three', async () => {
+        const result = await register({
+            type: 'TACTICS_ASSESSMENT',
+            email: 'player@example.com',
+            tactics: { overall: 1450, themes: 1380 },
+        });
+
+        expect(result.statusCode).toBe(400);
+        expect(mocks.dynamoSend).not.toHaveBeenCalled();
+    });
+
+    it('refuses a lead without ratings', async () => {
+        const result = await register({ type: 'TACTICS_ASSESSMENT', email: 'player@example.com' });
+
+        expect(result.statusCode).toBe(400);
+        expect(mocks.dynamoSend).not.toHaveBeenCalled();
+    });
+});
+
 describe('register Dojo Rush lead', () => {
     it('saves the lead under the lowercased email and emails the code', async () => {
         const result = await register({

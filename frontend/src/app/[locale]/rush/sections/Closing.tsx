@@ -27,12 +27,24 @@ import {
 import { FAQ, FINAL_CTA_REWARD, RUSH_MINUTES, RUSH_STRIKES, stickyLine } from '../content';
 import { primaryButtonSx, RunPips, TOP_ACTION_ID } from './parts';
 
-export function Faq() {
+export interface FaqItem {
+    question: string;
+    answer: string;
+}
+
+/** Questions and answers. Rush's are the default; another page can bring its own. */
+export function Faq({
+    heading = 'Questions about the three runs',
+    items = FAQ,
+}: {
+    heading?: string;
+    items?: FaqItem[];
+}) {
     return (
         <Section maxWidth='md'>
-            <Heading center>Questions about the three runs</Heading>
+            <Heading center>{heading}</Heading>
             <Box>
-                {FAQ.map((item) => (
+                {items.map((item) => (
                     <Accordion
                         key={item.question}
                         disableGutters

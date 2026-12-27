@@ -1,0 +1,24 @@
+Your tactics guide is here
+
+Hi there,
+
+Thanks for taking the ChessDojo tactics test. Your provisional {{ratingName}} is {{overall}}: {{breakdown}}.
+
+Read the Guide to Tactics: https://www.chessdojo.club/learn/guides/tactics
+
+Your code for {{percentOff}}% off a ChessDojo membership: {{code}}
+
+To use it, pick a plan and enter the code on the Stripe checkout page under "Add promotion code". It takes {{percentOff}}% off one time.
+
+See the plans: https://www.chessdojo.club/prices
+
+Every plan comes with a training plan for your rating and the full Tactics Forger, with ladders for every theme, opening and endgame.
+
+See you in the Dojo,
+
+The ChessDojo team
+
+--
+You're getting this because you asked for the tactics guide at chessdojo.club.
+Unsubscribe: https://www.chessdojo.club/dojodigest/unsubscribe
+(c) 2026 ChessDojo

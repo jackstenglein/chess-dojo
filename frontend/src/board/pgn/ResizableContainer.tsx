@@ -87,6 +87,11 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     const showPanelControls = allowPanelHiding && (hasLeftPanel || hasRightPanel);
 
     const [boardAreaHeight, setBoardAreaHeight] = useState<number>();
+    /**
+     * Drags of the right panel are measured from here, not from the panel itself: narrowing the
+     * panel lets the board grow and push it along, which would count as more mouse movement.
+     */
+    const [boardArea, setBoardArea] = useState<HTMLElement>();
     const [sizes, setSizes] = useState<AreaSizes | null>(null);
     const [barsHiddenState, setBarsHidden] = useState(false);
     const barsHidden = allowPanelHiding && barsHiddenState;
@@ -247,6 +252,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                 {...{
                     showNagControls: showNagControls && !hasRightPanel,
                     onHeightChange: setBoardAreaHeight,
+                    onAreaElement: setBoardArea,
                     resizeData: displayedSizes.board,
                     onResize: onResize('board'),
                     hideResize: sizes.breakpoint === 'xs',
@@ -302,6 +308,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                         initialTab={initialRightTab}
                         resizeData={notationSize}
                         onResize={onResize('pgn')}
+                        dragOrigin={boardArea}
                         storageKey={getPanelStorageKey(tabStorageKeyPrefix, 'right')}
                         explorerStorageKey={getExplorerStorageKey(tabStorageKeyPrefix, 'right')}
                         buttonTestIdPrefix='right-'
@@ -313,6 +320,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                         hidden={!showPgn}
                         resizeData={notationSize}
                         onResize={onResize('pgn')}
+                        dragOrigin={boardArea}
                     />
                 )}
                 {showRightSymbols && <NagControls underboardRef={underboardRef} />}

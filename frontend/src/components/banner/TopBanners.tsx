@@ -1,6 +1,9 @@
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { isFree } from '@/database/user';
-import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
+import {
+    isSiteContentAdmin,
+    SubscriptionTier,
+} from '@jackstenglein/chess-dojo-common/src/database/user';
 import { Box } from '@mui/material';
 import { useEffect, useRef } from 'react';
 import { SiteBanners } from './SiteBanners';
@@ -39,7 +42,7 @@ export function TopBanners() {
         const tier = isFree(auth.user)
             ? SubscriptionTier.Free
             : auth.user.subscriptionTier || SubscriptionTier.Basic;
-        banners = <SiteBanners tier={tier} isAdmin={auth.user.isAdmin} />;
+        banners = <SiteBanners tier={tier} isAdmin={isSiteContentAdmin(auth.user)} />;
     } else if (auth.status === AuthStatus.Unauthenticated) {
         banners = <SiteBanners visitor />;
     }

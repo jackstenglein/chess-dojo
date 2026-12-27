@@ -4838,7 +4838,8 @@
         "open": "Öffnen",
         "new": "NEU",
         "manage": "Karten verwalten",
-        "markRead": "Als gelesen markieren"
+        "markRead": "Als gelesen markieren",
+        "markAllRead": "Alle als gelesen markieren"
     },
     "starterPlanSwitch": {
         "title": "Zum Starter-Plan wechseln?",

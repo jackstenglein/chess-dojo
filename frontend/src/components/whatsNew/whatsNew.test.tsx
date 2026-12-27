@@ -128,6 +128,28 @@ describe('WhatsNewCardItem', () => {
         fireEvent.click(screen.getByRole('button'));
         expect(onClick).toHaveBeenCalled();
     });
+
+    it('marks only an unread card read, without opening it', () => {
+        const onClick = vi.fn();
+        const onMarkRead = vi.fn();
+        const item = (unread: boolean) => (
+            <NextIntlClientProvider locale='en' messages={{ whatsNew: messages.whatsNew }}>
+                <WhatsNewCardItem
+                    card={card()}
+                    unread={unread}
+                    onClick={onClick}
+                    onMarkRead={onMarkRead}
+                />
+            </NextIntlClientProvider>
+        );
+        const { rerender } = render(item(true));
+        fireEvent.click(screen.getByRole('button', { name: 'Mark as read: Dojo Rush' }));
+        expect(onMarkRead).toHaveBeenCalledTimes(1);
+        expect(onClick).not.toHaveBeenCalled();
+
+        rerender(item(false));
+        expect(screen.queryByTestId('whats-new-mark-card-read')).toBeNull();
+    });
 });
 
 describe('isWhatsNewCardForTier', () => {

@@ -4838,7 +4838,8 @@
         "open": "Apri",
         "new": "NUOVO",
         "manage": "Gestisci schede",
-        "markRead": "Segna come letto"
+        "markRead": "Segna come letto",
+        "markAllRead": "Segna tutto come letto"
     },
     "starterPlanSwitch": {
         "title": "Passare al Piano Starter?",

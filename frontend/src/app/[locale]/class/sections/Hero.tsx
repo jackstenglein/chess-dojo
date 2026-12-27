@@ -195,7 +195,7 @@ export function Hero({
                     >
                         Start with a free 70-minute class: GM Jesse Kraai takes real students
                         through two classic games, move by move. Then see the plan and the weekly
-                        live classes behind 4,900+ graduations.
+                        live classes behind 5,000+ graduations.
                     </Body>
                 </Box>
 
