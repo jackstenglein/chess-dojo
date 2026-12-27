@@ -12,7 +12,7 @@ export type DailyMixKind = (typeof DAILY_MIX_KINDS)[number];
 export const DAILY_MIX_SIZE = 8;
 
 /** The first day that has sets. */
-export const DAILY_MIX_START = '2026-12-20';
+export const DAILY_MIX_START = '2026-12-27';
 
 const DAY_MS = 86_400_000;
 

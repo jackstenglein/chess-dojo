@@ -139,9 +139,11 @@ describe('days', () => {
         expect(isDailyMixDate('2026-12-27', now)).toBe(true);
         expect(isDailyMixDate('2026-12-28', now)).toBe(false);
         expect(isDailyMixDate('2026-12-28', new Date('2026-12-27T10:00:00Z'))).toBe(true);
-        expect(isDailyMixDate('2026-12-19', now)).toBe(false);
+        expect(isDailyMixDate('2026-12-26', now)).toBe(false);
     });
     it('lists the days newest first', () => {
-        expect(dailyMixDates('2026-12-22')).toEqual(['2026-12-22', '2026-12-21', '2026-12-20']);
+        expect(dailyMixDates('2026-12-29')).toEqual(['2026-12-29', '2026-12-28', '2026-12-27']);
+        expect(dailyMixDates('2026-12-26')).toEqual([]);
+        expect(dailyMixDates('2027-01-01')).toHaveLength(6);
     });
 });

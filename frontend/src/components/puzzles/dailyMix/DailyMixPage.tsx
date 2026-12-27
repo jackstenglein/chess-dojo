@@ -10,6 +10,7 @@ import {
     DAILY_MIX_KINDS,
     DAILY_MIX_LEVELS,
     DAILY_MIX_SIZE,
+    DAILY_MIX_START,
     dailyMixDates,
     DailyMixHistory,
     DailyMixRecord,
@@ -108,7 +109,10 @@ function Home() {
     const request = useRequest<DailyMixHistory>();
     const { onStart, onSuccess, onFailure } = request;
     const [days, setDays] = useState(DAYS_SHOWN);
-    const [[today, ...past]] = useState(() => dailyMixDates(localDate(new Date())));
+    /** Today is missing until the first day has begun. */
+    const [dates] = useState(() => dailyMixDates(localDate(new Date())));
+    const today = dates.at(0);
+    const past = dates.slice(1);
 
     useEffect(() => {
         onStart();
@@ -128,43 +132,49 @@ function Home() {
                 <Typography variant='h4' component='h1' sx={{ fontWeight: 700 }}>
                     Daily Mix
                 </Typography>
-                <Typography sx={{ color: 'text.secondary' }}>{formatDay(today, true)}</Typography>
-                <Box
-                    sx={{
-                        mt: 2,
-                        display: 'grid',
-                        gap: 2,
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-                    }}
-                >
-                    {DAILY_MIX_LEVELS.map((level) => {
-                        const set = { date: today, level };
-                        const record = recordOf(set);
-                        return (
-                            <Card key={level}>
-                                <CardActionArea component={Link} href={setHref(set)}>
-                                    <CardContent sx={{ py: 3 }}>
-                                        <Typography variant='h5' sx={{ fontWeight: 600 }}>
-                                            {LEVEL_TEXT[level].name}
-                                        </Typography>
-                                        <Typography sx={{ color: 'text.secondary', mb: 2 }}>
-                                            {LEVEL_TEXT[level].range}
-                                        </Typography>
-                                        <Typography
-                                            variant='h6'
-                                            component='p'
-                                            sx={{
-                                                color: isDone(record) ? 'inherit' : 'primary.main',
-                                            }}
-                                        >
-                                            {statusOf(record) ?? 'Play'}
-                                        </Typography>
-                                    </CardContent>
-                                </CardActionArea>
-                            </Card>
-                        );
-                    })}
-                </Box>
+                <Typography sx={{ color: 'text.secondary' }}>
+                    {today ? formatDay(today, true) : `Starts ${formatDay(DAILY_MIX_START, true)}`}
+                </Typography>
+                {today && (
+                    <Box
+                        sx={{
+                            mt: 2,
+                            display: 'grid',
+                            gap: 2,
+                            gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
+                        }}
+                    >
+                        {DAILY_MIX_LEVELS.map((level) => {
+                            const set = { date: today, level };
+                            const record = recordOf(set);
+                            return (
+                                <Card key={level}>
+                                    <CardActionArea component={Link} href={setHref(set)}>
+                                        <CardContent sx={{ py: 3 }}>
+                                            <Typography variant='h5' sx={{ fontWeight: 600 }}>
+                                                {LEVEL_TEXT[level].name}
+                                            </Typography>
+                                            <Typography sx={{ color: 'text.secondary', mb: 2 }}>
+                                                {LEVEL_TEXT[level].range}
+                                            </Typography>
+                                            <Typography
+                                                variant='h6'
+                                                component='p'
+                                                sx={{
+                                                    color: isDone(record)
+                                                        ? 'inherit'
+                                                        : 'primary.main',
+                                                }}
+                                            >
+                                                {statusOf(record) ?? 'Play'}
+                                            </Typography>
+                                        </CardContent>
+                                    </CardActionArea>
+                                </Card>
+                            );
+                        })}
+                    </Box>
+                )}
             </Box>
 
             {lifetime && lifetime.sets > 0 && (
