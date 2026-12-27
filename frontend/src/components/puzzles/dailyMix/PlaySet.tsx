@@ -1,4 +1,4 @@
-import { answerDailyMix } from '@/api/dojoDrillsApi';
+import { answerDailyMix, checkDailyMix } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import {
@@ -37,6 +37,7 @@ export function PlaySet({
     onAnswer: (set: DailyMixSet) => void;
 }) {
     const { user } = useAuth();
+    const signedIn = Boolean(user);
     const request = useRequest();
     const { onStart, onSuccess, onFailure } = request;
     /** The move just played, and the updated set once it has been judged. */
@@ -47,7 +48,7 @@ export function PlaySet({
     const orientation = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
     const correct = played?.next?.answers[index]?.correct;
     const { shown, now, clear } = useSolveTime(
-        `daily-mix-time:${user?.username}:${set.date}:${set.level}:${index}`,
+        `daily-mix-time:${user?.username ?? 'guest'}:${set.date}:${set.level}:${index}`,
         !played,
     );
 
@@ -56,7 +57,18 @@ export function PlaySet({
             const ms = Math.round(now());
             setPlayed({ move });
             onStart();
-            answerDailyMix({ date: set.date, level: set.level, index, move, ms })
+            const { date, level } = set;
+            const answer = signedIn
+                ? answerDailyMix({ date, level, index, move, ms })
+                : checkDailyMix({
+                      date,
+                      level,
+                      answers: [
+                          ...set.answers.map((a) => ({ move: a.move, ms: a.ms })),
+                          { move, ms },
+                      ],
+                  });
+            answer
                 .then(({ data }) => {
                     onSuccess();
                     clear();
@@ -68,7 +80,7 @@ export function PlaySet({
                     setPlayed(undefined);
                 });
         },
-        [set.date, set.level, index, now, clear, onStart, onSuccess, onFailure],
+        [set, signedIn, index, now, clear, onStart, onSuccess, onFailure],
     );
 
     useEffect(() => {

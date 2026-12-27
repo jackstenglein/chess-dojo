@@ -11,7 +11,10 @@ import {
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import {
     answerDailyMixSchema,
+    checkDailyMixSchema,
+    DAILY_MIX_LEVELS,
     DAILY_MIX_SIZE,
+    getDailyMixLeaderboardSchema,
     GetDailyMixSetRequest,
     getDailyMixSetSchema,
     isDailyMixDate,
@@ -28,6 +31,7 @@ import {
 import { dynamo, getUser } from '../directoryService/database';
 import {
     buildHistory,
+    buildLeaderboard,
     drawSets,
     judge,
     StoredAnswer,
@@ -110,21 +114,32 @@ async function getPuzzles({ date, level }: GetDailyMixSetRequest): Promise<Store
     return (await getSets(date))[level];
 }
 
-/** Returns a set as the member may see it. */
+/** Returns everyone's entries for a set. */
+function getEntries(set: GetDailyMixSetRequest): Promise<StoredEntry[]> {
+    return query<StoredEntry>({
+        IndexName: 'bySet',
+        KeyConditionExpression: 'setKey = :set',
+        ExpressionAttributeValues: { ':set': { S: setKeyOf(set) } },
+    });
+}
+
+/** Judges a move, or throws a 400 error if it is not legal. */
+function judgeLegal(puzzle: StoredPuzzle, move: string): boolean {
+    const correct = judge(puzzle, move);
+    if (correct === null) {
+        throw new ApiError({ statusCode: 400, publicMessage: `${move} is not a legal move` });
+    }
+    return correct;
+}
+
+/** Returns a set as the player may see it. */
 async function view(
     set: GetDailyMixSetRequest,
     puzzles: StoredPuzzle[],
-    mine: StoredEntry | undefined,
+    mine: StoredEntry | Pick<StoredEntry, 'answers'> | undefined,
 ) {
     const finished = (mine?.answers.length ?? 0) >= DAILY_MIX_SIZE;
-    const everyone = finished
-        ? await query<StoredEntry>({
-              IndexName: 'bySet',
-              KeyConditionExpression: 'setKey = :set',
-              ExpressionAttributeValues: { ':set': { S: setKeyOf(set) } },
-          })
-        : [];
-    return viewSet(set, puzzles, mine, everyone);
+    return viewSet(set, puzzles, mine, finished ? await getEntries(set) : []);
 }
 
 /**
@@ -175,11 +190,7 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
         const { index, move, ms, ...set } = parseBody(event, answerDailyMixSchema);
         const [puzzles, user] = await Promise.all([getPuzzles(set), getUser(username)]);
         const puzzle = puzzles[index];
-        const correct = judge(puzzle, move);
-        if (correct === null) {
-            throw new ApiError({ statusCode: 400, publicMessage: `${move} is not a legal move` });
-        }
-
+        const correct = judgeLegal(puzzle, move);
         const answer: StoredAnswer = { move, correct, ms, kind: puzzle.kind };
         const key = entryKey(username, set);
         let mine: StoredEntry | undefined;
@@ -216,6 +227,44 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
             mine = await get<StoredEntry>(key);
         }
         return success(await view(set, puzzles, mine));
+    } catch (err) {
+        return errToApiGatewayProxyResultV2(err);
+    }
+};
+
+/**
+ * Handles POST /public/dojo-drills/daily-mix/check, for people who are not signed in. Judges
+ * their moves so far and saves nothing. No moves at all returns the set to start on.
+ * @param event The API Gateway proxy event.
+ * @returns The set as setHandler returns it.
+ */
+export const checkHandler: APIGatewayProxyHandlerV2 = async (event) => {
+    try {
+        const { answers, ...set } = parseBody(event, checkDailyMixSchema);
+        const puzzles = await getPuzzles(set);
+        const judged = answers.map(({ move, ms }, i) => ({
+            move,
+            ms,
+            correct: judgeLegal(puzzles[i], move),
+            kind: puzzles[i].kind,
+        }));
+        return success(await view(set, puzzles, { answers: judged }));
+    } catch (err) {
+        return errToApiGatewayProxyResultV2(err);
+    }
+};
+
+/**
+ * Handles GET /public/dojo-drills/daily-mix/leaderboard/{date}. Returns the best scores of a day.
+ * @param event The API Gateway proxy event.
+ */
+export const leaderboardHandler: APIGatewayProxyHandlerV2 = async (event) => {
+    try {
+        const { date } = parsePathParameters(event, getDailyMixLeaderboardSchema);
+        const entries = await Promise.all(
+            DAILY_MIX_LEVELS.map((level) => getEntries({ date, level })),
+        );
+        return success({ leaders: buildLeaderboard(entries.flat()) });
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }

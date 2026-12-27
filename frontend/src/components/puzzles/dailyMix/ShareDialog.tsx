@@ -1,5 +1,5 @@
 import {
-    DailyMixResult,
+    DailyMixScorecard,
     DailyMixSet,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { ContentCopy, Download, IosShare } from '@mui/icons-material';
@@ -24,7 +24,7 @@ export function ShareDialog({
     onClose,
 }: {
     set: Pick<DailyMixSet, 'date' | 'level'>;
-    result: DailyMixResult;
+    result: DailyMixScorecard;
     onClose: () => void;
 }) {
     const font = useTheme().typography.fontFamily ?? 'sans-serif';

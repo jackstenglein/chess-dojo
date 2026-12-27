@@ -1,11 +1,10 @@
 'use client';
 
-import { getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
+import { checkDailyMix, getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
-import NotFoundPage from '@/NotFoundPage';
 import {
     DAILY_MIX_KINDS,
     DAILY_MIX_LEVELS,
@@ -33,8 +32,10 @@ import {
     Typography,
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { formatDay, formatPercent, formatTime, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
+import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
+import { Leaderboard } from './Leaderboard';
 import { PlaySet } from './PlaySet';
 import { ReviewSet } from './ReviewSet';
 
@@ -46,13 +47,13 @@ const setHref = ({ date, level }: GetDailyMixSetRequest) =>
 
 /**
  * Daily Mix: three sets of 8 puzzles every day, half tactical and half positional. Which is
- * which is only shown once a set is finished. ?date=2026-12-27&level=easy opens a set.
+ * which is only shown once a set is finished. Everyone can play, but only members' answers are
+ * saved and count for the leaderboard. ?date=2026-12-27&level=easy opens a set.
  */
 export function DailyMixPage() {
-    const { user, status } = useAuth();
+    const { status } = useAuth();
     const params = useSearchParams();
     if (status === AuthStatus.Loading) return <LoadingPage />;
-    if (!user) return <NotFoundPage />;
 
     const set = getDailyMixSetSchema.safeParse(Object.fromEntries(params));
     return (
@@ -68,19 +69,33 @@ export function DailyMixPage() {
 
 /** Loads a set, and shows it to play or, once it is finished, to review. */
 function SetView({ date, level }: GetDailyMixSetRequest) {
+    const signedIn = useAuth().status === AuthStatus.Authenticated;
     const request = useRequest();
     const { onStart, onSuccess, onFailure } = request;
     const [set, setSet] = useState<DailyMixSet>();
 
     useEffect(() => {
         onStart();
-        getDailyMixSet({ date, level })
-            .then(({ data }) => {
-                setSet(data);
-                onSuccess();
-            })
-            .catch(onFailure);
-    }, [date, level, onStart, onSuccess, onFailure]);
+        const load = signedIn
+            ? getDailyMixSet({ date, level })
+            : checkDailyMix({
+                  date,
+                  level,
+                  answers: getGuestAnswers({ date, level }).map(({ move, ms }) => ({ move, ms })),
+              });
+        load.then(({ data }) => {
+            setSet(data);
+            onSuccess();
+        }).catch(onFailure);
+    }, [date, level, signedIn, onStart, onSuccess, onFailure]);
+
+    const onAnswer = useCallback(
+        (next: DailyMixSet) => {
+            if (!signedIn) setGuestAnswers(next);
+            setSet(next);
+        },
+        [signedIn],
+    );
 
     return (
         <Stack sx={{ gap: { xs: 1.5, md: 3 } }}>
@@ -97,7 +112,7 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
                 (set.review ? (
                     <ReviewSet set={set} review={set.review} />
                 ) : (
-                    <PlaySet set={set} onAnswer={setSet} />
+                    <PlaySet set={set} onAnswer={onAnswer} />
                 ))}
             <RequestSnackbar request={request} />
         </Stack>
@@ -106,6 +121,7 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
 
 /** Today's sets, lifetime scores and past days. */
 function Home() {
+    const signedIn = useAuth().status === AuthStatus.Authenticated;
     const request = useRequest<DailyMixHistory>();
     const { onStart, onSuccess, onFailure } = request;
     const [days, setDays] = useState(DAYS_SHOWN);
@@ -113,16 +129,19 @@ function Home() {
     const [dates] = useState(() => dailyMixDates(localDate(new Date())));
     const today = dates.at(0);
     const past = dates.slice(1);
+    const [guestSets] = useState(() => getGuestRecords(dates));
 
     useEffect(() => {
+        if (!signedIn) return;
         onStart();
         getDailyMixHistory()
             .then(({ data }) => onSuccess(data))
             .catch(onFailure);
-    }, [onStart, onSuccess, onFailure]);
+    }, [signedIn, onStart, onSuccess, onFailure]);
 
-    if (!request.data && !request.isFailure()) return <LoadingPage />;
-    const { sets, lifetime } = request.data ?? {};
+    if (signedIn && !request.data && !request.isFailure()) return <LoadingPage />;
+    const { lifetime } = request.data ?? {};
+    const sets = signedIn ? request.data?.sets : guestSets;
     const recordOf = (set: GetDailyMixSetRequest) =>
         sets?.find((s) => s.date === set.date && s.level === set.level);
 
@@ -176,6 +195,8 @@ function Home() {
                     </Box>
                 )}
             </Box>
+
+            {dates.length > 0 && <Leaderboard dates={dates} />}
 
             {lifetime && lifetime.sets > 0 && (
                 <Box>

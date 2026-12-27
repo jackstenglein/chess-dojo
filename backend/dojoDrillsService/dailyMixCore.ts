@@ -6,9 +6,11 @@ import {
     DailyMixAnswer,
     DailyMixHistory,
     DailyMixKind,
+    DailyMixLeader,
     DailyMixLevel,
     DailyMixPuzzle,
     DailyMixResult,
+    dailyMixScorecard,
     DailyMixSet,
     DailyMixSolution,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
@@ -93,32 +95,56 @@ export function judge(puzzle: StoredPuzzle, uci: string): boolean | null {
 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 const correctOf = (answers: DailyMixAnswer[]) => answers.filter((a) => a.correct).length;
-const isFinished = (entry: StoredEntry) => entry.answers.length >= DAILY_MIX_SIZE;
+const isFinished = (entry: Pick<StoredEntry, 'answers'>) => entry.answers.length >= DAILY_MIX_SIZE;
 
-/** Lists everyone who finished a set: most right first, then the fastest. */
+/** Best score first. If two are the same, the faster one. */
+const byPoints = (a: { points: number; ms: number }, b: { points: number; ms: number }) =>
+    b.points - a.points || a.ms - b.ms;
+
+/** Lists everyone who finished a set, best first. */
 export function rank(entries: StoredEntry[]): DailyMixResult[] {
     return entries
         .filter(isFinished)
-        .map(({ username, displayName, cohort, answers }) => ({
+        .map(({ username, displayName, cohort, answers, level }) => ({
             username,
             displayName,
             cohort,
-            marks: answers.map((a) => a.correct),
-            correct: correctOf(answers),
-            ms: sum(answers.map((a) => a.ms)),
+            ...dailyMixScorecard(answers, level),
         }))
-        .sort((a, b) => b.correct - a.correct || a.ms - b.ms);
+        .sort(byPoints);
 }
 
 /**
- * Builds a set as the member may see it. What the puzzles are about and how others did is
- * left out until the member has finished it.
- * @param everyone All entries of the set. Only needed once the member has finished.
+ * Lists everyone who finished a set on a day, best first, with their sets of the day added up.
+ * @param entries All entries of the day.
+ */
+export function buildLeaderboard(entries: StoredEntry[]): DailyMixLeader[] {
+    const leaders = new Map<string, DailyMixLeader>();
+    for (const { username, displayName, cohort, marks, correct, ms, points } of rank(entries)) {
+        const sofar = leaders.get(username);
+        leaders.set(username, {
+            username,
+            displayName,
+            cohort,
+            points: (sofar?.points ?? 0) + points,
+            correct: (sofar?.correct ?? 0) + correct,
+            total: (sofar?.total ?? 0) + marks.length,
+            ms: (sofar?.ms ?? 0) + ms,
+        });
+    }
+    return [...leaders.values()].sort(byPoints);
+}
+
+/**
+ * Builds a set as the player may see it. What the puzzles are about and how others did is
+ * left out until the player has finished it.
+ * @param mine The player's answers. Without a username, they are not listed in the results.
+ * @param everyone All entries of the set. Only needed once the player has finished.
  */
 export function viewSet(
     { date, level }: Pick<StoredEntry, 'date' | 'level'>,
     puzzles: StoredPuzzle[],
-    mine: StoredEntry | undefined,
+    mine: StoredEntry | Pick<StoredEntry, 'answers'> | undefined,
     everyone: StoredEntry[] = [],
 ): DailyMixSet {
     const set: DailyMixSet = {
@@ -128,6 +154,7 @@ export function viewSet(
         answers: (mine?.answers ?? []).map(({ move, correct, ms }) => ({ move, correct, ms })),
     };
     if (mine && isFinished(mine)) {
+        const saved = 'username' in mine ? mine : undefined;
         set.review = {
             solutions: puzzles.map(({ kind, moves, rating, theme, game }) => ({
                 kind,
@@ -137,7 +164,10 @@ export function viewSet(
                 ...(game && { game }),
             })),
             // The list of everyone can be a moment behind, so the member's own entry is put in fresh.
-            results: rank([...everyone.filter((e) => e.username !== mine.username), mine]),
+            results: rank([
+                ...everyone.filter((e) => e.username !== saved?.username),
+                ...(saved ? [saved] : []),
+            ]),
         };
     }
     return set;

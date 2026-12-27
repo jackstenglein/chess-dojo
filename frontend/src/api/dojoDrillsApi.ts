@@ -4,8 +4,11 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/api';
 import {
     AnswerDailyMixRequest,
+    CheckDailyMixRequest,
     DailyMixHistory,
+    DailyMixLeaderboard,
     DailyMixSet,
+    GetDailyMixLeaderboardRequest,
     GetDailyMixSetRequest,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { AxiosResponse } from 'axios';
@@ -52,4 +55,21 @@ export function answerDailyMix(
     return axiosService.post<DailyMixSet>('/dojo-drills/daily-mix/answers', request, {
         functionName: 'answerDailyMix',
     });
+}
+
+/** Judges the moves so far of someone who is not signed in, and returns the set. Saves nothing. */
+export function checkDailyMix(request: CheckDailyMixRequest): Promise<AxiosResponse<DailyMixSet>> {
+    return axiosService.post<DailyMixSet>('/public/dojo-drills/daily-mix/check', request, {
+        functionName: 'checkDailyMix',
+    });
+}
+
+/** Returns the best scores of a day in Daily Mix. */
+export function getDailyMixLeaderboard({
+    date,
+}: GetDailyMixLeaderboardRequest): Promise<AxiosResponse<DailyMixLeaderboard>> {
+    return axiosService.get<DailyMixLeaderboard>(
+        `/public/dojo-drills/daily-mix/leaderboard/${date}`,
+        { functionName: 'getDailyMixLeaderboard' },
+    );
 }
