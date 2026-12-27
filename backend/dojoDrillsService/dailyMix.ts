@@ -25,6 +25,7 @@ import {
     success,
 } from '../directoryService/api';
 import { dynamo, getUser } from '../directoryService/database';
+import { logActivity } from './dailyMixActivity';
 import {
     applyLimit,
     buildHistory,
@@ -192,6 +193,12 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
                 }),
             );
             mine = output.Attributes && (unmarshall(output.Attributes) as StoredEntry);
+            // Only the answer that finishes the set gets here with all of them.
+            if (mine && mine.answers.length >= DAILY_MIX_SIZE) {
+                await logActivity(user, mine).catch((err: unknown) =>
+                    console.error('Failed to log Daily Mix activity: ', err),
+                );
+            }
         } catch (err) {
             if (!(err instanceof ConditionalCheckFailedException)) throw err;
             // Already answered, for example in another tab: what is saved counts.

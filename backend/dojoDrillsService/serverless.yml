@@ -122,7 +122,13 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:GetItem
+          - dynamodb:UpdateItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource: ${param:TimelineTableArn}
 
   checkDailyMix:
     handler: dailyMix.checkHandler

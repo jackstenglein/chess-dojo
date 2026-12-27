@@ -241,3 +241,6 @@ export interface DailyMixHistory {
     /** Lifetime scores over the finished sets. */
     lifetime: Record<DailyMixKind, DailyMixScore> & { sets: number; ms: number };
 }
+
+/** The id of the task on a member's training plan that Daily Mix logs its time to. */
+export const DAILY_MIX_TASK_ID = 'dojo-daily-mix';
