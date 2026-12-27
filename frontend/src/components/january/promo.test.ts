@@ -11,6 +11,7 @@ import {
     getJanuaryAudience,
     getJanuaryNote,
     getJanuaryPhase,
+    hasSeminarEnded,
     JANUARY_SEMINARS,
     seminarGoogleCalendarUrl,
     seminarIcs,
@@ -189,6 +190,11 @@ describe('seminars', () => {
             ['Monday', 'https://meet.google.com/irs-zdas-qci'],
             ['Tuesday', 'https://meet.google.com/jfz-pfwb-ssz'],
         ]);
+    });
+
+    it('ends an hour after it starts', () => {
+        expect(hasSeminarEnded(first, new Date('2027-01-04T15:59:59.000Z'))).toBe(false);
+        expect(hasSeminarEnded(first, new Date('2027-01-04T16:00:00.000Z'))).toBe(true);
     });
 
     it('builds a Google Calendar link with the start and end in UTC', () => {
