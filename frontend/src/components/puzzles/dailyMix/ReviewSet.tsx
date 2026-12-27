@@ -1,11 +1,12 @@
 import { useAuth } from '@/auth/Auth';
+import { Link } from '@/components/navigation/Link';
 import {
     DAILY_MIX_KINDS,
     DailyMixResult,
     dailyMixScorecard,
     DailyMixSet,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { IosShare } from '@mui/icons-material';
+import { ArrowBack, IosShare } from '@mui/icons-material';
 import {
     Box,
     Button,
@@ -86,13 +87,23 @@ export function ReviewSet({
                         );
                     })}
                 </Stack>
-                <Button
-                    variant='contained'
-                    startIcon={<IosShare />}
-                    onClick={() => setSharing(true)}
-                >
-                    Share
-                </Button>
+                <Stack direction='row' sx={{ gap: 1.5 }}>
+                    <Button
+                        component={Link}
+                        href={`/daily?date=${set.date}`}
+                        variant='outlined'
+                        startIcon={<ArrowBack />}
+                    >
+                        Daily Mix
+                    </Button>
+                    <Button
+                        variant='contained'
+                        startIcon={<IosShare />}
+                        onClick={() => setSharing(true)}
+                    >
+                        Share
+                    </Button>
+                </Stack>
                 {!user && <JoinInvite name={guest} />}
                 {sharing && (
                     <ShareDialog set={set} result={shared} onClose={() => setSharing(false)} />
