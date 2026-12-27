@@ -53,7 +53,7 @@ def ladder_files(sub):
 def rows(src):
     if src.endswith(".zst"):
         import zstandard
-        fh = io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(open(src, "rb")), encoding="utf-8", newline="")
+        fh = io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(open(src, "rb"), read_across_frames=True), encoding="utf-8", newline="")
     else:
         fh = open(src, newline="", encoding="utf-8")
     reader = csv.reader(fh)
