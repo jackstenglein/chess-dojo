@@ -7,12 +7,12 @@ import {
 import { Box, ButtonBase } from '@mui/material';
 import { formatTime, LEVEL_TEXT } from './dailyMixText';
 import { BOOK, headingSx, numberSx, paintSx } from './oldWorld';
-import { PanelArt } from './PanelArt';
+import { PANEL_HEIGHT, PanelArt } from './PanelArt';
 
 export const isDone = (record?: DailyMixRecord) => record?.answered === DAILY_MIX_SIZE;
 
 /**
- * A set of today as a painted square, with the score and time once it is finished.
+ * A set of today as a painted card, with the score and time once it is finished.
  * @param href Where the set is played, if it can be played from here.
  * @param dim Whether it looks out of reach, as before its day has come.
  */
@@ -37,10 +37,10 @@ export function LevelTile({
                     ...paintSx(level),
                     position: 'relative',
                     width: 1,
-                    aspectRatio: '1',
+                    aspectRatio: { xs: `100 / ${PANEL_HEIGHT.xs}`, sm: `100 / ${PANEL_HEIGHT.sm}` },
                     flexDirection: 'column',
                     justifyContent: 'flex-end',
-                    pb: '8cqw',
+                    pb: { xs: '9cqw', sm: '8cqw' },
                     opacity: dim ? 0.5 : 1,
                     '@media (hover: hover)': { '&:hover': { filter: 'brightness(1.15)' } },
                     '&:active': { transform: 'translateY(1px)' },
@@ -49,11 +49,26 @@ export function LevelTile({
             >
                 <PanelArt level={level} piece={!done} />
                 {done && record && (
-                    <Box sx={{ ...numberSx, fontSize: '42cqw', lineHeight: '46cqw' }}>
+                    <Box
+                        sx={{
+                            ...numberSx,
+                            fontSize: { xs: '44cqw', sm: '42cqw' },
+                            lineHeight: '46cqw',
+                            my: { xs: 'auto', sm: 0 },
+                            pt: { xs: '8cqw', sm: 0 },
+                        }}
+                    >
                         {record.correct}/{DAILY_MIX_SIZE}
                     </Box>
                 )}
-                <Box component='h2' sx={{ ...headingSx, fontSize: '15.5cqw', lineHeight: 1.15 }}>
+                <Box
+                    component='h2'
+                    sx={{
+                        ...headingSx,
+                        fontSize: { xs: '17cqw', sm: '15.5cqw' },
+                        lineHeight: 1.15,
+                    }}
+                >
                     {name}
                 </Box>
                 <Box
@@ -61,7 +76,7 @@ export function LevelTile({
                         fontFamily: BOOK,
                         fontWeight: 500,
                         fontVariantNumeric: 'lining-nums',
-                        fontSize: 'max(13px, 11.5cqw)',
+                        fontSize: { xs: '13cqw', sm: '11.5cqw' },
                         lineHeight: 1.05,
                     }}
                 >
