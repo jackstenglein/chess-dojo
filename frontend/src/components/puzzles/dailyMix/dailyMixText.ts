@@ -42,9 +42,17 @@ export function formatPercent({ correct, total }: DailyMixScore): string {
     return total ? `${Math.round((correct / total) * 100)}%` : '–';
 }
 
+/** A result as it is shared. */
+export interface SharedResult extends Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'> {
+    /** The performance rating. */
+    rating: number;
+    /** The place on the set's leaderboard, for members. */
+    rank?: { place: number; players: number };
+}
+
 /** The result as text to post anywhere. It gives nothing about the puzzles away. */
 export function shareText(
-    { marks, correct, ms }: Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'>,
+    { marks, correct, ms, rating, rank }: SharedResult,
     date: string,
     level: DailyMixLevel,
     url: string,
@@ -52,8 +60,10 @@ export function shareText(
     const row = (list: boolean[]) => list.map((ok) => (ok ? '🟩' : '🟥')).join('');
     const half = marks.length / 2;
     return [
-        `Dojo Daily Mix · ${formatDay(date)}`,
-        `${LEVEL_TEXT[level].name} ${correct}/${marks.length} · ${formatTime(ms)}`,
+        `Dojo Daily Mix · ${LEVEL_TEXT[level].name} · ${formatDay(date)}`,
+        `Solved ${correct}/${marks.length} in ${formatTime(ms)}`,
+        `Performance rating ${rating}`,
+        ...(rank ? [`Rank ${rank.place} of ${rank.players}`] : []),
         row(marks.slice(0, half)),
         row(marks.slice(half)),
         url,

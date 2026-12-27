@@ -1,8 +1,5 @@
-import {
-    DailyMixLevel,
-    DailyMixScorecard,
-} from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { formatDay, formatTime, LEVEL_TEXT } from './dailyMixText';
+import { DailyMixLevel } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
+import { formatDay, formatTime, LEVEL_TEXT, SharedResult } from './dailyMixText';
 
 const SIZE = 1080;
 const INK = '#0b0b10';
@@ -18,9 +15,9 @@ const loadImage = (src: string) =>
         image.src = src;
     });
 
-/** Draws a result as a square PNG: the logo, the day and set, a box per puzzle, score and time. */
+/** Draws a result as a square PNG: the logo, the day and set, a box per puzzle, and the numbers. */
 export async function drawShareCard(
-    { marks, correct, ms }: Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'>,
+    { marks, correct, ms, rating, rank }: SharedResult,
     date: string,
     level: DailyMixLevel,
     url: string,
@@ -35,16 +32,23 @@ export async function drawShareCard(
 
     context.fillStyle = INK;
     context.fillRect(0, 0, SIZE, SIZE);
-    context.drawImage(logo, SIZE / 2 - 120, 52, 240, 240);
+    context.drawImage(logo, SIZE / 2 - 105, 44, 210, 210);
 
     context.textAlign = 'center';
-    const text = (value: string, y: number, size: number, weight: number, color = '#ffffff') => {
+    const text = (
+        value: string,
+        y: number,
+        size: number,
+        weight: number,
+        color = '#ffffff',
+        x = SIZE / 2,
+    ) => {
         context.font = `${weight} ${size}px ${font}`;
         context.fillStyle = color;
-        context.fillText(value, SIZE / 2, y);
+        context.fillText(value, x, y);
     };
-    text('Daily Mix', 392, 84, 700);
-    text(`${formatDay(date)} · ${LEVEL_TEXT[level].name}`, 454, 40, 500, MUTED);
+    text('Daily Mix', 350, 84, 700);
+    text(`${formatDay(date)} · ${LEVEL_TEXT[level].name}`, 412, 40, 500, MUTED);
 
     const box = 128;
     const gap = 18;
@@ -52,7 +56,7 @@ export async function drawShareCard(
     const left = (SIZE - columns * box - (columns - 1) * gap) / 2;
     marks.forEach((ok, i) => {
         const x = left + (i % columns) * (box + gap);
-        const y = 508 + Math.floor(i / columns) * (box + gap);
+        const y = 460 + Math.floor(i / columns) * (box + gap);
         context.fillStyle = ok ? RIGHT : WRONG;
         context.beginPath();
         if (typeof context.roundRect === 'function') context.roundRect(x, y, box, box, 20);
@@ -77,8 +81,19 @@ export async function drawShareCard(
         context.stroke();
     });
 
-    text(`${correct}/${marks.length}   ${formatTime(ms)}`, 912, 92, 700);
-    text(url, 1000, 36, 500, MUTED);
+    const numbers = [
+        ['Solved', `${correct}/${marks.length}`],
+        ['Solve time', formatTime(ms)],
+        ['Performance', String(rating)],
+        ...(rank ? [[`Rank of ${rank.players}`, `#${rank.place}`]] : []),
+    ];
+    const width = (SIZE - 100) / numbers.length;
+    numbers.forEach(([label, value], i) => {
+        const x = 50 + width * (i + 0.5);
+        text(value, 860, 76, 700, undefined, x);
+        text(label, 910, 34, 500, MUTED, x);
+    });
+    text(url, 1016, 36, 500, MUTED);
 
     return new Promise((resolve, reject) => {
         canvas.toBlob(

@@ -16,13 +16,22 @@ it('writes percentages', () => {
 
 it('writes a result to share', () => {
     const marks = [true, false, true, true, true, false, true, true];
-    const result = { marks, correct: 6, ms: 161_000 };
-    const text = shareText(result, '2026-12-27', 'easy', 'https://example.com/daily-mix');
+    const result = { marks, correct: 6, ms: 161_000, rating: 1480 };
+    const rank = { place: 3, players: 12 };
+    const text = shareText(
+        { ...result, rank },
+        '2026-12-27',
+        'easy',
+        'https://example.com/daily-mix',
+    );
     expect(text.split('\n')).toEqual([
-        'Dojo Daily Mix · Dec 27',
-        'Light 6/8 · 2:41',
+        'Dojo Daily Mix · Light · Dec 27',
+        'Solved 6/8 in 2:41',
+        'Performance rating 1480',
+        'Rank 3 of 12',
         '🟩🟥🟩🟩',
         '🟩🟥🟩🟩',
         'https://example.com/daily-mix',
     ]);
+    expect(shareText(result, '2026-12-27', 'easy', '')).not.toContain('Rank');
 });

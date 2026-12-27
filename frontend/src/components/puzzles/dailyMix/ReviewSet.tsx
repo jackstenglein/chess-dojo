@@ -46,6 +46,12 @@ export function ReviewSet({
     const mine = useMemo(() => dailyMixScorecard(set.answers, set.level), [set]);
     const { marks } = mine;
     const { rating } = review;
+    const place = review.results.findIndex((r) => r.username === user?.username) + 1;
+    const players = review.results.length;
+    const shared = useMemo(
+        () => ({ ...mine, rating, ...(place > 0 && { rank: { place, players } }) }),
+        [mine, rating, place, players],
+    );
     const guest = user ? '' : getGuestName();
     // Visitors are not saved, but they see where they would stand.
     const me = { ...mine, rating, username: GUEST, displayName: guest, cohort: '' };
@@ -81,7 +87,7 @@ export function ReviewSet({
                 </Button>
                 {!user && <JoinInvite name={guest} />}
                 {sharing && (
-                    <ShareDialog set={set} result={mine} onClose={() => setSharing(false)} />
+                    <ShareDialog set={set} result={shared} onClose={() => setSharing(false)} />
                 )}
             </Stack>
 
