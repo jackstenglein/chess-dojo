@@ -1,6 +1,6 @@
 import { logger } from '@/logging/logger';
 import { useEffect, useState } from 'react';
-import { EngineName } from '../engine/engine';
+import { ENGINE_THREADS, EngineName } from '../engine/engine';
 import { Stockfish11 } from '../engine/Stockfish11';
 import { Stockfish16 } from '../engine/Stockfish16';
 import { Stockfish17 } from '../engine/Stockfish17';
@@ -15,6 +15,12 @@ export const useEngine = (enabled: boolean, engineName: EngineName | undefined) 
 
     useEffect(() => {
         if (!enabled || !engineName) return;
+
+        // An engine takes its thread count when it is created, and does not start with 0. The
+        // count can only be read in the browser, so it is set here, before the first engine.
+        const threads = Math.max(ENGINE_THREADS.Min, navigator.hardwareConcurrency || 0);
+        ENGINE_THREADS.Default ||= threads;
+        ENGINE_THREADS.Max = threads;
 
         const engine = pickEngine(engineName);
         logger.debug?.('Initializing engine');
