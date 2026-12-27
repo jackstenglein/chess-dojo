@@ -3,6 +3,7 @@
 import { checkDailyMix, getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { barlow } from '@/components/landing/fonts';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import {
@@ -27,7 +28,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
 import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
 import { boxSx, Leaderboard } from './Leaderboard';
-import { isDone, LEVEL_COLOR, LevelTile } from './LevelTile';
+import { CONDENSED, glossSx, headingSx, isDone, LEVEL_COLOR, LevelTile } from './LevelTile';
 import { PlaySet } from './PlaySet';
 import { ReviewSet } from './ReviewSet';
 
@@ -145,18 +146,34 @@ function Home() {
         sets?.find((s) => s.date === set.date && s.level === set.level);
 
     return (
-        <Stack sx={{ gap: 4, maxWidth: 640, mx: 'auto' }}>
+        <Stack
+            sx={{
+                gap: 4,
+                maxWidth: 640,
+                mx: 'auto',
+                '& .MuiTypography-root': { fontFamily: barlow.style.fontFamily },
+            }}
+        >
             <Stack sx={{ gap: 1.25 }}>
                 <Stack
                     direction='row'
                     sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}
                 >
-                    <Typography variant='h5' component='h1' sx={{ fontWeight: 800 }}>
+                    <Box component='h1' sx={{ ...headingSx, fontSize: 34 }}>
                         Daily Mix
-                    </Typography>
-                    <Typography sx={{ color: 'text.secondary' }}>
+                    </Box>
+                    <Box
+                        sx={{
+                            fontFamily: CONDENSED,
+                            fontWeight: 600,
+                            fontSize: 18,
+                            letterSpacing: '0.03em',
+                            textTransform: 'uppercase',
+                            color: 'dojoOrange.main',
+                        }}
+                    >
                         {today ? formatDay(today, true) : `Starts ${formatDay(DAILY_MIX_START)}`}
-                    </Typography>
+                    </Box>
                 </Stack>
                 <Box component='ul' sx={{ m: 0, pl: 2.25 }}>
                     {INSTRUCTIONS.map((text) => (
@@ -170,7 +187,13 @@ function Home() {
                         </Typography>
                     ))}
                 </Box>
-                <Stack sx={{ gap: 1 }}>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: 1,
+                        gridTemplateColumns: 'repeat(3, 1fr)',
+                    }}
+                >
                     {DAILY_MIX_LEVELS.map((level) => (
                         <LevelTile
                             key={level}
@@ -179,24 +202,24 @@ function Home() {
                             href={today && setHref({ date: today, level })}
                         />
                     ))}
-                </Stack>
+                </Box>
                 {dates.length > 0 && <Leaderboard dates={dates} />}
             </Stack>
 
             {lifetime && lifetime.sets > 0 && (
                 <Box>
-                    <Typography variant='h6' component='h2' sx={{ mb: 1, fontWeight: 700 }}>
+                    <Box component='h2' sx={{ ...headingSx, mb: 1 }}>
                         Lifetime
-                    </Typography>
+                    </Box>
                     <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(2, 1fr)' }}>
                         {DAILY_MIX_KINDS.map((kind) => (
                             <Box key={kind} sx={{ ...boxSx, p: 2 }}>
                                 <Typography sx={{ color: 'text.secondary' }}>
                                     {KIND_TEXT[kind]}
                                 </Typography>
-                                <Typography variant='h4' component='p' sx={{ fontWeight: 800 }}>
+                                <Box sx={{ ...headingSx, fontSize: 36 }}>
                                     {formatPercent(lifetime[kind])}
-                                </Typography>
+                                </Box>
                                 <Typography variant='body2' sx={{ color: 'text.secondary' }}>
                                     {lifetime[kind].correct} of {lifetime[kind].total}
                                 </Typography>
@@ -208,9 +231,9 @@ function Home() {
 
             {past.length > 0 && (
                 <Box>
-                    <Typography variant='h6' component='h2' sx={{ mb: 1, fontWeight: 700 }}>
+                    <Box component='h2' sx={{ ...headingSx, mb: 1 }}>
                         Past days
-                    </Typography>
+                    </Box>
                     <Stack sx={{ gap: 1 }}>
                         {past.slice(0, days).map((date) => (
                             <Box
@@ -247,7 +270,6 @@ function Home() {
 
 /** A set of a past day: filled with its color and showing the score once it is finished. */
 function PastSet({ set, record }: { set: GetDailyMixSetRequest; record?: DailyMixRecord }) {
-    const color = LEVEL_COLOR[set.level];
     const { name } = LEVEL_TEXT[set.level];
     const done = isDone(record);
     const score = record && `${done ? record.correct : record.answered}/${DAILY_MIX_SIZE}`;
@@ -262,11 +284,15 @@ function PastSet({ set, record }: { set: GetDailyMixSetRequest; record?: DailyMi
                 px: 0.5,
                 borderRadius: '8px',
                 textTransform: 'none',
-                fontWeight: done ? 800 : 500,
-                color: done ? '#fff' : 'text.primary',
-                bgcolor: done ? color : undefined,
-                border: `2px solid ${color}`,
-                '&:hover': { bgcolor: color, color: '#fff' },
+                fontFamily: CONDENSED,
+                fontWeight: 600,
+                fontSize: 18,
+                ...(done
+                    ? glossSx(set.level, 3)
+                    : {
+                          color: 'text.primary',
+                          boxShadow: `inset 0 0 0 2px ${LEVEL_COLOR[set.level].main}`,
+                      }),
             }}
         >
             {done ? score : name}

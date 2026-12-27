@@ -9,12 +9,27 @@ import { ChevronLeft, ChevronRight } from '@mui/icons-material';
 import { Box, Button, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { formatDay, formatTime } from './dailyMixText';
+import { dayStats } from './dayStats';
+import { CONDENSED, headingSx } from './LevelTile';
 import { Member } from './Member';
+import { StatsStrip } from './StatsStrip';
+
+/** How often today's scores are loaded again. */
+const REFRESH_MS = 60_000;
 
 /** How many members are listed at first. */
 const LEADERS_SHOWN = 10;
 
 const ROW_HEIGHT = 46;
+
+const numberSx = { fontFamily: CONDENSED, fontWeight: 600 } as const;
+
+/** Gold, silver and bronze for the first three. */
+const MEDALS = [
+    'linear-gradient(160deg, #ffe08a, #e0a21b)',
+    'linear-gradient(160deg, #f4f6f8, #a3abb5)',
+    'linear-gradient(160deg, #eeb383, #b06a35)',
+];
 
 /** A box on the front page. */
 export const boxSx = {
@@ -34,9 +49,9 @@ export function Leaderboard({ dates }: { dates: string[] }) {
     return (
         <Box>
             <Stack direction='row' sx={{ alignItems: 'center', minHeight: 40, mb: 0.5 }}>
-                <Typography variant='h6' component='h2' sx={{ flexGrow: 1, fontWeight: 700 }}>
+                <Box component='h2' sx={{ ...headingSx, flexGrow: 1 }}>
                     Leaderboard
-                </Typography>
+                </Box>
                 {dates.length > 1 && (
                     <>
                         <IconButton
@@ -60,12 +75,13 @@ export function Leaderboard({ dates }: { dates: string[] }) {
                     </>
                 )}
             </Stack>
-            <DayLeaders key={dates[day]} date={dates[day]} />
+            <DayLeaders key={dates[day]} date={dates[day]} live={day === 0} />
         </Box>
     );
 }
 
-function DayLeaders({ date }: { date: string }) {
+/** @param live Whether the day is still going on, so that its scores keep coming in. */
+function DayLeaders({ date, live }: { date: string; live: boolean }) {
     const { user } = useAuth();
     const request = useRequest<DailyMixLeaderboard>();
     const { onStart, onSuccess, onFailure } = request;
@@ -78,21 +94,37 @@ function DayLeaders({ date }: { date: string }) {
             .catch(onFailure);
     }, [date, onStart, onSuccess, onFailure]);
 
+    useEffect(() => {
+        if (!live) return;
+        const timer = setInterval(() => {
+            if (document.hidden) return;
+            getDailyMixLeaderboard({ date })
+                .then(({ data }) => onSuccess(data))
+                // The scores from before stay, and the next try is a minute away.
+                .catch(() => undefined);
+        }, REFRESH_MS);
+        return () => clearInterval(timer);
+    }, [date, live, onSuccess]);
+
     const leaders = request.data?.leaders;
     if (!leaders?.length) {
+        const loading = !leaders && !request.isFailure();
         return (
-            <Box
-                sx={{
-                    ...boxSx,
-                    minHeight: 3 * ROW_HEIGHT,
-                    display: 'grid',
-                    placeItems: 'center',
-                }}
-            >
-                {leaders && <Typography color='text.secondary'>No scores yet</Typography>}
-                {!leaders && !request.isFailure() && <CircularProgress size={24} />}
-                <RequestSnackbar request={request} />
-            </Box>
+            <>
+                {loading && <StatsStrip />}
+                <Box
+                    sx={{
+                        ...boxSx,
+                        minHeight: 3 * ROW_HEIGHT,
+                        display: 'grid',
+                        placeItems: 'center',
+                    }}
+                >
+                    {leaders && <Typography color='text.secondary'>No scores yet</Typography>}
+                    {loading && <CircularProgress size={24} />}
+                    <RequestSnackbar request={request} />
+                </Box>
+            </>
         );
     }
 
@@ -102,6 +134,7 @@ function DayLeaders({ date }: { date: string }) {
     const mine = all ? undefined : ranked.slice(LEADERS_SHOWN).find(isUser(user?.username));
     return (
         <>
+            <StatsStrip stats={dayStats(leaders)} />
             <Box component='ol' aria-label='Leaderboard' sx={{ ...boxSx, m: 0, p: 0 }}>
                 {[...shown, ...(mine ? [mine] : [])].map((leader) => (
                     <Stack
@@ -115,29 +148,37 @@ function DayLeaders({ date }: { date: string }) {
                             pr: 2,
                             gap: 1,
                             fontVariantNumeric: 'tabular-nums',
-                            bgcolor: isUser(user?.username)(leader) ? 'action.selected' : undefined,
+                            ...(isUser(user?.username)(leader) && {
+                                bgcolor: 'action.selected',
+                                boxShadow: 'inset 4px 0 0 var(--mui-palette-dojoOrange-main)',
+                            }),
                             '&:not(:first-of-type)': { borderTop: 1, borderColor: 'divider' },
                         }}
                     >
-                        <Typography
+                        <Box
                             sx={{
-                                minWidth: 24,
-                                textAlign: 'center',
-                                fontWeight: 700,
-                                color: leader.rank > 3 ? 'text.secondary' : undefined,
+                                ...numberSx,
+                                flexShrink: 0,
+                                width: 26,
+                                height: 26,
+                                display: 'grid',
+                                placeItems: 'center',
+                                borderRadius: '50%',
+                                fontSize: 17,
+                                ...(MEDALS[leader.rank - 1]
+                                    ? { color: '#1b1404', background: MEDALS[leader.rank - 1] }
+                                    : { color: 'text.secondary' }),
                             }}
                         >
                             {leader.rank}
-                        </Typography>
+                        </Box>
                         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                             <Member
                                 member={leader}
                                 detail={`${leader.correct}/${leader.total} · ${formatTime(leader.ms)}`}
                             />
                         </Box>
-                        <Typography sx={{ fontSize: '1.125rem', fontWeight: 800 }}>
-                            {leader.points}
-                        </Typography>
+                        <Box sx={{ ...numberSx, fontSize: 23 }}>{leader.points}</Box>
                     </Stack>
                 ))}
             </Box>
