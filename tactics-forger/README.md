@@ -52,6 +52,8 @@ To swap endgame positions out of the Middlegames ladders in place (fewer than 5 
 
 To swap unpopular puzzles (Lichess popularity under 80) for more popular ones in place, keeping every set's size and number so saved progress stays: `python3 scripts/swap_unpopular.py /path/to/lichess_db_puzzle.csv[.zst]` (`--dry-run` writes only the log).
 
+To move rook puzzles that open with a forced rook trade (any other move loses the rook) into Pawn Endgames: `python3 scripts/move_forced_trades.py /path/to/lichess_db_puzzle.csv[.zst]`. Run it after rebuilding the endgame ladders.
+
 The Sessions page's **Export data** button downloads every session as JSON (`format: dojo-tactics-progression/sessions`, version 1), including per-move think times, for later cohort comparison.
 
 Tune `MIN_RATING`, `MAX_RATING`, `BAND`, `PER_BAND` and the `THEMES` list at the top of the script.
