@@ -1,6 +1,9 @@
 import { getDailyMixLeaderboard } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
+import { Link } from '@/components/navigation/Link';
+import Avatar from '@/profile/Avatar';
+import CohortIcon from '@/scoreboard/CohortIcon';
 import {
     DAILY_MIX_LEVELS,
     DailyMixLeader,
@@ -12,7 +15,6 @@ import { formatTime, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
 import { dayStats } from './dayStats';
 import { DayTally } from './DayTally';
-import { Member } from './Member';
 import { BOOK, headingSx, numberSx, RUBRIC, vellumSx } from './oldWorld';
 
 /** The leaderboards of a day. */
@@ -162,8 +164,8 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                             direction='row'
                             sx={{
                                 alignItems: 'center',
-                                minHeight: 45,
-                                gap: 1,
+                                minHeight: 38,
+                                gap: { xs: 0.75, sm: 1.25 },
                                 '&:not(:first-of-type)': {
                                     borderTop: '1px solid rgba(42, 28, 16, 0.3)',
                                 },
@@ -176,7 +178,7 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                                 sx={{
                                     ...numberSx,
                                     flexShrink: 0,
-                                    minWidth: 24,
+                                    minWidth: 20,
                                     textAlign: 'center',
                                     fontSize: 20,
                                     color: leader.rank > 3 ? undefined : RUBRIC,
@@ -184,17 +186,43 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                             >
                                 {leader.rank}
                             </Box>
-                            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                                <Member
-                                    member={leader}
-                                    detail={`${leader.correct}/${leader.total} · ${formatTime(leader.ms)}`}
+                            {/* On a phone the room goes to the name. */}
+                            <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+                                <Avatar
+                                    username={leader.username}
+                                    displayName={leader.displayName}
+                                    size={26}
                                 />
+                            </Box>
+                            <Typography noWrap sx={{ lineHeight: 1.3 }}>
+                                {/* Profiles are for members, so visitors get no link. */}
+                                {user ? (
+                                    <Link
+                                        href={`/profile/${leader.username}`}
+                                        color='inherit'
+                                        underline='hover'
+                                    >
+                                        {leader.displayName}
+                                    </Link>
+                                ) : (
+                                    leader.displayName
+                                )}
+                            </Typography>
+                            <CohortIcon cohort={leader.cohort} size={20} />
+                            {/* Dots lead the eye to the score, as in an old table of contents. */}
+                            <Box sx={{ flex: '1 0 0', borderBottom: '2px dotted', opacity: 0.4 }} />
+                            <Box sx={{ ...detailSx, minWidth: '2.6em' }}>
+                                {leader.correct}/{leader.total}
+                            </Box>
+                            <Box sx={{ ...detailSx, minWidth: '2.6em' }}>
+                                {formatTime(leader.ms)}
                             </Box>
                             <Box
                                 sx={{
                                     ...numberSx,
                                     flexShrink: 0,
-                                    fontSize: 22,
+                                    minWidth: 44,
+                                    fontSize: 20,
                                     textAlign: 'right',
                                 }}
                             >
@@ -215,5 +243,13 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
         </>
     );
 }
+
+/** The score and the time in a row. */
+const detailSx = {
+    flexShrink: 0,
+    textAlign: 'right',
+    fontSize: 16,
+    fontVariantNumeric: 'lining-nums tabular-nums',
+} as const;
 
 const isUser = (username?: string) => (leader: DailyMixLeader) => leader.username === username;

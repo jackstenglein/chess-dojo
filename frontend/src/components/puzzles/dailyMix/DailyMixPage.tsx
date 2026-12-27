@@ -21,7 +21,16 @@ import {
     localDate,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { ArrowBack } from '@mui/icons-material';
-import { Box, Button, Container, IconButton, Stack, Typography } from '@mui/material';
+import {
+    Box,
+    Button,
+    Container,
+    GlobalStyles,
+    IconButton,
+    Stack,
+    Theme,
+    Typography,
+} from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
@@ -43,6 +52,11 @@ const INSTRUCTIONS = [
     `${DAILY_MIX_LIMIT_MS / 60_000} minutes + ${DAILY_MIX_INCREMENT_MS / 1000} seconds to complete all puzzles`,
 ];
 
+/** A touch lighter than the other pages in the dark. The light theme stays as it is. */
+const pageStyles = (theme: Theme) => ({
+    body: theme.applyStyles('dark', { backgroundColor: '#23211f' }),
+});
+
 const setHref = ({ date, level }: GetDailyMixSetRequest) =>
     `/daily-mix?date=${date}&level=${level}`;
 
@@ -59,6 +73,7 @@ export function DailyMixPage() {
     const set = getDailyMixSetSchema.safeParse(Object.fromEntries(params));
     return (
         <Container maxWidth='lg' sx={{ py: { xs: 2, md: 4 } }}>
+            <GlobalStyles styles={pageStyles} />
             {set.success ? (
                 <SetView key={`${set.data.date}-${set.data.level}`} {...set.data} />
             ) : (
