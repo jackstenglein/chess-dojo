@@ -29,8 +29,12 @@ export interface BoardLayoutOptions {
     hideBoardButtons?: boolean;
 }
 
-/** The narrowest a side panel is made when the board is given as much room as it can have. */
-const largeBoardPanelWidth = 200;
+/**
+ * The narrowest a side panel is made when the board is given as much room as it can have.
+ * Narrower than this, the explorer, engine lines and move list get squished, so the board
+ * shrinks instead.
+ */
+const largeBoardPanelWidth = 260;
 
 export const RESTORE_GUTTER_WIDTH = 36;
 
@@ -289,11 +293,20 @@ function mdSizes(
 
     const panelCount = Number(Boolean(showUnderboard)) + Number(showPgn);
     const availableWidth = parentWidth - padding - (showPanelControls ? panelCount : 2) * spacing;
+    const defaultBoardWidth =
+        availableWidth * (panelCount === 2 ? 0.4 : panelCount === 1 ? 0.66 : 1);
     const maxBoardWidth = largeBoard
-        ? Math.max(minBoardSize, availableWidth - panelCount * largeBoardPanelWidth)
+        ? Math.max(
+              minBoardSize,
+              defaultBoardWidth,
+              availableWidth - panelCount * largeBoardPanelWidth,
+          )
         : showPanelControls
-          ? Math.max(1, availableWidth - panelCount * 100)
-          : availableWidth * (panelCount === 2 ? 0.4 : panelCount === 1 ? 0.66 : 1);
+          ? Math.max(
+                Math.min(minBoardSize, availableWidth),
+                availableWidth - panelCount * largeBoardPanelWidth,
+            )
+          : defaultBoardWidth;
     const maxBoardHeight = getMaxBoardHeight(
         hidePlayerHeaders,
         showPanelControls,
@@ -329,7 +342,7 @@ function mdSizes(
             height: maxBoardAreaHeight,
             maxWidth: pgnWidth,
             maxHeight: maxBoardAreaHeight,
-            minWidth: 100,
+            minWidth: narrowestPanelWidth(pgnWidth),
             minHeight: showPanelControls ? Math.min(200, maxBoardAreaHeight) : 200,
         },
         underboard: showUnderboard
@@ -338,7 +351,7 @@ function mdSizes(
                   height: maxBoardAreaHeight,
                   maxWidth: underboardWidth,
                   maxHeight: maxBoardAreaHeight,
-                  minWidth: 100,
+                  minWidth: narrowestPanelWidth(underboardWidth),
                   minHeight: showPanelControls ? Math.min(200, maxBoardAreaHeight) : 200,
               }
             : { ...hiddenPanel },
@@ -444,7 +457,11 @@ function getMaxBoardAreaHeight(): number {
     return window.innerHeight - (top ? top + 16 : navbarHeight + margin);
 }
 
-/** Narrow a side panel without changing its height, and give free width to the square board. */
+/**
+ * Resize a side panel without changing its height. A narrowed panel gives the width it frees to
+ * the square board. A widened panel takes the free space beside the board and keeps it, so the
+ * board stays the size the user made it.
+ */
 export function resizeSidePanel(
     sizes: AreaSizes,
     area: 'underboard' | 'pgn',
@@ -459,11 +476,15 @@ export function resizeSidePanel(
     );
     if (sizes.breakpoint === 'xs' || (area === 'underboard' && sizes.breakpoint === 'sm'))
         return next;
+
+    const leftWidth = next.breakpoint === 'md' ? next.underboard.width : 0;
+    const boardSize = Math.min(
+        next.board.width + Math.max(0, sizes[area].width - next[area].width),
+        next.availableWidth - leftWidth - next.pgn.width,
+        next.board.maxWidth,
+    );
     return getNewSizes(
-        {
-            ...next,
-            board: { ...next.board, width: next.board.maxWidth, height: next.board.maxHeight },
-        },
+        { ...next, board: { ...next.board, width: boardSize, height: boardSize } },
         hidePlayerHeaders,
         options,
     );
