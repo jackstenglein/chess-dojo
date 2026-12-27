@@ -208,9 +208,11 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                                     leader.displayName
                                 )}
                             </Typography>
-                            <CohortIcon cohort={leader.cohort} size={20} />
                             {/* Dots lead the eye to the score, as in an old table of contents. */}
                             <Box sx={{ flex: '1 0 0', borderBottom: '2px dotted', opacity: 0.4 }} />
+                            <Box sx={{ display: 'flex', flexShrink: 0, width: 20 }}>
+                                <CohortIcon cohort={leader.cohort} size={20} />
+                            </Box>
                             <Box sx={{ ...detailSx, minWidth: '2.6em' }}>
                                 {leader.correct}/{leader.total}
                             </Box>

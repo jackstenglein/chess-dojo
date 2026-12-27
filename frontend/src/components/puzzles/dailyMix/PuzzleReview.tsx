@@ -12,6 +12,7 @@ import { Box, Button, IconButton, Link, Stack, Typography } from '@mui/material'
 import { useEffect, useMemo, useState } from 'react';
 import { formatTime, KIND_TEXT } from './dailyMixText';
 import { squaresOf, toSan } from './MixBoard';
+import { BOOK, headingSx } from './oldWorld';
 import { puzzleCategory } from './puzzleCategory';
 import { ReviewEngine } from './ReviewEngine';
 
@@ -155,7 +156,16 @@ export function PuzzleReview({
                         </>
                     }
                 />
-                <Box>
+                {/* The notation has a sheet of its own, and what the puzzle is about another font. */}
+                <Box
+                    sx={{
+                        p: 1,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderRadius: '2px',
+                        bgcolor: 'action.hover',
+                    }}
+                >
                     <Moves moves={moves} current={current} onSelect={toSolution} bold />
                     {side.length > 0 && (
                         <Box sx={{ pl: 1.5, borderLeft: '2px solid', borderColor: 'divider' }}>
@@ -163,11 +173,18 @@ export function PuzzleReview({
                         </Box>
                     )}
                 </Box>
-                <Box>
-                    <Typography variant='h6' component='h2' sx={{ lineHeight: 1.3 }}>
+                <Box
+                    sx={{
+                        fontFamily: BOOK,
+                        fontSize: 18,
+                        fontVariantNumeric: 'lining-nums',
+                        '& .MuiTypography-root': { font: 'inherit', lineHeight: 1.35 },
+                    }}
+                >
+                    <Box component='h2' sx={{ ...headingSx, fontSize: 19, m: 0, mb: 0.25 }}>
                         {KIND_TEXT[solution.kind]}
                         {category && ` · ${category}`}
-                    </Typography>
+                    </Box>
                     <Typography sx={{ color: 'text.secondary' }}>
                         {solution.rating}
                         {solution.game && ` · ${solution.game}`}
