@@ -11,6 +11,17 @@ export type DailyMixKind = (typeof DAILY_MIX_KINDS)[number];
 /** How many puzzles a set has. */
 export const DAILY_MIX_SIZE = 8;
 
+/** The time on the clock at the start of a set. Puzzles left when it is up count as wrong. */
+export const DAILY_MIX_LIMIT_MS = 10 * 60 * 1000;
+
+/** The time added to the clock after every answer, right or wrong. */
+export const DAILY_MIX_INCREMENT_MS = 30 * 1000;
+
+/** Returns the time left on the clock after the given answers. */
+export function dailyMixTimeLeft(answers: { ms: number }[]): number {
+    return answers.reduce((left, { ms }) => left - ms + DAILY_MIX_INCREMENT_MS, DAILY_MIX_LIMIT_MS);
+}
+
 /** The first day that has sets. */
 export const DAILY_MIX_START = '2026-12-27';
 
@@ -59,8 +70,8 @@ export const answerDailyMixSchema = getDailyMixSetSchema.extend({
         .int()
         .min(0)
         .max(DAILY_MIX_SIZE - 1),
-    /** The move played, e.g. e2e4 or e7e8q. */
-    move: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
+    /** The move played, e.g. e2e4 or e7e8q. Empty if the time ran out. */
+    move: z.string().regex(/^([a-h][1-8][a-h][1-8][qrbn]?)?$/),
     /** How long the player looked at the puzzle, in milliseconds. */
     ms: z.number().int().min(0).max(DAY_MS),
 });
@@ -98,6 +109,7 @@ export interface DailyMixSolution {
 
 /** An answer of the member. */
 export interface DailyMixAnswer {
+    /** The move played. Empty if the time ran out. */
     move: string;
     correct: boolean;
     ms: number;

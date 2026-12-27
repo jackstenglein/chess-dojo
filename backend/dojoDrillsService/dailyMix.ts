@@ -25,6 +25,7 @@ import {
 } from '../directoryService/api';
 import { dynamo, getUser } from '../directoryService/database';
 import {
+    applyLimit,
     buildHistory,
     buildLeaderboard,
     drawSets,
@@ -151,11 +152,17 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         const { username } = requireUserInfo(event);
         const { index, move, ms, ...set } = parseBody(event, answerDailyMixSchema);
-        const [puzzles, user] = await Promise.all([getPuzzles(set), getUser(username)]);
+        const key = entryKey(username, set);
+        const [puzzles, user, before] = await Promise.all([
+            getPuzzles(set),
+            getUser(username),
+            get<StoredEntry>(key),
+        ]);
         const puzzle = puzzles[index];
         const correct = judgeLegal(puzzle, move);
         const answer: StoredAnswer = { move, correct, ms, kind: puzzle.kind };
-        const key = entryKey(username, set);
+        // Usually only this answer. If it ends the set's time, also the puzzles that are left.
+        const answers = applyLimit([...(before?.answers.slice(0, index) ?? []), answer], puzzles);
         let mine: StoredEntry | undefined;
         try {
             const output = await dynamo.send(
@@ -170,7 +177,7 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
                     ExpressionAttributeNames: { '#date': 'date', '#level': 'level' },
                     ExpressionAttributeValues: marshall({
                         ':none': [],
-                        ':answer': [answer],
+                        ':answer': answers.slice(index),
                         ':username': username,
                         ':name': user.displayName || username,
                         ':cohort': user.dojoCohort || '',
@@ -211,7 +218,7 @@ export const checkHandler: APIGatewayProxyHandlerV2 = async (event) => {
             correct: judgeLegal(puzzles[i], move),
             kind: puzzles[i].kind,
         }));
-        return success(await view(set, puzzles, { answers: judged }));
+        return success(await view(set, puzzles, { answers: applyLimit(judged, puzzles) }));
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }

@@ -6,8 +6,10 @@ import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import {
+    DAILY_MIX_INCREMENT_MS,
     DAILY_MIX_KINDS,
     DAILY_MIX_LEVELS,
+    DAILY_MIX_LIMIT_MS,
     DAILY_MIX_SIZE,
     DAILY_MIX_START,
     dailyMixDates,
@@ -41,6 +43,9 @@ import { ReviewSet } from './ReviewSet';
 
 /** How many past days are listed at first, and how many more each time. */
 const DAYS_SHOWN = 14;
+
+/** The clock of a set the way chess players write it, minutes+seconds: 10+30. */
+const CLOCK = `${DAILY_MIX_LIMIT_MS / 60_000}+${DAILY_MIX_INCREMENT_MS / 1000}`;
 
 const setHref = ({ date, level }: GetDailyMixSetRequest) =>
     `/daily-mix?date=${date}&level=${level}`;
@@ -174,7 +179,7 @@ function Home() {
                                                 {LEVEL_TEXT[level].name}
                                             </Typography>
                                             <Typography sx={{ color: 'text.secondary', mb: 2 }}>
-                                                {LEVEL_TEXT[level].range}
+                                                {LEVEL_TEXT[level].range} · {CLOCK}
                                             </Typography>
                                             <Typography
                                                 variant='h6'
