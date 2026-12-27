@@ -11,7 +11,8 @@ applications:
             - node --version
             - pnpm --version
             - pnpm config set store-dir .pnpm-store
-            - pnpm install --frozen-lockfile --filter "frontend..."
+            # Amplify needs next as a real folder in node_modules, not a pnpm symlink.
+            - pnpm install --frozen-lockfile --config.node-linker=hoisted --filter "frontend..."
         build:
           commands:
             - pwd
