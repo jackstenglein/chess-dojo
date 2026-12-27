@@ -40,7 +40,7 @@ const DAYS_SHOWN = 14;
 const INSTRUCTIONS = [
     '1 move per puzzle',
     `${DAILY_MIX_SIZE} puzzles per set, a mix of tactical and positional`,
-    `${DAILY_MIX_LIMIT_MS / 60_000} minutes + ${DAILY_MIX_INCREMENT_MS / 1000} seconds`,
+    `${DAILY_MIX_LIMIT_MS / 60_000} minutes + ${DAILY_MIX_INCREMENT_MS / 1000} seconds to complete all puzzles`,
 ];
 
 const setHref = ({ date, level }: GetDailyMixSetRequest) =>

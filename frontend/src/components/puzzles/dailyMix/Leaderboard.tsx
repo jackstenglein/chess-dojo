@@ -193,7 +193,7 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                             <Box
                                 sx={{
                                     ...numberSx,
-                                    minWidth: 42,
+                                    flexShrink: 0,
                                     fontSize: 22,
                                     textAlign: 'right',
                                 }}
