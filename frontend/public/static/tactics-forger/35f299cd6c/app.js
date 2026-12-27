@@ -195,6 +195,88 @@ const nextSet = (tp, total) => {
   return lowestUncleared(tp, total);
 };
 const nextFlat = (tp, total) => Math.min(nextSet(tp, total), total - 1);
+// ---- Next set (scripts/test_next_set.mjs) -- begin ----------------------------------------------
+// Which set Continue solving opens once a tab is rated, worked out from the sets you've played:
+//  - a theme you haven't played lately starts NEXT.ease below your rating in it, where about 6 sets
+//    in 10 are cleared;
+//  - after a clear: the next set. Below your start, the next stage up instead, so stepping down
+//    doesn't mean replaying every set on the way back;
+//  - after a miss: one stage easier (two under NEXT.bigMiss), never above your start.
+// Ratings here are on the puzzle scale. A band (stage) is { from, n, max }: its first set and size.
+const NEXT = { ease: 225, days: 30, bigMiss: 6 };
+function setBands(bandSets, size) {
+  let from = 0;
+  return bandSets.map(([min, n, max]) => {
+    const b = { from, n, max: max ?? min + size };
+    from += n;
+    return b;
+  });
+}
+const startBand = (bands, rating) => {
+  const i = bands.findIndex((b) => b.max > rating - NEXT.ease);
+  return i < 0 ? bands.length - 1 : i;
+};
+// playable(flat): not cleared, and not waiting after a miss.
+function placeAfter(bands, start, { flat, score }, pass, playable) {
+  const b = bands.findIndex((x) => flat < x.from + x.n);
+  const openIn = (i) => {
+    const { from, n } = bands[i];
+    for (let f = from; f < from + n; f++) if (playable(f)) return f;
+    return -1;
+  };
+  if (score >= pass) {
+    for (let i = b + 1; i <= start; i++) if (openIn(i) >= 0) return openIn(i);
+    return flat; // the next playable set from here
+  }
+  for (let i = Math.max(0, Math.min(b - (score < NEXT.bigMiss ? 2 : 1), start)); i >= 0; i--) if (openIn(i) >= 0) return openIn(i);
+  return flat;
+}
+// Whose turn it is: a different theme after every set, the weakest third coming up twice as often.
+// recent: theme keys of the sets you've played, oldest first. value(k): strength, or null if unknown.
+function themeTurn(keys, recent, value) {
+  const mine = recent.filter((k) => keys.includes(k));
+  const last = mine.at(-1);
+  const lately = mine.slice(-4 * keys.length);
+  const known = keys.filter((k) => value(k) != null).sort((a, b) => value(a) - value(b));
+  const weak = new Set(known.slice(0, Math.ceil(keys.length / 3)));
+  const due = (k) => (lately.filter((x) => x === k).length + 1) / (weak.has(k) ? 2 : 1);
+  const val = (k) => value(k) ?? Infinity;
+  const pool = keys.length > 1 ? keys.filter((k) => k !== last) : keys;
+  // Ties: the one you played longest ago, then the weaker.
+  return pool.reduce((a, b) => ((due(b) - due(a) || mine.lastIndexOf(b) - mine.lastIndexOf(a) || (val(b) < val(a) ? -1 : 0)) < 0 ? b : a));
+}
+// ---- Next set -- end ----------------------------------------------------------------------------
+// Every set you've played through, oldest first (not sets cleared by puzzles solved elsewhere).
+let setRunsMemo = { of: null, n: -1 };
+function setRuns() {
+  const n = progress.sessions.reduce((a, s) => a + s.sets.length, 0);
+  if (setRunsMemo.of !== progress || setRunsMemo.n !== n) {
+    const list = progress.sessions.flatMap((s) => s.sets.filter((x) => x[5]).map(([sk, flat, , score, , t]) => ({ sk, flat, score, at: t.end ?? s.end })));
+    setRunsMemo = { of: progress, n, list, last: new Map(list.map((r) => [r.sk, r])) };
+  }
+  return setRunsMemo;
+}
+// The set to play next on one of this tab's ladders. Before the tab is rated: the next one from your place.
+function goFlat(meta) {
+  const tp = store()[meta.key];
+  const rt = trackRating(track);
+  if (!rt.calibrated) return nextFlat(tp, meta.sets);
+  const sk = sessionKey(meta.key);
+  const last = setRuns().last.get(sk);
+  const left = tp?.at != null && openSet(sk, tp.at); // a set you left partway
+  let at;
+  if (tp?.own || (left && (left.at ?? 0) > (last?.at ?? 0))) at = tp.at;
+  else {
+    const eng = ratingEngine();
+    const u = unitOf(track, meta.key);
+    const bands = setBands(meta.bandSets, index.bandSize);
+    const start = startBand(bands, eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0);
+    at = last && last.at > Date.now() - NEXT.days * 864e5
+      ? placeAfter(bands, start, last, PASS_SCORE, (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f))
+      : bands[start].from;
+  }
+  return nextFlat({ ...(tp ?? { stars: {} }), at }, meta.sets);
+}
 const themeProgress = (key) =>
   (store()[key] ??= { frontier: 0, stars: {}, start: 0 });
 
@@ -701,6 +783,8 @@ function placeStart(tr, rating, auto) {
       if (flat >= meta.sets) continue;
       const tp = (store(tr)[meta.key] ??= { frontier: 0, stars: {}, start: 0 });
       tp.at = flat;
+      if (auto) delete tp.own;
+      else tp.own = true; // you picked it: Continue solving starts here
     }
   }
   ringView[tr] = undefined;
@@ -735,7 +819,7 @@ function placeFromPlacement(tr) {
       if (flat >= meta.sets) flat = Math.max(0, meta.sets - meta.bandSets.at(-1)[1]); // keep the top rung
       const tp = (store(tr)[meta.key] ??= { frontier: 0, stars: {}, start: 0 });
       if ((tp.floor ?? 0) < flat) tp.floor = flat;
-      if ((tp.at ?? 0) < flat) { tp.at = flat; placedStarts[u] = bandOfFlat(meta, flat).min; moved = `Your ${TRACKS[tr].label} sections now start near your rating.`; }
+      if ((tp.at ?? 0) < flat) { tp.at = flat; delete tp.own; placedStarts[u] = bandOfFlat(meta, flat).min; moved = `Your ${TRACKS[tr].label} sections now start near your rating.`; }
     }
   }
   (progress.placedFrom ??= {})[tr] = placementStart(r); // the rating step this placed you at
@@ -2203,32 +2287,38 @@ function strengths(tr = track) {
 }
 // Red (weak) -> amber -> green (strong).
 const strengthColor = (score) => `hsl(${Math.round(Math.min(100, Math.max(0, score)) * 1.2)} 62% 52%)`;
-// The next set to play in this tab. Once the tab is rated: the first theme with an uncleared set
-// at your level (from the set around your rating in it, like Keep training), in the tier for your
-// rating; before that, the first uncleared set in the stage you're working on.
+// The next set to play in this tab. Once the tab is rated: the set you left partway, or the next set
+// (goFlat) of the theme whose turn it is. Themes take turns within your repertoire (Openings), the
+// tier for your rating (Middlegames), or all sections (Endgames). Before that: where you left off.
 function nextUp() {
   const rt = trackRating(track);
   if (track === 'openings' && !rt.calibrated) return null;
   if (rt.calibrated) {
     const eng = ratingEngine();
     const r = rt.rating ?? 0;
-    const want = track === 'tactics' ? (r < 1000 ? 0 : r < 1500 ? 1 : 2) : 0;
-    // Openings: your repertoire, weakest opening first.
-    const est = (k) => (eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : r);
-    const groups = track === 'openings'
-      ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k)).sort((a, b) => est(a) - est(b))]
-      : [...STAGES.keys()].filter((si) => si >= want).concat([...STAGES.keys()].filter((si) => si < want).reverse()).map((si) => stageProgress(si).keys);
+    const at = (key, flat) => ({ key, flat, meta: themeMeta(key), band: bandOfFlat(themeMeta(key), flat) });
+    const runs = setRuns().list.map((x) => ({ ...x, tr: splitKey(x.sk)[0], key: splitKey(x.sk)[1] })).filter((x) => x.tr === track);
+    const left = Object.entries(progress.openSets ?? {}).map(([id, o]) => {
+      const [sk, flat] = id.split('#');
+      const [tr, key] = splitKey(sk);
+      return { tr, key, flat: Number(flat), t: o.at ?? 0 };
+    }).filter((o) => o.tr === track && o.t > (runs.at(-1)?.at ?? 0) && o.flat < (themeMeta(o.key)?.sets ?? 0)).sort((x, y) => y.t - x.t)[0];
+    if (left) return at(left.key, left.flat);
+    const want = r < 1000 ? 0 : r < 1500 ? 1 : 2;
+    const tiers = [...STAGES.keys()];
+    const groups = track === 'openings' ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))]
+      : track === 'endgames' ? [tiers.flatMap(stageKeys)]
+      : tiers.filter((si) => si >= want).concat(tiers.filter((si) => si < want).reverse()).map(stageKeys);
+    const st = strengths();
+    const value = (k) => (track === 'tactics' ? st[k]?.score ?? null : eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : null);
     for (const keys of groups) {
-      for (const key of keys) {
-        const meta = themeMeta(key);
-        const tp = store()[key];
-        const u = unitOf(track, key);
-        const target = eng.units[u]?.games.length ? eng.estOf(u) : r;
-        let f = 0;
-        for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
-        f = Math.min(Math.max(f, tp?.at ?? 0), meta.sets - 1);
-        while (f < meta.sets && (tp?.stars[f] > 0 || waitLeft(tp, f) > 0)) f++;
-        if (f < meta.sets) return { key, flat: f, meta, band: bandOfFlat(meta, f) };
+      const open = keys.filter((k) => {
+        const tp = store()[k], f = goFlat(themeMeta(k));
+        return !(tp?.stars[f] > 0) && !waitLeft(tp, f);
+      });
+      if (open.length) {
+        const key = themeTurn(open, runs.map((x) => x.key), value);
+        return at(key, goFlat(themeMeta(key)));
       }
     }
   }
@@ -2268,7 +2358,7 @@ function showHome() {
       cleared: tp ? Object.values(tp.stars).filter((s) => s > 0).length : 0,
       stars: tp ? sum(Object.values(tp.stars)) : 0,
       started: !!tp,
-      rating: tp ? bandOfFlat(t, nextFlat(tp, t.sets)).min : 0,
+      rating: tp ? bandOfFlat(t, goFlat(t)).min : 0,
     };
   });
   const allSets = sum(totals.map((t) => t.sets));
@@ -2324,7 +2414,7 @@ function showHome() {
     const color = STAGE_COLORS[si];
     const nextKey = sp.keys.find((k) => clearedCount(k) < themeMeta(k).sets);
     const nextT = nextKey && themeMeta(nextKey);
-    const nextF = nextKey ? nextFlat(store()[nextKey], nextT.sets) : 0;
+    const nextF = nextKey ? goFlat(nextT) : 0;
     const nextB = nextT && bandOfFlat(nextT, nextF);
     const left = sp.sets - sp.cleared;
     const strong = ringMode[track] === 'strengths';
@@ -2347,7 +2437,7 @@ function showHome() {
       const cl = clearedCount(k);
       const f = cl / t.sets;
       // Tapping a category starts its next set; the ☰ button opens its full ladder.
-      const flat = nextFlat(store()[k], t.sets);
+      const flat = goFlat(t);
       const b = bandOfFlat(t, flat);
       return `<div class="slice-row ${f >= 1 ? 'done' : cl ? 'started' : ''}" data-key="${k}">
         <a class="slice-go" href="${f >= 1 ? hrefTheme(k) : hrefPlay(k, flat)}" title="${f >= 1 ? 'Ladder complete' : `Play ${esc(shortName(t))} ${shownRange(track, b)}`}">
@@ -2384,7 +2474,7 @@ function showHome() {
           <h2>${esc(STAGES[si].name)}</h2>
           <div class="slice-list">${rows}</div>
           ${strong && weakest && sg[weakest].score < 60
-            ? `<a class="btn primary next-up" href="${hrefPlay(weakest, nextFlat(store()[weakest], themeMeta(weakest).sets))}">Train your weakest: ${esc(themeMeta(weakest).name)}</a>`
+            ? `<a class="btn primary next-up" href="${hrefPlay(weakest, goFlat(themeMeta(weakest)))}">Train your weakest: ${esc(themeMeta(weakest).name)}</a>`
             : ''}
         </div>
       </div>`;
@@ -2443,7 +2533,7 @@ function showHome() {
     const frontier = tp?.frontier ?? 0;
     const done = frontier >= t.sets;
     const tot = totals[index.themes.indexOf(t)];
-    const b = bandOfFlat(t, nextFlat(tp, t.sets));
+    const b = bandOfFlat(t, goFlat(t));
     const rungNo = t.bandSets.findIndex(([m]) => m === b.min) + 1;
     const segs = Array.from({ length: b.count }, (_, i) =>
       `<span class="seg ${done || i < b.n ? 'on' : i === b.n ? 'cur' : ''}"></span>`).join('');
@@ -2567,7 +2657,7 @@ function repCard(t, slot) {
   const tp = store('openings')[t.key];
   const cleared = openingSets(t.key);
   const stars = sum(Object.values(tp?.stars || {}));
-  const frontier = nextFlat(tp, t.sets);
+  const frontier = goFlat(t);
   const done = (tp?.frontier ?? 0) >= t.sets;
   const b = bandOfFlat(t, frontier);
   const rungNo = t.bandSets.findIndex(([m]) => m === b.min) + 1;
@@ -3057,7 +3147,6 @@ async function clearFromRun(puzzles) {
     let bonus = 0;
     if (prev === 0) {
       bonus += SET_CLEAR_XP;
-      tp.at = p.flat;
       done.push(`${theme.name} ${p.flat + 1}`);
       progress.recentClears = [...(progress.recentClears ?? []), { name: theme.name, track: p.track, set: p.flat + 1, stars, at: Date.now() }].slice(-5);
     }
@@ -5805,7 +5894,8 @@ async function showLadder(key) {
   const cleared = Object.values(tp.stars).filter((s) => s > 0).length;
   const stars = sum(Object.values(tp.stars));
   const perfect = Object.values(tp.stars).filter((s) => s === 3).length;
-  const here = nextSet(tp, total);
+  const here = goFlat(meta);
+  const top = Math.max(here, ...Object.keys(tp.stars).filter((f) => tp.stars[f] > 0).map(Number)); // the furthest you've been
   const curSet = theme.sets[Math.min(here, total - 1)];
   const rungNo = curSet.band + 1;
   const ltr = trackRating();
@@ -5825,7 +5915,7 @@ async function showLadder(key) {
     const b = theme.bands[bi];
     const rungCleared = flats.filter((f) => tp.stars[f] > 0).length;
     const rungStars = sum(flats.map((f) => tp.stars[f] || 0));
-    const unlocked = flats[0] <= here;
+    const unlocked = flats[0] <= top;
     const isCurrent = flats.includes(here);
     const complete = rungCleared === flats.length;
     const rung = el(`<div class="rung ${isCurrent ? 'current' : ''} ${complete ? 'complete' : ''}">
@@ -5864,6 +5954,7 @@ async function showLadder(key) {
   jump.onchange = () => {
     // Moves your place to that stage: Continue and Next up carry on from there.
     tp.at = Number(jump.value);
+    tp.own = true;
     saveProgress();
     showLadder(key).then(() => document.querySelector('.rung.current')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   };
@@ -6295,6 +6386,7 @@ async function showPlay(key, flat) {
 
   function finishSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
     if (progress.openSets) delete progress.openSets[oid];
+    delete tp.own;
     const score = results.filter(Boolean).length + removedN;
     const prev = tp.stars[flat] || 0;
     const practice = waitMs > 0 && prev === 0; // started while waiting: can't clear it this time
@@ -6387,9 +6479,9 @@ async function showPlay(key, flat) {
       ctr.append(b);
     };
     const replay = () => (route());
-    const nx = nextSet(tp, theme.sets.length);
-    const canNext = nx < theme.sets.length && nx !== flat;
-    if (canNext) btn('Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
+    const nx = goFlat(meta);
+    const canNext = nx !== flat && !(tp.stars[nx] > 0);
+    if (canNext) btn(theme.sets[nx].band < set.band ? 'Easier set →' : 'Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
     btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
     btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
     wireResultList(panel, setPuzzles, results);
@@ -7189,7 +7281,11 @@ function mergeProgress(a, b) {
         for (const [f, n] of Object.entries(tp.stars ?? {})) m.stars[f] = Math.max(m.stars[f] ?? 0, n);
         m.start = Math.min(m.start ?? 0, tp.start ?? 0);
         m.frontier = Math.min(m.frontier ?? 0, tp.frontier ?? 0);
-        if (tp.at != null) m.at = tp.at; // newer copy's place wins
+        if (tp.at != null) { // newer copy's place wins
+          m.at = tp.at;
+          if (tp.own) m.own = true;
+          else delete m.own;
+        }
         if (tp.floor != null) m.floor = Math.max(m.floor ?? 0, tp.floor);
         for (const [f, t] of Object.entries(tp.failed ?? {})) (m.failed ??= {})[f] = Math.max(m.failed?.[f] ?? 0, t);
       }
