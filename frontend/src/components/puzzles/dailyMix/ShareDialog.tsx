@@ -27,7 +27,7 @@ export function ShareDialog({
     const font = useTheme().typography.fontFamily ?? 'sans-serif';
     const [card, setCard] = useState<{ file: File; src: string }>();
     const [copied, setCopied] = useState(false);
-    const url = `${window.location.host}/daily-mix`;
+    const url = `${window.location.host.replace(/^www\./, '')}/daily`;
     const text = shareText(result, date, level, `https://${url}`);
 
     useEffect(() => {

@@ -60,8 +60,7 @@ const pageStyles = (theme: Theme) => ({
     body: theme.applyStyles('dark', { backgroundColor: '#23211f' }),
 });
 
-const setHref = ({ date, level }: GetDailyMixSetRequest) =>
-    `/daily-mix?date=${date}&level=${level}`;
+const setHref = ({ date, level }: GetDailyMixSetRequest) => `/daily?date=${date}&level=${level}`;
 
 /**
  * Daily Mix: three sets of 8 puzzles every day, half tactical and half positional. Which is
@@ -138,7 +137,7 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
             <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
                 <IconButton
                     component={Link}
-                    href={`/daily-mix?date=${date}`}
+                    href={`/daily?date=${date}`}
                     aria-label='Back to Daily Mix'
                 >
                     <ArrowBack />

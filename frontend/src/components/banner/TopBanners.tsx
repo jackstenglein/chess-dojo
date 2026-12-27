@@ -11,7 +11,7 @@ import { useEffect, useRef } from 'react';
 import { SiteBanners } from './SiteBanners';
 
 /** Pages that show visitors no banners, so that nothing comes before what they came for. */
-const NO_VISITOR_BANNERS = ['/daily-mix'];
+const NO_VISITOR_BANNERS = ['/daily'];
 
 /**
  * The live banners, right under the navbar's menu row on every page: a member's

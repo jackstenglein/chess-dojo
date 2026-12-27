@@ -83,6 +83,12 @@ const nextConfig = {
             destination: '/:locale/learn/guides',
             permanent: true,
         },
+        { source: '/daily-mix', destination: '/daily', permanent: true },
+        {
+            source: `/${LOCALE_PATTERN}/daily-mix`,
+            destination: '/:locale/daily',
+            permanent: true,
+        },
     ],
 };
 

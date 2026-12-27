@@ -41,7 +41,7 @@ describe('TopBanners', () => {
     });
 
     it('shows no banners on Daily Mix to visitors, but does to members', () => {
-        pathname.value = '/daily-mix';
+        pathname.value = '/daily';
         auth.value = { status: AuthStatus.Unauthenticated };
         render(<TopBanners />);
         expect(screen.queryByTestId('site-banners')).toBeNull();
