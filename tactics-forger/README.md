@@ -78,3 +78,7 @@ shows on the site, and to change it you replace that file (no export needed).
 `scripts/host-test.html` stands in for the site (fake API) to test this locally.
 
 Locally, `python3 scripts/serve.py` (or the Launch command) serves the app with caching off.
+
+## How "Continue solving" picks a set
+
+Each theme starts a bit below your rating, where about 6 sets in 10 are cleared. After a clear you get the next set; after a miss, an easier one. The theme changes after every set, and your weaker themes come up twice as often. `node scripts/test_next_set.mjs` tests this.
