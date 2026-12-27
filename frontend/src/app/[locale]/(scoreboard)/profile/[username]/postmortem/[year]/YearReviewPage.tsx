@@ -2,24 +2,37 @@
 
 import NotFoundPage from '@/NotFoundPage';
 import { RequestSnackbar, useRequest } from '@/api/Request';
+import { getUserPublic } from '@/api/userApi';
 import { getYearReview } from '@/api/yearReviewApi';
 import DojoPointSection from '@/components/profile/yearReview/DojoPointSection';
 import GameSection from '@/components/profile/yearReview/GameSection';
 import GraduationSection from '@/components/profile/yearReview/GraduationSection';
 import { HeatmapSection } from '@/components/profile/yearReview/HeatmapSection';
+import { NotReadyPanel } from '@/components/profile/yearReview/NotReadyPanel';
+import { postmortemPageSx, PostmortemSection } from '@/components/profile/yearReview/PageParts';
 import TimeSection from '@/components/profile/yearReview/TimeSection';
+import {
+    useWrappedEntry,
+    WrappedButton,
+    WrappedPoster,
+} from '@/components/profile/yearReview/WrappedPoster';
 import RatingsSection from '@/components/profile/yearReview/ratings/RatingsSection';
+import { isPostmortemNotReady } from '@/components/profile/yearReview/recapYear';
+import { ShareSection } from '@/components/profile/yearReview/share/ShareSection';
+import { MomentUserSource } from '@/components/profile/yearReview/share/moments';
+import { DOJO } from '@/components/profile/yearReview/wrapped/tokens';
+import { bodySx, condensedSx, displaySx } from '@/components/profile/yearReview/wrapped/type';
 import { YearReview } from '@/database/yearReview';
 import LoadingPage from '@/loading/LoadingPage';
 import Avatar from '@/profile/Avatar';
-import { ExpandMore } from '@mui/icons-material';
-import { Box, Container, Stack, Typography } from '@mui/material';
+import { Box, Container, Stack } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 const YearReviewPage = ({ username, year }: { username: string; year: string }) => {
     const t = useTranslations('profile.yearReview');
     const request = useRequest<YearReview>();
+    const [member, setMember] = useState<MomentUserSource | null>(null);
 
     useEffect(() => {
         if (username && year && !request.isSent()) {
@@ -34,12 +47,31 @@ const YearReviewPage = ({ username, year }: { username: string; year: string }) 
         }
     });
 
+    useEffect(() => {
+        let cancelled = false;
+        getUserPublic(username)
+            .then((resp) => {
+                if (!cancelled) {
+                    setMember(resp.data);
+                }
+            })
+            .catch(() => {
+                // Without the record the card has the logo where the rabbit or the turtle would be.
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [username]);
+
     if (!request.isSent() || request.isLoading()) {
         return <LoadingPage />;
     }
 
     const review = request.data;
     if (!review) {
+        if (isPostmortemNotReady(year, request.error, new Date())) {
+            return <NotReadyPanel username={username} year={year} />;
+        }
         return (
             <>
                 <NotFoundPage />
@@ -49,183 +81,72 @@ const YearReviewPage = ({ username, year }: { username: string; year: string }) 
     }
 
     return (
-        <Stack>
-            <Container maxWidth='xl'>
-                <Stack
-                    sx={{
-                        justifyContent: 'space-between',
-                        height: 'calc(100vh - var(--navbar-height))',
-                        py: 4,
-                    }}
-                >
-                    <Stack>
-                        <Stack
-                            direction='row'
-                            spacing={{
-                                xs: 2,
-                                md: 4,
-                            }}
-                            sx={{
-                                mb: 3,
-
-                                justifyContent: {
-                                    xs: 'center',
-                                    md: 'start',
-                                },
-
-                                alignItems: 'center',
-
-                                fontSize: {
-                                    xs: '15vw',
-                                    sm: 'clamp(30px,7vw,8em)',
-                                },
-                            }}
-                        >
-                            <Avatar
-                                username={username}
-                                displayName={review.displayName}
-                                size={{
-                                    xs: 'clamp(48px,7vw,96px)',
-                                }}
-                            />
-                            <Stack
-                                spacing={0.5}
-                                sx={{
-                                    alignItems: 'start',
-                                }}
-                            >
-                                <Typography
-                                    variant='h2'
-                                    sx={{
-                                        fontWeight: '800',
-                                        color: 'dojoOrange.main',
-                                        fontSize: '0.55em',
-                                    }}
-                                >
-                                    {review.displayName}
-                                </Typography>
-                                <Typography
-                                    variant='h3'
-                                    sx={{
-                                        fontWeight: '800',
-                                        color: 'text.secondary',
-                                        fontSize: '0.3em',
-                                    }}
-                                >
-                                    {review.currentCohort}
-                                </Typography>
-                            </Stack>
-                        </Stack>
-
-                        <Typography
-                            variant='h1'
-                            sx={{
-                                fontWeight: 800,
-                                fontSize: {
-                                    xs: '11vw',
-                                    sm: 'clamp(30px,7vw,8em)',
-                                },
-                                lineHeight: {
-                                    xs: '1em',
-                                    sm: 'clamp(36px,7.3vw,.9em)',
-                                },
-                                textAlign: 'center',
-                            }}
-                        >
-                            {t.rich('postmortemHeader', {
-                                period: review.period,
-                                br: () => <br />,
-                                accent: (chunks) => (
-                                    <Box component='span' sx={{ color: 'dojoOrange.main' }}>
-                                        {chunks}
-                                    </Box>
-                                ),
-                            })}
-                        </Typography>
-                    </Stack>
-
-                    <Stack
-                        sx={{
-                            alignItems: 'center',
-                            mt: 5,
-                        }}
-                    >
-                        <Typography
-                            variant='h6'
-                            sx={{
-                                fontWeight: '800',
-                                fontSize: 'clamp(24px,3vw,40px)',
-                                textAlign: 'center',
-                            }}
-                        >
-                            {t('progressIntro')}
-                        </Typography>
-                    </Stack>
-
-                    <ExpandMore
-                        sx={{
-                            alignSelf: 'center',
-                            fontSize: 'clamp(30px,6vw,7em)',
-                        }}
-                    />
-                </Stack>
-
-                <Stack
-                    spacing={7}
-                    sx={{
-                        maxWidth: 'md',
-                        pb: 4,
-                        margin: 'auto',
-                    }}
-                >
-                    <RatingsSection review={review} />
-                    <GraduationSection review={review} />
-
-                    <Typography
-                        variant='h6'
-                        sx={{
-                            fontWeight: '800',
-                            fontSize: 'clamp(16px,3vw,32px)',
-                            textAlign: 'center',
-                            pt: 5,
-                        }}
-                    >
-                        {t('sweatWork')}
-                    </Typography>
-                </Stack>
-            </Container>
-
-            <Box sx={{ pt: 4, pb: 7, px: 4, margin: 'auto', maxWidth: 1 }}>
+        <Box className='dark' sx={postmortemPageSx}>
+            <Hero username={username} review={review} />
+            <RatingsSection review={review} />
+            <GraduationSection review={review} />
+            <PostmortemSection title={t('sweatWork')}>
                 <HeatmapSection review={review} />
-            </Box>
-
-            <Container maxWidth='xl'>
-                <Stack
-                    spacing={7}
-                    sx={{
-                        maxWidth: 'md',
-                        pb: 4,
-                        margin: 'auto',
-                    }}
-                >
-                    <DojoPointSection review={review} />
-                    <TimeSection review={review} />
-                    <GameSection review={review} />
-
-                    <Typography
-                        variant='h6'
-                        sx={{
-                            fontWeight: '800',
-                            fontSize: 'clamp(16px,3vw,32px)',
-                            textAlign: 'center',
-                        }}
-                    >
-                        {t('thankYou', { nextYear: parseInt(year) + 1 })}
-                    </Typography>
-                </Stack>
-            </Container>
-        </Stack>
+            </PostmortemSection>
+            <DojoPointSection review={review} />
+            <TimeSection review={review} />
+            <GameSection review={review} />
+            <PostmortemSection title={t('thankYou', { nextYear: parseInt(year) + 1 })}>
+                <ShareSection username={username} year={year} review={review} member={member} />
+            </PostmortemSection>
+        </Box>
     );
 };
+
+function Hero({ username, review }: { username: string; review: YearReview }) {
+    const t = useTranslations('profile.yearReview');
+    const wrapped = useWrappedEntry({ username, review });
+    return (
+        <Container
+            maxWidth='lg'
+            sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr)',
+                    md: wrapped ? 'minmax(0, 1fr) minmax(0, 1.15fr)' : 'minmax(0, 1fr)',
+                },
+                gap: { xs: 4, md: 8 },
+                alignItems: 'center',
+                pt: { xs: '40px', md: '80px' },
+                pb: { xs: '36px', md: '60px' },
+            }}
+        >
+            <Stack spacing={3}>
+                <Stack direction='row' spacing={2} sx={{ alignItems: 'center' }}>
+                    <Avatar username={username} displayName={review.displayName} size={56} />
+                    <Box>
+                        <Box component='p' sx={{ ...condensedSx, fontSize: 28 }}>
+                            {review.displayName}
+                        </Box>
+                        <Box component='p' sx={{ ...bodySx, fontSize: 18, lineHeight: 1.3 }}>
+                            {review.currentCohort}
+                        </Box>
+                    </Box>
+                </Stack>
+                <Box component='h1' sx={{ ...displaySx, fontSize: { xs: 48, md: 72 } }}>
+                    {t.rich('postmortemHeader', {
+                        period: review.period,
+                        br: () => <br />,
+                        accent: (chunks) => (
+                            <Box component='span' sx={{ color: DOJO.orange }}>
+                                {chunks}
+                            </Box>
+                        ),
+                    })}
+                </Box>
+                <Box component='p' sx={{ ...bodySx, fontSize: { xs: 18, md: 21 } }}>
+                    {t('progressIntro')}
+                </Box>
+                {wrapped ? <WrappedButton entry={wrapped} /> : null}
+            </Stack>
+            {wrapped ? <WrappedPoster entry={wrapped} /> : null}
+        </Container>
+    );
+}
 
 export default YearReviewPage;

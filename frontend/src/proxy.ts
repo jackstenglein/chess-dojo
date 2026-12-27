@@ -64,6 +64,8 @@ const publicPaths = [
     /^\/clubs$/,
     /^\/games\/.*\/.*$/,
     /^\/profile\/.*\/postmortem\/.*$/,
+    /^\/profile\/.*\/wrapped\/.*$/,
+    /^\/wrapped$/,
     /^\/calendar.*$/,
     /^\/world-championship$/,
     /^\/world-championship\/live$/,
