@@ -1,7 +1,7 @@
 import { ENGINE_THREADS, EngineName, LineEval } from '@/stockfish/engine/engine';
 import { useEngine } from '@/stockfish/hooks/useEngine';
 import { Chess } from '@jackstenglein/chess';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { afterMoves } from './MixBoard';
 
 /** How deep both positions are searched. It takes the small engine well under a second. */
@@ -27,11 +27,6 @@ const centipawns = ({ cp, mate }: Pick<LineEval, 'cp' | 'mate'>) =>
 
 /** Returns a function that asks Stockfish what a wrong move gives away, or null if it can't tell. */
 export function useMoveLoss(): (fen: string, move: string) => Promise<MoveLoss | null> {
-    useEffect(() => {
-        // The engine does not start without these. They can only be read in the browser.
-        ENGINE_THREADS.Default ||= navigator.hardwareConcurrency;
-        ENGINE_THREADS.Max = navigator.hardwareConcurrency;
-    }, []);
     // Started with the set, so that it is ready for the first wrong move.
     const engine = useEngine(true, EngineName.Stockfish19Lite);
 
