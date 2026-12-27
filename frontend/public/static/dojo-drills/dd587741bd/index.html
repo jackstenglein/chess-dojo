@@ -182,6 +182,7 @@ body.home .chip,body.home .back,body:not(.home) #stats,body.anl #how,body.fin:no
 @media(hover:hover){.node:not(.sel):hover{background:#333336}.node.done:not(.sel):hover{background:rgba(139,61,255,.4)}}
 body.home .topbar{border-color:transparent}body.home .mute{padding:12px}@media(max-width:380px){body.home .mute{padding:12px 7px}}
 #home .hero{flex:none;width:100%;min-height:clamp(52px,7.2vh,62px);margin:clamp(12px,2.600vh,34px) 0 0;border-radius:16px;justify-content:center;gap:10px;font:600 21px var(--display);background:#9356da;color:#fff;box-shadow:none;transition:transform .12s}#home .hero:active{transform:scale(.975)}.hero svg{width:24px;height:24px;margin-left:-6px;fill:currentColor}
+.pips[hidden]{display:none}#home .go{display:flex;gap:8px;align-items:stretch;flex:none;margin-top:clamp(12px,2.600vh,34px)}#home .go .hero{flex:1 1 auto;width:auto;margin:0;min-width:0;white-space:nowrap}#home .go .one{flex:none;padding:0 18px;border-radius:16px;font:600 17px var(--display);white-space:nowrap}@media(max-width:420px){#home .go .hero{font-size:18px;padding:0 10px;gap:7px}#home .go .one{padding:0 13px;font-size:16px}}@media(max-height:600px){#home .go{margin-top:10px}}
 @media(hover:hover){#home .hero:hover{filter:brightness(1.08)}}
 @media(max-height:690px){.mine-h{font-size:0;margin:14px 0 0}}@media(max-width:600px) and (min-height:500px){#home .dash{flex:1 1 auto;max-height:250px;grid-auto-rows:1fr}#home:not([hidden]){padding-bottom:10px}#home .hero{min-height:clamp(54px,8vh,68px)}.dash b{font-size:clamp(20px,5.7vw,26px)}.dash span{min-height:clamp(23px,6.6vw,30px)}}@media(max-height:620px){.name{font-size:28px}.mine-h{font-size:0;margin:14px 0 0}.dash{gap:7px}.dash button{min-height:clamp(46px,10.4vh,64px);padding-block:4px;gap:1px}.dash svg{height:19px}.dash b{font-size:19px}}
 @media(max-height:600px){.mine-h{margin-top:9px}.dash button{min-height:43px;padding-block:2px}.dash b{font-size:17px}#home .hero{min-height:46px;margin-top:10px;font-size:18px}.pick .arrow{width:38px;height:38px}.name{min-height:38px}.lvl{margin-top:4px}.stages{margin-bottom:6px}}
@@ -6413,7 +6414,7 @@ const img=(c,t)=>PIECE_IMG[c+t.toUpperCase()];
 const $=id=>document.getElementById(id);
 // Usage: told to the ChessDojo page this one sits in, which saves it for the signed-in member.
 const track=(type,o)=>{if(parent!==window)parent.postMessage({source:"dojo-drills",event:{type,...o}},location.origin)};
-const inSet=()=>({drill:S.mode.d,level:S.mode.n,set:S.mode.k});
+const inSet=()=>({drill:S.mode.d,level:S.mode.n,...(S.mode.k?{set:S.mode.k}:{})});          // a single puzzle has no set
 const trackPuzzle=(result,took)=>track("puzzle",{...inSet(),puzzleId:P.id,rating:Math.round(P.r),result,ms:Math.max(0,Math.round(took)),misses:S.missed||0,hint:!!S.hinted,...(P.bad?{}:{boardMs:Math.max(0,Math.round(boardMs())),peeks:S.peeks||0})});
 const kept={},store={get(k,d){if(k in kept)return kept[k];try{const v=localStorage.getItem("blindfold-puzzles:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){kept[k]=v;try{localStorage.setItem("blindfold-puzzles:"+k,JSON.stringify(v))}catch(e){}}};
@@ -6435,7 +6436,7 @@ const keyOf=m=>m.n+"-"+m.k,records=()=>store.get(DRILLS[drill].sets,{}),recOf=m=
 // pp: flash length in ms per piece. n, t, b: timed solves, their total solve time and total board time (ms). by: the same three per level.
 const totals=()=>Object.assign({solved:0,clean:0,run:0,streak:0,most:0,pp:PP.start,n:0,t:0,b:0,by:{}},store.get(DRILLS[drill].totals,{}));
 const secs=ms=>{const s=ms/1000;return s<1?s.toFixed(2)+"s":s<10?s.toFixed(1)+"s":s<60?Math.round(s)+"s":Math.floor(Math.round(s)/60)+"m "+String(Math.round(s)%60).padStart(2,"0")+"s"};
-const modeName=m=>`Level ${m.n} · Set ${m.k}`;
+const modeName=m=>m.one?`Level ${m.n}`:`Level ${m.n} · Set ${m.k}`;
 // mode is {n: level, k: set number}.
 function start(mode){
   mode={...mode,d:drill};
@@ -6443,6 +6444,10 @@ function start(mode){
   const r=recOf(mode);
   Object.assign(S,{mode,live:true,score:0,lives:3,streak:0,bestStreak:0,solved:0,cleanN:0,perfectN:0,peeksTotal:0,time:{n:0,t:0,b:0},cal:null,calAsked:false,idx:0,queue:SETS[mode.n][mode.k-1],results:[],took:[],helped:[],plays:[],after:null,best:r?r.best:0});
   S.cold=false;track("setStart",inSet());showPlay();load()}
+// One puzzle at a time: a puzzle from the level, then another for as long as you like. It has three tries of its own and counts in your stats, but not toward a set. A set in progress stays saved.
+function startOne(n){if(S.live)saveLive();const on=!!S.mode?.one,had=on?{score:S.score,streak:S.streak,bestStreak:S.bestStreak}:{};homeLv=n;const seen=store.get("seen",[]),all=SETS[n].flat(),un=all.filter(p=>!seen.includes(p.id)),pool=un.length?un:[...all].sort((a,b)=>seen.indexOf(a.id)-seen.indexOf(b.id)).slice(0,50);
+  Object.assign(S,{mode:{n,k:0,d:drill,one:true},live:false,score:0,lives:3,streak:0,bestStreak:0,solved:0,cleanN:0,perfectN:0,peeksTotal:0,time:{n:0,t:0,b:0},cal:null,calAsked:false,idx:0,queue:[pool[Math.random()*pool.length|0]],results:[],took:[],helped:[],plays:[],after:null,best:0},had);
+  showPlay();S.cold=false;load()}
 function showPlay(){$("hub").hidden=true;document.body.classList.remove("hubbed");$("over").hidden=true;$("home").hidden=true;$("play").hidden=false;document.body.classList.remove("home");scrollTo(0,0)}
 // Going home pauses the set, clock included, so Continue picks it up where it was.
 // The front page: a box for each mode.
@@ -6453,19 +6458,19 @@ function showHub(){if(ONLY)return leave();showHome();$("home").hidden=true;$("hu
   const pic={puzzles:`<svg aria-hidden="true" viewBox="8 -8 208 214"><path d="M120 26 140 2 143 44z" fill="#ab95de" /><path d="M98 24 110 -6 127 28z" fill="#ffffff" /><path d="M112 12 78 40 34 92 88 86 118 54z" fill="#ffffff" /><path d="M34 92 20 118 38 138 76 126 88 86z" fill="#f1ecff" /><path d="M88 86 76 126 102 118 118 54z" fill="#d9cdf5" /><path d="M118 54 102 118 62 162 54 184 122 184z" fill="#f1ecff" /><path d="M118 54 122 184 148 122z" fill="#d9cdf5" /><path d="M112 12 130 28 154 56 148 122 118 54z" fill="#c5b4ec" /><path d="M154 56 174 114 168 184 122 184 148 122z" fill="#ab95de" /><path d="M44 184 178 184 184 200 38 200z" fill="#ffffff" /><path d="M111 184 178 184 184 200 111 200z" fill="#d9cdf5" /><path d="M30 112 38 110 36 118 29 119z" fill="#8f78c9" /><path d="M150 62 204 34 196 64 208 72 156 80z" fill="#2c1152" /><path d="M152 74 200 104 182 112 184 128 148 88z" fill="#1b0b33" /><path d="M66 54 44 80 88 96 118 92 118 58 92 62z" fill="#2c1152" /><path d="M118 58 156 54 164 84 118 92z" fill="#1b0b33" /><path d="M146 56 166 58 168 84 148 88z" fill="#43207a" /></svg>`,resource:`<svg aria-hidden="true" viewBox="-3 14 226 198"><path d="M34.0 104 84.7 104 81.5 133.4 24.4 133.4z" fill="#0f3f28" /><path d="M84.7 104 135.3 104 138.5 133.4 81.5 133.4z" fill="#eaf4ee" /><path d="M135.3 104 186.0 104 195.6 133.4 138.5 133.4z" fill="#0f3f28" /><path d="M24.4 133.4 81.5 133.4 77.9 165.7 13.8 165.7z" fill="#eaf4ee" /><path d="M81.5 133.4 138.5 133.4 142.1 165.7 77.9 165.7z" fill="#0f3f28" /><path d="M138.5 133.4 195.6 133.4 206.2 165.7 142.1 165.7z" fill="#eaf4ee" /><path d="M13.8 165.7 77.9 165.7 74.0 202 2.0 202z" fill="#0f3f28" /><path d="M77.9 165.7 142.1 165.7 146.0 202 74.0 202z" fill="#eaf4ee" /><path d="M142.1 165.7 206.2 165.7 218.0 202 146.0 202z" fill="#0f3f28" /><path d="M2 202 218 202 218 209 2 209z" fill="#0a2c1c" /><ellipse cx="58.0" cy="192.24" rx="47.84" ry="7.800000000000001" fill="#06190f" opacity=".35"/><g transform="translate(6 134) scale(0.52)"><path d="M96 40C66 50 40 70 6 100C34 104 66 96 92 78z" fill="#f3dc98" /><path d="M104 40C134 50 160 70 196 98C168 104 134 96 108 78z" fill="#f3dc98" /><path d="M92 56C66 66 40 84 6 100C34 104 66 96 92 78z" fill="#fff4cc" /><path d="M108 56C134 66 160 82 196 98C168 104 134 96 108 78z" fill="#fff4cc" /><path d="M98 26C64 24 26 48 2 92C0 97 2 101 6 100C32 82 62 70 92 64z" fill="#ffd53a" /><path d="M98 26C64 24 26 48 2 92C30 60 62 44 96 42z" fill="#ffe26a" /><path d="M102 26C138 24 174 48 198 90C200 95 200 99 196 98C168 82 138 70 108 64z" fill="#f7bd22" /><path d="M108 64C138 70 168 82 196 98C200 99 200 95 198 90C168 66 138 54 104 50z" fill="#dd9a12" /><path d="M2 92C0 97 2 101 6 100L16 93L10 80z" fill="#6b4517" /><path d="M198 90C200 95 200 99 196 98L184 91L190 78z" fill="#6b4517" /><path d="M116 60C122 84 132 104 156 118C150 128 138 132 126 130C112 116 106 92 108 66z" fill="#fff4cc" /><path d="M116 60C122 84 132 104 156 118L151 124C130 112 116 92 112 64z" fill="#f3dc98" /><path d="M80 40C62 62 58 92 78 114C94 130 122 138 150 126C126 116 114 92 122 36C110 50 92 52 80 40z" fill="#ffd53a" /><path d="M103 48C92 78 100 112 128 131C136 131 143 129 150 126C126 116 114 92 122 36C117 44 110 47 103 48z" fill="#f7bd22" /><path d="M80 40C62 62 58 92 78 114C72 90 76 64 90 47C86 46 83 43 80 40z" fill="#ffe26a" /><path d="M136 130C143 129 151 128 157 118L146 112C142 116 138 122 136 130z" fill="#6b4517" /><path d="M80 40C84 30 80 16 70 4L84 -6C98 6 108 20 122 36C114 50 92 52 80 40z" fill="#ffd53a" /><path d="M79 -2L84 -6C98 6 108 20 122 36C117 44 110 47 103 48C102 30 92 12 79 -2z" fill="#f7bd22" /><path d="M70 6L64 -4Q71 -14 82 -14L87 -4Q76 -2 70 6z" fill="#6b4517" /></g><g transform="translate(97 85) rotate(47) scale(0.68) translate(-64 -86)"><path d="M56 -30 72 -30 72 -17 87 -17 87 -1 72 -1 72 26 56 26 56 -1 41 -1 41 -17 56 -17z" fill="#ffd23f" /><path d="M64 30 64 74 36 74 8 34 14 14 38 10z" fill="#ffffff" /><path d="M64 30 90 10 114 14 120 34 92 74 64 74z" fill="#cfe0d6" /><path d="M64 8 78 30 64 66 50 30z" fill="#ffd23f" /><path d="M64 8 78 30 64 66z" fill="#e0a21b" /><path d="M30 72 64 72 64 90 38 90z" fill="#ffd23f" /><path d="M64 72 98 72 90 90 64 90z" fill="#e0a21b" /><path d="M46 90 64 90 64 158 24 158 42 128z" fill="#ffffff" /><path d="M64 90 82 90 86 128 104 158 64 158z" fill="#cfe0d6" /><path d="M16 158 64 158 64 176 10 176z" fill="#e9f3ec" /><path d="M64 158 112 158 118 176 64 176z" fill="#b5cbbe" /></g><g fill="none" stroke="#a9e8c6" stroke-width="6" stroke-linecap="round"><path d="M22 96Q20 72 36 54"/><path d="M176 92Q190 82 194 66"/></g></svg>`};
   $("hub").innerHTML=Object.entries(DRILLS).map(([d,x])=>`<button class="mode" data-drill="${d}">${pic[d]}<span>${x.name}</span></button>`).join("")}
 function openDrill(d){track("drill",{drill:d});setDrill(d);homeLv=S.live&&S.mode.d===d?S.mode.n:0;showHome()}
-function showHome(){hush();closeAn();if(S.cal)calStop(true);
+function showHome(){hush();closeAn();if(S.cal)calStop(true);if(S.mode?.one){S.mode={...S.mode,one:false};S.live=false;restoreLive()}
   $("hub").hidden=true;document.body.classList.remove("hubbed");
   closePromo();endPeek();if(S.live&&!$("play").hidden)S.pausedAt=performance.now();
   $("over").hidden=true;$("play").hidden=true;$("home").hidden=false;document.body.classList.add("home");if(!S.live&&homeLv&&clearedIn(records(),homeLv)===SETS[homeLv].length)homeLv=0;selSet=0;renderHome();scrollTo(0,0)}
 // The set in progress is saved after every puzzle, so it is still there once the page has been closed. The puzzle you were on starts over.
 const KEEP=["mode","score","lives","streak","bestStreak","solved","cleanN","perfectN","peeksTotal","time","idx","results","took","helped","best"],here=()=>S.at??S.idx;
-function saveLive(){if(S.cal)return;store.set("live",S.live?{...Object.fromEntries(KEEP.map(k=>[k,S[k]])),plays:S.plays,id:S.queue[0].id}:null)}
+function saveLive(){if(S.cal||S.mode?.one)return;store.set("live",S.live?{...Object.fromEntries(KEEP.map(k=>[k,S[k]])),plays:S.plays,id:S.queue[0].id}:null)}
 function restoreLive(){const o=store.get("live",null),q=o&&o.mode&&DRILLS[o.mode.d]?.S[o.mode.n]?.[o.mode.k-1];if(!q||q[0].id!==o.id||!q[o.idx]||KEEP.some(k=>o[k]===undefined))return;
   for(const k of KEEP)S[k]=o[k];Object.assign(S,{plays:o.plays||[],queue:q,live:true,cold:true,done:true})}
 function resume(){if(S.cold){S.cold=false;S.pausedAt=0;showPlay();if(S.results[S.idx])next();else load();return}
   S.t0+=performance.now()-(S.pausedAt||performance.now());S.pausedAt=0;showPlay();syncHover()}
 let hiddenAt=0;
-document.addEventListener("visibilitychange",()=>{if(document.hidden)hush();if(document.hidden)hiddenAt=S.live&&playing()?performance.now():0;else if(hiddenAt){S.t0+=performance.now()-hiddenAt;hiddenAt=0;if(S.cal&&!S.done)load()}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hush();if(document.hidden)hiddenAt=(S.live||S.mode?.one)&&playing()?performance.now():0;else if(hiddenAt){S.t0+=performance.now()-hiddenAt;hiddenAt=0;if(S.cal&&!S.done)load()}});
 const playing=()=>!LS&&$("an").hidden&&$("over").hidden&&$("home").hidden&&$("hub").hidden;
 function nextMode(m){if(m.k<SETS[m.n].length)return {n:m.n,k:m.k+1};return m.n<LV.length?{n:m.n+1,k:1}:null}
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -6502,7 +6507,7 @@ function renderHome(from){
       return`<button class="node${st?" done":""}" data-k="${k}" aria-label="Set ${k}${st?`, cleared, ${st} of 3 stars`:""}">${k}${st?`<small>${"★".repeat(st)}</small>`:""}</button>`}).join("")}</section>`).join("")}</div>`;
   if(!home.querySelector(".dash"))home.innerHTML=`
     <div class="pick"><button class="arrow" data-step="-1" aria-label="Previous level">${svg('<path d="m15 5-7 7 7 7"/>')}</button><h1 class="name" aria-live="polite"></h1><button class="arrow" data-step="1" aria-label="Next level">${svg('<path d="m9 5 7 7-7 7"/>')}</button></div>
-    <div class="lvl"></div><button class="btn primary hero"></button><h2 class="mine-h">Your stats</h2><div class="dash"></div>`;
+    <div class="lvl"></div><div class="go"><button class="btn primary hero"></button><button class="btn one" data-one>One puzzle</button></div><h2 class="mine-h">Your stats</h2><div class="dash"></div>`;
   $("gear").hidden=drill!=="puzzles";$("brand").textContent=DRILLS[drill].name;home.querySelector(".name").innerHTML=`Level ${n}<small>${RANGE[n-1]}</small>`;
   home.querySelector('[data-step="-1"]').disabled=n===LV[0];home.querySelector('[data-step="1"]').disabled=n===LV.at(-1);
   const tile=(icon,v,l,unit="",cls="")=>`<button class="${cls}" data-stats aria-label="${l}: ${v} ${unit}. All stats"><span>${icon}<b${(v+unit).length>5?` class="long"`:""}>${v}${unit&&`<u>${unit}</u>`}</b></span><small>${l}</small></button>`,B=bests(R,T);
@@ -6626,7 +6631,7 @@ function glance(){clearTimeout(glanceT);const gen=S.gen,ms=S.cal||looked&&S.idx?
 const CAL={first:1500,second:500,min:100,max:6000,quick:10000,least:5,most:9,wait:900,
   // The two take turns when the test is taken again. The first is the plain back-rank mate; the rest are from level 1, all with 6 to 8 pieces.
   set:[["6k1/5ppp/8/8/8/8/6PP/3R2K1 w - -|d1d8","4r1k1/6pp/8/8/8/8/5PPP/6K1 b - -|e8e1"],["8/8/2b5/8/2P2pk1/3N4/5K2/8 w - -|d3e5|Fork","8/8/2r3k1/8/2N3K1/5P1P/8/8 w - -|c4e5|Fork"],["8/r3k3/4p3/3p4/5P2/8/5K1R/8 w - -|h2h7|Skewer","8/5p2/2r2k1p/7R/5P2/5K2/5P2/8 w - -|h5h6|Skewer"],["8/7p/1Q3p1k/7p/7K/q7/8/8 w - -|b6f6|Epaulette mate","1Q6/8/5pkp/p7/6PK/8/8/6q1 w - -|b8g8|Epaulette mate"],["8/8/4k3/2B4K/7P/8/5rp1/8 w - -|c5f2|Hanging piece","8/5n1k/7p/4B3/6P1/2PK4/5P2/8 b - -|f7e5|Hanging piece"],["8/3k4/7N/2b5/5P2/6P1/P1b5/K7 b - -|c5d4|Two-bishop mate","8/8/8/4b3/6bk/5B2/8/6BK b - -|g4f3|Two-bishop mate"],["2b3k1/p1P3P1/8/6r1/3K4/8/1R6/8 w - -|b2b8|Pin","8/3r2p1/1KQ1kp2/7p/8/8/2P5/8 b - -|d7d6|Pin"],["6R1/8/5r2/8/KPPn4/P7/5k2/8 b - -|f6a6|Anastasia's mate","1q6/7p/4N1pk/3K4/2R5/8/8/8 w - -|c4h4|Anastasia's mate"],["2Q5/6p1/6kp/5q2/4K3/7P/8/8 w - -|c8f5|Dovetail mate","5Q2/8/6p1/6kp/8/4P3/q5PK/8 w - -|f8f4|Dovetail mate"]]};
-const calDue=()=>TUTORIAL&&drill==="puzzles"&&!S.cal&&!S.calAsked&&!!store.get("tut",{})[drill]&&!store.get("cal",{}).ms&&(store.get("cal",{}).later||0)<2;
+const calDue=()=>TUTORIAL&&!S.mode.one&&drill==="puzzles"&&!S.cal&&!S.calAsked&&!!store.get("tut",{})[drill]&&!store.get("cal",{}).ms&&(store.get("cal",{}).later||0)<2;
 const calPuzzle=(i,turn)=>{const x=CAL.set[i][turn%2],[fen,u,t]=x.split("|");return{id:"cal"+i,r:400,n:fen.split(" ")[0].replace(/[^a-z]/gi,"").length,m:1,fen:fen+" 0 1",sol:[u],theme:t||"Back-rank mate"}};
 let calT=0;
 // The set being played is put aside and comes back when the test ends or is left. then: what follows; null = back to the levels.
@@ -6741,10 +6746,10 @@ function say(t,k){const m=$("msg");m.textContent=t;m.className="msg "+(k||"");
 
 function render(){renderBoard();renderPos();renderLog();renderStats();renderPips();
   const d=S.done&&!S.cal;$("play").classList.toggle("ended",d);
-  $("sub").innerHTML=`Puzzle <b>${here()+1}</b> of ${S.queue.length} · Rating <b>${P.r}</b>`;$("count").textContent=`${here()+1}/${S.queue.length}`;$("head").textContent=d?P.theme:modeName(S.mode);if(S.cal){$("sub").innerHTML=`Flash <b>${secs(S.cal.ms)}</b>`;$("count").textContent="";$("head").textContent="Calibration"}
+  $("sub").innerHTML=`${S.mode.one?"":`Puzzle <b>${here()+1}</b> of ${S.queue.length} · `}Rating <b>${P.r}</b>`;$("count").textContent=S.mode.one?"":`${here()+1}/${S.queue.length}`;$("pips").hidden=!!S.mode.one;$("head").textContent=d?P.theme:modeName(S.mode);if(S.cal){$("sub").innerHTML=`Flash <b>${secs(S.cal.ms)}</b>`;$("count").textContent="";$("head").textContent="Calibration"}
   renderNav();
-  $("peek").hidden=d||!!P.bad;$("hint").hidden=d;$("skip").hidden=d;$("next").hidden=!d;$("analyze").hidden=!d;document.body.classList.toggle("fin",d&&(S.lives<=0||S.idx+1>=S.queue.length));
-  $("next").textContent=S.lives>0&&S.idx+1<S.queue.length?"Next puzzle":"See results";
+  $("peek").hidden=d||!!P.bad;$("hint").hidden=d;$("skip").hidden=d;$("next").hidden=!d;$("analyze").hidden=!d;document.body.classList.toggle("fin",d&&!S.mode.one&&(S.lives<=0||S.idx+1>=S.queue.length));
+  $("next").textContent=S.mode.one||S.lives>0&&S.idx+1<S.queue.length?"Next puzzle":"See results";
   $("pager").hidden=!d||!S.plays.some((r,i)=>r&&i!==S.idx);$("pageN").textContent=`${here()+1} of ${S.queue.length}`;for(const b of $("pager").querySelectorAll("button"))b.disabled=!S.plays[here()+ +b.dataset.p]}
 
 function renderNav(){
@@ -6890,6 +6895,8 @@ $("mute").addEventListener("click",()=>{muted=!muted;if(muted)hush();store.set("
 // Tapping one of your own pieces always picks that piece, whatever was selected before.
 const mine=sq=>{const p=G.get(sq);return !!p&&p.color===S.me};
 // In Opponent's Resource the pieces are in view and only the opponent's can be picked up: your own move has been made.
+// Blindfold: no move while the pieces are in view, at the start or while peeking.
+const inView=()=>!S.done&&!P.bad&&(S.glance||S.peeking||!!S.demo);
 const seen=()=>!!S.view&&!S.done,canLift=sq=>!seen()||S.view.get(sq)?.color===S.me;
 const notYours=sq=>{if(S.view.get(sq))say(`You’re ${COLOR[S.side]}. Move one of ${COLOR[S.me]}’s pieces.`)};
 function onSquare(sq){
@@ -6979,7 +6986,7 @@ function showPuzzle(i){const r=S.plays[i];if(!S.done||!r||i===here())return;
   Object.assign(S,{log:r.log,marks:r.marks,good:r.good,side:c,me:P.bad?o:c,bad:P.bad?r.log[0].san.replace("?",""):"",sel:null,hint:null,prev:null});
   startReview(r.more);G=new Chess(S.review.fens[S.ply]);render();card(...r.card);say("")}
 function next(){
-  S.tour=null;if(S.grad)return graduate(next);
+  S.tour=null;if(S.grad)return graduate(next);if(S.mode.one)return startOne(S.mode.n);
   if(S.lives<=0||S.idx+1>=S.queue.length)return finish();
   S.idx++;load();
 }
@@ -7036,7 +7043,7 @@ let aimed=null;
 function aim(sq){const el=sqEl(sq);if(aimed===el&&(!el||el.classList.contains("drop")))return;aimed=el;for(const el of bd.querySelectorAll(".sq.drop"))if(el.dataset.sq!==sq)el.classList.remove("drop");el?.classList.add("drop")}
 function syncHover(){if(D){aim(D.moving?D.over:D.mouse?D.from:null);hov.hidden=true;return}
   const r=H&&!S.done&&!S.promo&&bd.getBoundingClientRect(),sq=r&&sqAt(H.x,H.y,r);
-  hov.hidden=!sq||sq===S.sel||(!S.sel&&!canLift(sq));aim(hov.hidden?null:sq);if(!hov.hidden)place(hov,H.x-r.left,H.y-r.top)}
+  hov.hidden=!sq||inView()||sq===S.sel||(!S.sel&&!canLift(sq));aim(hov.hidden?null:sq);if(!hov.hidden)place(hov,H.x-r.left,H.y-r.top)}
 bd.addEventListener("pointerleave",()=>{H=null;syncHover()});
 // Settle into a square and fade. Purely visual: the move itself has already been played.
 function glideHome(g,sq,r){
@@ -7064,7 +7071,7 @@ function thrown(from,to){
   return !{k:x<2&&y<2,q:line||diag,r:line,b:diag,n:x*y===2,p:(x<2&&dy===up)||(!x&&dy===2*up)}[p.type]}
 function dragEnd(){if(!D)return null;const d=D;D=null;aim(null);sqEl(d.from)?.classList.remove("from");bd.classList.remove("dragging");return d}
 bd.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")H=null;const b=e.target.closest(".sq");if(!b||S.done||e.button>0)return;
-  e.preventDefault();const sq=b.dataset.sq;if(!guideOk(sq))return;
+  e.preventDefault();if(inView())return;const sq=b.dataset.sq;if(!guideOk(sq))return;
   if(S.sel&&S.sel!==sq&&mine(sq)){S.sel=null;paint()}
   const r=bd.getBoundingClientRect();
   if(S.sel&&S.sel!==sq){const from=S.sel;play(from,sq,circle(from,r),r,90);return}
@@ -7080,11 +7087,11 @@ bd.addEventListener("pointerup",e=>{const d=dragEnd();if(!d)return;const g=d.gho
   if(!d.moving){g.remove();S.sel=d.wasSel?null:d.from;paint();return}
   const to=sqAt(e.clientX,e.clientY,d.r);S.sel=null;if(e.pointerType==="mouse")H={x:e.clientX,y:e.clientY};
   if(to===d.from){g.remove();S.sel=d.from;paint();return}
-  if(!to||S.done||thrown(d.from,to)||(guideMove()&&to!==guideMove()[1])){paint();if(seen())glideHome(g,d.from,d.r);else settle(g,d.from,d.r,110);if(to&&!S.done)say("Piece put back, no points lost.");return}
+  if(!to||S.done||inView()||thrown(d.from,to)||(guideMove()&&to!==guideMove()[1])){paint();if(seen())glideHome(g,d.from,d.r);else settle(g,d.from,d.r,110);if(to&&!S.done)say("Piece put back, no points lost.");return}
   play(d.from,to,g,d.r,50)});
 for(const ev of ["pointercancel","lostpointercapture"])bd.addEventListener(ev,()=>{const d=dragEnd();if(!d)return;d.ghost.remove();S.sel=null;paint()});
 bd.addEventListener("contextmenu",e=>e.preventDefault());
-bd.addEventListener("click",e=>{if(e.detail!==0)return;const b=e.target.closest(".sq");if(b)onSquare(b.dataset.sq)});
+bd.addEventListener("click",e=>{if(e.detail!==0||inView())return;const b=e.target.closest(".sq");if(b)onSquare(b.dataset.sq)});
 // Picker input. A click only counts if the press began on the picker, so the tap that opened it can't also choose a piece.
 document.addEventListener("pointerdown",e=>{if(!S.promo)return;if(e.target.closest("#promo")){S.promo.armed=true;return}
   if(e.target.closest("#board")){e.preventDefault();e.stopPropagation()}closePromo("Pawn put back, no points lost.")},true);
@@ -7121,7 +7128,7 @@ $("tohome").addEventListener("click",showHome);$("front").addEventListener("clic
 $("hub").addEventListener("click",e=>{const b=e.target.closest("[data-drill]");if(b)openDrill(b.dataset.drill)});
 function go(g){if(g==="resume")resume();else{const [n,k]=g.split("-").map(Number);start({n,k})}}
 $("home").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||swiped)return;const d=b.dataset;
-  if("stats" in d)openStats();else if(d.step)toLevel(homeLv+ +d.step);else if(d.k)pickSet(+d.k);else go(d.go)});
+  if("stats" in d)openStats();else if("one" in d)startOne(homeLv);else if(d.step)toLevel(homeLv+ +d.step);else if(d.k)pickSet(+d.k);else go(d.go)});
 // Swipe sideways or use the arrow keys to change level.
 let swiped=false;{let x0=null,y0=0;$("home").addEventListener("pointerdown",e=>{swiped=false;x0=e.isPrimary&&!e.target.closest(".hero")?e.clientX:null;y0=e.clientY});
 addEventListener("pointerup",e=>{if(x0===null)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(e.clientY-y0)*1.5&&!$("home").hidden){swiped=true;toLevel(homeLv+(dx<0?1:-1));setTimeout(()=>swiped=false,50)}});
@@ -7134,7 +7141,7 @@ function pickVoice(v){who=v;store.set("reader",v);for(const x of $("sheet").quer
 $("gear").addEventListener("click",openSettings);$("sheet").addEventListener("close",hush);
 // "?" plays the pop-ups again: on this puzzle, or on the next one if this one is over. From the levels page, on the set in progress if there is one.
 $("how").addEventListener("click",()=>{if(drill==="puzzles"&&store.get("tut",{})[drill])coachStep(2);else store.set("tut",{...store.get("tut",{}),[drill]:0});S.grad=false;
-  if(!(S.live&&S.mode.d===drill))return start({n:homeLv,k:selSet});
+  if(!S.mode?.one&&!(S.live&&S.mode.d===drill))return start({n:homeLv,k:selSet});
   const cold=S.cold;if(!$("home").hidden)resume();if(cold)return;if(S.done)return next();
   // The same puzzle from its start. What help and mistakes already cost stays.
   endPeek();const kept=Object.fromEntries(["peekPen","peekMs","peeks","badPen","hinted","missed"].map(k=>[k,S[k]]));load();Object.assign(S,kept);showWorth()});
@@ -7239,7 +7246,7 @@ else{restoreLive();renderLevels();if(!ONLY)showHub()}
 // Time spent: only while the page is in view and used in the last minute (two while a position is on the board). Sent every 30 seconds and on leaving.
 let usedAt=performance.now(),spent=0,tickAt=usedAt;for(const e of ["pointerdown","pointermove","keydown","wheel","touchstart"])addEventListener(e,()=>usedAt=performance.now(),{passive:true,capture:true});
 const sendTime=()=>{if(spent>=1000)track("time",{...(document.body.classList.contains("hubbed")?{}:{drill}),ms:Math.round(spent)});spent=0};
-setInterval(()=>{const t=performance.now(),d=Math.min(t-tickAt,5000);tickAt=t;if(!document.hidden&&t-usedAt<(S.live&&playing()?120000:60000))spent+=d;if(spent>=30000)sendTime()},1000);
+setInterval(()=>{const t=performance.now(),d=Math.min(t-tickAt,5000);tickAt=t;if(!document.hidden&&t-usedAt<((S.live||S.mode?.one)&&playing()?120000:60000))spent+=d;if(spent>=30000)sendTime()},1000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)sendTime()});addEventListener("pagehide",sendTime);
 track("open");if(ONLY)openDrill(ONLY);
 }

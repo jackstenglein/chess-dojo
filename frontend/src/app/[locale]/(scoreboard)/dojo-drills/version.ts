@@ -1,2 +1,2 @@
 // Written by export-site.py of Dojo Drills. Do not edit by hand.
-export const DOJO_DRILLS_VERSION = '8922b3891b';
+export const DOJO_DRILLS_VERSION = 'dd587741bd';
