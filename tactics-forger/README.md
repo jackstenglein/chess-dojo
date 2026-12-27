@@ -85,4 +85,4 @@ Locally, `python3 scripts/serve.py` (or the Launch command) serves the app with 
 
 ## How "Continue solving" picks a set
 
-Each theme starts a bit below your rating, where about 6 sets in 10 are cleared. After a clear you get the next set; after a miss, an easier one. The theme changes after every set, and your weaker themes come up twice as often. `node scripts/test_next_set.mjs` tests this.
+Each theme starts a bit below your current level: your rating plus this week's puzzles, so it reacts before the weekly update. 9 or 10 moves you up a stage, 8 gives the next set, 7 another at the same stage, and 6 or less an easier one. At their level a player clears about half the sets. The theme changes after every set, and your weaker themes come up twice as often. `node scripts/test_next_set.mjs` tests this.
