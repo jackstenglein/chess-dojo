@@ -11,7 +11,10 @@ applications:
             - node --version
             - pnpm --version
             - pnpm config set store-dir .pnpm-store
-            - pnpm install --frozen-lockfile --filter "...frontend"
+            # frontend... installs frontend and workspace deps (common).
+            # ...frontend would install frontend and its dependents, so common
+            # would be skipped and Turbopack could not resolve common's packages.
+            - pnpm install --frozen-lockfile --filter "frontend..."
         build:
           commands:
             - pwd
