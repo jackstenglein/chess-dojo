@@ -1,7 +1,6 @@
 import { useAuth } from '@/auth/Auth';
 import {
     DAILY_MIX_KINDS,
-    dailyMixPerformance,
     DailyMixResult,
     dailyMixScorecard,
     DailyMixSet,
@@ -46,10 +45,7 @@ export function ReviewSet({
     const [sharing, setSharing] = useState(false);
     const mine = useMemo(() => dailyMixScorecard(set.answers, set.level), [set]);
     const { marks } = mine;
-    const rating = dailyMixPerformance(
-        review.solutions.map((s) => s.rating),
-        mine.correct,
-    );
+    const { rating } = review;
     const guest = user ? '' : getGuestName();
     // Visitors are not saved, but they see where they would stand.
     const me = { ...mine, rating, username: GUEST, displayName: guest, cohort: '' };

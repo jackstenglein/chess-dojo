@@ -162,8 +162,7 @@ const PERFECT_DP = 800;
 
 /**
  * The performance rating for solving some of the given puzzles, as FIDE works it out for a
- * tournament: the average rating of the puzzles, and more or less by the share solved. The same
- * score on the same puzzles always gives the same rating.
+ * tournament: the average rating of the puzzles, and more or less by the share solved.
  * @param ratings The rating of every puzzle, solved or not.
  */
 export function dailyMixPerformance(ratings: number[], correct: number): number {
@@ -214,6 +213,8 @@ export interface DailyMixSet extends GetDailyMixSetRequest {
     answers: DailyMixAnswer[];
     /** Only once the member has finished the set. */
     review?: {
+        /** The member's performance rating. */
+        rating: number;
         solutions: DailyMixSolution[];
         /** Everyone who finished the set, best first. */
         results: DailyMixResult[];

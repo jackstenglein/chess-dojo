@@ -13,6 +13,7 @@ import {
     calibrate,
     drawSets,
     judge,
+    performanceScale,
     rank,
     StoredAnswer,
     StoredEntry,
@@ -199,8 +200,13 @@ describe('leaderboards', () => {
         ]);
     });
 
-    it('gives the same score the same rating, and puts the faster one first', () => {
-        expect(leaders[0].rating).toBe(leaders[1].rating);
+    it('takes the average rating of the three sets', () => {
+        for (const leader of leaders) {
+            const ratings = Object.values(sets).map(
+                (list) => list.find((l) => l.username === leader.username)?.rating ?? 0,
+            );
+            expect(leader.rating).toBe(Math.round(ratings.reduce((a, b) => a + b) / 3));
+        }
     });
 
     it('has a list for each set', () => {
@@ -265,21 +271,60 @@ it('rates the results by how members did on the puzzles', () => {
     );
     const ratings = view.review?.solutions.map((s) => s.rating) ?? [];
     expect(ratings[7]).toBeGreaterThan(SETS.easy[7].rating);
-    expect(view.review?.results[0].rating).toBe(dailyMixPerformance(ratings, 5));
+    expect(view.review?.results[0].rating).toBe(view.review?.rating);
 });
 
-it('never rates a better score lower', () => {
-    const day = Object.values(SETS).flatMap((set) => set.map((p) => p.rating));
-    for (let right = 1; right <= day.length; right++) {
-        expect(dailyMixPerformance(day, right)).toBeGreaterThan(
-            dailyMixPerformance(day, right - 1),
-        );
-    }
+describe('performanceScale', () => {
+    const puzzles = SETS.easy.map((p) => ({ ...p, rating: 1100 }));
+    const MINUTE = 60_000;
+    const result = (right: number, minutes: number) => entry('x', right, (minutes * MINUTE) / 8);
+    const members = (count: number, cohort: string, right: number, minutes: number) =>
+        Array.from({ length: count }, () => ({ ...result(right, minutes), cohort }));
+
+    it('starts with the FIDE rating at the usual time, and more for a faster set', () => {
+        const rate = performanceScale(puzzles, [], 'easy');
+        expect(rate(result(5, 4))).toBe(dailyMixPerformance(Array(8).fill(1100), 5));
+        expect(rate(result(5, 1))).toBeGreaterThan(rate(result(5, 4)) + 200);
+        expect(rate(result(5, 10))).toBeLessThan(rate(result(5, 4)) - 100);
+        expect(rate(result(8, 0.1))).toBeGreaterThan(2500);
+    });
+    it('does not reward fast guesses that are wrong', () => {
+        const rate = performanceScale(puzzles, [], 'easy');
+        expect(rate(result(0, 0.1))).toBe(rate(result(0, 4)));
+        expect(rate(result(1, 0.1))).toBeLessThan(rate(result(5, 4)));
+    });
+    it('comes to the rating of the members who get such a result', () => {
+        const few = performanceScale(puzzles, members(3, '2300-2400', 5, 4), 'easy');
+        const many = performanceScale(puzzles, members(100, '2300-2400', 5, 4), 'easy');
+        expect(few(result(5, 4))).toBeGreaterThan(1500);
+        expect(few(result(5, 4))).toBeLessThan(many(result(5, 4)));
+        expect(Math.abs(many(result(5, 4)) - 2350)).toBeLessThan(60);
+    });
+    it('tells groups of members apart', () => {
+        const both = [...members(60, '2300-2400', 7, 2), ...members(60, '1300-1400', 4, 5)];
+        const rate = performanceScale(puzzles, both, 'easy');
+        expect(Math.abs(rate(result(7, 2)) - 2350)).toBeLessThan(100);
+        expect(Math.abs(rate(result(4, 5)) - 1350)).toBeLessThan(100);
+    });
+    it('never rates a better score or a faster set lower, whoever played', () => {
+        const odd = [...members(40, '2300-2400', 2, 6), ...members(40, '900-1000', 7, 3)];
+        for (const list of [[], odd]) {
+            const rate = performanceScale(calibrate(puzzles, list), list, 'easy');
+            for (let right = 1; right <= 8; right++) {
+                for (const minutes of [0.05, 0.5, 1, 2, 4, 8, 13]) {
+                    const rating = rate(result(right, minutes));
+                    expect(rating).toBeGreaterThan(rate(result(right - 1, minutes)));
+                    expect(rating).toBeGreaterThanOrEqual(rate(result(right, minutes * 1.3)));
+                }
+            }
+        }
+    });
 });
 
-it('ranks by score, then time, and leaves out unfinished sets', () => {
-    const list = [entry('slow', 6, 2000), entry('part', 7, 10, 7), entry('fast', 6, 1000)];
-    const results = rank([...list, entry('best', 7, 9000)], SETS.easy);
+it('ranks by performance, and leaves out unfinished sets', () => {
+    const list = [entry('slow', 6, 40_000), entry('part', 7, 10, 7), entry('fast', 6, 20_000)];
+    const all = [...list, entry('best', 7, 20_000)];
+    const results = rank(all, performanceScale(SETS.easy, all, 'easy'));
     expect(results.map((r) => r.username)).toEqual(['best', 'fast', 'slow']);
 });
 
