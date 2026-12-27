@@ -1,8 +1,6 @@
 import { Link } from '@/components/navigation/Link';
 import { PawnIcon, QueenIcon, RookIcon } from '@/style/ChessIcons';
 import {
-    DAILY_MIX_INCREMENT_MS,
-    DAILY_MIX_LIMIT_MS,
     DAILY_MIX_SIZE,
     DailyMixLevel,
     DailyMixRecord,
@@ -25,14 +23,11 @@ const LEVEL_ICON: Record<DailyMixLevel, ComponentType<SvgIconProps>> = {
     hard: QueenIcon,
 };
 
-/** The clock of a set the way chess players write it, minutes+seconds: 10+30. */
-const CLOCK = `${DAILY_MIX_LIMIT_MS / 60_000}+${DAILY_MIX_INCREMENT_MS / 1000}`;
-
 /**
  * The height of a tile: a share of the screen below the navbar and its banners, so that the
  * leaderboard under the three tiles starts on the first screen of any phone.
  */
-const HEIGHT = 'clamp(60px, calc((100svh - var(--navbar-height)) * 0.155), 128px)';
+const HEIGHT = 'clamp(52px, calc((100svh - var(--navbar-height)) * 0.125), 116px)';
 
 export const isDone = (record?: DailyMixRecord) => record?.answered === DAILY_MIX_SIZE;
 
@@ -90,7 +85,7 @@ export function LevelTile({
                     noWrap
                     sx={{ fontSize: 'calc(var(--tile) * 0.04 + 11px)', lineHeight: 1.4 }}
                 >
-                    {range} · {CLOCK}
+                    {range}
                 </Typography>
             </Box>
             {done && record && (

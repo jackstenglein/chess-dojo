@@ -6,8 +6,10 @@ import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import {
+    DAILY_MIX_INCREMENT_MS,
     DAILY_MIX_KINDS,
     DAILY_MIX_LEVELS,
+    DAILY_MIX_LIMIT_MS,
     DAILY_MIX_SIZE,
     DAILY_MIX_START,
     dailyMixDates,
@@ -31,6 +33,13 @@ import { ReviewSet } from './ReviewSet';
 
 /** How many past days are listed at first, and how many more each time. */
 const DAYS_SHOWN = 14;
+
+/** How a set works. */
+const INSTRUCTIONS = [
+    '1 move per puzzle',
+    `${DAILY_MIX_SIZE} puzzles per set, a mix of tactical and positional`,
+    `${DAILY_MIX_LIMIT_MS / 60_000} minutes + ${DAILY_MIX_INCREMENT_MS / 1000} seconds`,
+];
 
 const setHref = ({ date, level }: GetDailyMixSetRequest) =>
     `/daily-mix?date=${date}&level=${level}`;
@@ -149,6 +158,18 @@ function Home() {
                         {today ? formatDay(today, true) : `Starts ${formatDay(DAILY_MIX_START)}`}
                     </Typography>
                 </Stack>
+                <Box component='ul' sx={{ m: 0, pl: 2.25 }}>
+                    {INSTRUCTIONS.map((text) => (
+                        <Typography
+                            key={text}
+                            component='li'
+                            // Small enough for each line to fit on a narrow phone.
+                            sx={{ fontSize: 'clamp(12px, 3.7vw, 15px)', lineHeight: 1.4 }}
+                        >
+                            {text}
+                        </Typography>
+                    ))}
+                </Box>
                 <Stack sx={{ gap: 1 }}>
                     {DAILY_MIX_LEVELS.map((level) => (
                         <LevelTile

@@ -20,7 +20,7 @@ it('writes a result to share', () => {
     const text = shareText(result, '2026-12-27', 'easy', 'https://example.com/daily-mix');
     expect(text.split('\n')).toEqual([
         'Dojo Daily Mix · Dec 27',
-        'Easy 6/8 · 2:41',
+        'Light 6/8 · 2:41',
         '🟩🟥🟩🟩',
         '🟩🟥🟩🟩',
         'https://example.com/daily-mix',

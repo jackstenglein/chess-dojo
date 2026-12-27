@@ -7,7 +7,7 @@ import {
 
 /** The name and the ratings of each set, in Dojo cohort ratings. */
 export const LEVEL_TEXT: Record<DailyMixLevel, { name: string; range: string }> = {
-    easy: { name: 'Easy', range: 'Under 1400' },
+    easy: { name: 'Light', range: 'Under 1400' },
     medium: { name: 'Medium', range: '1400–2000' },
     hard: { name: 'Hard', range: '2000+' },
 };
