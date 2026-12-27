@@ -95,9 +95,14 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         }
 
         const updated = await batchPutGames(games);
+        let directoryError: string | undefined;
 
         if (request.directory) {
-            await addGamesToDirectory(request.directory.owner, request.directory.id, games);
+            directoryError = await addGamesToDirectory(
+                request.directory.owner,
+                request.directory.id,
+                games,
+            );
             await rebuildUserTimeManagementRating(user.username);
         }
 
@@ -108,9 +113,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         }
 
         if (games.length === 1) {
-            return success(games[0]);
+            return success({ ...games[0], directoryError });
         }
-        return success({ count: updated });
+        return success({ count: updated, directoryError });
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }
@@ -421,12 +426,18 @@ async function batchPutGames(games: Game[]): Promise<number> {
 }
 
 /**
- * Adds the given games to the given directory.
+ * Adds the given games to the given directory. If that fails, the games are kept, but no longer
+ * refer to the directory.
  * @param owner The owner of the directory.
  * @param id The id of the directory.
  * @param games The games to add. Must all have the same owner.
+ * @returns A message for the user if the games could not be added, or undefined on success.
  */
-async function addGamesToDirectory(owner: string, id: string, games: Game[]) {
+export async function addGamesToDirectory(
+    owner: string,
+    id: string,
+    games: Game[],
+): Promise<string | undefined> {
     try {
         console.log('Adding %d games to directory %s/%s', games.length, owner, id);
         const directoryItems: DirectoryItem[] = games.map((g) => ({
@@ -448,9 +459,20 @@ async function addGamesToDirectory(owner: string, id: string, games: Game[]) {
             },
         }));
 
-        await addDirectoryItems(owner, id, directoryItems);
+        await addDirectoryItems(owner, id, directoryItems, true);
+        return undefined;
     } catch (err) {
         console.error('Failed to add games to directory: ', err);
+
+        for (const game of games) {
+            game.directories = undefined;
+        }
+        try {
+            await batchPutGames(games);
+        } catch (putErr) {
+            console.error('Failed to remove directory from games: ', putErr);
+        }
+        return err instanceof ApiError ? err.publicMessage : 'Temporary server error';
     }
 }
 
