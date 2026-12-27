@@ -1,5 +1,7 @@
 import { EventType, trackEvent } from '@/analytics/events';
+import { getGaCheckoutIds } from '@/analytics/gaSession';
 import { metaInitiateCheckout } from '@/analytics/meta';
+import { subscriptionPlanItem } from '@/analytics/plans';
 import { subscriptionCheckout, subscriptionManage } from '@/api/paymentApi';
 import { useRequest } from '@/api/Request';
 import { getAttribution } from '@/app/[locale]/class/classLead';
@@ -28,6 +30,7 @@ export function useOnSubscribe() {
     const onSubscribe: onSubscribeFunc = (tier, interval, price) => {
         if (!user) {
             router.push('/signup');
+            return;
         }
 
         setTier(tier);
@@ -40,7 +43,7 @@ export function useOnSubscribe() {
             ...getAttribution(),
             currency: price.currency,
             value: price.value,
-            items: [{ item_id: itemId, item_name: `Subscription - ${tier}` }],
+            items: [subscriptionPlanItem(tier, interval, price.value, itemId)],
         });
 
         if (
@@ -55,12 +58,18 @@ export function useOnSubscribe() {
                     request.onFailure(err);
                 });
         } else {
-            subscriptionCheckout(/*idToken=*/ '', {
-                tier,
-                interval,
-                successUrl: redirect,
-                cancelUrl: redirect,
-            })
+            void getGaCheckoutIds()
+                .then((ga) =>
+                    subscriptionCheckout(/*idToken=*/ '', {
+                        tier,
+                        interval,
+                        successUrl: redirect,
+                        cancelUrl: redirect,
+                        gaClientId: ga.gaClientId,
+                        gaSessionId: ga.gaSessionId,
+                        gaDebug: ga.gaDebug || undefined,
+                    }),
+                )
                 .then((resp) => {
                     window.location.href = resp.data.url;
                 })

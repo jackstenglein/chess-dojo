@@ -73,7 +73,10 @@ it('moves down through rendered notation rows, including variations and back to 
     const buttons = [0, 24, 48, 72].map((top) => {
         const button = document.createElement('button');
         button.dataset.testid = 'pgn-text-move-button';
-        button.getBoundingClientRect = () => ({ top, left: 0, height: 24 }) as DOMRect;
+        Object.defineProperty(button, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({ top, left: 0, height: 24 }) as DOMRect,
+        });
         button.onclick = () => {
             for (const item of pane.querySelectorAll('button')) delete item.dataset.currentMove;
             button.dataset.currentMove = 'true';

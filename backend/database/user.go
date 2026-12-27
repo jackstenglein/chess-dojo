@@ -230,6 +230,10 @@ type User struct {
 	// Whether the user has admin privileges for tournaments
 	IsTournamentAdmin bool `dynamodbav:"isTournamentAdmin" json:"isTournamentAdmin"`
 
+	// Whether the user is a junior admin, who can manage banners and What's New cards
+	// and see the landing page results, but nothing else an admin can
+	IsJuniorAdmin bool `dynamodbav:"isJuniorAdmin" json:"isJuniorAdmin"`
+
 	// Whether the user is a beta tester or not
 	IsBetaTester bool `dynamodbav:"isBetaTester" json:"isBetaTester"`
 
@@ -999,6 +1003,10 @@ type UserUpdate struct {
 	// The user's coach info. This field cannot be manually set by the user.
 	CoachInfo *CoachInfo `dynamodbav:"coachInfo,omitempty" json:"-"`
 
+	// Whether the user is a junior admin. Cannot be passed by the user; only admins can
+	// set it, through the admin roles endpoint.
+	IsJuniorAdmin *bool `dynamodbav:"isJuniorAdmin,omitempty" json:"-"`
+
 	// The IDs of the user's pinned tasks.
 	PinnedTasks *[]string `dynamodbav:"pinnedTasks,omitempty" json:"pinnedTasks,omitempty"`
 
@@ -1579,6 +1587,34 @@ func (repo *dynamoRepository) ScanUsers(startKey string) ([]*User, string, error
 		return nil, "", err
 	}
 	return users, lastKey, nil
+}
+
+const yearReviewUserProjection = "username, displayName, createdAt, updatedAt, hasCreatedProfile, dojoCohort, ratingSystem, ratings, ratingHistories"
+
+// ScanYearReviewUsers returns users with only the fields needed to calculate a
+// year review. startKey can be passed to perform pagination.
+func (repo *dynamoRepository) ScanYearReviewUsers(startKey string) ([]*User, string, error) {
+	input := scanYearReviewUsersInput()
+
+	var users []*User
+	lastKey, err := repo.scan(input, startKey, &users)
+	if err != nil {
+		return nil, "", err
+	}
+	return users, lastKey, nil
+}
+
+func scanYearReviewUsersInput() *dynamodb.ScanInput {
+	return &dynamodb.ScanInput{
+		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
+			":statistics": {
+				S: new("STATISTICS"),
+			},
+		},
+		FilterExpression:     new("username <> :statistics"),
+		ProjectionExpression: new(yearReviewUserProjection),
+		TableName:            new(userTable),
+	}
 }
 
 const ratingsProjection = "username, dojoCohort, subscriptionStatus, paymentInfo, wixEmail, updatedAt, progress, minutesSpent, ratingSystem, ratings, ratingHistories, lichessBan"

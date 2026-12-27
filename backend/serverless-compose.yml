@@ -93,6 +93,7 @@ services:
       httpApiId: ${chess-dojo-scheduler.HttpApiId}
       apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
       UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+      PicturesBucket: ${chess-dojo-scheduler.PicturesBucket}
 
   newsfeed:
     path: newsfeed
@@ -324,6 +325,21 @@ services:
 
   bannerService:
     path: bannerService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+
+  dojoDrillsService:
+    path: dojoDrillsService
+    params:
+      httpApiId: ${chess-dojo-scheduler.HttpApiId}
+      apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}
+      UsersTableArn: ${chess-dojo-scheduler.UsersTableArn}
+      TimelineTableArn: ${chess-dojo-scheduler.TimelineTableArn}
+
+  openingsService:
+    path: openingsService
     params:
       httpApiId: ${chess-dojo-scheduler.HttpApiId}
       apiAuthorizer: ${chess-dojo-scheduler.serviceAuthorizer}

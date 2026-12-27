@@ -29,7 +29,10 @@ function mainline(sans: string[]): LiveMove[] {
 }
 
 describe('Notation', () => {
-    afterEach(cleanup);
+    afterEach(() => {
+        cleanup();
+        vi.restoreAllMocks();
+    });
 
     const moves = mainline(['e4', 'e5', 'Nf3', 'Nc6']);
     const tree = buildTree(moves, [

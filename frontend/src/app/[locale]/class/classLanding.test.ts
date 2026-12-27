@@ -1,5 +1,5 @@
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
     classLeadSchema,
     parseAttribution,
@@ -55,6 +55,7 @@ describe('offers', () => {
 
 describe('pending checkout', () => {
     const store = new Map<string, string>();
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 
     beforeEach(() => {
         store.clear();
@@ -68,6 +69,12 @@ describe('pending checkout', () => {
                 },
             },
         });
+    });
+
+    afterEach(() => {
+        if (originalWindow) {
+            Object.defineProperty(globalThis, 'window', originalWindow);
+        }
     });
 
     it('returns the saved plan once', () => {

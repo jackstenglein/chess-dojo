@@ -4,6 +4,7 @@ import NotFoundPage from '@/NotFoundPage';
 import { useApi } from '@/api/Api';
 import { useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import ProfileOpeningsSection from '@/components/openings/ProfileOpeningsSection';
 import { SwitchCohortPrompt } from '@/components/profile/SwitchCohortPrompt';
 import ActivityTab from '@/components/profile/activity/ActivityTab';
 import { TimelineProvider } from '@/components/profile/activity/useTimeline';
@@ -19,6 +20,7 @@ import { LiveClassesTab } from '@/components/profile/liveClasses/LiveClassesTab'
 import ResultsTab from '@/components/profile/results/ResultsTab';
 import StatsTab from '@/components/profile/stats/StatsTab';
 import { TrainingPlanTab } from '@/components/profile/trainingPlan/TrainingPlanTab';
+import { WrappedBanner } from '@/components/profile/yearReview/WrappedBanner';
 import { PuzzleStatsTab } from '@/components/puzzles/stats/PuzzleStatsTab';
 import { getConfig } from '@/config';
 import {
@@ -41,6 +43,7 @@ import {
     SubscriptionTier,
 } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
+    AccountTree,
     AdminPanelSettings,
     Extension,
     Groups,
@@ -176,6 +179,7 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
         >
             <TimelineProvider owner={user.username}>
                 <Box sx={{ gridArea: 'profile', width: '100%', typography: 'body1' }}>
+                    {currentUserProfile ? <WrappedBanner username={currentUser.username} /> : null}
                     <TabContext value={searchParams.get('view') || 'stats'}>
                         <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                             <Tabs
@@ -243,6 +247,12 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                     value='games'
                                     icon={<PawnIcon fontSize='small' />}
                                 />
+                                <ProfileTab
+                                    label='Openings'
+                                    value='openings'
+                                    icon={<AccountTree fontSize='small' />}
+                                    data-testid='profile-tab-openings'
+                                />
                                 {showResultsTab && (
                                     <ProfileTab
                                         label={t('tabResults')}
@@ -296,6 +306,12 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                     }}
                                 />
                             </DirectoryCacheProvider>
+                        </TabPanel>
+                        <TabPanel value='openings' sx={{ px: 0, pl: { lg: 1 } }}>
+                            <ProfileOpeningsSection
+                                username={user.username}
+                                isOwnProfile={currentUserProfile}
+                            />
                         </TabPanel>
                         <TabPanel value='results' sx={{ px: 0, pl: { lg: 1 } }}>
                             {showResultsTab && <ResultsTab user={user} />}

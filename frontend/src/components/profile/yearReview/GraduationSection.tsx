@@ -1,7 +1,8 @@
 import { compareCohorts } from '@/database/user';
 import CohortIcon from '@/scoreboard/CohortIcon';
-import { Stack, Typography } from '@mui/material';
+import { Stack } from '@mui/material';
 import { useTranslations } from 'next-intl';
+import { PostmortemSection } from './PageParts';
 import { SectionProps } from './section';
 
 const GraduationSection = ({ review }: SectionProps) => {
@@ -16,48 +17,16 @@ const GraduationSection = ({ review }: SectionProps) => {
     const sorted = [...new Set(review.graduations)].sort(compareCohorts);
 
     return (
-        <Stack
-            sx={{
-                alignItems: 'center',
-            }}
+        <PostmortemSection
+            title={t('headerLine', { period: review.period, count })}
+            lead={t('congratulationsBelts', { count })}
         >
-            <Typography
-                variant='h6'
-                sx={{
-                    fontWeight: '800',
-                    fontSize: 'clamp(16px,3vw,32px)',
-                    textAlign: 'center',
-                }}
-            >
-                {t('headerLine', { period: review.period, count })}
-            </Typography>
-
-            <Typography
-                variant='h6'
-                sx={{
-                    fontWeight: '800',
-                    fontSize: 'clamp(14px,2vw,28px)',
-                    textAlign: 'center',
-                }}
-            >
-                {t('congratulationsBelts', { count })}
-            </Typography>
-
-            <Stack
-                direction='row'
-                spacing={0.5}
-                sx={{
-                    flexWrap: 'wrap',
-                    rowGap: 1,
-                    justifyContent: 'center',
-                    mt: 2,
-                }}
-            >
+            <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 2 }}>
                 {sorted.map((cohort) => (
-                    <CohortIcon key={cohort} cohort={cohort} size={75} />
+                    <CohortIcon key={cohort} cohort={cohort} size={96} />
                 ))}
             </Stack>
-        </Stack>
+        </PostmortemSection>
     );
 };
 

@@ -1,127 +1,34 @@
-import { Help } from '@mui/icons-material';
-import { Grid, Stack, Tooltip, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
+import { PostmortemStat } from './PageParts';
 
-interface PercentilesProps {
-    cohort: string;
-    percentile: number;
-    cohortPercentile: number;
-    description: string;
+/** One decimal, as a percent. */
+export function formatPercentile(percentile: number): string {
+    return `${Math.round(10 * percentile) / 10}%`;
 }
 
-const Percentiles: React.FC<PercentilesProps> = ({
+/** The two percentiles that follow a total: all members, then the member's cohort. */
+export function usePercentileStats({
     cohort,
     percentile,
     cohortPercentile,
     description,
-}) => {
+}: {
+    cohort: string;
+    percentile: number;
+    cohortPercentile: number;
+    description: string;
+}): PostmortemStat[] {
     const t = useTranslations('profile.yearReview.percentiles');
-    return (
-        <>
-            <Grid
-                size={{
-                    xs: 12,
-                    sm: 4,
-                }}
-                sx={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                }}
-            >
-                <Stack
-                    sx={{
-                        alignItems: 'center',
-                    }}
-                >
-                    <Stack
-                        spacing={0.5}
-                        direction='row'
-                        sx={{
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Typography
-                            variant='caption'
-                            sx={{
-                                color: 'text.secondary',
-                            }}
-                        >
-                            {t('percentile')}
-                        </Typography>
-                        <Tooltip title={t('percentileTooltip', { description })}>
-                            <Help
-                                fontSize='inherit'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            />
-                        </Tooltip>
-                    </Stack>
-
-                    <Typography
-                        sx={{
-                            fontSize: '2.25rem',
-                            lineHeight: 1,
-                            fontWeight: 'bold',
-                        }}
-                    >
-                        {Math.round(10 * percentile) / 10}%
-                    </Typography>
-                </Stack>
-            </Grid>
-            <Grid
-                size={{
-                    xs: 12,
-                    sm: 4,
-                }}
-                sx={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                }}
-            >
-                <Stack
-                    sx={{
-                        alignItems: 'center',
-                    }}
-                >
-                    <Stack
-                        spacing={0.5}
-                        direction='row'
-                        sx={{
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Typography
-                            variant='caption'
-                            sx={{
-                                color: 'text.secondary',
-                            }}
-                        >
-                            {t('cohortPercentile')}
-                        </Typography>
-                        <Tooltip title={t('cohortPercentileTooltip', { cohort, description })}>
-                            <Help
-                                fontSize='inherit'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            />
-                        </Tooltip>
-                    </Stack>
-
-                    <Typography
-                        sx={{
-                            fontSize: '2.25rem',
-                            lineHeight: 1,
-                            fontWeight: 'bold',
-                        }}
-                    >
-                        {Math.round(10 * cohortPercentile) / 10}%
-                    </Typography>
-                </Stack>
-            </Grid>
-        </>
-    );
-};
-
-export default Percentiles;
+    return [
+        {
+            label: t('percentile'),
+            value: formatPercentile(percentile),
+            help: t('percentileTooltip', { description }),
+        },
+        {
+            label: t('cohortPercentile'),
+            value: formatPercentile(cohortPercentile),
+            help: t('cohortPercentileTooltip', { cohort, description }),
+        },
+    ];
+}

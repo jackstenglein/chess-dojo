@@ -1,5 +1,14 @@
 'use client';
 
+import {
+    CreateOpeningRepertoireRequest,
+    FromGameRequest,
+    OpeningColor,
+    OpeningSrsReviewRequest,
+    ShareOpeningRepertoireRequest,
+    UpdateIgnoredGapsRequest,
+    UpdateOpeningRepertoireRequest,
+} from '@/database/openings';
 import { DiscordAuthRequest } from '@jackstenglein/chess-dojo-common/src/auth/discord';
 import {
     AddDirectoryItemsRequestV2,
@@ -141,6 +150,23 @@ import {
     listNotifications,
 } from './notificationApi';
 import {
+    OpeningsApiContextType,
+    createOpening,
+    deleteOpening,
+    fromGame,
+    getOpening,
+    getOpeningBudget,
+    getPublicOpening,
+    listOpenings,
+    listPublicOpenings,
+    listSharedOpenings,
+    listSrsDue,
+    reviewSrs,
+    shareOpening,
+    updateIgnoredGaps,
+    updateOpening,
+} from './openingsApi';
+import {
     PaymentApiContextType,
     SubscriptionCheckoutRequest,
     createPaymentAccount,
@@ -233,7 +259,8 @@ export type ApiContextType = UserApiContextType &
     DirectoryApiContextType &
     RoundRobinApiContextType &
     PuzzleApiContextType &
-    LiveClassesApiContextType;
+    LiveClassesApiContextType &
+    OpeningsApiContextType;
 
 // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
 const ApiContext = createContext<ApiContextType>(null!);
@@ -402,7 +429,8 @@ export function ApiProvider({ children }: { children: ReactNode }) {
 
             getScoreboard: (type: string) => getScoreboard(idToken, type),
 
-            getPosition: (fen: string) => getPosition(idToken, fen),
+            getPosition: (fen: string, options?: Parameters<typeof getPosition>[2]) =>
+                getPosition(idToken, fen, options),
             followPosition: (request: FollowPositionRequest) => followPosition(idToken, request),
             listFollowedPositions: () => listFollowedPositions(idToken),
 
@@ -474,6 +502,25 @@ export function ApiProvider({ children }: { children: ReactNode }) {
             listRecordings,
             getRecording,
             getGameReviewCohort,
+
+            listOpenings: (color?: OpeningColor) => listOpenings(idToken, color),
+            listSharedOpenings: () => listSharedOpenings(idToken),
+            createOpening: (request: CreateOpeningRepertoireRequest) =>
+                createOpening(idToken, request),
+            getOpening: (owner: string, id: string) => getOpening(idToken, owner, id),
+            getPublicOpening,
+            listPublicOpenings,
+            updateOpening: (owner: string, id: string, request: UpdateOpeningRepertoireRequest) =>
+                updateOpening(idToken, owner, id, request),
+            deleteOpening: (owner: string, id: string) => deleteOpening(idToken, owner, id),
+            shareOpening: (request: ShareOpeningRepertoireRequest) =>
+                shareOpening(idToken, request),
+            getOpeningBudget: (owner: string, id: string) => getOpeningBudget(idToken, owner, id),
+            updateIgnoredGaps: (owner: string, id: string, request: UpdateIgnoredGapsRequest) =>
+                updateIgnoredGaps(idToken, owner, id, request),
+            fromGame: (request: FromGameRequest) => fromGame(idToken, request),
+            listSrsDue: () => listSrsDue(idToken),
+            reviewSrs: (request: OpeningSrsReviewRequest) => reviewSrs(idToken, request),
         };
     }, [idToken, auth.user, auth.updateUser]);
 

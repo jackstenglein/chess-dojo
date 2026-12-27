@@ -1,0 +1,47 @@
+packages:
+  - frontend
+  - backend
+  - common
+
+catalog:
+  '@eslint/js': ^10.0.1
+  '@jackstenglein/chess': ^2.2.21
+  '@savi2w/chess-tcn': ^1.0.0
+  '@types/deep-equal': ^1.0.4
+  '@types/node': ^26.6.3
+  axios: ^1.20.0
+  bad-words: ^4.1.5
+  deep-equal: ^2.2.3
+  eslint: ^10.11.0
+  globals: ^17.14.0
+  happy-dom: ^19.0.2
+  jiti: ^2.7.0
+  moment: ^2.31.0
+  prettier: ^3.10.1
+  prettier-plugin-organize-imports: ^4.3.0
+  rrule: ^2.8.1
+  stripe: ^17.5.0
+  typescript-eslint: ^8.70.1
+  uuid: ^14.0.2
+  vitest: ^5.1.2
+  zod: ^4.5.4
+
+overrides:
+  d3-interpolate: ^3.0.1
+  d3-color: ^3.1.0
+  d3-scale: ^4.0.2
+  "next-navigation-guard>next": ^16.0.0
+
+allowBuilds:
+  '@mui/x-telemetry': true
+  '@parcel/watcher': true
+  '@swc/core': true
+  aws-sdk: true
+  es5-ext: true
+  esbuild: true
+  serverless: true
+  sharp: true
+  unrs-resolver: true
+
+minimumReleaseAgeExclude:
+  - '@jackstenglein/react-scheduler@5.0.6 || 5.0.7'

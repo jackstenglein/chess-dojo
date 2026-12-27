@@ -70,6 +70,8 @@ export interface TimelineEntry {
     graduationInfo?: TimelineGraduationInfo;
     /** Information on a published game, if this timeline entry is for a published game. */
     gameInfo?: TimelineGameInfo;
+    /** The study items in this entry if the study page created or edited it. */
+    studyInfo?: TimelineStudyInfo;
     /** The notes the user left on the activity. */
     notes: string;
     /** Comments left by users on the timeline entry. */
@@ -101,6 +103,28 @@ export interface TimelineGameInfo {
     /** The headers of the game. */
     headers: Record<string, string>;
 }
+
+/** One study item marked done in this entry. */
+export interface TimelineStudyItem {
+    /** The key of the item within the task's material. */
+    key: string;
+    /** The display name of the item. */
+    name: string;
+    /** The number of whole minutes recorded for this item. */
+    minutes: number;
+    /** The time the user marked the item done, in RFC 3339 format. */
+    at: string;
+}
+
+/** Study items in a progress entry that the study page created or edited. */
+export type TimelineStudyInfo =
+    | {
+          /** The server may omit an empty list for a time-only Reader entry. */
+          items?: TimelineStudyItem[];
+          /** Whether Undo can remove the last item and whether it must reverse a count. */
+          lastMark?: 'counted' | 'uncounted' | 'undone';
+      }
+    | { itemKey: string; itemName: string; items?: never };
 
 /** A reaction on a timeline entry. */
 export interface Reaction {

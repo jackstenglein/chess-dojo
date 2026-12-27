@@ -20,6 +20,7 @@ const ResizeHandle = forwardRef<HTMLSpanElement, ResizeHandleProps>((props, ref)
     return (
         <span
             ref={ref}
+            data-testid='resize-handle'
             style={{
                 position: position || 'relative',
                 cursor: 'nwse-resize',

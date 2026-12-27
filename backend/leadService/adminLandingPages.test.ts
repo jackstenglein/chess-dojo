@@ -138,6 +138,15 @@ describe('admin landing pages', () => {
         expect(mocks.dynamoSend).not.toHaveBeenCalled();
     });
 
+    it('lets junior admins in', async () => {
+        mocks.getUser.mockResolvedValue({
+            username: 'junior',
+            isAdmin: false,
+            isJuniorAdmin: true,
+        });
+        expect((await call()).statusCode).toBe(200);
+    });
+
     it('takes the email from the key when the record has none', () => {
         expect(toSignup({ range: 'x@example.com', classId: 'CALCULATION' })).toEqual({
             email: 'x@example.com',

@@ -1,10 +1,14 @@
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { JanuaryBanner } from '@/components/january/JanuaryBanner';
 import { isFree } from '@/database/user';
-import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
+import {
+    isSiteContentAdmin,
+    SubscriptionTier,
+} from '@jackstenglein/chess-dojo-common/src/database/user';
 import { Box } from '@mui/material';
 import { useEffect, useRef } from 'react';
 import { SiteBanners } from './SiteBanners';
+import { useIsBannerFreePage } from './useIsBannerFreePage';
 
 /**
  * The live banners, right under the navbar's menu row on every page: a member's
@@ -16,6 +20,8 @@ import { SiteBanners } from './SiteBanners';
  */
 export function TopBanners() {
     const auth = useAuth();
+    // Also while sign-in is being checked, or a banner would flash by.
+    const hidden = useIsBannerFreePage() && auth.status !== AuthStatus.Authenticated;
     const ref = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -40,15 +46,19 @@ export function TopBanners() {
         const tier = isFree(auth.user)
             ? SubscriptionTier.Free
             : auth.user.subscriptionTier || SubscriptionTier.Basic;
-        banners = <SiteBanners tier={tier} isAdmin={auth.user.isAdmin} />;
+        banners = <SiteBanners tier={tier} isAdmin={isSiteContentAdmin(auth.user)} />;
     } else if (auth.status === AuthStatus.Unauthenticated) {
         banners = <SiteBanners visitor />;
     }
 
     return (
         <Box ref={ref} data-testid='top-banners'>
-            <JanuaryBanner />
-            {banners}
+            {!hidden && (
+                <>
+                    <JanuaryBanner />
+                    {banners}
+                </>
+            )}
         </Box>
     );
 }

@@ -1,14 +1,17 @@
 'use client';
 
+import { useApi } from '@/api/Api';
 import { BoardApi, PrimitiveMove, reconcile } from '@/board/Board';
 import { CustomUnderboardTab } from '@/board/pgn/boardTools/underboard/underboardTabs';
 import PgnBoard, { PgnBoardApi } from '@/board/pgn/PgnBoard';
+import { createOpeningsPracticeMoveProvider } from '@/components/openings/openingsPracticeMoveProvider';
 import { StarterBotGameTracker } from '@/components/profile/trainingPlan/starter/StarterBotGameTracker';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import { Chess, FEN } from '@jackstenglein/chess';
 import { SmartToy } from '@mui/icons-material';
 import { Box } from '@mui/material';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { BotMoveProvider } from './botMoveProvider';
 import { MAIA_RATINGS, MaiaRating } from './maiaengine';
 import { PlayBotAfterPgn } from './PlayBotAfterPgn';
 import { PlayBotControls } from './PlayBotControls';
@@ -94,6 +97,8 @@ function PlayBotAutoStart({
 }
 
 export function PlayBotPage() {
+    const api = useApi();
+    const { searchParams } = useNextSearchParams();
     const maiaGame = useMaiaGame();
 
     const [view, setView] = useState<PageView>('setup');
@@ -101,9 +106,39 @@ export function PlayBotPage() {
     const [boardFen, setBoardFen] = useState<string>(FEN.start);
     const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
     const [initKey, setInitKey] = useState(0);
+    const openingsProviderRef = useRef<BotMoveProvider | null>(null);
 
     const pgnBoardRef = useRef<PgnBoardApi>(null);
     const autoStartedRef = useRef(false);
+
+    useEffect(() => {
+        const openingsOwner = searchParams.get('openingsOwner');
+        const openingsId = searchParams.get('openingsId');
+        if (!openingsOwner || !openingsId) {
+            openingsProviderRef.current = null;
+            return;
+        }
+        let cancelled = false;
+        api.getOpening(openingsOwner, openingsId)
+            .then((resp) => {
+                if (cancelled) {
+                    return;
+                }
+                openingsProviderRef.current = createOpeningsPracticeMoveProvider(
+                    resp.data.repertoire.pgn,
+                );
+                const color = resp.data.repertoire.color;
+                setBoardOrientation(color);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    openingsProviderRef.current = null;
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [api, searchParams]);
 
     const onInitialize = useCallback(
         (board: BoardApi, chess: Chess) => {
@@ -133,7 +168,10 @@ export function PlayBotPage() {
             setActiveRating(opts.maiaRating);
             setBoardFen(fen);
             setBoardOrientation(opts.playerColor);
-            maiaGame.startGame(opts);
+            maiaGame.startGame({
+                ...opts,
+                botMoveProvider: openingsProviderRef.current,
+            });
             setView('playing');
             setInitKey((k) => k + 1);
         },

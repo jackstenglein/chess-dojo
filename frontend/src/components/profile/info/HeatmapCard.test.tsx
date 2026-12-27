@@ -1,9 +1,8 @@
 import { User } from '@/database/user';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HeatmapCard, MIN_BLOCK_SIZE, getBlockSize } from './HeatmapCard';
-import { blockId, makeUser, renderHeatmap } from './heatmapTestUtils';
+import { getBlockSize, HeatmapCard, MIN_BLOCK_SIZE } from './HeatmapCard';
+import { blockId, makeUser, MAX_DATE, MIN_DATE, renderHeatmap } from './heatmapTestUtils';
 
 const auth = vi.hoisted(() => ({
     user: undefined as User | undefined,
@@ -24,6 +23,10 @@ vi.mock('@/api/Api', () => ({
     useApi: () => ({ updateUserTimeline: vi.fn() }),
 }));
 
+vi.mock(import('@/api/userApi'), () => ({
+    listUserTimeline: () => Promise.resolve({ entries: [], lastEvaluatedKey: '' }),
+}));
+
 vi.mock('@/style/useLightMode', () => ({
     useLightMode: () => true,
 }));
@@ -31,6 +34,14 @@ vi.mock('@/style/useLightMode', () => ({
 vi.mock('@/components/profile/activity/useTimeline', () => ({
     useTimelineContext: () => timeline,
 }));
+
+vi.mock(import('./Heatmap'), async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        Heatmap: (props) => <actual.Heatmap {...props} minDate={MIN_DATE} maxDate={MAX_DATE} />,
+    };
+});
 
 function mockViewport(width: number) {
     vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue({
@@ -84,15 +95,12 @@ describe('HeatmapCard', () => {
     }
 
     it('expands from the card background and leaves days, buttons, and popups alone', async () => {
-        const user = userEvent.setup();
-
         renderHeatmap(<HeatmapCard workGoalHistory={[]} />);
-        const today = new Date().toISOString().split('T')[0];
 
-        await waitFor(async () => {
-            await user.hover(screen.getByTestId(blockId(today)));
-            expect(screen.getByText('Nothing logged this day')).toBeInTheDocument();
-        });
+        fireEvent.mouseOver(screen.getByTestId(blockId(MAX_DATE)));
+        expect(
+            await screen.findByText('Nothing logged this day', {}, { timeout: 5000 }),
+        ).toBeInTheDocument();
 
         // The day popup is modal and hides the card from the accessibility tree.
         fireEvent.click(screen.getByTestId('heatmap-settings-button'));
@@ -115,16 +123,15 @@ describe('HeatmapCard', () => {
     it('sizes the expanded heatmap from the viewport', async () => {
         mockViewport(1446);
         renderHeatmap(<HeatmapCard workGoalHistory={[]} />);
-        const today = new Date().toISOString().split('T')[0];
 
         fireEvent.click(screen.getByText('Week'));
 
         const dialog = screen.getByRole('dialog');
         await waitFor(() => {
-            expect(within(dialog).getByTestId(blockId(today))).toHaveAttribute('width', '20');
+            expect(within(dialog).getByTestId(blockId(MAX_DATE))).toHaveAttribute('width', '20');
         });
         const cardBlock = screen
-            .getAllByTestId(blockId(today))
+            .getAllByTestId(blockId(MAX_DATE))
             .find((block) => !dialog.contains(block));
         expect(cardBlock).toHaveAttribute('width', '12');
     });

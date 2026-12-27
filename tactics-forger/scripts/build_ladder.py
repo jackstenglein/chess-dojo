@@ -42,6 +42,10 @@ STAGE_RANGES = [
 ]
 DEFAULT_RANGE = (1500, 2500)  # Advanced Tactics (incl. castling, whose puzzles are mostly 1450+), and any theme not listed above
 THEME_RANGE = {k: rng for rng, keys in STAGE_RANGES for k in keys}
+# At the starting position, at least this many pieces besides kings and pawns (both sides together):
+# one more than the Endgames tab allows (MAX_PIECES in build_endgames.py), so a position is in one or
+# the other. scripts/cull_middlegame_pieces.py applies it to the existing ladders in place.
+MIN_PIECES = 5
 MIN_PUZZLES_PER_THEME = 50  # drop themes too thin to make a ladder
 
 # Tactical motifs and mating patterns (phase/length/evaluation tags are left out).
@@ -70,7 +74,6 @@ THEMES = {
     "underPromotion": "Underpromotion",
     "quietMove": "Quiet Move",
     "defensiveMove": "Defensive Move",
-    "zugzwang": "Zugzwang",
     "mateIn1": "Mate in 1",
     "mateIn2": "Mate in 2",
     "mateIn3": "Mate in 3",
@@ -97,6 +100,50 @@ THEMES = {
     "enPassant": "En Passant",
     "castling": "Castling",
 }
+
+# Themes with too few puzzles for 50-point stages: stages this many points wide, and as many full
+# sets as there are puzzles.
+WIDE = {"underPromotion": 75}
+
+
+def wide_bands(items, key):
+    """Bands for a WIDE theme. items: every usable puzzle as (rating, popularity, plays, id, fen, moves).
+    All of them in rating order, cut into sets of 10 (the least popular are left out to make it even);
+    each set goes in the stage its middle puzzles are in. The last stage runs to the theme's top."""
+    width = WIDE[key]
+    lo, hi = THEME_RANGE.get(key, DEFAULT_RANGE)
+    keep = sorted(items, key=lambda x: (-x[1], -x[2], x[3]))[: len(items) // 10 * 10]
+    keep.sort(key=lambda x: (x[0], x[3]))
+    last = (hi - lo) // width - 1
+    stages = defaultdict(list)
+    for i in range(0, len(keep), 10):
+        group = keep[i : i + 10]
+        stages[min((group[5][0] - lo) // width, last)] += group
+    return [{"min": lo + s * width, "max": hi if s == last else lo + (s + 1) * width,
+             "puzzles": [[x[3], x[4], x[5], x[0]] for x in g]} for s, g in sorted(stages.items())]
+
+
+def theme_entry(key, name, bands):
+    """A theme's line in index.json. A stage that isn't BAND wide also gets its top: [min, sets, max]."""
+    total = sum(len(b["puzzles"]) for b in bands)
+    return {
+        "key": key,
+        "name": name,
+        "puzzles": total,
+        "sets": total // 10,
+        "bands": len(bands),
+        "min": bands[0]["min"],
+        "max": bands[-1]["max"],
+        "bandSets": [[b["min"], len(b["puzzles"]) // 10] + ([] if b["max"] - b["min"] == BAND else [b["max"]]) for b in bands],
+    }
+
+
+def piece_count(fen):
+    return sum(ch in "nbrqNBRQ" for ch in fen.split()[0])
+
+
+def enough_pieces(fen):
+    return piece_count(fen) >= MIN_PIECES
 
 
 def quality(popularity, plays, rd):
@@ -132,6 +179,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     nbands = (MAX_RATING - MIN_RATING) // BAND
     heaps = defaultdict(list)  # (theme, band) -> min-heap of (score, id, row)
+    wide = defaultdict(list)  # WIDE theme -> every usable puzzle
     tops = defaultdict(list)  # (theme, band) -> candidates for bands from TOP_FROM up
     wanted = set(THEMES)
 
@@ -152,7 +200,7 @@ def main():
             if plays < 50 or pop < 50:
                 continue
             themes = wanted.intersection(row[7].split())
-            if not themes:
+            if not themes or not enough_pieces(row[1]):
                 continue
             rd = int(row[4])
             if rating >= TOP_FROM and rd > TOP_MAX_RD:
@@ -163,6 +211,9 @@ def main():
             for t in themes:
                 lo_r, hi_r = THEME_RANGE.get(t, DEFAULT_RANGE)
                 if rating < lo_r or rating >= hi_r:
+                    continue
+                if t in WIDE:
+                    wide[t].append((rating, pop, plays, row[0], row[1], row[2]))
                     continue
                 if rating >= TOP_FROM:
                     tops[(t, band)].append(item)
@@ -196,21 +247,15 @@ def main():
                 "puzzles": [[i[1], i[2], i[3], i[4]] for i in items],
             })
             total += len(items)
+        if key in WIDE:
+            bands = wide_bands(wide[key], key)
+            total = sum(len(b["puzzles"]) for b in bands)
         if total < MIN_PUZZLES_PER_THEME:
             print(f"skip {key}: only {total}", file=sys.stderr)
             continue
         with open(os.path.join(out_dir, f"{key}.json"), "w") as f:
             json.dump({"key": key, "name": name, "bands": bands}, f, separators=(",", ":"))
-        index.append({
-            "key": key,
-            "name": name,
-            "puzzles": total,
-            "sets": total // 10,
-            "bands": len(bands),
-            "min": bands[0]["min"],
-            "max": bands[-1]["max"],
-            "bandSets": [[b["min"], len(b["puzzles"]) // 10] for b in bands],
-        })
+        index.append(theme_entry(key, name, bands))
         print(f"{key}: {total} puzzles, {len(bands)} bands", file=sys.stderr)
 
     with open(os.path.join(out_dir, "index.json"), "w") as f:

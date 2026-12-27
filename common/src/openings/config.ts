@@ -1,0 +1,78 @@
+import { dojoCohorts } from '../database/cohort';
+
+/** Free-tier move budget per color (sum of move counts across that color’s owned repertoires). */
+export const FREE_MOVE_CAP_PER_COLOR = 150;
+
+/**
+ * Minimum Lichess sample size for a move to count as a coverage gap.
+ * Easy to tune in code.
+ */
+export const COVERAGE_MIN_GAMES = 50;
+
+/**
+ * Minimum Lichess move frequency (0–100) for a move to count as a coverage gap.
+ * Easy to tune in code.
+ */
+export const COVERAGE_X_PERCENT = 1;
+
+/**
+ * Lichess opening-explorer rating brackets accepted by the public API.
+ * @see https://lichess.org/api#tag/Opening-Explorer
+ */
+export const LICHESS_RATING_BRACKETS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500] as const;
+
+export type LichessRatingBracket = (typeof LICHESS_RATING_BRACKETS)[number];
+
+/**
+ * Lichess explorer rating bracket(s) for coverage, keyed by Dojo cohort.
+ * Maps each cohort to the nearest Lichess bracket around that level.
+ * Coverage walks the full repertoire tree (no ply cap); depth stops when
+ * cumulative % or sample size falls below threshold.
+ */
+export const LICHESS_BRACKET_BY_COHORT: Readonly<Record<string, LichessRatingBracket[]>> = {
+    '0-300': [0],
+    '300-400': [0],
+    '400-500': [0, 1000],
+    '500-600': [0, 1000],
+    '600-700': [1000],
+    '700-800': [1000],
+    '800-900': [1000, 1200],
+    '900-1000': [1000, 1200],
+    '1000-1100': [1200],
+    '1100-1200': [1200],
+    '1200-1300': [1200, 1400],
+    '1300-1400': [1400],
+    '1400-1500': [1400, 1600],
+    '1500-1600': [1600],
+    '1600-1700': [1600, 1800],
+    '1700-1800': [1800],
+    '1800-1900': [1800, 2000],
+    '1900-2000': [2000],
+    '2000-2100': [2000, 2200],
+    '2100-2200': [2200],
+    '2200-2300': [2200, 2500],
+    '2300-2400': [2500],
+    '2400+': [2500],
+};
+
+/** Fallback Lichess brackets when the cohort is unknown. */
+export const DEFAULT_LICHESS_BRACKETS: LichessRatingBracket[] = [1600];
+
+/**
+ * Returns the Lichess rating brackets for coverage at the given Dojo cohort.
+ */
+export function lichessBracketsForCohort(cohort: string | undefined): LichessRatingBracket[] {
+    if (!cohort) {
+        return DEFAULT_LICHESS_BRACKETS;
+    }
+    return LICHESS_BRACKET_BY_COHORT[cohort] ?? DEFAULT_LICHESS_BRACKETS;
+}
+
+/** Ensures every Dojo cohort has coverage config entries (dev-time sanity). */
+export function assertCoverageConfigComplete(): void {
+    for (const cohort of dojoCohorts) {
+        if (LICHESS_BRACKET_BY_COHORT[cohort] === undefined) {
+            throw new Error(`Missing LICHESS_BRACKET_BY_COHORT for ${cohort}`);
+        }
+    }
+}

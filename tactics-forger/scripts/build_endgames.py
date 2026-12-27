@@ -55,7 +55,10 @@ LADDERS = [
     ("endgameTactics", "Endgame Tricks", "skills",
      lambda t: bool(t & {"fork", "skewer", "pin", "discoveredAttack", "hangingPiece", "deflection"}) and not t & MATES),
     ("endgameMates", "Endgame Checkmates", "skills", lambda t: bool(t & MATES)),
+    ("zugzwang", "Zugzwang", "skills", lambda t: "zugzwang" in t),
 ]
+# Ladders that start higher than MIN_RATING.
+LADDER_MIN = {"zugzwang": 1500}
 
 # Tactic themes for Endgame Tactics from TOP_FROM up: the Tactics tab's motifs, without mating
 # patterns and without pawn or defensive themes (those belong to Passed Pawns or aren't tactics).
@@ -75,7 +78,7 @@ TOP_DEFAULT = lambda key: (lambda t: key in t)  # material ladders: their own Li
 
 GROUPS = [
     ("material", "Endgames by Material", "Pawn, rook, minor-piece and queen endgames"),
-    ("skills", "Endgame Skills", "Passed pawns, tactics and mates with few pieces left"),
+    ("skills", "Endgame Skills", "Passed pawns, tactics, mates and zugzwang with few pieces left"),
 ]
 
 
@@ -129,7 +132,7 @@ def main():
             score = quality(pop, plays, rd)
             item = (score, row[0], row[1], row[2], rating)
             for key, _, _, test in LADDERS:
-                if not test(themes):
+                if not test(themes) or rating < LADDER_MIN.get(key, MIN_RATING):
                     continue
                 h = heaps[(key, band)]
                 if len(h) < PER_BAND:

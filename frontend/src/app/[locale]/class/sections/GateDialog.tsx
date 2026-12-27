@@ -18,7 +18,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useState } from 'react';
-import { classLeadSchema, getAttribution, grantClassAccess } from '../classLead';
+import { classLeadSchema, ClassPlayLocation, getAttribution, grantClassAccess } from '../classLead';
 import { ClassId } from '../content';
 import { Body, Condensed, fontVars, INK_RAISED } from './shared';
 
@@ -30,10 +30,12 @@ const CLASS_NAMES: Record<ClassId, string> = {
 
 export function GateDialog({
     classId,
+    location,
     onClose,
     onUnlocked,
 }: {
     classId?: ClassId;
+    location?: ClassPlayLocation;
     onClose: () => void;
     onUnlocked: (classId: ClassId) => void;
 }) {
@@ -80,7 +82,7 @@ export function GateDialog({
         setLoading(false);
 
         metaLead();
-        trackEvent(EventType.ClassLead, { class_id: classId });
+        trackEvent(EventType.ClassLead, { class_id: classId, location });
         grantClassAccess();
         onUnlocked(classId);
     };

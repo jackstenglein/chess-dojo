@@ -16,6 +16,8 @@ import { ResizableData, RESTORE_GUTTER_WIDTH } from './resize';
 interface ResizableBoardAreaProps {
     showNagControls?: boolean;
     onHeightChange?: (height: number) => void;
+    /** Called with the area's root element once it is mounted. */
+    onAreaElement?: (element: HTMLElement) => void;
     barsHidden?: boolean;
     onToggleBars?: () => void;
     panelControls?: PanelControls;
@@ -34,6 +36,7 @@ interface ResizableBoardAreaProps {
 const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
     showNagControls = false,
     onHeightChange,
+    onAreaElement,
     barsHidden = false,
     onToggleBars,
     panelControls,
@@ -63,6 +66,9 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
         observer.observe(area);
         return () => observer.disconnect();
     }, [onHeightChange]);
+    useEffect(() => {
+        if (areaRef.current) onAreaElement?.(areaRef.current);
+    }, [onAreaElement]);
     const t = useTranslations('analysisBoard.boardButtons');
     const hideButton = useRef<HTMLButtonElement>(null);
     const restoreButton = useRef<HTMLButtonElement>(null);

@@ -7,9 +7,7 @@ version: 2
 updates:
   - package-ecosystem: 'npm' # See documentation for possible values
     directories:
-      - '/frontend'
-      - '/backend'
-      - '/common'
+      - '/'
     schedule:
       interval: 'monthly'
     open-pull-requests-limit: 50

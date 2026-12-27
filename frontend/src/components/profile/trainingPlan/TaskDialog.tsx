@@ -18,11 +18,13 @@ import {
     isComplete,
     isRequirement,
     Requirement,
+    RequirementCategory,
     RequirementProgress,
     ScoreboardDisplay,
 } from '@/database/requirement';
 import { ALL_COHORTS, compareCohorts, dojoCohorts } from '@/database/user';
 import { useTranslatedRequirement } from '@/translation/useTranslatedRequirement';
+import { DAILY_MIX_TASK_ID } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { AccessAlarm, Check, Lock, Loop, Pause, PlayArrow, Scoreboard } from '@mui/icons-material';
 import { Box, Button, Chip, Dialog, DialogContent, Grid, Stack, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
@@ -350,9 +352,15 @@ function DetailsDialog({
                                         )}
                                     </>
                                 ) : (
-                                    <Button variant='contained' onClick={() => setShowEditor(true)}>
-                                        {t('editTask')}
-                                    </Button>
+                                    // Daily Mix logs its own time, and has nothing to set.
+                                    task.id !== DAILY_MIX_TASK_ID && (
+                                        <Button
+                                            variant='contained'
+                                            onClick={() => setShowEditor(true)}
+                                        >
+                                            {t('editTask')}
+                                        </Button>
+                                    )
                                 )}
                                 <Button
                                     variant='contained'
@@ -468,6 +476,16 @@ function DetailsDialog({
                     <Button color='inherit' onClick={onClose} sx={{ textTransform: 'none' }}>
                         {tCommon('cancel')}
                     </Button>
+                    {task.category === RequirementCategory.Opening && (
+                        <Button
+                            component={Link}
+                            href={`/openings/drill?requirementId=${encodeURIComponent(task.id)}`}
+                            sx={{ textTransform: 'none' }}
+                            data-testid='task-dialog-openings-drill'
+                        >
+                            Open in Openings
+                        </Button>
+                    )}
                     {starterMode ? (
                         <>
                             {starterMode.link && (

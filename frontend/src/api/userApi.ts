@@ -337,6 +337,20 @@ export function deleteAdminComplimentary(username: string) {
 }
 
 /**
+ * Admin-only: makes the user a junior admin or removes that role.
+ * @param username The username of the user to update.
+ * @param isJuniorAdmin Whether the user should be a junior admin.
+ * @returns An AxiosResponse containing the updated user.
+ */
+export function putAdminRoles(username: string, isJuniorAdmin: boolean) {
+    return axiosService.put<User>(
+        `/admin/user/${encodeURIComponent(username)}/roles`,
+        { isJuniorAdmin },
+        { functionName: 'putAdminRoles' },
+    );
+}
+
+/**
  * Gets a list of user summaries for the given usernames. Max of 100 usernames at a time.
  * @param usernames The usernames to get.
  * @returns An AxiosResponse containing the list of user summaries.

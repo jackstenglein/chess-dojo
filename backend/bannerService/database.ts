@@ -18,6 +18,7 @@ import {
     bannerStatsField,
     EMPTY_BANNER_STATS,
 } from '@jackstenglein/chess-dojo-common/src/banner/api';
+import { isSiteContentAdmin } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { ApiError } from '../directoryService/api';
 import { dynamo, getUser } from '../directoryService/database';
 
@@ -27,12 +28,12 @@ export const bannersTable = process.env.stage + '-banners';
 export { dynamo };
 
 /**
- * Throws a 403 if the given user is not an admin.
+ * Throws a 403 if the given user is not an admin or junior admin.
  * @param username The username of the caller.
  */
 export async function requireAdmin(username: string) {
     const user = await getUser(username);
-    if (!user.isAdmin) {
+    if (!isSiteContentAdmin(user)) {
         throw new ApiError({
             statusCode: 403,
             publicMessage: 'You must be an admin to manage banners',

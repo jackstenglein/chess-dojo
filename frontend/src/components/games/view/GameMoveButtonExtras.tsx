@@ -4,12 +4,15 @@ import {
     isVariationSuggestor,
 } from '@/board/pgn/boardTools/underboard/comments/suggestVariation';
 import { MoveButtonSlotProps } from '@/board/pgn/pgnText/MoveButton';
+import { useOpeningDeviationContext } from '@/components/openings/OpeningDeviationContext';
+import OutOfBookMoveIcon from '@/components/openings/OutOfBookMoveIcon';
 import Avatar from '@/profile/Avatar';
 import { StockfishIcon } from '@/style/ChessIcons';
 import { Move } from '@jackstenglein/chess';
 import { Cloud, Warning } from '@mui/icons-material';
-import { Tooltip } from '@mui/material';
+import { Stack, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 
 export const GameMoveButtonExtras = ({
     move,
@@ -19,6 +22,27 @@ export const GameMoveButtonExtras = ({
     slotProps?: MoveButtonSlotProps;
 }) => {
     const t = useTranslations('games.moveExtras');
+    const deviation = useOpeningDeviationContext();
+    const outOfBook =
+        deviation?.ply === move.ply ? <OutOfBookMoveIcon deviation={deviation} /> : null;
+
+    const withOutOfBook = (node: ReactNode) => {
+        if (!outOfBook && !node) {
+            return null;
+        }
+        if (!outOfBook) {
+            return node;
+        }
+        if (!node) {
+            return outOfBook;
+        }
+        return (
+            <Stack direction='row' component='span' sx={{ alignItems: 'center' }}>
+                {outOfBook}
+                {node}
+            </Stack>
+        );
+    };
 
     if (isSuggestedVariation(move)) {
         const comment = move?.commentDiag?.dojoComment || '';
@@ -31,20 +55,20 @@ export const GameMoveButtonExtras = ({
             isVariationSuggestor(username, move.previous) &&
             isUnsavedVariation(move.previous) === unsaved
         ) {
-            return null;
+            return withOutOfBook(null);
         }
 
         if (unsaved) {
-            return (
+            return withOutOfBook(
                 <Tooltip title={t('unsavedVariation')}>
                     <Warning fontSize='small' sx={{ ml: 0.5 }} color='error' />
-                </Tooltip>
+                </Tooltip>,
             );
         }
 
         if (!slotProps?.hideSuggestedVariationOwner) {
             const displayName = comment.slice(firstComma + 1, lastComma);
-            return (
+            return withOutOfBook(
                 <Tooltip title={t('suggestedBy', { displayName })}>
                     <span>
                         <Avatar
@@ -54,7 +78,7 @@ export const GameMoveButtonExtras = ({
                             sx={{ ml: 0.5 }}
                         />
                     </span>
-                </Tooltip>
+                </Tooltip>,
             );
         }
     }
@@ -64,19 +88,19 @@ export const GameMoveButtonExtras = ({
 
     if (engine && engine !== prevEngine) {
         if (engine === 'CloudDB') {
-            return (
+            return withOutOfBook(
                 <Tooltip title='This line was found with the Cloud Database.'>
                     <Cloud fontSize='small' sx={{ ml: 0.5 }} color='inherit' />
-                </Tooltip>
+                </Tooltip>,
             );
         }
 
-        return (
+        return withOutOfBook(
             <Tooltip title={t('engineLine')}>
                 <StockfishIcon fontSize='small' sx={{ ml: 0.5 }} color='error' />
-            </Tooltip>
+            </Tooltip>,
         );
     }
 
-    return null;
+    return withOutOfBook(null);
 };

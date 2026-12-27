@@ -73,6 +73,12 @@ export const SOLVED_NOTES: Record<Exclude<SolvedSoundId, 'off'>, readonly Note[]
     ],
 };
 
+/** Two soft low notes, the second one lower. */
+export const WRONG_NOTES: readonly Note[] = [
+    [220, 0, 0.22, 0.12, 'triangle'],
+    [164.81, 0.11, 0.35, 0.12, 'triangle'],
+];
+
 interface Sweep {
     filter: BiquadFilterType;
     from: number;
@@ -102,7 +108,7 @@ export const WHOOSH: Sweep = {
 let context: AudioContext | undefined;
 
 /** Returns the shared audio context, or undefined where audio is unavailable. */
-function audio(): AudioContext | undefined {
+export function audio(): AudioContext | undefined {
     const AudioContextClass =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -138,6 +144,16 @@ export function playSolvedSound(id: SolvedSoundId): void {
         if (a && notes) {
             for (const note of notes) playNote(a, note);
         }
+    } catch {
+        // No sound is better than an error in the middle of a puzzle.
+    }
+}
+
+/** Plays the sound for a wrong move. */
+export function playWrongSound(): void {
+    try {
+        const a = audio();
+        if (a) for (const note of WRONG_NOTES) playNote(a, note);
     } catch {
         // No sound is better than an error in the middle of a puzzle.
     }

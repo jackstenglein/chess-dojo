@@ -17,6 +17,9 @@ export default defineConfig({
     },
     test: {
         environment: 'happy-dom',
+        isolate: false,
+        unstubGlobals: true,
+        unstubEnvs: true,
         include: ['./src/**/*.test.ts', './src/**/*.test.tsx'],
         setupFiles: ['./src/setupTests.ts'],
         server: {
