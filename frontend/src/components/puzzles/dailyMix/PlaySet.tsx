@@ -12,6 +12,7 @@ import { formatTime } from './dailyMixText';
 import { EvalDrop } from './EvalDrop';
 import { Marks } from './Marks';
 import { afterMoves, MixBoard } from './MixBoard';
+import { useMixSounds, useSoundsOverMusic } from './mixSounds';
 import { RIGHT, WRONG } from './shareCard';
 import { MoveLoss, useMoveLoss } from './useMoveLoss';
 import { useSolveTime } from './useSolveTime';
@@ -60,6 +61,8 @@ export function PlaySet({
     /** What the wrong move just played gave away. */
     const [loss, setLoss] = useState<MoveLoss>();
     const findLoss = useMoveLoss();
+    const { playAnswer } = useMixSounds();
+    useSoundsOverMusic();
 
     const index = set.answers.length;
     const puzzle = set.puzzles[index];
@@ -91,6 +94,7 @@ export function PlaySet({
                     onSuccess();
                     clear();
                     setPlayed({ move, next: data });
+                    playAnswer(data.answers[index].correct);
                 })
                 .catch((err: unknown) => {
                     // The move was not saved: take it back, so it can be played again.
@@ -98,7 +102,7 @@ export function PlaySet({
                     setPlayed(undefined);
                 });
         },
-        [set, signedIn, index, now, clear, onStart, onSuccess, onFailure],
+        [set, signedIn, index, now, clear, playAnswer, onStart, onSuccess, onFailure],
     );
 
     useEffect(() => {

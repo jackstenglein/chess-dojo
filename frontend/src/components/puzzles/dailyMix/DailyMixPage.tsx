@@ -1,5 +1,6 @@
 'use client';
 
+import { useApi } from '@/api/Api';
 import { checkDailyMix, getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
@@ -38,6 +39,7 @@ import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
 import { InfoDialog } from './InfoDialog';
 import { Leaderboard } from './Leaderboard';
 import { isDone, LevelTile } from './LevelTile';
+import { MixSettings } from './MixSettings';
 import { BOOK, GOLD, headingSx, numberSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
 import { PlaySet } from './PlaySet';
 import { ReadyForm } from './ReadyForm';
@@ -86,7 +88,9 @@ export function DailyMixPage() {
 
 /** Loads a set, and shows it to play or, once it is finished, to review. */
 function SetView({ date, level }: GetDailyMixSetRequest) {
-    const signedIn = useAuth().status === AuthStatus.Authenticated;
+    const { status, updateUser } = useAuth();
+    const { getUser } = useApi();
+    const signedIn = status === AuthStatus.Authenticated;
     const request = useRequest();
     const { onStart, onSuccess, onFailure } = request;
     const [set, setSet] = useState<DailyMixSet>();
@@ -112,8 +116,16 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
         (next: DailyMixSet) => {
             if (!signedIn) setGuestAnswers(next);
             setSet(next);
+            if (signedIn && next.review) {
+                // The set is now on the member's training plan. If this fails, a reload shows it.
+                getUser()
+                    .then(({ data: { customTasks, progress } }) =>
+                        updateUser({ customTasks, progress }),
+                    )
+                    .catch(() => undefined);
+            }
         },
-        [signedIn],
+        [signedIn, getUser, updateUser],
     );
 
     return (
@@ -126,9 +138,10 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
                 >
                     <ArrowBack />
                 </IconButton>
-                <Typography variant='h6' component='h1'>
+                <Typography variant='h6' component='h1' sx={{ flexGrow: 1 }}>
                     {LEVEL_TEXT[level].name} · {formatDay(date)}
                 </Typography>
+                {set && !set.review && <MixSettings />}
             </Stack>
             {!set && !request.isFailure() && <LoadingPage />}
             {set &&
