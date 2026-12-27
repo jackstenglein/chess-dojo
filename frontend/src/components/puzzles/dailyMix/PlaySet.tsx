@@ -4,9 +4,10 @@ import { useAuth } from '@/auth/Auth';
 import {
     DAILY_MIX_SIZE,
     DailyMixSet,
+    dailyMixTimeLeft,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { Box, Stack, Typography } from '@mui/material';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatTime } from './dailyMixText';
 import { Marks } from './Marks';
 import { afterMoves, MixBoard } from './MixBoard';
@@ -15,6 +16,12 @@ import { useSolveTime } from './useSolveTime';
 
 /** How long right or wrong shows before the next puzzle. */
 const PAUSE_MS = 900;
+
+/** How long to wait before the end of the time is sent again, if it could not be saved. */
+const RETRY_MS = 5000;
+
+/** The clock turns red for the last minute. */
+const LAST_MS = 60_000;
 
 /** The size of the board and the panel beside or under it. */
 export const layoutSx = {
@@ -93,7 +100,18 @@ export function PlaySet({
         return () => clearTimeout(timer);
     }, [played, onAnswer]);
 
-    const answered = set.answers.reduce((sum, a) => sum + a.ms, 0);
+    const spent = played?.next?.answers[index]?.ms ?? shown;
+    const left = Math.max(0, dailyMixTimeLeft(set.answers) - spent);
+    const timeUp = left === 0;
+
+    // Without a move, the server ends the set. The clock ticks on, so a failure is tried again.
+    const sentAt = useRef(-RETRY_MS);
+    useEffect(() => {
+        if (!timeUp || played || performance.now() - sentAt.current < RETRY_MS) return;
+        sentAt.current = performance.now();
+        onMove('');
+    }, [timeUp, played, shown, onMove]);
+
     const marks = useMemo(
         () =>
             Array.from({ length: DAILY_MIX_SIZE }, (_, i) =>
@@ -119,14 +137,24 @@ export function PlaySet({
             >
                 <Marks marks={marks} current={index} />
                 <Typography variant='h5' sx={{ fontWeight: 600 }}>
-                    {correct === undefined ? `${color} to move` : correct ? 'Correct!' : 'Wrong'}
+                    {timeUp
+                        ? 'Time’s up'
+                        : correct === undefined
+                          ? `${color} to move`
+                          : correct
+                            ? 'Correct!'
+                            : 'Wrong'}
                 </Typography>
                 <Typography
                     role='timer'
                     aria-live='off'
-                    sx={{ fontSize: '1.5rem', fontVariantNumeric: 'tabular-nums' }}
+                    sx={{
+                        fontSize: '1.5rem',
+                        fontVariantNumeric: 'tabular-nums',
+                        color: left < LAST_MS ? 'error.main' : undefined,
+                    }}
                 >
-                    {formatTime(answered + (played?.next?.answers[index]?.ms ?? shown))}
+                    {formatTime(left)}
                 </Typography>
             </Stack>
             <RequestSnackbar request={request} />
@@ -168,7 +196,7 @@ function PlayBoard({
             <MixBoard
                 {...position}
                 orientation={orientation}
-                onMove={played ? undefined : onMove}
+                onMove={played !== undefined ? undefined : onMove}
             />
         </Box>
     );

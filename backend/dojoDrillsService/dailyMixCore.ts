@@ -13,6 +13,7 @@ import {
     dailyMixScorecard,
     DailyMixSet,
     DailyMixSolution,
+    dailyMixTimeLeft,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import pool from './dailyMixPool.json';
 
@@ -79,10 +80,11 @@ export function drawSets(used: Set<string>, random = Math.random): StoredSets {
 }
 
 /**
- * Judges a move. The best move is right, and so is any other checkmate.
+ * Judges a move. The best move is right, and so is any other checkmate. No move is wrong.
  * @returns Whether it is right, or null if it is not a legal move.
  */
 export function judge(puzzle: StoredPuzzle, uci: string): boolean | null {
+    if (!uci) return false;
     const chess = new Chess({ fen: puzzle.fen });
     const move = chess.move({
         from: uci.slice(0, 2),
@@ -96,6 +98,22 @@ export function judge(puzzle: StoredPuzzle, uci: string): boolean | null {
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 const correctOf = (answers: DailyMixAnswer[]) => answers.filter((a) => a.correct).length;
 const isFinished = (entry: Pick<StoredEntry, 'answers'>) => entry.answers.length >= DAILY_MIX_SIZE;
+
+/**
+ * Keeps a set on its clock. The answer that runs out of time is cut to the time that was left, and
+ * the puzzles after it are filled in as wrong. An answer without a move also means the time is up.
+ */
+export function applyLimit(answers: StoredAnswer[], puzzles: StoredPuzzle[]): StoredAnswer[] {
+    const out: StoredAnswer[] = [];
+    for (const answer of answers) {
+        const left = dailyMixTimeLeft(out);
+        out.push({ ...answer, ms: Math.min(answer.ms, left) });
+        if (answer.ms < left && answer.move) continue;
+        const rest = puzzles.slice(out.length);
+        return [...out, ...rest.map(({ kind }) => ({ move: '', correct: false, ms: 0, kind }))];
+    }
+    return out;
+}
 
 /** Best score first. If two are the same, the faster one. */
 const byPoints = (a: { points: number; ms: number }, b: { points: number; ms: number }) =>

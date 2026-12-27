@@ -138,7 +138,10 @@ function PuzzleReview({
     const { moves } = solution;
     const orientation = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
     const san = useMemo(() => toSan(puzzle.fen, moves), [puzzle.fen, moves]);
-    const [answerSan] = useMemo(() => toSan(puzzle.fen, [answer.move]), [puzzle.fen, answer.move]);
+    const [answerSan] = useMemo(
+        () => toSan(puzzle.fen, answer.move ? [answer.move] : []),
+        [puzzle.fen, answer.move],
+    );
     const fen = useMemo(
         () => (ply ? afterMoves(puzzle.fen, moves.slice(0, ply)) : puzzle.fen),
         [puzzle.fen, moves, ply],
@@ -150,7 +153,7 @@ function PuzzleReview({
             return { orig, dest, brush };
         };
         return [
-            ...(answer.correct ? [] : [arrow(answer.move, 'red')]),
+            ...(answer.correct || !answer.move ? [] : [arrow(answer.move, 'red')]),
             arrow(answer.correct ? answer.move : moves[0], 'green'),
         ];
     }, [ply, answer, moves]);
@@ -185,10 +188,14 @@ function PuzzleReview({
                         </Typography>
                     )}
                 </Box>
-                <Typography>
-                    You played {label(0)}
-                    <b>{answerSan}</b> in {formatTime(answer.ms)}
-                </Typography>
+                {answerSan ? (
+                    <Typography>
+                        You played {label(0)}
+                        <b>{answerSan}</b> in {formatTime(answer.ms)}
+                    </Typography>
+                ) : (
+                    <Typography>Time ran out</Typography>
+                )}
                 <Stack direction='row' sx={{ flexWrap: 'wrap', columnGap: 0.5 }}>
                     {san.map((m, i) => (
                         <Box

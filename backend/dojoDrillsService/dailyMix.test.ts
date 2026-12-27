@@ -6,6 +6,7 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { describe, expect, it } from 'vitest';
 import {
+    applyLimit,
     buildHistory,
     buildLeaderboard,
     drawSets,
@@ -71,6 +72,40 @@ describe('drawSets', () => {
     });
 });
 
+describe('applyLimit', () => {
+    const at = (ms: number, move = 'e2e4'): StoredAnswer => ({
+        move,
+        correct: Boolean(move),
+        ms,
+        kind: 'tactical',
+    });
+
+    it('leaves a set on the clock alone', () => {
+        const answers = [at(60_000), at(569_999)];
+        expect(applyLimit(answers, SETS.easy)).toEqual(answers);
+    });
+
+    it('adds 30 seconds after every answer, right or wrong', () => {
+        const wrong = { ...at(60_000), correct: false };
+        // 10:00 - 1:00 + 0:30 - 1:00 + 0:30 = 9:00
+        expect(applyLimit([at(60_000), wrong, at(539_999)], SETS.easy)).toHaveLength(3);
+        expect(applyLimit([at(60_000), wrong, at(540_000)], SETS.easy)).toHaveLength(8);
+    });
+
+    it('cuts the answer that runs out of time, and ends the set', () => {
+        const out = applyLimit([at(60_000), at(700_000)], SETS.easy);
+        expect(out).toHaveLength(8);
+        expect(out.map((a) => a.ms)).toEqual([60_000, 570_000, 0, 0, 0, 0, 0, 0]);
+        expect(out.map((a) => a.kind).slice(2)).toEqual(SETS.easy.map((p) => p.kind).slice(2));
+    });
+
+    it('ends the set when the player sends no move', () => {
+        const out = applyLimit([at(60_000), at(1000, '')], SETS.easy);
+        expect(out).toHaveLength(8);
+        expect(out.filter((a) => a.correct)).toHaveLength(1);
+    });
+});
+
 describe('judge', () => {
     const puzzle = (fen: string, move: string) => ({ fen, moves: [move] }) as StoredPuzzle;
     const backRank = puzzle('6k1/5ppp/8/8/8/8/8/RQ4K1 w - - 0 1', 'a1a8');
@@ -79,6 +114,9 @@ describe('judge', () => {
         expect(judge(backRank, 'a1a8')).toBe(true);
         expect(judge(backRank, 'b1b8')).toBe(true);
         expect(judge(backRank, 'b1b7')).toBe(false);
+    });
+    it('counts no move as wrong', () => {
+        expect(judge(backRank, '')).toBe(false);
     });
     it('knows an illegal move', () => {
         expect(judge(backRank, 'a1b8')).toBeNull();
