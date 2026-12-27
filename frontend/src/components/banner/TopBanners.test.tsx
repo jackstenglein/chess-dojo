@@ -9,6 +9,8 @@ vi.mock('@/auth/Auth', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     useAuth: () => auth.value,
 }));
+const pathname = vi.hoisted(() => ({ value: '/prices' }));
+vi.mock('@/i18n/navigation', () => ({ usePathname: () => pathname.value }));
 vi.mock('@/database/user', () => ({
     isFree: (user: { free?: boolean }) => !!user.free,
 }));
@@ -19,7 +21,10 @@ vi.mock('./SiteBanners', () => ({
 }));
 
 describe('TopBanners', () => {
-    afterEach(cleanup);
+    afterEach(() => {
+        cleanup();
+        pathname.value = '/prices';
+    });
 
     it('shows nothing while sign-in is being checked', () => {
         auth.value = { status: AuthStatus.Loading };
@@ -33,6 +38,18 @@ describe('TopBanners', () => {
         expect(JSON.parse(screen.getByTestId('site-banners').textContent)).toEqual({
             visitor: true,
         });
+    });
+
+    it('shows no banners on Daily Mix to visitors, but does to members', () => {
+        pathname.value = '/daily-mix';
+        auth.value = { status: AuthStatus.Unauthenticated };
+        render(<TopBanners />);
+        expect(screen.queryByTestId('site-banners')).toBeNull();
+        cleanup();
+
+        auth.value = { status: AuthStatus.Authenticated, user: { free: true, isAdmin: false } };
+        render(<TopBanners />);
+        expect(screen.queryByTestId('site-banners')).not.toBeNull();
     });
 
     it('shows a free member the banners for free members', () => {
