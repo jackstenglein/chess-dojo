@@ -6,6 +6,7 @@ import {
     EmojiEvents,
     Hardware,
     Shield,
+    Today,
     Visibility,
     VisibilityOff,
 } from '@mui/icons-material';
@@ -68,6 +69,14 @@ export default function ExamLandingPage() {
                 {t('drills')}
             </Typography>
             <Grid container rowSpacing={2} columnSpacing={2}>
+                <ExamCard
+                    name='Daily Mix'
+                    description={t('allRatings')}
+                    href='/daily-mix'
+                    icon={Today}
+                    badge={<Chip label={t('beta')} color='success' />}
+                />
+
                 <ExamCard
                     name='Blindfold Puzzles'
                     description={t('allRatings')}

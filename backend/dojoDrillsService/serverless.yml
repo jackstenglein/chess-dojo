@@ -1,5 +1,6 @@
 # Deploys the Dojo Drills backend: records how members use Dojo Drills
-# (frontend/public/static/dojo-drills) and adds it up for /admin/dojo-drills.
+# (frontend/public/static/dojo-drills) and adds it up for /admin/dojo-drills. Also holds Daily Mix:
+# the puzzle sets of each day and how members did on them.
 
 service: chess-dojo-drills
 
@@ -58,6 +59,71 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
+  getDailyMixHistory:
+    handler: dailyMix.historyHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+
+  getDailyMixSet:
+    handler: dailyMix.setHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/{date}/{level}
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  answerDailyMix:
+    handler: dailyMix.answerHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/answers
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+          - dynamodb:UpdateItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']
@@ -84,3 +150,35 @@ resources:
             KeyType: HASH
           - AttributeName: sk
             KeyType: RANGE
+
+    # The sets of Daily Mix and everyone's answers to them.
+    DojoDailyMixTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-dojo-daily-mix
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+          - AttributeName: setKey
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: bySet
+            KeySchema:
+              - AttributeName: setKey
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
