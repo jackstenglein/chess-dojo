@@ -103,7 +103,7 @@ export interface DailyMixSolution {
     kind: DailyMixKind;
     /** The best move and how the game could go on. */
     moves: string[];
-    /** Dojo cohort rating. */
+    /** Dojo cohort rating. It follows how members do on the puzzle. */
     rating: number;
     theme: string;
     /** The game it comes from, if known. */

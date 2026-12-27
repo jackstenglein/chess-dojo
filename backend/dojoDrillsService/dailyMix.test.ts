@@ -10,6 +10,7 @@ import {
     applyLimit,
     buildHistory,
     buildLeaderboards,
+    calibrate,
     drawSets,
     judge,
     rank,
@@ -140,12 +141,14 @@ describe('viewSet', () => {
         expect(view.review).toBeUndefined();
         expect(view.puzzles[0]).toEqual({ fen: SETS.easy[0].fen, last: SETS.easy[0].last });
         expect(JSON.stringify(view)).not.toContain('tactical');
+        expect(JSON.stringify(view)).not.toContain(SETS.easy[0].id);
     });
 
     it('shows the solutions and everyone once it is finished', () => {
         const old = entry('a', 0, 1000, 7);
         const view = viewSet(set, SETS.easy, entry('a', 3, 1000), [old, entry('b', 8, 1000)]);
         expect(view.review?.solutions[0].moves).toEqual(SETS.easy[0].moves);
+        expect(view.review?.solutions[0].id).toBe(SETS.easy[0].id);
         expect(view.review?.results.map((r) => [r.username, r.correct])).toEqual([
             ['b', 8],
             ['a', 3],
@@ -213,6 +216,56 @@ it('rates a performance as FIDE does', () => {
     expect(dailyMixPerformance(puzzles, 3)).toBe(1693);
     expect(dailyMixPerformance(puzzles, 4)).toBe(2300);
     expect(dailyMixPerformance(puzzles, 0)).toBe(700);
+});
+
+describe('calibrate', () => {
+    const puzzles = SETS.medium.map((p) => ({ ...p, rating: 1700 }));
+    const ratingAfter = (count: number, right: number, cohort: string) =>
+        calibrate(
+            puzzles,
+            Array.from({ length: count }, (_, i) => ({ ...entry(`u${i}`, right, 1000), cohort })),
+        )[0].rating;
+
+    it('keeps the starting rating until members have finished the set', () => {
+        expect(ratingAfter(0, 0, '1700-1800')).toBe(1700);
+        expect(calibrate(puzzles, [entry('a', 3, 1000, 7)])[0].rating).toBe(1700);
+    });
+    it('goes up if strong members miss it, and further with more of them', () => {
+        const one = ratingAfter(1, 0, '2300-2400');
+        expect(one).toBeGreaterThan(1700);
+        expect(ratingAfter(20, 0, '2300-2400')).toBeGreaterThan(one);
+    });
+    it('goes down if weaker members solve it', () => {
+        expect(ratingAfter(5, 8, '1000-1100')).toBeLessThan(1700);
+    });
+    it('comes close to the members who solve it half the time', () => {
+        const half = Array.from({ length: 200 }, (_, i) => ({
+            ...entry(`u${i}`, i % 2 ? 8 : 0, 1000),
+            cohort: '1200-1300',
+        }));
+        const { rating } = calibrate(puzzles, half)[0];
+        expect(rating).toBeGreaterThan(1245);
+        expect(rating).toBeLessThan(1290);
+    });
+    it('leaves out members without a cohort, and puzzles they ran out of time for', () => {
+        expect(ratingAfter(5, 0, '')).toBe(1700);
+        const late = entry('a', 0, 1000);
+        late.answers = late.answers.map((a) => ({ ...a, move: '' }));
+        expect(calibrate(puzzles, [late])[0].rating).toBe(1700);
+    });
+});
+
+it('rates the results by how members did on the puzzles', () => {
+    const everyone = [entry('b', 0, 1000), entry('c', 0, 1000)];
+    const view = viewSet(
+        { date: '2026-12-27', level: 'easy' },
+        SETS.easy,
+        entry('a', 5, 1000),
+        everyone,
+    );
+    const ratings = view.review?.solutions.map((s) => s.rating) ?? [];
+    expect(ratings[7]).toBeGreaterThan(SETS.easy[7].rating);
+    expect(view.review?.results[0].rating).toBe(dailyMixPerformance(ratings, 5));
 });
 
 it('never rates a better score lower', () => {

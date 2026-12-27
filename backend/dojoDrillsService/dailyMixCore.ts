@@ -117,13 +117,60 @@ export function applyLimit(answers: StoredAnswer[], puzzles: StoredPuzzle[]): St
     return out;
 }
 
+/** How many members' answers the rating a puzzle starts with is worth. */
+const START_WEIGHT = 8;
+
+/** The middle of a Dojo cohort such as 1500-1600 or 2400+. Undefined if there is none. */
+function cohortRating(cohort: string): number | undefined {
+    const [low, high] = (cohort.match(/\d+/g) ?? []).map(Number);
+    if (low === undefined) return undefined;
+    return high === undefined ? low + 50 : (low + high) / 2;
+}
+
+/**
+ * Rates the puzzles of a set by how members did on them. A puzzle keeps the rating it starts with
+ * until members have tried it, and moves further from it the more of them there are. As in a
+ * tournament, one that members solve less than their Dojo ratings promise is rated higher.
+ * @param entries All entries of the set. Unfinished ones do not count.
+ */
+export function calibrate<T extends Pick<StoredPuzzle, 'rating'>>(
+    puzzles: T[],
+    entries: Pick<StoredEntry, 'cohort' | 'answers'>[],
+): T[] {
+    const expected = (player: number, puzzle: number) =>
+        1 / (1 + Math.pow(10, (puzzle - player) / 400));
+    const players = entries.filter(isFinished).flatMap(({ cohort, answers }) => {
+        const rating = cohortRating(cohort);
+        return rating === undefined ? [] : [{ rating, answers }];
+    });
+    return puzzles.map((puzzle, i) => {
+        // Running out of time says nothing about a puzzle.
+        const tries = players.filter((p) => p.answers[i].move);
+        const solved = tries.filter((p) => p.answers[i].correct).length;
+        // The rating at which members solve as many as they did. It is found by halving the range.
+        let [low, high] = [0, 3500];
+        while (high - low > 0.1) {
+            const rating = (low + high) / 2;
+            const promised =
+                sum(tries.map((p) => expected(p.rating, rating))) +
+                START_WEIGHT * (expected(puzzle.rating, rating) - 0.5);
+            if (promised > solved) low = rating;
+            else high = rating;
+        }
+        return { ...puzzle, rating: Math.round((low + high) / 2) };
+    });
+}
+
 /** Best performance first. If two are the same, the faster one. */
 const byRating = (a: { rating: number; ms: number }, b: { rating: number; ms: number }) =>
     b.rating - a.rating || a.ms - b.ms;
 
 const ratingsOf = (puzzles: Pick<StoredPuzzle, 'rating'>[]) => puzzles.map((p) => p.rating);
 
-/** Lists everyone who finished a set, best first. */
+/**
+ * Lists everyone who finished a set, best first.
+ * @param puzzles The puzzles with their ratings from calibrate.
+ */
 export function rank(
     entries: StoredEntry[],
     puzzles: Pick<StoredPuzzle, 'rating'>[],
@@ -144,14 +191,20 @@ export function rank(
  * @param entries All entries of the day.
  */
 export function buildLeaderboards(entries: StoredEntry[], sets: StoredSets): DailyMixLeaderboard {
+    const entriesOf = (level: DailyMixLevel) => entries.filter((e) => e.level === level);
+    const rated = {
+        easy: calibrate(sets.easy, entriesOf('easy')),
+        medium: calibrate(sets.medium, entriesOf('medium')),
+        hard: calibrate(sets.hard, entriesOf('hard')),
+    };
     const board = (level: DailyMixLevel): DailyMixLeader[] =>
-        rank(
-            entries.filter((e) => e.level === level),
-            sets[level],
-        ).map(({ marks, ...result }) => ({ ...result, total: marks.length }));
+        rank(entriesOf(level), rated[level]).map(({ marks, ...result }) => ({
+            ...result,
+            total: marks.length,
+        }));
     const boards = { easy: board('easy'), medium: board('medium'), hard: board('hard') };
 
-    const ratings = ratingsOf(DAILY_MIX_LEVELS.flatMap((level) => sets[level]));
+    const ratings = ratingsOf(DAILY_MIX_LEVELS.flatMap((level) => rated[level]));
     const leaders = boards.easy.flatMap((easy) => {
         const others = [boards.medium, boards.hard].flatMap((list) =>
             list.filter((l) => l.username === easy.username),
@@ -191,8 +244,14 @@ export function viewSet(
     };
     if (mine && isFinished(mine)) {
         const saved = 'username' in mine ? mine : undefined;
+        // The list of everyone can be a moment behind, so the member's own entry is put in fresh.
+        const entries = [
+            ...everyone.filter((e) => e.username !== saved?.username),
+            ...(saved ? [saved] : []),
+        ];
+        const rated = calibrate(puzzles, entries);
         set.review = {
-            solutions: puzzles.map(({ id, kind, moves, rating, theme, game }) => ({
+            solutions: rated.map(({ id, kind, moves, rating, theme, game }) => ({
                 id,
                 kind,
                 moves,
@@ -200,14 +259,7 @@ export function viewSet(
                 theme,
                 ...(game && { game }),
             })),
-            // The list of everyone can be a moment behind, so the member's own entry is put in fresh.
-            results: rank(
-                [
-                    ...everyone.filter((e) => e.username !== saved?.username),
-                    ...(saved ? [saved] : []),
-                ],
-                puzzles,
-            ),
+            results: rank(entries, rated),
         };
     }
     return set;
