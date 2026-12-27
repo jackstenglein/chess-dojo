@@ -1,8 +1,8 @@
 import {
     DailyMixKind,
     DailyMixLevel,
-    DailyMixResult,
     DailyMixScore,
+    DailyMixScorecard,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 
 /** The name and the ratings of each set, in Dojo cohort ratings. */
@@ -44,7 +44,7 @@ export function formatPercent({ correct, total }: DailyMixScore): string {
 
 /** The result as text to post anywhere. It gives nothing about the puzzles away. */
 export function shareText(
-    { marks, correct, ms }: Pick<DailyMixResult, 'marks' | 'correct' | 'ms'>,
+    { marks, correct, ms }: Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'>,
     date: string,
     level: DailyMixLevel,
     url: string,

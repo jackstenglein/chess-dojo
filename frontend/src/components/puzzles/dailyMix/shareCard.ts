@@ -1,6 +1,6 @@
 import {
     DailyMixLevel,
-    DailyMixResult,
+    DailyMixScorecard,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { formatDay, formatTime, LEVEL_TEXT } from './dailyMixText';
 
@@ -20,7 +20,7 @@ const loadImage = (src: string) =>
 
 /** Draws a result as a square PNG: the logo, the day and set, a box per puzzle, score and time. */
 export async function drawShareCard(
-    { marks, correct, ms }: Pick<DailyMixResult, 'marks' | 'correct' | 'ms'>,
+    { marks, correct, ms }: Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'>,
     date: string,
     level: DailyMixLevel,
     url: string,

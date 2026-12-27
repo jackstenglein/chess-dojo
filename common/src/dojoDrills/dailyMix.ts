@@ -66,6 +66,16 @@ export const answerDailyMixSchema = getDailyMixSetSchema.extend({
 });
 export type AnswerDailyMixRequest = z.infer<typeof answerDailyMixSchema>;
 
+/** Verifies the moves so far of someone who is not signed in. They are judged, but not saved. */
+export const checkDailyMixSchema = getDailyMixSetSchema.extend({
+    answers: z.array(answerDailyMixSchema.pick({ move: true, ms: true })).max(DAILY_MIX_SIZE),
+});
+export type CheckDailyMixRequest = z.infer<typeof checkDailyMixSchema>;
+
+/** Verifies a request for the leaderboard of a day. */
+export const getDailyMixLeaderboardSchema = getDailyMixSetSchema.pick({ date: true });
+export type GetDailyMixLeaderboardRequest = z.infer<typeof getDailyMixLeaderboardSchema>;
+
 /** A puzzle as shown while playing. */
 export interface DailyMixPuzzle {
     /** The position to find a move in. */
@@ -93,15 +103,67 @@ export interface DailyMixAnswer {
     ms: number;
 }
 
-/** How a member did on a set. */
-export interface DailyMixResult {
-    username: string;
-    displayName: string;
-    cohort: string;
+/** The points for a right answer. */
+const POINTS_CORRECT = 100;
+/** The most points a fast right answer adds. A perfect set is worth just under 1000 in all. */
+const POINTS_SPEED = 25;
+/** How long the speed bonus of each level takes to run out. */
+const SPEED_MS: Record<DailyMixLevel, number> = { easy: 30_000, medium: 60_000, hard: 120_000 };
+
+/** The points for an answer: none if it is wrong, else 100 and a bonus that shrinks with time. */
+export function dailyMixPoints(
+    { correct, ms }: Pick<DailyMixAnswer, 'correct' | 'ms'>,
+    level: DailyMixLevel,
+): number {
+    if (!correct) return 0;
+    return POINTS_CORRECT + Math.round(POINTS_SPEED * Math.max(0, 1 - ms / SPEED_MS[level]));
+}
+
+/** How someone did on a set. */
+export interface DailyMixScorecard {
     /** Right or wrong, puzzle by puzzle. */
     marks: boolean[];
     correct: number;
     ms: number;
+    /** The score, with the speed bonus. */
+    points: number;
+}
+
+/** Adds up the answers to a set. */
+export function dailyMixScorecard(
+    answers: DailyMixAnswer[],
+    level: DailyMixLevel,
+): DailyMixScorecard {
+    return {
+        marks: answers.map((a) => a.correct),
+        correct: answers.filter((a) => a.correct).length,
+        ms: answers.reduce((total, a) => total + a.ms, 0),
+        points: answers.reduce((total, a) => total + dailyMixPoints(a, level), 0),
+    };
+}
+
+/** A member in a list of results. */
+export interface DailyMixMember {
+    username: string;
+    displayName: string;
+    cohort: string;
+}
+
+/** How a member did on a set. */
+export type DailyMixResult = DailyMixMember & DailyMixScorecard;
+
+/** How a member did on a day, over the sets they finished. */
+export interface DailyMixLeader extends DailyMixMember {
+    points: number;
+    correct: number;
+    /** How many puzzles the finished sets have. */
+    total: number;
+    ms: number;
+}
+
+/** The leaderboard of a day, best first. */
+export interface DailyMixLeaderboard {
+    leaders: DailyMixLeader[];
 }
 
 /** A set as the member may see it. */

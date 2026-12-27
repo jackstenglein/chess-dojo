@@ -124,6 +124,38 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
+  checkDailyMix:
+    handler: dailyMix.checkHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/check
+          method: post
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  getDailyMixLeaderboard:
+    handler: dailyMix.leaderboardHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/leaderboard/{date}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']

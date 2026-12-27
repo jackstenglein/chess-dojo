@@ -1,10 +1,9 @@
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
-import Avatar from '@/profile/Avatar';
-import CohortIcon from '@/scoreboard/CohortIcon';
 import {
     DAILY_MIX_KINDS,
     DailyMixResult,
+    dailyMixScorecard,
     DailyMixSet,
     DailyMixSolution,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
@@ -25,6 +24,7 @@ import {
 import { useMemo, useState } from 'react';
 import { formatTime, KIND_TEXT } from './dailyMixText';
 import { Marks } from './Marks';
+import { Member } from './Member';
 import { afterMoves, MixBoard, squaresOf, toSan } from './MixBoard';
 import { layoutSx } from './PlaySet';
 import { ShareDialog } from './ShareDialog';
@@ -40,40 +40,47 @@ export function ReviewSet({
     const { user } = useAuth();
     const [index, setIndex] = useState(0);
     const [sharing, setSharing] = useState(false);
-    const mine = review.results.find((r) => r.username === user?.username);
-    const marks = set.answers.map((a) => a.correct);
+    const mine = useMemo(() => dailyMixScorecard(set.answers, set.level), [set]);
+    const { marks } = mine;
 
     return (
         <Stack sx={{ gap: 5 }}>
-            {mine && (
-                <Stack sx={{ alignItems: 'center', gap: 2 }}>
-                    <Stack direction='row' sx={{ gap: { xs: 3, sm: 6 }, textAlign: 'center' }}>
-                        <Total label='Score' value={`${mine.correct}/${marks.length}`} />
-                        <Total label='Time' value={formatTime(mine.ms)} />
-                        {DAILY_MIX_KINDS.map((kind) => {
-                            const list = marks.filter((_, i) => review.solutions[i].kind === kind);
-                            const right = list.filter(Boolean).length;
-                            return (
-                                <Total
-                                    key={kind}
-                                    label={KIND_TEXT[kind]}
-                                    value={`${right}/${list.length}`}
-                                />
-                            );
-                        })}
-                    </Stack>
-                    <Button
-                        variant='contained'
-                        startIcon={<IosShare />}
-                        onClick={() => setSharing(true)}
-                    >
-                        Share
-                    </Button>
-                    {sharing && (
-                        <ShareDialog set={set} result={mine} onClose={() => setSharing(false)} />
-                    )}
+            <Stack sx={{ alignItems: 'center', gap: 2 }}>
+                <Stack direction='row' sx={{ gap: { xs: 2, sm: 6 }, textAlign: 'center' }}>
+                    <Total label='Score' value={String(mine.points)} />
+                    <Total label='Correct' value={`${mine.correct}/${marks.length}`} />
+                    <Total label='Time' value={formatTime(mine.ms)} />
+                    {DAILY_MIX_KINDS.map((kind) => {
+                        const list = marks.filter((_, i) => review.solutions[i].kind === kind);
+                        const right = list.filter(Boolean).length;
+                        return (
+                            <Total
+                                key={kind}
+                                label={KIND_TEXT[kind]}
+                                value={`${right}/${list.length}`}
+                            />
+                        );
+                    })}
                 </Stack>
-            )}
+                <Button
+                    variant='contained'
+                    startIcon={<IosShare />}
+                    onClick={() => setSharing(true)}
+                >
+                    Share
+                </Button>
+                {!user && (
+                    <Button
+                        component={Link}
+                        href={`/signup?redirectUri=${encodeURIComponent('/daily-mix')}`}
+                    >
+                        Sign up to save your results
+                    </Button>
+                )}
+                {sharing && (
+                    <ShareDialog set={set} result={mine} onClose={() => setSharing(false)} />
+                )}
+            </Stack>
 
             <Box sx={layoutSx}>
                 <PuzzleReview
@@ -95,7 +102,7 @@ function Total({ label, value }: { label: string; value: string }) {
         <Box>
             <Typography
                 sx={{
-                    fontSize: { xs: '1.6rem', sm: '2.2rem' },
+                    fontSize: { xs: '1.3rem', sm: '2.2rem' },
                     fontWeight: 700,
                     lineHeight: 1.2,
                     fontVariantNumeric: 'tabular-nums',
@@ -103,7 +110,9 @@ function Total({ label, value }: { label: string; value: string }) {
             >
                 {value}
             </Typography>
-            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+            <Typography
+                sx={{ color: 'text.secondary', fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
+            >
                 {label}
             </Typography>
         </Box>
@@ -230,8 +239,9 @@ function Results({ results, username }: { results: DailyMixResult[]; username?: 
     return (
         <Stack sx={{ gap: 1.5 }}>
             <Typography variant='h5'>Results</Typography>
-            <TableContainer component={Paper} variant='outlined'>
-                <Table size='small' aria-label='Results'>
+            {results.length === 0 && <Typography color='text.secondary'>No results yet</Typography>}
+            <TableContainer component={Paper} variant='outlined' hidden={!results.length}>
+                <Table size='small' aria-label='Results' sx={{ '& td': { px: { xs: 1, sm: 2 } } }}>
                     <TableBody>
                         {results.map((r, i) => (
                             <TableRow key={r.username} selected={r.username === username}>
@@ -239,20 +249,15 @@ function Results({ results, username }: { results: DailyMixResult[]; username?: 
                                     {i + 1}
                                 </TableCell>
                                 <TableCell>
-                                    <Stack direction='row' sx={{ alignItems: 'center', gap: 1.25 }}>
-                                        <Avatar
-                                            username={r.username}
-                                            displayName={r.displayName}
-                                            size={28}
-                                        />
-                                        <Link href={`/profile/${r.username}`}>{r.displayName}</Link>
-                                        <CohortIcon cohort={r.cohort} size={22} />
-                                    </Stack>
+                                    <Member member={r} />
                                 </TableCell>
                                 <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
                                     <Marks marks={r.marks} size={18} />
                                 </TableCell>
                                 <TableCell align='right' sx={{ fontWeight: 700 }}>
+                                    {r.points}
+                                </TableCell>
+                                <TableCell align='right'>
                                     {r.correct}/{r.marks.length}
                                 </TableCell>
                                 <TableCell

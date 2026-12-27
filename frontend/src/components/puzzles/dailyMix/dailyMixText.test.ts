@@ -16,7 +16,7 @@ it('writes percentages', () => {
 
 it('writes a result to share', () => {
     const marks = [true, false, true, true, true, false, true, true];
-    const result = { username: 'a', displayName: 'A', cohort: '', marks, correct: 6, ms: 161_000 };
+    const result = { marks, correct: 6, ms: 161_000 };
     const text = shareText(result, '2026-12-27', 'easy', 'https://example.com/daily-mix');
     expect(text.split('\n')).toEqual([
         'Dojo Daily Mix · Dec 27',

@@ -1,11 +1,13 @@
 import {
     DAILY_MIX_LEVELS,
     dailyMixDates,
+    dailyMixPoints,
     isDailyMixDate,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { describe, expect, it } from 'vitest';
 import {
     buildHistory,
+    buildLeaderboard,
     drawSets,
     judge,
     rank,
@@ -110,6 +112,37 @@ describe('viewSet', () => {
             ['a', 3],
         ]);
     });
+});
+
+it('shows a visitor the solutions, but does not list them', () => {
+    const { answers } = entry('', 3, 1000);
+    const set = { date: '2026-12-27', level: 'easy' } as const;
+    const view = viewSet(set, SETS.easy, { answers }, [entry('b', 8, 1000)]);
+    expect(view.review?.solutions).toHaveLength(8);
+    expect(view.review?.results.map((r) => r.username)).toEqual(['b']);
+    expect(viewSet(set, SETS.easy, { answers: answers.slice(1) }).review).toBeUndefined();
+});
+
+it('gives points for right answers, and more for fast ones', () => {
+    expect(dailyMixPoints({ correct: false, ms: 0 }, 'easy')).toBe(0);
+    expect(dailyMixPoints({ correct: true, ms: 0 }, 'easy')).toBe(125);
+    expect(dailyMixPoints({ correct: true, ms: 15_000 }, 'easy')).toBe(113);
+    expect(dailyMixPoints({ correct: true, ms: 15_000 }, 'hard')).toBe(122);
+    expect(dailyMixPoints({ correct: true, ms: 600_000 }, 'hard')).toBe(100);
+});
+
+it('adds up the sets of a day for the leaderboard', () => {
+    const hard = { ...entry('a', 8, 120_000), level: 'hard' as const };
+    const leaders = buildLeaderboard([
+        entry('b', 8, 30_000),
+        entry('a', 1, 30_000),
+        hard,
+        entry('part', 7, 10, 7),
+    ]);
+    expect(leaders.map((l) => [l.username, l.points, l.correct, l.total, l.ms])).toEqual([
+        ['a', 900, 9, 16, 1_200_000],
+        ['b', 800, 8, 8, 240_000],
+    ]);
 });
 
 it('ranks by score, then time, and leaves out unfinished sets', () => {
