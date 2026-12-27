@@ -42,6 +42,15 @@ export function formatPercent({ correct, total }: DailyMixScore): string {
     return total ? `${Math.round((correct / total) * 100)}%` : '–';
 }
 
+const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
+const SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
+
+/** A place as 1st, 2nd, 3rd, 4th. */
+export const formatPlace = (place: number) => `${place}${SUFFIXES[ORDINALS.select(place)] ?? 'th'}`;
+
+export const formatPlayers = (players: number) =>
+    `of ${players} ${players === 1 ? 'player' : 'players'}`;
+
 /** A result as it is shared. */
 export interface SharedResult extends Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'> {
     /** The performance rating. */
@@ -60,10 +69,11 @@ export function shareText(
     const row = (list: boolean[]) => list.map((ok) => (ok ? '🟩' : '🟥')).join('');
     const half = marks.length / 2;
     return [
-        `Dojo Daily Mix · ${LEVEL_TEXT[level].name} · ${formatDay(date)}`,
+        `Dojo Daily Mix · ${formatDay(date)}`,
+        `${LEVEL_TEXT[level].name} (${LEVEL_TEXT[level].range})`,
         `Solved ${correct}/${marks.length} in ${formatTime(ms)}`,
         `Performance rating ${rating}`,
-        ...(rank ? [`Rank ${rank.place} of ${rank.players}`] : []),
+        ...(rank ? [`${formatPlace(rank.place)} ${formatPlayers(rank.players)}`] : []),
         row(marks.slice(0, half)),
         row(marks.slice(half)),
         url,

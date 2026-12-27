@@ -1,5 +1,12 @@
 import { DailyMixLevel } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { formatDay, formatTime, LEVEL_TEXT, SharedResult } from './dailyMixText';
+import {
+    formatDay,
+    formatPlace,
+    formatPlayers,
+    formatTime,
+    LEVEL_TEXT,
+    SharedResult,
+} from './dailyMixText';
 
 const SIZE = 1080;
 const INK = '#0b0b10';
@@ -48,7 +55,8 @@ export async function drawShareCard(
         context.fillText(value, x, y);
     };
     text('Daily Mix', 350, 84, 700);
-    text(`${formatDay(date)} · ${LEVEL_TEXT[level].name}`, 412, 40, 500, MUTED);
+    const { name, range } = LEVEL_TEXT[level];
+    text(`${formatDay(date)}  ·  ${name}  ·  ${range}`, 412, 40, 500, MUTED);
 
     const box = 128;
     const gap = 18;
@@ -85,7 +93,7 @@ export async function drawShareCard(
         ['Solved', `${correct}/${marks.length}`],
         ['Solve time', formatTime(ms)],
         ['Performance', String(rating)],
-        ...(rank ? [[`Rank of ${rank.players}`, `#${rank.place}`]] : []),
+        ...(rank ? [[formatPlayers(rank.players), formatPlace(rank.place)]] : []),
     ];
     const width = (SIZE - 100) / numbers.length;
     numbers.forEach(([label, value], i) => {
