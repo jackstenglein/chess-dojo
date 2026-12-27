@@ -7,7 +7,7 @@ import {
 
 /** The name and the ratings of each set, in Dojo cohort ratings. */
 export const LEVEL_TEXT: Record<DailyMixLevel, { name: string; range: string }> = {
-    easy: { name: 'Easy', range: 'Under 1400' },
+    easy: { name: 'Light', range: '0–1400' },
     medium: { name: 'Medium', range: '1400–2000' },
     hard: { name: 'Hard', range: '2000+' },
 };
@@ -42,9 +42,29 @@ export function formatPercent({ correct, total }: DailyMixScore): string {
     return total ? `${Math.round((correct / total) * 100)}%` : '–';
 }
 
+const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
+const SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
+
+/** A place as 1st, 2nd, 3rd, 4th. */
+export const formatPlace = (place: number) => `${place}${SUFFIXES[ORDINALS.select(place)] ?? 'th'}`;
+
+export const formatPlayers = (players: number) =>
+    `of ${players} ${players === 1 ? 'player' : 'players'}`;
+
+/** A result as it is shared. */
+export interface SharedResult extends Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'> {
+    /** The performance rating. */
+    rating: number;
+    /** The name of the member, or the one a visitor entered. */
+    name: string;
+    cohort?: string;
+    /** The place on the set's leaderboard, for members. */
+    rank?: { place: number; players: number };
+}
+
 /** The result as text to post anywhere. It gives nothing about the puzzles away. */
 export function shareText(
-    { marks, correct, ms }: Pick<DailyMixScorecard, 'marks' | 'correct' | 'ms'>,
+    { marks, correct, ms, rating, rank }: SharedResult,
     date: string,
     level: DailyMixLevel,
     url: string,
@@ -53,7 +73,10 @@ export function shareText(
     const half = marks.length / 2;
     return [
         `Dojo Daily Mix · ${formatDay(date)}`,
-        `${LEVEL_TEXT[level].name} ${correct}/${marks.length} · ${formatTime(ms)}`,
+        `${LEVEL_TEXT[level].name} (${LEVEL_TEXT[level].range})`,
+        `Solved ${correct}/${marks.length} in ${formatTime(ms)}`,
+        `Performance rating ${rating}`,
+        ...(rank ? [`${formatPlace(rank.place)} ${formatPlayers(rank.players)}`] : []),
         row(marks.slice(0, half)),
         row(marks.slice(half)),
         url,

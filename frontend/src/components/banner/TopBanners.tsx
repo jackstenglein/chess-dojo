@@ -1,6 +1,7 @@
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { JanuaryBanner } from '@/components/january/JanuaryBanner';
 import { isFree } from '@/database/user';
+import { usePathname } from '@/i18n/navigation';
 import {
     isSiteContentAdmin,
     SubscriptionTier,
@@ -8,6 +9,9 @@ import {
 import { Box } from '@mui/material';
 import { useEffect, useRef } from 'react';
 import { SiteBanners } from './SiteBanners';
+
+/** Pages that show visitors no banners, so that nothing comes before what they came for. */
+const NO_VISITOR_BANNERS = ['/daily'];
 
 /**
  * The live banners, right under the navbar's menu row on every page: a member's
@@ -19,6 +23,9 @@ import { SiteBanners } from './SiteBanners';
  */
 export function TopBanners() {
     const auth = useAuth();
+    // Also while sign-in is being checked, or a banner would flash by.
+    const hidden =
+        NO_VISITOR_BANNERS.includes(usePathname()) && auth.status !== AuthStatus.Authenticated;
     const ref = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -50,8 +57,12 @@ export function TopBanners() {
 
     return (
         <Box ref={ref} data-testid='top-banners'>
-            <JanuaryBanner />
-            {banners}
+            {!hidden && (
+                <>
+                    <JanuaryBanner />
+                    {banners}
+                </>
+            )}
         </Box>
     );
 }

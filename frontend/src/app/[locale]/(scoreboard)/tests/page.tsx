@@ -72,7 +72,7 @@ export default function ExamLandingPage() {
                 <ExamCard
                     name='Daily Mix'
                     description={t('allRatings')}
-                    href='/daily-mix'
+                    href='/daily'
                     icon={Today}
                     badge={<Chip label={t('beta')} color='success' />}
                 />

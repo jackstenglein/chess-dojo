@@ -122,7 +122,13 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:GetItem
+          - dynamodb:UpdateItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource: ${param:TimelineTableArn}
 
   checkDailyMix:
     handler: dailyMix.checkHandler
@@ -151,6 +157,10 @@ functions:
           path: /public/dojo-drills/daily-mix/leaderboard/{date}
           method: get
     iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
       - Effect: Allow
         Action:
           - dynamodb:Query

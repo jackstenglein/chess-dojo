@@ -30,6 +30,25 @@ export function setGuestAnswers(set: DailyMixSet) {
     }
 }
 
+const NAME_KEY = 'daily-mix-guest-name';
+
+/** Returns the name the visitor gave, or nothing if they have not been asked yet. */
+export function getGuestName(): string {
+    try {
+        return sessionStorage.getItem(NAME_KEY) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+export function setGuestName(name: string) {
+    try {
+        sessionStorage.setItem(NAME_KEY, name);
+    } catch {
+        // As with the answers, they are only asked again.
+    }
+}
+
 /** Returns how far the visitor is with the sets of the given days. */
 export function getGuestRecords(dates: string[]): DailyMixRecord[] {
     return dates

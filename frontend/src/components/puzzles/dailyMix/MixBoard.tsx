@@ -1,13 +1,11 @@
 import Board, { BoardApi, PrimitiveMove, toDests } from '@/board/Board';
 import { ChessContext } from '@/board/pgn/PgnBoard';
-import { PieceSounds } from '@/board/pgn/boardTools/underboard/settings/ViewerSettings';
-import { useBoardSound } from '@/board/sounds/useBoardSound';
 import { Chess } from '@jackstenglein/chess';
 import { DrawShape } from '@lichess-org/chessground/draw';
 import { Key } from '@lichess-org/chessground/types';
 import { Box } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
-import { useLocalStorage } from 'usehooks-ts';
+import { useMixSounds } from './mixSounds';
 
 type MoveInput = Parameters<Chess['move']>[0];
 
@@ -58,14 +56,14 @@ export function MixBoard({
 }: MixBoardProps) {
     const [chess] = useState(() => new Chess());
     const [board, setBoard] = useState<BoardApi>();
-    const [soundsEnabled] = useLocalStorage<boolean>(PieceSounds.key, PieceSounds.default);
-    const { playSound } = useBoardSound(soundsEnabled);
+    const { playMove } = useMixSounds();
     const canMove = Boolean(onPlay);
 
     useEffect(() => {
         if (!board) return;
         chess.load(fen);
         const color = chess.turn() === 'w' ? 'white' : 'black';
+        const turned = board.state.orientation !== orientation;
         // A new puzzle appears at once. Otherwise the pieces of the last one would slide and fade
         // over it. This has to be set before the position.
         board.set({ animation: { enabled: !canMove } });
@@ -81,18 +79,23 @@ export function MixBoard({
                 dests: canMove ? toDests(chess) : new Map<Key, Key[]>(),
             },
             premovable: { enabled: false },
-            drawable: { shapes: [], autoShapes: shapes },
+            drawable: { shapes: [], autoShapes: turned ? [] : shapes },
         });
         if (!canMove) board.selectSquare(null);
+        if (!turned) return;
+        // When the board is turned around, a redraw of the old one can still be waiting. It would
+        // take the shapes, and the new board would stay without them. So they come after it.
+        const frame = requestAnimationFrame(() => board.setAutoShapes(shapes));
+        return () => cancelAnimationFrame(frame);
     }, [board, chess, fen, orientation, last, shapes, canMove]);
 
     const onMove = useCallback(
         (_board: BoardApi, chess: Chess, { orig, dest, promotion }: PrimitiveMove) => {
             const move = chess.move({ from: orig, to: dest, promotion });
-            if (move) playSound(move, chess.isCheck());
+            if (move) playMove(move, chess.isCheck());
             onPlay?.(`${orig}${dest}${promotion ?? ''}`);
         },
-        [onPlay, playSound],
+        [onPlay, playMove],
     );
 
     return (

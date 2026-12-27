@@ -1,5 +1,6 @@
 'use client';
 
+import { useApi } from '@/api/Api';
 import { checkDailyMix, getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
@@ -24,31 +25,42 @@ import { ArrowBack } from '@mui/icons-material';
 import {
     Box,
     Button,
-    Card,
-    CardActionArea,
-    CardContent,
     Container,
+    GlobalStyles,
     IconButton,
-    Paper,
     Stack,
+    Theme,
     Typography,
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { formatDay, formatPercent, formatTime, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
+import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
 import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
+import { InfoDialog } from './InfoDialog';
 import { Leaderboard } from './Leaderboard';
+import { isDone, LevelTile } from './LevelTile';
+import { MixSettings } from './MixSettings';
+import { BOOK, GOLD, headingSx, numberSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
 import { PlaySet } from './PlaySet';
+import { ReadyForm } from './ReadyForm';
 import { ReviewSet } from './ReviewSet';
 
 /** How many past days are listed at first, and how many more each time. */
 const DAYS_SHOWN = 14;
 
-/** The clock of a set the way chess players write it, minutes+seconds: 10+30. */
-const CLOCK = `${DAILY_MIX_LIMIT_MS / 60_000}+${DAILY_MIX_INCREMENT_MS / 1000}`;
+/** How a set works. */
+const INSTRUCTIONS = [
+    '1 move per puzzle',
+    `${DAILY_MIX_SIZE} puzzles per set, a mix of tactical and positional`,
+    `${DAILY_MIX_LIMIT_MS / 60_000} minutes + ${DAILY_MIX_INCREMENT_MS / 1000} seconds per puzzle`,
+];
 
-const setHref = ({ date, level }: GetDailyMixSetRequest) =>
-    `/daily-mix?date=${date}&level=${level}`;
+/** A touch lighter than the other pages in the dark. The light theme stays as it is. */
+const pageStyles = (theme: Theme) => ({
+    body: theme.applyStyles('dark', { backgroundColor: '#23211f' }),
+});
+
+const setHref = ({ date, level }: GetDailyMixSetRequest) => `/daily?date=${date}&level=${level}`;
 
 /**
  * Daily Mix: three sets of 8 puzzles every day, half tactical and half positional. Which is
@@ -63,6 +75,7 @@ export function DailyMixPage() {
     const set = getDailyMixSetSchema.safeParse(Object.fromEntries(params));
     return (
         <Container maxWidth='lg' sx={{ py: { xs: 2, md: 4 } }}>
+            <GlobalStyles styles={pageStyles} />
             {set.success ? (
                 <SetView key={`${set.data.date}-${set.data.level}`} {...set.data} />
             ) : (
@@ -74,10 +87,14 @@ export function DailyMixPage() {
 
 /** Loads a set, and shows it to play or, once it is finished, to review. */
 function SetView({ date, level }: GetDailyMixSetRequest) {
-    const signedIn = useAuth().status === AuthStatus.Authenticated;
+    const { status, updateUser } = useAuth();
+    const { getUser } = useApi();
+    const signedIn = status === AuthStatus.Authenticated;
     const request = useRequest();
     const { onStart, onSuccess, onFailure } = request;
     const [set, setSet] = useState<DailyMixSet>();
+    const [ready, setReady] = useState(false);
+    const started = signedIn || ready || !!set?.answers.length;
 
     useEffect(() => {
         onStart();
@@ -98,33 +115,53 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
         (next: DailyMixSet) => {
             if (!signedIn) setGuestAnswers(next);
             setSet(next);
+            if (signedIn && next.review) {
+                // The set is now on the member's training plan. If this fails, a reload shows it.
+                getUser()
+                    .then(({ data: { customTasks, progress } }) =>
+                        updateUser({ customTasks, progress }),
+                    )
+                    .catch(() => undefined);
+            }
         },
-        [signedIn],
+        [signedIn, getUser, updateUser],
     );
 
+    const title = (
+        <Typography variant='h6' component='h1'>
+            {LEVEL_TEXT[level].name} · {formatDay(date)}
+        </Typography>
+    );
     return (
         <Stack sx={{ gap: { xs: 1.5, md: 3 } }}>
             <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
-                <IconButton component={Link} href='/daily-mix' aria-label='Back to Daily Mix'>
+                <IconButton
+                    component={Link}
+                    href={`/daily?date=${date}`}
+                    aria-label='Back to Daily Mix'
+                >
                     <ArrowBack />
                 </IconButton>
-                <Typography variant='h6' component='h1'>
-                    {LEVEL_TEXT[level].name} · {formatDay(date)}
-                </Typography>
+                {set && !set.review ? <MixSettings>{title}</MixSettings> : title}
             </Stack>
             {!set && !request.isFailure() && <LoadingPage />}
             {set &&
                 (set.review ? (
                     <ReviewSet set={set} review={set.review} />
-                ) : (
+                ) : started ? (
                     <PlaySet set={set} onAnswer={onAnswer} />
+                ) : (
+                    <ReadyForm level={level} onReady={() => setReady(true)} />
                 ))}
             <RequestSnackbar request={request} />
         </Stack>
     );
 }
 
-/** Today's sets, lifetime scores and past days. */
+/**
+ * The sets and leaderboard of a day, today unless ?date=2026-12-27 says otherwise, and lifetime
+ * scores and past days.
+ */
 function Home() {
     const signedIn = useAuth().status === AuthStatus.Authenticated;
     const request = useRequest<DailyMixHistory>();
@@ -132,7 +169,9 @@ function Home() {
     const [days, setDays] = useState(DAYS_SHOWN);
     /** Today is missing until the first day has begun. */
     const [dates] = useState(() => dailyMixDates(localDate(new Date())));
-    const today = dates.at(0);
+    const from = useSearchParams().get('date');
+    const [day, setDay] = useState(() => Math.max(0, dates.indexOf(from ?? '')));
+    const shown = dates.at(day);
     const past = dates.slice(1);
     const [guestSets] = useState(() => getGuestRecords(dates));
 
@@ -151,92 +190,118 @@ function Home() {
         sets?.find((s) => s.date === set.date && s.level === set.level);
 
     return (
-        <Stack sx={{ gap: 5 }}>
-            <Box>
-                <Typography variant='h4' component='h1' sx={{ fontWeight: 700 }}>
-                    Daily Mix
-                </Typography>
-                <Typography sx={{ color: 'text.secondary' }}>
-                    {today ? formatDay(today, true) : `Starts ${formatDay(DAILY_MIX_START, true)}`}
-                </Typography>
-                {today && (
+        <Stack
+            sx={{
+                gap: 4,
+                maxWidth: 640,
+                mx: 'auto',
+                fontFamily: BOOK,
+                fontWeight: 500,
+                fontVariantNumeric: 'lining-nums',
+                '& .MuiTypography-root': { fontFamily: BOOK, fontWeight: 500 },
+            }}
+        >
+            <Stack sx={{ gap: 1.25 }}>
+                <Stack
+                    direction='row'
+                    sx={{
+                        ...ruleSx,
+                        alignItems: 'baseline',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                        pb: 0.5,
+                    }}
+                >
+                    <Stack direction='row' sx={{ gap: 0.25 }}>
+                        <Box
+                            component='h1'
+                            sx={{
+                                ...headingSx,
+                                fontSize: 'clamp(27px, 8.4vw, 36px)',
+                                lineHeight: 1.1,
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            Daily Mix
+                        </Box>
+                        <InfoDialog />
+                    </Stack>
                     <Box
+                        aria-live='polite'
                         sx={{
-                            mt: 2,
-                            display: 'grid',
-                            gap: 2,
-                            gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
+                            fontSize: 'clamp(16px, 4.8vw, 19px)',
+                            fontStyle: 'italic',
+                            whiteSpace: 'nowrap',
                         }}
                     >
-                        {DAILY_MIX_LEVELS.map((level) => {
-                            const set = { date: today, level };
-                            const record = recordOf(set);
-                            return (
-                                <Card key={level}>
-                                    <CardActionArea component={Link} href={setHref(set)}>
-                                        <CardContent sx={{ py: 3 }}>
-                                            <Typography variant='h5' sx={{ fontWeight: 600 }}>
-                                                {LEVEL_TEXT[level].name}
-                                            </Typography>
-                                            <Typography sx={{ color: 'text.secondary', mb: 2 }}>
-                                                {LEVEL_TEXT[level].range} · {CLOCK}
-                                            </Typography>
-                                            <Typography
-                                                variant='h6'
-                                                component='p'
-                                                sx={{
-                                                    color: isDone(record)
-                                                        ? 'inherit'
-                                                        : 'primary.main',
-                                                }}
-                                            >
-                                                {statusOf(record) ?? 'Play'}
-                                            </Typography>
-                                        </CardContent>
-                                    </CardActionArea>
-                                </Card>
-                            );
-                        })}
+                        {shown ? formatDay(shown, true) : `Starts ${formatDay(DAILY_MIX_START)}`}
                     </Box>
-                )}
-            </Box>
-
-            {dates.length > 0 && <Leaderboard dates={dates} />}
+                </Stack>
+                <Box
+                    component='ul'
+                    sx={{
+                        m: 0,
+                        pl: 2.25,
+                        listStyleType: "'◆  '",
+                        '& ::marker': { fontSize: 9, color: GOLD },
+                    }}
+                >
+                    {INSTRUCTIONS.map((text) => (
+                        <Typography
+                            key={text}
+                            component='li'
+                            // Small enough for each line to fit on a narrow phone.
+                            sx={{ fontSize: 'clamp(13px, 4.15vw, 18px)', lineHeight: 1.25 }}
+                        >
+                            {text}
+                        </Typography>
+                    ))}
+                </Box>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: 1,
+                        gridTemplateColumns: 'repeat(3, 1fr)',
+                    }}
+                >
+                    {DAILY_MIX_LEVELS.map((level) => (
+                        <LevelTile
+                            key={level}
+                            level={level}
+                            record={shown ? recordOf({ date: shown, level }) : undefined}
+                            href={shown && setHref({ date: shown, level })}
+                        />
+                    ))}
+                </Box>
+                {dates.length > 0 && <Leaderboard dates={dates} day={day} onDay={setDay} />}
+            </Stack>
 
             {lifetime && lifetime.sets > 0 && (
                 <Box>
-                    <Typography variant='h5' sx={{ mb: 1.5 }}>
+                    <Box component='h2' sx={{ ...headingSx, ...ruleSx, pb: 0.5, mb: 1 }}>
                         Lifetime
-                    </Typography>
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gap: 2,
-                            gridTemplateColumns: 'repeat(2, 1fr)',
-                        }}
-                    >
-                        {DAILY_MIX_KINDS.map((kind) => (
-                            <Paper key={kind} variant='outlined' sx={{ p: 2.5 }}>
-                                <Typography sx={{ color: 'text.secondary' }}>
-                                    {KIND_TEXT[kind]}
-                                </Typography>
-                                <Typography variant='h4' component='p' sx={{ fontWeight: 700 }}>
-                                    {formatPercent(lifetime[kind])}
-                                </Typography>
-                                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                                    {lifetime[kind].correct} of {lifetime[kind].total}
-                                </Typography>
-                            </Paper>
-                        ))}
                     </Box>
+                    <Stack direction='row' sx={{ gap: 4 }}>
+                        {DAILY_MIX_KINDS.map((kind) => (
+                            <Box key={kind}>
+                                <Box sx={{ ...numberSx, fontSize: 38, lineHeight: 1.1 }}>
+                                    {formatPercent(lifetime[kind])}
+                                </Box>
+                                <Typography sx={{ fontSize: 18 }}>
+                                    {KIND_TEXT[kind]}, {lifetime[kind].correct} of{' '}
+                                    {lifetime[kind].total}
+                                </Typography>
+                            </Box>
+                        ))}
+                    </Stack>
                 </Box>
             )}
 
             {past.length > 0 && (
                 <Box>
-                    <Typography variant='h5' sx={{ mb: 1.5 }}>
+                    <Box component='h2' sx={{ ...headingSx, ...ruleSx, pb: 0.5, mb: 1 }}>
                         Past days
-                    </Typography>
+                    </Box>
                     <Stack sx={{ gap: 1 }}>
                         {past.slice(0, days).map((date) => (
                             <Box
@@ -245,31 +310,32 @@ function Home() {
                                     display: 'grid',
                                     alignItems: 'center',
                                     gap: 1,
-                                    gridTemplateColumns: '4rem repeat(3, 1fr)',
+                                    gridTemplateColumns: '3.5rem repeat(3, 1fr)',
                                 }}
                             >
-                                <Typography>{formatDay(date)}</Typography>
-                                {DAILY_MIX_LEVELS.map((level) => {
-                                    const record = recordOf({ date, level });
-                                    return (
-                                        <Button
-                                            key={level}
-                                            component={Link}
-                                            href={setHref({ date, level })}
-                                            variant={isDone(record) ? 'contained' : 'outlined'}
-                                            color={isDone(record) ? 'success' : 'inherit'}
-                                            sx={{ textTransform: 'none', px: 1 }}
-                                        >
-                                            {LEVEL_TEXT[level].name}
-                                            {record && ` ${record.correct}/${record.answered}`}
-                                        </Button>
-                                    );
-                                })}
+                                <Typography sx={{ fontSize: 18 }}>{formatDay(date)}</Typography>
+                                {DAILY_MIX_LEVELS.map((level) => (
+                                    <PastSet
+                                        key={level}
+                                        set={{ date, level }}
+                                        record={recordOf({ date, level })}
+                                    />
+                                ))}
                             </Box>
                         ))}
                     </Stack>
                     {past.length > days && (
-                        <Button sx={{ mt: 1 }} onClick={() => setDays(days + DAYS_SHOWN)}>
+                        <Button
+                            sx={{
+                                mt: 1,
+                                fontFamily: BOOK,
+                                fontSize: 17,
+                                textTransform: 'none',
+                                color: 'inherit',
+                                textDecoration: 'underline',
+                            }}
+                            onClick={() => setDays(days + DAYS_SHOWN)}
+                        >
                             Show more
                         </Button>
                     )}
@@ -280,12 +346,30 @@ function Home() {
     );
 }
 
-const isDone = (record?: DailyMixRecord) => record?.answered === DAILY_MIX_SIZE;
-
-/** How far a set is: the score and time once finished, else how many puzzles are done. */
-function statusOf(record?: DailyMixRecord): string | undefined {
-    if (!record) return undefined;
-    return isDone(record)
-        ? `${record.correct}/${DAILY_MIX_SIZE} · ${formatTime(record.ms)}`
-        : `Continue ${record.answered}/${DAILY_MIX_SIZE}`;
+/** A set of a past day: filled with its color and showing the score once it is finished. */
+function PastSet({ set, record }: { set: GetDailyMixSetRequest; record?: DailyMixRecord }) {
+    const { name } = LEVEL_TEXT[set.level];
+    const done = isDone(record);
+    const score = done && `${record?.correct}/${DAILY_MIX_SIZE}`;
+    return (
+        <Button
+            component={Link}
+            href={setHref(set)}
+            aria-label={[name, formatDay(set.date), score].filter(Boolean).join(' ')}
+            sx={{
+                height: 44,
+                minWidth: 0,
+                px: 0.5,
+                fontFamily: BOOK,
+                fontWeight: done ? 700 : 500,
+                fontVariantNumeric: 'lining-nums',
+                fontSize: 18,
+                textTransform: 'none',
+                ...(done ? paintSx(set.level) : { color: 'text.primary', borderRadius: '2px' }),
+                border: `2px solid ${PIGMENT[set.level]}`,
+            }}
+        >
+            {score || name}
+        </Button>
+    );
 }

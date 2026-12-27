@@ -1,7 +1,4 @@
-import {
-    DailyMixScorecard,
-    DailyMixSet,
-} from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
+import { DailyMixSet } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { ContentCopy, Download, IosShare } from '@mui/icons-material';
 import {
     Box,
@@ -14,7 +11,7 @@ import {
     useTheme,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { shareText } from './dailyMixText';
+import { SharedResult, shareText } from './dailyMixText';
 import { drawShareCard } from './shareCard';
 
 /** Shows a member's result as a picture to share, save or copy as text. */
@@ -24,13 +21,13 @@ export function ShareDialog({
     onClose,
 }: {
     set: Pick<DailyMixSet, 'date' | 'level'>;
-    result: DailyMixScorecard;
+    result: SharedResult;
     onClose: () => void;
 }) {
     const font = useTheme().typography.fontFamily ?? 'sans-serif';
     const [card, setCard] = useState<{ file: File; src: string }>();
     const [copied, setCopied] = useState(false);
-    const url = `${window.location.host}/daily-mix`;
+    const url = `${window.location.host.replace(/^www\./, '')}/daily`;
     const text = shareText(result, date, level, `https://${url}`);
 
     useEffect(() => {

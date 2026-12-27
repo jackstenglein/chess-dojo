@@ -10,11 +10,13 @@ import { GetDailyMixSetRequest } from '@jackstenglein/chess-dojo-common/src/dojo
 import { dynamo } from '../directoryService/database';
 
 /**
- * The name of the DynamoDB table of Daily Mix. It holds three kinds of item:
+ * The name of the DynamoDB table of Daily Mix. It holds four kinds of item:
  *
  * - `SETS` / `<date>`: the three sets of a day, made the first time someone opens one of them.
  * - `USER#<username>` / `<date>#<level>`: a member's answers to a set. The index `bySet`
  *   (setKey = `<date>#<level>`) lists everyone's.
+ * - `ACTIVITY#<username>` / `last`: the sets the member last did in a row, which are one entry in
+ *   the activity feed.
  * - `COMMENTS#<date>#<level>` / `<id>`: a comment on a set, with its reactions.
  */
 export const dailyMixTable = `${process.env.stage}-dojo-daily-mix`;
@@ -22,6 +24,11 @@ export const setKeyOf = ({ date, level }: GetDailyMixSetRequest) => `${date}#${l
 export const entryKey = (username: string, set: GetDailyMixSetRequest) => ({
     pk: { S: `USER#${username}` },
     sk: { S: setKeyOf(set) },
+});
+
+export const activityKey = (username: string) => ({
+    pk: { S: `ACTIVITY#${username}` },
+    sk: { S: 'last' },
 });
 
 export async function get<T>(key: Record<string, AttributeValue>): Promise<T | undefined> {

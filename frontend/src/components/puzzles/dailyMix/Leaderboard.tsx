@@ -1,69 +1,101 @@
 import { getDailyMixLeaderboard } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
+import { Link } from '@/components/navigation/Link';
+import Avatar from '@/profile/Avatar';
+import CohortIcon from '@/scoreboard/CohortIcon';
 import {
+    DAILY_MIX_LEVELS,
     DailyMixLeader,
     DailyMixLeaderboard,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { ChevronLeft, ChevronRight } from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    CircularProgress,
-    IconButton,
-    Paper,
-    Stack,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography,
-} from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, Stack, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { formatDay, formatTime } from './dailyMixText';
-import { Member } from './Member';
+import { formatTime, LEVEL_TEXT } from './dailyMixText';
+import { DayPicker } from './DayPicker';
+import { dayStats } from './dayStats';
+import { DayTally } from './DayTally';
+import { BOOK, headingSx, numberSx, RUBRIC, vellumSx } from './oldWorld';
+
+/** The leaderboards of a day. */
+const BOARDS = ['overall', ...DAILY_MIX_LEVELS] as const;
+type Board = (typeof BOARDS)[number];
+
+/** How often today's scores are loaded again. */
+const REFRESH_MS = 60_000;
 
 /** How many members are listed at first. */
 const LEADERS_SHOWN = 10;
 
 /**
- * The best scores of a day, over all its sets.
+ * The best performances of a day.
  * @param dates The days to choose from, newest first.
+ * @param day The index of the day shown. It is the one the whole page shows.
  */
-export function Leaderboard({ dates }: { dates: string[] }) {
-    const [day, setDay] = useState(0);
+export function Leaderboard({
+    dates,
+    day,
+    onDay,
+}: {
+    dates: string[];
+    day: number;
+    onDay: (day: number) => void;
+}) {
+    const [board, setBoard] = useState<Board>('overall');
     return (
-        <Box>
-            <Stack direction='row' sx={{ alignItems: 'center', mb: 1.5 }}>
-                <Typography variant='h5' sx={{ flexGrow: 1 }}>
+        <Box
+            sx={{
+                ...vellumSx,
+                px: 2,
+                pt: 1,
+                pb: 1.5,
+                fontFamily: BOOK,
+                fontWeight: 500,
+                fontVariantNumeric: 'lining-nums',
+                '& .MuiTypography-root, & .MuiButton-root': { fontFamily: BOOK, fontWeight: 500 },
+                '& .MuiTypography-body1': { fontSize: 18 },
+                '& .MuiTypography-caption': { fontSize: 14.5 },
+                '& .MuiButton-root': { color: 'inherit' },
+            }}
+        >
+            <Stack direction='row' sx={{ alignItems: 'center', minHeight: 40 }}>
+                <Box
+                    component='h2'
+                    sx={{ ...headingSx, flexGrow: 1, fontSize: 'clamp(19px, 5.9vw, 23px)' }}
+                >
                     Leaderboard
-                </Typography>
-                <IconButton
-                    aria-label='Day before'
-                    disabled={day === dates.length - 1}
-                    onClick={() => setDay(day + 1)}
-                >
-                    <ChevronLeft />
-                </IconButton>
-                <Typography sx={{ minWidth: '4rem', textAlign: 'center' }}>
-                    {formatDay(dates[day])}
-                </Typography>
-                <IconButton
-                    aria-label='Day after'
-                    disabled={day === 0}
-                    onClick={() => setDay(day - 1)}
-                >
-                    <ChevronRight />
-                </IconButton>
+                </Box>
+                {dates.length > 1 && <DayPicker dates={dates} day={day} onDay={onDay} />}
             </Stack>
-            <DayLeaders key={dates[day]} date={dates[day]} />
+            <Stack direction='row' sx={{ gap: { xs: 2, sm: 2.5 }, mb: 0.5 }}>
+                {BOARDS.map((b) => (
+                    <ButtonBase
+                        key={b}
+                        aria-pressed={b === board}
+                        onClick={() => setBoard(b)}
+                        sx={{
+                            minHeight: 32,
+                            fontFamily: BOOK,
+                            fontSize: 18,
+                            fontWeight: 500,
+                            borderBottom: '2px solid transparent',
+                            ...(b === board && { color: RUBRIC, borderBottomColor: RUBRIC }),
+                        }}
+                    >
+                        {b === 'overall' ? 'Overall' : LEVEL_TEXT[b].name}
+                    </ButtonBase>
+                ))}
+            </Stack>
+            <DayLeaders key={dates[day]} date={dates[day]} live={day === 0} board={board} />
         </Box>
     );
 }
 
-function DayLeaders({ date }: { date: string }) {
+/**
+ * The best of a day: over all three sets, or on one of them.
+ * @param live Whether the day is still going on, so that its scores keep coming in.
+ */
+function DayLeaders({ date, live, board }: { date: string; live: boolean; board: Board }) {
     const { user } = useAuth();
     const request = useRequest<DailyMixLeaderboard>();
     const { onStart, onSuccess, onFailure } = request;
@@ -76,14 +108,38 @@ function DayLeaders({ date }: { date: string }) {
             .catch(onFailure);
     }, [date, onStart, onSuccess, onFailure]);
 
-    const leaders = request.data?.leaders;
+    useEffect(() => {
+        if (!live) return;
+        const timer = setInterval(() => {
+            if (document.hidden) return;
+            getDailyMixLeaderboard({ date })
+                .then(({ data }) => onSuccess(data))
+                // The scores from before stay, and the next try is a minute away.
+                .catch(() => undefined);
+        }, REFRESH_MS);
+        return () => clearInterval(timer);
+    }, [date, live, onSuccess]);
+
+    const { data } = request;
+    const leaders = board === 'overall' ? data?.leaders : data?.sets[board];
+    const finished = data && (board === 'overall' ? Object.values(data.sets).flat() : leaders);
+    const tally = !!finished?.length && <DayTally key={board} stats={dayStats(finished)} />;
     if (!leaders?.length) {
         return (
-            <Paper variant='outlined' sx={{ p: 3, textAlign: 'center' }}>
-                {leaders && <Typography color='text.secondary'>No scores yet</Typography>}
-                {!leaders && !request.isFailure() && <CircularProgress size={24} />}
-                <RequestSnackbar request={request} />
-            </Paper>
+            <>
+                {tally}
+                <Box sx={{ minHeight: 150, display: 'grid', placeItems: 'center' }}>
+                    {leaders && (
+                        <Typography sx={{ fontStyle: 'italic' }}>
+                            {tally ? 'No one has finished all three yet' : 'No scores yet'}
+                        </Typography>
+                    )}
+                    {!leaders && !request.isFailure() && (
+                        <CircularProgress size={24} color='inherit' />
+                    )}
+                    <RequestSnackbar request={request} />
+                </Box>
+            </>
         );
     }
 
@@ -93,53 +149,108 @@ function DayLeaders({ date }: { date: string }) {
     const mine = all ? undefined : ranked.slice(LEADERS_SHOWN).find(isUser(user?.username));
     return (
         <>
-            <TableContainer component={Paper} variant='outlined'>
-                <Table
-                    size='small'
-                    aria-label='Leaderboard'
-                    sx={{ '& th, & td': { px: { xs: 1, sm: 2 } } }}
-                >
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={{ width: 40 }} />
-                            <TableCell />
-                            <TableCell align='right'>Score</TableCell>
-                            <TableCell align='right'>Correct</TableCell>
-                            <TableCell align='right'>Time</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {[...shown, ...(mine ? [mine] : [])].map((leader) => (
-                            <TableRow
-                                key={leader.username}
-                                selected={isUser(user?.username)(leader)}
-                                sx={{ fontVariantNumeric: 'tabular-nums' }}
+            {tally}
+            <Box
+                component='ol'
+                aria-label='Leaderboard'
+                sx={{ m: 0, mt: 1, p: 0, borderTop: '4px double', listStyle: 'none' }}
+            >
+                {[...shown, ...(mine ? [mine] : [])].map((leader) => {
+                    const me = isUser(user?.username)(leader);
+                    return (
+                        <Stack
+                            key={leader.username}
+                            component='li'
+                            direction='row'
+                            sx={{
+                                alignItems: 'center',
+                                minHeight: 38,
+                                gap: { xs: 0.75, sm: 1.25 },
+                                '&:not(:first-of-type)': {
+                                    borderTop: '1px solid rgba(42, 28, 16, 0.3)',
+                                },
+                                ...(me && {
+                                    bgcolor: 'rgba(150, 39, 26, 0.12)',
+                                }),
+                            }}
+                        >
+                            <Box
+                                sx={{
+                                    ...numberSx,
+                                    flexShrink: 0,
+                                    minWidth: 20,
+                                    textAlign: 'center',
+                                    fontSize: 20,
+                                    color: leader.rank > 3 ? undefined : RUBRIC,
+                                }}
                             >
-                                <TableCell sx={{ color: 'text.secondary' }}>
-                                    {leader.rank}
-                                </TableCell>
-                                <TableCell>
-                                    <Member member={leader} />
-                                </TableCell>
-                                <TableCell align='right' sx={{ fontWeight: 700 }}>
-                                    {leader.points}
-                                </TableCell>
-                                <TableCell align='right'>
-                                    {leader.correct}/{leader.total}
-                                </TableCell>
-                                <TableCell align='right'>{formatTime(leader.ms)}</TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </TableContainer>
+                                {leader.rank}
+                            </Box>
+                            {/* On a phone the room goes to the name. */}
+                            <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+                                <Avatar
+                                    username={leader.username}
+                                    displayName={leader.displayName}
+                                    size={26}
+                                />
+                            </Box>
+                            <Typography noWrap sx={{ lineHeight: 1.3 }}>
+                                {/* Profiles are for members, so visitors get no link. */}
+                                {user ? (
+                                    <Link
+                                        href={`/profile/${leader.username}`}
+                                        color='inherit'
+                                        underline='hover'
+                                    >
+                                        {leader.displayName}
+                                    </Link>
+                                ) : (
+                                    leader.displayName
+                                )}
+                            </Typography>
+                            <Box sx={{ flexGrow: 1 }} />
+                            <Box sx={{ display: 'flex', flexShrink: 0, width: 20 }}>
+                                <CohortIcon cohort={leader.cohort} size={20} />
+                            </Box>
+                            <Box sx={{ ...detailSx, minWidth: '2.6em' }}>
+                                {leader.correct}/{leader.total}
+                            </Box>
+                            <Box sx={{ ...detailSx, minWidth: '2.6em' }}>
+                                {formatTime(leader.ms)}
+                            </Box>
+                            <Box
+                                sx={{
+                                    ...numberSx,
+                                    flexShrink: 0,
+                                    minWidth: 44,
+                                    fontSize: 20,
+                                    textAlign: 'right',
+                                }}
+                            >
+                                {leader.rating}
+                            </Box>
+                        </Stack>
+                    );
+                })}
+            </Box>
             {!all && leaders.length > LEADERS_SHOWN && (
-                <Button sx={{ mt: 1 }} onClick={() => setAll(true)}>
+                <Button
+                    sx={{ mt: 1, fontSize: 17, textTransform: 'none', textDecoration: 'underline' }}
+                    onClick={() => setAll(true)}
+                >
                     Show all
                 </Button>
             )}
         </>
     );
 }
+
+/** The score and the time in a row. */
+const detailSx = {
+    flexShrink: 0,
+    textAlign: 'right',
+    fontSize: 16,
+    fontVariantNumeric: 'lining-nums tabular-nums',
+} as const;
 
 const isUser = (username?: string) => (leader: DailyMixLeader) => leader.username === username;

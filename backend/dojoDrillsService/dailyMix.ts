@@ -9,6 +9,7 @@ import {
     checkDailyMixSchema,
     DAILY_MIX_LEVELS,
     DAILY_MIX_SIZE,
+    DailyMixLeaderboard,
     getDailyMixLeaderboardSchema,
     GetDailyMixSetRequest,
     getDailyMixSetSchema,
@@ -24,10 +25,11 @@ import {
     success,
 } from '../directoryService/api';
 import { dynamo, getUser } from '../directoryService/database';
+import { logActivity } from './dailyMixActivity';
 import {
     applyLimit,
     buildHistory,
-    buildLeaderboard,
+    buildLeaderboards,
     drawSets,
     judge,
     StoredAnswer,
@@ -191,6 +193,12 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
                 }),
             );
             mine = output.Attributes && (unmarshall(output.Attributes) as StoredEntry);
+            // Only the answer that finishes the set gets here with all of them.
+            if (mine && mine.answers.length >= DAILY_MIX_SIZE) {
+                await logActivity(user, mine).catch((err: unknown) =>
+                    console.error('Failed to log Daily Mix activity: ', err),
+                );
+            }
         } catch (err) {
             if (!(err instanceof ConditionalCheckFailedException)) throw err;
             // Already answered, for example in another tab: what is saved counts.
@@ -225,16 +233,20 @@ export const checkHandler: APIGatewayProxyHandlerV2 = async (event) => {
 };
 
 /**
- * Handles GET /public/dojo-drills/daily-mix/leaderboard/{date}. Returns the best scores of a day.
+ * Handles GET /public/dojo-drills/daily-mix/leaderboard/{date}. Returns the best scores of a day,
+ * for each set and over all three.
  * @param event The API Gateway proxy event.
  */
 export const leaderboardHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         const { date } = parsePathParameters(event, getDailyMixLeaderboardSchema);
-        const entries = await Promise.all(
-            DAILY_MIX_LEVELS.map((level) => getEntries({ date, level })),
-        );
-        return success({ leaders: buildLeaderboard(entries.flat()) });
+        const [saved, ...entries] = await Promise.all([
+            get<{ sets: StoredSets }>({ pk: { S: SETS }, sk: { S: date } }),
+            ...DAILY_MIX_LEVELS.map((level) => getEntries({ date, level })),
+        ]);
+        // Without sets, nobody has opened the day yet.
+        const none: DailyMixLeaderboard = { leaders: [], sets: { easy: [], medium: [], hard: [] } };
+        return success(saved ? buildLeaderboards(entries.flat(), saved.sets) : none);
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }
