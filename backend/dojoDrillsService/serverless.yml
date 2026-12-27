@@ -1,6 +1,6 @@
 # Deploys the Dojo Drills backend: records how members use Dojo Drills
 # (frontend/public/static/dojo-drills) and adds it up for /admin/dojo-drills. Also holds Daily Mix:
-# the puzzle sets of each day and how members did on them.
+# the puzzle sets of each day, how members did on them and their comments.
 
 service: chess-dojo-drills
 
@@ -155,6 +155,80 @@ functions:
         Action:
           - dynamodb:Query
         Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  listDailyMixComments:
+    handler: dailyMixComments.listHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/comments/{date}/{level}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+
+  createDailyMixComment:
+    handler: dailyMixComments.createHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/comments
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  reactToDailyMixComment:
+    handler: dailyMixComments.reactHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/comments/reactions
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  deleteDailyMixComment:
+    handler: dailyMixComments.deleteHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/comments/{date}/{level}/{id}
+          method: delete
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:DeleteItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
 
 resources:
   Conditions:

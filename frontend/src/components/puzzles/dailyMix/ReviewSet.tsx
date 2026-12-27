@@ -22,6 +22,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useMemo, useState } from 'react';
+import { Comments } from './Comments';
 import { formatTime, KIND_TEXT } from './dailyMixText';
 import { Marks } from './Marks';
 import { Member } from './Member';
@@ -93,6 +94,7 @@ export function ReviewSet({
             </Box>
 
             <Results results={review.results} username={user?.username} />
+            <Comments set={set} />
         </Stack>
     );
 }

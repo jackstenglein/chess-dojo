@@ -1,11 +1,6 @@
 import {
-    AttributeValue,
     ConditionalCheckFailedException,
-    GetItemCommand,
     PutItemCommand,
-    QueryCommand,
-    QueryCommandInput,
-    QueryCommandOutput,
     UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
@@ -40,41 +35,9 @@ import {
     StoredSets,
     viewSet,
 } from './dailyMixCore';
+import { dailyMixTable, entryKey, get, query, setKeyOf } from './dailyMixTable';
 
-/**
- * The name of the DynamoDB table of Daily Mix. It holds two kinds of item:
- *
- * - `SETS` / `<date>`: the three sets of a day, made the first time someone opens one of them.
- * - `USER#<username>` / `<date>#<level>`: a member's answers to a set. The index `bySet`
- *   (setKey = `<date>#<level>`) lists everyone's.
- */
-const dailyMixTable = `${process.env.stage}-dojo-daily-mix`;
 const SETS = 'SETS';
-const setKeyOf = ({ date, level }: GetDailyMixSetRequest) => `${date}#${level}`;
-const entryKey = (username: string, set: GetDailyMixSetRequest) => ({
-    pk: { S: `USER#${username}` },
-    sk: { S: setKeyOf(set) },
-});
-
-async function get<T>(key: Record<string, AttributeValue>): Promise<T | undefined> {
-    const output = await dynamo.send(
-        new GetItemCommand({ TableName: dailyMixTable, Key: key, ConsistentRead: true }),
-    );
-    return output.Item && (unmarshall(output.Item) as T);
-}
-
-async function query<T>(input: Omit<QueryCommandInput, 'TableName'>): Promise<T[]> {
-    const items: T[] = [];
-    let startKey: QueryCommandOutput['LastEvaluatedKey'];
-    do {
-        const output: QueryCommandOutput = await dynamo.send(
-            new QueryCommand({ ...input, TableName: dailyMixTable, ExclusiveStartKey: startKey }),
-        );
-        for (const item of output.Items ?? []) items.push(unmarshall(item) as T);
-        startKey = output.LastEvaluatedKey;
-    } while (startKey);
-    return items;
-}
 
 /** Returns the sets of a day. The first time, they are drawn and saved, so everyone gets the same. */
 async function getSets(date: string): Promise<StoredSets> {

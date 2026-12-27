@@ -11,6 +11,12 @@ import {
     GetDailyMixLeaderboardRequest,
     GetDailyMixSetRequest,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
+import {
+    CreateDailyMixCommentRequest,
+    DailyMixComment,
+    DeleteDailyMixCommentRequest,
+    ReactToDailyMixCommentRequest,
+} from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixComments';
 import { AxiosResponse } from 'axios';
 import { axiosService } from './axiosService';
 
@@ -71,5 +77,46 @@ export function getDailyMixLeaderboard({
     return axiosService.get<DailyMixLeaderboard>(
         `/public/dojo-drills/daily-mix/leaderboard/${date}`,
         { functionName: 'getDailyMixLeaderboard' },
+    );
+}
+
+/** Returns the comments on a set of Daily Mix, best first. */
+export function listDailyMixComments({
+    date,
+    level,
+}: GetDailyMixSetRequest): Promise<AxiosResponse<{ comments: DailyMixComment[] }>> {
+    return axiosService.get<{ comments: DailyMixComment[] }>(
+        `/public/dojo-drills/daily-mix/comments/${date}/${level}`,
+        { functionName: 'listDailyMixComments' },
+    );
+}
+
+/** Adds a comment to a set the member has finished, and returns it. */
+export function createDailyMixComment(
+    request: CreateDailyMixCommentRequest,
+): Promise<AxiosResponse<DailyMixComment>> {
+    return axiosService.post<DailyMixComment>('/dojo-drills/daily-mix/comments', request, {
+        functionName: 'createDailyMixComment',
+    });
+}
+
+/** Saves the member's upvote and reactions to a comment, and returns the comment. */
+export function reactToDailyMixComment(
+    request: ReactToDailyMixCommentRequest,
+): Promise<AxiosResponse<DailyMixComment>> {
+    return axiosService.put<DailyMixComment>('/dojo-drills/daily-mix/comments/reactions', request, {
+        functionName: 'reactToDailyMixComment',
+    });
+}
+
+/** Deletes a comment. */
+export function deleteDailyMixComment({
+    date,
+    level,
+    id,
+}: DeleteDailyMixCommentRequest): Promise<AxiosResponse<{ id: string }>> {
+    return axiosService.delete<{ id: string }>(
+        `/dojo-drills/daily-mix/comments/${date}/${level}/${id}`,
+        { functionName: 'deleteDailyMixComment' },
     );
 }
