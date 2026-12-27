@@ -182,7 +182,7 @@ body.home .chip,body.home .back,body:not(.home) #stats,body.anl #how,body.fin:no
 @media(hover:hover){.node:not(.sel):hover{background:#333336}.node.done:not(.sel):hover{background:rgba(139,61,255,.4)}}
 body.home .topbar{border-color:transparent}body.home .mute{padding:12px}@media(max-width:380px){body.home .mute{padding:12px 7px}}
 #home .hero{flex:none;width:100%;min-height:clamp(52px,7.2vh,62px);margin:clamp(12px,2.600vh,34px) 0 0;border-radius:16px;justify-content:center;gap:10px;font:600 21px var(--display);background:#9356da;color:#fff;box-shadow:none;transition:transform .12s}#home .hero:active{transform:scale(.975)}.hero svg{width:24px;height:24px;margin-left:-6px;fill:currentColor}
-.pips[hidden]{display:none}#home .go{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none;margin-top:clamp(12px,2.600vh,34px)}#home .go .btn{width:auto;margin:0;padding:0 8px;min-width:0;justify-content:center;border-radius:16px;font:600 20px var(--display);white-space:nowrap}@media(max-width:420px){#home .go .btn{font-size:18px}}@media(max-height:600px){#home .go{margin-top:10px}}
+.pips[hidden]{display:none}#home .go{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none;margin-top:clamp(12px,2.600vh,34px)}#home .go .btn{width:auto;margin:0;padding:0 8px;min-width:0;justify-content:center;border-radius:16px;font:600 20px var(--display);white-space:nowrap;gap:4px;background:#9356da;box-shadow:inset 0 1px 0 #ffffff40,inset 0 -4px 0 #00000038}#home .go svg{width:22px;height:22px;margin-left:-6px;flex:none;fill:currentColor}#home .go .btn:active{transform:scale(.97)}@media(max-width:420px){#home .go .btn{font-size:18px}}@media(max-width:350px){#home .go .btn{font-size:16px;gap:2px}#home .go svg{width:18px;height:18px;margin-left:-4px}}@media(max-height:600px){#home .go{margin-top:10px}}
 @media(hover:hover){#home .hero:hover{filter:brightness(1.08)}}
 @media(max-height:690px){.mine-h{font-size:0;margin:14px 0 0}}@media(max-width:600px) and (min-height:500px){#home .dash{flex:1 1 auto;max-height:250px;grid-auto-rows:1fr}#home:not([hidden]){padding-bottom:10px}#home .hero{min-height:clamp(54px,8vh,68px)}.dash b{font-size:clamp(20px,5.7vw,26px)}.dash span{min-height:clamp(23px,6.6vw,30px)}}@media(max-height:620px){.name{font-size:28px}.mine-h{font-size:0;margin:14px 0 0}.dash{gap:7px}.dash button{min-height:clamp(46px,10.4vh,64px);padding-block:4px;gap:1px}.dash svg{height:19px}.dash b{font-size:19px}}
 @media(max-height:600px){.mine-h{margin-top:9px}.dash button{min-height:43px;padding-block:2px}.dash b{font-size:17px}#home .hero{min-height:46px;margin-top:10px;font-size:18px}.pick .arrow{width:38px;height:38px}.name{min-height:38px}.lvl{margin-top:4px}.stages{margin-bottom:6px}}
@@ -6478,6 +6478,7 @@ const ICON={top:svg('<path d="M3 19 9.500 7l4 7 2.500-4 5 9z"/>'),fast:svg('<pat
 let homeLv=0;
 // The set Play starts in a level: the first one not cleared, then the first that isn't perfect.
 // After a jump ahead (pushUp) it starts looking from there, so the easy sets left behind come last.
+const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>';
 function nextIn(R,n){const N=SETS[n].length,go=pushOf().go,from=go&&go.n===n?go.k-1:0;for(const want of ["cleared","perfect"])for(let i=0;i<N;i++){const k=(from+i)%N+1;if(!(R[n+"-"+k]||{})[want])return k}return 0}
 // Too easy? A new set with no help and no misses counts 1 if it was also quick, a half if not. At 1 the next stage is offered, at 2 the next level.
 // Anything less than that starts the count over. Kept per drill: n = level, run = the count, go = where the last jump led.
@@ -6507,7 +6508,7 @@ function renderHome(from){
       return`<button class="node${st?" done":""}" data-k="${k}" aria-label="Set ${k}${st?`, cleared, ${st} of 3 stars`:""}">${k}${st?`<small>${"★".repeat(st)}</small>`:""}</button>`}).join("")}</section>`).join("")}</div>`;
   if(!home.querySelector(".dash"))home.innerHTML=`
     <div class="pick"><button class="arrow" data-step="-1" aria-label="Previous level">${svg('<path d="m15 5-7 7 7 7"/>')}</button><h1 class="name" aria-live="polite"></h1><button class="arrow" data-step="1" aria-label="Next level">${svg('<path d="m9 5 7 7-7 7"/>')}</button></div>
-    <div class="lvl"></div><div class="go"><button class="btn one" data-one>Solve One</button><button class="btn primary hero"></button></div><h2 class="mine-h">Your stats</h2><div class="dash"></div>`;
+    <div class="lvl"></div><div class="go"><button class="btn primary one" data-one>${PLAY}Solve 1</button><button class="btn primary hero"></button></div><h2 class="mine-h">Your stats</h2><div class="dash"></div>`;
   $("gear").hidden=drill!=="puzzles";$("brand").textContent=DRILLS[drill].name;home.querySelector(".name").innerHTML=`Level ${n}<small>${RANGE[n-1]}</small>`;
   home.querySelector('[data-step="-1"]').disabled=n===LV[0];home.querySelector('[data-step="1"]').disabled=n===LV.at(-1);
   const tile=(icon,v,l,unit="",cls="")=>`<button class="${cls}" data-stats aria-label="${l}: ${v} ${unit}. All stats"><span>${icon}<b${(v+unit).length>5?` class="long"`:""}>${v}${unit&&`<u>${unit}</u>`}</b></span><small>${l}</small></button>`,B=bests(R,T);
@@ -6522,7 +6523,7 @@ function sizeSets(){const g=$("home").querySelector(".rung-sets");if(!g||$("home
 addEventListener("resize",sizeSets);
 function pickSet(k){selSet=k;const h=$("home"),b=h.querySelector(".hero"),cont=S.live&&S.mode.d===drill&&S.mode.n===homeLv&&S.mode.k===k;
   for(const e of h.querySelectorAll(".node")){const on=+e.dataset.k===k;e.classList.toggle("sel",on);e.setAttribute("aria-pressed",on)}
-  b.dataset.go=cont?"resume":homeLv+"-"+k;b.textContent=cont?"Continue Set":"Solve Set";b.setAttribute("aria-label",`${b.textContent} ${k}`)}
+  b.dataset.go=cont?"resume":homeLv+"-"+k;b.innerHTML=PLAY+(cont?"Continue Set":"Solve Set");b.setAttribute("aria-label",`${b.textContent} ${k}`)}
 function toLevel(n){if(!LV.includes(n)||n===homeLv)return;const d=n>homeLv?"r":"l";homeLv=n;selSet=0;renderHome(d)}
 const statList=(cls,rows)=>`<dl class="${cls}">${rows.map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 function openSheet(title,html){const d=$("sheet");d.innerHTML=`<header><h2 id="sheetT">${title}</h2><button data-close aria-label="Close">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button></header>${html}`;d.showModal()}
