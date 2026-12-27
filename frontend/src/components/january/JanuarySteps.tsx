@@ -24,11 +24,13 @@ import { MEMBER_COHORT_LINE, MEMBER_STEPS, SEMINAR_COPY } from './content';
 import {
     formatSeminarDay,
     formatSeminarTime,
+    hasSeminarEnded,
     JANUARY_SEMINARS,
     JanuarySeminar,
     seminarGoogleCalendarUrl,
     seminarIcs,
 } from './promo';
+import { useJanuaryNow } from './useJanuaryNow';
 
 export const SEMINARS_ELEMENT_ID = 'seminars';
 
@@ -106,11 +108,13 @@ function SeminarCard({
     seminar,
     background,
     timeZone,
+    ended,
     onAction,
 }: {
     seminar: JanuarySeminar;
     background: string;
     timeZone: string;
+    ended: boolean;
     onAction: (action: SeminarAction) => void;
 }) {
     return (
@@ -132,18 +136,20 @@ function SeminarCard({
                     {seminar.minutes} minutes with {seminar.host}. Shown in your time,{' '}
                     {timeZone.replace(/_/g, ' ')}.
                 </Typography>
-                <Button
-                    component='a'
-                    href={seminar.meetUrl}
-                    target='_blank'
-                    rel='noopener'
-                    onClick={() => onAction('meet')}
-                    variant='contained'
-                    startIcon={<Videocam />}
-                    sx={{ mt: 2, minHeight: 44 }}
-                >
-                    Join on Google Meet
-                </Button>
+                {!ended && (
+                    <Button
+                        component='a'
+                        href={seminar.meetUrl}
+                        target='_blank'
+                        rel='noopener'
+                        onClick={() => onAction('meet')}
+                        variant='contained'
+                        startIcon={<Videocam />}
+                        sx={{ mt: 2, minHeight: 44 }}
+                    >
+                        Join on Google Meet
+                    </Button>
+                )}
                 <Stack direction='row' sx={{ mt: 1, gap: 1, flexWrap: 'wrap' }}>
                     <Button
                         component='a'
@@ -182,6 +188,7 @@ export function JanuarySeminars({
     onSeminarAction: (action: SeminarAction) => void;
 }) {
     const timeZone = useTimeZone();
+    const now = useJanuaryNow();
 
     return (
         <Section
@@ -206,6 +213,7 @@ export function JanuarySeminars({
                         seminar={seminar}
                         background={THUMBNAIL_BACKGROUNDS[index % THUMBNAIL_BACKGROUNDS.length]}
                         timeZone={timeZone}
+                        ended={!!now && hasSeminarEnded(seminar, now)}
                         onAction={onSeminarAction}
                     />
                 ))}

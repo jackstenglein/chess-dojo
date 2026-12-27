@@ -184,6 +184,10 @@ export function getJanuaryNote(
     }
 }
 
+export function hasSeminarEnded(seminar: JanuarySeminar, now: Date): boolean {
+    return now.getTime() >= Date.parse(seminar.startsAt) + seminar.minutes * 60_000;
+}
+
 /** Formats a seminar's start in the viewer's own time zone, e.g. "Mon, Jan 4, 4:00 PM". */
 export function formatSeminarTime(seminar: JanuarySeminar, timeZone?: string): string {
     return new Intl.DateTimeFormat('en-US', {
