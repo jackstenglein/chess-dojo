@@ -135,7 +135,7 @@
         "typescript": "^6.0.3",
         "typescript-eslint": "catalog:",
         "use-intl": "^4.16.2",
-        "vite": "^8.4.0",
+        "vite": "^8.4.6",
         "vitest": "catalog:",
         "zod-validation-error": "^5.0.1"
     }
