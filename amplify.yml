@@ -11,18 +11,32 @@ applications:
             - node --version
             - pnpm --version
             - pnpm config set store-dir .pnpm-store
-            # Amplify needs next as a real folder in node_modules, not a pnpm symlink.
+            # Amplify packages from frontend/node_modules and cannot follow pnpm's
+            # isolated .pnpm layout. Hoist once, then put a real next directory in
+            # the app. Keep a single copy so TypeScript does not see two Next types.
             - pnpm install --frozen-lockfile --config.node-linker=hoisted --filter "frontend..."
+            - rm -rf node_modules/next
+            - cp -R ../node_modules/next node_modules/next
+            - rm -rf ../node_modules/next
+            - ln -sfn ../frontend/node_modules/next ../node_modules/next
+            # These packages are imported by relative node_modules paths in the app.
+            - rm -rf node_modules/next-navigation-guard node_modules/@lichess-org/chessground
+            - mkdir -p node_modules/@lichess-org
+            - cp -R ../node_modules/next-navigation-guard node_modules/next-navigation-guard
+            - cp -R ../node_modules/@lichess-org/chessground node_modules/@lichess-org/chessground
         build:
           commands:
             - pwd
             # Server-side code only sees the Amplify variables written to .env.production.
             - if [ -n "$LICHESS_API_TOKEN" ]; then printf '\nLICHESS_API_TOKEN=%s\n' "$LICHESS_API_TOKEN" >> .env.production; fi
-            - pnpm build:$AMPLIFY_ENV
+            # pnpm run would otherwise reinstall all workspace packages with the
+            # default isolated linker and replace next with a .pnpm symlink.
+            - pnpm --config.verify-deps-before-run=false build:$AMPLIFY_ENV
             # Server source maps are not used at runtime and push the SSR
             # bundle over Amplify's 220 MiB limit.
             - find .next/server -type f -name '*.map' -delete
       artifacts:
+        # appRoot is frontend, so this is frontend/.next. Do not add node_modules.
         baseDirectory: .next
         files:
           - '**/*'
