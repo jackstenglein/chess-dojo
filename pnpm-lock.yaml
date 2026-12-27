@@ -46,8 +46,8 @@ catalogs:
       specifier: ^2.31.0
       version: 2.31.0
     prettier:
-      specifier: ^3.10.1
-      version: 3.10.1
+      specifier: ^3.10.3
+      version: 3.10.3
     prettier-plugin-organize-imports:
       specifier: ^4.3.0
       version: 4.3.0
@@ -205,10 +205,10 @@ importers:
         version: 0.28.2
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.10.1)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       serverless-esbuild:
         specifier: ^1.57.2
         version: 1.57.2(esbuild@0.28.2)
@@ -263,10 +263,10 @@ importers:
         version: 2.7.0
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.10.1)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       typescript-eslint:
         specifier: 'catalog:'
         version: 8.70.1(eslint@10.11.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
@@ -522,10 +522,10 @@ importers:
         version: 18.0.0(supports-color@7.2.0)
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.10.1)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       serve:
         specifier: ^14.2.5
         version: 14.2.6(supports-color@8.1.1)
@@ -6314,8 +6314,8 @@ packages:
       vue-tsc:
         optional: true
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -14649,12 +14649,12 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-organize-imports@4.3.0(prettier@3.10.1)(typescript@6.0.3):
+  prettier-plugin-organize-imports@4.3.0(prettier@3.10.3)(typescript@6.0.3):
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.3
       typescript: 6.0.3
 
-  prettier@3.10.1: {}
+  prettier@3.10.3: {}
 
   pretty-format@27.5.1:
     dependencies:
