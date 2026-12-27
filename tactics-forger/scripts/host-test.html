@@ -44,6 +44,7 @@ window.addEventListener('message', (e) => {
     if (b.removed) server.removed.push({ puzzleId: b.puzzleId, key: b.key, rating: b.rating, removedAt: new Date().toISOString(), removedBy: 'me' });
     return reply({ ok: true });
   }
+  if (m.type === 'logTime') { (server.time ??= []).push(m.body); return reply({ ok: true }); }
   if (m.type === 'following') return reply({ ok: true, data: ['ana'] });
   if (m.type === 'feed') {
     const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
