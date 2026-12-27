@@ -94,6 +94,11 @@ export interface PgnBoardSlots {
     pgnFooter?: JSX.Element;
     /** Shown over the middle of the PGN panel, halfway down it. It does not catch clicks. */
     overPgnText?: JSX.Element;
+    /**
+     * Shown under the board in BoardButtons, in the same place as the game owner's
+     * StatusIcon (autosave cloud). Used when there is no Game (e.g. openings editor).
+     */
+    boardStatus?: JSX.Element;
 }
 
 export interface PgnBoardSlotProps {

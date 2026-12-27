@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/dynamodb"
@@ -144,6 +145,14 @@ func (repo *dynamoRepository) scan(input *dynamodb.ScanInput, startKey string, o
 // batchWriteObjects inserts the provided objects into the provided table. The number of successfully inserted
 // objects is returned.
 func batchWriteObjects[T any](repo *dynamoRepository, objects []T, tableName string, opts ...func(object T, item map[string]*dynamodb.AttributeValue)) (int, error) {
+	return batchWriteObjectsWith(repo, objects, tableName, repo.batchWrite, opts...)
+}
+
+func batchWriteObjectsWithRetry[T any](repo *dynamoRepository, objects []T, tableName string, opts ...func(object T, item map[string]*dynamodb.AttributeValue)) (int, error) {
+	return batchWriteObjectsWith(repo, objects, tableName, repo.batchWriteWithRetry, opts...)
+}
+
+func batchWriteObjectsWith[T any](repo *dynamoRepository, objects []T, tableName string, write func([]*dynamodb.WriteRequest, string) error, opts ...func(object T, item map[string]*dynamodb.AttributeValue)) (int, error) {
 	var putRequests []*dynamodb.WriteRequest
 	updated := 0
 
@@ -165,7 +174,7 @@ func batchWriteObjects[T any](repo *dynamoRepository, objects []T, tableName str
 		putRequests = append(putRequests, req)
 
 		if len(putRequests) == 25 {
-			if err := repo.batchWrite(putRequests, tableName); err != nil {
+			if err := write(putRequests, tableName); err != nil {
 				return updated, err
 			}
 			updated += 25
@@ -174,7 +183,7 @@ func batchWriteObjects[T any](repo *dynamoRepository, objects []T, tableName str
 	}
 
 	if len(putRequests) > 0 {
-		if err := repo.batchWrite(putRequests, tableName); err != nil {
+		if err := write(putRequests, tableName); err != nil {
 			return updated, err
 		}
 		updated += len(putRequests)
@@ -201,6 +210,39 @@ func (repo *dynamoRepository) batchWrite(reqs []*dynamodb.WriteRequest, tableNam
 		return errors.New(500, "Temporary server error", fmt.Sprintf("DynamoDB BatchWriteItem failed to process (%+v): %+v", reqs, output))
 	}
 	return nil
+}
+
+const batchWriteRetryAttempts = 8
+
+// batchWriteWithRetry retries unprocessed BatchWriteItem requests with backoff.
+func (repo *dynamoRepository) batchWriteWithRetry(reqs []*dynamodb.WriteRequest, tableName string) error {
+	pending := reqs
+	backoff := 50 * time.Millisecond
+
+	for attempt := 0; attempt < batchWriteRetryAttempts; attempt++ {
+		input := &dynamodb.BatchWriteItemInput{
+			RequestItems: map[string][]*dynamodb.WriteRequest{
+				tableName: pending,
+			},
+			ReturnConsumedCapacity: new("NONE"),
+		}
+
+		output, err := repo.svc.BatchWriteItem(input)
+		if err != nil {
+			return errors.Wrap(500, "Temporary server error", "Failed DynamoDB BatchWriteItem", err)
+		}
+		if len(output.UnprocessedItems) == 0 || len(output.UnprocessedItems[tableName]) == 0 {
+			return nil
+		}
+
+		pending = output.UnprocessedItems[tableName]
+		if attempt < batchWriteRetryAttempts-1 {
+			time.Sleep(backoff)
+			backoff *= 2
+		}
+	}
+
+	return errors.New(500, "Temporary server error", fmt.Sprintf("DynamoDB BatchWriteItem failed to process %d items after retries", len(pending)))
 }
 
 // handles sending a DynamoDB UpdateItem request using the provided input. The result is unmarshaled

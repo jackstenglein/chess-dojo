@@ -1,6 +1,8 @@
 package database
 
 import (
+	"time"
+
 	"github.com/aws/aws-sdk-go/service/dynamodb"
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbattribute"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/errors"
@@ -89,6 +91,9 @@ type TimelineEntry struct {
 	// The info on game submission, if this timeline entry is for a game submission
 	GameInfo *TimelineGameInfo `dynamodbav:"gameInfo,omitempty" json:"gameInfo,omitempty"`
 
+	// The study items in this entry if the study page created or edited it
+	StudyInfo *TimelineStudyInfo `dynamodbav:"studyInfo,omitempty" json:"studyInfo,omitempty"`
+
 	// The notes the user left on the timeline entry
 	Notes string `dynamodbav:"notes,omitempty" json:"notes"`
 
@@ -128,6 +133,32 @@ type TimelineGameInfo struct {
 
 	// The headers of the game
 	Headers map[string]string `dynamodbav:"headers" json:"headers"`
+}
+
+// TimelineStudyInfo lists the study items in a progress entry that the study
+// page created or edited.
+type TimelineStudyInfo struct {
+	Items []TimelineStudyItem `dynamodbav:"items,omitempty" json:"items,omitempty"`
+	// The last mark was counted, uncounted, or already undone.
+	LastMark string `dynamodbav:"lastMark,omitempty" json:"lastMark,omitempty"`
+	// Single-item entries written before daily study records.
+	ItemKey  string `dynamodbav:"itemKey,omitempty" json:"itemKey,omitempty"`
+	ItemName string `dynamodbav:"itemName,omitempty" json:"itemName,omitempty"`
+}
+
+// One study item marked done in a progress entry
+type TimelineStudyItem struct {
+	// The key of the item within the task's material
+	Key string `dynamodbav:"key" json:"key"`
+
+	// The display name of the item
+	Name string `dynamodbav:"name" json:"name"`
+
+	// The number of whole minutes recorded for this item
+	Minutes int `dynamodbav:"minutes" json:"minutes"`
+
+	// The time the user marked the item done, in RFC 3339 format
+	At string `dynamodbav:"at" json:"at"`
 }
 
 type Reaction struct {
@@ -240,6 +271,62 @@ func (repo *dynamoRepository) GetTimelineEntry(owner string, id string) (*Timeli
 // up to 1MB of data. startKey can be passed to perform pagination.
 func (repo *dynamoRepository) ListTimelineEntries(owner string, startKey string) ([]*TimelineEntry, string, error) {
 	return repo.listTimelineEntriesWithLimit(owner, startKey, -1)
+}
+
+// ListTimelineEntriesForYearReview returns the owner's timeline entries whose
+// activity date falls in [startDate, endDate]. Date is preferred over the id
+// prefix because users can edit Date after the entry is created. The query
+// still reads the owner's full timeline, but it projects only the fields the
+// year-review calculator uses and drops comments and reactions.
+func (repo *dynamoRepository) ListTimelineEntriesForYearReview(owner, startDate, endDate, startKey string) ([]*TimelineEntry, string, error) {
+	input, err := timelineYearReviewQueryInput(owner, startDate, endDate)
+	if err != nil {
+		return nil, "", err
+	}
+
+	var entries []*TimelineEntry
+	lastKey, err := repo.query(input, startKey, &entries)
+	if err != nil {
+		return nil, "", err
+	}
+	return entries, lastKey, nil
+}
+
+func timelineYearReviewQueryInput(owner, startDate, endDate string) (*dynamodb.QueryInput, error) {
+	endExclusive, err := exclusiveDateAfter(endDate)
+	if err != nil {
+		return nil, errors.Wrap(400, "Invalid request: endDate is not valid", "year-review timeline endDate could not be parsed", err)
+	}
+	if _, err := time.Parse(time.DateOnly, startDate); err != nil {
+		return nil, errors.Wrap(400, "Invalid request: startDate is not valid", "year-review timeline startDate could not be parsed", err)
+	}
+
+	empty := ""
+	return &dynamodb.QueryInput{
+		KeyConditionExpression: new("#owner = :owner"),
+		FilterExpression:       new("attribute_not_exists(#date) OR #date = :empty OR (#date >= :startDate AND #date < :endExclusive)"),
+		ProjectionExpression:   new("#id, #date, createdAt, requirementId, requirementName, requirementCategory, cohort, previousCount, newCount, dojoPoints, minutesSpent"),
+		ExpressionAttributeNames: map[string]*string{
+			"#owner": new("owner"),
+			"#id":    new("id"),
+			"#date":  new("date"),
+		},
+		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
+			":owner":        {S: new(owner)},
+			":empty":        {S: &empty},
+			":startDate":    {S: new(startDate)},
+			":endExclusive": {S: new(endExclusive)},
+		},
+		TableName: new(timelineTable),
+	}, nil
+}
+
+func exclusiveDateAfter(date string) (string, error) {
+	parsed, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return "", err
+	}
+	return parsed.AddDate(0, 0, 1).Format(time.DateOnly), nil
 }
 
 // listTimelineEntriesWithLimit returns a list of TimelineEntries with the provided owner,

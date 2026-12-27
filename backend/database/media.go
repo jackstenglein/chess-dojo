@@ -2,6 +2,7 @@ package database
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"fmt"
 	"net/http"
@@ -44,7 +45,19 @@ var S3 = &s3MediaStore{
 	downloader: s3manager.NewDownloader(sess),
 }
 
-var picturesBucket = fmt.Sprintf("chess-dojo-%s-pictures", stage)
+var picturesBucket = cmp.Or(os.Getenv("picturesBucket"), fmt.Sprintf("chess-dojo-%s-pictures", stage))
+
+// UploadCover stores validated bytes at a unique, immutable key.
+func (ms *s3MediaStore) UploadCover(key string, data []byte, contentType string) error {
+	_, err := ms.uploader.Upload(&s3manager.UploadInput{
+		Bucket:       new(picturesBucket),
+		Key:          new(key),
+		Body:         bytes.NewReader(data),
+		ContentType:  new(contentType),
+		CacheControl: new("public, max-age=31536000, immutable"),
+	})
+	return errors.Wrap(500, "Temporary server error", "Failed to upload course cover", err)
+}
 
 // UploadImage saves the provided image data at the provided key.
 // The image is saved in the default bucket for pictures.

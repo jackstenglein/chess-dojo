@@ -22,7 +22,13 @@ import {
 import { AxiosResponse } from 'axios';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { EventType, setUserProperties as setAnalyticsUser, trackEvent } from '../analytics/events';
+import {
+    EventType,
+    setUserProperties as setAnalyticsUser,
+    setAnalyticsUserId,
+    trackEvent,
+} from '../analytics/events';
+import { rememberInternalTraffic } from '../analytics/internalTraffic';
 import { syncPurchases } from '../api/paymentApi';
 import { getUser } from '../api/userApi';
 import {
@@ -30,6 +36,12 @@ import {
     getAllCheckoutSessionIds,
 } from '../app/[locale]/(scoreboard)/courses/localStorage';
 import { CognitoUser, isFree, parseUser, User } from '../database/user';
+import {
+    isNewAccount,
+    rememberSocialProvider,
+    signupMethodFor,
+    takeSocialProvider,
+} from './authAnalytics';
 
 const config = getConfig();
 Amplify.configure(
@@ -106,7 +118,7 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 function socialSignin(provider: 'Google' | 'Apple', redirectUri: string) {
-    trackEvent(EventType.Login, { method: provider });
+    rememberSocialProvider(provider);
     signInWithRedirect({
         provider,
         customState: redirectUri,
@@ -115,12 +127,12 @@ function socialSignin(provider: 'Google' | 'Apple', redirectUri: string) {
             logger.debug?.('Federated sign in value: ', value);
         })
         .catch((err: unknown) => {
+            takeSocialProvider();
             logger.error?.('Federated sign in error: ', err);
         });
 }
 
 async function signup(name: string, email: string, password: string) {
-    trackEvent(EventType.Signup);
     const username = uuidv4();
     const resp = await amplifySignUp({
         username,
@@ -132,12 +144,15 @@ async function signup(name: string, email: string, password: string) {
             },
         },
     });
+    setAnalyticsUserId(username);
+    trackEvent(EventType.Signup, { method: 'email' });
     return { ...resp, username };
 }
 
-function confirmSignup(username: string, code: string) {
+async function confirmSignup(username: string, code: string) {
+    const result = await amplifyConfirmSignUp({ username, confirmationCode: code });
     trackEvent(EventType.SignupConfirm);
-    return amplifyConfirmSignUp({ username, confirmationCode: code });
+    return result;
 }
 
 function resendSignupCode(username: string) {
@@ -198,6 +213,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(user);
         setStatus(AuthStatus.Authenticated);
         setAnalyticsUser(user);
+
+        const provider = takeSocialProvider();
+        if (provider) {
+            if (isNewAccount(user.createdAt)) {
+                trackEvent(EventType.Signup, { method: signupMethodFor(provider) });
+            } else {
+                trackEvent(EventType.Login, { method: provider });
+            }
+        }
     }, []);
 
     const getCurrentUser = useCallback(async () => {
@@ -232,9 +256,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             void (async () => {
                 try {
                     logger.debug?.('Signing in');
+                    takeSocialProvider();
                     await amplifySignIn({ username: email, password });
                     const authUser = await amplifyGetCurrentUser();
                     const authSession = await fetchAuthSession({ forceRefresh: true });
+                    setAnalyticsUserId(authUser.username);
                     trackEvent(EventType.Login, { method: 'Cognito' });
                     await handleCognitoResponse({
                         username: authUser.username,
@@ -254,6 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             trackEvent(EventType.Logout);
             await amplifySignOut();
+            rememberInternalTraffic(false);
             window.location.href = '/';
         } catch (err) {
             logger.error?.('Error signing out: ', err);

@@ -56,7 +56,7 @@ export default defineConfig([
         },
         settings: {
             react: {
-                version: 'detect',
+                version: '19.2',
             },
         },
     },
@@ -110,6 +110,8 @@ export default defineConfig([
     {
         rules: {
             'no-unused-vars': 'off',
+            'no-useless-assignment': 'off',
+            'preserve-caught-error': 'off',
             'no-console': 'error',
             'react/react-in-jsx-scope': 'off',
             'react/jsx-uses-react': 'off',

@@ -1,19 +1,9 @@
 'use client';
 
-import { useAuth } from '@/auth/Auth';
-import { useRouter } from '@/hooks/useRouter';
+import { usePostmortemRedirect } from '@/components/profile/yearReview/usePostmortemRedirect';
 import LoadingPage from '@/loading/LoadingPage';
-import { useEffect } from 'react';
 
 export function PostmortemRedirect() {
-    const { user } = useAuth();
-    const router = useRouter();
-
-    useEffect(() => {
-        if (user) {
-            router.replace(`/profile/${user.username}/postmortem/2025`);
-        }
-    }, [user, router]);
-
+    usePostmortemRedirect();
     return <LoadingPage />;
 }

@@ -8,6 +8,10 @@ import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import { useEffect, useMemo, useState, type JSX } from 'react';
 import { useTimelineContext } from '../activity/useTimeline';
+import { showGeneratedBadge } from '../yearReview/entryVisibility';
+import { recapYear } from '../yearReview/recapYear';
+import { CHESSDOJO_MARK_PATHS } from '../yearReview/share/mark';
+import { useWrappedStatus } from '../yearReview/useWrappedStatus';
 import postmortem2023 from './2023-postmortem.png';
 import postmortem2024 from './2024-postmortem.png';
 import postmortem2025 from './2025-postmortem.png';
@@ -33,6 +37,57 @@ export const BadgeCard = ({ user }: { user: User }) => {
 
     const [previousEarnedBadges, setPreviousEarnedBadges] = useState<Badge[]>();
     const badges: JSX.Element[] = [];
+    const tWrapped = useTranslations('wrapped');
+    const recap = recapYear(new Date());
+    const wrappedStatus = useWrappedStatus(user.username, recap);
+    if (showGeneratedBadge(wrappedStatus, recap)) {
+        badges.push(
+            <Link
+                key={`wrapped-${recap}`}
+                href={`/profile/${user.username}/wrapped/${recap}?source=badge`}
+            >
+                <Tooltip title={tWrapped('watchYear', { year: recap, wrapped: tWrapped('name') })}>
+                    <svg
+                        width={50}
+                        height={50}
+                        viewBox='0 0 50 50'
+                        role='img'
+                        aria-label={tWrapped('watchYear', {
+                            year: recap,
+                            wrapped: tWrapped('name'),
+                        })}
+                    >
+                        <circle cx='25' cy='25' r='25' fill='#000' />
+                        <circle
+                            cx='25'
+                            cy='25'
+                            r='22.75'
+                            fill='none'
+                            stroke='#F7941F'
+                            strokeWidth='1.5'
+                        />
+                        <g transform='translate(13.5 9.5) scale(0.0597)' fill='#F7941F'>
+                            {CHESSDOJO_MARK_PATHS.map((path) => (
+                                <path key={path} d={path} />
+                            ))}
+                        </g>
+                        <text
+                            x='25'
+                            y='40.5'
+                            textAnchor='middle'
+                            fill='#fff'
+                            fontSize='8.5'
+                            fontWeight='700'
+                            letterSpacing='0.12em'
+                            fontFamily='inherit'
+                        >
+                            {recap}
+                        </text>
+                    </svg>
+                </Tooltip>
+            </Link>,
+        );
+    }
 
     const handleBadgeClick = (badge: Badge) => {
         setSelectedBadge(badge);

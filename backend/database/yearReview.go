@@ -77,7 +77,7 @@ type YearReview struct {
 }
 
 func (repo *dynamoRepository) PutYearReviews(reviews []*YearReview) (int, error) {
-	return batchWriteObjects(repo, reviews, yearReviewTable)
+	return batchWriteObjectsWithRetry(repo, reviews, yearReviewTable)
 }
 
 func (repo *dynamoRepository) GetYearReview(username, year string) (*YearReview, error) {

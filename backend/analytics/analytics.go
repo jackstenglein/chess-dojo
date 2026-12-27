@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/log"
@@ -63,16 +66,46 @@ type gaBaseEvent struct {
 }
 
 // The parameters for a Google Analytics purchase event.
+// SessionId and EngagementTimeMsec attach the hit to the browser session.
+// A hardcoded client id with neither field is what made every purchase Unassigned.
 type gaPurchaseEventParams struct {
-	Currency      string                `json:"currency"`
-	Value         float32               `json:"value"`
-	TransactionId string                `json:"transaction_id"`
-	Items         []gaPurchaseEventItem `json:"items"`
+	Currency           string                `json:"currency"`
+	Value              float32               `json:"value"`
+	TransactionId      string                `json:"transaction_id"`
+	SessionId          int64                 `json:"session_id,omitempty"`
+	EngagementTimeMsec int                   `json:"engagement_time_msec"`
+	DebugMode          int                   `json:"debug_mode,omitempty"`
+	Items              []gaPurchaseEventItem `json:"items"`
 }
 
 type gaPurchaseEventItem struct {
-	Id   string `json:"item_id"`
-	Name string `json:"item_name"`
+	Id       string  `json:"item_id,omitempty"`
+	Name     string  `json:"item_name"`
+	Variant  string  `json:"item_variant,omitempty"`
+	Price    float32 `json:"price"`
+	Quantity int     `json:"quantity"`
+}
+
+var (
+	gaClientIdPattern  = regexp.MustCompile(`^[0-9]{1,20}\.[0-9]{1,20}$`)
+	gaSessionIdPattern = regexp.MustCompile(`^[0-9]{1,20}$`)
+)
+
+// CheckoutGaFields returns Stripe metadata that ties a later purchase event
+// to the browser session that started checkout. Ids that are not GA's own
+// format are dropped so a bad value cannot replace the real client id.
+func CheckoutGaFields(clientId, sessionId string, debug bool) map[string]string {
+	fields := map[string]string{}
+	if gaClientIdPattern.MatchString(clientId) {
+		fields["ga_client_id"] = clientId
+	}
+	if gaSessionIdPattern.MatchString(sessionId) {
+		fields["ga_session_id"] = sessionId
+	}
+	if debug {
+		fields["ga_debug"] = "1"
+	}
+	return fields
 }
 
 func getAddress(checkoutSession *stripe.CheckoutSession) Address {
@@ -88,13 +121,78 @@ func getAddress(checkoutSession *stripe.CheckoutSession) Address {
 
 // Emits a Purchase event to Google Analytics.
 func gaPurchaseEvent(user *database.User, checkoutSession *stripe.CheckoutSession) error {
+	request, err := gaPurchaseRequest(user, checkoutSession)
+	if err != nil {
+		return err
+	}
+
 	url := fmt.Sprintf(
 		"https://www.google-analytics.com/mp/collect?measurement_id=%s&api_secret=%s",
 		gaMeasurementId,
 		gaMeasurementApikey,
 	)
-	request := gaRequest{
-		ClientId:   "chess_dojo_backend",
+	body, err := json.Marshal(&request)
+	if err != nil {
+		return err
+	}
+
+	resp, err := http.Post(url, "application/json", bytes.NewBuffer(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	log.Infof("Got response from Google Analytics: %v", resp)
+	return nil
+}
+
+// gaPurchaseRequest builds the Measurement Protocol body for a subscription purchase.
+// It refuses to send when the checkout has no browser client id. The previous
+// constant client id put every sale in its own Unassigned session.
+func gaPurchaseRequest(user *database.User, checkoutSession *stripe.CheckoutSession) (gaRequest, error) {
+	if user == nil {
+		return gaRequest{}, fmt.Errorf("user is nil")
+	}
+	if checkoutSession == nil {
+		return gaRequest{}, fmt.Errorf("checkout session is nil")
+	}
+
+	clientId := checkoutSession.Metadata["ga_client_id"]
+	if !gaClientIdPattern.MatchString(clientId) {
+		return gaRequest{}, fmt.Errorf("checkout session %s is missing a GA client id", checkoutSession.ID)
+	}
+
+	params := gaPurchaseEventParams{
+		Currency:           strings.ToUpper(string(checkoutSession.Currency)),
+		Value:              float32(checkoutSession.AmountTotal) / 100,
+		TransactionId:      checkoutSession.ID,
+		EngagementTimeMsec: 1,
+		Items: []gaPurchaseEventItem{
+			{
+				Id:       checkoutSession.Metadata["priceId"],
+				Name:     subscriptionItemName(checkoutSession.Metadata["tier"]),
+				Variant:  billingInterval(checkoutSession.Metadata["interval"]),
+				Price:    float32(checkoutSession.AmountTotal) / 100,
+				Quantity: 1,
+			},
+		},
+	}
+	if sessionId := checkoutSession.Metadata["ga_session_id"]; gaSessionIdPattern.MatchString(sessionId) {
+		parsed, err := strconv.ParseInt(sessionId, 10, 64)
+		if err != nil {
+			log.Errorf("Checkout session %s has a GA session id that does not fit in an int64: %s", checkoutSession.ID, sessionId)
+		} else {
+			params.SessionId = parsed
+		}
+	} else {
+		log.Errorf("Checkout session %s is missing a GA session id", checkoutSession.ID)
+	}
+	if checkoutSession.Metadata["ga_debug"] == "1" {
+		params.DebugMode = 1
+	}
+
+	return gaRequest{
+		ClientId:   clientId,
 		IpOverride: checkoutSession.Metadata["ipAddress"],
 		UserAgent:  checkoutSession.Metadata["userAgent"],
 		UserId:     user.Username,
@@ -109,33 +207,33 @@ func gaPurchaseEvent(user *database.User, checkoutSession *stripe.CheckoutSessio
 		},
 		Events: []gaBaseEvent{
 			{
-				Name: "purchase",
-				Params: gaPurchaseEventParams{
-					Currency:      string(checkoutSession.Currency),
-					Value:         float32(checkoutSession.AmountTotal) / 100,
-					TransactionId: checkoutSession.ID,
-					Items: []gaPurchaseEventItem{
-						{
-							Name: "Training Plan Subscription",
-						},
-					},
-				},
+				Name:   "purchase",
+				Params: params,
 			},
 		},
-	}
+	}, nil
+}
 
-	body, err := json.Marshal(&request)
-	if err != nil {
-		return err
+func subscriptionItemName(tier string) string {
+	switch database.SubscriptionTier(tier) {
+	case database.SubscriptionTier_Lecture:
+		return "Workshops"
+	case database.SubscriptionTier_GameReview:
+		return "Game & Profile Review"
+	case database.SubscriptionTier_Basic, "":
+		return "Core"
+	default:
+		return "Training Plan Subscription"
 	}
+}
 
-	resp, err := http.Post(url, "application/json", bytes.NewBuffer(body))
-	if err != nil {
-		return err
+func billingInterval(interval string) string {
+	switch interval {
+	case string(stripe.PriceRecurringIntervalMonth), string(stripe.PriceRecurringIntervalYear):
+		return interval
+	default:
+		return ""
 	}
-
-	log.Infof("Got response from Google Analytics: %v", resp)
-	return nil
 }
 
 type metaBaseEvent struct {

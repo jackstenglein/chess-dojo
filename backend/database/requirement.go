@@ -94,6 +94,9 @@ type CustomTask struct {
 
 	// The time the task was most recently updated
 	UpdatedAt string `dynamodbav:"updatedAt" json:"updatedAt"`
+
+	// The task's study material, if any.
+	Material []*TaskMaterial `dynamodbav:"material,omitempty" json:"material,omitempty"`
 }
 
 func (t *CustomTask) CalculateScore(cohort DojoCohort, progress *RequirementProgress) float32 {
@@ -243,6 +246,23 @@ type Requirement struct {
 
 	// The subscription tiers that have access to this task.
 	SubscriptionTiers []SubscriptionTier `dynamodbav:"subscriptionTiers,omitempty" json:"subscriptionTiers,omitempty"`
+
+	// The requirement's study material, if any.
+	Material []*TaskMaterial `dynamodbav:"material,omitempty" json:"material,omitempty"`
+}
+
+// TaskMaterial links a task to a course or a directory of games. Kind
+// determines which fields apply for COURSE and DIRECTORY entries.
+type TaskMaterial struct {
+	Kind string `dynamodbav:"kind" json:"kind"`
+
+	// CourseType uses a string so this build can decode requirements with
+	// unfamiliar course types.
+	CourseType string `dynamodbav:"courseType,omitempty" json:"courseType,omitempty"`
+	CourseId   string `dynamodbav:"courseId,omitempty" json:"courseId,omitempty"`
+
+	Owner       string `dynamodbav:"owner,omitempty" json:"owner,omitempty"`
+	DirectoryId string `dynamodbav:"directoryId,omitempty" json:"directoryId,omitempty"`
 }
 
 func (r *Requirement) clampCount(cohort DojoCohort, count int) int {

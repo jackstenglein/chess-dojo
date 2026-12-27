@@ -1,0 +1,518 @@
+{
+  "users": {
+    "admin": { "username": "admin", "displayName": "Admin", "isAdmin": true, "subscriptionStatus": "SUBSCRIBED" },
+    "memberA": { "username": "memberA", "displayName": "Member A", "subscriptionStatus": "SUBSCRIBED" },
+    "memberB": { "username": "memberB", "displayName": "Member B", "subscriptionStatus": "SUBSCRIBED" },
+    "lapsed": { "username": "lapsed", "displayName": "Lapsed", "subscriptionStatus": "CANCELED" },
+    "free": { "username": "free", "displayName": "Free", "subscriptionStatus": "NOT_SUBSCRIBED" },
+    "coach": {
+      "username": "coach",
+      "displayName": "Coach",
+      "isCoach": true,
+      "coachInfo": { "stripeId": "acct_coach", "onboardingComplete": true },
+      "subscriptionStatus": "NOT_SUBSCRIBED"
+    },
+    "coachNoStripe": { "username": "coachNoStripe", "displayName": "Coach Without Stripe", "isCoach": true, "subscriptionStatus": "NOT_SUBSCRIBED" }
+  },
+  "courses": {
+    "memberDraftA": {
+      "type": "MEMBER",
+      "id": "memberA.draft-0001",
+      "owner": "memberA",
+      "ownerDisplayName": "Member A",
+      "name": "A's draft",
+      "color": "None",
+      "status": "DRAFT",
+      "chapters": [{ "name": "One", "modules": [{ "id": "a1", "name": "One", "type": "PGN_VIEWER", "pgns": ["1. e4 e5 *"] }] }]
+    },
+    "memberPublishedA": {
+      "type": "MEMBER",
+      "id": "memberA.published-0001",
+      "owner": "memberA",
+      "ownerDisplayName": "Member A",
+      "name": "A's shared course",
+      "color": "None",
+      "status": "PUBLISHED",
+      "chapters": [{ "name": "One", "modules": [{ "id": "a2", "name": "One", "type": "PGN_VIEWER", "pgns": ["1. d4 d5 *"] }] }]
+    },
+    "memberDraftAOldName": {
+      "type": "MEMBER",
+      "id": "memberA.draft-0001",
+      "owner": "memberA",
+      "ownerDisplayName": "Member A (old name)",
+      "name": "A's draft",
+      "color": "None",
+      "status": "DRAFT"
+    },
+    "memberDraftB": {
+      "type": "MEMBER",
+      "id": "memberB.draft-0001",
+      "owner": "memberB",
+      "ownerDisplayName": "Member B",
+      "name": "B's draft",
+      "color": "None",
+      "status": "DRAFT"
+    },
+    "memberDraftLapsed": {
+      "type": "MEMBER",
+      "id": "lapsed.draft-0001",
+      "owner": "lapsed",
+      "ownerDisplayName": "Lapsed",
+      "name": "Written while subscribed",
+      "color": "None",
+      "status": "DRAFT"
+    },
+    "coachCourse": {
+      "type": "OPENING",
+      "id": "coach-opening",
+      "owner": "coach",
+      "ownerDisplayName": "Coach",
+      "stripeId": "acct_coach",
+      "name": "Coach's opening",
+      "description": "An opening course by a coach.",
+      "color": "White",
+      "cohorts": ["1500-1600"],
+      "cohortRange": "1500-1600",
+      "purchaseOptions": [{ "name": "Course", "fullPrice": 2000, "currentPrice": 0 }],
+      "status": "DRAFT"
+    },
+    "coachCourseOldName": {
+      "type": "OPENING",
+      "id": "coach-opening",
+      "owner": "coach",
+      "ownerDisplayName": "Coach (old name)",
+      "stripeId": "acct_old",
+      "name": "Coach's opening",
+      "description": "An opening course by a coach.",
+      "color": "White",
+      "cohorts": ["1500-1600"],
+      "cohortRange": "1500-1600",
+      "purchaseOptions": [{ "name": "Course", "fullPrice": 2000, "currentPrice": 0 }],
+      "status": "DRAFT"
+    },
+    "dojoCourse": {
+      "type": "OPENING",
+      "id": "dojo-opening",
+      "owner": "jesse",
+      "ownerDisplayName": "Jesse",
+      "name": "Dojo opening",
+      "description": "An opening course by the Dojo.",
+      "color": "Black",
+      "cohorts": ["1500-1600"],
+      "cohortRange": "1500-1600",
+      "includedWithSubscription": true,
+      "status": "PUBLISHED"
+    }
+  },
+  "write": [
+    {
+      "row": "no username, any type, any stored item: 403",
+      "caller": null,
+      "body": "memberDraftA",
+      "stored": null,
+      "want": { "status": 403 }
+    },
+    {
+      "row": "admin, any type, any stored item: allowed (Dojo course)",
+      "caller": "admin",
+      "body": "dojoCourse",
+      "patch": { "description": "Edited by an admin." },
+      "stored": "dojoCourse",
+      "want": { "status": 200, "course": { "owner": "jesse", "description": "Edited by an admin." } }
+    },
+    {
+      "row": "admin, any type, any stored item: allowed (member course)",
+      "caller": "admin",
+      "body": "memberDraftA",
+      "patch": { "name": "Fixed by an admin" },
+      "stored": "memberDraftA",
+      "want": { "status": 200, "course": { "owner": "memberA", "name": "Fixed by an admin" } }
+    },
+    {
+      "row": "subscriber, MEMBER, no stored item: allowed below 20, owner is the caller",
+      "caller": "memberB",
+      "body": "memberDraftA",
+      "patch": {
+        "id": "memberB.new-course-1",
+        "owner": "memberA",
+        "ownerDisplayName": "Spoofed",
+        "stripeId": "acct_spoofed",
+        "includedWithSubscription": true,
+        "availableForFreeUsers": true,
+        "purchaseOptions": [{ "name": "Course", "fullPrice": 2000, "currentPrice": 0 }],
+        "color": ""
+      },
+      "stored": null,
+      "ownedMemberCourses": 19,
+      "want": {
+        "status": 200,
+        "course": {
+          "owner": "memberB",
+          "ownerDisplayName": "Member B",
+          "stripeId": "",
+          "includedWithSubscription": false,
+          "availableForFreeUsers": false,
+          "purchaseOptions": null,
+          "color": "None",
+          "status": "DRAFT"
+        }
+      }
+    },
+    {
+      "row": "subscriber, MEMBER, no stored item: 400 at 20 courses",
+      "caller": "memberB",
+      "body": "memberDraftA",
+      "patch": { "id": "memberB.course-21" },
+      "stored": null,
+      "ownedMemberCourses": 20,
+      "want": { "status": 400, "messageIncludes": "20" }
+    },
+    {
+      "row": "subscriber, MEMBER, no stored item: 400 when the id starts with the caller's username and a dot but the suffix is not 8 to 40 of A-Z a-z 0-9 _ -",
+      "caller": "memberB",
+      "body": "memberDraftA",
+      "patch": { "id": "memberB.short" },
+      "stored": null,
+      "want": { "status": 400, "messageIncludes": "id" }
+    },
+    {
+      "row": "subscriber, MEMBER, id under another username, the course exists: 403 with the fixed message",
+      "caller": "memberB",
+      "body": "memberDraftA",
+      "stored": "memberDraftA",
+      "want": { "status": 403, "messageIncludes": "Invalid request: a course id must start with your username and a dot" }
+    },
+    {
+      "row": "subscriber, MEMBER, id under another username, no stored item: the same 403 with the same message",
+      "caller": "memberB",
+      "body": "memberDraftA",
+      "patch": { "id": "memberA.taken-over" },
+      "stored": null,
+      "want": { "status": 403, "messageIncludes": "Invalid request: a course id must start with your username and a dot" }
+    },
+    {
+      "row": "admin, MEMBER, no stored item: 400 for an id that does not start with the owner's username and a dot (an admin no longer chooses any id)",
+      "caller": "admin",
+      "body": "memberDraftA",
+      "patch": { "id": "any-id-at-all" },
+      "stored": null,
+      "want": { "status": 400, "messageIncludes": "memberA." }
+    },
+    {
+      "row": "admin, MEMBER, no stored item: 400 for an id under another username than the saved owner",
+      "caller": "admin",
+      "body": "memberDraftA",
+      "patch": { "id": "memberB.admin-made-1" },
+      "stored": null,
+      "want": { "status": 400, "messageIncludes": "memberA." }
+    },
+    {
+      "row": "admin, MEMBER, no stored item, owner is another member: allowed with an id {owner}.{suffix}",
+      "caller": "admin",
+      "body": "memberDraftA",
+      "patch": { "id": "memberA.admin-made-1" },
+      "stored": null,
+      "want": { "status": 200, "course": { "id": "memberA.admin-made-1", "owner": "memberA" } }
+    },
+    {
+      "row": "any caller, a revision for an id with no stored item: 404, nothing written",
+      "caller": "memberA",
+      "body": "memberDraftA",
+      "patch": { "id": "memberA.deleted-1", "revision": "0123456789abcdef" },
+      "stored": null,
+      "want": { "status": 404, "messageIncludes": "This course no longer exists." }
+    },
+    {
+      "row": "admin, any type: itemsKeyed is stored for a Dojo course",
+      "caller": "admin",
+      "body": "dojoCourse",
+      "patch": { "itemsKeyed": true },
+      "stored": "dojoCourse",
+      "want": { "status": 200, "course": { "itemsKeyed": true } }
+    },
+    {
+      "row": "subscriber, MEMBER: itemsKeyed is stored for a member course",
+      "caller": "memberA",
+      "body": "memberDraftA",
+      "patch": { "itemsKeyed": true },
+      "stored": "memberDraftA",
+      "want": { "status": 200, "course": { "itemsKeyed": true } }
+    },
+    {
+      "row": "subscriber, MEMBER, stored owner equals the caller: allowed, owner from the stored item",
+      "caller": "memberA",
+      "body": "memberDraftA",
+      "patch": { "name": "Renamed", "owner": "memberB", "ownerDisplayName": "Spoofed" },
+      "stored": "memberDraftA",
+      "want": { "status": 200, "course": { "owner": "memberA", "ownerDisplayName": "Member A", "name": "Renamed" } }
+    },
+    {
+      "row": "subscriber, MEMBER, stored owner equals the caller: owner display name from the stored item, not the caller",
+      "caller": "memberA",
+      "body": "memberDraftA",
+      "stored": "memberDraftAOldName",
+      "want": { "status": 200, "course": { "owner": "memberA", "ownerDisplayName": "Member A (old name)" } }
+    },
+    {
+      "row": "subscriber, MEMBER, stored owner equals the caller: allowed at 20 courses, the cap counts only creates",
+      "caller": "memberA",
+      "body": "memberDraftA",
+      "patch": { "name": "Edited at the cap" },
+      "stored": "memberDraftA",
+      "ownedMemberCourses": 20,
+      "want": { "status": 200, "course": { "name": "Edited at the cap" } }
+    },
+    {
+      "row": "subscriber, MEMBER, stored owner equals the caller: the body is reduced to the member shape",
+      "caller": "memberA",
+      "body": "memberDraftA",
+      "patch": {
+        "status": "PUBLISHED",
+        "description": "Megabytes in every catalogue scan",
+        "whatsIncluded": ["Everything"],
+        "cohorts": ["1500-1600"],
+        "cohortRange": "1500-1600",
+        "imageUrl": "https://tracker.example/pixel.gif",
+        "videoUrl": "https://evil.example/intro",
+        "hideChapterIndices": true,
+        "hideModuleIndices": true,
+        "color": "White",
+        "kind": "opening",
+        "defaultMode": "solve",
+        "allowExport": true,
+        "chapters": [
+          {
+            "name": "One",
+            "thumbnailFen": "8/8/8/8/8/8/8/8 w - - 0 1",
+            "thumbnailOrientation": "black",
+            "modules": [
+              {
+                "id": "a1",
+                "name": "One",
+                "type": "VIDEO",
+                "description": "Module text",
+                "postscript": "After the module",
+                "videoUrls": ["https://evil.example/fake-login"],
+                "pgns": ["1. e4 e5 *"],
+                "coach": "JESSE",
+                "positions": [{ "title": "P", "fen": "8/8/8/8/8/8/8/8 w - - 0 1" }],
+                "boardOrientation": "black"
+              }
+            ]
+          }
+        ]
+      },
+      "stored": "memberDraftA",
+      "want": {
+        "status": 200,
+        "course": {
+          "status": "PUBLISHED",
+          "description": "",
+          "whatsIncluded": null,
+          "cohorts": null,
+          "cohortRange": "",
+          "imageUrl": null,
+          "videoUrl": null,
+          "hideChapterIndices": null,
+          "hideModuleIndices": null,
+          "color": "None",
+          "kind": "opening",
+          "defaultMode": "solve",
+          "allowExport": true,
+          "chapters": [
+            {
+              "name": "One",
+              "thumbnailFen": "",
+              "thumbnailOrientation": "",
+              "modules": [
+                {
+                  "id": "a1",
+                  "name": "One",
+                  "type": "PGN_VIEWER",
+                  "description": "",
+                  "postscript": "",
+                  "videoUrls": null,
+                  "pgns": ["1. e4 e5 *"],
+                  "coach": "",
+                  "positions": null,
+                  "boardOrientation": "black"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "row": "subscriber, MEMBER, stored owner differs: 403",
+      "caller": "memberB",
+      "body": "memberDraftA",
+      "patch": { "name": "Taken over" },
+      "stored": "memberDraftA",
+      "want": { "status": 403 }
+    },
+    {
+      "row": "signed in without a subscription, MEMBER, no stored item: 403",
+      "caller": "free",
+      "body": "memberDraftA",
+      "patch": { "id": "free.new-course-1" },
+      "stored": null,
+      "want": { "status": 403 }
+    },
+    {
+      "row": "signed in without a subscription, MEMBER, own stored item: 403",
+      "caller": "lapsed",
+      "body": "memberDraftLapsed",
+      "patch": { "name": "Edited after the subscription ended" },
+      "stored": "memberDraftLapsed",
+      "want": { "status": 403 }
+    },
+    {
+      "row": "coach with a Stripe account, other types, no stored item: allowed, owner and stripeId from the caller",
+      "caller": "coach",
+      "body": "coachCourse",
+      "patch": { "id": "coach-new", "owner": "jesse", "ownerDisplayName": "Jesse", "stripeId": "acct_spoofed" },
+      "stored": null,
+      "want": { "status": 200, "course": { "owner": "coach", "ownerDisplayName": "Coach", "stripeId": "acct_coach" } }
+    },
+    {
+      "row": "coach with a Stripe account, other types, stored owner equals the caller: allowed",
+      "caller": "coach",
+      "body": "coachCourse",
+      "patch": { "name": "Coach's opening, revised", "owner": "jesse", "stripeId": "acct_spoofed" },
+      "stored": "coachCourse",
+      "want": { "status": 200, "course": { "owner": "coach", "stripeId": "acct_coach", "name": "Coach's opening, revised" } }
+    },
+    {
+      "row": "coach with a Stripe account, other types, stored owner equals the caller: owner display name and stripeId from the stored item",
+      "caller": "coach",
+      "body": "coachCourse",
+      "stored": "coachCourseOldName",
+      "want": { "status": 200, "course": { "owner": "coach", "ownerDisplayName": "Coach (old name)", "stripeId": "acct_old" } }
+    },
+    {
+      "row": "coach with a Stripe account, other types, stored owner differs: 403",
+      "caller": "coach",
+      "body": "dojoCourse",
+      "patch": { "description": "Overwritten by a coach." },
+      "stored": "dojoCourse",
+      "want": { "status": 403 }
+    },
+    {
+      "row": "coach without a Stripe account, other types, any stored item: 400 (today's code)",
+      "caller": "coachNoStripe",
+      "body": "coachCourse",
+      "patch": { "id": "no-stripe-new" },
+      "stored": null,
+      "want": { "status": 400 }
+    },
+    {
+      "row": "anyone else, other types, any stored item: 403",
+      "caller": "memberA",
+      "body": "dojoCourse",
+      "patch": { "id": "member-made-opening" },
+      "stored": null,
+      "want": { "status": 403 }
+    }
+  ],
+  "read": [
+    { "row": "owner, any status: 200", "caller": "memberA", "stored": "memberDraftA", "want": { "status": 200, "isBlocked": false } },
+    {
+      "row": "owner, any status: 200 without a subscription",
+      "caller": "lapsed",
+      "stored": "memberDraftLapsed",
+      "want": { "status": 200, "isBlocked": false }
+    },
+    { "row": "admin, any status: 200", "caller": "admin", "stored": "memberDraftA", "want": { "status": 200, "isBlocked": false } },
+    {
+      "row": "another subscriber, PUBLISHED: 200",
+      "caller": "memberB",
+      "stored": "memberPublishedA",
+      "want": { "status": 200, "isBlocked": false }
+    },
+    { "row": "another subscriber, DRAFT: 404", "caller": "memberB", "stored": "memberDraftA", "want": { "status": 404, "messageIncludes": "Invalid request: course not found" } },
+    {
+      "row": "signed in without a subscription, not the owner, any status: 404",
+      "caller": "free",
+      "stored": "memberPublishedA",
+      "want": { "status": 404, "messageIncludes": "Invalid request: course not found" }
+    },
+    { "row": "anonymous on /public/courses/MEMBER/{id}, any status: 404", "caller": null, "stored": "memberPublishedA", "want": { "status": 404, "messageIncludes": "Invalid request: course not found" } }
+  ],
+  "list": [
+    {
+      "row": "GET /courses/MEMBER: the caller's own courses, drafts included",
+      "caller": "memberA",
+      "path": "/courses/MEMBER",
+      "type": "MEMBER",
+      "want": { "status": 200, "ids": ["memberA.draft-0001", "memberA.published-0001"] }
+    },
+    {
+      "row": "GET /courses/MEMBER: none of another member's courses",
+      "caller": "memberB",
+      "path": "/courses/MEMBER",
+      "type": "MEMBER",
+      "want": { "status": 200, "ids": ["memberB.draft-0001"] }
+    },
+    {
+      "row": "GET /courses/MEMBER?owner (admin): that member's courses, drafts included",
+      "caller": "admin",
+      "path": "/courses/MEMBER",
+      "type": "MEMBER",
+      "query": { "owner": "memberA" },
+      "want": { "status": 200, "ids": ["memberA.draft-0001", "memberA.published-0001"] }
+    },
+    {
+      "row": "GET /courses/MEMBER?owner (not admin): the parameter is ignored",
+      "caller": "memberB",
+      "path": "/courses/MEMBER",
+      "type": "MEMBER",
+      "query": { "owner": "memberA" },
+      "want": { "status": 200, "ids": ["memberB.draft-0001"] }
+    },
+    {
+      "row": "GET /courses: no MEMBER course",
+      "caller": "admin",
+      "path": "/courses",
+      "type": "",
+      "want": { "status": 200, "ids": ["coach-opening", "dojo-opening"] }
+    },
+    {
+      "row": "GET /public/courses: no MEMBER course",
+      "caller": null,
+      "path": "/public/courses",
+      "type": "",
+      "want": { "status": 200, "ids": ["dojo-opening"] }
+    },
+    {
+      "row": "GET /courses/{type} for other types: as today",
+      "caller": "memberA",
+      "path": "/courses/OPENING",
+      "type": "OPENING",
+      "want": { "status": 200, "ids": ["dojo-opening"] }
+    }
+  ],
+  "delete": [
+    { "row": "owner, stored item exists: 200", "caller": "memberA", "type": "MEMBER", "id": "memberA.draft-0001", "stored": "memberDraftA", "want": { "status": 200 } },
+    { "row": "admin, stored item exists: 200", "caller": "admin", "type": "MEMBER", "id": "memberA.published-0001", "stored": "memberPublishedA", "want": { "status": 200 } },
+    {
+      "row": "anyone else, stored item exists: 404, the same answer as no stored item",
+      "caller": "memberB",
+      "type": "MEMBER",
+      "id": "memberA.draft-0001",
+      "stored": "memberDraftA",
+      "want": { "status": 404, "messageIncludes": "Invalid request: course not found" }
+    },
+    {
+      "row": "anyone else without a subscription, stored item exists: 404, the same answer as no stored item",
+      "caller": "free",
+      "type": "MEMBER",
+      "id": "memberA.draft-0001",
+      "stored": "memberDraftA",
+      "want": { "status": 404, "messageIncludes": "Invalid request: course not found" }
+    },
+    { "row": "anyone, no stored item: 404", "caller": "memberA", "type": "MEMBER", "id": "missing", "stored": null, "want": { "status": 404, "messageIncludes": "Invalid request: course not found" } },
+    { "row": "any caller, a type other than MEMBER: 400", "caller": "admin", "type": "OPENING", "id": "dojo-opening", "stored": "dojoCourse", "want": { "status": 400 } },
+    { "row": "any caller, a type other than MEMBER: 400 for its owner too", "caller": "coach", "type": "OPENING", "id": "coach-opening", "stored": "coachCourse", "want": { "status": 400 } }
+  ]
+}

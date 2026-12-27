@@ -55,6 +55,15 @@ export interface SubscriptionCheckoutRequest {
 
     /** Where to redirect the user if they cancel. */
     cancelUrl?: string;
+
+    /** GA4 client id from the browser that started checkout. */
+    gaClientId?: string;
+
+    /** GA4 session id from that same browser session. */
+    gaSessionId?: string;
+
+    /** Ask the server purchase event to show up in DebugView. */
+    gaDebug?: boolean;
 }
 
 /** A common response to Stripe requests. Contains a URL to Stripe workflows. */

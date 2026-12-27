@@ -363,6 +363,19 @@ func TestCalculateScoreUser(t *testing.T) {
 	}
 }
 
+func TestScanYearReviewUsersInputProjectsCalculatorFields(t *testing.T) {
+	input := scanYearReviewUsersInput()
+	if input.ProjectionExpression == nil {
+		t.Fatal("expected a projection that drops unused user fields")
+	}
+	if got := *input.ProjectionExpression; got != yearReviewUserProjection {
+		t.Fatalf("projection = %s; want %s", got, yearReviewUserProjection)
+	}
+	if input.FilterExpression == nil || *input.FilterExpression != "username <> :statistics" {
+		t.Fatal("expected the statistics item to stay filtered out")
+	}
+}
+
 func TestGetActivePlan_FreeTierOnly(t *testing.T) {
 	plan := &CustomPlan{Id: "plan"}
 	free := &User{ActivePlanId: "plan", CustomPlans: []*CustomPlan{plan}}

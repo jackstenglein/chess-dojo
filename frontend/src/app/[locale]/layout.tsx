@@ -1,3 +1,4 @@
+import { GaSession } from '@/components/analytics/GaSession';
 import { MetaPixel } from '@/components/analytics/MetaPixel';
 import { WebVitals } from '@/components/analytics/WebVitals';
 import { CoepBoundaryGuard } from '@/components/navigation/CoepBoundaryGuard';
@@ -11,6 +12,7 @@ import { hasLocale } from 'next-intl';
 import { setRequestLocale } from 'next-intl/server';
 import { NavigationGuardProvider } from 'next-navigation-guard';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import { defaultMetadata } from './(scoreboard)/defaultMetadata';
 
 const config = getConfig();
@@ -81,6 +83,9 @@ export default async function LocaleLayout({
                     <CoepBoundaryGuard />
                     <MetaPixel />
                     <WebVitals />
+                    <Suspense fallback={null}>
+                        <GaSession />
+                    </Suspense>
                     <div id='root'>
                         <StaticIntlClientProvider locale={locale}>
                             <Layout>{children}</Layout>

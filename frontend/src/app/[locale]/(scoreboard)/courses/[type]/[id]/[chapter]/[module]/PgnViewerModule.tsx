@@ -1,27 +1,36 @@
 import { DefaultUnderboardTab } from '@/board/pgn/boardTools/underboard/underboardTabs';
 import PgnBoard from '@/board/pgn/PgnBoard';
 import { Box } from '@mui/material';
+import { useState } from 'react';
 import { ModuleProps } from './Module';
 
 const PgnViewerModule: React.FC<ModuleProps> = ({ module }) => {
-    if (!module.pgns || module.pgns.length < 1) {
+    const [pgnWithMoves, setPgnWithMoves] = useState<string>();
+    const pgn = module.pgns?.[0];
+    if (pgn === undefined) {
         return null;
+    }
+
+    // Don't reveal database moves for a study position without a recorded line.
+    const showExplorer = pgnWithMoves === pgn;
+    const tabs = [DefaultUnderboardTab.Share, DefaultUnderboardTab.Settings];
+    if (showExplorer) {
+        tabs.unshift(DefaultUnderboardTab.Explorer);
     }
 
     return (
         <Box sx={{ py: 4 }}>
             <PgnBoard
-                key={module.pgns[0]}
-                pgn={module.pgns[0]}
+                key={pgn}
+                pgn={pgn}
+                onInitialize={(_, chess) => setPgnWithMoves(chess.firstMove() ? pgn : undefined)}
                 showPlayerHeaders={false}
                 startOrientation={module.boardOrientation}
-                underboardTabs={[
-                    DefaultUnderboardTab.Explorer,
-                    DefaultUnderboardTab.Share,
-                    DefaultUnderboardTab.Settings,
-                ]}
+                underboardTabs={tabs}
                 disableNullMoves={false}
-                initialUnderboardTab={DefaultUnderboardTab.Explorer}
+                initialUnderboardTab={
+                    showExplorer ? DefaultUnderboardTab.Explorer : DefaultUnderboardTab.Settings
+                }
             />
         </Box>
     );

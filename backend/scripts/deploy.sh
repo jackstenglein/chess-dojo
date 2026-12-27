@@ -2,6 +2,8 @@
 # Deploy every service in serverless-compose.yml.
 # Usage: ./scripts/deploy.sh [stage]
 # Stage defaults to dev. Services are deployed in dependency order.
+# A failed service does not stop the remaining deploys. Failures are
+# listed at the end, and the script exits non-zero if any service failed.
 
 set -euo pipefail
 
@@ -103,7 +105,19 @@ if [[ -z "$services" ]]; then
     exit 1
 fi
 
+failed=()
 for service in $services; do
     printf '==> serverless %s:deploy --stage %s\n' "$service" "$stage"
-    serverless "${service}:deploy" --stage "$stage"
+    if ! serverless "${service}:deploy" --stage "$stage"; then
+        printf 'Failed to deploy %s\n' "$service" >&2
+        failed+=("$service")
+    fi
 done
+
+if ((${#failed[@]})); then
+    printf '\nThe following services failed to deploy:\n' >&2
+    for service in "${failed[@]}"; do
+        printf '  - %s\n' "$service" >&2
+    done
+    exit 1
+fi
