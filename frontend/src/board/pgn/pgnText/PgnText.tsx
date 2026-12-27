@@ -129,10 +129,12 @@ interface ResizablePgnTextProps {
     hidden?: boolean;
     resizeData: ResizableData;
     onResize: (width: number, height: number) => void;
+    /** Element whose left edge drags are measured from. Defaults to the panel itself. */
+    dragOrigin?: HTMLElement;
 }
 
 export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
-    const { resizeData, onResize, hidden } = props;
+    const { resizeData, onResize, dragOrigin, hidden } = props;
     const { chess, slots } = useChess();
 
     const handleResize = (_: React.SyntheticEvent, data: ResizeCallbackData) => {
@@ -169,6 +171,7 @@ export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
             maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
             onResize={handleResize}
             handle={<ResizeHandle />}
+            draggableOpts={{ offsetParent: dragOrigin }}
         >
             <Stack
                 ref={rootRef}
