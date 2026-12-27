@@ -1,0 +1,61 @@
+import {
+    DailyMixKind,
+    DailyMixLevel,
+    DailyMixResult,
+    DailyMixScore,
+} from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
+
+/** The name and the ratings of each set, in Dojo cohort ratings. */
+export const LEVEL_TEXT: Record<DailyMixLevel, { name: string; range: string }> = {
+    easy: { name: 'Easy', range: 'Under 1400' },
+    medium: { name: 'Medium', range: '1400–2000' },
+    hard: { name: 'Hard', range: '2000+' },
+};
+
+export const KIND_TEXT: Record<DailyMixKind, string> = {
+    tactical: 'Tactical',
+    positional: 'Positional',
+};
+
+/** Formats a time as m:ss, or h:mm:ss from an hour on. */
+export function formatTime(ms: number): string {
+    const seconds = Math.round(ms / 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const minutes = Math.floor(seconds / 60);
+    return minutes < 60
+        ? `${minutes}:${pad(seconds % 60)}`
+        : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(seconds % 60)}`;
+}
+
+/** Formats a day (YYYY-MM-DD), e.g. "Dec 27" or, with the weekday, "Sunday, Dec 27". */
+export function formatDay(date: string, weekday = false): string {
+    return new Date(date).toLocaleDateString('en-US', {
+        timeZone: 'UTC',
+        month: 'short',
+        day: 'numeric',
+        ...(weekday && { weekday: 'long' }),
+    });
+}
+
+/** Formats a score as a percentage, or a dash if there is nothing yet. */
+export function formatPercent({ correct, total }: DailyMixScore): string {
+    return total ? `${Math.round((correct / total) * 100)}%` : '–';
+}
+
+/** The result as text to post anywhere. It gives nothing about the puzzles away. */
+export function shareText(
+    { marks, correct, ms }: Pick<DailyMixResult, 'marks' | 'correct' | 'ms'>,
+    date: string,
+    level: DailyMixLevel,
+    url: string,
+): string {
+    const row = (list: boolean[]) => list.map((ok) => (ok ? '🟩' : '🟥')).join('');
+    const half = marks.length / 2;
+    return [
+        `Dojo Daily Mix · ${formatDay(date)}`,
+        `${LEVEL_TEXT[level].name} ${correct}/${marks.length} · ${formatTime(ms)}`,
+        row(marks.slice(0, half)),
+        row(marks.slice(half)),
+        url,
+    ].join('\n');
+}

@@ -1,0 +1,163 @@
+import { answerDailyMix } from '@/api/dojoDrillsApi';
+import { RequestSnackbar, useRequest } from '@/api/Request';
+import { useAuth } from '@/auth/Auth';
+import {
+    DAILY_MIX_SIZE,
+    DailyMixSet,
+} from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
+import { Box, Stack, Typography } from '@mui/material';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatTime } from './dailyMixText';
+import { Marks } from './Marks';
+import { afterMoves, MixBoard } from './MixBoard';
+import { RIGHT, WRONG } from './shareCard';
+import { useSolveTime } from './useSolveTime';
+
+/** How long right or wrong shows before the next puzzle. */
+const PAUSE_MS = 900;
+
+/** The size of the board and the panel beside or under it. */
+export const layoutSx = {
+    display: 'grid',
+    gap: { xs: 2, md: 4 },
+    justifyContent: 'center',
+    gridTemplateColumns: {
+        xs: 'min(100%, calc(100dvh - var(--navbar-height) - 210px))',
+        md: 'minmax(0, min(620px, calc(100dvh - var(--navbar-height) - 140px))) 320px',
+    },
+} as const;
+
+/** Plays a set: one move per puzzle, and then the next one. */
+export function PlaySet({
+    set,
+    onAnswer,
+}: {
+    set: DailyMixSet;
+    /** Called with the updated set after every answer, once right or wrong has been shown. */
+    onAnswer: (set: DailyMixSet) => void;
+}) {
+    const { user } = useAuth();
+    const request = useRequest();
+    const { onStart, onSuccess, onFailure } = request;
+    /** The move just played, and the updated set once it has been judged. */
+    const [played, setPlayed] = useState<{ move: string; next?: DailyMixSet }>();
+
+    const index = set.answers.length;
+    const puzzle = set.puzzles[index];
+    const orientation = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+    const correct = played?.next?.answers[index]?.correct;
+    const { shown, now, clear } = useSolveTime(
+        `daily-mix-time:${user?.username}:${set.date}:${set.level}:${index}`,
+        !played,
+    );
+
+    const onMove = useCallback(
+        (move: string) => {
+            const ms = Math.round(now());
+            setPlayed({ move });
+            onStart();
+            answerDailyMix({ date: set.date, level: set.level, index, move, ms })
+                .then(({ data }) => {
+                    onSuccess();
+                    clear();
+                    setPlayed({ move, next: data });
+                })
+                .catch((err: unknown) => {
+                    // The move was not saved: take it back, so it can be played again.
+                    onFailure(err);
+                    setPlayed(undefined);
+                });
+        },
+        [set.date, set.level, index, now, clear, onStart, onSuccess, onFailure],
+    );
+
+    useEffect(() => {
+        const next = played?.next;
+        if (!next) return;
+        const timer = setTimeout(() => {
+            onAnswer(next);
+            setPlayed(undefined);
+        }, PAUSE_MS);
+        return () => clearTimeout(timer);
+    }, [played, onAnswer]);
+
+    const answered = set.answers.reduce((sum, a) => sum + a.ms, 0);
+    const marks = useMemo(
+        () =>
+            Array.from({ length: DAILY_MIX_SIZE }, (_, i) =>
+                i === index ? correct : set.answers[i]?.correct,
+            ),
+        [set.answers, index, correct],
+    );
+    const color = orientation === 'white' ? 'White' : 'Black';
+
+    return (
+        <Box sx={layoutSx}>
+            <PlayBoard
+                fen={puzzle.fen}
+                last={puzzle.last}
+                orientation={orientation}
+                played={played?.move}
+                correct={correct}
+                onMove={onMove}
+            />
+            <Stack
+                sx={{ gap: 2, alignItems: { xs: 'center', md: 'flex-start' }, pt: { md: 1 } }}
+                aria-live='polite'
+            >
+                <Marks marks={marks} current={index} />
+                <Typography variant='h5' sx={{ fontWeight: 600 }}>
+                    {correct === undefined ? `${color} to move` : correct ? 'Correct!' : 'Wrong'}
+                </Typography>
+                <Typography
+                    role='timer'
+                    aria-live='off'
+                    sx={{ fontSize: '1.5rem', fontVariantNumeric: 'tabular-nums' }}
+                >
+                    {formatTime(answered + (played?.next?.answers[index]?.ms ?? shown))}
+                </Typography>
+            </Stack>
+            <RequestSnackbar request={request} />
+        </Box>
+    );
+}
+
+/** The board of the current puzzle, with the move just played on it. */
+function PlayBoard({
+    fen,
+    last,
+    orientation,
+    played,
+    correct,
+    onMove,
+}: {
+    fen: string;
+    last: string;
+    orientation: 'white' | 'black';
+    played?: string;
+    correct?: boolean;
+    onMove: (uci: string) => void;
+}) {
+    const position = useMemo(
+        () => (played ? { fen: afterMoves(fen, [played]), last: played } : { fen, last }),
+        [fen, last, played],
+    );
+    const ring = correct === undefined ? 'transparent' : correct ? RIGHT : WRONG;
+    return (
+        <Box
+            sx={{
+                // The board is always a multiple of 8 pixels wide.
+                width: 'round(down, 100%, 8px)',
+                height: 'fit-content',
+                mx: 'auto',
+                boxShadow: `0 0 0 4px ${ring}`,
+            }}
+        >
+            <MixBoard
+                {...position}
+                orientation={orientation}
+                onMove={played ? undefined : onMove}
+            />
+        </Box>
+    );
+}

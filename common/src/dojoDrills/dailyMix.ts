@@ -1,0 +1,139 @@
+import { z } from 'zod';
+
+/** The three sets of a day, easiest first. */
+export const DAILY_MIX_LEVELS = ['easy', 'medium', 'hard'] as const;
+export type DailyMixLevel = (typeof DAILY_MIX_LEVELS)[number];
+
+/** The two kinds of puzzles, half of each set. Which is which stays secret until the set is finished. */
+export const DAILY_MIX_KINDS = ['tactical', 'positional'] as const;
+export type DailyMixKind = (typeof DAILY_MIX_KINDS)[number];
+
+/** How many puzzles a set has. */
+export const DAILY_MIX_SIZE = 8;
+
+/** The first day that has sets. */
+export const DAILY_MIX_START = '2026-12-27';
+
+const DAY_MS = 86_400_000;
+
+/** The sets change at midnight where the player is, so a day starts when it does in UTC+14. */
+const EARLIEST_ZONE_MS = 14 * 60 * 60 * 1000;
+
+/** Whether a day (YYYY-MM-DD) has sets that can be played: from the first day to today, anywhere on Earth. */
+export function isDailyMixDate(date: string, now: Date): boolean {
+    return (
+        !Number.isNaN(Date.parse(date)) &&
+        date >= DAILY_MIX_START &&
+        date <= new Date(now.getTime() + EARLIEST_ZONE_MS).toISOString().slice(0, 10)
+    );
+}
+
+/** Returns a day as YYYY-MM-DD in the player's own time zone. */
+export function localDate(date: Date): string {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+        .map((n) => String(n).padStart(2, '0'))
+        .join('-');
+}
+
+/** Returns the days with sets, newest first, ending with the given day. */
+export function dailyMixDates(today: string): string[] {
+    const last = Date.parse(today);
+    const count = Math.floor((last - Date.parse(DAILY_MIX_START)) / DAY_MS) + 1;
+    return Array.from({ length: Math.max(0, count) }, (_, i) =>
+        new Date(last - i * DAY_MS).toISOString().slice(0, 10),
+    );
+}
+
+/** Verifies a request for one set. */
+export const getDailyMixSetSchema = z.object({
+    date: z.iso.date(),
+    level: z.enum(DAILY_MIX_LEVELS),
+});
+export type GetDailyMixSetRequest = z.infer<typeof getDailyMixSetSchema>;
+
+/** Verifies an answer: one move, given once. */
+export const answerDailyMixSchema = getDailyMixSetSchema.extend({
+    /** The number of the puzzle in the set, from 0. Puzzles are answered in order. */
+    index: z
+        .number()
+        .int()
+        .min(0)
+        .max(DAILY_MIX_SIZE - 1),
+    /** The move played, e.g. e2e4 or e7e8q. */
+    move: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
+    /** How long the player looked at the puzzle, in milliseconds. */
+    ms: z.number().int().min(0).max(DAY_MS),
+});
+export type AnswerDailyMixRequest = z.infer<typeof answerDailyMixSchema>;
+
+/** A puzzle as shown while playing. */
+export interface DailyMixPuzzle {
+    /** The position to find a move in. */
+    fen: string;
+    /** The opponent's move that led to it. */
+    last: string;
+}
+
+/** What a puzzle was about, shown once the set is finished. */
+export interface DailyMixSolution {
+    kind: DailyMixKind;
+    /** The best move and how the game could go on. */
+    moves: string[];
+    /** Dojo cohort rating. */
+    rating: number;
+    theme: string;
+    /** The game it comes from, if known. */
+    game?: string;
+}
+
+/** An answer of the member. */
+export interface DailyMixAnswer {
+    move: string;
+    correct: boolean;
+    ms: number;
+}
+
+/** How a member did on a set. */
+export interface DailyMixResult {
+    username: string;
+    displayName: string;
+    cohort: string;
+    /** Right or wrong, puzzle by puzzle. */
+    marks: boolean[];
+    correct: number;
+    ms: number;
+}
+
+/** A set as the member may see it. */
+export interface DailyMixSet extends GetDailyMixSetRequest {
+    puzzles: DailyMixPuzzle[];
+    /** The member's answers so far. */
+    answers: DailyMixAnswer[];
+    /** Only once the member has finished the set. */
+    review?: {
+        solutions: DailyMixSolution[];
+        /** Everyone who finished the set, best first. */
+        results: DailyMixResult[];
+    };
+}
+
+/** How many puzzles of a kind were right. */
+export interface DailyMixScore {
+    correct: number;
+    total: number;
+}
+
+/** One set in the member's own record. */
+export interface DailyMixRecord extends GetDailyMixSetRequest {
+    /** How many puzzles are answered. */
+    answered: number;
+    correct: number;
+    ms: number;
+}
+
+/** Everything the member has done in Daily Mix. */
+export interface DailyMixHistory {
+    sets: DailyMixRecord[];
+    /** Lifetime scores over the finished sets. */
+    lifetime: Record<DailyMixKind, DailyMixScore> & { sets: number; ms: number };
+}
