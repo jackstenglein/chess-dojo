@@ -33,7 +33,9 @@ export const VerifyEmailForm = ({
     const codeRequest = useRequest<string>();
 
     if (auth.status === AuthStatus.Authenticated) {
-        router.push(`/profile${redirectUri ? `?redirectUri=${redirectUri}` : ''}`);
+        router.push(
+            `/profile${redirectUri ? `?redirectUri=${encodeURIComponent(redirectUri)}` : ''}`,
+        );
         return;
     }
 

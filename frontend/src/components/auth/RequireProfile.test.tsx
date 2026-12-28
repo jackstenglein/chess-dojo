@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     },
     user: { username: 'test', language: 'de' },
     setLocaleCookie: vi.fn(),
+    hasCreatedProfile: true,
 }));
 
 vi.mock('@/api/Api', () => ({
@@ -36,7 +37,7 @@ vi.mock('@/auth/Auth', () => ({
 }));
 
 vi.mock('@/database/user', () => ({
-    hasCreatedProfile: () => true,
+    hasCreatedProfile: () => mocks.hasCreatedProfile,
 }));
 
 vi.mock('@/i18n/locales', async (importOriginal) => {
@@ -59,6 +60,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.pathname = '/profile/edit';
     mocks.locale = 'en';
+    mocks.hasCreatedProfile = true;
 });
 
 describe('RequireProfile language navigation', () => {
@@ -111,5 +113,24 @@ describe('RequireProfile language navigation', () => {
 
         await waitFor(() => expect(mocks.setLocaleCookie).toHaveBeenCalledWith('de'));
         expect(replaceMock).toHaveBeenCalledWith('/de/calendar');
+    });
+});
+
+describe('RequireProfile without a profile', () => {
+    beforeEach(() => {
+        mocks.user.language = 'en';
+        mocks.hasCreatedProfile = false;
+    });
+
+    it('asks for a profile and comes back to the page', () => {
+        mocks.pathname = '/daily';
+        render(<RequireProfile />);
+        expect(mocks.router.push).toHaveBeenCalledWith('/profile?redirectUri=/daily');
+    });
+
+    it('leaves the sign-up page to send the new user on', () => {
+        mocks.pathname = '/signup';
+        render(<RequireProfile />);
+        expect(mocks.router.push).not.toHaveBeenCalled();
     });
 });
