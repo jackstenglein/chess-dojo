@@ -3,18 +3,21 @@ import { Box, IconButton, Stack } from '@mui/material';
 import { formatDay } from './dailyMixText';
 
 /**
- * Goes from day to day.
+ * Goes from day to day. At the top of the page it also names the weekday.
  * @param dates The days to choose from, newest first.
  * @param day The index of the day shown.
+ * @param weekday Whether to name the weekday, shortened on phones.
  */
 export function DayPicker({
     dates,
     day,
     onDay,
+    weekday,
 }: {
     dates: string[];
     day: number;
     onDay: (day: number) => void;
+    weekday?: boolean;
 }) {
     return (
         <Stack
@@ -36,7 +39,20 @@ export function DayPicker({
             >
                 <ChevronLeft />
             </IconButton>
-            <Box sx={{ minWidth: '3.1em', textAlign: 'center' }}>{formatDay(dates[day])}</Box>
+            <Box aria-live='polite' sx={{ minWidth: '3.1em', textAlign: 'center' }}>
+                {weekday ? (
+                    <>
+                        <Box component='span' sx={{ display: { sm: 'none' } }}>
+                            {formatDay(dates[day], 'short')}
+                        </Box>
+                        <Box component='span' sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                            {formatDay(dates[day], 'long')}
+                        </Box>
+                    </>
+                ) : (
+                    formatDay(dates[day])
+                )}
+            </Box>
             <IconButton
                 size='small'
                 aria-label='Day after'

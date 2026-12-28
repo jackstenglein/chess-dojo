@@ -1,5 +1,14 @@
-import { expect, it } from 'vitest';
-import { formatPercent, formatPlace, formatPlayers, formatTime, shareText } from './dailyMixText';
+import { describe, expect, it } from 'vitest';
+import {
+    finishedDay,
+    formatPercent,
+    formatPlace,
+    formatPlayers,
+    formatTime,
+    formatTimeLeft,
+    shareText,
+    streakDeadline,
+} from './dailyMixText';
 
 it('writes times', () => {
     expect([0, 59_000, 161_000, 3_725_000].map(formatTime)).toEqual([
@@ -46,4 +55,38 @@ it('writes a result to share', () => {
         'https://example.com/daily',
     ]);
     expect(shareText(result, '2026-12-27', 'easy', '')).not.toContain('player');
+});
+
+describe('streakDeadline', () => {
+    it('is about today on normal days', () => {
+        expect(streakDeadline(['2027-01-05'], '2027-01-05', '2027-01-05')).toBe(
+            'Finish a set by midnight your time',
+        );
+    });
+
+    it('names the days that are still open at the launch', () => {
+        const due = '2026-12-31';
+        expect(streakDeadline(['2026-12-27'], due, '2026-12-28')).toBe(
+            'Finish a set from Dec 27 by the end of Dec 31, your time',
+        );
+        expect(streakDeadline(['2026-12-27', '2026-12-28', '2026-12-29'], due, '2026-12-29')).toBe(
+            'Finish one set each for Dec 27, 28 and 29 by the end of Dec 31, your time',
+        );
+        expect(streakDeadline(['2026-12-29', '2026-12-31'], due, due)).toBe(
+            'Finish one set each for Dec 29 and 31 by midnight your time',
+        );
+    });
+});
+
+it('formats the time left', () => {
+    const minute = 60_000;
+    expect(formatTimeLeft(59_999)).toBe('under a minute');
+    expect(formatTimeLeft(42 * minute)).toBe('42m');
+    expect(formatTimeLeft((5 * 60 + 12) * minute)).toBe('5h 12m');
+    expect(formatTimeLeft((3 * 24 + 5) * 60 * minute)).toBe('3d 5h');
+});
+
+it('keeps the day a result was finished', () => {
+    expect(finishedDay('2026-12-28')).toBe('2026-12-28');
+    expect(finishedDay('2026-12-28T12:00:00Z')).toMatch(/^2026-12-2[89]$/);
 });

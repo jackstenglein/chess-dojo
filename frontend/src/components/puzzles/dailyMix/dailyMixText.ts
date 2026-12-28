@@ -3,6 +3,7 @@ import {
     DailyMixLevel,
     DailyMixScore,
     DailyMixScorecard,
+    localDate,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 
 /** The name and the ratings of each set, in Dojo cohort ratings. */
@@ -28,13 +29,49 @@ export function formatTime(ms: number): string {
 }
 
 /** Formats a day (YYYY-MM-DD), e.g. "Dec 27" or, with the weekday, "Sunday, Dec 27". */
-export function formatDay(date: string, weekday = false): string {
+export function formatDay(date: string, weekday?: 'long' | 'short'): string {
     return new Date(date).toLocaleDateString('en-US', {
         timeZone: 'UTC',
         month: 'short',
         day: 'numeric',
-        ...(weekday && { weekday: 'long' }),
+        weekday,
     });
+}
+
+/** Formats the time until a deadline, e.g. "3d 5h" or "5h 12m". */
+export function formatTimeLeft(ms: number): string {
+    if (ms < 60_000) return 'under a minute';
+    const minutes = Math.floor(ms / 60_000);
+    const hours = Math.floor(minutes / 60);
+    if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+    return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+/**
+ * Says what has to be finished for the streak.
+ * @param missing The days that still have to be played.
+ * @param due The day by the end of which they are due.
+ * @param today The day it is for the player.
+ */
+export function streakDeadline(missing: string[], due: string, today: string): string {
+    const by =
+        due === today ? 'by midnight your time' : `by the end of ${formatDay(due)}, your time`;
+    if (missing.length === 1 && missing[0] === today) return `Finish a set ${by}`;
+    // The days still open are all in December: Dec 27, 28 and 30.
+    const days = missing.map((day, i) => (i ? String(Number(day.slice(-2))) : formatDay(day)));
+    if (days.length === 1) return `Finish a set from ${days[0]} ${by}`;
+    return `Finish one set each for ${days.slice(0, -1).join(', ')} and ${days.at(-1)} ${by}`;
+}
+
+/** Returns the day (YYYY-MM-DD) of a result, which has either a day or an exact time. */
+export function finishedDay(finished: string): string {
+    return finished.length > 10 ? localDate(new Date(finished)) : finished;
+}
+
+/** Formats a day (YYYY-MM-DD) as short as possible, e.g. "12/27". */
+export function formatShortDay(date: string): string {
+    const [, month, day] = date.split('-').map(Number);
+    return `${month}/${day}`;
 }
 
 /** Formats a score as a percentage, or a dash if there is nothing yet. */
