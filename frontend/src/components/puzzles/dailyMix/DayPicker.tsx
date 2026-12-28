@@ -24,10 +24,14 @@ export function DayPicker({
             direction='row'
             sx={{
                 alignItems: 'center',
-                mr: -1,
-                fontSize: 18,
+                mr: { xs: weekday ? 0 : -1, sm: -1 },
+                // With the weekday it has to fit beside the title on a narrow phone.
+                fontSize: weekday ? 'clamp(13px, 4.1vw, 18px)' : 18,
                 whiteSpace: 'nowrap',
-                '& .MuiIconButton-root': { color: 'inherit' },
+                '& .MuiIconButton-root': {
+                    color: 'inherit',
+                    ...(weekday && { px: { xs: 0, sm: 0.625 } }),
+                },
                 '& .MuiIconButton-root.Mui-disabled': { color: 'inherit', opacity: 0.3 },
             }}
         >
