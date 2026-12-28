@@ -46,7 +46,11 @@ export interface StoredEntry {
     finishedAt?: string;
     /** The member's time zone when the set was finished, if it was sent. */
     timezone?: string;
+    /** What the tactical and the positional half were worth, once that no longer changes. */
+    kindRatings?: KindRatings;
 }
+
+export type KindRatings = Record<DailyMixKind, number>;
 
 /** id, position, the opponent's last move, best line, rating, theme, game. Made by daily-mix-pool. */
 type PoolRow = [string, string, string, string, number, string, string?];
@@ -110,6 +114,9 @@ export function judge(puzzle: StoredPuzzle, uci: string): boolean | null {
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 const correctOf = (answers: DailyMixAnswer[]) => answers.filter((a) => a.correct).length;
 const isFinished = (entry: Pick<StoredEntry, 'answers'>) => entry.answers.length >= DAILY_MIX_SIZE;
+/** Whether an entry has an answer to all of the puzzles, which can be only half of a set. */
+const answersAll = (puzzles: unknown[]) => (entry: Pick<StoredEntry, 'answers'>) =>
+    entry.answers.length >= puzzles.length;
 
 /**
  * Keeps a set on its clock. The answer that runs out of time is cut to the time that was left, and
@@ -149,7 +156,7 @@ export function calibrate<T extends Pick<StoredPuzzle, 'rating'>>(
 ): T[] {
     const expected = (player: number, puzzle: number) =>
         1 / (1 + Math.pow(10, (puzzle - player) / 400));
-    const players = entries.filter(isFinished).flatMap(({ cohort, answers }) => {
+    const players = entries.filter(answersAll(puzzles)).flatMap(({ cohort, answers }) => {
         const rating = cohortRating(cohort);
         return rating === undefined ? [] : [{ rating, answers }];
     });
@@ -205,11 +212,12 @@ export function performanceScale(
     entries: Pick<StoredEntry, 'cohort' | 'answers'>[],
     level: DailyMixLevel,
 ): (result: Result) => number {
-    const finished = entries.filter(isFinished);
+    const finished = entries.filter(answersAll(puzzles));
+    const startMs = (START_MS[level] * puzzles.length) / DAILY_MIX_SIZE;
     const logTime = ({ answers }: Result) =>
         Math.log2(Math.max(1000, sum(answers.map((a) => a.ms))));
     const typical =
-        (START_WEIGHT * Math.log2(START_MS[level]) + sum(finished.map(logTime))) /
+        (START_WEIGHT * Math.log2(startMs) + sum(finished.map(logTime))) /
         (START_WEIGHT + finished.length);
 
     const ratings = puzzles.map((p) => p.rating);
@@ -317,6 +325,12 @@ export function buildLeaderboards(entries: StoredEntry[], sets: StoredSets): Dai
     return { leaders: leaders.sort(byRating), sets: boards };
 }
 
+/** The list of everyone can be a moment behind, so the member's own entry is put in fresh. */
+const withMine = (mine: StoredEntry, everyone: StoredEntry[]) => [
+    ...everyone.filter((e) => e.username !== mine.username),
+    mine,
+];
+
 /**
  * Builds a set as the player may see it. What the puzzles are about and how others did is
  * left out until the player has finished it.
@@ -337,11 +351,7 @@ export function viewSet(
     };
     if (mine && isFinished(mine)) {
         const saved = 'username' in mine ? mine : undefined;
-        // The list of everyone can be a moment behind, so the member's own entry is put in fresh.
-        const entries = [
-            ...everyone.filter((e) => e.username !== saved?.username),
-            ...(saved ? [saved] : []),
-        ];
+        const entries = saved ? withMine(saved, everyone) : everyone;
         const rated = calibrate(puzzles, entries);
         const rate = performanceScale(rated, entries, level);
         set.review = {
@@ -360,12 +370,44 @@ export function viewSet(
     return set;
 }
 
-/** Adds up a member's entries. Unfinished sets do not count toward the lifetime scores. */
-export function buildHistory(entries: StoredEntry[]): DailyMixHistory {
+/**
+ * Rates the tactical and the positional half of a finished set, each as the leaderboard rates a
+ * whole one: by how members did on just those puzzles.
+ * @param everyone All entries of the set.
+ */
+export function rateKinds(
+    mine: StoredEntry,
+    puzzles: StoredPuzzle[],
+    everyone: StoredEntry[],
+): KindRatings {
+    const rate = (kind: DailyMixKind) => {
+        const half = puzzles.filter((p) => p.kind === kind);
+        const halfOf = (entry: StoredEntry) => ({
+            ...entry,
+            answers: entry.answers.filter((_, i) => puzzles[i].kind === kind),
+        });
+        const entries = withMine(mine, everyone).filter(isFinished).map(halfOf);
+        return performanceScale(calibrate(half, entries), entries, mine.level)(halfOf(mine));
+    };
+    return { tactical: rate('tactical'), positional: rate('positional') };
+}
+
+/**
+ * Adds up a member's entries. Unfinished sets do not count toward the lifetime scores.
+ * @param ratings What the halves of the finished sets were worth. The lifetime ratings are their
+ * averages, as the rating of a day is the average of its sets.
+ */
+export function buildHistory(entries: StoredEntry[], ratings: KindRatings[] = []): DailyMixHistory {
     const answers = entries.filter(isFinished).flatMap((e) => e.answers);
     const score = (kind: DailyMixKind) => {
         const list = answers.filter((a) => a.kind === kind);
-        return { correct: correctOf(list), total: list.length };
+        return {
+            correct: correctOf(list),
+            total: list.length,
+            ...(ratings.length && {
+                rating: Math.round(sum(ratings.map((r) => r[kind])) / ratings.length),
+            }),
+        };
     };
     return {
         sets: entries.map(({ date, level, answers }) => ({

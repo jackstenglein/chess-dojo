@@ -263,8 +263,11 @@ export interface DailyMixHistory {
     sets: DailyMixRecord[];
     /** The days that count for the streak, oldest first. */
     streakDays: string[];
-    /** Lifetime scores over the finished sets. */
-    lifetime: Record<DailyMixKind, DailyMixScore> & { sets: number; ms: number };
+    /** Lifetime scores and performance ratings over the finished sets. */
+    lifetime: Record<DailyMixKind, DailyMixScore & { rating?: number }> & {
+        sets: number;
+        ms: number;
+    };
 }
 
 /** The id of the task on a member's training plan that Daily Mix logs its time to. */
