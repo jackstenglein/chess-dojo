@@ -47,6 +47,12 @@ export function localDate(date: Date): string {
         .join('-');
 }
 
+/** Returns the moment a day (YYYY-MM-DD) ends for the player. */
+export function endOfLocalDay(day: string): Date {
+    const [year, month, date] = day.split('-').map(Number);
+    return new Date(year, month - 1, date + 1);
+}
+
 /** Returns the days with sets, newest first, ending with the given day. */
 export function dailyMixDates(today: string): string[] {
     const last = Date.parse(today);
@@ -54,6 +60,16 @@ export function dailyMixDates(today: string): string[] {
     return Array.from({ length: Math.max(0, count) }, (_, i) =>
         new Date(last - i * DAY_MS).toISOString().slice(0, 10),
     );
+}
+
+/** Whether a time zone is one that dates can be worked out in. */
+export function isTimezone(timezone: string): boolean {
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /** Verifies a request for one set. */
@@ -75,6 +91,8 @@ export const answerDailyMixSchema = getDailyMixSetSchema.extend({
     move: z.string().regex(/^([a-h][1-8][a-h][1-8][qrbn]?)?$/),
     /** How long the player looked at the puzzle, in milliseconds. */
     ms: z.number().int().min(0).max(DAY_MS),
+    /** The player's time zone, e.g. Europe/Oslo. A day of the streak ends at midnight there. */
+    timezone: z.string().max(64).refine(isTimezone).optional().catch(undefined),
 });
 export type AnswerDailyMixRequest = z.infer<typeof answerDailyMixSchema>;
 
@@ -196,6 +214,11 @@ export interface DailyMixLeader extends DailyMixMember {
     /** How many puzzles there were. */
     total: number;
     ms: number;
+    /**
+     * The day it was finished where the member was (YYYY-MM-DD), or the exact time (ISO) if their
+     * time zone is not known.
+     */
+    finished?: string;
 }
 
 /** The leaderboards of a day, best first. */
@@ -238,6 +261,8 @@ export interface DailyMixRecord extends GetDailyMixSetRequest {
 /** Everything the member has done in Daily Mix. */
 export interface DailyMixHistory {
     sets: DailyMixRecord[];
+    /** The days that count for the streak, oldest first. */
+    streakDays: string[];
     /** Lifetime scores over the finished sets. */
     lifetime: Record<DailyMixKind, DailyMixScore> & { sets: number; ms: number };
 }
