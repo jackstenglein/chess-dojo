@@ -10,7 +10,8 @@ import { AxiosError } from 'axios';
 import { useLocale } from 'next-intl';
 import { useEffect, useRef } from 'react';
 
-const validPathnames = ['/help', '/profile'];
+// The sign-up page sends new users to their profile itself, with the page to return to.
+const validPathnames = ['/help', '/profile', '/signup'];
 
 /**
  * If the user is signed in and has not completed their profile, this
