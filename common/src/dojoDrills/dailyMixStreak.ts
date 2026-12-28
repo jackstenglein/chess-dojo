@@ -6,7 +6,7 @@ const DAY_MS = 86_400_000;
  * The days up to this one could all be played until the end of it, as Daily Mix had only just
  * begun. After it, every day has to be played on the day itself.
  */
-const LAUNCH_END = '2027-01-02';
+export const LAUNCH_END = '2027-01-02';
 
 /** The zones where a day begins first and ends last. */
 const FIRST_ZONE = 'Etc/GMT-14';

@@ -48,7 +48,7 @@ export function formatTimeLeft(ms: number): string {
 }
 
 /** Lists days (YYYY-MM-DD, oldest first) as short as possible, e.g. "Dec 27, 29 and Jan 1–3". */
-function listDays(days: string[]): string {
+export function listDays(days: string[]): string {
     const runs: string[][] = [];
     for (const day of days) {
         const run = runs.at(-1);
@@ -70,21 +70,6 @@ function listDays(days: string[]): string {
     return parts.length > 1
         ? `${parts.slice(0, -1).join(', ')} and\u00a0${parts.at(-1)}`
         : parts[0];
-}
-
-/**
- * Says what has to be finished for the streak.
- * @param missing The days that still have to be played.
- * @param due The day by the end of which they are due.
- * @param today The day it is for the player.
- */
-export function streakDeadline(missing: string[], due: string, today: string): string {
-    const by =
-        due === today ? 'by midnight your time' : `by the end of ${formatDay(due)}, your time`;
-    if (missing.length > 1) return `Finish one set each for ${listDays(missing)} ${by}`;
-    return missing[0] === today
-        ? `Finish a set ${by}`
-        : `Finish a set from ${formatDay(missing[0])} ${by}`;
 }
 
 /** Returns the day (YYYY-MM-DD) of a result, which has either a day or an exact time. */

@@ -35,7 +35,14 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
-import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
+import {
+    getGuestAnswers,
+    getGuestRecords,
+    guestStreakDays,
+    hasGuestSets,
+    keepGuestSets,
+    setGuestAnswers,
+} from './guestSets';
 import { InfoDialog } from './InfoDialog';
 import { Leaderboard } from './Leaderboard';
 import { isDone, LevelTile } from './LevelTile';
@@ -73,7 +80,8 @@ export function DailyMixPage() {
     const { status } = useAuth();
     const params = useSearchParams();
     const today = useToday();
-    if (status === AuthStatus.Loading) return <LoadingPage />;
+    const keeping = useKeepGuestSets();
+    if (status === AuthStatus.Loading || keeping) return <LoadingPage />;
 
     const set = getDailyMixSetSchema.safeParse(Object.fromEntries(params));
     return (
@@ -87,6 +95,29 @@ export function DailyMixPage() {
             )}
         </Container>
     );
+}
+
+/**
+ * Saves what the player did before they signed in to their account.
+ * @returns Whether it is still being saved.
+ */
+function useKeepGuestSets(): boolean {
+    const { status, updateUser } = useAuth();
+    const { getUser } = useApi();
+    const signedIn = status === AuthStatus.Authenticated;
+    const [keeping, setKeeping] = useState(hasGuestSets);
+
+    useEffect(() => {
+        if (!signedIn || !keeping) return;
+        keepGuestSets()
+            .then(getUser)
+            // The sets are now on the member's training plan.
+            .then(({ data: { customTasks, progress } }) => updateUser({ customTasks, progress }))
+            .catch(() => undefined)
+            .finally(() => setKeeping(false));
+    }, [signedIn, keeping, getUser, updateUser]);
+
+    return signedIn && keeping;
 }
 
 /** Loads a set, and shows it to play or, once it is finished, to review. */
@@ -188,8 +219,10 @@ function Home({ today }: { today: string }) {
     }, [signedIn, onStart, onSuccess, onFailure]);
 
     if (signedIn && !request.data && !request.isFailure()) return <LoadingPage />;
-    const { lifetime, streakDays } = request.data ?? {};
+    const { lifetime } = request.data ?? {};
     const sets = signedIn ? request.data?.sets : guestSets;
+    /** Not there if they could not be loaded. */
+    const streakDays = signedIn ? request.data?.streakDays : guestStreakDays(guestSets, today);
     const recordOf = (set: GetDailyMixSetRequest) =>
         sets?.find((s) => s.date === set.date && s.level === set.level);
 
@@ -258,8 +291,8 @@ function Home({ today }: { today: string }) {
                         </Typography>
                     ))}
                 </Box>
-                {dates.length > 0 && (streakDays ?? !signedIn) && (
-                    <Streak days={streakDays} today={today} />
+                {dates.length > 0 && streakDays && (
+                    <Streak days={streakDays} today={today} guest={!signedIn} />
                 )}
                 <Box
                     sx={{
