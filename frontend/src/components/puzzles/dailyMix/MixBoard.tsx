@@ -11,12 +11,18 @@ type MoveInput = Parameters<Chess['move']>[0];
 
 const NO_SHAPES: DrawShape[] = [];
 
+/**
+ * Without null moves, only legal moves can be made. With them, a king can take the other king from
+ * anywhere on the board, which stands for a pass.
+ */
+export const legalChess = (fen?: string) => new Chess({ fen, disableNullMoves: true });
+
 /** The two squares of a move such as e2e4. */
 export const squaresOf = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)] as [Key, Key];
 
 /** Returns the position after the given moves. */
 export function afterMoves(fen: string, moves: string[]): string {
-    const chess = new Chess({ fen });
+    const chess = legalChess(fen);
     for (const uci of moves) {
         chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] } as MoveInput);
     }
@@ -25,7 +31,7 @@ export function afterMoves(fen: string, moves: string[]): string {
 
 /** Returns the moves in notation, e.g. ["Nf3", "d5"]. */
 export function toSan(fen: string, moves: string[]): string[] {
-    const chess = new Chess({ fen });
+    const chess = legalChess(fen);
     return moves.map(
         (uci) =>
             chess.move({
@@ -54,7 +60,7 @@ export function MixBoard({
     shapes = NO_SHAPES,
     onMove: onPlay,
 }: MixBoardProps) {
-    const [chess] = useState(() => new Chess());
+    const [chess] = useState(() => legalChess());
     const [board, setBoard] = useState<BoardApi>();
     const { playMove } = useMixSounds();
     const canMove = Boolean(onPlay);
