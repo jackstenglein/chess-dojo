@@ -11,7 +11,7 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { Box, Button, ButtonBase, CircularProgress, Stack, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { formatTime, LEVEL_TEXT } from './dailyMixText';
+import { finishedDay, formatDay, formatShortDay, formatTime, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
 import { dayStats } from './dayStats';
 import { DayTally } from './DayTally';
@@ -46,7 +46,7 @@ export function Leaderboard({
         <Box
             sx={{
                 ...vellumSx,
-                px: 2,
+                px: { xs: 1.25, sm: 2 },
                 pt: 1,
                 pb: 1.5,
                 fontFamily: BOOK,
@@ -165,7 +165,7 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                             sx={{
                                 alignItems: 'center',
                                 minHeight: 38,
-                                gap: { xs: 0.75, sm: 1.25 },
+                                gap: { xs: 0.625, sm: 1.25 },
                                 '&:not(:first-of-type)': {
                                     borderTop: '1px solid rgba(42, 28, 16, 0.3)',
                                 },
@@ -194,7 +194,10 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                                     size={26}
                                 />
                             </Box>
-                            <Typography noWrap sx={{ lineHeight: 1.3 }}>
+                            <Typography
+                                noWrap
+                                sx={{ lineHeight: 1.3, '&&': { fontSize: { xs: 17, sm: 18 } } }}
+                            >
                                 {/* Profiles are for members, so visitors get no link. */}
                                 {user ? (
                                     <Link
@@ -218,6 +221,7 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
                             <Box sx={{ ...detailSx, minWidth: '2.6em' }}>
                                 {formatTime(leader.ms)}
                             </Box>
+                            {leader.finished && <Solved day={finishedDay(leader.finished)} />}
                             <Box
                                 sx={{
                                     ...numberSx,
@@ -245,11 +249,28 @@ function DayLeaders({ date, live, board }: { date: string; live: boolean; board:
     );
 }
 
-/** The score and the time in a row. */
+/** The day a result was finished. On a phone the room goes to the name. */
+function Solved({ day }: { day: string }) {
+    return (
+        <Box
+            title={`Solved ${formatDay(day)}`}
+            sx={{ ...detailSx, minWidth: { xs: '2.3em', sm: '2.9em' }, whiteSpace: 'nowrap' }}
+        >
+            <Box component='span' sx={{ display: { sm: 'none' } }}>
+                {formatShortDay(day)}
+            </Box>
+            <Box component='span' sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                {formatDay(day)}
+            </Box>
+        </Box>
+    );
+}
+
+/** The score, the time and the day in a row. */
 const detailSx = {
     flexShrink: 0,
     textAlign: 'right',
-    fontSize: 16,
+    fontSize: { xs: 14.5, sm: 16 },
     fontVariantNumeric: 'lining-nums tabular-nums',
 } as const;
 

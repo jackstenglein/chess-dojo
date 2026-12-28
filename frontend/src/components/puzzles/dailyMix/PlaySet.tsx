@@ -80,7 +80,14 @@ export function PlaySet({
             onStart();
             const { date, level } = set;
             const answer = signedIn
-                ? answerDailyMix({ date, level, index, move, ms })
+                ? answerDailyMix({
+                      date,
+                      level,
+                      index,
+                      move,
+                      ms,
+                      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  })
                 : checkDailyMix({
                       date,
                       level,
