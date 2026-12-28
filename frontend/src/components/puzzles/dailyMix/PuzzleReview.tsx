@@ -1,6 +1,6 @@
 import Board, { BoardApi, toDests } from '@/board/Board';
 import { ChessContext } from '@/board/pgn/PgnBoard';
-import { Chess, Color, EventType, Move } from '@jackstenglein/chess';
+import { Color, EventType, Move } from '@jackstenglein/chess';
 import {
     DailyMixAnswer,
     DailyMixPuzzle,
@@ -11,14 +11,14 @@ import { ChevronLeft, ChevronRight, Undo } from '@mui/icons-material';
 import { Box, Button, IconButton, Link, Stack, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { formatTime, KIND_TEXT } from './dailyMixText';
-import { squaresOf, toSan } from './MixBoard';
+import { legalChess, squaresOf, toSan } from './MixBoard';
 import { BOOK, headingSx } from './oldWorld';
 import { puzzleCategory } from './puzzleCategory';
 import { ReviewEngine } from './ReviewEngine';
 
 /** The position with the solution played out from it, and nothing on the board yet. */
 function openSolution(fen: string, solution: string[]) {
-    const chess = new Chess({ fen, disableNullMoves: true });
+    const chess = legalChess(fen);
     const moves = solution.map((uci) => chess.move(uci)).filter((m) => m !== null);
     chess.seek(null);
     return { chess, moves };

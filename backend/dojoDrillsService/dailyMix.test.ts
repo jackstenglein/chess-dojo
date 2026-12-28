@@ -16,6 +16,7 @@ import {
     performanceScale,
     rank,
     rateKinds,
+    ratingsUpdatedAt,
     StoredAnswer,
     StoredEntry,
     StoredPuzzle,
@@ -401,6 +402,63 @@ describe('rateKinds', () => {
         const mine = halves('a', 3, 2);
         const extra = [...others, entry('e', 2, 10, 3), halves('a', 0, 0)];
         expect(rateKinds(mine, puzzles, extra)).toEqual(rateKinds(mine, puzzles, others));
+    });
+});
+
+describe('when ratings are updated', () => {
+    const updatedAt = (now: string) =>
+        ratingsUpdatedAt('2026-12-27', new Date(now)).toISOString().slice(0, 16);
+
+    it('is every hour until the day is over everywhere', () => {
+        expect(updatedAt('2026-12-27T15:42:10Z')).toBe('2026-12-27T15:00');
+        expect(updatedAt('2026-12-28T11:59:59Z')).toBe('2026-12-28T11:00');
+    });
+
+    it('is once a day after that', () => {
+        expect(updatedAt('2026-12-28T12:00:00Z')).toBe('2026-12-28T12:00');
+        expect(updatedAt('2026-12-29T11:59:59Z')).toBe('2026-12-28T12:00');
+        expect(updatedAt('2026-12-29T12:00:00Z')).toBe('2026-12-29T12:00');
+    });
+
+    it('never goes back', () => {
+        const start = Date.parse('2026-12-27T00:00:00Z');
+        const times = Array.from({ length: 400 }, (_, i) =>
+            ratingsUpdatedAt('2026-12-27', new Date(start + i * 13 * 60_000)).getTime(),
+        );
+        expect(times).toEqual([...times].sort((a, b) => a - b));
+    });
+
+    const done = (username: string, right: number, finishedAt: string, cohort = '1500-1600') => ({
+        ...entry(username, right, 20_000),
+        cohort,
+        finishedAt,
+    });
+    const early = done('early', 5, '2026-12-27T14:10:00Z');
+    const late = Array.from({ length: 10 }, (_, i) =>
+        done(`late${i}`, 5, '2026-12-27T15:10:00Z', '2300-2400'),
+    );
+    const ratingAt = (now: string, entries: StoredEntry[], username = 'early') =>
+        buildLeaderboards(entries, SETS, new Date(now)).sets.easy.find(
+            (l) => l.username === username,
+        )?.rating ?? 0;
+
+    it('does not move ratings before the next update', () => {
+        const before = ratingAt('2026-12-27T15:05:00Z', [early]);
+        expect(ratingAt('2026-12-27T15:50:00Z', [early, ...late])).toBe(before);
+        expect(ratingAt('2026-12-27T16:00:00Z', [early, ...late])).toBeGreaterThan(before);
+    });
+
+    it('rates those who just finished right away, the same everywhere', () => {
+        const now = new Date('2026-12-27T15:50:00Z');
+        const all = [early, ...late];
+        const mine = late[0];
+        const listed = ratingAt(now.toISOString(), all, mine.username);
+        expect(listed).toBeGreaterThan(0);
+        const { review } = viewSet(mine, SETS.easy, mine, all, now);
+        expect(review?.rating).toBe(listed);
+        expect(rateKinds(mine, SETS.easy, all, now)).toEqual(
+            rateKinds(mine, SETS.easy, [early], now),
+        );
     });
 });
 
