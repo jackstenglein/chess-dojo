@@ -8,6 +8,7 @@ import {
     isOnTime,
     openStreakDays,
     streakDueDay,
+    streakWeekDay,
 } from './dailyMixStreak';
 
 const NEW_YORK = 'America/New_York';
@@ -24,55 +25,67 @@ const onDay = (date: string) => done(date, `${date}T17:00:00Z`);
 const streakOn = (today: string, ...sets: DailyMixCompletion[]) =>
     dailyMixStreak(dailyMixStreakDays(sets), today);
 
-const LAUNCH = ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'];
+const LAUNCH = [
+    '2026-12-27',
+    '2026-12-28',
+    '2026-12-29',
+    '2026-12-30',
+    '2026-12-31',
+    '2027-01-01',
+    '2027-01-02',
+];
 
 describe('launch exception', () => {
-    it('counts December 27 to 31 until the end of December 31, in any order', () => {
+    it('counts December 27 to January 2 until the end of January 2, in any order', () => {
         const onTheirDays = LAUNCH.map(onDay);
-        const allOnThe31st = LAUNCH.map((date, i) => done(date, `2026-12-31T1${i}:00:00Z`));
-        const backwards = LAUNCH.map((date, i) => done(date, `2026-12-31T1${9 - i}:00:00Z`));
-        for (const sets of [onTheirDays, allOnThe31st, backwards]) {
-            expect(streakOn('2026-12-31', ...sets)).toEqual({ current: 5, longest: 5 });
-            expect(streakOn('2027-01-01', ...sets)).toEqual({ current: 5, longest: 5 });
-            expect(streakOn('2027-01-01', ...sets, onDay('2027-01-01')).current).toBe(6);
-            expect(streakOn('2027-01-02', ...sets).current).toBe(0);
+        const allOnTheLast = LAUNCH.map((date, i) => done(date, `2027-01-02T1${i}:00:00Z`));
+        const backwards = LAUNCH.map((date, i) => done(date, `2027-01-02T1${9 - i}:00:00Z`));
+        for (const sets of [onTheirDays, allOnTheLast, backwards]) {
+            expect(streakOn('2027-01-02', ...sets)).toEqual({ current: 7, longest: 7 });
+            expect(streakOn('2027-01-03', ...sets)).toEqual({ current: 7, longest: 7 });
+            expect(streakOn('2027-01-03', ...sets, onDay('2027-01-03')).current).toBe(8);
+            expect(streakOn('2027-01-04', ...sets).current).toBe(0);
         }
     });
 
     it('ends at midnight for the player', () => {
         for (const date of LAUNCH) {
-            expect(isOnTime(done(date, '2027-01-01T04:59:59.999Z'))).toBe(true);
-            expect(isOnTime(done(date, '2027-01-01T05:00:00Z'))).toBe(false);
-            // By then, it has been January 1 in Tokyo for hours.
-            expect(isOnTime(done(date, '2026-12-31T14:59:59Z', TOKYO))).toBe(true);
-            expect(isOnTime(done(date, '2026-12-31T15:00:00Z', TOKYO))).toBe(false);
+            expect(isOnTime(done(date, '2027-01-03T04:59:59.999Z'))).toBe(true);
+            expect(isOnTime(done(date, '2027-01-03T05:00:00Z'))).toBe(false);
+            // By then, it has been January 3 in Tokyo for hours.
+            expect(isOnTime(done(date, '2027-01-02T15:00:00Z', TOKYO))).toBe(false);
         }
+        expect(isOnTime(done('2026-12-27', '2027-01-02T14:59:59Z', TOKYO))).toBe(true);
     });
 
     it('does not break a streak over days that can still be played', () => {
         const sets = ['2026-12-27', '2026-12-28', '2026-12-30'].map(onDay);
         expect(streakOn('2026-12-29', ...sets.slice(0, 1)).current).toBe(1);
-        expect(streakOn('2026-12-31', ...sets).current).toBe(3);
-        // December 29 and 31 were never played, so now it is over.
-        expect(streakOn('2027-01-01', ...sets)).toEqual({ current: 0, longest: 2 });
-        const all = [...sets, onDay('2026-12-31')];
-        expect(streakOn('2027-01-01', ...all)).toEqual({ current: 2, longest: 2 });
+        expect(streakOn('2027-01-02', ...sets).current).toBe(3);
+        // The other days were never played, so now it is over.
+        expect(streakOn('2027-01-03', ...sets)).toEqual({ current: 0, longest: 2 });
+        const more = [...sets, ...LAUNCH.slice(4).map(onDay)];
+        expect(streakOn('2027-01-03', ...more)).toEqual({ current: 4, longest: 4 });
     });
 
-    it('does not reach January 1', () => {
-        expect(isOnTime(done('2027-01-01', '2027-01-02T04:59:59Z'))).toBe(true);
-        expect(isOnTime(done('2027-01-01', '2027-01-02T05:00:00Z'))).toBe(false);
+    it('does not reach January 3', () => {
+        expect(isOnTime(done('2027-01-03', '2027-01-04T04:59:59Z'))).toBe(true);
+        expect(isOnTime(done('2027-01-03', '2027-01-04T05:00:00Z'))).toBe(false);
     });
 
     it('lists the days that are still open', () => {
         expect(openStreakDays('2026-12-26')).toEqual([]);
         expect(openStreakDays('2026-12-27')).toEqual(LAUNCH.slice(0, 1));
         expect(openStreakDays('2026-12-29')).toEqual(LAUNCH.slice(0, 3));
-        expect(openStreakDays('2026-12-31')).toEqual(LAUNCH);
-        expect(openStreakDays('2027-01-01')).toEqual(['2027-01-01']);
-        expect(streakDueDay('2026-12-28')).toBe('2026-12-31');
-        expect(streakDueDay('2027-01-01')).toBe('2027-01-01');
+        expect(openStreakDays('2027-01-02')).toEqual(LAUNCH);
+        expect(openStreakDays('2027-01-03')).toEqual(['2027-01-03']);
+        expect(streakDueDay('2026-12-28')).toBe('2027-01-02');
+        expect(streakDueDay('2027-01-03')).toBe('2027-01-03');
     });
+});
+
+it('counts a streak in weeks of seven days', () => {
+    expect([0, 1, 6, 7, 8, 14, 15, 31].map(streakWeekDay)).toEqual([0, 1, 6, 7, 1, 7, 1, 3]);
 });
 
 describe('consecutive days', () => {
@@ -218,8 +231,8 @@ describe('time zones', () => {
     it('takes a day that is on somewhere if the time zone is unknown', () => {
         const at = (date: string, finishedAt: string) =>
             isOnTime({ date, finishedAt, timezone: undefined });
-        expect(at('2026-12-27', '2027-01-01T11:59:59Z')).toBe(true);
-        expect(at('2026-12-27', '2027-01-01T12:00:00Z')).toBe(false);
+        expect(at('2026-12-27', '2027-01-03T11:59:59Z')).toBe(true);
+        expect(at('2026-12-27', '2027-01-03T12:00:00Z')).toBe(false);
         expect(at('2027-01-13', '2027-01-12T10:00:00Z')).toBe(true);
         expect(at('2027-01-13', '2027-01-12T09:59:59Z')).toBe(false);
         expect(at('2027-01-13', '2027-01-14T12:00:00Z')).toBe(false);
