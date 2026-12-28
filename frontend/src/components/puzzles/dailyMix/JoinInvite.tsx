@@ -66,9 +66,7 @@ export function JoinInvite({ name, date }: { name: string; date: string }) {
                       ? `Your streak has begun. You have until the end of ${formatDay(LAUNCH_END)} to sign up and get all 7 days of the first week.`
                       : 'This counts for your streak if you sign up by midnight your time.'}
             </Box>
-            <JoinButton>
-                {counts ? 'Sign up free to keep your streak' : 'Sign up free'}
-            </JoinButton>
+            <JoinButton>{counts ? 'Sign up free to keep your streak' : 'Sign up free'}</JoinButton>
         </Box>
     );
 }
