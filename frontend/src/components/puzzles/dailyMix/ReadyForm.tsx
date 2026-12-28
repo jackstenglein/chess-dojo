@@ -8,6 +8,8 @@ import { BOOK, paintSx } from './oldWorld';
 /** Asks someone who is not signed in for their name. The set, and its clock, start after it. */
 export function ReadyForm({ level, onReady }: { level: DailyMixLevel; onReady: () => void }) {
     const [name, setName] = useState(getGuestName);
+    // On an iPhone, the keyboard does not open for a field that is focused before it is tapped.
+    const [canFocus] = useState(() => window.matchMedia('(pointer: fine)').matches);
     return (
         <Stack
             component='form'
@@ -24,7 +26,7 @@ export function ReadyForm({ level, onReady }: { level: DailyMixLevel; onReady: (
             </Box>
             <TextField
                 fullWidth
-                autoFocus
+                autoFocus={canFocus}
                 label='Your name'
                 autoComplete='given-name'
                 value={name}

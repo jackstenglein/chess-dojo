@@ -1,5 +1,14 @@
 import { expect, it } from 'vitest';
-import { formatPercent, formatPlace, formatPlayers, formatTime, shareText } from './dailyMixText';
+import {
+    finishedDay,
+    formatPercent,
+    formatPlace,
+    formatPlayers,
+    formatTime,
+    formatTimeLeft,
+    listDays,
+    shareText,
+} from './dailyMixText';
 
 it('writes times', () => {
     expect([0, 59_000, 161_000, 3_725_000].map(formatTime)).toEqual([
@@ -46,4 +55,26 @@ it('writes a result to share', () => {
         'https://example.com/daily',
     ]);
     expect(shareText(result, '2026-12-27', 'easy', '')).not.toContain('player');
+});
+
+it('lists days', () => {
+    const december = (...days: number[]) => days.map((day) => `2026-12-${day}`);
+    expect(listDays(december(27))).toBe('Dec 27');
+    expect(listDays(december(27, 28))).toBe('Dec 27 and\u00a028');
+    expect(listDays(december(27, 28, 29))).toBe('Dec 27–29');
+    expect(listDays([...december(27, 29, 31), '2027-01-01'])).toBe('Dec 27, 29, 31 and\u00a0Jan 1');
+    expect(listDays([...december(30, 31), '2027-01-01', '2027-01-02'])).toBe('Dec 30–Jan 2');
+});
+
+it('formats the time left', () => {
+    const minute = 60_000;
+    expect(formatTimeLeft(59_999)).toBe('under a minute');
+    expect(formatTimeLeft(42 * minute)).toBe('42m');
+    expect(formatTimeLeft((5 * 60 + 12) * minute)).toBe('5h 12m');
+    expect(formatTimeLeft((3 * 24 + 5) * 60 * minute)).toBe('3d 5h');
+});
+
+it('keeps the day a result was finished', () => {
+    expect(finishedDay('2026-12-28')).toBe('2026-12-28');
+    expect(finishedDay('2026-12-28T12:00:00Z')).toMatch(/^2026-12-2[89]$/);
 });

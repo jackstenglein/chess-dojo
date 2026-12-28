@@ -19,7 +19,6 @@ import {
     DailyMixSet,
     GetDailyMixSetRequest,
     getDailyMixSetSchema,
-    localDate,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { ArrowBack } from '@mui/icons-material';
 import {
@@ -35,7 +34,15 @@ import {
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
-import { getGuestAnswers, getGuestRecords, setGuestAnswers } from './guestSets';
+import { DayPicker } from './DayPicker';
+import {
+    getGuestAnswers,
+    getGuestRecords,
+    guestStreakDays,
+    hasGuestSets,
+    keepGuestSets,
+    setGuestAnswers,
+} from './guestSets';
 import { InfoDialog } from './InfoDialog';
 import { Leaderboard } from './Leaderboard';
 import { isDone, LevelTile } from './LevelTile';
@@ -44,6 +51,8 @@ import { BOOK, GOLD, headingSx, numberSx, paintSx, PIGMENT, ruleSx } from './old
 import { PlaySet } from './PlaySet';
 import { ReadyForm } from './ReadyForm';
 import { ReviewSet } from './ReviewSet';
+import { Streak } from './Streak';
+import { useToday } from './useToday';
 
 /** How many past days are listed at first, and how many more each time. */
 const DAYS_SHOWN = 14;
@@ -70,7 +79,9 @@ const setHref = ({ date, level }: GetDailyMixSetRequest) => `/daily?date=${date}
 export function DailyMixPage() {
     const { status } = useAuth();
     const params = useSearchParams();
-    if (status === AuthStatus.Loading) return <LoadingPage />;
+    const today = useToday();
+    const keeping = useKeepGuestSets();
+    if (status === AuthStatus.Loading || keeping) return <LoadingPage />;
 
     const set = getDailyMixSetSchema.safeParse(Object.fromEntries(params));
     return (
@@ -79,10 +90,34 @@ export function DailyMixPage() {
             {set.success ? (
                 <SetView key={`${set.data.date}-${set.data.level}`} {...set.data} />
             ) : (
-                <Home />
+                // A new day starts the page over, with the new sets.
+                <Home key={today} today={today} />
             )}
         </Container>
     );
+}
+
+/**
+ * Saves what the player did before they signed in to their account.
+ * @returns Whether it is still being saved.
+ */
+function useKeepGuestSets(): boolean {
+    const { status, updateUser } = useAuth();
+    const { getUser } = useApi();
+    const signedIn = status === AuthStatus.Authenticated;
+    const [keeping, setKeeping] = useState(hasGuestSets);
+
+    useEffect(() => {
+        if (!signedIn || !keeping) return;
+        keepGuestSets()
+            .then(getUser)
+            // The sets are now on the member's training plan.
+            .then(({ data: { customTasks, progress } }) => updateUser({ customTasks, progress }))
+            .catch(() => undefined)
+            .finally(() => setKeeping(false));
+    }, [signedIn, keeping, getUser, updateUser]);
+
+    return signedIn && keeping;
 }
 
 /** Loads a set, and shows it to play or, once it is finished, to review. */
@@ -162,13 +197,13 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
  * The sets and leaderboard of a day, today unless ?date=2026-12-27 says otherwise, and lifetime
  * scores and past days.
  */
-function Home() {
+function Home({ today }: { today: string }) {
     const signedIn = useAuth().status === AuthStatus.Authenticated;
     const request = useRequest<DailyMixHistory>();
     const { onStart, onSuccess, onFailure } = request;
     const [days, setDays] = useState(DAYS_SHOWN);
     /** Today is missing until the first day has begun. */
-    const [dates] = useState(() => dailyMixDates(localDate(new Date())));
+    const [dates] = useState(() => dailyMixDates(today));
     const from = useSearchParams().get('date');
     const [day, setDay] = useState(() => Math.max(0, dates.indexOf(from ?? '')));
     const shown = dates.at(day);
@@ -186,6 +221,8 @@ function Home() {
     if (signedIn && !request.data && !request.isFailure()) return <LoadingPage />;
     const { lifetime } = request.data ?? {};
     const sets = signedIn ? request.data?.sets : guestSets;
+    /** Not there if they could not be loaded. */
+    const streakDays = signedIn ? request.data?.streakDays : guestStreakDays(guestSets, today);
     const recordOf = (set: GetDailyMixSetRequest) =>
         sets?.find((s) => s.date === set.date && s.level === set.level);
 
@@ -206,7 +243,7 @@ function Home() {
                     direction='row'
                     sx={{
                         ...ruleSx,
-                        alignItems: 'baseline',
+                        alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: 1,
                         pb: 0.5,
@@ -226,16 +263,13 @@ function Home() {
                         </Box>
                         <InfoDialog />
                     </Stack>
-                    <Box
-                        aria-live='polite'
-                        sx={{
-                            fontSize: 'clamp(16px, 4.8vw, 19px)',
-                            fontStyle: 'italic',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
-                        {shown ? formatDay(shown, true) : `Starts ${formatDay(DAILY_MIX_START)}`}
-                    </Box>
+                    {shown ? (
+                        <DayPicker weekday dates={dates} day={day} onDay={setDay} />
+                    ) : (
+                        <Box sx={{ fontSize: 18, fontStyle: 'italic', whiteSpace: 'nowrap' }}>
+                            Starts {formatDay(DAILY_MIX_START)}
+                        </Box>
+                    )}
                 </Stack>
                 <Box
                     component='ul'
@@ -257,6 +291,9 @@ function Home() {
                         </Typography>
                     ))}
                 </Box>
+                {dates.length > 0 && streakDays && (
+                    <Streak days={streakDays} today={today} guest={!signedIn} />
+                )}
                 <Box
                     sx={{
                         display: 'grid',
