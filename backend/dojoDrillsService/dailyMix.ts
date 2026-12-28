@@ -32,6 +32,8 @@ import {
     buildLeaderboards,
     drawSets,
     judge,
+    KindRatings,
+    rateKinds,
     StoredAnswer,
     StoredEntry,
     StoredPuzzle,
@@ -41,6 +43,9 @@ import {
 import { dailyMixTable, entryKey, get, query, setKeyOf } from './dailyMixTable';
 
 const SETS = 'SETS';
+
+/** How long after its day a set is taken to have had nearly all of its players. */
+const SETTLED_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Returns the sets of a day. The first time, they are drawn and saved, so everyone gets the same. */
 async function getSets(date: string): Promise<StoredSets> {
@@ -109,6 +114,46 @@ async function view(
 }
 
 /**
+ * Returns what the halves of a member's finished sets were worth. They move while others play the
+ * set, so they are worked out each time for the first week, and saved after that.
+ */
+async function getKindRatings(entries: StoredEntry[]): Promise<KindRatings[]> {
+    const finished = entries.filter((e) => e.answers.length >= DAILY_MIX_SIZE);
+    try {
+        return await Promise.all(
+            finished.map(async (entry) => {
+                if (entry.kindRatings) return entry.kindRatings;
+                const [sets, everyone] = await Promise.all([
+                    getSets(entry.date),
+                    getEntries(entry),
+                ]);
+                const ratings = rateKinds(entry, sets[entry.level], everyone);
+                if (Date.now() - Date.parse(entry.date) > SETTLED_MS) {
+                    await saveKindRatings(entry, ratings);
+                }
+                return ratings;
+            }),
+        );
+    } catch (err) {
+        // The rest of the history is worth showing without them.
+        console.error('Failed to rate Daily Mix halves: ', err);
+        return [];
+    }
+}
+
+async function saveKindRatings(entry: StoredEntry, ratings: KindRatings) {
+    await dynamo.send(
+        new UpdateItemCommand({
+            TableName: dailyMixTable,
+            Key: entryKey(entry.username, entry),
+            UpdateExpression: 'SET kindRatings = :ratings',
+            ConditionExpression: 'attribute_exists(pk)',
+            ExpressionAttributeValues: marshall({ ':ratings': ratings }),
+        }),
+    );
+}
+
+/**
  * Handles GET /dojo-drills/daily-mix. Returns everything the calling member has done in Daily Mix.
  * @param event The API Gateway proxy event.
  */
@@ -121,7 +166,7 @@ export const historyHandler: APIGatewayProxyHandlerV2 = async (event) => {
             // A set that was just finished has to be in it.
             ConsistentRead: true,
         });
-        return success(buildHistory(entries));
+        return success(buildHistory(entries, await getKindRatings(entries)));
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }

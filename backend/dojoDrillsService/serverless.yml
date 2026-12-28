@@ -61,6 +61,7 @@ functions:
 
   getDailyMixHistory:
     handler: dailyMix.historyHandler
+    timeout: 28
     memorySize: 1024
     events:
       - httpApi:
@@ -72,8 +73,15 @@ functions:
     iamRoleStatements:
       - Effect: Allow
         Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
           - dynamodb:Query
+          - dynamodb:UpdateItem
         Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
 
   getDailyMixSet:
     handler: dailyMix.setHandler
