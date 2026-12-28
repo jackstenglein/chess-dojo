@@ -117,6 +117,10 @@ export function InfoDialog() {
                     Every puzzle has one clear best move. Half are tactical and half are positional,
                     in random order.
                 </Box>
+                <Box component='p' sx={{ m: 0, mt: 1 }}>
+                    Finish any one set of a day by midnight your time to keep your streak. December
+                    27 to January 2 all count until the end of January 2.
+                </Box>
                 <Examples
                     title='Tactical'
                     text='The best move wins material or leads to checkmate.'

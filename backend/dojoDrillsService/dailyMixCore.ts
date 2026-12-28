@@ -17,6 +17,10 @@ import {
     DailyMixSolution,
     dailyMixTimeLeft,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
+import {
+    dailyMixStreakDays,
+    dateInTimezone,
+} from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixStreak';
 import pool from './dailyMixPool.json';
 
 /** A puzzle of a set, as saved. */
@@ -36,6 +40,12 @@ export interface StoredEntry {
     date: string;
     level: DailyMixLevel;
     answers: StoredAnswer[];
+    /** When the last answer was saved, by the server's clock. */
+    updatedAt?: string;
+    /** When the set was finished, by the server's clock. The first entries only have updatedAt. */
+    finishedAt?: string;
+    /** The member's time zone when the set was finished, if it was sent. */
+    timezone?: string;
 }
 
 /** id, position, the opponent's last move, best line, rating, theme, game. Made by daily-mix-pool. */
@@ -259,6 +269,18 @@ export function rank(entries: StoredEntry[], rate: (result: Result) => number): 
         .sort(byRating);
 }
 
+/** When a finished set was finished, by the server's clock. */
+const finishTime = (entry: StoredEntry) => entry.finishedAt ?? entry.updatedAt;
+
+/** Returns when the last of a member's finished sets was finished, as leaderboards show it. */
+function lastFinished(entries: StoredEntry[]): string | undefined {
+    const last = [...entries]
+        .sort((a, b) => (finishTime(a) ?? '').localeCompare(finishTime(b) ?? ''))
+        .at(-1);
+    const time = last && finishTime(last);
+    return time && last.timezone ? dateInTimezone(new Date(time), last.timezone) : time;
+}
+
 /**
  * Builds the leaderboards of a day: one for each set, and one for those who finished all three,
  * by the average of their performance ratings.
@@ -271,6 +293,7 @@ export function buildLeaderboards(entries: StoredEntry[], sets: StoredSets): Dai
         return rank(list, rate).map(({ marks, ...result }) => ({
             ...result,
             total: marks.length,
+            finished: lastFinished(list.filter((e) => e.username === result.username)),
         }));
     };
     const boards = { easy: board('easy'), medium: board('medium'), hard: board('hard') };
@@ -288,6 +311,7 @@ export function buildLeaderboards(entries: StoredEntry[], sets: StoredSets): Dai
             correct: sum(all.map((l) => l.correct)),
             total: sum(all.map((l) => l.total)),
             ms: sum(all.map((l) => l.ms)),
+            finished: lastFinished(entries.filter((e) => e.username === easy.username)),
         };
     });
     return { leaders: leaders.sort(byRating), sets: boards };
@@ -351,6 +375,12 @@ export function buildHistory(entries: StoredEntry[]): DailyMixHistory {
             correct: correctOf(answers),
             ms: sum(answers.map((a) => a.ms)),
         })),
+        streakDays: dailyMixStreakDays(
+            entries.filter(isFinished).flatMap((entry) => {
+                const finishedAt = finishTime(entry);
+                return finishedAt ? { ...entry, finishedAt } : [];
+            }),
+        ),
         lifetime: {
             tactical: score('tactical'),
             positional: score('positional'),

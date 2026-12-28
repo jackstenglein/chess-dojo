@@ -118,6 +118,8 @@ export const historyHandler: APIGatewayProxyHandlerV2 = async (event) => {
         const entries = await query<StoredEntry>({
             KeyConditionExpression: 'pk = :pk',
             ExpressionAttributeValues: { ':pk': { S: `USER#${username}` } },
+            // A set that was just finished has to be in it.
+            ConsistentRead: true,
         });
         return success(buildHistory(entries));
     } catch (err) {
@@ -153,7 +155,7 @@ export const setHandler: APIGatewayProxyHandlerV2 = async (event) => {
 export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         const { username } = requireUserInfo(event);
-        const { index, move, ms, ...set } = parseBody(event, answerDailyMixSchema);
+        const { index, move, ms, timezone, ...set } = parseBody(event, answerDailyMixSchema);
         const key = entryKey(username, set);
         const [puzzles, user, before] = await Promise.all([
             getPuzzles(set),
@@ -165,6 +167,8 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
         const answer: StoredAnswer = { move, correct, ms, kind: puzzle.kind };
         // Usually only this answer. If it ends the set's time, also the puzzles that are left.
         const answers = applyLimit([...(before?.answers.slice(0, index) ?? []), answer], puzzles);
+        const finished = answers.length >= DAILY_MIX_SIZE;
+        const now = new Date().toISOString();
         let mine: StoredEntry | undefined;
         try {
             const output = await dynamo.send(
@@ -172,11 +176,17 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
                     TableName: dailyMixTable,
                     Key: key,
                     UpdateExpression:
-                        'SET answers = list_append(if_not_exists(answers, :none), :answer), username = :username, displayName = :name, cohort = :cohort, #date = :date, #level = :level, setKey = :set, updatedAt = :now',
+                        'SET answers = list_append(if_not_exists(answers, :none), :answer), username = :username, displayName = :name, cohort = :cohort, #date = :date, #level = :level, setKey = :set, updatedAt = :now' +
+                        (finished ? ', finishedAt = :now' : '') +
+                        (finished && timezone ? ', #timezone = :timezone' : ''),
                     // Puzzles are answered in order, each one once.
                     ConditionExpression:
                         index === 0 ? 'attribute_not_exists(answers)' : 'size(answers) = :index',
-                    ExpressionAttributeNames: { '#date': 'date', '#level': 'level' },
+                    ExpressionAttributeNames: {
+                        '#date': 'date',
+                        '#level': 'level',
+                        ...(finished && timezone && { '#timezone': 'timezone' }),
+                    },
                     ExpressionAttributeValues: marshall({
                         ':none': [],
                         ':answer': answers.slice(index),
@@ -186,7 +196,8 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
                         ':date': set.date,
                         ':level': set.level,
                         ':set': setKeyOf(set),
-                        ':now': new Date().toISOString(),
+                        ':now': now,
+                        ...(finished && timezone && { ':timezone': timezone }),
                         ...(index > 0 && { ':index': index }),
                     }),
                     ReturnValues: 'ALL_NEW',

@@ -3,6 +3,7 @@ import {
     DailyMixLevel,
     DailyMixScore,
     DailyMixScorecard,
+    localDate,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 
 /** The name and the ratings of each set, in Dojo cohort ratings. */
@@ -28,13 +29,58 @@ export function formatTime(ms: number): string {
 }
 
 /** Formats a day (YYYY-MM-DD), e.g. "Dec 27" or, with the weekday, "Sunday, Dec 27". */
-export function formatDay(date: string, weekday = false): string {
+export function formatDay(date: string, weekday?: 'long' | 'short'): string {
     return new Date(date).toLocaleDateString('en-US', {
         timeZone: 'UTC',
         month: 'short',
         day: 'numeric',
-        ...(weekday && { weekday: 'long' }),
+        weekday,
     });
+}
+
+/** Formats the time until a deadline, e.g. "3d 5h" or "5h 12m". */
+export function formatTimeLeft(ms: number): string {
+    if (ms < 60_000) return 'under a minute';
+    const minutes = Math.floor(ms / 60_000);
+    const hours = Math.floor(minutes / 60);
+    if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+    return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+/** Lists days (YYYY-MM-DD, oldest first) as short as possible, e.g. "Dec 27, 29 and Jan 1–3". */
+export function listDays(days: string[]): string {
+    const runs: string[][] = [];
+    for (const day of days) {
+        const run = runs.at(-1);
+        const before = run?.at(-1);
+        if (run && before && Date.parse(day) - Date.parse(before) === 86_400_000) run.push(day);
+        else runs.push([day]);
+    }
+    let month = '';
+    const name = (day: string) => {
+        const sameMonth = day.slice(0, 7) === month;
+        month = day.slice(0, 7);
+        return sameMonth ? String(Number(day.slice(-2))) : formatDay(day);
+    };
+    // Two days in a row are listed one by one, and more than that as a range.
+    const parts = runs.flatMap((run) =>
+        run.length > 2 ? `${name(run[0])}–${name(run[run.length - 1])}` : run.map(name),
+    );
+    // The last day stays on the line of the "and".
+    return parts.length > 1
+        ? `${parts.slice(0, -1).join(', ')} and\u00a0${parts.at(-1)}`
+        : parts[0];
+}
+
+/** Returns the day (YYYY-MM-DD) of a result, which has either a day or an exact time. */
+export function finishedDay(finished: string): string {
+    return finished.length > 10 ? localDate(new Date(finished)) : finished;
+}
+
+/** Formats a day (YYYY-MM-DD) as short as possible, e.g. "12/27". */
+export function formatShortDay(date: string): string {
+    const [, month, day] = date.split('-').map(Number);
+    return `${month}/${day}`;
 }
 
 /** Formats a score as a percentage, or a dash if there is nothing yet. */

@@ -104,7 +104,7 @@ export function ReviewSet({
                         Share
                     </Button>
                 </Stack>
-                {!user && <JoinInvite name={guest} />}
+                {!user && <JoinInvite name={guest} date={set.date} />}
                 {sharing && (
                     <ShareDialog set={set} result={shared} onClose={() => setSharing(false)} />
                 )}
