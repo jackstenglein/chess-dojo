@@ -6,7 +6,7 @@ const DAY_MS = 86_400_000;
  * The days up to this one could all be played until the end of it, as Daily Mix had only just
  * begun. After it, every day has to be played on the day itself.
  */
-const LAUNCH_END = '2026-12-31';
+const LAUNCH_END = '2027-01-02';
 
 /** The zones where a day begins first and ends last. */
 const FIRST_ZONE = 'Etc/GMT-14';
@@ -107,6 +107,14 @@ export function dailyMixStreak(days: string[], today: string): DailyMixStreak {
         else if (lastDayFor(date) < today) break;
     }
     return { current, longest: Math.max(longest, current) };
+}
+
+/** How many days a week of a streak has. */
+export const STREAK_WEEK = 7;
+
+/** Returns which day of its week a streak is on, from 1 to 7, or 0 without a streak. */
+export function streakWeekDay(current: number): number {
+    return current && ((current - 1) % STREAK_WEEK) + 1;
 }
 
 /** Returns the days that still count if they are played today, oldest first. */

@@ -65,15 +65,22 @@ describe('streakDeadline', () => {
     });
 
     it('names the days that are still open at the launch', () => {
-        const due = '2026-12-31';
-        expect(streakDeadline(['2026-12-27'], due, '2026-12-28')).toBe(
-            'Finish a set from Dec 27 by the end of Dec 31, your time',
+        const due = '2027-01-02';
+        const text = (...missing: string[]) => streakDeadline(missing, due, '2027-01-01');
+        const end = 'by the end of Jan 2, your time';
+        expect(text('2026-12-27')).toBe(`Finish a set from Dec 27 ${end}`);
+        expect(text('2026-12-27', '2026-12-28')).toBe(
+            `Finish one set each for Dec 27 and\u00a028 ${end}`,
         );
-        expect(streakDeadline(['2026-12-27', '2026-12-28', '2026-12-29'], due, '2026-12-29')).toBe(
-            'Finish one set each for Dec 27, 28 and 29 by the end of Dec 31, your time',
+        expect(text('2026-12-27', '2026-12-28', '2026-12-29')).toBe(
+            `Finish one set each for Dec 27–29 ${end}`,
         );
-        expect(streakDeadline(['2026-12-29', '2026-12-31'], due, due)).toBe(
-            'Finish one set each for Dec 29 and 31 by midnight your time',
+        expect(text('2026-12-27', '2026-12-29', '2026-12-31', '2027-01-01')).toBe(
+            `Finish one set each for Dec 27, 29, 31 and\u00a0Jan 1 ${end}`,
+        );
+        const all = ['27', '28', '29', '30', '31'].map((d) => `2026-12-${d}`);
+        expect(streakDeadline([...all, '2027-01-01', due], due, due)).toBe(
+            'Finish one set each for Dec 27–Jan 2 by midnight your time',
         );
     });
 });

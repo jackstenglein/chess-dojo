@@ -47,6 +47,31 @@ export function formatTimeLeft(ms: number): string {
     return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
+/** Lists days (YYYY-MM-DD, oldest first) as short as possible, e.g. "Dec 27, 29 and Jan 1–3". */
+function listDays(days: string[]): string {
+    const runs: string[][] = [];
+    for (const day of days) {
+        const run = runs.at(-1);
+        const before = run?.at(-1);
+        if (run && before && Date.parse(day) - Date.parse(before) === 86_400_000) run.push(day);
+        else runs.push([day]);
+    }
+    let month = '';
+    const name = (day: string) => {
+        const sameMonth = day.slice(0, 7) === month;
+        month = day.slice(0, 7);
+        return sameMonth ? String(Number(day.slice(-2))) : formatDay(day);
+    };
+    // Two days in a row are listed one by one, and more than that as a range.
+    const parts = runs.flatMap((run) =>
+        run.length > 2 ? `${name(run[0])}–${name(run[run.length - 1])}` : run.map(name),
+    );
+    // The last day stays on the line of the "and".
+    return parts.length > 1
+        ? `${parts.slice(0, -1).join(', ')} and\u00a0${parts.at(-1)}`
+        : parts[0];
+}
+
 /**
  * Says what has to be finished for the streak.
  * @param missing The days that still have to be played.
@@ -56,11 +81,10 @@ export function formatTimeLeft(ms: number): string {
 export function streakDeadline(missing: string[], due: string, today: string): string {
     const by =
         due === today ? 'by midnight your time' : `by the end of ${formatDay(due)}, your time`;
-    if (missing.length === 1 && missing[0] === today) return `Finish a set ${by}`;
-    // The days still open are all in December: Dec 27, 28 and 30.
-    const days = missing.map((day, i) => (i ? String(Number(day.slice(-2))) : formatDay(day)));
-    if (days.length === 1) return `Finish a set from ${days[0]} ${by}`;
-    return `Finish one set each for ${days.slice(0, -1).join(', ')} and ${days.at(-1)} ${by}`;
+    if (missing.length > 1) return `Finish one set each for ${listDays(missing)} ${by}`;
+    return missing[0] === today
+        ? `Finish a set ${by}`
+        : `Finish a set from ${formatDay(missing[0])} ${by}`;
 }
 
 /** Returns the day (YYYY-MM-DD) of a result, which has either a day or an exact time. */
