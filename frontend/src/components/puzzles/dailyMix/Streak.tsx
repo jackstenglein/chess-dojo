@@ -1,24 +1,27 @@
-import { Link } from '@/components/navigation/Link';
 import {
     dailyMixStreak,
+    LAUNCH_END,
     openStreakDays,
     STREAK_WEEK,
     streakDueDay,
     streakWeekDay,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixStreak';
 import { Box, Stack } from '@mui/material';
-import { formatTimeLeft, streakDeadline } from './dailyMixText';
+import { formatDay, formatTimeLeft, listDays } from './dailyMixText';
+import { JoinButton } from './JoinInvite';
 import { headingSx, numberSx, RUBRIC, vellumSx } from './oldWorld';
 import { useTimeLeft } from './useToday';
 
 /**
- * The member's streak, and what is left to do for it.
- * @param days The days that count. Without them, the player is not signed in.
+ * The player's streak, and until when they can add to it.
+ * @param days The days that count.
+ * @param guest Whether the player is not signed in, and so has to sign up to keep the streak.
  */
-export function Streak({ days, today }: { days?: string[]; today: string }) {
-    const { current, longest } = dailyMixStreak(days ?? [], today);
-    const missing = openStreakDays(today).filter((day) => !days?.includes(day));
-    const due = missing.length ? streakDueDay(today) : today;
+export function Streak({ days, today, guest }: { days: string[]; today: string; guest: boolean }) {
+    const { current, longest } = dailyMixStreak(days, today);
+    const missing = openStreakDays(today).filter((day) => !days.includes(day));
+    const launch = today <= LAUNCH_END;
+    const due = missing.length || guest ? streakDueDay(today) : today;
     const left = formatTimeLeft(useTimeLeft(due));
 
     return (
@@ -33,33 +36,39 @@ export function Streak({ days, today }: { days?: string[]; today: string }) {
                 lineHeight: 1.25,
             }}
         >
-            {days ? (
-                <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    sx={{
-                        alignItems: { sm: 'center' },
-                        justifyContent: 'space-between',
-                        columnGap: 3,
-                        rowGap: 0.5,
-                        mb: 0.75,
-                    }}
-                >
-                    <Week day={streakWeekDay(current)} />
+            <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                sx={{
+                    alignItems: { sm: 'center' },
+                    justifyContent: 'space-between',
+                    columnGap: 3,
+                    rowGap: 0.5,
+                    mb: 0.75,
+                }}
+            >
+                <Week day={streakWeekDay(current)} />
+                {!guest && (
                     <Stack direction='row' sx={{ gap: 3 }}>
                         <Count label='Total days in a row' value={current} />
                         <Count label='Longest streak' value={longest} />
                     </Stack>
-                </Stack>
-            ) : (
-                <Link href='/signup?redirectUri=%2Fdaily' sx={{ color: RUBRIC, fontWeight: 700 }}>
-                    Sign up free to start a streak
-                </Link>
-            )}
+                )}
+            </Stack>
             <Box sx={{ textWrap: 'balance' }}>
-                {missing.length
-                    ? `${streakDeadline(missing, due, today)} · ${left} left`
-                    : `Done for today · next sets in ${left}`}
+                {!missing.length && !guest
+                    ? `Done for today · next sets in ${left}`
+                    : launch
+                      ? `Get all 7 days of the first week by the end of ${formatDay(LAUNCH_END)}, your time · ${left} left`
+                      : missing.length
+                        ? `Finish a set by midnight your time · ${left} left`
+                        : `Sign up by midnight your time to keep it · ${left} left`}
             </Box>
+            {launch && missing.length > 0 && <Box>Still open: {listDays(missing)}</Box>}
+            {guest && (
+                <Box sx={{ mt: 1.25 }}>
+                    <JoinButton>Sign up free to keep your streak</JoinButton>
+                </Box>
+            )}
         </Box>
     );
 }

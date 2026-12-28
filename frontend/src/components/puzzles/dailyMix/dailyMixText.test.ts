@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import {
     finishedDay,
     formatPercent,
@@ -6,8 +6,8 @@ import {
     formatPlayers,
     formatTime,
     formatTimeLeft,
+    listDays,
     shareText,
-    streakDeadline,
 } from './dailyMixText';
 
 it('writes times', () => {
@@ -57,32 +57,13 @@ it('writes a result to share', () => {
     expect(shareText(result, '2026-12-27', 'easy', '')).not.toContain('player');
 });
 
-describe('streakDeadline', () => {
-    it('is about today on normal days', () => {
-        expect(streakDeadline(['2027-01-05'], '2027-01-05', '2027-01-05')).toBe(
-            'Finish a set by midnight your time',
-        );
-    });
-
-    it('names the days that are still open at the launch', () => {
-        const due = '2027-01-02';
-        const text = (...missing: string[]) => streakDeadline(missing, due, '2027-01-01');
-        const end = 'by the end of Jan 2, your time';
-        expect(text('2026-12-27')).toBe(`Finish a set from Dec 27 ${end}`);
-        expect(text('2026-12-27', '2026-12-28')).toBe(
-            `Finish one set each for Dec 27 and\u00a028 ${end}`,
-        );
-        expect(text('2026-12-27', '2026-12-28', '2026-12-29')).toBe(
-            `Finish one set each for Dec 27–29 ${end}`,
-        );
-        expect(text('2026-12-27', '2026-12-29', '2026-12-31', '2027-01-01')).toBe(
-            `Finish one set each for Dec 27, 29, 31 and\u00a0Jan 1 ${end}`,
-        );
-        const all = ['27', '28', '29', '30', '31'].map((d) => `2026-12-${d}`);
-        expect(streakDeadline([...all, '2027-01-01', due], due, due)).toBe(
-            'Finish one set each for Dec 27–Jan 2 by midnight your time',
-        );
-    });
+it('lists days', () => {
+    const december = (...days: number[]) => days.map((day) => `2026-12-${day}`);
+    expect(listDays(december(27))).toBe('Dec 27');
+    expect(listDays(december(27, 28))).toBe('Dec 27 and\u00a028');
+    expect(listDays(december(27, 28, 29))).toBe('Dec 27–29');
+    expect(listDays([...december(27, 29, 31), '2027-01-01'])).toBe('Dec 27, 29, 31 and\u00a0Jan 1');
+    expect(listDays([...december(30, 31), '2027-01-01', '2027-01-02'])).toBe('Dec 30–Jan 2');
 });
 
 it('formats the time left', () => {
