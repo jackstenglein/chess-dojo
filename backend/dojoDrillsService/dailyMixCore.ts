@@ -280,6 +280,33 @@ export function rank(entries: StoredEntry[], rate: (result: Result) => number): 
 /** When a finished set was finished, by the server's clock. */
 const finishTime = (entry: StoredEntry) => entry.finishedAt ?? entry.updatedAt;
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** How long after its start in UTC a day begins to be over everywhere on Earth: at noon. */
+const LAST_ZONE_MS = 12 * HOUR_MS;
+
+/**
+ * Returns when the ratings of a day were last updated: at the full hour while it is that day
+ * anywhere on Earth, and from then on once a day.
+ */
+export function ratingsUpdatedAt(date: string, now: Date): Date {
+    const time = now.getTime();
+    const over = Date.parse(date) + DAY_MS + LAST_ZONE_MS;
+    if (time < over) return new Date(time - (time % HOUR_MS));
+    return new Date(time - ((time - LAST_ZONE_MS) % DAY_MS));
+}
+
+/**
+ * Returns the entries that ratings go by: those finished before the last update. So a rating does
+ * not move with every member who finishes. Those who finished since are rated by the others.
+ */
+function countedEntries(entries: StoredEntry[], now: Date): StoredEntry[] {
+    return entries.filter((entry) => {
+        const time = finishTime(entry);
+        return !time || new Date(time) < ratingsUpdatedAt(entry.date, now);
+    });
+}
+
 /** Returns when the last of a member's finished sets was finished, as leaderboards show it. */
 function lastFinished(entries: StoredEntry[]): string | undefined {
     const last = [...entries]
@@ -294,10 +321,15 @@ function lastFinished(entries: StoredEntry[]): string | undefined {
  * by the average of their performance ratings.
  * @param entries All entries of the day.
  */
-export function buildLeaderboards(entries: StoredEntry[], sets: StoredSets): DailyMixLeaderboard {
+export function buildLeaderboards(
+    entries: StoredEntry[],
+    sets: StoredSets,
+    now = new Date(),
+): DailyMixLeaderboard {
     const board = (level: DailyMixLevel): DailyMixLeader[] => {
         const list = entries.filter((e) => e.level === level);
-        const rate = performanceScale(calibrate(sets[level], list), list, level);
+        const counted = countedEntries(list, now);
+        const rate = performanceScale(calibrate(sets[level], counted), counted, level);
         return rank(list, rate).map(({ marks, ...result }) => ({
             ...result,
             total: marks.length,
@@ -342,6 +374,7 @@ export function viewSet(
     puzzles: StoredPuzzle[],
     mine: StoredEntry | Pick<StoredEntry, 'answers'> | undefined,
     everyone: StoredEntry[] = [],
+    now = new Date(),
 ): DailyMixSet {
     const set: DailyMixSet = {
         date,
@@ -352,8 +385,9 @@ export function viewSet(
     if (mine && isFinished(mine)) {
         const saved = 'username' in mine ? mine : undefined;
         const entries = saved ? withMine(saved, everyone) : everyone;
-        const rated = calibrate(puzzles, entries);
-        const rate = performanceScale(rated, entries, level);
+        const counted = countedEntries(entries, now);
+        const rated = calibrate(puzzles, counted);
+        const rate = performanceScale(rated, counted, level);
         set.review = {
             rating: rate(mine),
             solutions: rated.map(({ id, kind, moves, rating, theme, game }) => ({
@@ -379,6 +413,7 @@ export function rateKinds(
     mine: StoredEntry,
     puzzles: StoredPuzzle[],
     everyone: StoredEntry[],
+    now = new Date(),
 ): KindRatings {
     const rate = (kind: DailyMixKind) => {
         const half = puzzles.filter((p) => p.kind === kind);
@@ -386,7 +421,9 @@ export function rateKinds(
             ...entry,
             answers: entry.answers.filter((_, i) => puzzles[i].kind === kind),
         });
-        const entries = withMine(mine, everyone).filter(isFinished).map(halfOf);
+        const entries = countedEntries(withMine(mine, everyone), now)
+            .filter(isFinished)
+            .map(halfOf);
         return performanceScale(calibrate(half, entries), entries, mine.level)(halfOf(mine));
     };
     return { tactical: rate('tactical'), positional: rate('positional') };
