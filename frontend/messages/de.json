@@ -3463,7 +3463,18 @@
                 "back": "Zurück zu Live-Kursen",
                 "notFound": "Kurs nicht gefunden",
                 "playlist": "Aufnahmen",
-                "aiDescription": "KI-generierte Beschreibung"
+                "aiDescription": "KI-generierte Beschreibung",
+                "homeworkPgn": "Hausaufgaben-PGN",
+                "addHomework": "Hausaufgaben hinzufügen",
+                "replaceHomework": "Hausaufgaben ersetzen",
+                "homeworkSaved": "Hausaufgaben gespeichert",
+                "coaches": "Trainer ({count})",
+                "coachesTitle": "Trainer von {name}",
+                "coachesDescription": "Trainer können die Hausaufgaben dieses Kurses hinzufügen und ersetzen.",
+                "coachesSearch": "Mitglieder nach Namen suchen",
+                "coachesSaved": "Trainer gespeichert",
+                "cancel": "Abbrechen",
+                "save": "Speichern"
             },
             "upsell": {
                 "title": "Upgrade zum Zugriff auf alle Live-Kurse",

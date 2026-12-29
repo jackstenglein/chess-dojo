@@ -39,7 +39,109 @@ export interface LiveClass {
     imageUrl?: string;
     /** The recordings of the class. */
     recordings: LiveClassRecording[];
+    /** The coaches of the class. Output only, and only for admins and the coaches themselves. */
+    coaches?: LiveClassCoach[];
 }
+
+/** The partition key of the coaches items in the live classes DynamoDB table. */
+export const LIVE_CLASS_COACHES_TYPE = 'LIVE_CLASS_COACHES';
+
+/** Verifies the type of a request to set the coaches of a live class. */
+export const setLiveClassCoachesRequestSchema = z.object({
+    /** The id of the live class. */
+    classId: z.string().min(1),
+    /** The members who can manage the class. Replaces the existing coaches. */
+    coaches: z
+        .array(
+            z.object({
+                /** The coach's username. */
+                username: z.string().min(1),
+                /** The coach's display name when they were added. */
+                displayName: z.string(),
+            }),
+        )
+        .max(10),
+});
+
+/** A request to set the coaches of a live class. */
+export type SetLiveClassCoachesRequest = z.infer<typeof setLiveClassCoachesRequestSchema>;
+
+/** A member who can manage a live class. */
+export type LiveClassCoach = SetLiveClassCoachesRequest['coaches'][number];
+
+/** The coaches of a single live class. */
+export interface LiveClassCoaches {
+    /** The partition key of the DynamoDB table. */
+    type: typeof LIVE_CLASS_COACHES_TYPE;
+    /** The id of the live class and the range key of the DynamoDB table. */
+    id: string;
+    /** The members who can manage the class. */
+    coaches: LiveClassCoach[];
+}
+
+/**
+ * Returns true if the user can manage the homework of a class: admins can for every class,
+ * and coaches for the classes they are assigned to.
+ * @param user The user to check.
+ * @param coaches The coaches of the class.
+ */
+export function canManageLiveClass(
+    user: { username: string; isAdmin?: boolean } | undefined,
+    coaches: LiveClassCoach[] | undefined,
+): boolean {
+    return !!user && (!!user.isAdmin || !!coaches?.some((c) => c.username === user.username));
+}
+
+/** The partition key of homework items in the live classes DynamoDB table. */
+export const LIVE_CLASS_HOMEWORK_TYPE = 'LIVE_CLASS_HOMEWORK';
+
+/** The homework reviewed in a single live class recording. */
+export interface LiveClassHomework {
+    /** The partition key of the DynamoDB table. */
+    type: typeof LIVE_CLASS_HOMEWORK_TYPE;
+    /** The range key of the DynamoDB table. See getLiveClassHomeworkId. */
+    id: string;
+    /** The name of the homework, which is also its file name without the extension. */
+    name: string;
+    /** The PGN of the homework, with one game per position. */
+    pgn: string;
+    /** The date the homework was last saved, in ISO 8601. */
+    updatedAt: string;
+}
+
+/**
+ * Returns the id of the homework for the recording of a class on a given date.
+ * @param classId The id of the live class.
+ * @param date The date of the recording.
+ */
+export function getLiveClassHomeworkId(classId: string, date: string): string {
+    return `${classId}/${date}`;
+}
+
+/** Verifies the type of a request to get the homework for a recording. */
+export const getLiveClassHomeworkRequestSchema = z.object({
+    /** The id of the live class. */
+    classId: z.string().min(1),
+    /** The date of the recording, as YYYY-MM-DD. */
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+/** A request to get the homework for a recording. */
+export type GetLiveClassHomeworkRequest = z.infer<typeof getLiveClassHomeworkRequestSchema>;
+
+/** Verifies the type of a request to set the homework for a recording. */
+export const setLiveClassHomeworkRequestSchema = getLiveClassHomeworkRequestSchema.extend({
+    /** The name of the homework. */
+    name: z.string().trim().min(1).max(100),
+    /** The PGN of the homework. DynamoDB items are limited to 400 KB. */
+    pgn: z
+        .string()
+        .max(200_000)
+        .regex(/^\s*\[\w+ "/, 'PGN must start with a header'),
+});
+
+/** A request to set the homework for a recording. */
+export type SetLiveClassHomeworkRequest = z.infer<typeof setLiveClassHomeworkRequestSchema>;
 
 /** A single recording for a livve class. */
 export interface LiveClassRecording {
@@ -55,6 +157,49 @@ export interface LiveClassRecording {
     description?: string;
     /** The duration of the recording in seconds. */
     durationSeconds?: number;
+    /** The homework reviewed in the recording. Output only; the PGN is fetched separately. */
+    homework?: Pick<LiveClassHomework, 'name'>;
+}
+
+/** The partition key of the play counters in the live classes DynamoDB table. */
+export const RECORDING_VIEWS_TYPE = 'RECORDING_VIEWS';
+
+/** Counts how often a recording saved in S3 was played on the site. */
+export interface RecordingViews {
+    /** The partition key of the DynamoDB table. */
+    type: typeof RECORDING_VIEWS_TYPE;
+    /** The S3 key of the recording and the range key of the DynamoDB table. */
+    id: string;
+    /** The number of times the recording was opened. */
+    views: number;
+    /** The date the recording was first counted, in ISO 8601. */
+    firstViewedAt: string;
+}
+
+/** The views of a single live class recording. */
+export interface LiveClassRecordingViews {
+    /** The date of the recording. */
+    date: string;
+    /** The title of the recording. */
+    title?: string;
+    /** The number of views, or undefined if YouTube did not return a count. */
+    views?: number;
+}
+
+/** The views of every recording in a live class. */
+export interface LiveClassViews extends Pick<LiveClass, 'type' | 'id' | 'name' | 'teacher'> {
+    /** The views of each recording. */
+    recordings: LiveClassRecordingViews[];
+}
+
+/** The response from a request to get the live class views. */
+export interface GetLiveClassViewsResponse {
+    /** The views of every live class. */
+    classes: LiveClassViews[];
+    /** Whether the YouTube view counts could be loaded. */
+    youtubeAvailable: boolean;
+    /** The date plays on the site were first counted, in ISO 8601. */
+    siteViewsSince?: string;
 }
 
 /** A cohort of users in the Game & Profile Review tier. */
