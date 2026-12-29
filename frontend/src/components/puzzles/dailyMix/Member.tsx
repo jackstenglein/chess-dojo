@@ -5,14 +5,19 @@ import CohortIcon from '@/scoreboard/CohortIcon';
 import { DailyMixMember } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { Stack, Typography } from '@mui/material';
 
-/** A member in a list of results. Profiles are for members, so visitors get no link. */
+/** Someone in a list of results. Only members have profiles, and only members can see them. */
 export function Member({ member }: { member: DailyMixMember }) {
     const { user } = useAuth();
-    const { username, displayName, cohort } = member;
+    const { username, displayName, cohort, visitor } = member;
     return (
         <Stack direction='row' sx={{ alignItems: 'center', gap: 1.25 }}>
-            <Avatar username={username} displayName={displayName} size={28} />
-            {user ? (
+            <Avatar
+                username={username}
+                displayName={displayName}
+                size={28}
+                url={visitor ? '' : undefined}
+            />
+            {user && !visitor ? (
                 <Link href={`/profile/${username}`} sx={{ overflowWrap: 'anywhere' }}>
                     {displayName}
                 </Link>

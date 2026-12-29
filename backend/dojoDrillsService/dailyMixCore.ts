@@ -37,6 +37,8 @@ export interface StoredEntry {
     username: string;
     displayName: string;
     cohort: string;
+    /** Whether it is from someone without an account. */
+    visitor?: boolean;
     date: string;
     level: DailyMixLevel;
     answers: StoredAnswer[];
@@ -267,10 +269,11 @@ const byRating = (a: { rating: number; ms: number }, b: { rating: number; ms: nu
 export function rank(entries: StoredEntry[], rate: (result: Result) => number): DailyMixResult[] {
     return entries
         .filter(isFinished)
-        .map(({ username, displayName, cohort, answers, level }) => ({
+        .map(({ username, displayName, cohort, visitor, answers, level }) => ({
             username,
             displayName,
             cohort,
+            ...(visitor && { visitor }),
             ...dailyMixScorecard(answers, level),
             rating: rate({ answers }),
         }))
@@ -297,11 +300,13 @@ export function ratingsUpdatedAt(date: string, now: Date): Date {
 }
 
 /**
- * Returns the entries that ratings go by: those finished before the last update. So a rating does
- * not move with every member who finishes. Those who finished since are rated by the others.
+ * Returns the entries that ratings go by: those of members, finished before the last update. So a
+ * rating does not move with every member who finishes. Those who finished since, and visitors, are
+ * rated by the others.
  */
 function countedEntries(entries: StoredEntry[], now: Date): StoredEntry[] {
     return entries.filter((entry) => {
+        if (entry.visitor) return false;
         const time = finishTime(entry);
         return !time || new Date(time) < ratingsUpdatedAt(entry.date, now);
     });
@@ -398,6 +403,7 @@ export function viewSet(
                 theme,
                 ...(game && { game }),
             })),
+            ...(saved?.visitor && { visitor: saved.username }),
             results: rank(entries, rate),
         };
     }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { fideDpTable } from '../ratings/performanceRating';
+import { visitorNameSchema } from './dailyMixName';
 
 /** The three sets of a day, easiest first. */
 export const DAILY_MIX_LEVELS = ['easy', 'medium', 'hard'] as const;
@@ -93,12 +94,30 @@ export const answerDailyMixSchema = getDailyMixSetSchema.extend({
     ms: z.number().int().min(0).max(DAY_MS),
     /** The player's time zone, e.g. Europe/Oslo. A day of the streak ends at midnight there. */
     timezone: z.string().max(64).refine(isTimezone).optional().catch(undefined),
+    /**
+     * The secret id the member had as a visitor, if they played the set before they signed in. The
+     * visitor's result makes way for the member's.
+     */
+    visitorId: z.uuid().optional().catch(undefined),
 });
 export type AnswerDailyMixRequest = z.infer<typeof answerDailyMixSchema>;
 
-/** Verifies the moves so far of someone who is not signed in. They are judged, but not saved. */
+/**
+ * Verifies the moves so far of someone who is not signed in. They are judged, and saved once the
+ * set is finished and the visitor has a name for the leaderboard.
+ */
 export const checkDailyMixSchema = getDailyMixSetSchema.extend({
     answers: z.array(answerDailyMixSchema.pick({ move: true, ms: true })).max(DAILY_MIX_SIZE),
+    timezone: answerDailyMixSchema.shape.timezone,
+    /** Who the visitor is. Without a proper name, they can play but are not listed. */
+    visitor: z
+        .object({
+            /** Made by the visitor's device, and only known to it. */
+            id: z.uuid(),
+            name: visitorNameSchema,
+        })
+        .optional()
+        .catch(undefined),
 });
 export type CheckDailyMixRequest = z.infer<typeof checkDailyMixSchema>;
 
@@ -191,11 +210,14 @@ export function dailyMixPerformance(ratings: number[], correct: number): number 
     return Math.round(average + fideDpTable[Math.round((correct / ratings.length) * 100)]);
 }
 
-/** A member in a list of results. */
+/** Someone in a list of results. */
 export interface DailyMixMember {
     username: string;
     displayName: string;
+    /** Empty for visitors. */
     cohort: string;
+    /** Whether they played without an account. */
+    visitor?: boolean;
 }
 
 /** How a member did on a set. */
@@ -239,6 +261,8 @@ export interface DailyMixSet extends GetDailyMixSetRequest {
         /** The member's performance rating. */
         rating: number;
         solutions: DailyMixSolution[];
+        /** The username that a visitor has in the results. */
+        visitor?: string;
         /** Everyone who finished the set, best first. */
         results: DailyMixResult[];
     };

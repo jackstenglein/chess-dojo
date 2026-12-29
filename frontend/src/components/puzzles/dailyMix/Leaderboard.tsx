@@ -9,12 +9,21 @@ import {
     DailyMixLeader,
     DailyMixLeaderboard,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { Box, Button, ButtonBase, CircularProgress, Stack, Typography } from '@mui/material';
+import {
+    Box,
+    Button,
+    ButtonBase,
+    CircularProgress,
+    Stack,
+    Switch,
+    Typography,
+} from '@mui/material';
 import { ReactNode, useEffect, useState } from 'react';
 import { finishedDay, formatDay, formatShortDay, formatTime, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
 import { dayStats } from './dayStats';
 import { DayTally } from './DayTally';
+import { getGuestUsername } from './guestSets';
 import {
     BY_RANK,
     LeaderColumn,
@@ -23,7 +32,7 @@ import {
     RankedLeader,
     sortLeaders,
 } from './leaderSort';
-import { BOOK, headingSx, numberSx, RUBRIC, vellumSx } from './oldWorld';
+import { BOOK, headingSx, INK, numberSx, RUBRIC, vellumSx } from './oldWorld';
 
 /** The leaderboards of a day. */
 const BOARDS = ['overall', ...DAILY_MIX_LEVELS] as const;
@@ -61,6 +70,7 @@ export function Leaderboard({
 }) {
     const [board, setBoard] = useState<Board>('overall');
     const [sort, setSort] = useState(BY_RANK);
+    const [membersOnly, setMembersOnly] = useState(false);
     return (
         <Box
             sx={{
@@ -86,7 +96,15 @@ export function Leaderboard({
                 </Box>
                 {dates.length > 1 && <DayPicker dates={dates} day={day} onDay={onDay} />}
             </Stack>
-            <Stack direction='row' sx={{ gap: { xs: 2, sm: 2.5 }, mb: 0.5 }}>
+            <Stack
+                direction='row'
+                sx={{
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    columnGap: { xs: 2, sm: 2.5 },
+                    mb: 0.5,
+                }}
+            >
                 {BOARDS.map((b) => (
                     <ButtonBase
                         key={b}
@@ -104,12 +122,41 @@ export function Leaderboard({
                         {b === 'overall' ? 'Overall' : LEVEL_TEXT[b].name}
                     </ButtonBase>
                 ))}
+                <Box
+                    component='label'
+                    sx={{
+                        ml: { sm: 'auto' },
+                        // A line of its own on phones.
+                        flexBasis: { xs: '100%', sm: 'auto' },
+                        display: 'flex',
+                        alignItems: 'center',
+                        minHeight: 36,
+                        fontSize: 17,
+                        cursor: 'pointer',
+                    }}
+                >
+                    Dojo members only
+                    <Switch
+                        size='small'
+                        checked={membersOnly}
+                        onChange={(_, checked) => setMembersOnly(checked)}
+                        sx={{
+                            ml: 0.75,
+                            '& .MuiSwitch-track': { bgcolor: INK },
+                            '& .MuiSwitch-switchBase.Mui-checked': { color: RUBRIC },
+                            '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
+                                bgcolor: RUBRIC,
+                            },
+                        }}
+                    />
+                </Box>
             </Stack>
             <DayLeaders
                 key={dates[day]}
                 date={dates[day]}
                 live={day === 0}
                 board={board}
+                membersOnly={membersOnly}
                 sort={sort}
                 onSort={(column) => setSort(nextSort(sort, column))}
             />
@@ -125,16 +172,20 @@ function DayLeaders({
     date,
     live,
     board,
+    membersOnly,
     sort,
     onSort,
 }: {
     date: string;
     live: boolean;
     board: Board;
+    /** Whether people without an account are left out. */
+    membersOnly: boolean;
     sort: LeaderSort;
     onSort: (column: LeaderColumn) => void;
 }) {
     const { user } = useAuth();
+    const username = user?.username ?? getGuestUsername();
     const request = useRequest<DailyMixLeaderboard>();
     const { onStart, onSuccess, onFailure } = request;
     const [all, setAll] = useState(false);
@@ -159,8 +210,11 @@ function DayLeaders({
     }, [date, live, onSuccess]);
 
     const { data } = request;
-    const leaders = board === 'overall' ? data?.leaders : data?.sets[board];
-    const finished = data && (board === 'overall' ? Object.values(data.sets).flat() : leaders);
+    const listed = (list?: DailyMixLeader[]) =>
+        membersOnly ? list?.filter((leader) => !leader.visitor) : list;
+    const leaders = listed(board === 'overall' ? data?.leaders : data?.sets[board]);
+    const finished =
+        data && (board === 'overall' ? listed(Object.values(data.sets).flat()) : leaders);
     const tally = !!finished?.length && <DayTally key={board} stats={dayStats(finished)} />;
     if (!leaders?.length) {
         return (
@@ -188,7 +242,7 @@ function DayLeaders({
     );
     const shown = all ? ranked : ranked.slice(0, LEADERS_SHOWN);
     // Members further down still see where they stand.
-    const mine = all ? undefined : ranked.slice(LEADERS_SHOWN).find(isUser(user?.username));
+    const mine = all ? undefined : ranked.slice(LEADERS_SHOWN).find(isUser(username));
     return (
         <>
             {tally}
@@ -230,9 +284,9 @@ function DayLeaders({
                         <LeaderRow
                             key={leader.username}
                             leader={leader}
-                            me={isUser(user?.username)(leader)}
-                            // Profiles are for members, so visitors get no link.
-                            linked={!!user}
+                            me={isUser(username)(leader)}
+                            // Only members have profiles, and only members can see them.
+                            linked={!!user && !leader.visitor}
                         />
                     ))}
                 </tbody>
@@ -329,6 +383,7 @@ function LeaderRow({ leader, me, linked }: { leader: RankedLeader; me: boolean; 
                             username={leader.username}
                             displayName={leader.displayName}
                             size={26}
+                            url={leader.visitor ? '' : undefined}
                         />
                     </Box>
                     <Typography
