@@ -1,54 +1,29 @@
 import { DailyMixLevel } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import {
-    VISITOR_NAME_LENGTH,
-    visitorNameSchema,
-} from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixName';
 import { Box, Button, Stack, TextField } from '@mui/material';
 import { useState } from 'react';
-import { getGuestName, setGuestName } from './guestSets';
 import { LevelTile } from './LevelTile';
 import { BOOK, paintSx } from './oldWorld';
+import { useGuestName } from './useGuestName';
 
 /** Asks someone who is not signed in for a name for the leaderboard. The set, and its clock, start after it. */
 export function ReadyForm({ level, onReady }: { level: DailyMixLevel; onReady: () => void }) {
-    const [name, setName] = useState(getGuestName);
-    const [refused, setRefused] = useState(false);
+    const { field, onSubmit, blank } = useGuestName(onReady);
     // On an iPhone, the keyboard does not open for a field that is focused before it is tapped.
     const [canFocus] = useState(() => window.matchMedia('(pointer: fine)').matches);
     return (
         <Stack
             component='form'
-            onSubmit={(e) => {
-                e.preventDefault();
-                const result = visitorNameSchema.safeParse(name);
-                setRefused(!result.success);
-                if (!result.success) return;
-                setGuestName(result.data);
-                onReady();
-            }}
+            onSubmit={onSubmit}
             sx={{ width: 1, maxWidth: 340, mx: 'auto', gap: 2.5, alignItems: 'center' }}
         >
             <Box sx={{ width: 170 }}>
                 <LevelTile level={level} dim={false} />
             </Box>
-            <TextField
-                fullWidth
-                autoFocus={canFocus}
-                label='Name for the leaderboard'
-                autoComplete='nickname'
-                error={refused}
-                helperText={refused && 'Please choose another name'}
-                value={name}
-                onChange={(e) => {
-                    setName(e.target.value);
-                    setRefused(false);
-                }}
-                slotProps={{ htmlInput: { maxLength: VISITOR_NAME_LENGTH } }}
-            />
+            <TextField autoFocus={canFocus} {...field} />
             <Button
                 fullWidth
                 type='submit'
-                disabled={!name.trim()}
+                disabled={blank}
                 sx={{
                     ...paintSx(level),
                     minHeight: 52,
