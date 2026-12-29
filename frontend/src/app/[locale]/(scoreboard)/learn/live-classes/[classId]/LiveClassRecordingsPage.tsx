@@ -27,6 +27,7 @@ import {
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { LiveClassCoaches } from '../LiveClassCoaches';
 import {
     findLiveClassBySlug,
     formatRecordingDate,
@@ -34,6 +35,7 @@ import {
 } from '../liveClassUtils';
 import { LiveClassUpsellDialog } from '../LiveClassVideoDialog';
 import { LiveClassVideoPopup } from '../LiveClassVideoPopup';
+import { RecordingHomework } from '../RecordingHomework';
 import { useLiveClasses } from '../useLiveClasses';
 import { useLiveClassPlayback } from '../useLiveClassPlayback';
 /**
@@ -199,6 +201,8 @@ export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
                 </Typography>
             )}
 
+            <LiveClassCoaches liveClass={liveClass} />
+
             <Typography variant='h6' sx={{ mb: 2 }}>
                 {t('recordingsPage.playlist')}
             </Typography>
@@ -207,7 +211,11 @@ export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
                 {liveClass.recordings.map((recording) => {
                     const duration = formatRecordingDuration(recording.durationSeconds);
                     return (
-                        <Card key={recording.s3Key || recording.url} variant='outlined'>
+                        <Card
+                            key={recording.s3Key || recording.url}
+                            variant='outlined'
+                            sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' } }}
+                        >
                             <CardActionArea onClick={() => onSelectRecording(recording)}>
                                 <CardContent>
                                     <Typography variant='h6' component='h2' gutterBottom>
@@ -279,6 +287,11 @@ export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
                                     )}
                                 </CardContent>
                             </CardActionArea>
+                            <RecordingHomework
+                                liveClass={liveClass}
+                                recording={recording}
+                                onUpsell={setShowUpsell}
+                            />
                         </Card>
                     );
                 })}

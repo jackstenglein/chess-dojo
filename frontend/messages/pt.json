@@ -3463,7 +3463,18 @@
                 "back": "Voltar às aulas ao vivo",
                 "notFound": "Aula não encontrada",
                 "playlist": "Gravações",
-                "aiDescription": "Descrição gerada por IA"
+                "aiDescription": "Descrição gerada por IA",
+                "homeworkPgn": "PGN da tarefa",
+                "addHomework": "Adicionar tarefa",
+                "replaceHomework": "Substituir tarefa",
+                "homeworkSaved": "Tarefa salva",
+                "coaches": "Treinadores ({count})",
+                "coachesTitle": "Treinadores de {name}",
+                "coachesDescription": "Os treinadores podem adicionar e substituir as tarefas desta aula.",
+                "coachesSearch": "Buscar membros por nome",
+                "coachesSaved": "Treinadores salvos",
+                "cancel": "Cancelar",
+                "save": "Salvar"
             },
             "upsell": {
                 "title": "Faça upgrade para acessar todas as aulas ao vivo",

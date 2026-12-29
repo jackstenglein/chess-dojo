@@ -3463,7 +3463,18 @@
                 "back": "[T] Back to Live Classes",
                 "notFound": "[T] Class not found",
                 "playlist": "[T] Recordings",
-                "aiDescription": "[T] AI-generated description"
+                "aiDescription": "[T] AI-generated description",
+                "homeworkPgn": "[T] Homework PGN",
+                "addHomework": "[T] Add homework",
+                "replaceHomework": "[T] Replace homework",
+                "homeworkSaved": "[T] Homework saved",
+                "coaches": "[T] Coaches ({count})",
+                "coachesTitle": "[T] Coaches of {name}",
+                "coachesDescription": "[T] Coaches can add and replace the homework of this class.",
+                "coachesSearch": "[T] Search members by name",
+                "coachesSaved": "[T] Coaches saved",
+                "cancel": "[T] Cancel",
+                "save": "[T] Save"
             },
             "upsell": {
                 "title": "[T] Upgrade to Access All Live Classes",

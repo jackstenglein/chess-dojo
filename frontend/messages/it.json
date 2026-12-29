@@ -3463,7 +3463,18 @@
                 "back": "Torna alle lezioni dal vivo",
                 "notFound": "Lezione non trovata",
                 "playlist": "Registrazioni",
-                "aiDescription": "Descrizione generata dall'IA"
+                "aiDescription": "Descrizione generata dall'IA",
+                "homeworkPgn": "PGN dei compiti",
+                "addHomework": "Aggiungi compiti",
+                "replaceHomework": "Sostituisci compiti",
+                "homeworkSaved": "Compiti salvati",
+                "coaches": "Allenatori ({count})",
+                "coachesTitle": "Allenatori di {name}",
+                "coachesDescription": "Gli allenatori possono aggiungere e sostituire i compiti di questo corso.",
+                "coachesSearch": "Cerca membri per nome",
+                "coachesSaved": "Allenatori salvati",
+                "cancel": "Annulla",
+                "save": "Salva"
             },
             "upsell": {
                 "title": "Esegui l'upgrade per accedere a tutte le lezioni dal vivo",

@@ -151,6 +151,63 @@ functions:
             - !Ref LiveClassesBucket
             - /*
 
+  getHomework:
+    handler: getHomework.handler
+    events:
+      - httpApi:
+          path: /live-classes/homework
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource:
+          - ${param:UsersTableArn}
+          - !GetAtt LiveClassesTable.Arn
+
+  setHomework:
+    handler: setHomework.handler
+    events:
+      - httpApi:
+          path: /live-classes/homework
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource:
+          - ${param:UsersTableArn}
+          - !GetAtt LiveClassesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LiveClassesTable.Arn
+
+  setCoaches:
+    handler: admin/setCoaches.handler
+    events:
+      - httpApi:
+          path: /admin/live-classes/coaches
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LiveClassesTable.Arn
+
   getGameReviewCohort:
     handler: getGameReviewCohort.handler
     events:
