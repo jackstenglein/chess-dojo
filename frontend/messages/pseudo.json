@@ -2254,6 +2254,17 @@
             "analysisNotSaved": "[T] Analysis not saved",
             "saveReminder": "[T] Save this game to My Games?"
         },
+        "logGame": {
+            "logGame": "[T] Log game",
+            "logged": "[T] Logged",
+            "loggedTime": "[T] Logged {time}",
+            "alreadyLogged": "[T] This game is already logged",
+            "maybeLogged": "[T] You already logged a game on this day. Log another?",
+            "date": "[T] Date",
+            "minutes": "[T] Minutes",
+            "cancel": "[T] Cancel",
+            "log": "[T] Log"
+        },
         "unsavedNavigationGuard": {
             "title": "[T] Unsaved Changes?",
             "gameWarning": "[T] This game has unsaved changes. Navigating away may permanently delete them.",

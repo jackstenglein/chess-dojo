@@ -1,13 +1,30 @@
-import { ANNOTATE_GAMES_TASK_ID } from '@/components/profile/trainingPlan/suggestedTasks';
+import {
+    ANNOTATE_GAMES_TASK_ID,
+    CLASSICAL_GAMES_TASK_ID,
+} from '@/components/profile/trainingPlan/suggestedTasks';
 import { GameResult } from '@/database/game';
 import { TimelineEntry } from '@/database/timeline';
 import { DateTime } from 'luxon';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameProgressApi, getGameMarker, getGameNotes, logAnnotationTime } from './gameProgress';
+import {
+    GameProgressApi,
+    getGameDate,
+    getGameMarker,
+    getGameNotes,
+    logAnnotationTime,
+    logPlayedGame,
+} from './gameProgress';
 
-vi.mock('@/api/gameApi', () => ({
-    stripTagValue: (value: string) => (value === '?' ? '' : value),
-}));
+vi.mock('@/api/gameApi', async () => {
+    const { DateTime } = await import('luxon');
+    return {
+        parsePgnDate: (date: string) => {
+            const parsed = DateTime.fromISO(date.replaceAll('.', '-'));
+            return parsed.isValid ? parsed : null;
+        },
+        stripTagValue: (value: string) => (value === '?' ? '' : value),
+    };
+});
 
 const COHORT = '1500-1600';
 const headers = {
@@ -132,6 +149,68 @@ describe('logAnnotationTime', () => {
         expect(api.updateUserProgress).not.toHaveBeenCalled();
         expect(api.updateUserTimeline).not.toHaveBeenCalled();
     });
+});
+
+describe('logPlayedGame', () => {
+    const date = DateTime.fromISO('2026-12-20');
+    const log = (force?: boolean) =>
+        logPlayedGame({ api: gameApi, game, date, minutes: 95, force });
+
+    it('adds one game on its date', async () => {
+        progress = { [CLASSICAL_GAMES_TASK_ID]: { counts: { [COHORT]: 3 }, minutesSpent: {} } };
+        expect(await log()).toBe('logged');
+        const request = api.updateUserProgress.mock.calls[0][0] as unknown as {
+            date: DateTime;
+        };
+        expect(request).toMatchObject({
+            requirementId: CLASSICAL_GAMES_TASK_ID,
+            previousCount: 3,
+            newCount: 4,
+            incrementalMinutesSpent: 95,
+            notes: 'Ann vs Bob',
+        });
+        expect(request.date.toISODate()).toBe('2026-12-20');
+    });
+
+    it('does not log the same game twice', async () => {
+        entries = [
+            entry({
+                id: '2026-12-20_a',
+                requirementId: CLASSICAL_GAMES_TASK_ID,
+                date: '2026-12-20T12:00',
+                gameInfo: { id: await getGameMarker('game1'), headers: {} },
+            }),
+        ];
+        expect(await log(true)).toBe('alreadyLogged');
+        expect(api.updateUserProgress).not.toHaveBeenCalled();
+    });
+
+    it('asks first if a game was logged by hand that day', async () => {
+        entries = [
+            entry({
+                id: '2026-12-20_a',
+                requirementId: CLASSICAL_GAMES_TASK_ID,
+                date: '2026-12-20T18:00',
+                newCount: 1,
+            }),
+        ];
+        expect(await log()).toBe('maybeLogged');
+        expect(api.updateUserProgress).not.toHaveBeenCalled();
+        expect(await log(true)).toBe('logged');
+    });
+
+    it('still counts as logged if marking the entry fails', async () => {
+        api.updateUserTimeline.mockRejectedValueOnce(new Error('offline'));
+        expect(await log()).toBe('logged');
+    });
+});
+
+it('getGameDate rejects missing, partial and future dates', () => {
+    const now = DateTime.fromISO('2026-12-29T10:00');
+    expect(getGameDate('2026.12.29', now)?.toISODate()).toBe('2026-12-29');
+    for (const date of [undefined, '', '2026.??.??', '????.??.??', '2026.12.30']) {
+        expect(getGameDate(date, now)).toBeNull();
+    }
 });
 
 it('getGameNotes leaves out unpublished and unnamed games', () => {

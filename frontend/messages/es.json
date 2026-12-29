@@ -2254,6 +2254,17 @@
             "analysisNotSaved": "Análisis sin guardar",
             "saveReminder": "¿Guardar esta partida en Mis partidas?"
         },
+        "logGame": {
+            "logGame": "Registrar partida",
+            "logged": "Registrada",
+            "loggedTime": "{time} registrados",
+            "alreadyLogged": "Esta partida ya está registrada",
+            "maybeLogged": "Ya registraste una partida ese día. ¿Registrar otra?",
+            "date": "Fecha",
+            "minutes": "Minutos",
+            "cancel": "Cancelar",
+            "log": "Registrar"
+        },
         "unsavedNavigationGuard": {
             "title": "¿Cambios sin guardar?",
             "gameWarning": "Este juego tiene cambios sin guardar. Si sales de la aplicación, podrían eliminarse permanentemente.",

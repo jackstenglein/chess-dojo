@@ -13,6 +13,7 @@ import { GameMoveButtonExtras } from '@/components/games/view/GameMoveButtonExtr
 import { GameContext } from '@/context/useGame';
 import { Game } from '@/database/game';
 import { mergeSuggestedVariations } from '@/games/mergeSuggestedVariations';
+import { GameAfterPgnText } from '@/games/time/LogGameButton';
 import { observeAnnotations, useAnnotationTime } from '@/games/time/useAnnotationTime';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
@@ -243,6 +244,7 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
                         showElapsedMoveTimes
                         slots={{
                             moveButtonExtras: GameMoveButtonExtras,
+                            afterPgnText: <GameAfterPgnText />,
                         }}
                         onInitialize={onInitialize}
                     />
