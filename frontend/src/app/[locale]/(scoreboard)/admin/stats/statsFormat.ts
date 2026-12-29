@@ -270,6 +270,39 @@ export function snapshotWeekAgo(
     return result;
 }
 
+/**
+ * Says whether the use of the Starter Plan went up or down: the tasks completed and the
+ * members who started it in the last 7 days, against the 7 days before. Undefined until
+ * there are two weeks to compare.
+ * @param tasks The tasks completed each day.
+ * @param started The members who had started the plan by the end of each day.
+ */
+export function starterTrend(
+    tasks: number[],
+    started: number[],
+): { direction: 'up' | 'down' | 'flat'; title: string; detail: string } | undefined {
+    const last = tasks.length - 1;
+    if (last < 13) return undefined;
+    const total = (from: number, to: number) =>
+        tasks.slice(from, to + 1).reduce((sum, n) => sum + n, 0);
+    const now = total(last - 6, last);
+    const before = total(last - 13, last - 7);
+    const startedNow = started[last] - started[last - 7];
+    const startedBefore = started[last - 7] - (started[last - 14] ?? 0);
+
+    const direction = now > before ? 'up' : now < before ? 'down' : 'flat';
+    const size = before > 0 ? ` ${formatPercent((Math.abs(now - before) / before) * 100)}` : '';
+    const count = (n: number) => n.toLocaleString('en-US');
+    return {
+        direction,
+        title:
+            direction === 'flat'
+                ? 'Usage is unchanged from the week before'
+                : `Usage is ${direction}${size} from the week before`,
+        detail: `Last 7 days: ${count(now)} tasks completed, ${count(startedNow)} members started. The 7 days before: ${count(before)} tasks, ${count(startedBefore)} started.`,
+    };
+}
+
 /** Formats a change as e.g. "+12 vs last week", or undefined without one. */
 export function formatChange(now: number, before: number | undefined): string | undefined {
     if (before === undefined) return undefined;

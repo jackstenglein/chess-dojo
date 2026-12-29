@@ -20,6 +20,7 @@ import {
     snapshotWeekAgo,
     sourceSeries,
     starterRows,
+    starterTrend,
     weekOf,
 } from './statsFormat';
 
@@ -309,5 +310,29 @@ describe('scoreChange', () => {
     it('handles no change and unknown values', () => {
         expect(scoreChange(5, 5).direction).toBe('same');
         expect(scoreChange(5, null)).toEqual({ text: '–', direction: 'unknown' });
+    });
+});
+
+describe('starterTrend', () => {
+    const days = (before: number, now: number) => [
+        ...new Array<number>(7).fill(before),
+        ...new Array<number>(7).fill(now),
+    ];
+    const started = Array.from({ length: 14 }, (_, i) => (i < 7 ? i + 1 : 7 + (i - 6) * 2));
+
+    it('compares the last 7 days with the 7 before', () => {
+        const trend = starterTrend(days(10, 8), started);
+        expect(trend?.direction).toBe('down');
+        expect(trend?.title).toContain('down 20');
+        expect(trend?.detail).toBe(
+            'Last 7 days: 56 tasks completed, 14 members started. The 7 days before: 70 tasks, 7 started.',
+        );
+        expect(starterTrend(days(8, 10), started)?.title).toContain('up 25');
+    });
+
+    it('handles no change, an empty week before, and too little history', () => {
+        expect(starterTrend(days(5, 5), started)?.direction).toBe('flat');
+        expect(starterTrend(days(0, 5), started)?.title).toBe('Usage is up from the week before');
+        expect(starterTrend(new Array<number>(13).fill(1), started)).toBeUndefined();
     });
 });
