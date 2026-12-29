@@ -131,10 +131,12 @@ interface ResizablePgnTextProps {
     onResize: (width: number, height: number) => void;
     /** Element whose left edge drags are measured from. Defaults to the panel itself. */
     dragOrigin?: HTMLElement;
+    /** Put the resize handle in the bottom left corner, next to the board, instead of the right. */
+    resizeFromLeft?: boolean;
 }
 
 export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
-    const { resizeData, onResize, dragOrigin, hidden } = props;
+    const { resizeData, onResize, dragOrigin, resizeFromLeft, hidden } = props;
     const { chess, slots } = useChess();
 
     const handleResize = (_: React.SyntheticEvent, data: ResizeCallbackData) => {
@@ -171,7 +173,9 @@ export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
             maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
             onResize={handleResize}
             handle={<ResizeHandle />}
-            draggableOpts={{ offsetParent: dragOrigin }}
+            resizeHandles={resizeFromLeft ? ['sw'] : ['se']}
+            // A left handle already accounts for the panel moving as it is resized.
+            draggableOpts={{ offsetParent: resizeFromLeft ? undefined : dragOrigin }}
         >
             <Stack
                 ref={rootRef}
