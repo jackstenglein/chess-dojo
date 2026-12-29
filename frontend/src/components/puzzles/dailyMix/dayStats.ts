@@ -3,9 +3,9 @@ import {
     DailyMixLeader,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 
-/** How everyone did on a day, over the finished sets of members. */
+/** How everyone did on a day, over the finished sets. */
 export interface DayStats {
-    /** Members who finished at least one set. */
+    /** Everyone who finished at least one set. */
     players: number;
     /** Finished sets. */
     sets: number;

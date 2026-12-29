@@ -1,20 +1,28 @@
 import {
     AnswerDailyMixRequest,
+    CheckDailyMixRequest,
     DailyMixRecord,
     DailyMixSet,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import { AxiosError, AxiosResponse } from 'axios';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     getGuestAnswers,
     guestStreakDays,
     hasGuestSets,
+    hasListableName,
     keepGuestSets,
+    listGuestResults,
     setGuestAnswers,
+    setGuestName,
+    unlistedGuestSets,
 } from './guestSets';
 
-const { answerDailyMix } = vi.hoisted(() => ({ answerDailyMix: vi.fn() }));
-vi.mock('@/api/dojoDrillsApi', () => ({ answerDailyMix }));
+const { answerDailyMix, checkDailyMix } = vi.hoisted(() => ({
+    answerDailyMix: vi.fn(),
+    checkDailyMix: vi.fn(),
+}));
+vi.mock('@/api/dojoDrillsApi', () => ({ answerDailyMix, checkDailyMix }));
 
 const SET = { date: '2026-12-28', level: 'easy' } as const;
 const MOVES = ['a2a3', 'b2b3', 'c2c3', 'd2d3', 'e2e3', 'f2f3', 'g2g3', 'h2h3'];
@@ -93,4 +101,49 @@ it('knows which days a visitor can still keep', () => {
     expect(guestStreakDays(records, '2027-01-03')).toEqual([]);
     expect(guestStreakDays([record('2027-01-05')], '2027-01-05')).toEqual(['2027-01-05']);
     expect(guestStreakDays([record('2027-01-05')], '2027-01-06')).toEqual([]);
+});
+
+describe('earlier results of a visitor', () => {
+    const OLD = { date: '2026-12-27', level: 'hard' } as const;
+    beforeEach(() => {
+        sessionStorage.clear();
+        checkDailyMix.mockReset();
+        // As on the server, a set is only listed under a name.
+        checkDailyMix.mockImplementation(({ visitor }: CheckDailyMixRequest) =>
+            Promise.resolve({ data: { review: visitor ? { visitor: 'visitor-1' } : {} } }),
+        );
+        play(SET);
+        play(OLD);
+        play({ date: '2026-12-28', level: 'medium' }, MOVES.slice(0, 5));
+    });
+
+    it('go on the leaderboard once, under one id, and only if finished', async () => {
+        setGuestName('CastleQueenside');
+        await Promise.all([listGuestResults(), listGuestResults()]);
+        await listGuestResults();
+        const sent = checkDailyMix.mock.calls.map(([request]) => request as CheckDailyMixRequest);
+        expect(sent.map(({ date, level }) => ({ date, level }))).toEqual([OLD, SET]);
+        expect(sent[0].visitor?.name).toBe('CastleQueenside');
+        expect(sent[0].visitor?.id).toBe(sent[1].visitor?.id);
+        expect(unlistedGuestSets()).toEqual([]);
+        // They still move to the account when the visitor signs up.
+        expect(getGuestAnswers(SET)).toHaveLength(8);
+    });
+
+    it('wait for a name', async () => {
+        await listGuestResults();
+        expect(unlistedGuestSets()).toEqual([OLD, SET]);
+    });
+
+    it('are sent again next time if one fails, without holding up the others', async () => {
+        setGuestName('CastleQueenside');
+        checkDailyMix.mockRejectedValueOnce(new Error('offline'));
+        await listGuestResults();
+        expect(unlistedGuestSets()).toEqual([OLD]);
+    });
+
+    it('take the name that is still open in the tab', () => {
+        sessionStorage.setItem('daily-mix-guest-name', 'NightOwl');
+        expect(hasListableName()).toBe(true);
+    });
 });
