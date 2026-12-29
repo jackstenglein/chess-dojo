@@ -1,9 +1,6 @@
 import { getCohortRangeInt } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
-import {
-    LiveClass,
-    LiveClassRecording,
-} from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
+import { LiveClass } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 
 const RECORDING_DATE_REGEX = /\d{4}(-|\/)\d{2}(-|\/)\d{2}/;
 
@@ -137,12 +134,31 @@ export function getLiveClassHref(liveClass: LiveClass): string {
 }
 
 /**
- * Returns the href for the page showing the homework of a recording.
- * @param liveClass - The live class the recording belongs to.
- * @param recording - The recording to get the homework href for.
+ * Returns the href for the page showing the homework of a class.
+ * @param liveClass - The live class the homework belongs to.
+ * @param date - The date of the class the homework was set for.
  */
-export function getHomeworkHref(liveClass: LiveClass, recording: LiveClassRecording): string {
-    return `${getLiveClassHref(liveClass)}/homework/${recording.date}`;
+export function getHomeworkHref(liveClass: LiveClass, date: string): string {
+    return `${getLiveClassHref(liveClass)}/homework/${date}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Returns the date the next class is expected: whole weeks after the last recording, and not
+ * in the past. Falls back to today for a class without recordings.
+ * @param liveClass - The live class.
+ * @param today - Today's date, as YYYY-MM-DD.
+ */
+export function getNextClassDate(liveClass: LiveClass, today: string): string {
+    const last = liveClass.recordings.map((r) => r.date).sort()[liveClass.recordings.length - 1];
+    if (!last) {
+        return today;
+    }
+    const daysSince = (Date.parse(today) - Date.parse(last)) / DAY_MS;
+    const weeks = Math.max(1, Math.ceil(daysSince / 7));
+    const next = Date.parse(last) + weeks * 7 * DAY_MS;
+    return Number.isNaN(next) ? today : new Date(next).toISOString().slice(0, 10);
 }
 
 /**

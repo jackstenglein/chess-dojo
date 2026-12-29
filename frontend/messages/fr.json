@@ -3459,6 +3459,17 @@
                 "recordingCount": "{count, plural, =1 {# enregistrement} other {# enregistrements}}",
                 "play": "Lire"
             },
+            "upcomingHomework": {
+                "title": "Devoirs pour le prochain cours",
+                "forClass": "Pour le cours du {date}",
+                "none": "Pas encore de devoirs.",
+                "add": "Ajouter des devoirs",
+                "description": "Les membres du niveau Workshops et supérieur pourront les ouvrir dans quelques minutes. Une fois le cours enregistré, les devoirs passent sur l'enregistrement.",
+                "classDate": "Date du cours",
+                "choosePgn": "Choisir un fichier PGN",
+                "cancel": "Annuler",
+                "save": "Enregistrer"
+            },
             "homeworkPage": {
                 "back": "Retour aux enregistrements",
                 "positions": "Positions",

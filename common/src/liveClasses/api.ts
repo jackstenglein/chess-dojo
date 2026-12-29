@@ -39,6 +39,8 @@ export interface LiveClass {
     imageUrl?: string;
     /** The recordings of the class. */
     recordings: LiveClassRecording[];
+    /** The homework for classes that are not recorded yet, soonest first. Output only. */
+    upcomingHomework?: LiveClassHomeworkSummary[];
     /** The coaches of the class. Output only, and only for admins and the coaches themselves. */
     coaches?: LiveClassCoach[];
 }
@@ -109,10 +111,18 @@ export interface LiveClassHomework {
     updatedAt: string;
 }
 
+/** The homework of a class, without its PGN, which is fetched separately. */
+export interface LiveClassHomeworkSummary {
+    /** The name of the homework. */
+    name: string;
+    /** The date of the class it was set for, as YYYY-MM-DD. */
+    date: string;
+}
+
 /**
- * Returns the id of the homework for the recording of a class on a given date.
+ * Returns the id of the homework for a class on a given date.
  * @param classId The id of the live class.
- * @param date The date of the recording.
+ * @param date The date of the class.
  */
 export function getLiveClassHomeworkId(classId: string, date: string): string {
     return `${classId}/${date}`;
@@ -157,8 +167,11 @@ export interface LiveClassRecording {
     description?: string;
     /** The duration of the recording in seconds. */
     durationSeconds?: number;
-    /** The homework reviewed in the recording. Output only; the PGN is fetched separately. */
-    homework?: Pick<LiveClassHomework, 'name'>;
+    /**
+     * The homework reviewed in the recording. Output only; the PGN is fetched separately. The
+     * date is only included if the class took place on another day than the homework was set for.
+     */
+    homework?: Pick<LiveClassHomeworkSummary, 'name'> & Partial<LiveClassHomeworkSummary>;
 }
 
 /** The partition key of the play counters in the live classes DynamoDB table. */

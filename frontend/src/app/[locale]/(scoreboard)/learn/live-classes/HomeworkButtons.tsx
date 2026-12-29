@@ -9,7 +9,6 @@ import {
 import {
     canManageLiveClass,
     LiveClass,
-    LiveClassRecording,
 } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import { Download, Upload, Visibility } from '@mui/icons-material';
 import { Button, Stack } from '@mui/material';
@@ -29,18 +28,43 @@ function downloadPgn(name: string, pgn: string) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Reads a PGN file picked by a coach and saves it as the homework of a class. */
+export async function uploadHomework(classId: string, date: string, file: File) {
+    const response = await setLiveClassHomework({
+        classId,
+        date,
+        name: file.name.replace(/\.pgn$/i, ''),
+        pgn: (await file.text()).replace(/^\uFEFF/, ''),
+    });
+    return response.data.homework;
+}
+
+/** Returns whether the user can add homework to the class. */
+export function useCanUploadHomework(liveClass: LiveClass): boolean {
+    const { user } = useAuth();
+    return (
+        canManageLiveClass(user, liveClass.coaches) &&
+        liveClass.type === SubscriptionTier.Lecture &&
+        !!liveClass.id
+    );
+}
+
 /**
- * Renders buttons to view the homework of a live class recording on a board and to download
- * its PGN. Members below the Workshops tier see the upsell instead. Admins and the class's coaches can also upload
- * the PGN.
+ * Renders buttons to view the homework of a live class on a board and to download its PGN.
+ * Members below the Workshops tier see the upsell instead. Admins and the class's coaches can
+ * also upload the PGN.
  */
-export function RecordingHomework({
+export function HomeworkButtons({
     liveClass,
-    recording,
+    date,
+    homeworkName,
     onUpsell,
 }: {
     liveClass: LiveClass;
-    recording: LiveClassRecording;
+    /** The date of the class the homework is for. */
+    date: string;
+    /** The name of the homework, if there is any. */
+    homeworkName?: string;
     onUpsell: (tier: SubscriptionTier) => void;
 }) {
     const t = useTranslations('learn.liveClasses.recordingsPage');
@@ -50,13 +74,11 @@ export function RecordingHomework({
     const [uploadedName, setUploadedName] = useState<string>();
 
     const canManage = canManageLiveClass(user, liveClass.coaches);
-    const canUpload = canManage && liveClass.type === SubscriptionTier.Lecture && !!liveClass.id;
-    const name = uploadedName ?? recording.homework?.name;
+    const canUpload = useCanUploadHomework(liveClass);
+    const name = uploadedName ?? homeworkName;
     if (!name && !canUpload) {
         return null;
     }
-
-    const key = { classId: liveClass.id, date: recording.date };
 
     const tier = getSubscriptionTier(user);
     const hasAccess =
@@ -70,7 +92,7 @@ export function RecordingHomework({
 
         downloadRequest.onStart();
         try {
-            const { homework } = (await getLiveClassHomework(key)).data;
+            const { homework } = (await getLiveClassHomework({ classId: liveClass.id, date })).data;
             downloadPgn(homework.name, homework.pgn);
             downloadRequest.onSuccess();
         } catch (err) {
@@ -88,13 +110,7 @@ export function RecordingHomework({
 
         uploadRequest.onStart();
         try {
-            const { homework } = (
-                await setLiveClassHomework({
-                    ...key,
-                    name: file.name.replace(/\.pgn$/i, ''),
-                    pgn: (await file.text()).replace(/^\uFEFF/, ''),
-                })
-            ).data;
+            const homework = await uploadHomework(liveClass.id, date, file);
             setUploadedName(homework.name);
             uploadRequest.onSuccess(t('homeworkSaved'));
         } catch (err) {
@@ -122,7 +138,7 @@ export function RecordingHomework({
                     startIcon={<Visibility />}
                     title={name}
                     {...(hasAccess
-                        ? { component: Link, href: getHomeworkHref(liveClass, recording) }
+                        ? { component: Link, href: getHomeworkHref(liveClass, date) }
                         : { onClick: () => onUpsell(SubscriptionTier.Lecture) })}
                 >
                     {t('viewHomework')}

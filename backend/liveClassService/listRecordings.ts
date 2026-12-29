@@ -10,6 +10,7 @@ import {
     LiveClass,
     LiveClassCoaches,
     LiveClassHomework,
+    LiveClassHomeworkSummary,
 } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import {
     APIGatewayProxyEventV2,
@@ -158,8 +159,9 @@ async function fetchHomework(): Promise<Pick<LiveClassHomework, 'id' | 'name'>[]
 }
 
 /**
- * Adds the name of each homework to the recordings it was reviewed in.
- * The classes are modified in place.
+ * Adds the name of each homework to the recording it was reviewed in: the one from the date it
+ * was set for or, if the class moved, the first one after that. Homework for a class that is not
+ * recorded yet is added to the class. The classes are modified in place.
  * @param classes The live classes to add the homework to.
  * @param homework The homework to add.
  */
@@ -167,13 +169,37 @@ export function addHomework(
     classes: LiveClass[],
     homework: Pick<LiveClassHomework, 'id' | 'name'>[],
 ) {
-    const names = new Map(homework.map((h) => [h.id, h.name]));
     for (const liveClass of classes) {
+        const prefix = getLiveClassHomeworkId(liveClass.id, '');
+        const byDate = new Map(
+            homework
+                .filter(({ id }) => id.startsWith(prefix))
+                .map(({ id, name }) => [id.slice(prefix.length), name])
+                .sort(([a], [b]) => a.localeCompare(b)) as [string, string][],
+        );
         for (const recording of liveClass.recordings) {
-            const name = names.get(getLiveClassHomeworkId(liveClass.id, recording.date));
+            const name = byDate.get(recording.date);
             if (name) {
                 recording.homework = { name };
             }
+        }
+
+        const recorded = new Set(liveClass.recordings.map((r) => r.date));
+        const oldestFirst = [...liveClass.recordings].sort((a, b) => a.date.localeCompare(b.date));
+        const upcoming: LiveClassHomeworkSummary[] = [];
+        for (const [date, name] of byDate) {
+            if (recorded.has(date)) {
+                continue;
+            }
+            const next = oldestFirst.find((r) => r.date > date);
+            if (!next) {
+                upcoming.push({ name, date });
+            } else {
+                next.homework ??= { name, date };
+            }
+        }
+        if (upcoming.length > 0) {
+            liveClass.upcomingHomework = upcoming;
         }
     }
 }
