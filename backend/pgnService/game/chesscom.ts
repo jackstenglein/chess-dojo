@@ -18,6 +18,30 @@ const chesscomGameRegexes = [
     new RegExp('/(live|daily)/game/(\\d+)'),
 ];
 
+/** Links that leave out the game type, which Chess.com uses for live games. */
+const chesscomLiveGameRegex = /chess\.com\/(?:game|live)\/(\d+)/;
+
+/**
+ * Extracts the type and ID of the game from a Chess.com game URL.
+ * Ex: https://www.chess.com/game/live/107855985867
+ * Ex: https://www.chess.com/game/107855985867
+ * @param url The URL of the game.
+ * @returns The type and ID, or undefined if the URL is not a Chess.com game.
+ */
+export function parseChesscomGameUrl(
+    url?: string,
+): { type: 'live' | 'daily'; id: string } | undefined {
+    for (const regex of chesscomGameRegexes) {
+        const match = url?.match(regex);
+        if (match) {
+            return { type: match[1] as 'live' | 'daily', id: match[2] };
+        }
+    }
+
+    const liveMatch = url?.match(chesscomLiveGameRegex);
+    return liveMatch ? { type: 'live', id: liveMatch[1] } : undefined;
+}
+
 type GetGameByIdResponse = {
     game?: {
         moveTimestamps?: string;
@@ -98,17 +122,8 @@ export async function getChesscomAnalysis(url?: string) {
  * @returns The PGN of the game.
  */
 export async function getChesscomGame(gameURL?: string) {
-    let gameType: string | undefined = undefined;
-    let gameId: string | undefined = undefined;
-
-    for (const regex of chesscomGameRegexes) {
-        [, gameType, gameId] = (gameURL ?? '').match(regex) ?? [];
-        if (gameType && gameId) {
-            break;
-        }
-    }
-
-    if (!gameType || !gameId) {
+    const parsedUrl = parseChesscomGameUrl(gameURL);
+    if (!parsedUrl) {
         throw new ApiError({
             statusCode: 400,
             publicMessage: 'Not a valid chess.com live or daily game URL',
@@ -116,7 +131,7 @@ export async function getChesscomGame(gameURL?: string) {
     }
 
     const resp = await axios.get<GetGameByIdResponse>(
-        `https://www.chess.com/callback/${gameType}/game/${gameId}`,
+        `https://www.chess.com/callback/${parsedUrl.type}/game/${parsedUrl.id}`,
     );
     const gameData = resp.data.game;
 
