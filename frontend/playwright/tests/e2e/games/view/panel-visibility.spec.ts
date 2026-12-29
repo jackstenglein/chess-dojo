@@ -164,7 +164,7 @@ for (const width of [2463, 1400, 390]) {
     }
 }
 
-test('dragging the right panel follows the mouse and keeps the board size', async ({ page }) => {
+test('the board and right panel trade width as they are dragged', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('/games/analysis');
     const right = page.getByTestId('right-underboard-tab-content');
@@ -190,22 +190,26 @@ test('dragging the right panel follows the mouse and keeps the board size', asyn
         .last();
 
     const fullBoard = (await boardBounds(board)).width;
+    const fullRight = (await boardBounds(right)).width;
     await drag(boardHandle, -150, -150);
     await expect.poll(async () => (await boardBounds(board)).width).toBeLessThan(fullBoard - 100);
     const smallBoard = (await boardBounds(board)).width;
     const rightWidth = (await boardBounds(right)).width;
 
-    // The row is centered, so the panel grows on both sides and its edge stays under the mouse.
-    await drag(rightHandle, 60, 0);
+    // The panels share the width the board gave up.
+    expect(Math.abs(rightWidth - fullRight - (fullBoard - smallBoard) / 2)).toBeLessThan(10);
+
+    // The handle is on the panel's left edge, so dragging it left widens the panel into the board.
+    await drag(rightHandle, -60, 0);
     const widened = (await boardBounds(right)).width;
-    expect(widened).toBeGreaterThan(rightWidth + 50);
-    expect((await boardBounds(board)).width).toBeCloseTo(smallBoard, 0);
+    expect(Math.abs(widened - rightWidth - 60)).toBeLessThan(5);
+    expect(Math.abs(smallBoard - (await boardBounds(board)).width - 60)).toBeLessThan(10);
 
     // The board takes the freed width, which must not add to the drag.
-    await drag(rightHandle, -60, 0);
+    await drag(rightHandle, 60, 0);
     const narrowed = (await boardBounds(right)).width;
     expect(Math.abs(widened - 60 - narrowed)).toBeLessThan(5);
-    expect(Math.abs((await boardBounds(board)).width - smallBoard - 60)).toBeLessThan(10);
+    expect(Math.abs((await boardBounds(board)).width - smallBoard)).toBeLessThan(10);
 });
 
 for (const route of ['/games/analysis', '/games/1500-1600/panel-visibility']) {
