@@ -4,6 +4,7 @@ import LoadingPage from '@/loading/LoadingPage';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
     GetLiveClassViewsResponse,
+    LiveClassOpens,
     LiveClassViews,
 } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import { ArrowBack } from '@mui/icons-material';
@@ -29,12 +30,18 @@ import {
 import { BarChart } from '@mui/x-charts';
 import { useCallback, useEffect, useState } from 'react';
 import { ChartCard } from './ChartCard';
+import { formatPeriod, formatPeriodLong } from './statsFormat';
 import { number, Section, Tile } from './StatsLayout';
+import { TrendCard } from './TrendCard';
+import { SERIES_COLORS, TOOLTIP_ABOVE } from './trends';
 import { useSetting } from './useSetting';
 import {
     ClassSort,
     ClassViewsRow,
     classViewsRow,
+    MonthMeasure,
+    monthsOf,
+    monthValues,
     RecordingSort,
     sortClasses,
     sortRecordings,
@@ -44,14 +51,18 @@ const CLASS_COLUMNS: { value: ClassSort; label: string }[] = [
     { value: 'recordings', label: 'Recordings' },
     { value: 'total', label: 'Total views' },
     { value: 'average', label: 'Views per recording' },
+    { value: 'viewers', label: 'Unique viewers' },
 ];
 
 const average = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
 const classKey = (c: LiveClassViews) => `${c.type}/${c.id || c.name}`;
 
+const WORKSHOPS = { label: 'Workshops', color: SERIES_COLORS[0] };
+const REVIEWS = { label: 'Sensei Reviews', color: SERIES_COLORS[1] };
+
 /**
- * The Views tab: how often the recordings of each live class were watched, and the
- * views of every recording in the class that is clicked.
+ * The Live Classes tab: how often the recordings of each live class were watched and by how
+ * many members, by month too, and the views of every recording in the class that is clicked.
  */
 export function ViewStats() {
     const request = useRequest<GetLiveClassViewsResponse>();
@@ -59,6 +70,7 @@ export function ViewStats() {
         'total',
         'average',
         'recordings',
+        'viewers',
     ]);
     const [selected, setSelected] = useState<string>();
 
@@ -88,11 +100,19 @@ export function ViewStats() {
         );
     }
 
-    const { classes, youtubeAvailable, siteViewsSince } = request.data;
+    const { classes, youtubeAvailable, siteViewsSince, all, byType, opensSince } = request.data;
+    const months = monthsOf(all);
     const rows = classes.map(classViewsRow);
     const selectedRow = rows.find((row) => classKey(row.liveClass) === selected);
     if (selectedRow) {
-        return <ClassDetails row={selectedRow} onBack={() => setSelected(undefined)} />;
+        return (
+            <ClassDetails
+                row={selectedRow}
+                months={months}
+                opensSince={opensSince}
+                onBack={() => setSelected(undefined)}
+            />
+        );
     }
 
     const ofType = (type: LiveClassViews['type']) =>
@@ -103,7 +123,11 @@ export function ViewStats() {
     const tableProps = {
         sort,
         onSort: setSort,
-        onSelect: (c: LiveClassViews) => setSelected(classKey(c)),
+        onSelect: (c: LiveClassViews) => {
+            setSelected(classKey(c));
+            // The class was picked from far down the page, but its details start at the top.
+            window.scrollTo(0, 0);
+        },
     };
 
     return (
@@ -113,11 +137,28 @@ export function ViewStats() {
                     YouTube did not return its view counts, so the workshop views are missing.
                 </Alert>
             )}
+            <Section title='All live classes' subtitle={opensText(opensSince)}>
+                <Grid container spacing={2}>
+                    <MonthCards
+                        all={all}
+                        months={months}
+                        split={[
+                            { ...WORKSHOPS, opens: byType.LECTURE },
+                            { ...REVIEWS, opens: byType.GAME_REVIEW },
+                        ]}
+                    />
+                </Grid>
+            </Section>
+            {months.length > 0 && <MonthTable classes={classes} all={all} months={months} />}
             <Section
                 title='Workshops'
-                subtitle='All-time YouTube views of the class recordings. Click a class to see its recordings.'
+                subtitle='All-time YouTube views of the class recordings. Click a class to see its months and recordings.'
             >
-                <ClassTable rows={ofType(SubscriptionTier.Lecture)} {...tableProps} />
+                <ClassTable
+                    rows={ofType(SubscriptionTier.Lecture)}
+                    viewers={byType.LECTURE.viewers}
+                    {...tableProps}
+                />
             </Section>
             <Section
                 title='Sensei Reviews'
@@ -127,19 +168,154 @@ export function ViewStats() {
                         : 'Times a recording was opened on the site. No views have been counted yet, and views before this tab was added were not recorded.'
                 }
             >
-                <ClassTable rows={ofType(SubscriptionTier.GameReview)} {...tableProps} />
+                <ClassTable
+                    rows={ofType(SubscriptionTier.GameReview)}
+                    viewers={byType.GAME_REVIEW.viewers}
+                    {...tableProps}
+                />
             </Section>
         </>
     );
 }
 
+const opensText = (since?: string) =>
+    since
+        ? `Counted on the site since ${new Date(since).toLocaleDateString()}. A unique viewer is a signed-in member, counted once however often they watch. The last month is still running.`
+        : 'Views by month and unique viewers are counted from now on. Nothing has been opened yet.';
+
+/** The views and the unique viewers of each month, a chart each. */
+function MonthCards({
+    all,
+    months,
+    split,
+}: {
+    all: LiveClassOpens;
+    months: string[];
+    /** What the charts are split into. */
+    split: { label: string; color: string; opens: LiveClassOpens }[];
+}) {
+    const last = months[months.length - 1];
+    const latest = (measure: MonthMeasure) =>
+        number(last ? monthValues(all, [last], measure)[0] : 0);
+    const shared = {
+        keys: months,
+        period: 'month' as const,
+        unit: last && `in ${formatPeriodLong(last, 'month')}`,
+    };
+    const series = (measure: MonthMeasure) =>
+        split.map(({ label, color, opens }) => ({
+            label,
+            color,
+            data: monthValues(opens, months, measure),
+        }));
+
+    return (
+        <>
+            <TrendCard
+                {...shared}
+                title='Views per month'
+                help='Times a recording was opened.'
+                value={latest('views')}
+                series={series('views')}
+                testId='admin-class-views'
+            />
+            <TrendCard
+                {...shared}
+                title='Unique viewers per month'
+                help={`Different members who opened a recording. ${number(all.viewers)} in total so far.`}
+                value={latest('viewers')}
+                kind='line'
+                series={series('viewers')}
+                testId='admin-class-viewers'
+            />
+        </>
+    );
+}
+
+/** The views or the unique viewers of every class in each month, the latest month first. */
+function MonthTable({
+    classes,
+    all,
+    months,
+}: {
+    classes: LiveClassViews[];
+    all: LiveClassOpens;
+    months: string[];
+}) {
+    const [measure, setMeasure] = useSetting<MonthMeasure>('views.monthMeasure', 'views', [
+        'views',
+        'viewers',
+    ]);
+    const keys = [...months].reverse();
+    const rows = classes
+        .map((c) => ({ liveClass: c, values: monthValues(c, keys, measure) }))
+        .sort(
+            (a, b) => b.values[0] - a.values[0] || a.liveClass.name.localeCompare(b.liveClass.name),
+        );
+
+    return (
+        <Section
+            title='By class and month'
+            action={
+                <ToggleButtonGroup
+                    size='small'
+                    exclusive
+                    value={measure}
+                    onChange={(_, value: MonthMeasure | null) => value && setMeasure(value)}
+                >
+                    <ToggleButton value='views'>Views</ToggleButton>
+                    <ToggleButton value='viewers'>Unique viewers</ToggleButton>
+                </ToggleButtonGroup>
+            }
+        >
+            <TableContainer component={Card} variant='outlined'>
+                <Table size='small' data-testid='admin-class-months'>
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>Class</TableCell>
+                            {keys.map((key) => (
+                                <TableCell key={key} align='right' sx={{ whiteSpace: 'nowrap' }}>
+                                    {formatPeriod(key, 'month')}
+                                </TableCell>
+                            ))}
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {rows.map(({ liveClass, values }) => (
+                            <TableRow key={classKey(liveClass)} hover>
+                                <TableCell>{liveClass.name}</TableCell>
+                                {values.map((value, i) => (
+                                    <TableCell key={keys[i]} align='right'>
+                                        {number(value)}
+                                    </TableCell>
+                                ))}
+                            </TableRow>
+                        ))}
+                        <TableRow sx={{ '& td': { fontWeight: 'bold', borderBottom: 0 } }}>
+                            <TableCell>All classes</TableCell>
+                            {monthValues(all, keys, measure).map((value, i) => (
+                                <TableCell key={keys[i]} align='right'>
+                                    {number(value)}
+                                </TableCell>
+                            ))}
+                        </TableRow>
+                    </TableBody>
+                </Table>
+            </TableContainer>
+        </Section>
+    );
+}
+
 function ClassTable({
     rows,
+    viewers,
     sort,
     onSort,
     onSelect,
 }: {
     rows: ClassViewsRow[];
+    /** The number of different members over all of the classes. */
+    viewers: number;
     sort: ClassSort;
     onSort: (sort: ClassSort) => void;
     onSelect: (liveClass: LiveClassViews) => void;
@@ -197,6 +373,7 @@ function ClassTable({
                             <TableCell align='right'>{number(row.recordings)}</TableCell>
                             <TableCell align='right'>{totalText(row)}</TableCell>
                             <TableCell align='right'>{averageText(row)}</TableCell>
+                            <TableCell align='right'>{number(row.viewers)}</TableCell>
                             <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
                                 <Box
                                     sx={{
@@ -218,6 +395,7 @@ function ClassTable({
                         <TableCell align='right'>
                             {recordings > missing ? average(perRecording) : '–'}
                         </TableCell>
+                        <TableCell align='right'>{number(viewers)}</TableCell>
                         <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }} />
                     </TableRow>
                 </TableBody>
@@ -231,7 +409,18 @@ const totalText = (row: ClassViewsRow) =>
 const averageText = (row: ClassViewsRow) =>
     row.missing === row.recordings ? '–' : average(row.average);
 
-function ClassDetails({ row, onBack }: { row: ClassViewsRow; onBack: () => void }) {
+function ClassDetails({
+    row,
+    months,
+    opensSince,
+    onBack,
+}: {
+    row: ClassViewsRow;
+    /** The months any class was opened in, so that every class has the same ones. */
+    months: string[];
+    opensSince?: string;
+    onBack: () => void;
+}) {
     const [sort, setSort] = useSetting<RecordingSort>('views.recordingSort', 'popular', [
         'popular',
         'newest',
@@ -260,13 +449,22 @@ function ClassDetails({ row, onBack }: { row: ClassViewsRow; onBack: () => void 
                     <Tile label='Total views' value={totalText(row)} />
                     <Tile label='Recordings' value={number(row.recordings)} />
                     <Tile label='Views per recording' value={averageText(row)} />
+                    <Tile label='Unique viewers' value={number(row.viewers)} />
                     <Tile
                         label='Most viewed'
                         value={top ? number(top.views ?? 0) : '–'}
                         detail={top && `${top.date}${top.title ? ` · ${top.title}` : ''}`}
                     />
                 </Grid>
+                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                    {opensText(opensSince)}
+                </Typography>
                 <Grid container spacing={2}>
+                    <MonthCards
+                        all={liveClass}
+                        months={months}
+                        split={[{ ...WORKSHOPS, label: liveClass.name, opens: liveClass }]}
+                    />
                     <ChartCard title='Views by class date'>
                         <BarChart
                             height={280}
@@ -280,6 +478,7 @@ function ClassDetails({ row, onBack }: { row: ClassViewsRow; onBack: () => void 
                             ]}
                             series={[{ data: byDate.map((r) => r.views ?? null), label: 'Views' }]}
                             hideLegend
+                            slotProps={TOOLTIP_ABOVE}
                         />
                     </ChartCard>
                 </Grid>
@@ -307,6 +506,7 @@ function ClassDetails({ row, onBack }: { row: ClassViewsRow; onBack: () => void 
                                 <TableCell>Date</TableCell>
                                 <TableCell>Recording</TableCell>
                                 <TableCell align='right'>Views</TableCell>
+                                <TableCell align='right'>Unique viewers</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -318,6 +518,7 @@ function ClassDetails({ row, onBack }: { row: ClassViewsRow; onBack: () => void 
                                     <TableCell align='right'>
                                         {r.views === undefined ? '–' : number(r.views)}
                                     </TableCell>
+                                    <TableCell align='right'>{number(r.viewers)}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

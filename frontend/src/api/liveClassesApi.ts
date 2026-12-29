@@ -59,6 +59,17 @@ export function getRecording(request: GetRecordingRequest) {
 }
 
 /**
+ * Counts that the caller opened a recording on YouTube. Recordings played from S3 are counted
+ * by getRecording.
+ * @param request The recording that was opened.
+ */
+export function viewRecording(request: GetRecordingRequest) {
+    return axiosService.put(`/live-classes/recording/view`, request, {
+        functionName: 'viewRecording',
+    });
+}
+
+/**
  * Fetches the homework, including its PGN, for a live class recording. The caller must be
  * subscribed to the Workshops tier or higher, or be an admin or a coach of the class.
  * @param request The class and date of the recording.
