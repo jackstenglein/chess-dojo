@@ -129,6 +129,19 @@
             "disconnectSuccess": "[T] Discord account disconnected."
         },
         "trainingPlan": {
+            "annotateGame": {
+                "annotate": "[T] Annotate",
+                "title": "[T] New game",
+                "white": "[T] White",
+                "black": "[T] Black",
+                "swap": "[T] Swap colors",
+                "tournament": "[T] Tournament",
+                "date": "[T] Date",
+                "minutes": "[T] Time control (min)",
+                "increment": "[T] Increment (sec)",
+                "skip": "[T] Skip",
+                "start": "[T] Start"
+            },
             "common": {
                 "pinned": "[T] Pinned",
                 "close": "[T] Close",

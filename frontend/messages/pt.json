@@ -129,6 +129,19 @@
             "disconnectSuccess": "Conta do Discord desconectada."
         },
         "trainingPlan": {
+            "annotateGame": {
+                "annotate": "Anotar",
+                "title": "Nova partida",
+                "white": "Brancas",
+                "black": "Pretas",
+                "swap": "Trocar as cores",
+                "tournament": "Torneio",
+                "date": "Data",
+                "minutes": "Tempo (min)",
+                "increment": "Incremento (s)",
+                "skip": "Pular",
+                "start": "Começar"
+            },
             "common": {
                 "pinned": "Fixada",
                 "close": "Fechar",

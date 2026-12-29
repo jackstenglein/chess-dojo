@@ -129,6 +129,19 @@
             "disconnectSuccess": "Account Discord scollegato."
         },
         "trainingPlan": {
+            "annotateGame": {
+                "annotate": "Annota",
+                "title": "Nuova partita",
+                "white": "Bianco",
+                "black": "Nero",
+                "swap": "Scambia i colori",
+                "tournament": "Torneo",
+                "date": "Data",
+                "minutes": "Tempo (min)",
+                "increment": "Incremento (s)",
+                "skip": "Salta",
+                "start": "Inizia"
+            },
             "common": {
                 "pinned": "Fissata",
                 "close": "Chiudi",

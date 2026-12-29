@@ -40,8 +40,9 @@ import {
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useTimelineContext } from '../../activity/useTimeline';
+import { AnnotateGameButton } from '../AnnotateGame';
 import { TaskTimerIconButton } from '../daily/TaskTimerIconButton';
-import { MINIMUM_TASKS } from '../suggestedTasks';
+import { ANNOTATE_GAMES_TASK_ID, MINIMUM_TASKS } from '../suggestedTasks';
 import { TaskDialog, TaskDialogView } from '../TaskDialog';
 
 interface FullTrainingPlanItemProps {
@@ -305,6 +306,11 @@ export const FullTrainingPlanItem = ({
                                     {time}
                                 </Typography>
                             )}
+                            {isCurrentUser &&
+                                !blocker.isBlocked &&
+                                requirement.id === ANNOTATE_GAMES_TASK_ID && (
+                                    <AnnotateGameButton variant='icon' />
+                                )}
                             {UpdateElement}
 
                             {isCurrentUser && isPinnable(requirement) && (

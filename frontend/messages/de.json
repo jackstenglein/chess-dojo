@@ -129,6 +129,19 @@
             "disconnectSuccess": "Discord-Konto getrennt."
         },
         "trainingPlan": {
+            "annotateGame": {
+                "annotate": "Kommentieren",
+                "title": "Neue Partie",
+                "white": "Weiß",
+                "black": "Schwarz",
+                "swap": "Farben tauschen",
+                "tournament": "Turnier",
+                "date": "Datum",
+                "minutes": "Bedenkzeit (Min.)",
+                "increment": "Inkrement (Sek.)",
+                "skip": "Überspringen",
+                "start": "Starten"
+            },
             "common": {
                 "pinned": "Angeheftet",
                 "close": "Schließen",
