@@ -30,6 +30,7 @@ import {
 import { useTranslations } from 'next-intl';
 import React, {
     forwardRef,
+    memo,
     useCallback,
     useImperativeHandle,
     useMemo,
@@ -103,16 +104,78 @@ interface UnderboardProps {
 }
 
 const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
-    (
+    ({ resizeData, onResize, dragOrigin, resizeFromLeft = false, ...contentProps }, ref) => {
+        const { hidden = false, tabs } = contentProps;
+        const { chess } = useChess();
+
+        const handleResize = (_: React.SyntheticEvent, data: ResizeCallbackData) => {
+            onResize(Math.floor(data.size.width), Math.floor(data.size.height));
+        };
+
+        if (tabs.length === 0) {
+            return null;
+        }
+
+        return (
+            <Resizable
+                axis='x'
+                width={resizeData.width}
+                height={resizeData.height}
+                onResize={handleResize}
+                minConstraints={[resizeData.minWidth, resizeData.minHeight]}
+                maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
+                handle={<ResizeHandle />}
+                resizeHandles={resizeFromLeft ? ['sw'] : ['se']}
+                // A left handle already accounts for the panel moving as it is resized.
+                draggableOpts={{ offsetParent: resizeFromLeft ? undefined : dragOrigin }}
+            >
+                <Stack
+                    sx={{
+                        display: hidden ? 'none' : 'flex',
+                        flexDirection: 'column',
+                        mt: { xs: 1, md: 0 },
+                        order: resizeData.order,
+                        visibility: chess ? undefined : 'hidden',
+                        minHeight: 0,
+                    }}
+                    // Not in sx, which would add a CSS class for every width during a drag.
+                    style={{ width: resizeData.width, height: resizeData.height }}
+                >
+                    <UnderboardContent
+                        {...contentProps}
+                        ref={ref}
+                        maxTabs={Math.min(
+                            tabs.length,
+                            Math.max(2, Math.floor(resizeData.width / MIN_TAB_BUTTON_WIDTH)),
+                        )}
+                    />
+                </Stack>
+            </Resizable>
+        );
+    },
+);
+Underboard.displayName = 'Underboard';
+
+type UnderboardContentProps = Omit<
+    UnderboardProps,
+    'resizeData' | 'onResize' | 'dragOrigin' | 'resizeFromLeft'
+> & {
+    /** The number of tab buttons that fit in the panel's width. */
+    maxTabs: number;
+};
+
+/**
+ * Everything inside the panel. Memoized without the panel's size, so that dragging a panel or the
+ * board doesn't render the open tab again for every mouse movement.
+ */
+const UnderboardContent = memo(
+    forwardRef<UnderboardApi, UnderboardContentProps>(function UnderboardContent(
         {
             hidden = false,
             onReveal,
             tabs,
             initialTab,
-            resizeData,
-            onResize,
-            dragOrigin,
-            resizeFromLeft = false,
+            maxTabs,
             storageKey = 'underboardTab',
             explorerStorageKey,
             buttonTestIdPrefix = '',
@@ -120,9 +183,8 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
             sidePanelTabs,
         },
         ref,
-    ) => {
+    ) {
         const auth = useAuth();
-        const { chess } = useChess();
         const { game, isOwner } = useGame();
         const { start: startComment } = useInlineComment();
         const [focusCommenter, setFocusCommenter] = useState(false);
@@ -212,7 +274,6 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
             [t],
         );
 
-        const maxTabs = Math.max(2, Math.floor(resizeData.width / MIN_TAB_BUTTON_WIDTH));
         let displayedTabs = tabs;
         let hiddenTabs: UnderboardTab[] = [];
         if (tabs.length > maxTabs) {
@@ -296,208 +357,161 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
             };
         }, [tabs, setUnderboard, isOwner, setFocusCommenter, onReveal, startComment]);
 
-        const handleResize = (_: React.SyntheticEvent, data: ResizeCallbackData) => {
-            onResize(Math.floor(data.size.width), Math.floor(data.size.height));
-        };
-
         const isAuthenticated = auth.status === AuthStatus.Authenticated;
-
-        if (tabs.length === 0) {
-            return null;
-        }
 
         const customTab = tabs.find(
             (tab) => typeof tab !== 'string' && tab.name === underboard,
         ) as CustomUnderboardTab;
 
         return (
-            <Resizable
-                axis='x'
-                width={resizeData.width}
-                height={resizeData.height}
-                onResize={handleResize}
-                minConstraints={[resizeData.minWidth, resizeData.minHeight]}
-                maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
-                handle={<ResizeHandle />}
-                resizeHandles={resizeFromLeft ? ['sw'] : ['se']}
-                // A left handle already accounts for the panel moving as it is resized.
-                draggableOpts={{ offsetParent: resizeFromLeft ? undefined : dragOrigin }}
-            >
-                <Stack
+            <Stack sx={{ maxHeight: 1, flexGrow: 1, gap: 1 }}>
+                {header}
+
+                <Card
+                    elevation={light ? undefined : 3}
                     sx={{
-                        display: hidden ? 'none' : 'flex',
+                        display: 'flex',
                         flexDirection: 'column',
-                        mt: { xs: 1, md: 0 },
-                        width: `${resizeData.width}px`,
-                        height: `${resizeData.height}px`,
-                        order: resizeData.order,
-                        visibility: chess ? undefined : 'hidden',
+                        boxShadow: 'none',
+                        maxHeight: { xl: 1 },
+                        flexGrow: 1,
                         minHeight: 0,
                     }}
+                    variant={light ? 'outlined' : 'elevation'}
                 >
-                    <Stack sx={{ maxHeight: 1, flexGrow: 1, gap: 1 }}>
-                        {header}
+                    {tabs.length > 1 && (
+                        <Paper elevation={10} sx={{ boxShadow: 'none' }}>
+                            <ToggleButtonGroup
+                                size='small'
+                                exclusive
+                                value={underboard}
+                                onChange={(_, val: string | null) => val && setUnderboard(val)}
+                                fullWidth
+                            >
+                                {displayedTabs.map((tab, index) => {
+                                    const info = getTabInfo(tab, tabInfo);
 
-                        <Card
-                            elevation={light ? undefined : 3}
+                                    return (
+                                        <UnderboardButton
+                                            key={info.name}
+                                            tooltip={info.tooltip}
+                                            value={info.name}
+                                            shortcut={info.shortcut}
+                                            testIdPrefix={buttonTestIdPrefix}
+                                            sx={{
+                                                borderTop: light ? 0 : undefined,
+
+                                                borderLeft: index === 0 && light ? 0 : undefined,
+                                                borderRight:
+                                                    index === tabs.length - 1 && light
+                                                        ? 0
+                                                        : undefined,
+
+                                                borderBottomRightRadius: 0,
+                                                borderBottomLeftRadius: 0,
+                                            }}
+                                        >
+                                            {info.icon}
+                                        </UnderboardButton>
+                                    );
+                                })}
+
+                                {hiddenTabs.length > 0 && (
+                                    <UnderboardButton
+                                        tooltip={t('more')}
+                                        value='more'
+                                        testIdPrefix={buttonTestIdPrefix}
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setMoreAnchor(e.currentTarget);
+                                        }}
+                                    >
+                                        <MoreHoriz />
+                                    </UnderboardButton>
+                                )}
+                            </ToggleButtonGroup>
+                        </Paper>
+                    )}
+
+                    <Menu
+                        anchorEl={moreAnchor}
+                        open={!!moreAnchor}
+                        onClose={() => setMoreAnchor(undefined)}
+                    >
+                        {hiddenTabs.map((tab) => {
+                            const info = getTabInfo(tab, tabInfo);
+
+                            if (info.shortcut) {
+                                const binding =
+                                    keyBindings[info.shortcut] ||
+                                    ShortcutBindings.default[info.shortcut];
+                                if (binding.key) {
+                                    const keyLabel = keyLabels[binding.key] ?? binding.key;
+                                    info.tooltip += ` (${binding.modifier ? `${binding.modifier}+` : ''}${keyLabel})`;
+                                }
+                            }
+
+                            return (
+                                <MenuItem
+                                    key={info.name}
+                                    onClick={() => {
+                                        setUnderboard(info.name);
+                                        setMoreAnchor(undefined);
+                                    }}
+                                    selected={info.name === underboard}
+                                >
+                                    <ListItemIcon>{info.icon}</ListItemIcon>
+                                    <ListItemText>{info.tooltip}</ListItemText>
+                                </MenuItem>
+                            );
+                        })}
+                    </Menu>
+
+                    {/* Outside the tab check so a loaded Repertoire Spy tree survives tab switches. */}
+                    <PlayerOpeningTreeProvider>
+                        <Stack
+                            data-testid={`${buttonTestIdPrefix}underboard-tab-content`}
                             sx={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                boxShadow: 'none',
-                                maxHeight: { xl: 1 },
+                                overflowY:
+                                    underboard === DefaultUnderboardTab.PgnText ? 'hidden' : 'auto',
                                 flexGrow: 1,
                                 minHeight: 0,
                             }}
-                            variant={light ? 'outlined' : 'elevation'}
                         >
-                            {tabs.length > 1 && (
-                                <Paper elevation={10} sx={{ boxShadow: 'none' }}>
-                                    <ToggleButtonGroup
-                                        size='small'
-                                        exclusive
-                                        value={underboard}
-                                        onChange={(_, val: string | null) =>
-                                            val && setUnderboard(val)
-                                        }
-                                        fullWidth
-                                    >
-                                        {displayedTabs.map((tab, index) => {
-                                            const info = getTabInfo(tab, tabInfo);
-
-                                            return (
-                                                <UnderboardButton
-                                                    key={info.name}
-                                                    tooltip={info.tooltip}
-                                                    value={info.name}
-                                                    shortcut={info.shortcut}
-                                                    testIdPrefix={buttonTestIdPrefix}
-                                                    sx={{
-                                                        borderTop: light ? 0 : undefined,
-
-                                                        borderLeft:
-                                                            index === 0 && light ? 0 : undefined,
-                                                        borderRight:
-                                                            index === tabs.length - 1 && light
-                                                                ? 0
-                                                                : undefined,
-
-                                                        borderBottomRightRadius: 0,
-                                                        borderBottomLeftRadius: 0,
-                                                    }}
-                                                >
-                                                    {info.icon}
-                                                </UnderboardButton>
-                                            );
-                                        })}
-
-                                        {hiddenTabs.length > 0 && (
-                                            <UnderboardButton
-                                                tooltip={t('more')}
-                                                value='more'
-                                                testIdPrefix={buttonTestIdPrefix}
-                                                onClick={(e) => {
-                                                    e.preventDefault();
-                                                    e.stopPropagation();
-                                                    setMoreAnchor(e.currentTarget);
-                                                }}
-                                            >
-                                                <MoreHoriz />
-                                            </UnderboardButton>
-                                        )}
-                                    </ToggleButtonGroup>
-                                </Paper>
+                            {underboard === DefaultUnderboardTab.Directories && <Directories />}
+                            {underboard === DefaultUnderboardTab.PgnText && <UnderboardPgnText />}
+                            {underboard === DefaultUnderboardTab.Tags && (
+                                <Tags game={game} allowEdits={isOwner} />
                             )}
+                            {underboard === DefaultUnderboardTab.Editor && <Editor />}
+                            {underboard === DefaultUnderboardTab.Explorer && (
+                                <Explorer storageKey={explorerStorageKey} />
+                            )}
+                            {underboard === DefaultUnderboardTab.Settings && (
+                                <Settings showEditor={isOwner} sidePanelTabs={sidePanelTabs} />
+                            )}
+                            {underboard === DefaultUnderboardTab.Clocks && (
+                                <ClockUsage showEditor={isOwner} />
+                            )}
+                            {underboard === DefaultUnderboardTab.Comments && (
+                                <Comments
+                                    isReadonly={!isAuthenticated}
+                                    focusEditor={focusCommenter && !hidden}
+                                    setFocusEditor={setFocusCommenter}
+                                />
+                            )}
+                            {underboard === DefaultUnderboardTab.Share && <ShareTab />}
+                            {underboard === DefaultUnderboardTab.Tools && <Tools />}
 
-                            <Menu
-                                anchorEl={moreAnchor}
-                                open={!!moreAnchor}
-                                onClose={() => setMoreAnchor(undefined)}
-                            >
-                                {hiddenTabs.map((tab) => {
-                                    const info = getTabInfo(tab, tabInfo);
-
-                                    if (info.shortcut) {
-                                        const binding =
-                                            keyBindings[info.shortcut] ||
-                                            ShortcutBindings.default[info.shortcut];
-                                        if (binding.key) {
-                                            const keyLabel = keyLabels[binding.key] ?? binding.key;
-                                            info.tooltip += ` (${binding.modifier ? `${binding.modifier}+` : ''}${keyLabel})`;
-                                        }
-                                    }
-
-                                    return (
-                                        <MenuItem
-                                            key={info.name}
-                                            onClick={() => {
-                                                setUnderboard(info.name);
-                                                setMoreAnchor(undefined);
-                                            }}
-                                            selected={info.name === underboard}
-                                        >
-                                            <ListItemIcon>{info.icon}</ListItemIcon>
-                                            <ListItemText>{info.tooltip}</ListItemText>
-                                        </MenuItem>
-                                    );
-                                })}
-                            </Menu>
-
-                            {/* Outside the tab check so a loaded Repertoire Spy tree survives tab switches. */}
-                            <PlayerOpeningTreeProvider>
-                                <Stack
-                                    data-testid={`${buttonTestIdPrefix}underboard-tab-content`}
-                                    sx={{
-                                        overflowY:
-                                            underboard === DefaultUnderboardTab.PgnText
-                                                ? 'hidden'
-                                                : 'auto',
-                                        flexGrow: 1,
-                                        minHeight: 0,
-                                    }}
-                                >
-                                    {underboard === DefaultUnderboardTab.Directories && (
-                                        <Directories />
-                                    )}
-                                    {underboard === DefaultUnderboardTab.PgnText && (
-                                        <UnderboardPgnText />
-                                    )}
-                                    {underboard === DefaultUnderboardTab.Tags && (
-                                        <Tags game={game} allowEdits={isOwner} />
-                                    )}
-                                    {underboard === DefaultUnderboardTab.Editor && <Editor />}
-                                    {underboard === DefaultUnderboardTab.Explorer && (
-                                        <Explorer storageKey={explorerStorageKey} />
-                                    )}
-                                    {underboard === DefaultUnderboardTab.Settings && (
-                                        <Settings
-                                            showEditor={isOwner}
-                                            sidePanelTabs={sidePanelTabs}
-                                        />
-                                    )}
-                                    {underboard === DefaultUnderboardTab.Clocks && (
-                                        <ClockUsage showEditor={isOwner} />
-                                    )}
-                                    {underboard === DefaultUnderboardTab.Comments && (
-                                        <Comments
-                                            isReadonly={!isAuthenticated}
-                                            focusEditor={focusCommenter && !hidden}
-                                            setFocusEditor={setFocusCommenter}
-                                        />
-                                    )}
-                                    {underboard === DefaultUnderboardTab.Share && <ShareTab />}
-                                    {underboard === DefaultUnderboardTab.Tools && <Tools />}
-
-                                    {customTab?.element}
-                                </Stack>
-                            </PlayerOpeningTreeProvider>
-                        </Card>
-                    </Stack>
-                </Stack>
-            </Resizable>
+                            {customTab?.element}
+                        </Stack>
+                    </PlayerOpeningTreeProvider>
+                </Card>
+            </Stack>
         );
-    },
+    }),
 );
-Underboard.displayName = 'Underboard';
 
 interface UnderboardButtonProps extends ToggleButtonProps {
     tooltip: string;

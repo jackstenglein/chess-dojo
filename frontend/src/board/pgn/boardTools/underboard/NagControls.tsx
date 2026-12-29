@@ -11,7 +11,7 @@ import {
     Tooltip,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useReconcile } from '../../../Board';
 import { useInlineComment } from '../../InlineCommentEditor';
 import {
@@ -32,7 +32,7 @@ import { UnderboardApi } from './Underboard';
 // Two 24px rows, padding, and the gap above the controls.
 export const NAG_CONTROLS_HEIGHT = 56;
 
-export default function NagControls({
+function NagControls({
     underboardRef: _underboardRef,
 }: {
     underboardRef: React.RefObject<UnderboardApi | null>;
@@ -318,3 +318,5 @@ export default function NagControls({
         </Paper>
     );
 }
+
+export default memo(NagControls);
