@@ -2254,6 +2254,17 @@
             "analysisNotSaved": "Analisi non salvata",
             "saveReminder": "Salvare questa partita in Le mie partite?"
         },
+        "logGame": {
+            "logGame": "Registra partita",
+            "logged": "Registrata",
+            "loggedTime": "Registrati {time}",
+            "alreadyLogged": "Questa partita è già registrata",
+            "maybeLogged": "Hai già registrato una partita in questo giorno. Registrarne un'altra?",
+            "date": "Data",
+            "minutes": "Minuti",
+            "cancel": "Annulla",
+            "log": "Registra"
+        },
         "unsavedNavigationGuard": {
             "title": "Modifiche non salvate?",
             "gameWarning": "Questa partita ha modifiche non salvate. Se esci, potrebbero essere eliminate definitivamente.",

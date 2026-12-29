@@ -1,10 +1,14 @@
-import { stripTagValue } from '@/api/gameApi';
+import { parsePgnDate, stripTagValue } from '@/api/gameApi';
 import { RequirementApiContextType } from '@/api/requirementApi';
 import { UserApiContextType } from '@/api/userApi';
-import { ANNOTATE_GAMES_TASK_ID } from '@/components/profile/trainingPlan/suggestedTasks';
+import {
+    ANNOTATE_GAMES_TASK_ID,
+    CLASSICAL_GAMES_TASK_ID,
+} from '@/components/profile/trainingPlan/suggestedTasks';
 import { Game } from '@/database/game';
 import { getCurrentCount } from '@/database/requirement';
 import { TimelineEntry } from '@/database/timeline';
+import { User } from '@/database/user';
 import { logger } from '@/logging/logger';
 import { DateTime } from 'luxon';
 
@@ -32,6 +36,19 @@ export function getGameNotes(game: Pick<Game, 'unlisted' | 'headers'>): string {
     const white = stripTagValue(game.headers?.White ?? '');
     const black = stripTagValue(game.headers?.Black ?? '');
     return game.unlisted || !white || !black ? '' : `${white} vs ${black}`;
+}
+
+/**
+ * Returns the date a game was played, or null if it is missing, incomplete or in the future.
+ * @param pgnDate The value of the PGN Date tag.
+ * @param now The current time.
+ */
+export function getGameDate(
+    pgnDate: string | undefined,
+    now: DateTime = DateTime.now(),
+): DateTime | null {
+    const date = /^\d{4}\.\d{2}\.\d{2}$/.test(pgnDate ?? '') ? parsePgnDate(pgnDate) : null;
+    return date && date.startOf('day') <= now ? date : null;
 }
 
 /** Returns the user's timeline entries created on or after the given time. */
@@ -141,4 +158,75 @@ export async function logAnnotationTime({
         date: day,
         notes,
     });
+}
+
+/**
+ * The result of logging a played game: logged, already logged earlier with the button, or not
+ * logged because the user logged a game by hand on that day, which may be this one.
+ */
+export type LogPlayedGameResult = 'logged' | 'alreadyLogged' | 'maybeLogged';
+
+/**
+ * Logs a played game to the user's classical games task.
+ * @param api The API to use.
+ * @param game The game to log.
+ * @param date The day the game was played.
+ * @param minutes How long the game took.
+ * @param force Whether to log the game even if one was logged by hand on the same day.
+ */
+export async function logPlayedGame({
+    api,
+    game,
+    date,
+    minutes,
+    force,
+}: {
+    api: GameProgressApi;
+    game: Pick<Game, 'id' | 'unlisted' | 'headers'>;
+    date: DateTime;
+    minutes: number;
+    force?: boolean;
+}): Promise<LogPlayedGameResult> {
+    const now = DateTime.now();
+    const marker = await getGameMarker(game.id);
+    const user: User = (await api.getUser()).data;
+    const [requirement, entries] = await Promise.all([
+        api.getRequirement(CLASSICAL_GAMES_TASK_ID).then((resp) => resp.data),
+        // The task counts the games of the past year.
+        listEntriesSince(
+            api,
+            user.username,
+            DateTime.min(date.startOf('day'), now.minus({ years: 1 })),
+        ),
+    ]);
+
+    const logged = entries.filter((e) => e.requirementId === requirement.id);
+    if (logged.some((e) => e.gameInfo?.id === marker)) {
+        return 'alreadyLogged';
+    }
+    if (
+        !force &&
+        logged.some((e) => !e.gameInfo && e.newCount > e.previousCount && isOnDay(e, date))
+    ) {
+        return 'maybeLogged';
+    }
+
+    const cohort = user.dojoCohort;
+    const count = getCurrentCount({
+        cohort,
+        requirement,
+        progress: user.progress[requirement.id],
+        timeline: entries,
+    });
+    await createEntry(api, marker, {
+        cohort,
+        requirementId: requirement.id,
+        previousCount: count,
+        newCount: count + 1,
+        incrementalMinutesSpent: minutes,
+        // Noon, so that the game stays on its day in nearby timezones.
+        date: DateTime.min(date.startOf('day').set({ hour: 12 }), now),
+        notes: getGameNotes(game),
+    });
+    return 'logged';
 }

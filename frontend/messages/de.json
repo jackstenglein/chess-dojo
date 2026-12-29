@@ -2254,6 +2254,17 @@
             "analysisNotSaved": "Analyse nicht gespeichert",
             "saveReminder": "Diese Partie in „Meine Spiele“ speichern?"
         },
+        "logGame": {
+            "logGame": "Partie eintragen",
+            "logged": "Eingetragen",
+            "loggedTime": "{time} eingetragen",
+            "alreadyLogged": "Diese Partie ist bereits eingetragen",
+            "maybeLogged": "Du hast an diesem Tag schon eine Partie eingetragen. Noch eine eintragen?",
+            "date": "Datum",
+            "minutes": "Minuten",
+            "cancel": "Abbrechen",
+            "log": "Eintragen"
+        },
         "unsavedNavigationGuard": {
             "title": "Nicht gespeicherte Änderungen?",
             "gameWarning": "Diese Partie hat nicht gespeicherte Änderungen. Wenn du fortnavigierst, können sie dauerhaft gelöscht werden.",

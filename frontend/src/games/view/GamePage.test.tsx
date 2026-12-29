@@ -86,6 +86,10 @@ vi.mock('@/games/mergeSuggestedVariations', () => ({
     mergeSuggestedVariations: vi.fn(),
 }));
 
+vi.mock('@/games/time/LogGameButton', () => ({
+    GameAfterPgnText: () => null,
+}));
+
 vi.mock('@/games/time/useAnnotationTime', () => ({
     observeAnnotations: vi.fn(),
     useAnnotationTime: () => vi.fn(),

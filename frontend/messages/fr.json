@@ -2254,6 +2254,17 @@
             "analysisNotSaved": "Analyse non enregistrée",
             "saveReminder": "Enregistrer cette partie dans Mes parties ?"
         },
+        "logGame": {
+            "logGame": "Consigner la partie",
+            "logged": "Consignée",
+            "loggedTime": "{time} consignées",
+            "alreadyLogged": "Cette partie est déjà consignée",
+            "maybeLogged": "Vous avez déjà consigné une partie ce jour-là. En consigner une autre ?",
+            "date": "Date",
+            "minutes": "Minutes",
+            "cancel": "Annuler",
+            "log": "Consigner"
+        },
         "unsavedNavigationGuard": {
             "title": "Modifications non enregistrées ?",
             "gameWarning": "Cette partie comporte des modifications non enregistrées. Si tu quittes la page, elles risquent d'être définitivement supprimées.",
