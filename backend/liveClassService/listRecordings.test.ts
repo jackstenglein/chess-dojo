@@ -175,6 +175,49 @@ describe('addHomework', () => {
         expect(classes[0].recordings.map((r) => r.homework)).toEqual([undefined, { name: 'HW 1' }]);
         expect(classes[1].recordings.map((r) => r.homework)).toEqual([undefined, undefined]);
     });
+
+    const classOn = (...dates: string[]) => ({
+        ...getLiveClasses(
+            dates.map((date) => s3Item(`LECTURE/test-lecture/${date}`)),
+            [mockLectureInfo],
+        )[0],
+        id: 'class-1',
+    });
+
+    it('lists the homework of classes that are not recorded yet, soonest first', () => {
+        const liveClass = classOn('2026-01-18');
+        addHomework(
+            [liveClass],
+            [
+                { id: 'class-1/2026-02-01', name: 'HW 3' },
+                { id: 'class-1/2026-01-24', name: 'HW 2' },
+                { id: 'class-2/2026-01-24', name: 'Other class' },
+            ],
+        );
+        expect(liveClass.recordings[0].homework).toBeUndefined();
+        expect(liveClass.upcomingHomework).toEqual([
+            { name: 'HW 2', date: '2026-01-24' },
+            { name: 'HW 3', date: '2026-02-01' },
+        ]);
+    });
+
+    it('moves homework to the next recording when the class took place later', () => {
+        const liveClass = classOn('2026-01-18', '2026-01-25', '2026-02-01');
+        addHomework(
+            [liveClass],
+            [
+                { id: 'class-1/2026-01-18', name: 'HW 1' },
+                { id: 'class-1/2026-01-24', name: 'HW 2' },
+            ],
+        );
+        const byDate = Object.fromEntries(liveClass.recordings.map((r) => [r.date, r.homework]));
+        expect(byDate).toEqual({
+            '2026-01-18': { name: 'HW 1' },
+            '2026-01-25': { name: 'HW 2', date: '2026-01-24' },
+            '2026-02-01': undefined,
+        });
+        expect(liveClass.upcomingHomework).toBeUndefined();
+    });
 });
 
 describe('coaches', () => {

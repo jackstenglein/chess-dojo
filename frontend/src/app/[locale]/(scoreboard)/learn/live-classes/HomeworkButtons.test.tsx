@@ -6,7 +6,7 @@ import { LiveClass } from '@jackstenglein/chess-dojo-common/src/liveClasses/api'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RecordingHomework } from './RecordingHomework';
+import { HomeworkButtons } from './HomeworkButtons';
 
 const mocks = vi.hoisted(() => ({
     user: undefined as object | undefined,
@@ -24,19 +24,18 @@ vi.mock('@/api/liveClassesApi', () => ({
     setLiveClassHomework: mocks.set,
 }));
 
-const recording = { date: '2026-01-18', s3Key: 'LECTURE/calc/2026-01-18' };
-const withHomework = { ...recording, homework: { name: 'HW 1' } };
+const date = '2026-01-18';
 const liveClass = {
     id: 'class-1',
     type: SubscriptionTier.Lecture,
-    recordings: [recording],
+    recordings: [],
 } as unknown as LiveClass;
-const key = { classId: 'class-1', date: '2026-01-18' };
+const key = { classId: 'class-1', date };
 const onUpsell = vi.fn();
 
-function renderHomework(user: object | undefined, rec: typeof recording) {
+function renderHomework(user: object | undefined, homeworkName?: string) {
     mocks.user = user;
-    return render(<RecordingHomework liveClass={liveClass} recording={rec} onUpsell={onUpsell} />);
+    return render(<HomeworkButtons {...{ liveClass, date, homeworkName, onUpsell }} />);
 }
 
 const subscribed = (subscriptionTier: SubscriptionTier) => ({
@@ -44,7 +43,7 @@ const subscribed = (subscriptionTier: SubscriptionTier) => ({
     subscriptionTier,
 });
 
-describe('RecordingHomework', () => {
+describe('HomeworkButtons', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         URL.createObjectURL = vi.fn(() => 'blob:hw');
@@ -53,7 +52,7 @@ describe('RecordingHomework', () => {
     afterEach(cleanup);
 
     it('shows nothing when there is no homework', () => {
-        renderHomework(subscribed(SubscriptionTier.Lecture), recording);
+        renderHomework(subscribed(SubscriptionTier.Lecture));
         expect(screen.queryByRole('button')).toBeNull();
     });
 
@@ -61,7 +60,7 @@ describe('RecordingHomework', () => {
         ['signed out', undefined],
         ['Core', subscribed(SubscriptionTier.Basic)],
     ])('shows the upsell to %s users', (_, user) => {
-        renderHomework(user, withHomework);
+        renderHomework(user, 'HW 1');
         fireEvent.click(screen.getByText('downloadHomework'));
         fireEvent.click(screen.getByText('viewHomework'));
         expect(onUpsell.mock.calls).toEqual([
@@ -73,7 +72,7 @@ describe('RecordingHomework', () => {
     });
 
     it('links Workshops members to the homework board', () => {
-        renderHomework(subscribed(SubscriptionTier.Lecture), withHomework);
+        renderHomework(subscribed(SubscriptionTier.Lecture), 'HW 1');
         expect(screen.getByRole('link', { name: 'viewHomework' }).getAttribute('href')).toBe(
             '/learn/live-classes/class-1/homework/2026-01-18',
         );
@@ -82,7 +81,7 @@ describe('RecordingHomework', () => {
     it('downloads the PGN for Workshops members', async () => {
         mocks.get.mockResolvedValue({ data: { homework: { name: 'HW 1', pgn: '[Event "?"]' } } });
         const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
-        renderHomework(subscribed(SubscriptionTier.Lecture), withHomework);
+        renderHomework(subscribed(SubscriptionTier.Lecture), 'HW 1');
         fireEvent.click(screen.getByText('downloadHomework'));
         await waitFor(() => expect(click).toHaveBeenCalled());
         expect(mocks.get).toHaveBeenCalledWith(key);
@@ -96,13 +95,13 @@ describe('RecordingHomework', () => {
     ])('shows the upload button to %s only', (_, username, shown) => {
         mocks.user = { username, isCoach: true };
         const coached = { ...liveClass, coaches: [{ username: 'coach', displayName: 'Coach' }] };
-        render(<RecordingHomework liveClass={coached} recording={recording} onUpsell={onUpsell} />);
+        render(<HomeworkButtons liveClass={coached} date={date} onUpsell={onUpsell} />);
         expect(!!screen.queryByText('addHomework')).toBe(shown);
     });
 
     it('lets admins add homework, then shows its download button', async () => {
         mocks.set.mockResolvedValue({ data: { homework: { name: 'HW 1' } } });
-        const { container } = renderHomework({ isAdmin: true }, recording);
+        const { container } = renderHomework({ isAdmin: true });
         screen.getByText('addHomework');
         const input = container.querySelector('input');
         if (!input) throw new Error('no file input');
