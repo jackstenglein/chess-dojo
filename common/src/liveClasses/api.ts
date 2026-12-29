@@ -176,6 +176,40 @@ export interface RecordingViews {
     firstViewedAt: string;
 }
 
+/** The partition key of the monthly play counters in the live classes DynamoDB table. */
+export const RECORDING_MONTH_VIEWS_TYPE = 'RECORDING_MONTH_VIEWS';
+
+/** Counts how often, and by whom, a recording was opened on the site in a single month. */
+export interface RecordingMonthViews {
+    /** The partition key of the DynamoDB table. */
+    type: typeof RECORDING_MONTH_VIEWS_TYPE;
+    /** The range key of the DynamoDB table. See getRecordingMonthViewsId. */
+    id: string;
+    /** The number of times the recording was opened. */
+    views: number;
+    /** The usernames of the members who opened it. Missing if they were all signed out. */
+    viewers?: Set<string>;
+    /** The date of the first view in the month, in ISO 8601. */
+    firstViewedAt: string;
+}
+
+/**
+ * Returns the id of the monthly play counter of a recording.
+ * @param month The month in the form 2026-01.
+ * @param s3Key The S3 key of the recording.
+ */
+export function getRecordingMonthViewsId(month: string, s3Key: string): string {
+    return `${month}/${s3Key}`;
+}
+
+/** How often live classes were opened on the site, and by how many different members. */
+export interface LiveClassOpens {
+    /** The number of different members, over all months. */
+    viewers: number;
+    /** The views and the number of different members of each month, oldest first. */
+    months: { month: string; views: number; viewers: number }[];
+}
+
 /** The views of a single live class recording. */
 export interface LiveClassRecordingViews {
     /** The date of the recording. */
@@ -184,10 +218,13 @@ export interface LiveClassRecordingViews {
     title?: string;
     /** The number of views, or undefined if YouTube did not return a count. */
     views?: number;
+    /** The number of different members who opened the recording on the site. */
+    viewers: number;
 }
 
 /** The views of every recording in a live class. */
-export interface LiveClassViews extends Pick<LiveClass, 'type' | 'id' | 'name' | 'teacher'> {
+export interface LiveClassViews
+    extends Pick<LiveClass, 'type' | 'id' | 'name' | 'teacher'>, LiveClassOpens {
     /** The views of each recording. */
     recordings: LiveClassRecordingViews[];
 }
@@ -200,6 +237,12 @@ export interface GetLiveClassViewsResponse {
     youtubeAvailable: boolean;
     /** The date plays on the site were first counted, in ISO 8601. */
     siteViewsSince?: string;
+    /** Every class together. A member who opened several classes counts once. */
+    all: LiveClassOpens;
+    /** Every class of each type together. */
+    byType: Record<LiveClass['type'], LiveClassOpens>;
+    /** The date months and members were first counted, in ISO 8601. */
+    opensSince?: string;
 }
 
 /** A cohort of users in the Game & Profile Review tier. */

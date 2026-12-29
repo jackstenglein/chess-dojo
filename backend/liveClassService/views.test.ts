@@ -18,13 +18,15 @@ vi.mock('@aws-sdk/s3-request-presigner', () => ({
 }));
 
 import { marshall } from '@aws-sdk/util-dynamodb';
-import { getClassViews, handler as getViews } from './admin/getViews';
+import { getClassViews, getOpens, handler as getViews } from './admin/getViews';
 import { handler as getRecording } from './getRecording';
+import { handler as viewRecording } from './viewRecording';
 
 const S3_KEY = 'GAME_REVIEW/team-lasker/2026-12-10';
 const event = {
     requestContext: { authorizer: { jwt: { claims: { 'cognito:username': 'user' } } } },
     queryStringParameters: { s3Key: S3_KEY },
+    body: JSON.stringify({ s3Key: S3_KEY }),
 };
 const run = (handler: unknown) =>
     (handler as (e: object) => Promise<{ statusCode: number; body: string }>)(event);
@@ -61,7 +63,7 @@ describe('getClassViews', () => {
         { id: S3_KEY, views: 3 },
     ];
     const views = (youtube?: Map<string, number>) =>
-        getClassViews([workshop, review], siteViews, youtube).map((c) =>
+        getClassViews([workshop, review], siteViews, [], youtube).map((c) =>
             c.recordings.map((r) => r.views),
         );
 
@@ -84,6 +86,31 @@ describe('getClassViews', () => {
     });
 });
 
+describe('getOpens', () => {
+    const counters = [
+        { id: '2026-12/a', views: 3, viewers: new Set(['ann', 'bob']) },
+        { id: '2026-12/b', views: 2, viewers: new Set(['bob']) },
+        { id: '2026-11/a', views: 1, viewers: new Set(['cat']) },
+        { id: '2026-12/other', views: 9, viewers: new Set(['dan']) },
+        { id: '2026-10/b', views: 4 },
+    ];
+
+    it('counts each member once a month and once overall', () => {
+        expect(getOpens(counters, [{ s3Key: 'a' }, { s3Key: 'a' }, { s3Key: 'b' }])).toEqual({
+            viewers: 3,
+            months: [
+                { month: '2026-10', views: 4, viewers: 0 },
+                { month: '2026-11', views: 1, viewers: 1 },
+                { month: '2026-12', views: 5, viewers: 2 },
+            ],
+        });
+    });
+
+    it('is empty without any views', () => {
+        expect(getOpens([], [{ s3Key: 'a' }])).toEqual({ viewers: 0, months: [] });
+    });
+});
+
 describe('view handlers', () => {
     beforeEach(() => {
         mocks.send.mockReset();
@@ -103,6 +130,25 @@ describe('view handlers', () => {
         const { input } = mocks.send.mock.calls[1][0];
         expect(input.Key).toEqual(marshall({ type: 'RECORDING_VIEWS', id: S3_KEY }));
         expect(input.UpdateExpression).toContain('ADD');
+        const open = mocks.send.mock.calls[2][0].input;
+        const month = new Date().toISOString().slice(0, 7);
+        expect(open.Key).toEqual(
+            marshall({ type: 'RECORDING_MONTH_VIEWS', id: `${month}/${S3_KEY}` }),
+        );
+        expect(Object.values(open.ExpressionAttributeValues)).toContainEqual({ SS: ['user'] });
+    });
+
+    it('counts only the month when a recording on YouTube is opened', async () => {
+        mocks.send.mockResolvedValueOnce(user(SubscriptionTier.GameReview));
+        expect((await run(viewRecording)).statusCode).toBe(200);
+        expect(mocks.send).toHaveBeenCalledTimes(2);
+        expect(mocks.send.mock.calls[1][0].input.Key.type).toEqual({ S: 'RECORDING_MONTH_VIEWS' });
+    });
+
+    it('does not count a YouTube view without access', async () => {
+        mocks.send.mockResolvedValueOnce(user(SubscriptionTier.Lecture));
+        expect((await run(viewRecording)).statusCode).toBe(403);
+        expect(mocks.send).toHaveBeenCalledTimes(1);
     });
 
     it('does not count a view without access', async () => {
@@ -114,7 +160,7 @@ describe('view handlers', () => {
     it('still plays the recording when counting fails', async () => {
         mocks.send
             .mockResolvedValueOnce(user(SubscriptionTier.GameReview))
-            .mockRejectedValueOnce(new Error('down'));
+            .mockRejectedValue(new Error('down'));
         const result = await run(getRecording);
         expect(result.statusCode).toBe(200);
         expect(result.body).toContain('https://signed');
