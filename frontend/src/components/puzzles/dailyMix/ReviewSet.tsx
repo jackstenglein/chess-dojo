@@ -30,7 +30,7 @@ import { layoutSx } from './PlaySet';
 import { PuzzleReview } from './PuzzleReview';
 import { ShareDialog } from './ShareDialog';
 
-/** Stands for the visitor in the results. No member can have it as a username. */
+/** Stands for a visitor who is not listed. No member can have it as a username. */
 const GUEST = '';
 
 /** A finished set: the score, every puzzle with its solution, and how everyone did. */
@@ -47,7 +47,8 @@ export function ReviewSet({
     const mine = useMemo(() => dailyMixScorecard(set.answers, set.level), [set]);
     const { marks } = mine;
     const { rating } = review;
-    const place = review.results.findIndex((r) => r.username === user?.username) + 1;
+    const username = user?.username ?? review.visitor ?? GUEST;
+    const place = review.results.findIndex((r) => r.username === username) + 1;
     const players = review.results.length;
     const guest = user ? '' : getGuestName();
     const name = user?.displayName || user?.username || guest;
@@ -62,11 +63,19 @@ export function ReviewSet({
         }),
         [mine, rating, name, cohort, place, players],
     );
-    // Visitors are not saved, but they see where they would stand.
-    const me = { ...mine, rating, username: GUEST, displayName: guest, cohort: '' };
-    const results = guest
-        ? [...review.results, me].sort((a, b) => b.rating - a.rating || a.ms - b.ms)
-        : review.results;
+    // A visitor who could not be listed still sees where they would stand.
+    const me = {
+        ...mine,
+        rating,
+        username: GUEST,
+        displayName: guest,
+        cohort: '',
+        visitor: true,
+    };
+    const results =
+        guest && !place
+            ? [...review.results, me].sort((a, b) => b.rating - a.rating || a.ms - b.ms)
+            : review.results;
 
     return (
         <Stack sx={{ gap: 5 }}>
@@ -122,7 +131,7 @@ export function ReviewSet({
                 />
             </Box>
 
-            <Results results={results} username={user?.username ?? GUEST} />
+            <Results results={results} username={username} />
             <Comments set={set} />
         </Stack>
     );

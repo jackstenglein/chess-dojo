@@ -118,6 +118,7 @@ functions:
     iamRoleStatements:
       - Effect: Allow
         Action:
+          - dynamodb:DeleteItem
           - dynamodb:GetItem
           - dynamodb:PutItem
           - dynamodb:Query

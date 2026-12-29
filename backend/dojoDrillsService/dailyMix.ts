@@ -1,5 +1,6 @@
 import {
     ConditionalCheckFailedException,
+    DeleteItemCommand,
     PutItemCommand,
     UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
@@ -40,7 +41,7 @@ import {
     StoredSets,
     viewSet,
 } from './dailyMixCore';
-import { dailyMixTable, entryKey, get, query, setKeyOf } from './dailyMixTable';
+import { dailyMixTable, entryKey, get, query, setKeyOf, visitorUsername } from './dailyMixTable';
 
 const SETS = 'SETS';
 
@@ -200,7 +201,10 @@ export const setHandler: APIGatewayProxyHandlerV2 = async (event) => {
 export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         const { username } = requireUserInfo(event);
-        const { index, move, ms, timezone, ...set } = parseBody(event, answerDailyMixSchema);
+        const { index, move, ms, timezone, visitorId, ...set } = parseBody(
+            event,
+            answerDailyMixSchema,
+        );
         const key = entryKey(username, set);
         const [puzzles, user, before] = await Promise.all([
             getPuzzles(set),
@@ -260,6 +264,14 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
             // Already answered, for example in another tab: what is saved counts.
             mine = await get<StoredEntry>(key);
         }
+        if (visitorId) {
+            await dynamo.send(
+                new DeleteItemCommand({
+                    TableName: dailyMixTable,
+                    Key: entryKey(visitorUsername(visitorId), set),
+                }),
+            );
+        }
         return success(await view(set, puzzles, mine));
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
@@ -267,14 +279,42 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
 };
 
 /**
+ * Saves a visitor's finished set for the leaderboard.
+ * @returns What is saved, which is the first result if they have finished the set before.
+ */
+async function saveVisitor(entry: StoredEntry): Promise<StoredEntry> {
+    const key = entryKey(entry.username, entry);
+    try {
+        await dynamo.send(
+            new PutItemCommand({
+                TableName: dailyMixTable,
+                Item: {
+                    ...key,
+                    ...marshall(
+                        { ...entry, setKey: setKeyOf(entry) },
+                        { removeUndefinedValues: true },
+                    ),
+                },
+                ConditionExpression: 'attribute_not_exists(pk)',
+            }),
+        );
+        return entry;
+    } catch (err) {
+        if (!(err instanceof ConditionalCheckFailedException)) throw err;
+        return (await get<StoredEntry>(key)) ?? entry;
+    }
+}
+
+/**
  * Handles POST /public/dojo-drills/daily-mix/check, for people who are not signed in. Judges
- * their moves so far and saves nothing. No moves at all returns the set to start on.
+ * their moves so far, and saves them once the set is finished, if the visitor has a name for the
+ * leaderboard. No moves at all returns the set to start on.
  * @param event The API Gateway proxy event.
  * @returns The set as setHandler returns it.
  */
 export const checkHandler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
-        const { answers, ...set } = parseBody(event, checkDailyMixSchema);
+        const { answers, visitor, timezone, ...set } = parseBody(event, checkDailyMixSchema);
         const puzzles = await getPuzzles(set);
         const judged = answers.map(({ move, ms }, i) => ({
             move,
@@ -282,7 +322,23 @@ export const checkHandler: APIGatewayProxyHandlerV2 = async (event) => {
             correct: judgeLegal(puzzles[i], move),
             kind: puzzles[i].kind,
         }));
-        return success(await view(set, puzzles, { answers: applyLimit(judged, puzzles) }));
+        const mine = { answers: applyLimit(judged, puzzles) };
+        if (!visitor || mine.answers.length < DAILY_MIX_SIZE) {
+            return success(await view(set, puzzles, mine));
+        }
+        const now = new Date().toISOString();
+        const saved = await saveVisitor({
+            ...set,
+            ...mine,
+            username: visitorUsername(visitor.id),
+            displayName: visitor.name,
+            cohort: '',
+            visitor: true,
+            timezone,
+            updatedAt: now,
+            finishedAt: now,
+        });
+        return success(await view(set, puzzles, saved));
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }

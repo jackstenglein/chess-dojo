@@ -216,6 +216,23 @@ describe('leaderboards', () => {
         expect(sets.medium.map((l) => l.username)).toEqual(['b', 'a']);
         expect(sets.hard.map((l) => l.username)).toEqual(['b', 'a']);
     });
+
+    it('lists visitors, without moving the ratings of members', () => {
+        const members = [at('easy', 'a', 7, 30_000), at('easy', 'b', 4, 20_000)];
+        const visitor = { ...at('easy', 'v', 8, 1000), cohort: '', visitor: true };
+        const before = buildLeaderboards(members, SETS).sets.easy;
+        const after = buildLeaderboards([...members, visitor], SETS).sets.easy;
+        expect(after[0]).toMatchObject({ username: 'v', visitor: true });
+        expect(after.slice(1)).toEqual(before);
+        expect(before.some((l) => 'visitor' in l)).toBe(false);
+    });
+
+    it('tells visitors who they are in the results', () => {
+        const visitor = { ...at('easy', 'v', 8, 1000), cohort: '', visitor: true };
+        const { review } = viewSet(visitor, SETS.easy, visitor, [at('easy', 'a', 7, 30_000)]);
+        expect(review?.visitor).toBe('v');
+        expect(review?.results.map((r) => r.username)).toEqual(['v', 'a']);
+    });
 });
 
 it('rates a performance as FIDE does', () => {

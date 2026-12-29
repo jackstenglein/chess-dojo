@@ -104,7 +104,7 @@ export interface SharedResult extends Pick<DailyMixScorecard, 'marks' | 'correct
     /** The name of the member, or the one a visitor entered. */
     name: string;
     cohort?: string;
-    /** The place on the set's leaderboard, for members. */
+    /** The place on the set's leaderboard. */
     rank?: { place: number; players: number };
 }
 
