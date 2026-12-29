@@ -119,6 +119,10 @@ test.describe('Navbar (authenticated)', () => {
 
                 const hiddenEndItems = navbarEndItems.slice(0, endHidden);
                 for (const item of hiddenEndItems) {
+                    if (item.testId === 'search') {
+                        // It has no entry of its own here, only the one under Social.
+                        await menu.getByRole('menuitem', { name: 'Social' }).click();
+                    }
                     if (item.testId !== 'navbar-profile-button') {
                         await expect(menu.getByRole('menuitem', { name: item.name })).toBeVisible();
                     }

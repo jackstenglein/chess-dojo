@@ -1,4 +1,4 @@
-import { getRecording } from '@/api/liveClassesApi';
+import { getRecording, viewRecording } from '@/api/liveClassesApi';
 import { useAuth } from '@/auth/Auth';
 import {
     getSubscriptionTier,
@@ -65,6 +65,8 @@ export function useLiveClassPlayback() {
         async (recording: LiveClassRecording, tier: SubscriptionTier) => {
             if (recording.url) {
                 setPlayingUrl(recording.url);
+                // Only for the stats, so the recording plays even if it fails.
+                viewRecording({ s3Key: recording.s3Key }).catch(() => undefined);
                 return;
             }
 

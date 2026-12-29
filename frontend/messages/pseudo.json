@@ -3498,11 +3498,44 @@
                 "recordingCount": "[T] {count, plural, =1 {# recording} other {# recordings}}",
                 "play": "[T] Play"
             },
+            "upcomingHomework": {
+                "title": "[T] Homework for the next class",
+                "forClass": "[T] For the class on {date}",
+                "none": "[T] No homework yet.",
+                "add": "[T] Add homework",
+                "description": "[T] Members on the Workshops tier and above can open it within a few minutes. Once the class is recorded, the homework moves to the recording.",
+                "classDate": "[T] Class date",
+                "choosePgn": "[T] Choose PGN file",
+                "cancel": "[T] Cancel",
+                "save": "[T] Save"
+            },
+            "homeworkPage": {
+                "back": "[T] Back to recordings",
+                "positions": "[T] Positions",
+                "position": "[T] {current} of {total}",
+                "previous": "[T] Previous position",
+                "next": "[T] Next position",
+                "whiteToPlay": "[T] White to play",
+                "blackToPlay": "[T] Black to play",
+                "unavailable": "[T] This homework is unavailable. It is open to members on the Workshops tier and above."
+            },
             "recordingsPage": {
                 "back": "[T] Back to Live Classes",
                 "notFound": "[T] Class not found",
                 "playlist": "[T] Recordings",
-                "aiDescription": "[T] AI-generated description"
+                "aiDescription": "[T] AI-generated description",
+                "viewHomework": "[T] View homework",
+                "downloadHomework": "[T] Download homework",
+                "addHomework": "[T] Add homework",
+                "replaceHomework": "[T] Replace homework",
+                "homeworkSaved": "[T] Homework saved",
+                "coaches": "[T] Coaches ({count})",
+                "coachesTitle": "[T] Coaches of {name}",
+                "coachesDescription": "[T] Coaches can add and replace the homework of this class.",
+                "coachesSearch": "[T] Search members by name",
+                "coachesSaved": "[T] Coaches saved",
+                "cancel": "[T] Cancel",
+                "save": "[T] Save"
             },
             "upsell": {
                 "title": "[T] Upgrade to Access All Live Classes",

@@ -5,9 +5,31 @@ import {
     pauseQueueDateRequestSchema,
     resetQueueDateRequestSchema,
     setGameReviewCohortsRequestSchema,
+    setLiveClassHomeworkRequestSchema,
 } from './api';
 
 describe('liveClasses/api', () => {
+    describe('setLiveClassHomeworkRequestSchema', () => {
+        const input = {
+            classId: 'class-1',
+            date: '2026-01-18',
+            name: 'Dojo Calc HW 01',
+            pgn: '[Event "?"]\n\n*',
+        };
+
+        it('parses valid homework', () => {
+            expect(setLiveClassHomeworkRequestSchema.parse(input)).toEqual(input);
+        });
+
+        it.each([{ date: '01/18/2026' }, { name: ' ' }, { pgn: '' }, { pgn: '<html></html>' }])(
+            'rejects %o',
+            (fields) => {
+                const result = setLiveClassHomeworkRequestSchema.safeParse({ ...input, ...fields });
+                expect(result.success).toBe(false);
+            },
+        );
+    });
+
     describe('getRecordingRequestSchema', () => {
         it('parses a valid Lecture s3Key', () => {
             const input = { s3Key: 'LECTURE/some-folder/something.mp4' };
