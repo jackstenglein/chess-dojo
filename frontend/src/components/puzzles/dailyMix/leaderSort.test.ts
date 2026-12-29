@@ -37,6 +37,18 @@ describe('sortLeaders', () => {
         expect(order({ column, descending: true })).toEqual(down);
     });
 
+    it('sorts all days by the number solved and by the share', () => {
+        const lifetime = [
+            leader(1, { correct: 23, total: 24 }),
+            leader(2, { correct: 60, total: 80 }),
+            leader(3, { correct: 24, total: 40 }),
+        ];
+        const by = (column: LeaderSort['column']) =>
+            sortLeaders(lifetime, nextSort(BY_RANK, column)).map(({ rank }) => rank);
+        expect(by('solved')).toEqual([2, 3, 1]);
+        expect(by('percent')).toEqual([1, 2, 3]);
+    });
+
     it('leaves the given list as it is', () => {
         order({ column: 'time', descending: false });
         expect(leaders.map(({ rank }) => rank)).toEqual([1, 2, 3, 4]);

@@ -3,6 +3,7 @@ import { ChessContext } from '@/board/pgn/PgnBoard';
 import { Color, EventType, Move } from '@jackstenglein/chess';
 import {
     DailyMixAnswer,
+    DailyMixPlayed,
     DailyMixPuzzle,
     DailyMixSolution,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
@@ -167,6 +168,17 @@ export function PuzzleReview({
                     }}
                 >
                     <Moves moves={moves} current={current} onSelect={toSolution} bold />
+                    {solution.played && (
+                        <GameLine
+                            fen={puzzle.fen}
+                            moves={solution.moves}
+                            played={solution.played}
+                            onSelect={(move) => {
+                                chess.seek(moves[(solution.played?.after ?? 0) - 1] ?? null);
+                                chess.move(move);
+                            }}
+                        />
+                    )}
                     {side.length > 0 && (
                         <Box sx={{ pl: 1.5, borderLeft: '2px solid', borderColor: 'divider' }}>
                             <Moves moves={side} current={current} onSelect={(m) => chess.seek(m)} />
@@ -187,7 +199,7 @@ export function PuzzleReview({
                     </Box>
                     <Typography sx={{ color: 'text.secondary' }}>
                         {solution.rating}
-                        {solution.game && ` · ${solution.game}`}
+                        {solution.game && !solution.played && ` · ${solution.game}`}
                         {solution.kind === 'tactical' && solution.id && (
                             <>
                                 {' · '}
@@ -224,6 +236,49 @@ export function PuzzleReview({
                 </Box>
             </Stack>
         </ChessContext.Provider>
+    );
+}
+
+/** The game that the puzzle comes from, after the move with which it left the solution, if it did. */
+function GameLine({
+    fen,
+    moves,
+    played,
+    onSelect,
+}: {
+    fen: string;
+    moves: string[];
+    played: DailyMixPlayed;
+    onSelect: (move: string) => void;
+}) {
+    const { game, after, move } = played;
+    const san = useMemo(
+        () => move && toSan(fen, [...moves.slice(0, after), move])[after],
+        [fen, moves, after, move],
+    );
+    const [, turn, , , , number] = fen.split(' ');
+    const ply = 2 * Number(number) - (turn === 'w' ? 2 : 1) + after;
+    return (
+        <Box sx={{ px: 0.75, pb: 0.5, color: 'text.secondary', lineHeight: 1.4 }}>
+            {move && san && (
+                <>
+                    <Link
+                        component='button'
+                        type='button'
+                        color='text.primary'
+                        underline='hover'
+                        sx={{ font: 'inherit', verticalAlign: 'baseline' }}
+                        onClick={() => onSelect(move)}
+                    >
+                        {Math.floor(ply / 2) + 1}
+                        {ply % 2 ? '… ' : '. '}
+                        {san}
+                    </Link>{' '}
+                </>
+            )}
+            {/* The year stays on the line of the place. */}
+            {game.replace(/ (\d+)$/, '\u00a0$1')}
+        </Box>
     );
 }
 

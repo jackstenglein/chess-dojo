@@ -11,7 +11,7 @@ import { createHash } from 'crypto';
 import { dynamo } from '../directoryService/database';
 
 /**
- * The name of the DynamoDB table of Daily Mix. It holds four kinds of item:
+ * The name of the DynamoDB table of Daily Mix. It holds these kinds of item:
  *
  * - `SETS` / `<date>`: the three sets of a day, made the first time someone opens one of them.
  * - `USER#<username>` / `<date>#<level>`: a member's answers to a set. The index `bySet`
@@ -19,6 +19,8 @@ import { dynamo } from '../directoryService/database';
  *   secret id, and only their finished sets are saved.
  * - `ACTIVITY#<username>` / `last`: the sets the member last did in a row, which are one entry in
  *   the activity feed.
+ * - `RESULTS` / `<date>`: every finished set of a day with its rating, for the lifetime leaderboard.
+ * - `LIFETIME` / `all`: the lifetime leaderboard, as it was last worked out.
  * - `COMMENTS#<date>#<level>` / `<id>`: a comment on a set, with its reactions.
  */
 export const dailyMixTable = `${process.env.stage}-dojo-daily-mix`;

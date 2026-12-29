@@ -11,6 +11,7 @@ import {
     DAILY_MIX_LEVELS,
     DAILY_MIX_SIZE,
     DailyMixLeaderboard,
+    DailyMixLifetimeLeaderboard,
     getDailyMixLeaderboardSchema,
     GetDailyMixSetRequest,
     getDailyMixSetSchema,
@@ -31,10 +32,14 @@ import {
     applyLimit,
     buildHistory,
     buildLeaderboards,
+    buildLifetime,
+    dayResults,
+    DayResults,
     drawSets,
     judge,
     KindRatings,
     rateKinds,
+    ratingsUpdatedAt,
     StoredAnswer,
     StoredEntry,
     StoredPuzzle,
@@ -255,6 +260,7 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
             mine = output.Attributes && (unmarshall(output.Attributes) as StoredEntry);
             // Only the answer that finishes the set gets here with all of them.
             if (mine && mine.answers.length >= DAILY_MIX_SIZE) {
+                await forgetResults(set.date);
                 await logActivity(user, mine).catch((err: unknown) =>
                     console.error('Failed to log Daily Mix activity: ', err),
                 );
@@ -273,6 +279,88 @@ export const answerHandler: APIGatewayProxyHandlerV2 = async (event) => {
             );
         }
         return success(await view(set, puzzles, mine));
+    } catch (err) {
+        return errToApiGatewayProxyResultV2(err);
+    }
+};
+
+const RESULTS = 'RESULTS';
+
+/**
+ * Has the results of an old day worked out again, as there is a new one. Those of the latest days
+ * are anyway, each time that their ratings are updated.
+ */
+async function forgetResults(date: string) {
+    if (Date.now() - Date.parse(date) <= SETTLED_MS) return;
+    await dynamo
+        .send(
+            new DeleteItemCommand({
+                TableName: dailyMixTable,
+                Key: { pk: { S: RESULTS }, sk: { S: date } },
+            }),
+        )
+        .catch((err: unknown) => console.error('Failed to forget Daily Mix results: ', err));
+}
+
+/** Saves something that can be worked out again, so it does not matter if it fails. */
+async function saveCopy(key: { pk: string; sk: string }, copy: object) {
+    try {
+        const Item = marshall({ ...key, ...copy }, { removeUndefinedValues: true });
+        await dynamo.send(new PutItemCommand({ TableName: dailyMixTable, Item }));
+    } catch (err) {
+        console.error(`Failed to save Daily Mix ${key.pk}: `, err);
+    }
+}
+
+/** Returns the finished sets of every day, oldest day first. */
+async function getResults(now: Date): Promise<DayResults[]> {
+    const [days, copies] = await Promise.all([
+        query<{ sk: string; sets: StoredSets }>({
+            KeyConditionExpression: 'pk = :pk',
+            ExpressionAttributeValues: { ':pk': { S: SETS } },
+        }),
+        query<{ sk: string; at: string; results: DayResults }>({
+            KeyConditionExpression: 'pk = :pk',
+            ExpressionAttributeValues: { ':pk': { S: RESULTS } },
+        }),
+    ]);
+    const all: DayResults[] = [];
+    // One day after the other, as there can be many the first time.
+    for (const { sk: date, sets } of days) {
+        const copy = copies.find((c) => c.sk === date);
+        const updated = Math.min(
+            ratingsUpdatedAt(date, now).getTime(),
+            Date.parse(date) + SETTLED_MS,
+        );
+        if (copy && Date.parse(copy.at) >= updated) {
+            all.push(copy.results);
+            continue;
+        }
+        const entries = await Promise.all(
+            DAILY_MIX_LEVELS.map((level) => getEntries({ date, level })),
+        );
+        const results = dayResults(buildLeaderboards(entries.flat(), sets, now));
+        await saveCopy({ pk: RESULTS, sk: date }, { at: now.toISOString(), results });
+        all.push(results);
+    }
+    return all;
+}
+
+/**
+ * Handles GET /public/dojo-drills/daily-mix/leaderboard/lifetime. Returns the best over all days.
+ * It is worked out at most once an hour, as the ratings of today are.
+ */
+export const lifetimeHandler: APIGatewayProxyHandlerV2 = async () => {
+    try {
+        const now = new Date();
+        const key = { pk: 'LIFETIME', sk: 'all' };
+        const copy = await get<DailyMixLifetimeLeaderboard & { at: string }>(marshall(key));
+        if (copy && copy.at.slice(0, 13) === now.toISOString().slice(0, 13)) {
+            return success({ leaders: copy.leaders });
+        }
+        const leaders = buildLifetime(await getResults(now));
+        await saveCopy(key, { at: now.toISOString(), leaders });
+        return success({ leaders });
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);
     }
@@ -298,6 +386,7 @@ async function saveVisitor(entry: StoredEntry): Promise<StoredEntry> {
                 ConditionExpression: 'attribute_not_exists(pk)',
             }),
         );
+        await forgetResults(entry.date);
         return entry;
     } catch (err) {
         if (!(err instanceof ConditionalCheckFailedException)) throw err;

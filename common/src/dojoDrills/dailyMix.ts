@@ -145,6 +145,18 @@ export interface DailyMixSolution {
     theme: string;
     /** The game it comes from, if known. */
     game?: string;
+    /** How that game went on, if known. */
+    played?: DailyMixPlayed;
+}
+
+/** How the game that a puzzle comes from went on. */
+export interface DailyMixPlayed {
+    /** The players, the place and the year, e.g. "Fischer – Spassky, Reykjavik 1972". */
+    game: string;
+    /** How many moves of the solution were played. */
+    after: number;
+    /** The move played then in place of the solution's. Empty if the game or the solution ended. */
+    move?: string;
 }
 
 /** An answer of the member. */
@@ -227,7 +239,7 @@ export type DailyMixResult = DailyMixMember &
         rating: number;
     };
 
-/** How a member did on a set, or on a whole day. */
+/** How a member did on a set, on a whole day, or on everything so far. */
 export interface DailyMixLeader extends DailyMixMember {
     /** The performance rating, which the leaderboard is ranked by. If two are the same, by time. */
     rating: number;
@@ -249,6 +261,14 @@ export interface DailyMixLeaderboard {
     leaders: DailyMixLeader[];
     /** Everyone who finished each set. */
     sets: Record<DailyMixLevel, DailyMixLeader[]>;
+}
+
+/** How many sets someone has to finish to be on the lifetime leaderboard: a day's worth. */
+export const LIFETIME_MIN_SETS = DAILY_MIX_LEVELS.length;
+
+/** The lifetime leaderboard: everyone with enough sets, by the average of their ratings. */
+export interface DailyMixLifetimeLeaderboard {
+    leaders: DailyMixLeader[];
 }
 
 /** A set as the member may see it. */
