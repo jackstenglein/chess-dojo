@@ -84,7 +84,7 @@ export function jsonResponse(
  * Returns every live class, from S3 and Dynamo, reusing the list for a few minutes in
  * a warm lambda.
  */
-async function fetchClasses(): Promise<LiveClass[]> {
+export async function fetchClasses(): Promise<LiveClass[]> {
     if (cachedClasses && Date.now() - cachedClasses.fetchedAt < CLASSES_CACHE_MS) {
         return cachedClasses.classes;
     }

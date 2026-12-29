@@ -4,6 +4,7 @@ import {
     GameReviewCohortMember,
     GetGameReviewCohortRequest,
     GetLiveClassHomeworkRequest,
+    GetLiveClassViewsResponse,
     GetRecordingRequest,
     LiveClass,
     LiveClassCoach,
@@ -138,6 +139,15 @@ export interface ListGameReviewCohortsResponse {
     gameReviewCohorts: GameReviewCohort[];
     unassignedUsers: GameReviewCohortMember[];
     lectureUsers: LectureTierUser[];
+}
+
+/**
+ * Admin-only: returns the views of every live class recording.
+ */
+export function getLiveClassViews() {
+    return axiosService.get<GetLiveClassViewsResponse>(`/admin/live-classes/views`, {
+        functionName: 'getLiveClassViews',
+    });
 }
 
 /**
