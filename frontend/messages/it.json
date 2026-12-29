@@ -3498,11 +3498,44 @@
                 "recordingCount": "{count, plural, =1 {# registrazione} other {# registrazioni}}",
                 "play": "Riproduci"
             },
+            "upcomingHomework": {
+                "title": "Compiti per la prossima lezione",
+                "forClass": "Per la lezione di {date}",
+                "none": "Ancora nessun compito.",
+                "add": "Aggiungi compiti",
+                "description": "I membri dal livello Workshops in su potranno aprirli entro pochi minuti. Quando la lezione è registrata, i compiti passano alla registrazione.",
+                "classDate": "Data della lezione",
+                "choosePgn": "Scegli un file PGN",
+                "cancel": "Annulla",
+                "save": "Salva"
+            },
+            "homeworkPage": {
+                "back": "Torna alle registrazioni",
+                "positions": "Posizioni",
+                "position": "{current} di {total}",
+                "previous": "Posizione precedente",
+                "next": "Posizione successiva",
+                "whiteToPlay": "Muove il Bianco",
+                "blackToPlay": "Muove il Nero",
+                "unavailable": "Questi compiti non sono disponibili. Sono aperti ai membri del livello Workshops e superiori."
+            },
             "recordingsPage": {
                 "back": "Torna alle lezioni dal vivo",
                 "notFound": "Lezione non trovata",
                 "playlist": "Registrazioni",
-                "aiDescription": "Descrizione generata dall'IA"
+                "aiDescription": "Descrizione generata dall'IA",
+                "viewHomework": "Vedi i compiti",
+                "downloadHomework": "Scarica i compiti",
+                "addHomework": "Aggiungi compiti",
+                "replaceHomework": "Sostituisci compiti",
+                "homeworkSaved": "Compiti salvati",
+                "coaches": "Allenatori ({count})",
+                "coachesTitle": "Allenatori di {name}",
+                "coachesDescription": "Gli allenatori possono aggiungere e sostituire i compiti di questo corso.",
+                "coachesSearch": "Cerca membri per nome",
+                "coachesSaved": "Allenatori salvati",
+                "cancel": "Annulla",
+                "save": "Salva"
             },
             "upsell": {
                 "title": "Esegui l'upgrade per accedere a tutte le lezioni dal vivo",

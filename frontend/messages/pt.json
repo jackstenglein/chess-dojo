@@ -3498,11 +3498,44 @@
                 "recordingCount": "{count, plural, =1 {# gravação} other {# gravações}}",
                 "play": "Reproduzir"
             },
+            "upcomingHomework": {
+                "title": "Tarefa para a próxima aula",
+                "forClass": "Para a aula de {date}",
+                "none": "Ainda não há tarefa.",
+                "add": "Adicionar tarefa",
+                "description": "Membros do nível Workshops ou superior poderão abri-la em alguns minutos. Quando a aula for gravada, a tarefa passa para a gravação.",
+                "classDate": "Data da aula",
+                "choosePgn": "Escolher arquivo PGN",
+                "cancel": "Cancelar",
+                "save": "Salvar"
+            },
+            "homeworkPage": {
+                "back": "Voltar às gravações",
+                "positions": "Posições",
+                "position": "{current} de {total}",
+                "previous": "Posição anterior",
+                "next": "Próxima posição",
+                "whiteToPlay": "Brancas jogam",
+                "blackToPlay": "Pretas jogam",
+                "unavailable": "Esta tarefa não está disponível. Ela é aberta aos membros do nível Workshops ou superior."
+            },
             "recordingsPage": {
                 "back": "Voltar às aulas ao vivo",
                 "notFound": "Aula não encontrada",
                 "playlist": "Gravações",
-                "aiDescription": "Descrição gerada por IA"
+                "aiDescription": "Descrição gerada por IA",
+                "viewHomework": "Ver a tarefa",
+                "downloadHomework": "Baixar a tarefa",
+                "addHomework": "Adicionar tarefa",
+                "replaceHomework": "Substituir tarefa",
+                "homeworkSaved": "Tarefa salva",
+                "coaches": "Treinadores ({count})",
+                "coachesTitle": "Treinadores de {name}",
+                "coachesDescription": "Os treinadores podem adicionar e substituir as tarefas desta aula.",
+                "coachesSearch": "Buscar membros por nome",
+                "coachesSaved": "Treinadores salvos",
+                "cancel": "Cancelar",
+                "save": "Salvar"
             },
             "upsell": {
                 "title": "Faça upgrade para acessar todas as aulas ao vivo",

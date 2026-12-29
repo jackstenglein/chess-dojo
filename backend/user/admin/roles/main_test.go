@@ -24,7 +24,17 @@ func (m *mockRepository) GetUser(username string) (*database.User, error) {
 
 func (m *mockRepository) UpdateUser(username string, update *database.UserUpdate) (*database.User, error) {
 	user := m.users[username]
-	user.IsJuniorAdmin = *update.IsJuniorAdmin
+	for role, value := range map[*bool]*bool{
+		&user.IsJuniorAdmin:     update.IsJuniorAdmin,
+		&user.IsCalendarAdmin:   update.IsCalendarAdmin,
+		&user.IsTournamentAdmin: update.IsTournamentAdmin,
+		&user.IsCoach:           update.IsCoach,
+		&user.IsBetaTester:      update.IsBetaTester,
+	} {
+		if value != nil {
+			*role = *value
+		}
+	}
 	return user, nil
 }
 
@@ -45,6 +55,8 @@ func TestHandler(t *testing.T) {
 		{name: "signed out", caller: "", target: "member", body: `{"isJuniorAdmin":true}`, wantStatus: 400, wantJunior: true},
 		{name: "missing role", caller: "admin", target: "junior", body: `{}`, wantStatus: 400, wantJunior: true},
 		{name: "invalid body", caller: "admin", target: "junior", body: `nope`, wantStatus: 400, wantJunior: true},
+		{name: "full admin cannot be granted", caller: "admin", target: "member", body: `{"isAdmin":true}`, wantStatus: 400, wantJunior: true},
+		{name: "other roles are not changed", caller: "admin", target: "junior", body: `{"isCoach":true}`, wantStatus: 200, wantJunior: true},
 		{name: "unknown user", caller: "admin", target: "nobody", body: `{"isJuniorAdmin":true}`, wantStatus: 404, wantJunior: true},
 	}
 
@@ -87,5 +99,33 @@ func TestHandler(t *testing.T) {
 				t.Error("a user became a full admin")
 			}
 		})
+	}
+}
+
+func TestHandlerSetsEveryRole(t *testing.T) {
+	original := repository
+	defer func() { repository = original }()
+	target := &database.User{Username: "member", IsCoach: true}
+	repository = &mockRepository{users: map[string]*database.User{
+		"admin":  {Username: "admin", IsAdmin: true},
+		"member": target,
+	}}
+
+	resp, err := Handler(context.Background(), api.Request{
+		Body:           `{"isJuniorAdmin":true,"isCalendarAdmin":true,"isTournamentAdmin":true,"isCoach":false,"isBetaTester":true}`,
+		PathParameters: map[string]string{"username": "member"},
+		RequestContext: events.APIGatewayV2HTTPRequestContext{
+			Authorizer: &events.APIGatewayV2HTTPRequestContextAuthorizerDescription{
+				JWT: &events.APIGatewayV2HTTPRequestContextAuthorizerJWTDescription{
+					Claims: map[string]string{"cognito:username": "admin"},
+				},
+			},
+		},
+	})
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("Handler() = %d %s, error: %v", resp.StatusCode, resp.Body, err)
+	}
+	if !target.IsJuniorAdmin || !target.IsCalendarAdmin || !target.IsTournamentAdmin || target.IsCoach || !target.IsBetaTester {
+		t.Errorf("roles not saved: %+v", target)
 	}
 }

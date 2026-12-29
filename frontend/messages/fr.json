@@ -3498,11 +3498,44 @@
                 "recordingCount": "{count, plural, =1 {# enregistrement} other {# enregistrements}}",
                 "play": "Lire"
             },
+            "upcomingHomework": {
+                "title": "Devoirs pour le prochain cours",
+                "forClass": "Pour le cours du {date}",
+                "none": "Pas encore de devoirs.",
+                "add": "Ajouter des devoirs",
+                "description": "Les membres du niveau Workshops et supérieur pourront les ouvrir dans quelques minutes. Une fois le cours enregistré, les devoirs passent sur l'enregistrement.",
+                "classDate": "Date du cours",
+                "choosePgn": "Choisir un fichier PGN",
+                "cancel": "Annuler",
+                "save": "Enregistrer"
+            },
+            "homeworkPage": {
+                "back": "Retour aux enregistrements",
+                "positions": "Positions",
+                "position": "{current} sur {total}",
+                "previous": "Position précédente",
+                "next": "Position suivante",
+                "whiteToPlay": "Trait aux Blancs",
+                "blackToPlay": "Trait aux Noirs",
+                "unavailable": "Ces devoirs ne sont pas disponibles. Ils sont ouverts aux membres du niveau Workshops et plus."
+            },
             "recordingsPage": {
                 "back": "Retour aux cours en direct",
                 "notFound": "Cours introuvable",
                 "playlist": "Enregistrements",
-                "aiDescription": "Description générée par l'IA"
+                "aiDescription": "Description générée par l'IA",
+                "viewHomework": "Voir les devoirs",
+                "downloadHomework": "Télécharger les devoirs",
+                "addHomework": "Ajouter des devoirs",
+                "replaceHomework": "Remplacer les devoirs",
+                "homeworkSaved": "Devoirs enregistrés",
+                "coaches": "Entraîneurs ({count})",
+                "coachesTitle": "Entraîneurs de {name}",
+                "coachesDescription": "Les entraîneurs peuvent ajouter et remplacer les devoirs de ce cours.",
+                "coachesSearch": "Rechercher des membres par nom",
+                "coachesSaved": "Entraîneurs enregistrés",
+                "cancel": "Annuler",
+                "save": "Enregistrer"
             },
             "upsell": {
                 "title": "Passe à un forfait supérieur pour accéder à tous les cours en direct",

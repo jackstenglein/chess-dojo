@@ -3498,11 +3498,44 @@
                 "recordingCount": "{count, plural, =1 {# recording} other {# recordings}}",
                 "play": "Play"
             },
+            "upcomingHomework": {
+                "title": "Homework for the next class",
+                "forClass": "For the class on {date}",
+                "none": "No homework yet.",
+                "add": "Add homework",
+                "description": "Members on the Workshops tier and above can open it within a few minutes. Once the class is recorded, the homework moves to the recording.",
+                "classDate": "Class date",
+                "choosePgn": "Choose PGN file",
+                "cancel": "Cancel",
+                "save": "Save"
+            },
+            "homeworkPage": {
+                "back": "Back to recordings",
+                "positions": "Positions",
+                "position": "{current} of {total}",
+                "previous": "Previous position",
+                "next": "Next position",
+                "whiteToPlay": "White to play",
+                "blackToPlay": "Black to play",
+                "unavailable": "This homework is unavailable. It is open to members on the Workshops tier and above."
+            },
             "recordingsPage": {
                 "back": "Back to Live Classes",
                 "notFound": "Class not found",
                 "playlist": "Recordings",
-                "aiDescription": "AI-generated description"
+                "aiDescription": "AI-generated description",
+                "viewHomework": "View homework",
+                "downloadHomework": "Download homework",
+                "addHomework": "Add homework",
+                "replaceHomework": "Replace homework",
+                "homeworkSaved": "Homework saved",
+                "coaches": "Coaches ({count})",
+                "coachesTitle": "Coaches of {name}",
+                "coachesDescription": "Coaches can add and replace the homework of this class.",
+                "coachesSearch": "Search members by name",
+                "coachesSaved": "Coaches saved",
+                "cancel": "Cancel",
+                "save": "Save"
             },
             "upsell": {
                 "title": "Upgrade to Access All Live Classes",
