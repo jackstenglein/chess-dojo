@@ -3459,12 +3459,23 @@
                 "recordingCount": "{count, plural, =1 {# recording} other {# recordings}}",
                 "play": "Play"
             },
+            "homeworkPage": {
+                "back": "Back to recordings",
+                "positions": "Positions",
+                "position": "{current} of {total}",
+                "previous": "Previous position",
+                "next": "Next position",
+                "whiteToPlay": "White to play",
+                "blackToPlay": "Black to play",
+                "unavailable": "This homework is unavailable. It is open to members on the Workshops tier and above."
+            },
             "recordingsPage": {
                 "back": "Back to Live Classes",
                 "notFound": "Class not found",
                 "playlist": "Recordings",
                 "aiDescription": "AI-generated description",
-                "homeworkPgn": "Homework PGN",
+                "viewHomework": "View homework",
+                "downloadHomework": "Download homework",
                 "addHomework": "Add homework",
                 "replaceHomework": "Replace homework",
                 "homeworkSaved": "Homework saved",

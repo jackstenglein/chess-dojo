@@ -3459,12 +3459,23 @@
                 "recordingCount": "{count, plural, =1 {# Aufnahme} other {# Aufnahmen}}",
                 "play": "Spielen"
             },
+            "homeworkPage": {
+                "back": "Zurück zu den Aufzeichnungen",
+                "positions": "Stellungen",
+                "position": "{current} von {total}",
+                "previous": "Vorherige Stellung",
+                "next": "Nächste Stellung",
+                "whiteToPlay": "Weiß am Zug",
+                "blackToPlay": "Schwarz am Zug",
+                "unavailable": "Diese Hausaufgaben sind nicht verfügbar. Sie stehen Mitgliedern ab der Stufe Workshops offen."
+            },
             "recordingsPage": {
                 "back": "Zurück zu Live-Kursen",
                 "notFound": "Kurs nicht gefunden",
                 "playlist": "Aufnahmen",
                 "aiDescription": "KI-generierte Beschreibung",
-                "homeworkPgn": "Hausaufgaben-PGN",
+                "viewHomework": "Hausaufgaben ansehen",
+                "downloadHomework": "Hausaufgaben herunterladen",
                 "addHomework": "Hausaufgaben hinzufügen",
                 "replaceHomework": "Hausaufgaben ersetzen",
                 "homeworkSaved": "Hausaufgaben gespeichert",

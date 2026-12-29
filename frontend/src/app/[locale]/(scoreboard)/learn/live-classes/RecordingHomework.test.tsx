@@ -4,6 +4,7 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { LiveClass } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingHomework } from './RecordingHomework';
 
@@ -15,6 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/auth/Auth', () => ({ useAuth: () => ({ user: mocks.user }) }));
+vi.mock('@/components/navigation/Link', () => ({
+    Link: (props: ComponentProps<'a'>) => <a {...props} />,
+}));
 vi.mock('@/api/liveClassesApi', () => ({
     getLiveClassHomework: mocks.get,
     setLiveClassHomework: mocks.set,
@@ -58,16 +62,28 @@ describe('RecordingHomework', () => {
         ['Core', subscribed(SubscriptionTier.Basic)],
     ])('shows the upsell to %s users', (_, user) => {
         renderHomework(user, withHomework);
-        fireEvent.click(screen.getByText('homeworkPgn'));
-        expect(onUpsell).toHaveBeenCalledWith(SubscriptionTier.Lecture);
+        fireEvent.click(screen.getByText('downloadHomework'));
+        fireEvent.click(screen.getByText('viewHomework'));
+        expect(onUpsell.mock.calls).toEqual([
+            [SubscriptionTier.Lecture],
+            [SubscriptionTier.Lecture],
+        ]);
         expect(mocks.get).not.toHaveBeenCalled();
+        expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('links Workshops members to the homework board', () => {
+        renderHomework(subscribed(SubscriptionTier.Lecture), withHomework);
+        expect(screen.getByRole('link', { name: 'viewHomework' }).getAttribute('href')).toBe(
+            '/learn/live-classes/class-1/homework/2026-01-18',
+        );
     });
 
     it('downloads the PGN for Workshops members', async () => {
         mocks.get.mockResolvedValue({ data: { homework: { name: 'HW 1', pgn: '[Event "?"]' } } });
         const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
         renderHomework(subscribed(SubscriptionTier.Lecture), withHomework);
-        fireEvent.click(screen.getByText('homeworkPgn'));
+        fireEvent.click(screen.getByText('downloadHomework'));
         await waitFor(() => expect(click).toHaveBeenCalled());
         expect(mocks.get).toHaveBeenCalledWith(key);
         expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('HW 1.pgn');
@@ -91,7 +107,7 @@ describe('RecordingHomework', () => {
         const input = container.querySelector('input');
         if (!input) throw new Error('no file input');
         fireEvent.change(input, { target: { files: [new File(['[Event "?"]'], 'HW 1.pgn')] } });
-        await screen.findByText('homeworkPgn');
+        await screen.findByText('downloadHomework');
         expect(mocks.set).toHaveBeenCalledWith({ ...key, name: 'HW 1', pgn: '[Event "?"]' });
     });
 });
