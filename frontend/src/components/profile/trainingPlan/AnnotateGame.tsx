@@ -213,6 +213,7 @@ function NewGameDialog({ onClose }: { onClose: () => void }) {
                 increment: game.info.minutes ? game.info.increment : old.increment,
             }));
             setImportDialog(undefined);
+            request.reset();
         } catch {
             request.onFailure({ message: tImport('invalidPgn') });
         }
@@ -250,7 +251,7 @@ function NewGameDialog({ onClose }: { onClose: () => void }) {
                             data-testid='imported-game'
                         />
                     ) : (
-                        <Stack direction='row' spacing={1}>
+                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                             <Button
                                 fullWidth
                                 variant='outlined'

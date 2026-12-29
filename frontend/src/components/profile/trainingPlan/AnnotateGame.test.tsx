@@ -14,7 +14,7 @@ const { createGame, onFailure } = vi.hoisted(() => ({
 vi.mock('@/hooks/useSaveGame', () => ({
     default: () => ({
         createGame,
-        request: { status: 'NOT_SENT', isLoading: () => false, onFailure },
+        request: { status: 'NOT_SENT', isLoading: () => false, onFailure, reset: vi.fn() },
     }),
 }));
 vi.mock('@/games/import/OnlineGameForm', () => ({ OnlineGameForm: () => null }));
