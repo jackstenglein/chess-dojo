@@ -28,8 +28,8 @@ import {
 } from '@mui/material';
 import { BarChart } from '@mui/x-charts';
 import { useCallback, useEffect, useState } from 'react';
+import { ChartCard } from './ChartCard';
 import { number, Section, Tile } from './StatsLayout';
-import { ChartCard } from './UsageCharts';
 import { useSetting } from './useSetting';
 import {
     ClassSort,
