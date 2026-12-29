@@ -55,6 +55,7 @@ import {
 import { number, Section, Tile } from './StatsLayout';
 import { UsageStats } from './UsageStats';
 import { useSetting } from './useSetting';
+import { ViewStats } from './ViewStats';
 
 const RANGES: Record<Period, { value: number; label: string }[]> = {
     day: [
@@ -81,7 +82,7 @@ const RANGES: Record<Period, { value: number; label: string }[]> = {
     ],
 };
 
-type StatsTab = 'overview' | 'journey' | 'results' | 'details';
+type StatsTab = 'overview' | 'journey' | 'results' | 'views' | 'details';
 type DetailView = 'accounts' | 'signups' | 'engagement' | 'plan' | 'starter' | 'custom';
 
 export function AdminStats() {
@@ -206,6 +207,7 @@ export function AdminStats() {
                     <Tab value='overview' label='Overview' />
                     <Tab value='journey' label='Member journey' />
                     <Tab value='results' label='Results' />
+                    <Tab value='views' label='Views' />
                     <Tab value='details' label='Details' />
                 </Tabs>
 
@@ -221,6 +223,7 @@ export function AdminStats() {
                 {tab === 'overview' && <Overview />}
                 {tab === 'journey' && <MemberJourney />}
                 {tab === 'results' && <Results />}
+                {tab === 'views' && <ViewStats />}
 
                 {tab === 'details' && (
                     <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>

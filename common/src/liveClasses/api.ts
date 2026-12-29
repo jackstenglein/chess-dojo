@@ -161,6 +161,47 @@ export interface LiveClassRecording {
     homework?: Pick<LiveClassHomework, 'name'>;
 }
 
+/** The partition key of the play counters in the live classes DynamoDB table. */
+export const RECORDING_VIEWS_TYPE = 'RECORDING_VIEWS';
+
+/** Counts how often a recording saved in S3 was played on the site. */
+export interface RecordingViews {
+    /** The partition key of the DynamoDB table. */
+    type: typeof RECORDING_VIEWS_TYPE;
+    /** The S3 key of the recording and the range key of the DynamoDB table. */
+    id: string;
+    /** The number of times the recording was opened. */
+    views: number;
+    /** The date the recording was first counted, in ISO 8601. */
+    firstViewedAt: string;
+}
+
+/** The views of a single live class recording. */
+export interface LiveClassRecordingViews {
+    /** The date of the recording. */
+    date: string;
+    /** The title of the recording. */
+    title?: string;
+    /** The number of views, or undefined if YouTube did not return a count. */
+    views?: number;
+}
+
+/** The views of every recording in a live class. */
+export interface LiveClassViews extends Pick<LiveClass, 'type' | 'id' | 'name' | 'teacher'> {
+    /** The views of each recording. */
+    recordings: LiveClassRecordingViews[];
+}
+
+/** The response from a request to get the live class views. */
+export interface GetLiveClassViewsResponse {
+    /** The views of every live class. */
+    classes: LiveClassViews[];
+    /** Whether the YouTube view counts could be loaded. */
+    youtubeAvailable: boolean;
+    /** The date plays on the site were first counted, in ISO 8601. */
+    siteViewsSince?: string;
+}
+
 /** A cohort of users in the Game & Profile Review tier. */
 export interface GameReviewCohort {
     /** The primary key of the DynamoDB table. Always GAME_REVIEW_COHORT. */
