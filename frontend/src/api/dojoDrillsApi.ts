@@ -7,6 +7,7 @@ import {
     CheckDailyMixRequest,
     DailyMixHistory,
     DailyMixLeaderboard,
+    DailyMixLifetimeLeaderboard,
     DailyMixSet,
     GetDailyMixLeaderboardRequest,
     GetDailyMixSetRequest,
@@ -77,6 +78,16 @@ export function getDailyMixLeaderboard({
     return axiosService.get<DailyMixLeaderboard>(
         `/public/dojo-drills/daily-mix/leaderboard/${date}`,
         { functionName: 'getDailyMixLeaderboard' },
+    );
+}
+
+/** Returns the best over all days of Daily Mix. */
+export function getDailyMixLifetimeLeaderboard(): Promise<
+    AxiosResponse<DailyMixLifetimeLeaderboard>
+> {
+    return axiosService.get<DailyMixLifetimeLeaderboard>(
+        '/public/dojo-drills/daily-mix/leaderboard/lifetime',
+        { functionName: 'getDailyMixLifetimeLeaderboard' },
     );
 }
 
