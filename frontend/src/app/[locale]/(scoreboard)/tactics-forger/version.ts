@@ -1,2 +1,2 @@
 // Written by tactics-forger/scripts/export_to_site.sh. Do not edit by hand.
-export const TACTICS_FORGER_VERSION = '66a72aac49';
+export const TACTICS_FORGER_VERSION = '5e299aa878';
