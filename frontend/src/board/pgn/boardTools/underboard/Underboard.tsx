@@ -93,6 +93,8 @@ interface UnderboardProps {
     onResize: (width: number, height: number) => void;
     /** Element whose left edge drags are measured from. Defaults to the panel itself. */
     dragOrigin?: HTMLElement;
+    /** Put the resize handle in the bottom left corner, next to the board, instead of the right. */
+    resizeFromLeft?: boolean;
     storageKey?: string;
     explorerStorageKey?: string;
     buttonTestIdPrefix?: string;
@@ -110,6 +112,7 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
             resizeData,
             onResize,
             dragOrigin,
+            resizeFromLeft = false,
             storageKey = 'underboardTab',
             explorerStorageKey,
             buttonTestIdPrefix = '',
@@ -316,7 +319,9 @@ const Underboard = forwardRef<UnderboardApi, UnderboardProps>(
                 minConstraints={[resizeData.minWidth, resizeData.minHeight]}
                 maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
                 handle={<ResizeHandle />}
-                draggableOpts={{ offsetParent: dragOrigin }}
+                resizeHandles={resizeFromLeft ? ['sw'] : ['se']}
+                // A left handle already accounts for the panel moving as it is resized.
+                draggableOpts={{ offsetParent: resizeFromLeft ? undefined : dragOrigin }}
             >
                 <Stack
                     sx={{
