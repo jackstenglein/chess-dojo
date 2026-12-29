@@ -143,6 +143,20 @@ describe('Underboard side-panel tabs', () => {
         expect(screen.getByTestId('explorer-tab')).toBeVisible();
     });
 
+    it('does not render the open tab again while the panel is resized', () => {
+        const tabs = [DefaultUnderboardTab.Explorer, DefaultUnderboardTab.Comments];
+        const onResize = vi.fn();
+        const panel = (width: number) => (
+            <Underboard tabs={tabs} resizeData={{ ...resizeData, width }} onResize={onResize} />
+        );
+        const { rerender } = renderWithIntl(panel(480));
+        const renders = explorerProps.length;
+        expect(renders).toBeGreaterThan(0);
+        for (const width of [470, 400, 300, 520]) rerender(panel(width));
+        expect(explorerProps).toHaveLength(renders);
+        expect(screen.getByTestId('resizable').firstElementChild).toHaveStyle({ width: '520px' });
+    });
+
     it('reveals supported imperative tab actions only', () => {
         const ref = createRef<UnderboardApi>();
         const onReveal = vi.fn();

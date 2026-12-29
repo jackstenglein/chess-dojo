@@ -182,12 +182,12 @@ export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
                 sx={{
                     mb: { xs: 1, md: 0 },
                     display: hidden ? 'none' : undefined,
-                    width: `${resizeData.width}px`,
                     maxHeight: `${panelHeight}px`,
                     ...(hasFooter ? { height: `${panelHeight}px` } : {}),
                     visibility: chess ? undefined : 'hidden',
                     position: 'relative',
                 }}
+                style={{ width: resizeData.width }}
             >
                 {Pgn}
                 {slots?.overPgnText && (

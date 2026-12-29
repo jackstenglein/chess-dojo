@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const pgn = '[White "Presenter"]\n[Black "Opponent"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *';
@@ -13,6 +13,17 @@ async function boardBounds(board: Locator) {
     const bounds = await board.boundingBox();
     if (!bounds) throw new Error('Expected the board to have visible bounds');
     return bounds;
+}
+
+/** Release the mouse and wait for the board to draw at its final size, a frame after its container. */
+async function endDrag(page: Page) {
+    await page.mouse.up();
+    await page.evaluate(
+        () =>
+            new Promise((resolve) => {
+                requestAnimationFrame(() => requestAnimationFrame(resolve));
+            }),
+    );
 }
 
 test.beforeEach(async ({ page }) => {
@@ -141,7 +152,7 @@ for (const width of [2463, 1400, 390]) {
                 await page.mouse.move(bounds.x + bounds.width - 83, bounds.y + bounds.height - 83, {
                     steps: 8,
                 });
-                await page.mouse.up();
+                await endDrag(page);
                 await expect
                     .poll(async () => (await boardBounds(board)).width)
                     .toBeLessThan(bounds.width - 50);
@@ -176,7 +187,7 @@ test('the board and right panel trade width as they are dragged', async ({ page 
         await page.mouse.move(x + width / 2, y + height / 2);
         await page.mouse.down();
         await page.mouse.move(x + width / 2 + dx, y + height / 2 + dy, { steps: 10 });
-        await page.mouse.up();
+        await endDrag(page);
     };
     const boardHandle = page
         .locator('.react-resizable', { has: board })
@@ -203,13 +214,17 @@ test('the board and right panel trade width as they are dragged', async ({ page 
     await drag(rightHandle, -60, 0);
     const widened = (await boardBounds(right)).width;
     expect(Math.abs(widened - rightWidth - 60)).toBeLessThan(5);
-    expect(Math.abs(smallBoard - (await boardBounds(board)).width - 60)).toBeLessThan(10);
+    await expect
+        .poll(async () => Math.abs(smallBoard - (await boardBounds(board)).width - 60))
+        .toBeLessThan(10);
 
     // The board takes the freed width, which must not add to the drag.
     await drag(rightHandle, 60, 0);
     const narrowed = (await boardBounds(right)).width;
     expect(Math.abs(widened - 60 - narrowed)).toBeLessThan(5);
-    expect(Math.abs((await boardBounds(board)).width - smallBoard)).toBeLessThan(10);
+    await expect
+        .poll(async () => Math.abs((await boardBounds(board)).width - smallBoard))
+        .toBeLessThan(10);
 });
 
 for (const route of ['/games/analysis', '/games/1500-1600/panel-visibility']) {

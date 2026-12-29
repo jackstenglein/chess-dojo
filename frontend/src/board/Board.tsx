@@ -5,7 +5,7 @@ import { Config } from '@lichess-org/chessground/config';
 import { DrawShape } from '@lichess-org/chessground/draw';
 import { Color, Key } from '@lichess-org/chessground/types';
 import { Box } from '@mui/material';
-import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { Resizable, ResizeCallbackData } from 'react-resizable';
 import { useLocalStorage } from 'usehooks-ts';
 import { PromotionDialog, type PrePromotionMove } from './PromotionDialog';
@@ -457,6 +457,9 @@ const Board: React.FC<BoardProps> = ({ config, onInitialize, onInitializeBoard, 
     );
 };
 
+/** Chessground follows its container's size, so resizing doesn't need to render the board. */
+const MemoBoard = memo(Board);
+
 interface MaybeResizableBoardProps extends BoardProps {
     resizeData?: ResizableData;
     onResize?: (event: React.SyntheticEvent, data: ResizeCallbackData) => void;
@@ -495,7 +498,7 @@ const MaybeResizableBoard: React.FC<MaybeResizableBoardProps> = (props) => {
                         visibility: chess ? undefined : 'hidden',
                     }}
                 >
-                    <Board {...boardProps} />
+                    <MemoBoard {...boardProps} />
                 </div>
             </Resizable>
         );
