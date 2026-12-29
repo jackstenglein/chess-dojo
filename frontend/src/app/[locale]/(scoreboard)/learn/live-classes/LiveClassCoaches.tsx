@@ -1,7 +1,7 @@
 import { setLiveClassCoaches } from '@/api/liveClassesApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
-import { searchUsers } from '@/api/userApi';
 import { useAuth } from '@/auth/Auth';
+import { useMemberSearch } from '@/hooks/useMemberSearch';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { LiveClass, LiveClassCoach } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import { Group } from '@mui/icons-material';
@@ -16,9 +16,7 @@ import {
     TextField,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
-
-const SEARCH_DELAY_MS = 300;
+import { useState } from 'react';
 
 /**
  * Renders a button for admins to choose the coaches of a workshop, who can then upload
@@ -31,34 +29,10 @@ export function LiveClassCoaches({ liveClass }: { liveClass: LiveClass }) {
     const [saved, setSaved] = useState(liveClass.coaches ?? []);
     const [coaches, setCoaches] = useState<LiveClassCoach[]>();
     const [query, setQuery] = useState('');
-    const [options, setOptions] = useState<LiveClassCoach[]>([]);
-
-    useEffect(() => {
-        const typed = query.trim();
-        if (!typed) {
-            setOptions([]);
-            return;
-        }
-        let canceled = false;
-        const timer = setTimeout(() => {
-            void searchUsers(typed, ['all'])
-                .catch(() => [])
-                .then((users) => {
-                    if (!canceled) {
-                        setOptions(
-                            users.map((u) => ({
-                                username: u.username,
-                                displayName: u.displayName || u.username,
-                            })),
-                        );
-                    }
-                });
-        }, SEARCH_DELAY_MS);
-        return () => {
-            canceled = true;
-            clearTimeout(timer);
-        };
-    }, [query]);
+    const options: LiveClassCoach[] = useMemberSearch(query).map((u) => ({
+        username: u.username,
+        displayName: u.displayName || u.username,
+    }));
 
     if (!user?.isAdmin || liveClass.type !== SubscriptionTier.Lecture || !liveClass.id) {
         return null;
