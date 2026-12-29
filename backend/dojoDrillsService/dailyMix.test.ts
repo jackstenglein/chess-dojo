@@ -15,6 +15,7 @@ import {
     judge,
     performanceScale,
     rank,
+    rateKinds,
     StoredAnswer,
     StoredEntry,
     StoredPuzzle,
@@ -338,6 +339,69 @@ it('adds up lifetime scores over finished sets', () => {
     });
     expect(history.sets).toHaveLength(3);
     expect(history.sets[2]).toMatchObject({ answered: 4, correct: 2, ms: 40 });
+});
+
+it('averages the ratings of the halves', () => {
+    const { lifetime } = buildHistory(
+        [entry('a', 3, 1000), entry('a', 5, 2000)],
+        [
+            { tactical: 1800, positional: 1500 },
+            { tactical: 1901, positional: 1300 },
+        ],
+    );
+    expect(lifetime.tactical).toEqual({ correct: 5, total: 8, rating: 1851 });
+    expect(lifetime.positional).toEqual({ correct: 3, total: 8, rating: 1400 });
+});
+
+describe('rateKinds', () => {
+    const puzzles = SETS.easy;
+    /** An entry that solves the given number of puzzles of each kind. */
+    const halves = (username: string, tactical: number, positional: number, ms = 30_000) => {
+        const left = { tactical, positional };
+        return {
+            ...entry(username, 0, ms),
+            answers: puzzles.map(({ kind }) => ({
+                move: 'e2e4',
+                correct: left[kind]-- > 0,
+                ms,
+                kind,
+            })),
+        };
+    };
+    const others = [halves('b', 2, 2), halves('c', 3, 1), halves('d', 1, 3)];
+
+    it('rates the half that went better higher', () => {
+        const strong = rateKinds(halves('a', 4, 1), puzzles, others);
+        expect(strong.tactical).toBeGreaterThan(strong.positional);
+        const other = rateKinds(halves('a', 1, 4), puzzles, others);
+        expect(other.positional).toBeGreaterThan(other.tactical);
+    });
+
+    it('rates a half by its own puzzles only', () => {
+        const [weak, strong] = [0, 4].map((n) => rateKinds(halves('a', 2, n), puzzles, others));
+        expect(weak.tactical).toBe(strong.tactical);
+        expect(weak.positional).toBeLessThan(strong.positional);
+    });
+
+    it('rates speed', () => {
+        const [slow, fast] = [40_000, 10_000].map((ms) =>
+            rateKinds(halves('a', 3, 3, ms), puzzles, others),
+        );
+        expect(fast.tactical).toBeGreaterThan(slow.tactical);
+    });
+
+    it('agrees with the rating of the whole set', () => {
+        const mine = halves('a', 3, 3);
+        const { tactical, positional } = rateKinds(mine, puzzles, others);
+        const whole = viewSet(mine, puzzles, mine, others).review?.rating ?? 0;
+        expect(Math.abs((tactical + positional) / 2 - whole)).toBeLessThan(100);
+    });
+
+    it('does not mind unfinished entries or an old copy of the member', () => {
+        const mine = halves('a', 3, 2);
+        const extra = [...others, entry('e', 2, 10, 3), halves('a', 0, 0)];
+        expect(rateKinds(mine, puzzles, extra)).toEqual(rateKinds(mine, puzzles, others));
+    });
 });
 
 describe('days', () => {

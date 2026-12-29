@@ -8,7 +8,6 @@ import { Link } from '@/components/navigation/Link';
 import LoadingPage from '@/loading/LoadingPage';
 import {
     DAILY_MIX_INCREMENT_MS,
-    DAILY_MIX_KINDS,
     DAILY_MIX_LEVELS,
     DAILY_MIX_LIMIT_MS,
     DAILY_MIX_SIZE,
@@ -33,7 +32,7 @@ import {
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { formatDay, formatPercent, KIND_TEXT, LEVEL_TEXT } from './dailyMixText';
+import { formatDay, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
 import {
     getGuestAnswers,
@@ -46,8 +45,9 @@ import {
 import { InfoDialog } from './InfoDialog';
 import { Leaderboard } from './Leaderboard';
 import { isDone, LevelTile } from './LevelTile';
+import { Lifetime } from './Lifetime';
 import { MixSettings } from './MixSettings';
-import { BOOK, GOLD, headingSx, numberSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
+import { BOOK, GOLD, headingSx, paintSx, PIGMENT, ruleSx } from './oldWorld';
 import { PlaySet } from './PlaySet';
 import { ReadyForm } from './ReadyForm';
 import { ReviewSet } from './ReviewSet';
@@ -313,26 +313,7 @@ function Home({ today }: { today: string }) {
                 {dates.length > 0 && <Leaderboard dates={dates} day={day} onDay={setDay} />}
             </Stack>
 
-            {lifetime && lifetime.sets > 0 && (
-                <Box>
-                    <Box component='h2' sx={{ ...headingSx, ...ruleSx, pb: 0.5, mb: 1 }}>
-                        Lifetime
-                    </Box>
-                    <Stack direction='row' sx={{ gap: 4 }}>
-                        {DAILY_MIX_KINDS.map((kind) => (
-                            <Box key={kind}>
-                                <Box sx={{ ...numberSx, fontSize: 38, lineHeight: 1.1 }}>
-                                    {formatPercent(lifetime[kind])}
-                                </Box>
-                                <Typography sx={{ fontSize: 18 }}>
-                                    {KIND_TEXT[kind]}, {lifetime[kind].correct} of{' '}
-                                    {lifetime[kind].total}
-                                </Typography>
-                            </Box>
-                        ))}
-                    </Stack>
-                </Box>
-            )}
+            {lifetime && lifetime.sets > 0 && <Lifetime lifetime={lifetime} />}
 
             {past.length > 0 && (
                 <Box>
