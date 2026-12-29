@@ -2251,7 +2251,8 @@
             "dismiss": "Dismiss",
             "save": "Save",
             "saveAnalysis": "Save Analysis",
-            "analysisNotSaved": "Analysis not saved"
+            "analysisNotSaved": "Analysis not saved",
+            "saveReminder": "Save this game to My Games?"
         },
         "unsavedNavigationGuard": {
             "title": "Unsaved Changes?",

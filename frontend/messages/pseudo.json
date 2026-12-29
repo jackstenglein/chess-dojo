@@ -2251,7 +2251,8 @@
             "dismiss": "[T] Dismiss",
             "save": "[T] Save",
             "saveAnalysis": "[T] Save Analysis",
-            "analysisNotSaved": "[T] Analysis not saved"
+            "analysisNotSaved": "[T] Analysis not saved",
+            "saveReminder": "[T] Save this game to My Games?"
         },
         "unsavedNavigationGuard": {
             "title": "[T] Unsaved Changes?",

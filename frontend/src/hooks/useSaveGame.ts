@@ -4,10 +4,14 @@ import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { CreateGameResponse, isGame } from '@/api/gameApi';
 import { Request, useRequest } from '@/api/Request';
+import { useAuth } from '@/auth/Auth';
 import { useFolderError } from '@/components/games/edit/FolderErrorSnackbar';
 import useGame from '@/context/useGame';
 import { Game } from '@/database/game';
+import { claimUnsavedTime } from '@/games/time/annotationTimeStore';
+import { getGameNotes } from '@/games/time/gameProgress';
 import { useRouter } from '@/hooks/useRouter';
+import { MY_GAMES_DIRECTORY_ID } from '@jackstenglein/chess-dojo-common/src/database/directory';
 import {
     CreateGameRequest,
     UpdateGameRequest,
@@ -27,6 +31,7 @@ export interface UseSaveGameFields {
 
 export default function useSaveGame(): UseSaveGameFields {
     const api = useApi();
+    const { user } = useAuth();
     const request = useRequest<string>();
     const [stagedGame, setStagedGame] = useSessionStorage<CreateGameRequest | null>(
         STAGED_CREATE_GAME_KEY,
@@ -41,6 +46,19 @@ export default function useSaveGame(): UseSaveGameFields {
         try {
             const response = await api.createGame(createReq);
             showFolderError(response.data);
+            if (user && isGame(response.data)) {
+                const { directory } = createReq;
+                claimUnsavedTime(
+                    {
+                        username: user.username,
+                        gameId: response.data.id,
+                        notes: getGameNotes(response.data),
+                    },
+                    directory?.owner === user.username &&
+                        directory.id === MY_GAMES_DIRECTORY_ID &&
+                        !response.data.directoryError,
+                );
+            }
             onCreateGame(createReq, response.data, router, onNavigate);
 
             if (isGame(response.data)) {

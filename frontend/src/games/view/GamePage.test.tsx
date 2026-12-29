@@ -86,6 +86,11 @@ vi.mock('@/games/mergeSuggestedVariations', () => ({
     mergeSuggestedVariations: vi.fn(),
 }));
 
+vi.mock('@/games/time/useAnnotationTime', () => ({
+    observeAnnotations: vi.fn(),
+    useAnnotationTime: () => vi.fn(),
+}));
+
 vi.mock('@/hooks/useNextSearchParams', () => ({
     useNextSearchParams: () => ({
         searchParams: new URLSearchParams({ firstLoad: 'false' }),
