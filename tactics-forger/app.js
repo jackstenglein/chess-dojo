@@ -172,7 +172,7 @@ const lowestUncleared = (tp, total) => {
   return f;
 };
 // Every stage is open to everyone. Your place (tp.at) is the last set you played; the next set is the
-// first uncleared one from there, wrapping back to the lowest uncleared set once the top is done.
+// first uncleared one from there. With nothing left above, it's the theme's hardest sets (topSets) in order.
 // Failing a set you haven't cleared (under PASS_SCORE) starts a 24-hour wait: you can still play
 // it as practice, but it can't be cleared until the wait is over. tp.failed[set] = when it failed.
 const CLEAR_WAIT_MS = 24 * 3600e3;
@@ -186,11 +186,8 @@ const nextSet = (tp, total) => {
   let f = Math.max(0, Math.min(tp.at ?? tp.frontier ?? 0, total));
   while (f < total && (tp.stars[f] > 0 || waitLeft(tp, f) > 0)) f++; // skip sets you're waiting on
   if (f < total) return f;
-  // Top done: back to the lowest uncleared set at or above where your rating put you (tp.floor),
-  // then anything below it.
-  const floor = Math.min(tp.floor ?? 0, total);
-  for (let g = floor; g < total; g++) if (!(tp.stars[g] > 0) && !waitLeft(tp, g)) return g;
-  return lowestUncleared(tp, total);
+  const g = fromTop(total, (x) => !(tp.stars[x] > 0) && !waitLeft(tp, x));
+  return g >= 0 ? g : lowestUncleared(tp, total);
 };
 const nextFlat = (tp, total) => Math.min(nextSet(tp, total), total - 1);
 // ---- Next set (scripts/test_next_set.mjs) -- begin ----------------------------------------------
@@ -235,6 +232,22 @@ function placeAfter(bands, start, { flat, score }, pass, playable) {
   for (let i = Math.max(0, to); i >= 0; i--) if (openIn(i) >= 0) return openIn(i);
   return flat;
 }
+// A theme counts as cleared once its hardest sets are: the top 20, or the top half of a short ladder.
+const TOP_SETS = 20;
+const topSets = (total) => Math.min(TOP_SETS, Math.ceil(total / 2));
+const topDone = (tp, total) => {
+  for (let f = total - topSets(total); f < total; f++) if (!(tp?.stars[f] > 0)) return false;
+  return true;
+};
+// The first playable set among the hardest ones, lowest first (80, 81, 82...), then the same in the
+// block of sets below them, and so on down. -1 if there's none.
+function fromTop(total, playable) {
+  const n = topSets(total);
+  for (let end = total; end > 0; end -= n) {
+    for (let f = Math.max(0, end - n); f < end; f++) if (playable(f)) return f;
+  }
+  return -1;
+}
 // Whose turn it is: a different theme after every set, the weakest third coming up twice as often.
 // recent: theme keys of the sets you've played, oldest first. value(k): strength, or null if unknown.
 function themeTurn(keys, recent, value) {
@@ -273,7 +286,11 @@ function goFlat(meta) {
   else {
     const bands = setBands(meta.bandSets, index.bandSize);
     const start = startBand(bands, liveLevel(track, meta.key));
-    at = last && last.at > Date.now() - NEXT.days * 864e5
+    // Been to the top stage: clear the hardest sets in order from here.
+    const top = meta.sets - topSets(meta.sets);
+    const reached = Object.keys(tp?.stars ?? {}).some((f) => f >= bands.at(-1).from && tp.stars[f] > 0);
+    if (last && last.score >= PASS_SCORE && last.flat >= top && reached && !topDone(tp, meta.sets)) at = meta.sets;
+    else at = last && last.at > Date.now() - NEXT.days * 864e5
       ? placeAfter(bands, start, last, PASS_SCORE, (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f))
       : bands[start].from;
   }
@@ -314,8 +331,11 @@ const reviewIds = () => Object.entries(progress.puzzles).filter(([, r]) => r.rev
 const REVIEW_DAYS = [1, 3, 7, 30];
 const DAY_MS = 864e5;
 const WARMUP_SIZE = 5;
+// Reviews come in by the day: everything due on a date is ready from its start, your local time.
+const dayStart = (t) => new Date(t).setHours(0, 0, 0, 0);
+const daysOn = (t, n) => { const d = new Date(t); return d.setDate(d.getDate() + n); };
 // Puzzles missed before spaced review came in have no due date: due a day after you last played them.
-const dueAt = (r) => r.due ?? (r.last ?? 0) + DAY_MS;
+const dueAt = (r) => dayStart(r.due ?? (r.last ?? 0) + DAY_MS);
 // Puzzles due for review now, the longest overdue first.
 const dueIds = (now = Date.now()) => Object.entries(progress.puzzles).filter(([, r]) => r.rev && dueAt(r) <= now)
   .sort((a, b) => dueAt(a[1]) - dueAt(b[1])).map(([id]) => id);
@@ -324,7 +344,7 @@ function scheduleReview(rec, firstTryOk, now = Date.now()) {
   if (!firstTryOk) {
     rec.rev = 1;
     rec.step = 0;
-    rec.due = now + REVIEW_DAYS[0] * DAY_MS;
+    rec.due = daysOn(now, REVIEW_DAYS[0]);
     return;
   }
   if (!rec.rev || dueAt(rec) > now) return; // not in the queue, or solved before it's due
@@ -333,7 +353,7 @@ function scheduleReview(rec, firstTryOk, now = Date.now()) {
     rec.rev = 0;
     delete rec.due;
     delete rec.step;
-  } else rec.due = now + REVIEW_DAYS[rec.step] * DAY_MS;
+  } else rec.due = daysOn(now, REVIEW_DAYS[rec.step]);
 }
 // Returns what changed so the play screen can celebrate it.
 function recordPuzzle(p, sk, firstTryOk, ms) {
@@ -1464,6 +1484,7 @@ function stageKeys(si) {
   return keys.filter((k) => index.themes.some((t) => t.key === k));
 }
 const themeMeta = (k) => index.themes.find((t) => t.key === k);
+const themeCleared = (k) => topDone(store()[k], themeMeta(k).sets);
 function clearedCount(key) {
   const tp = store()[key];
   return tp ? Object.values(tp.stars).filter((x) => x > 0).length : 0;
@@ -2377,8 +2398,10 @@ function nextUp() {
       : tiers.filter((si) => si >= want).concat(tiers.filter((si) => si < want).reverse()).map(stageKeys);
     const st = strengths();
     const value = (k) => (track === 'tactics' ? st[k]?.score ?? null : eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : null);
-    for (const keys of groups) {
+    // Themes you haven't cleared yet; once they all are, the sets left in them.
+    for (const [keys, all] of [...groups.map((g) => [g, false]), ...groups.map((g) => [g, true])]) {
       const open = keys.filter((k) => {
+        if (!all && themeCleared(k)) return false;
         const tp = store()[k], f = goFlat(themeMeta(k));
         return !(tp?.stars[f] > 0) && !waitLeft(tp, f);
       });
@@ -2502,18 +2525,19 @@ function showHome() {
       const t = themeMeta(k);
       const cl = clearedCount(k);
       const f = cl / t.sets;
+      const done = themeCleared(k);
       // Tapping a category starts its next set; the ☰ button opens its full ladder.
       const flat = goFlat(t);
       const b = bandOfFlat(t, flat);
-      return `<div class="slice-row ${f >= 1 ? 'done' : cl ? 'started' : ''}" data-key="${k}">
-        <a class="slice-go" href="${f >= 1 ? hrefTheme(k) : hrefPlay(k, flat)}" title="${f >= 1 ? 'Ladder complete' : `Play ${esc(shortName(t))} ${shownRange(track, b)}`}">
+      return `<div class="slice-row ${done ? 'done' : cl ? 'started' : ''}" data-key="${k}">
+        <a class="slice-go" href="${done ? hrefTheme(k) : hrefPlay(k, flat)}" title="${done ? `${esc(shortName(t))} cleared` : `Play ${esc(shortName(t))} ${shownRange(track, b)}`}">
           <span class="slice-name">${esc(shortName(t))}</span>
           ${strong
             ? `<span class="slice-bar" style="--c:${sg[k]?.score != null ? strengthColor(sg[k].score) : '#3a3a3c'}"><i style="width:${sg[k]?.score ?? 0}%"></i></span>
           <span class="slice-left"><i class="sl-pill ${sg[k]?.label ? `sl-${sg[k].label.toLowerCase()}` : 'sl-none'}" title="${sg[k]?.score != null ? `${Math.round(sg[k].acc * 100)}% first try · ${fmtSec(sg[k].med)} median` : `${sg[k]?.n ?? 0} of ${STRENGTH.min} puzzles played`}">${sg[k]?.score != null ? sg[k].label : `${sg[k]?.n ?? 0}/${STRENGTH.min}`}</i></span>`
             : `<span class="slice-bar" style="--c:${color}"><i style="width:${f > 0 ? Math.max(f * 100, 1.5) : 0}%"></i></span>
-          <span class="slice-left">${f >= 1 ? 'Done' : shownRange(track, b)}</span>`}
-          <span class="slice-play" aria-hidden="true">${f >= 1 ? ICON.check : ICON.chevron}</span>
+          <span class="slice-left">${done ? 'Cleared' : shownRange(track, b)}</span>`}
+          <span class="slice-play" aria-hidden="true">${done ? ICON.check : ICON.chevron}</span>
         </a>
         <a class="slice-ladder" href="${hrefTheme(k)}" title="${esc(shortName(t))} ladder: ${t.bands} stages, ${t.sets} sets" aria-label="${esc(shortName(t))} ladder">${ICON.list}</a>
       </div>`;
@@ -2608,7 +2632,7 @@ function showHome() {
         <span class="card-name">${esc(shortName(t))}</span>
         <span class="card-stars">★ ${tot.stars}<small>/${t.sets * 3}</small></span>
       </div>
-      <div class="card-rung">${done ? 'Complete' : shownRange(track, b)}</div>
+      <div class="card-rung">${done ? 'Complete' : themeCleared(t.key) ? 'Cleared' : shownRange(track, b)}</div>
       <div class="card-sub">${done ? 'Every stage cleared' : `Stage ${rungNo} of ${t.bands} · set ${b.n + 1} of ${b.count}`}</div>
       <div class="segs" title="Sets in this stage">${segs}</div>
       <div class="card-foot">
@@ -2739,7 +2763,7 @@ function repCard(t, slot) {
     <a class="rep-board" href="${hrefTheme(t.key, 'openings')}" title="Open the ${esc(t.name)} ladder">${openingDiagram(t)}</a>
     <div class="rep-title"><span class="starter-emblem"><i>${STARTERS[t.key]?.emblem ?? OPT_EMBLEM[t.key] ?? '♟'}</i></span>
       <div><b class="rep-name">${esc(t.opening)}</b><small>${sub}${st ? ` · <span style="color:${STARTER_COLORS[st.color]}">${st.icon} ${st.label}</span>` : ''}</small></div></div>
-    <a class="rep-stage" href="${hrefTheme(t.key, 'openings')}">${done ? '<span>Ladder complete</span>' : `<span>Stage ${rungNo}/${t.bands} · Set ${b.n + 1}/${b.count}</span><b>${shownRange('openings', b)}</b>`}</a>
+    <a class="rep-stage" href="${hrefTheme(t.key, 'openings')}">${done ? '<span>Ladder complete</span>' : `<span>${themeCleared(t.key) ? 'Cleared · ' : ''}Stage ${rungNo}/${t.bands} · Set ${b.n + 1}/${b.count}</span><b>${shownRange('openings', b)}</b>`}</a>
     <div class="rep-bar"><i style="width:${p > 0 ? Math.max(p, 1.5) : 0}%"></i></div>
     <div class="rep-nums"><span><b>${cleared}</b>/${t.sets} sets</span><span>★ <b>${stars}</b></span><span><b>${solved.toLocaleString()}</b>/${t.puzzles.toLocaleString()} solved</span></div>
     ${done ? `<a class="btn rep-go" href="${hrefTheme(t.key, 'openings')}">View ladder</a>` : `<a class="btn primary rep-go" href="${hrefPlay(t.key, frontier, 'openings')}">${cleared || tp ? 'Continue solving' : 'Start solving'}</a>`}
@@ -3157,7 +3181,7 @@ function nextThemes(tr) {
       : tr === 'tactics' ? stageKeys(tierOf(r - 50))
       // Not ladders that start well above your rating (Zugzwang starts at 1500).
       : STAGES.flatMap((_, si) => stageKeys(si)).filter((k) => themeMeta(k).min <= Math.max(RATING_FLOOR, r) + 100);
-    const open = all.filter((k) => clearedCount(k) < themeMeta(k).sets);
+    const open = all.filter((k) => !themeCleared(k));
     return open.length ? open : all;
   } finally {
     setTrack(was);
@@ -4615,10 +4639,10 @@ async function pruneReview() {
   return dropped;
 }
 
-// When a review puzzle is next due, in words: "now", "tomorrow", "in 5 days".
+// When a review puzzle is next due, in words: "today", "tomorrow", "in 5 days".
 function dueText(r, now = Date.now()) {
-  const days = Math.ceil((dueAt(r) - now) / DAY_MS);
-  return days <= 0 ? 'now' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  const days = Math.round((dueAt(r) - dayStart(now)) / DAY_MS);
+  return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
 }
 // Review: puzzles you missed on the first try come back on a schedule (REVIEW_DAYS). The main
 // button plays what's due now; "Practice ahead" plays others early (that doesn't move them on).
@@ -6499,6 +6523,7 @@ async function showPlay(key, flat) {
     const waitNow = waitLeft(tp, flat);
     const si = stageOf(key);
     const beforeFrac = clearedCount(key) / theme.sets.length;
+    const wasCleared = topDone(tp, theme.sets.length);
     const stageBefore = si >= 0 ? stageProgress(si).frac : 0;
     let bonus = 0;
     const firstClear = stars > 0 && prev === 0;
@@ -6533,12 +6558,12 @@ async function showPlay(key, flat) {
       const xpb = xpBar(snapAtStart);
       const changes = ratingChanges(snapAtStart, xpb.tr);
       const solvedNote = newlySolved ? `<div class="solved-note">+${newlySolved} new puzzle${newlySolved === 1 ? '' : 's'} solved · ${solvedCount().toLocaleString()} total</div>` : '';
-      const themeDoneNow = firstClear && clearedCount(key) >= theme.sets.length;
+      const themeDoneNow = firstClear && !wasCleared && topDone(tp, theme.sets.length);
       const stageAfter = si >= 0 ? stageProgress(si).frac : 0;
       const ringDoneNow = si >= 0 && stageBefore < 1 && stageAfter >= 1;
       if (stars === 3 || themeDoneNow || ringDoneNow) confetti();
       if (ringDoneNow) toast(`${STAGES[si].name} complete!${si < STAGES.length - 1 ? ` ${STAGES[si + 1].name} awaits.` : ''}`);
-      else if (themeDoneNow) toast(`${theme.name} slice complete!`);
+      else if (themeDoneNow) toast(`${theme.name} cleared!`);
       const panel = el(`<div class="result ${passed ? 'pass' : 'fail'} ${stars === 3 ? 'perfect' : ''}">
         <div class="result-card">
           <div class="result-stars">${starStr(stars)}</div>
