@@ -27,6 +27,7 @@ import {
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { HomeworkButtons } from '../HomeworkButtons';
 import { LiveClassCoaches } from '../LiveClassCoaches';
 import {
     findLiveClassBySlug,
@@ -35,7 +36,7 @@ import {
 } from '../liveClassUtils';
 import { LiveClassUpsellDialog } from '../LiveClassVideoDialog';
 import { LiveClassVideoPopup } from '../LiveClassVideoPopup';
-import { RecordingHomework } from '../RecordingHomework';
+import { UpcomingHomework } from '../UpcomingHomework';
 import { useLiveClasses } from '../useLiveClasses';
 import { useLiveClassPlayback } from '../useLiveClassPlayback';
 /**
@@ -203,6 +204,8 @@ export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
 
             <LiveClassCoaches liveClass={liveClass} />
 
+            <UpcomingHomework liveClass={liveClass} onUpsell={setShowUpsell} />
+
             <Typography variant='h6' sx={{ mb: 2 }}>
                 {t('recordingsPage.playlist')}
             </Typography>
@@ -287,9 +290,10 @@ export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
                                     )}
                                 </CardContent>
                             </CardActionArea>
-                            <RecordingHomework
+                            <HomeworkButtons
                                 liveClass={liveClass}
-                                recording={recording}
+                                date={recording.homework?.date ?? recording.date}
+                                homeworkName={recording.homework?.name}
                                 onUpsell={setShowUpsell}
                             />
                         </Card>

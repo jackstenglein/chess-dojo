@@ -3498,6 +3498,17 @@
                 "recordingCount": "[T] {count, plural, =1 {# recording} other {# recordings}}",
                 "play": "[T] Play"
             },
+            "upcomingHomework": {
+                "title": "[T] Homework for the next class",
+                "forClass": "[T] For the class on {date}",
+                "none": "[T] No homework yet.",
+                "add": "[T] Add homework",
+                "description": "[T] Members on the Workshops tier and above can open it within a few minutes. Once the class is recorded, the homework moves to the recording.",
+                "classDate": "[T] Class date",
+                "choosePgn": "[T] Choose PGN file",
+                "cancel": "[T] Cancel",
+                "save": "[T] Save"
+            },
             "homeworkPage": {
                 "back": "[T] Back to recordings",
                 "positions": "[T] Positions",

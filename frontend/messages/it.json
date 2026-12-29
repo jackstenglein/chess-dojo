@@ -3498,6 +3498,17 @@
                 "recordingCount": "{count, plural, =1 {# registrazione} other {# registrazioni}}",
                 "play": "Riproduci"
             },
+            "upcomingHomework": {
+                "title": "Compiti per la prossima lezione",
+                "forClass": "Per la lezione di {date}",
+                "none": "Ancora nessun compito.",
+                "add": "Aggiungi compiti",
+                "description": "I membri dal livello Workshops in su potranno aprirli entro pochi minuti. Quando la lezione è registrata, i compiti passano alla registrazione.",
+                "classDate": "Data della lezione",
+                "choosePgn": "Scegli un file PGN",
+                "cancel": "Annulla",
+                "save": "Salva"
+            },
             "homeworkPage": {
                 "back": "Torna alle registrazioni",
                 "positions": "Posizioni",

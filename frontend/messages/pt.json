@@ -3498,6 +3498,17 @@
                 "recordingCount": "{count, plural, =1 {# gravação} other {# gravações}}",
                 "play": "Reproduzir"
             },
+            "upcomingHomework": {
+                "title": "Tarefa para a próxima aula",
+                "forClass": "Para a aula de {date}",
+                "none": "Ainda não há tarefa.",
+                "add": "Adicionar tarefa",
+                "description": "Membros do nível Workshops ou superior poderão abri-la em alguns minutos. Quando a aula for gravada, a tarefa passa para a gravação.",
+                "classDate": "Data da aula",
+                "choosePgn": "Escolher arquivo PGN",
+                "cancel": "Cancelar",
+                "save": "Salvar"
+            },
             "homeworkPage": {
                 "back": "Voltar às gravações",
                 "positions": "Posições",

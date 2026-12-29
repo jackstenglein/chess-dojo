@@ -3498,6 +3498,17 @@
                 "recordingCount": "{count, plural, =1 {# Aufnahme} other {# Aufnahmen}}",
                 "play": "Spielen"
             },
+            "upcomingHomework": {
+                "title": "Hausaufgaben für die nächste Stunde",
+                "forClass": "Für die Stunde am {date}",
+                "none": "Noch keine Hausaufgaben.",
+                "add": "Hausaufgaben hinzufügen",
+                "description": "Mitglieder ab der Workshops-Stufe können sie in wenigen Minuten öffnen. Sobald die Stunde aufgezeichnet ist, erscheinen die Hausaufgaben bei der Aufzeichnung.",
+                "classDate": "Datum der Stunde",
+                "choosePgn": "PGN-Datei auswählen",
+                "cancel": "Abbrechen",
+                "save": "Speichern"
+            },
             "homeworkPage": {
                 "back": "Zurück zu den Aufzeichnungen",
                 "positions": "Stellungen",
