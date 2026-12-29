@@ -628,17 +628,9 @@ function useNavbarItems(meetingCount: number, handleClose: () => void) {
     const searchItem = searchNavbarItem(t);
     const helpItem = helpNavbarItem(t);
 
+    // On narrow screens it is left to the Social menu, which lists it too.
     if (showSearch) {
         endItems.push(<NavIconButton key='search' item={searchItem} />);
-    } else {
-        menuItems.push(
-            <NavMenuItem
-                key='search'
-                item={searchItem}
-                openItems={openItems}
-                handleClose={onClose}
-            />,
-        );
     }
 
     if (showWhatsNew) {
