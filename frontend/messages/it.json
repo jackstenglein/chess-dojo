@@ -3459,12 +3459,23 @@
                 "recordingCount": "{count, plural, =1 {# registrazione} other {# registrazioni}}",
                 "play": "Riproduci"
             },
+            "homeworkPage": {
+                "back": "Torna alle registrazioni",
+                "positions": "Posizioni",
+                "position": "{current} di {total}",
+                "previous": "Posizione precedente",
+                "next": "Posizione successiva",
+                "whiteToPlay": "Muove il Bianco",
+                "blackToPlay": "Muove il Nero",
+                "unavailable": "Questi compiti non sono disponibili. Sono aperti ai membri del livello Workshops e superiori."
+            },
             "recordingsPage": {
                 "back": "Torna alle lezioni dal vivo",
                 "notFound": "Lezione non trovata",
                 "playlist": "Registrazioni",
                 "aiDescription": "Descrizione generata dall'IA",
-                "homeworkPgn": "PGN dei compiti",
+                "viewHomework": "Vedi i compiti",
+                "downloadHomework": "Scarica i compiti",
                 "addHomework": "Aggiungi compiti",
                 "replaceHomework": "Sostituisci compiti",
                 "homeworkSaved": "Compiti salvati",

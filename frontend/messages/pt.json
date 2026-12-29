@@ -3459,12 +3459,23 @@
                 "recordingCount": "{count, plural, =1 {# gravação} other {# gravações}}",
                 "play": "Reproduzir"
             },
+            "homeworkPage": {
+                "back": "Voltar às gravações",
+                "positions": "Posições",
+                "position": "{current} de {total}",
+                "previous": "Posição anterior",
+                "next": "Próxima posição",
+                "whiteToPlay": "Brancas jogam",
+                "blackToPlay": "Pretas jogam",
+                "unavailable": "Esta tarefa não está disponível. Ela é aberta aos membros do nível Workshops ou superior."
+            },
             "recordingsPage": {
                 "back": "Voltar às aulas ao vivo",
                 "notFound": "Aula não encontrada",
                 "playlist": "Gravações",
                 "aiDescription": "Descrição gerada por IA",
-                "homeworkPgn": "PGN da tarefa",
+                "viewHomework": "Ver a tarefa",
+                "downloadHomework": "Baixar a tarefa",
                 "addHomework": "Adicionar tarefa",
                 "replaceHomework": "Substituir tarefa",
                 "homeworkSaved": "Tarefa salva",

@@ -1,6 +1,7 @@
 import { getLiveClassHomework, setLiveClassHomework } from '@/api/liveClassesApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
+import { Link } from '@/components/navigation/Link';
 import {
     getSubscriptionTier,
     SubscriptionTier,
@@ -10,10 +11,11 @@ import {
     LiveClass,
     LiveClassRecording,
 } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
-import { Download, Upload } from '@mui/icons-material';
+import { Download, Upload, Visibility } from '@mui/icons-material';
 import { Button, Stack } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { ChangeEvent, useState } from 'react';
+import { getHomeworkHref } from './liveClassUtils';
 
 /** Saves the PGN to the user's device. */
 function downloadPgn(name: string, pgn: string) {
@@ -28,8 +30,8 @@ function downloadPgn(name: string, pgn: string) {
 }
 
 /**
- * Renders a button to download the homework PGN for a live class recording. Members below
- * the Workshops tier see the upsell instead. Admins and the class's coaches can also upload
+ * Renders buttons to view the homework of a live class recording on a board and to download
+ * its PGN. Members below the Workshops tier see the upsell instead. Admins and the class's coaches can also upload
  * the PGN.
  */
 export function RecordingHomework({
@@ -56,13 +58,12 @@ export function RecordingHomework({
 
     const key = { classId: liveClass.id, date: recording.date };
 
+    const tier = getSubscriptionTier(user);
+    const hasAccess =
+        canManage || tier === SubscriptionTier.Lecture || tier === SubscriptionTier.GameReview;
+
     const onDownload = async () => {
-        const tier = getSubscriptionTier(user);
-        if (
-            !canManage &&
-            tier !== SubscriptionTier.Lecture &&
-            tier !== SubscriptionTier.GameReview
-        ) {
+        if (!hasAccess) {
             onUpsell(SubscriptionTier.Lecture);
             return;
         }
@@ -117,6 +118,19 @@ export function RecordingHomework({
 
             {name && (
                 <Button
+                    variant='contained'
+                    startIcon={<Visibility />}
+                    title={name}
+                    {...(hasAccess
+                        ? { component: Link, href: getHomeworkHref(liveClass, recording) }
+                        : { onClick: () => onUpsell(SubscriptionTier.Lecture) })}
+                >
+                    {t('viewHomework')}
+                </Button>
+            )}
+
+            {name && (
+                <Button
                     variant='outlined'
                     startIcon={<Download />}
                     loading={downloadRequest.isLoading()}
@@ -124,7 +138,7 @@ export function RecordingHomework({
                     onClick={onDownload}
                     title={name}
                 >
-                    {t('homeworkPgn')}
+                    {t('downloadHomework')}
                 </Button>
             )}
 

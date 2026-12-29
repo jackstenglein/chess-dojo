@@ -1,6 +1,9 @@
 import { getCohortRangeInt } from '@jackstenglein/chess-dojo-common/src/database/cohort';
 import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
-import { LiveClass } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
+import {
+    LiveClass,
+    LiveClassRecording,
+} from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 
 const RECORDING_DATE_REGEX = /\d{4}(-|\/)\d{2}(-|\/)\d{2}/;
 
@@ -131,6 +134,15 @@ export function getLiveClassSlug(liveClass: LiveClass): string {
  */
 export function getLiveClassHref(liveClass: LiveClass): string {
     return `/learn/live-classes/${getLiveClassSlug(liveClass)}`;
+}
+
+/**
+ * Returns the href for the page showing the homework of a recording.
+ * @param liveClass - The live class the recording belongs to.
+ * @param recording - The recording to get the homework href for.
+ */
+export function getHomeworkHref(liveClass: LiveClass, recording: LiveClassRecording): string {
+    return `${getLiveClassHref(liveClass)}/homework/${recording.date}`;
 }
 
 /**
