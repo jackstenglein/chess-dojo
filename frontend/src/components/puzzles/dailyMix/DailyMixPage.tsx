@@ -1,7 +1,7 @@
 'use client';
 
 import { useApi } from '@/api/Api';
-import { checkDailyMix, getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
+import { getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
@@ -34,7 +34,9 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDay, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
+import { GuestResults } from './GuestResults';
 import {
+    checkGuestAnswers,
     getGuestAnswers,
     getGuestRecords,
     guestStreakDays,
@@ -73,8 +75,8 @@ const setHref = ({ date, level }: GetDailyMixSetRequest) => `/daily?date=${date}
 
 /**
  * Daily Mix: three sets of 8 puzzles every day, half tactical and half positional. Which is
- * which is only shown once a set is finished. Everyone can play, but only members' answers are
- * saved and count for the leaderboard. ?date=2026-12-27&level=easy opens a set.
+ * which is only shown once a set is finished. Everyone can play and be on the leaderboard, but only
+ * members have a history. ?date=2026-12-27&level=easy opens a set.
  */
 export function DailyMixPage() {
     const { status } = useAuth();
@@ -135,11 +137,7 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
         onStart();
         const load = signedIn
             ? getDailyMixSet({ date, level })
-            : checkDailyMix({
-                  date,
-                  level,
-                  answers: getGuestAnswers({ date, level }).map(({ move, ms }) => ({ move, ms })),
-              });
+            : checkGuestAnswers({ date, level }, getGuestAnswers({ date, level }));
         load.then(({ data }) => {
             setSet(data);
             onSuccess();
@@ -209,6 +207,9 @@ function Home({ today }: { today: string }) {
     const shown = dates.at(day);
     const past = dates.slice(1);
     const [guestSets] = useState(() => getGuestRecords(dates));
+    /** Changes to load the leaderboard again, once the visitor's earlier sets are on it. */
+    const [listed, setListed] = useState(0);
+    const onListed = useCallback(() => setListed((n) => n + 1), []);
 
     useEffect(() => {
         if (!signedIn) return;
@@ -310,7 +311,10 @@ function Home({ today }: { today: string }) {
                         />
                     ))}
                 </Box>
-                {dates.length > 0 && <Leaderboard dates={dates} day={day} onDay={setDay} />}
+                {!signedIn && <GuestResults onListed={onListed} />}
+                {dates.length > 0 && (
+                    <Leaderboard key={listed} dates={dates} day={day} onDay={setDay} />
+                )}
             </Stack>
 
             {lifetime && lifetime.sets > 0 && <Lifetime lifetime={lifetime} />}

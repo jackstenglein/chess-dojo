@@ -118,6 +118,7 @@ functions:
     iamRoleStatements:
       - Effect: Allow
         Action:
+          - dynamodb:DeleteItem
           - dynamodb:GetItem
           - dynamodb:PutItem
           - dynamodb:Query
@@ -148,6 +149,7 @@ functions:
     iamRoleStatements:
       - Effect: Allow
         Action:
+          - dynamodb:DeleteItem
           - dynamodb:GetItem
           - dynamodb:PutItem
           - dynamodb:Query
@@ -168,6 +170,26 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:GetItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  getDailyMixLifetimeLeaderboard:
+    handler: dailyMix.lifetimeHandler
+    memorySize: 1024
+    timeout: 28
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/leaderboard/lifetime
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
         Resource: !GetAtt DojoDailyMixTable.Arn
       - Effect: Allow
         Action:
