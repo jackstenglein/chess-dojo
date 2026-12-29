@@ -15,7 +15,7 @@ import {
     ButtonBase,
     CircularProgress,
     Stack,
-    Switch,
+    Tooltip,
     Typography,
 } from '@mui/material';
 import { ReactNode, useEffect, useState } from 'react';
@@ -32,7 +32,7 @@ import {
     RankedLeader,
     sortLeaders,
 } from './leaderSort';
-import { BOOK, headingSx, INK, numberSx, RUBRIC, vellumSx } from './oldWorld';
+import { BOOK, headingSx, numberSx, RUBRIC, vellumSx } from './oldWorld';
 
 /** The leaderboards of a day. */
 const BOARDS = ['overall', ...DAILY_MIX_LEVELS] as const;
@@ -99,9 +99,9 @@ export function Leaderboard({
             <Stack
                 direction='row'
                 sx={{
-                    flexWrap: 'wrap',
                     alignItems: 'center',
-                    columnGap: { xs: 2, sm: 2.5 },
+                    // Closer together on the smallest phones, so that the gi fits.
+                    gap: { xs: 'clamp(9px, 14vw - 37px, 16px)', sm: 2.5 },
                     mb: 0.5,
                 }}
             >
@@ -122,34 +122,31 @@ export function Leaderboard({
                         {b === 'overall' ? 'Overall' : LEVEL_TEXT[b].name}
                     </ButtonBase>
                 ))}
-                <Box
-                    component='label'
-                    sx={{
-                        ml: { sm: 'auto' },
-                        // A line of its own on phones.
-                        flexBasis: { xs: '100%', sm: 'auto' },
-                        display: 'flex',
-                        alignItems: 'center',
-                        minHeight: 36,
-                        fontSize: 17,
-                        cursor: 'pointer',
-                    }}
-                >
-                    Dojo members only
-                    <Switch
-                        size='small'
-                        checked={membersOnly}
-                        onChange={(_, checked) => setMembersOnly(checked)}
+                <Tooltip title='Dojo members only'>
+                    <ButtonBase
+                        aria-label='Dojo members only'
+                        aria-pressed={membersOnly}
+                        onClick={() => setMembersOnly(!membersOnly)}
                         sx={{
-                            ml: 0.75,
-                            '& .MuiSwitch-track': { bgcolor: INK },
-                            '& .MuiSwitch-switchBase.Mui-checked': { color: RUBRIC },
-                            '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                                bgcolor: RUBRIC,
-                            },
+                            ml: 'auto',
+                            width: 40,
+                            height: 40,
+                            borderRadius: '50%',
+                            border: '2px solid transparent',
+                            fontSize: 24,
+                            lineHeight: 1,
+                            '& span': { opacity: 0.55, filter: 'grayscale(1)' },
+                            '@media (hover: hover)': { '&:hover span': { opacity: 1 } },
+                            ...(membersOnly && {
+                                borderColor: RUBRIC,
+                                bgcolor: 'rgba(150, 39, 26, 0.12)',
+                                '& span': {},
+                            }),
                         }}
-                    />
-                </Box>
+                    >
+                        <span aria-hidden>🥋</span>
+                    </ButtonBase>
+                </Tooltip>
             </Stack>
             <DayLeaders
                 key={dates[day]}
