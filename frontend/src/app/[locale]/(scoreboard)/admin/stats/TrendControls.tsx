@@ -56,20 +56,39 @@ export function TrendControls({
                     </ToggleButton>
                 ))}
             </ToggleButtonGroup>
-            {who && (
-                <ToggleButtonGroup
-                    size='small'
-                    exclusive
-                    value={who}
-                    onChange={(_, value: Who | null) => value && onWho?.(value)}
-                    aria-label='Members shown'
-                    data-testid='admin-trend-who'
-                >
-                    <ToggleButton value='everyone'>Everyone</ToggleButton>
-                    <ToggleButton value='free'>Free</ToggleButton>
-                    <ToggleButton value='paid'>Paid</ToggleButton>
-                </ToggleButtonGroup>
-            )}
+            {who && <WhoToggle who={who} onWho={(value) => onWho?.(value)} />}
         </Stack>
+    );
+}
+
+/** Switches between everyone, free and paid members. */
+export function WhoToggle({
+    who,
+    onWho,
+    compact,
+}: {
+    who: Who;
+    onWho: (who: Who) => void;
+    /** Smaller, for within a card. */
+    compact?: boolean;
+}) {
+    return (
+        <ToggleButtonGroup
+            size='small'
+            exclusive
+            value={who}
+            onChange={(_, value: Who | null) => value && onWho(value)}
+            aria-label='Members shown'
+            data-testid={compact ? undefined : 'admin-trend-who'}
+            sx={
+                compact
+                    ? { mt: 1, '& .MuiToggleButton-root': { py: 0.25, px: 1.25, fontSize: 12 } }
+                    : undefined
+            }
+        >
+            <ToggleButton value='everyone'>Everyone</ToggleButton>
+            <ToggleButton value='free'>Free</ToggleButton>
+            <ToggleButton value='paid'>Paid</ToggleButton>
+        </ToggleButtonGroup>
     );
 }

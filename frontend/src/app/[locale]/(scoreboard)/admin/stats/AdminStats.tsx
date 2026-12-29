@@ -100,7 +100,7 @@ export function AdminStats() {
                     <Tab value='activity' label='Activity' />
                     <Tab value='journey' label='Member journey' />
                     <Tab value='results' label='Results' />
-                    <Tab value='views' label='Views' />
+                    <Tab value='views' label='Live Classes' />
                     <Tab value='details' label='Details' />
                 </Tabs>
 

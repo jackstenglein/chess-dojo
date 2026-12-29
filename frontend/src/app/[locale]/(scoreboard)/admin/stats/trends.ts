@@ -265,3 +265,9 @@ export function accountsByPeriod(
     }
     return result.reverse();
 }
+
+/**
+ * Puts a chart's tooltip above the plot, in line with the bar or point. At the pointer, where
+ * it goes otherwise, a finger covers it on a phone.
+ */
+export const TOOLTIP_ABOVE = { tooltip: { anchor: 'chart', position: 'top' } } as const;

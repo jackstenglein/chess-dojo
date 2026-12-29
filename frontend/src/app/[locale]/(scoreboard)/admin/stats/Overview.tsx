@@ -49,6 +49,7 @@ import {
     starterTrend,
 } from './statsFormat';
 import { number } from './StatsLayout';
+import { TOOLTIP_ABOVE } from './trends';
 import { useSetting } from './useSetting';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -391,6 +392,7 @@ export function LineCard({
                         grid={{ horizontal: true }}
                         sx={{ '& .MuiChartsGrid-line': { strokeOpacity: 0.35 } }}
                         hideLegend
+                        slotProps={TOOLTIP_ABOVE}
                     />
                 )}
             </CardContent>

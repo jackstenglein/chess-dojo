@@ -20,7 +20,7 @@ import { BarChart, LineChart } from '@mui/x-charts';
 import { ReactNode, useState } from 'react';
 import { formatPeriod, formatPeriodLong, Period } from './statsFormat';
 import { number } from './StatsLayout';
-import { SERIES_COLORS, Trend } from './trends';
+import { SERIES_COLORS, TOOLTIP_ABOVE, Trend } from './trends';
 
 export interface TrendSeries {
     label: string;
@@ -101,6 +101,7 @@ export function TrendCard({
     format = number,
     maximum,
     large,
+    action,
     testId,
 }: {
     title: string;
@@ -121,6 +122,8 @@ export function TrendCard({
     maximum?: number;
     /** Whether the card takes the whole width of the page. */
     large?: boolean;
+    /** Controls of this card alone, above its chart. */
+    action?: ReactNode;
     testId?: string;
 }) {
     const [table, setTable] = useState(false);
@@ -140,6 +143,7 @@ export function TrendCard({
     const shared = {
         height,
         hideLegend: true,
+        slotProps: TOOLTIP_ABOVE,
         // Room for the last date, which is centred under the last bar or point.
         margin: { left: 0, right: 28, top: 12, bottom: 0 },
         grid: { horizontal: true },
@@ -197,6 +201,7 @@ export function TrendCard({
                             {help}
                         </Typography>
                     )}
+                    {action}
                     {series.length > 1 && !table && <Legend series={series} />}
 
                     {empty ? (

@@ -6,10 +6,11 @@ import {
     GetAdminStatsResponse,
 } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import { Alert, Grid, LinearProgress, Stack, Typography } from '@mui/material';
+import { ReactNode, useState } from 'react';
 import { dayBucketLabels, engagementRows, formatPercent, PERIOD_UNITS } from './statsFormat';
 import { number, Section } from './StatsLayout';
 import { RankCard, TrendCard } from './TrendCard';
-import { TrendControls } from './TrendControls';
+import { TrendControls, WhoToggle } from './TrendControls';
 import {
     accountsByPeriod,
     ActivityRow,
@@ -105,6 +106,41 @@ export function ActivityStats({ stats }: { stats: GetAdminStatsResponse }) {
     );
 }
 
+/**
+ * Shows cards that can each be switched between everyone, free and paid members. The switch at
+ * the top of the page sets all of them.
+ */
+function OwnWhoCards<K extends string>({
+    who,
+    cardsFor,
+}: {
+    who: Who;
+    /** Returns the cards by name, for one kind of member and with the switch of the card. */
+    cardsFor: (who: Who, action: ReactNode) => Record<K, ReactNode>;
+}) {
+    const names = Object.keys(cardsFor(who, null)) as K[];
+    return names.map((name) => (
+        <OwnWho key={name} who={who}>
+            {(own, action) => cardsFor(own, action)[name]}
+        </OwnWho>
+    ));
+}
+
+function OwnWho({
+    who,
+    children,
+}: {
+    who: Who;
+    children: (own: Who, action: ReactNode) => ReactNode;
+}) {
+    const [picked, setPicked] = useState({ page: who, own: who });
+    const own = picked.page === who ? picked.own : who;
+    return children(
+        own,
+        <WhoToggle who={own} onWho={(value) => setPicked({ page: who, own: value })} compact />,
+    );
+}
+
 function ActivityCards({
     rows,
     stats,
@@ -119,7 +155,6 @@ function ActivityCards({
     endDay: string;
 }) {
     const window = trendWindow(rows, range, endDay);
-    const tiers = tiersOf(who);
     const unit = PERIOD_UNITS[range.period];
     const shared = {
         keys: window.rows.map((row) => row.key),
@@ -127,110 +162,141 @@ function ActivityCards({
         than: `the ${range.count} ${unit}s before`,
     };
 
-    const total = (list: ActivityRow[], metric: keyof AdminUsageMetrics) =>
-        sum(list.map((row) => sum(tiers.map((tier) => row[tier][metric]))));
-    const series = (value: (row: ActivityRow, tier: TierKey) => number | null) =>
-        tiers.map((tier) => ({
-            ...SERIES[tier],
-            data: window.rows.map((row) => value(row, tier)),
-        }));
-    /** Compares a number worked out over the range with the same over the rows before it. */
-    const trend = (value: (list: ActivityRow[]) => number | null, points = false) =>
-        trendOf(value(window.rows), window.before && value(window.before), points);
-    /** A card for an amount that adds up over the range. */
-    const amount = (
-        metric: keyof AdminUsageMetrics,
-        /** What to divide by, e.g. 60 for hours out of minutes. */
-        by = 1,
-    ) => ({
-        ...shared,
-        value: whole(total(window.rows, metric) / by),
-        unit: rangeName(range),
-        trend: trend((list) => total(list, metric)),
-        series: series((row, tier) => row[tier][metric] / by),
-        format: by === 1 ? whole : oneDecimal,
-    });
+    /** Every card, for one kind of member. */
+    const cardsFor = (shown: Who, action: ReactNode) => {
+        const tiers = tiersOf(shown);
+        const total = (list: ActivityRow[], metric: keyof AdminUsageMetrics) =>
+            sum(list.map((row) => sum(tiers.map((tier) => row[tier][metric]))));
+        const series = (value: (row: ActivityRow, tier: TierKey) => number | null) =>
+            tiers.map((tier) => ({
+                ...SERIES[tier],
+                data: window.rows.map((row) => value(row, tier)),
+            }));
+        /** Compares a number worked out over the range with the same over the rows before it. */
+        const trend = (value: (list: ActivityRow[]) => number | null, points = false) =>
+            trendOf(value(window.rows), window.before && value(window.before), points);
+        /** A card for an amount that adds up over the range. */
+        const amount = (
+            metric: keyof AdminUsageMetrics,
+            /** What to divide by, e.g. 60 for hours out of minutes. */
+            by = 1,
+        ) => ({
+            ...shared,
+            value: whole(total(window.rows, metric) / by),
+            unit: rangeName(range),
+            trend: trend((list) => total(list, metric)),
+            series: series((row, tier) => row[tier][metric] / by),
+            format: by === 1 ? whole : oneDecimal,
+        });
 
-    const accounts = new Map(
-        accountsByPeriod(stats, range.period, new Date(stats.generatedAt), {
-            free: stats.totals.accounts - stats.totals.paying,
-            paid: stats.totals.paying,
-        }).map((row) => [row.key, row]),
-    );
-    const activeShare = (list: ActivityRow[]) =>
-        shareOfAccounts(
-            total(list, 'members'),
-            sum(list.map((row) => sum(tiers.map((tier) => accounts.get(row.key)?.[tier] ?? 0)))),
+        const accounts = new Map(
+            accountsByPeriod(stats, range.period, new Date(stats.generatedAt), {
+                free: stats.totals.accounts - stats.totals.paying,
+                paid: stats.totals.paying,
+            }).map((row) => [row.key, row]),
         );
-    const perMember = (list: ActivityRow[]) => {
-        const members = total(list, 'members');
-        return members > 0 ? total(list, 'minutes') / 60 / members : null;
+        const activeShare = (list: ActivityRow[]) =>
+            shareOfAccounts(
+                total(list, 'members'),
+                sum(
+                    list.map((row) => sum(tiers.map((tier) => accounts.get(row.key)?.[tier] ?? 0))),
+                ),
+            );
+        const perMember = (list: ActivityRow[]) => {
+            const members = total(list, 'members');
+            return members > 0 ? total(list, 'minutes') / 60 / members : null;
+        };
+        const members = (list: ActivityRow[]) => total(list, 'members') / Math.max(1, list.length);
+        const each = perMember(window.rows);
+
+        return {
+            members: (
+                <TrendCard
+                    action={action}
+                    {...shared}
+                    large
+                    title='Active members'
+                    help='Members who logged training at least once.'
+                    value={whole(members(window.rows))}
+                    unit={`a ${unit} on average`}
+                    trend={trend(members)}
+                    series={series((row, tier) => row[tier].members)}
+                    testId='admin-activity-members'
+                />
+            ),
+            share: (
+                <TrendCard
+                    action={action}
+                    {...shared}
+                    title='Share of members who are active'
+                    help='Active members out of all the accounts there were.'
+                    value={formatPercent(activeShare(window.rows))}
+                    unit={`a ${unit}`}
+                    trend={trend(activeShare, true)}
+                    kind='line'
+                    series={series((row, tier) =>
+                        shareOfAccounts(row[tier].members, accounts.get(row.key)?.[tier] ?? 0),
+                    )}
+                    format={(value) => `${oneDecimal(value)}%`}
+                    testId='admin-activity-share'
+                />
+            ),
+            hours: (
+                <TrendCard
+                    action={action}
+                    {...amount('minutes', 60)}
+                    title='Hours trained'
+                    testId='admin-activity-hours'
+                />
+            ),
+            'hours-each': (
+                <TrendCard
+                    action={action}
+                    {...shared}
+                    title='Hours per active member'
+                    value={each === null ? '–' : oneDecimal(each)}
+                    unit={`a ${unit}`}
+                    trend={trend(perMember)}
+                    kind='line'
+                    series={series((row, tier) =>
+                        row[tier].members > 0 ? row[tier].minutes / 60 / row[tier].members : null,
+                    )}
+                    format={oneDecimal}
+                    testId='admin-activity-hours-each'
+                />
+            ),
+            completed: (
+                <TrendCard
+                    action={action}
+                    {...amount('completed')}
+                    title='Tasks completed'
+                    help='Times a task was taken to its full count.'
+                    testId='admin-activity-completed'
+                />
+            ),
+            updates: (
+                <TrendCard
+                    action={action}
+                    {...amount('updates')}
+                    title='Progress updates'
+                    help='Times a member logged progress on a task.'
+                    testId='admin-activity-updates'
+                />
+            ),
+            points: (
+                <TrendCard
+                    action={action}
+                    {...amount('points')}
+                    title='Dojo points earned'
+                    testId='admin-activity-points'
+                />
+            ),
+        };
     };
-    const members = (list: ActivityRow[]) => total(list, 'members') / Math.max(1, list.length);
-    const each = perMember(window.rows);
 
     return (
         <Grid container spacing={2}>
-            <TrendCard
-                {...shared}
-                large
-                title='Active members'
-                help='Members who logged training at least once.'
-                value={whole(members(window.rows))}
-                unit={`a ${unit} on average`}
-                trend={trend(members)}
-                series={series((row, tier) => row[tier].members)}
-                testId='admin-activity-members'
-            />
-            <TrendCard
-                {...shared}
-                title='Share of members who are active'
-                help='Active members out of all the accounts there were.'
-                value={formatPercent(activeShare(window.rows))}
-                unit={`a ${unit}`}
-                trend={trend(activeShare, true)}
-                kind='line'
-                series={series((row, tier) =>
-                    shareOfAccounts(row[tier].members, accounts.get(row.key)?.[tier] ?? 0),
-                )}
-                format={(value) => `${oneDecimal(value)}%`}
-                testId='admin-activity-share'
-            />
-            <TrendCard
-                {...amount('minutes', 60)}
-                title='Hours trained'
-                testId='admin-activity-hours'
-            />
-            <TrendCard
-                {...shared}
-                title='Hours per active member'
-                value={each === null ? '–' : oneDecimal(each)}
-                unit={`a ${unit}`}
-                trend={trend(perMember)}
-                kind='line'
-                series={series((row, tier) =>
-                    row[tier].members > 0 ? row[tier].minutes / 60 / row[tier].members : null,
-                )}
-                format={oneDecimal}
-                testId='admin-activity-hours-each'
-            />
-            <TrendCard
-                {...amount('completed')}
-                title='Tasks completed'
-                help='Times a task was taken to its full count.'
-                testId='admin-activity-completed'
-            />
-            <TrendCard
-                {...amount('updates')}
-                title='Progress updates'
-                help='Times a member logged progress on a task.'
-                testId='admin-activity-updates'
-            />
-            <TrendCard
-                {...amount('points')}
-                title='Dojo points earned'
-                testId='admin-activity-points'
-            />
+            <OwnWhoCards who={who} cardsFor={cardsFor} />
         </Grid>
     );
 }
@@ -249,74 +315,73 @@ function ReturnCards({
         range.period === 'day' ? { ...range, period: 'week', count: 4 } : range;
     const { period } = coarse;
     const unit = PERIOD_UNITS[period];
-    const tiers = tiersOf(who);
     const window: TrendWindow<AdminEngagementRow> = trendWindow(
         engagementRows(engagement, period, 0),
         coarse,
         engagement.endDay,
     );
     type Count = 'active' | 'activeDays' | 'fresh' | 'returning' | 'back' | 'lapsed';
-    const total = (list: AdminEngagementRow[], count: Count) =>
-        sum(list.map((row) => sum(tiers.map((tier) => row[tier][count]))));
-    const trend = (value: (list: AdminEngagementRow[]) => number | null, points = false) =>
-        trendOf(value(window.rows), window.before && value(window.before), points);
-    const series = (value: (row: AdminEngagementRow, tier: TierKey) => number | null) =>
-        tiers.map((tier) => ({
-            ...SERIES[tier],
-            data: window.rows.map((row) => value(row, tier)),
-        }));
-    const shared = {
-        keys: window.rows.map((row) => row.key),
-        period,
-        than: `the ${coarse.count} ${unit}s before`,
-    };
-    const amount = (count: Count) => ({
-        ...shared,
-        value: number(total(window.rows, count)),
-        unit: rangeName(coarse),
-        trend: trend((list) => total(list, count)),
-        series: series((row, tier) => row[tier][count]),
-    });
+    /** Every card, for one kind of member. */
+    const cardsFor = (shown: Who, action: ReactNode) => {
+        const tiers = tiersOf(shown);
+        const total = (list: AdminEngagementRow[], count: Count) =>
+            sum(list.map((row) => sum(tiers.map((tier) => row[tier][count]))));
+        const trend = (value: (list: AdminEngagementRow[]) => number | null, points = false) =>
+            trendOf(value(window.rows), window.before && value(window.before), points);
+        const series = (value: (row: AdminEngagementRow, tier: TierKey) => number | null) =>
+            tiers.map((tier) => ({
+                ...SERIES[tier],
+                data: window.rows.map((row) => value(row, tier)),
+            }));
+        const shared = {
+            keys: window.rows.map((row) => row.key),
+            period,
+            than: `the ${coarse.count} ${unit}s before`,
+        };
+        const amount = (count: Count) => ({
+            ...shared,
+            value: number(total(window.rows, count)),
+            unit: rangeName(coarse),
+            trend: trend((list) => total(list, count)),
+            series: series((row, tier) => row[tier][count]),
+        });
 
-    const daysEach = (list: AdminEngagementRow[]) => {
-        const active = total(list, 'active');
-        return active > 0 ? total(list, 'activeDays') / active : null;
-    };
-    const cameBack = (list: AdminEngagementRow[]) => {
-        const returning = total(list, 'returning');
-        return shareOf(returning, returning + total(list, 'lapsed'));
-    };
-    const days = daysEach(window.rows);
+        const daysEach = (list: AdminEngagementRow[]) => {
+            const active = total(list, 'active');
+            return active > 0 ? total(list, 'activeDays') / active : null;
+        };
+        const cameBack = (list: AdminEngagementRow[]) => {
+            const returning = total(list, 'returning');
+            return shareOf(returning, returning + total(list, 'lapsed'));
+        };
+        const days = daysEach(window.rows);
 
-    const active = total(window.rows, 'active');
-    const buckets = dayBucketLabels(period).map((label, i) => {
-        const members = sum(
-            window.rows.map((row) => sum(tiers.map((tier) => row[tier].days[i] ?? 0))),
-        );
-        const share = shareOf(members, active);
-        return { label, value: share ?? 0, text: formatPercent(share) };
-    });
+        const active = total(window.rows, 'active');
+        const buckets = dayBucketLabels(period).map((label, i) => {
+            const members = sum(
+                window.rows.map((row) => sum(tiers.map((tier) => row[tier].days[i] ?? 0))),
+            );
+            const share = shareOf(members, active);
+            return { label, value: share ?? 0, text: formatPercent(share) };
+        });
 
-    // The newest months have nothing to show until everyone in them had a full week.
-    const months = engagement.retention
-        .filter((row) => row.free.active[0] !== null)
-        .slice(range.period === 'month' ? -range.count : -6);
-    /** The share of a month's sign-ups who trained in a stretch after signing up. */
-    const kept = (list: typeof months, w: number) => {
-        const known = list.filter((row) => tiers.every((tier) => row[tier].active[w] !== null));
-        return shareOf(
-            sum(known.map((row) => sum(tiers.map((tier) => row[tier].active[w] ?? 0)))),
-            sum(known.map((row) => sum(tiers.map((tier) => row[tier].members)))),
-        );
-    };
+        // The newest months have nothing to show until everyone in them had a full week.
+        const months = engagement.retention
+            .filter((row) => row.free.active[0] !== null)
+            .slice(range.period === 'month' ? -range.count : -6);
+        /** The share of a month's sign-ups who trained in a stretch after signing up. */
+        const kept = (list: typeof months, w: number) => {
+            const known = list.filter((row) => tiers.every((tier) => row[tier].active[w] !== null));
+            return shareOf(
+                sum(known.map((row) => sum(tiers.map((tier) => row[tier].active[w] ?? 0)))),
+                sum(known.map((row) => sum(tiers.map((tier) => row[tier].members)))),
+            );
+        };
 
-    return (
-        <Section
-            title='Do members come back?'
-            subtitle={range.period === 'day' ? 'By week, whichever range is picked.' : undefined}
-        >
-            <Grid container spacing={2}>
+        return {
+            'came-back': (
                 <TrendCard
+                    action={action}
                     {...shared}
                     title={`Came back the next ${unit}`}
                     help={`Of the members active in one ${unit}, how many were active in the next.`}
@@ -329,7 +394,10 @@ function ReturnCards({
                     format={(value) => `${oneDecimal(value)}%`}
                     testId='admin-activity-came-back'
                 />
+            ),
+            days: (
                 <TrendCard
+                    action={action}
                     {...shared}
                     title='Training days per active member'
                     value={days === null ? '–' : oneDecimal(days)}
@@ -342,32 +410,47 @@ function ReturnCards({
                     format={oneDecimal}
                     testId='admin-activity-days'
                 />
+            ),
+            fresh: (
                 <TrendCard
+                    action={action}
                     {...amount('fresh')}
                     title='Trained for the first time'
                     testId='admin-activity-fresh'
                 />
+            ),
+            back: (
                 <TrendCard
+                    action={action}
                     {...amount('back')}
                     title='Returned after a break'
                     help={`Trained before, but not in the ${unit} before.`}
                     testId='admin-activity-back'
                 />
+            ),
+            lapsed: (
                 <TrendCard
+                    action={action}
                     {...amount('lapsed')}
                     title='Stopped training'
                     help={`Active in one ${unit} and not in the next.`}
                     lowerIsBetter
                     testId='admin-activity-lapsed'
                 />
+            ),
+            buckets: (
                 <RankCard
+                    action={action}
                     title={`How many days they train in a ${unit}`}
                     help={`Share of active members, ${rangeName(coarse)}.`}
                     rows={buckets}
                     maximum={100}
                     testId='admin-activity-buckets'
                 />
+            ),
+            retention: (
                 <TrendCard
+                    action={action}
                     large
                     title='Still training after signing up'
                     help='By sign-up month: the share who trained in their first week, and in later months. Newer months stop where that time has not passed yet.'
@@ -384,6 +467,17 @@ function ReturnCards({
                     format={(value) => `${oneDecimal(value)}%`}
                     testId='admin-activity-retention'
                 />
+            ),
+        };
+    };
+
+    return (
+        <Section
+            title='Do members come back?'
+            subtitle={range.period === 'day' ? 'By week, whichever range is picked.' : undefined}
+        >
+            <Grid container spacing={2}>
+                <OwnWhoCards who={who} cardsFor={cardsFor} />
             </Grid>
         </Section>
     );
