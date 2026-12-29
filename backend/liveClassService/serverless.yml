@@ -156,6 +156,25 @@ functions:
           - dynamodb:UpdateItem
         Resource: !GetAtt LiveClassesTable.Arn
 
+  viewRecording:
+    handler: viewRecording.handler
+    events:
+      - httpApi:
+          path: /live-classes/recording/view
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LiveClassesTable.Arn
+
   getViews:
     handler: admin/getViews.handler
     timeout: 29
