@@ -24,8 +24,8 @@ describe('ProfileAdminTab admin role', () => {
     afterEach(cleanup);
 
     it('makes a member a junior admin and takes the role back', async () => {
-        api.putAdminRoles.mockImplementation((username: string, isJuniorAdmin: boolean) =>
-            Promise.resolve({ data: { username, isAdmin: false, isJuniorAdmin } }),
+        api.putAdminRoles.mockImplementation((username: string, roles: object) =>
+            Promise.resolve({ data: { username, isAdmin: false, ...roles } }),
         );
         await show({ username: 'mahe', isAdmin: false });
         const toggle = () => screen.getByRole<HTMLInputElement>('switch', { name: 'Junior admin' });
@@ -33,11 +33,11 @@ describe('ProfileAdminTab admin role', () => {
 
         fireEvent.click(toggle());
         await waitFor(() => expect(toggle().checked).toBe(true));
-        expect(api.putAdminRoles).toHaveBeenLastCalledWith('mahe', true);
+        expect(api.putAdminRoles).toHaveBeenLastCalledWith('mahe', { isJuniorAdmin: true });
 
         fireEvent.click(toggle());
         await waitFor(() => expect(toggle().checked).toBe(false));
-        expect(api.putAdminRoles).toHaveBeenLastCalledWith('mahe', false);
+        expect(api.putAdminRoles).toHaveBeenLastCalledWith('mahe', { isJuniorAdmin: false });
     });
 
     it('stays off when saving fails', async () => {
