@@ -71,6 +71,7 @@ vi.mock('./boardTools/underboard/Underboard', () => ({
         hidden,
         onReveal,
         onResize,
+        resizeData,
         ref,
     }: {
         tabs: unknown[];
@@ -83,6 +84,7 @@ vi.mock('./boardTools/underboard/Underboard', () => ({
         hidden?: boolean;
         onReveal?: () => void;
         onResize: (width: number, height: number) => void;
+        resizeData: { width: number; height: number };
         ref?: Ref<UnderboardApi>;
     }) {
         useImperativeHandle(ref, () => ({
@@ -100,6 +102,8 @@ vi.mock('./boardTools/underboard/Underboard', () => ({
                 data-button-test-id-prefix={buttonTestIdPrefix}
                 data-has-header={header ? 'true' : 'false'}
                 data-side-panel-tabs={sidePanelTabs?.length ?? 0}
+                data-width={resizeData.width}
+                data-height={resizeData.height}
                 style={{ display: hidden ? 'none' : undefined }}
             >
                 <input aria-label={`${buttonTestIdPrefix || 'left-'}draft`} />
@@ -213,6 +217,24 @@ describe('ResizableContainer side panels', () => {
         unmount();
         render(board());
         expect(screen.getByRole('button', { name: 'Hide player bars and controls' })).toBeVisible();
+    });
+
+    it('makes the right panel as tall as the left one, however small the board is', () => {
+        render(board());
+        const [left, right] = screen.getAllByTestId('underboard-panel');
+        expect(right.dataset.height).toBe(left.dataset.height);
+        fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+        expect(right.dataset.height).toBe(left.dataset.height);
+    });
+
+    it('gives the panels the width a smaller board frees', () => {
+        render(board());
+        const panels = screen.getAllByTestId('underboard-panel');
+        const widths = () => panels.map((panel) => Number(panel.dataset.width));
+        const before = widths();
+        const freed = Number(screen.getByTestId('board-area').dataset.width) - 300;
+        fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+        widths().forEach((width, i) => expect(width).toBeCloseTo(before[i] + freed / 2));
     });
 
     it('restores the normal layout for a resized window without enabling absent headers', () => {
@@ -352,5 +374,50 @@ describe('ResizableContainer side panels', () => {
         expect(panels[1]).toHaveAttribute('data-has-header', 'true');
         expect(panels[1]).toHaveAttribute('data-side-panel-tabs', '2');
         expect(screen.queryByTestId('dedicated-pgn-panel')).not.toBeInTheDocument();
+    });
+
+    describe('remembered sizes', () => {
+        const container = (prefix?: string) => (
+            <div id='resize-container'>
+                <ResizableContainer
+                    allowPanelHiding
+                    underboardTabs={[DefaultUnderboardTab.Explorer]}
+                    rightTabs={[DefaultUnderboardTab.PgnText]}
+                    tabStorageKeyPrefix={prefix}
+                    onInitialize={vi.fn()}
+                />
+            </div>
+        );
+        const boardWidth = () => Number(screen.getByTestId('board-area').dataset.width);
+
+        beforeEach(() => localStorage.clear());
+        afterEach(() => localStorage.clear());
+
+        it('keeps a dragged size after a window resize and a reload', () => {
+            const view = render(container('analysis'));
+            expect(boardWidth()).toBeGreaterThan(300);
+            fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+            expect(boardWidth()).toBe(300);
+            fireEvent(window, new Event('resize'));
+            expect(boardWidth()).toBe(300);
+            view.unmount();
+            render(container('analysis'));
+            expect(boardWidth()).toBe(300);
+        });
+
+        it('saves nothing until something is dragged', () => {
+            render(container('analysis'));
+            fireEvent(window, new Event('resize'));
+            expect(localStorage.getItem('analysis.panelSizes')).toBeNull();
+        });
+
+        it('does not remember sizes on boards without a storage key', () => {
+            render(container());
+            const initial = boardWidth();
+            fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+            fireEvent(window, new Event('resize'));
+            expect(boardWidth()).toBe(initial);
+            expect(localStorage.length).toBe(0);
+        });
     });
 });

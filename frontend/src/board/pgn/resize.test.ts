@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+    applyChosenSizes,
     getBarsHiddenSizes,
+    getChosenSizes,
     getNewSizes,
     getSizes,
+    loadChosenSizes,
+    resizeBoard,
     resizeSidePanel,
     RESTORE_GUTTER_WIDTH,
+    saveChosenSizes,
+    type AreaSizes,
 } from './resize';
 
 const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
@@ -209,17 +215,105 @@ it('keeps side panels tall and grows the board when panel width is freed', () =>
     expect(resized.board.height).toBeLessThanOrEqual(resized.board.maxHeight);
 });
 
-it('uses the available vertical space for the board when side panels can fit', () => {
-    Object.defineProperty(window, 'innerHeight', {
-        configurable: true,
-        writable: true,
-        value: 1000,
+describe('starting sizes with side panels', () => {
+    const options = { showPanelControls: true };
+
+    it.each([
+        [960, 1300],
+        [1100, 1300],
+        [1280, 1400],
+        [1440, 1400],
+        [2560, 2000],
+    ])('gives the board at most 40%% of a tall %ix%i window', (width, height) => {
+        window.innerHeight = height;
+        const { board, underboard, pgn, availableWidth } = getSizes(width, true, false, options);
+        expect(board.width).toBeLessThanOrEqual(availableWidth * 0.4 + 0.001);
+        expect(underboard.width).toBeCloseTo(pgn.width);
+        expect(underboard.width + board.width + pgn.width).toBeCloseTo(availableWidth);
     });
-    const sizes = getSizes(1800, true, false, { showPanelControls: true });
-    expect(sizes.board.height).toBe(sizes.board.maxHeight);
-    expect(sizes.board.width).toBe(sizes.board.height);
-    expect(sizes.underboard.width).toBeGreaterThanOrEqual(100);
-    expect(sizes.pgn.width).toBeGreaterThanOrEqual(100);
+
+    it('lets the board be dragged bigger, until the panels are 260px', () => {
+        window.innerHeight = 1400;
+        const start = getNewSizes(getSizes(1280, true, false, options), false, options);
+        expect(start.board.maxWidth).toBeCloseTo(start.availableWidth - 520);
+    });
+});
+
+describe('resizing the board', () => {
+    const options = { showPanelControls: true };
+    const both = { underboard: true, pgn: true };
+
+    function start() {
+        window.innerHeight = 1400;
+        return getNewSizes(getSizes(1440, true, false, options), false, options);
+    }
+
+    it('shares the freed width between the panels, and takes it back evenly', () => {
+        const before = start();
+        let sizes = before;
+        for (let step = 1; step <= 10; step++) {
+            sizes = resizeBoard(sizes, before.board.width - step * 10, both, false, options);
+        }
+        expect(sizes.board.width).toBeCloseTo(before.board.width - 100);
+        expect(sizes.underboard.width).toBeCloseTo(before.underboard.width + 50);
+        expect(sizes.pgn.width).toBeCloseTo(before.pgn.width + 50);
+        sizes = resizeBoard(sizes, before.board.width, both, false, options);
+        expect(sizes.underboard.width).toBeCloseTo(before.underboard.width);
+        expect(sizes.pgn.width).toBeCloseTo(before.pgn.width);
+    });
+
+    it('gives all of it to the only visible panel, and none to hidden ones', () => {
+        const before = start();
+        const size = before.board.width - 100;
+        const rightOnly = resizeBoard(
+            before,
+            size,
+            { underboard: false, pgn: true },
+            false,
+            options,
+        );
+        expect(rightOnly.pgn.width).toBeCloseTo(before.pgn.width + 100);
+        expect(rightOnly.underboard.width).toBe(before.underboard.width);
+        const neither = resizeBoard(
+            before,
+            size,
+            { underboard: false, pgn: false },
+            false,
+            options,
+        );
+        expect(neither.pgn.width).toBe(before.pgn.width);
+        expect(neither.underboard.width).toBe(before.underboard.width);
+    });
+
+    it('takes the rest from the wider panel once the other is at its minimum', () => {
+        const before = start();
+        const uneven = {
+            ...before,
+            underboard: { ...before.underboard, width: 270 },
+            pgn: { ...before.pgn, width: before.availableWidth - before.board.width - 270 },
+        };
+        const sizes = resizeBoard(uneven, before.board.width + 100, both, false, options);
+        expect(sizes.underboard.width).toBeCloseTo(260);
+        expect(sizes.pgn.width).toBeCloseTo(uneven.pgn.width - 90);
+    });
+
+    it('leaves the panels of boards without panel controls alone', () => {
+        window.innerHeight = 1400;
+        const before = getSizes(1440, true, false);
+        const sizes = resizeBoard(before, before.board.width - 100, both);
+        expect(sizes.pgn.width).toBe(before.pgn.width);
+        expect(sizes.underboard.width).toBe(before.underboard.width);
+    });
+
+    it('widens a panel into the board, never making the board smaller than its minimum', () => {
+        const before = start();
+        const wider = resizeSidePanel(before, 'pgn', before.pgn.width + 60, false, options);
+        expect(wider.pgn.width).toBeCloseTo(before.pgn.width + 60);
+        expect(wider.board.width).toBeCloseTo(before.board.width - 60);
+        expect(wider.underboard.width).toBe(before.underboard.width);
+        const widest = resizeSidePanel(before, 'pgn', before.pgn.maxWidth, false, options);
+        expect(widest.board.width).toBeCloseTo(before.board.minWidth);
+    });
 });
 
 describe('dragging a side panel after making the board smaller', () => {
@@ -307,5 +401,112 @@ describe('large board layout', () => {
         expect(getSizes(500, true, true, { showPgn: true, largeBoard: true })).toEqual(
             getSizes(500, true, true, { showPgn: true }),
         );
+    });
+});
+
+describe('remembering dragged widths', () => {
+    const options = { showPanelControls: true };
+
+    beforeEach(() => {
+        localStorage.clear();
+        Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            writable: true,
+            value: 900,
+        });
+    });
+
+    const fresh = (width: number) =>
+        getNewSizes(getSizes(width, true, false, options), false, options);
+
+    const bothVisible = { underboard: true, pgn: true };
+
+    const widths = (sizes: AreaSizes) =>
+        [sizes.underboard.width, sizes.board.width, sizes.pgn.width].map(Math.round);
+
+    /** A 1440px window with a smaller board and a wider right panel. */
+    function dragged() {
+        const start = fresh(1440);
+        const small = getNewSizes(
+            { ...start, board: { ...start.board, width: 500, height: 500 } },
+            false,
+            options,
+        );
+        return resizeSidePanel(small, 'pgn', small.pgn.width + 60, false, options);
+    }
+
+    function choose(sizes: AreaSizes) {
+        const chosen = getChosenSizes(sizes);
+        if (!chosen) throw new Error('Expected widths to remember');
+        return chosen;
+    }
+
+    it('restores the same widths in the same window', () => {
+        const sizes = dragged();
+        const restored = applyChosenSizes(fresh(1440), choose(sizes), false, options);
+        expect(widths(restored)).toEqual(widths(sizes));
+        expect(restored.board.height).toBe(restored.board.width);
+        expect(restored.pgn.maxWidth).toBeCloseTo(sizes.pgn.maxWidth);
+    });
+
+    for (const width of [900, 1000, 1200, 1439]) {
+        it(`fits in a ${width}px window with usable panels`, () => {
+            const restored = applyChosenSizes(fresh(width), choose(dragged()), false, options);
+            const { underboard, board, pgn, availableWidth } = restored;
+            expect(underboard.width + board.width + pgn.width).toBeLessThanOrEqual(
+                availableWidth + 0.01,
+            );
+            expect(underboard.width).toBeGreaterThanOrEqual(underboard.minWidth);
+            expect(pgn.width).toBeGreaterThanOrEqual(pgn.minWidth);
+            expect(board.width).toBeGreaterThanOrEqual(board.minWidth);
+        });
+    }
+
+    it('keeps the proportions in a bigger window', () => {
+        window.innerHeight = 1400;
+        const sizes = dragged();
+        const restored = applyChosenSizes(fresh(1900), choose(sizes), false, options);
+        const share = (s: AreaSizes) =>
+            [s.underboard, s.board, s.pgn].map((area) => area.width / s.availableWidth);
+        share(restored).forEach((value, i) => expect(value).toBeCloseTo(share(sizes)[i]));
+    });
+
+    it('gives the panels the width of a board too tall for the window', () => {
+        window.innerHeight = 1400;
+        const chosen = choose(resizeBoard(fresh(1440), 800, bothVisible, false, options));
+        window.innerHeight = 700;
+        const { underboard, board, pgn, availableWidth } = applyChosenSizes(
+            fresh(1440),
+            chosen,
+            false,
+            options,
+        );
+        expect(board.width).toBeLessThan(500);
+        expect(underboard.width + board.width + pgn.width).toBeCloseTo(availableWidth);
+    });
+
+    it('leaves phone and tablet layouts alone', () => {
+        for (const width of [390, 700]) {
+            const sizes = fresh(width);
+            expect(getChosenSizes(sizes)).toBeNull();
+            expect(applyChosenSizes(sizes, choose(dragged()), false, options)).toBe(sizes);
+        }
+    });
+
+    it('stores widths and ignores unusable ones', () => {
+        const chosen = choose(dragged());
+        saveChosenSizes('test.panelSizes', chosen);
+        expect(loadChosenSizes('test.panelSizes')).toEqual(chosen);
+        expect(loadChosenSizes('missing')).toBeNull();
+        for (const bad of [
+            '{',
+            '5',
+            '{}',
+            '{"availableWidth":0,"board":1,"underboard":1,"pgn":1}',
+            '{"availableWidth":900,"board":null,"underboard":1,"pgn":1}',
+        ]) {
+            localStorage.setItem('test.panelSizes', bad);
+            expect(loadChosenSizes('test.panelSizes')).toBeNull();
+        }
     });
 });
