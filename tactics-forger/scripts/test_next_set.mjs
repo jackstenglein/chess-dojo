@@ -10,7 +10,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const block = app.match(/\/\/ ---- Next set \(scripts\/test_next_set\.mjs\) -- begin[\s\S]*?\/\/ ---- Next set -- end/);
 if (!block) throw new Error('Next set block not found in app.js');
-const { setBands, startBand, placeAfter, themeTurn } = new Function(`${block[0]}\nreturn { setBands, startBand, placeAfter, themeTurn };`)();
+const { setBands, startBand, placeAfter, themeTurn, topSets, topDone, fromTop } = new Function(`${block[0]}\nreturn { setBands, startBand, placeAfter, themeTurn, topSets, topDone, fromTop };`)();
 
 const PASS = 8;
 // 400-2400 in 50-point stages of 5 sets. Rated 1500: starts at 1300-1350 (stage 19, sets 90-94).
@@ -35,6 +35,19 @@ assert.equal(after(150, 3), 90, 'bad miss far above your start: back to your sta
 assert.equal(after(90, 6, [85, 86, 87, 88, 89]), 80, 'the easier stage is finished: the one below');
 assert.equal(after(0, 3), 1, 'miss at the bottom: another set there');
 assert.equal(after(0, 3, [1, 2, 3, 4]), 0, 'nothing easier: stay (the next playable set is found from here)');
+
+// The hardest sets: 20, or half of a short ladder, in order; then the 20 below them.
+const stars = (list) => ({ stars: Object.fromEntries(list.map((f) => [f, 1])) });
+const span = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
+const next = (total, done) => fromTop(total, (f) => !done.includes(f));
+assert.equal(next(100, [99]), 80);
+assert.equal(next(100, [80, 81, 99]), 82);
+assert.equal(next(100, span(80, 100)), 60, 'cleared: older sets are still offered, the harder ones first');
+assert.equal(next(9, [8]), 4, 'a 9-set ladder: its top 5, not back to the first set');
+assert.equal(next(9, span(0, 9)), -1);
+assert.equal(topDone(stars(span(80, 100)), 100), true);
+assert.equal(topDone(stars(span(81, 100)), 100), false);
+assert.equal(topDone(undefined, 100), false);
 
 // Turns: never the same theme twice in a row, everything comes up, the weakest about twice as often.
 const play = (keys, value, n) => {
