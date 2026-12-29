@@ -34,6 +34,7 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDay, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
+import { GuestResults } from './GuestResults';
 import {
     checkGuestAnswers,
     getGuestAnswers,
@@ -206,6 +207,9 @@ function Home({ today }: { today: string }) {
     const shown = dates.at(day);
     const past = dates.slice(1);
     const [guestSets] = useState(() => getGuestRecords(dates));
+    /** Changes to load the leaderboard again, once the visitor's earlier sets are on it. */
+    const [listed, setListed] = useState(0);
+    const onListed = useCallback(() => setListed((n) => n + 1), []);
 
     useEffect(() => {
         if (!signedIn) return;
@@ -307,7 +311,10 @@ function Home({ today }: { today: string }) {
                         />
                     ))}
                 </Box>
-                {dates.length > 0 && <Leaderboard dates={dates} day={day} onDay={setDay} />}
+                {!signedIn && <GuestResults onListed={onListed} />}
+                {dates.length > 0 && (
+                    <Leaderboard key={listed} dates={dates} day={day} onDay={setDay} />
+                )}
             </Stack>
 
             {lifetime && lifetime.sets > 0 && <Lifetime lifetime={lifetime} />}

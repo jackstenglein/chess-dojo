@@ -44,7 +44,8 @@ const NAME_KEY = 'daily-mix-guest-name';
 /** Returns the name the visitor gave, or nothing if they have not been asked yet. */
 export function getGuestName(): string {
     try {
-        return localStorage.getItem(NAME_KEY) ?? '';
+        // It used to be kept only until the tab is closed.
+        return localStorage.getItem(NAME_KEY) ?? sessionStorage.getItem(NAME_KEY) ?? '';
     } catch {
         return '';
     }
@@ -98,14 +99,55 @@ export async function checkGuestAnswers(
     if (username) {
         try {
             localStorage.setItem(USERNAME_KEY, username);
+            localStorage.setItem(LISTED_KEY, JSON.stringify([...listedSets(), keyOf(request)]));
         } catch {
-            // Only their row on the leaderboard is not marked.
+            // Their row on the leaderboard is not marked, and the set is sent again next time.
         }
     }
     return response;
 }
 
 const USERNAME_KEY = 'daily-mix-guest-username';
+const LISTED_KEY = 'daily-mix-guest-listed';
+
+/** Returns the keys of the visitor's sets that are on the leaderboard. */
+function listedSets(): string[] {
+    try {
+        return JSON.parse(localStorage.getItem(LISTED_KEY) ?? '[]') as string[];
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Returns the visitor's finished sets that are not on the leaderboard, such as those from before
+ * visitors were listed.
+ */
+export function unlistedGuestSets(): GetDailyMixSetRequest[] {
+    const listed = listedSets();
+    return listGuestSets().filter(
+        (set) => !listed.includes(keyOf(set)) && getGuestAnswers(set).length >= DAILY_MIX_SIZE,
+    );
+}
+
+/** Returns whether the visitor has given a name that can be on the leaderboard. */
+export const hasListableName = () => visitorNameSchema.safeParse(getGuestName()).success;
+
+let listing: Promise<void> | undefined;
+
+/**
+ * Puts all finished sets of the visitor on the leaderboard, under the name they gave. What can't
+ * be sent is tried again on the next visit.
+ */
+export function listGuestResults(): Promise<void> {
+    listing ??= (async () => {
+        // One after the other, as the first one makes the visitor's id.
+        for (const set of unlistedGuestSets()) {
+            await checkGuestAnswers(set, getGuestAnswers(set)).catch(() => undefined);
+        }
+    })().finally(() => (listing = undefined));
+    return listing;
+}
 
 /** Returns the username that the visitor has on the leaderboard, if they are on it. */
 export function getGuestUsername(): string | undefined {
