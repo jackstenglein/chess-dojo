@@ -46,6 +46,7 @@ import {
     Period,
     PERIOD_UNITS,
     periodOf,
+    starterTrend,
 } from './statsFormat';
 import { number } from './StatsLayout';
 import { useSetting } from './useSetting';
@@ -1301,6 +1302,7 @@ const STARTER_METRICS = {
     percent: 'Average completion %',
     started: 'Started %',
 };
+const TREND_COLORS = { up: 'success.main', down: 'error.main', flat: 'text.primary' };
 const STARTER_TIERS = [
     { key: 'free', label: 'Free', color: FREE_COLOR },
     { key: 'paid', label: 'Paid', color: TIER_INFO.BASIC.color },
@@ -1343,6 +1345,11 @@ function StarterProgressCard({
     const launch = formatPeriodLong(progress.firstDay, 'day');
     const last = length - 1;
 
+    const trend = starterTrend(
+        picked.free.tasks.map((n, i) => n + picked.paid.tasks[i]),
+        picked.free.started.map((n, i) => n + picked.paid.started[i]),
+    );
+
     const lines: Line[] = STARTER_TIERS.map((tier) => {
         const { members, started, percentSum, tasks } = picked[tier.key];
         if (metric === 'tasks') {
@@ -1384,13 +1391,27 @@ function StarterProgressCard({
             whole={metric === 'tasks'}
             lines={lines}
             headline={
-                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                    {metric === 'tasks'
-                        ? range.days === 0 || range.days >= length
-                            ? 'Since the launch:'
-                            : `In ${range.name}:`
-                        : 'Now:'}
-                </Typography>
+                <>
+                    {trend && (
+                        <Box sx={{ width: 1 }} data-testid='admin-overview-starter-trend'>
+                            <Typography
+                                sx={{ fontWeight: 'bold', color: TREND_COLORS[trend.direction] }}
+                            >
+                                {trend.title}
+                            </Typography>
+                            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                                {trend.detail}
+                            </Typography>
+                        </Box>
+                    )}
+                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                        {metric === 'tasks'
+                            ? range.days === 0 || range.days >= length
+                                ? 'Since the launch:'
+                                : `In ${range.name}:`
+                            : 'Now:'}
+                    </Typography>
+                </>
             }
             action={
                 <PlanFilters
