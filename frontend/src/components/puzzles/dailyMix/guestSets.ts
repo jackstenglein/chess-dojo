@@ -1,5 +1,6 @@
-import { answerDailyMix } from '@/api/dojoDrillsApi';
+import { answerDailyMix, checkDailyMix } from '@/api/dojoDrillsApi';
 import {
+    CheckDailyMixRequest,
     DAILY_MIX_LEVELS,
     DAILY_MIX_SIZE,
     DailyMixRecord,
@@ -8,8 +9,9 @@ import {
     GetDailyMixSetRequest,
     getDailyMixSetSchema,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
+import { visitorNameSchema } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixName';
 import { openStreakDays } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixStreak';
-import { isAxiosError } from 'axios';
+import { AxiosResponse, isAxiosError } from 'axios';
 
 type Answers = DailyMixSet['answers'];
 
@@ -42,7 +44,7 @@ const NAME_KEY = 'daily-mix-guest-name';
 /** Returns the name the visitor gave, or nothing if they have not been asked yet. */
 export function getGuestName(): string {
     try {
-        return sessionStorage.getItem(NAME_KEY) ?? '';
+        return localStorage.getItem(NAME_KEY) ?? '';
     } catch {
         return '';
     }
@@ -50,9 +52,67 @@ export function getGuestName(): string {
 
 export function setGuestName(name: string) {
     try {
-        sessionStorage.setItem(NAME_KEY, name);
+        localStorage.setItem(NAME_KEY, name);
     } catch {
         // As with the answers, they are only asked again.
+    }
+}
+
+const ID_KEY = 'daily-mix-guest-id';
+
+/** Returns the secret id that the visitor's results are saved under, if they have any. */
+function getGuestId(): string | undefined {
+    try {
+        return localStorage.getItem(ID_KEY) ?? undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Judges the visitor's answers so far. If they finish the set, it goes on the leaderboard under
+ * the name they gave.
+ */
+export async function checkGuestAnswers(
+    { date, level }: GetDailyMixSetRequest,
+    answers: Pick<Answers[number], 'move' | 'ms'>[],
+): Promise<AxiosResponse<DailyMixSet>> {
+    const request: CheckDailyMixRequest = {
+        date,
+        level,
+        answers: answers.map(({ move, ms }) => ({ move, ms })),
+    };
+    const name = visitorNameSchema.safeParse(getGuestName());
+    if (name.success) {
+        try {
+            const id = getGuestId() ?? crypto.randomUUID();
+            localStorage.setItem(ID_KEY, id);
+            request.visitor = { id, name: name.data };
+            request.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        } catch {
+            // Without a place to keep the id, every set would be listed as someone else's.
+        }
+    }
+    const response = await checkDailyMix(request);
+    const username = response.data.review?.visitor;
+    if (username) {
+        try {
+            localStorage.setItem(USERNAME_KEY, username);
+        } catch {
+            // Only their row on the leaderboard is not marked.
+        }
+    }
+    return response;
+}
+
+const USERNAME_KEY = 'daily-mix-guest-username';
+
+/** Returns the username that the visitor has on the leaderboard, if they are on it. */
+export function getGuestUsername(): string | undefined {
+    try {
+        return localStorage.getItem(USERNAME_KEY) ?? undefined;
+    } catch {
+        return undefined;
     }
 }
 
@@ -95,11 +155,12 @@ export const hasGuestSets = () => listGuestSets().length > 0;
 async function keepSet(set: GetDailyMixSetRequest) {
     const answers = getGuestAnswers(set);
     const { timeZone: timezone } = Intl.DateTimeFormat().resolvedOptions();
+    const visitorId = getGuestId();
     let saved: Answers = [];
     for (const [index, { move, ms }] of answers.entries()) {
         // Saved before, if this was interrupted, or filled in as the time was up.
         if (index < saved.length) continue;
-        const { data } = await answerDailyMix({ ...set, index, move, ms, timezone });
+        const { data } = await answerDailyMix({ ...set, index, move, ms, timezone, visitorId });
         saved = data.answers;
         // The member has already played this set, and that result stays.
         if (saved.some((answer, i) => answer.move !== answers[i]?.move)) return;

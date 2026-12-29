@@ -1,7 +1,7 @@
 'use client';
 
 import { useApi } from '@/api/Api';
-import { checkDailyMix, getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
+import { getDailyMixHistory, getDailyMixSet } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
@@ -35,6 +35,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatDay, LEVEL_TEXT } from './dailyMixText';
 import { DayPicker } from './DayPicker';
 import {
+    checkGuestAnswers,
     getGuestAnswers,
     getGuestRecords,
     guestStreakDays,
@@ -73,8 +74,8 @@ const setHref = ({ date, level }: GetDailyMixSetRequest) => `/daily?date=${date}
 
 /**
  * Daily Mix: three sets of 8 puzzles every day, half tactical and half positional. Which is
- * which is only shown once a set is finished. Everyone can play, but only members' answers are
- * saved and count for the leaderboard. ?date=2026-12-27&level=easy opens a set.
+ * which is only shown once a set is finished. Everyone can play and be on the leaderboard, but only
+ * members have a history. ?date=2026-12-27&level=easy opens a set.
  */
 export function DailyMixPage() {
     const { status } = useAuth();
@@ -135,11 +136,7 @@ function SetView({ date, level }: GetDailyMixSetRequest) {
         onStart();
         const load = signedIn
             ? getDailyMixSet({ date, level })
-            : checkDailyMix({
-                  date,
-                  level,
-                  answers: getGuestAnswers({ date, level }).map(({ move, ms }) => ({ move, ms })),
-              });
+            : checkGuestAnswers({ date, level }, getGuestAnswers({ date, level }));
         load.then(({ data }) => {
             setSet(data);
             onSuccess();
