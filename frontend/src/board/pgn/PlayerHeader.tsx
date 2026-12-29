@@ -280,7 +280,7 @@ const PlayerHeader: React.FC<PlayerHeaderProps> = ({ type }) => {
     );
 };
 
-export default PlayerHeader;
+export default React.memo(PlayerHeader);
 
 function EmptyHeader({ type, light }: { type: string; light: boolean }) {
     return (
