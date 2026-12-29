@@ -2251,7 +2251,8 @@
             "dismiss": "Ignorer",
             "save": "Enregistrer",
             "saveAnalysis": "Enregistrer l'analyse",
-            "analysisNotSaved": "Analyse non enregistrée"
+            "analysisNotSaved": "Analyse non enregistrée",
+            "saveReminder": "Enregistrer cette partie dans Mes parties ?"
         },
         "unsavedNavigationGuard": {
             "title": "Modifications non enregistrées ?",

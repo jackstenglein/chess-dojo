@@ -1,7 +1,17 @@
 import { RequestSnackbar } from '@/api/Request';
+import { useSaveReminder } from '@/games/time/useSaveReminder';
 import { useUnsavedGame } from '@/hooks/useUnsavedGame';
 import { CloudOff } from '@mui/icons-material';
-import { Alert, Box, Button, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import {
+    Alert,
+    Box,
+    Button,
+    IconButton,
+    Snackbar,
+    Stack,
+    Tooltip,
+    Typography,
+} from '@mui/material';
 import { useTranslations } from 'next-intl';
 import SaveGameDialog, { SaveGameDialogType } from './SaveGameDialog';
 
@@ -70,15 +80,45 @@ export function UnsavedGameBanner({ dismissable }: UnsavedGameBannerProps) {
 
 /**
  * Renders an icon notifying the user that the current analysis is unsaved. When clicked,
- * a dialog opens to save the game.
+ * a dialog opens to save the game. After a minute of work, a reminder to save is shown.
  */
 export function UnsavedGameIcon() {
     const t = useTranslations('games.unsavedBanner');
     const { showDialog, setShowDialog, request, onSubmit, stagedGame, setStagedGame } =
         useUnsavedGame();
+    const { showReminder, closeReminder } = useSaveReminder();
 
     return (
         <>
+            <Snackbar
+                open={showReminder && !showDialog}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+                data-testid='save-game-reminder'
+            >
+                <Alert
+                    severity='info'
+                    variant='filled'
+                    action={
+                        <>
+                            <Button color='inherit' size='small' onClick={closeReminder}>
+                                {t('dismiss')}
+                            </Button>
+                            <Button
+                                color='inherit'
+                                size='small'
+                                onClick={() => {
+                                    closeReminder();
+                                    setShowDialog(true);
+                                }}
+                            >
+                                {t('save')}
+                            </Button>
+                        </>
+                    }
+                >
+                    {t('saveReminder')}
+                </Alert>
+            </Snackbar>
             <Tooltip title={t('analysisNotSaved')}>
                 <IconButton onClick={() => setShowDialog(true)}>
                     <CloudOff color='error' />

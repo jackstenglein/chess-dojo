@@ -2251,7 +2251,8 @@
             "dismiss": "Verwerfen",
             "save": "Speichern",
             "saveAnalysis": "Analyse speichern",
-            "analysisNotSaved": "Analyse nicht gespeichert"
+            "analysisNotSaved": "Analyse nicht gespeichert",
+            "saveReminder": "Diese Partie in „Meine Spiele“ speichern?"
         },
         "unsavedNavigationGuard": {
             "title": "Nicht gespeicherte Änderungen?",

@@ -13,6 +13,7 @@ import { GameMoveButtonExtras } from '@/components/games/view/GameMoveButtonExtr
 import { GameContext } from '@/context/useGame';
 import { Game } from '@/database/game';
 import { mergeSuggestedVariations } from '@/games/mergeSuggestedVariations';
+import { observeAnnotations, useAnnotationTime } from '@/games/time/useAnnotationTime';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
 import { logger } from '@/logging/logger';
@@ -97,6 +98,7 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
     // Use currentGame to keep the board visible while switching games
     const game = currentGame ?? request.data;
     const isOwner = game?.owner === user?.username;
+    const onAnnotate = useAnnotationTime(game);
     const availableSidePanelTabs = [
         ...(user ? [DefaultUnderboardTab.Directories] : []),
         DefaultUnderboardTab.PgnText,
@@ -186,6 +188,9 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
     };
 
     const onInitialize = (_: BoardApi, chess: Chess) => {
+        if (isOwner) {
+            observeAnnotations(chess, onAnnotate);
+        }
         if (!isOwner && user) {
             chess.addObserver({
                 types: [ChessEventType.NewVariation],

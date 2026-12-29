@@ -2251,7 +2251,8 @@
             "dismiss": "Descartar",
             "save": "Guardar",
             "saveAnalysis": "Guardar análisis",
-            "analysisNotSaved": "Análisis sin guardar"
+            "analysisNotSaved": "Análisis sin guardar",
+            "saveReminder": "¿Guardar esta partida en Mis partidas?"
         },
         "unsavedNavigationGuard": {
             "title": "¿Cambios sin guardar?",

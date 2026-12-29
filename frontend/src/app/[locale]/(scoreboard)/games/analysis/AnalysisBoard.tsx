@@ -71,6 +71,8 @@ export default function AnalysisBoard() {
         setShowDialog: setShowSaveDialog,
         onSubmit,
         request,
+        stagedGame: gameToSave,
+        setStagedGame,
     } = useUnsavedGame(chess);
     const { leftTabs, rightTabs } = useSidePanelTabs(analysisTabs);
 
@@ -226,7 +228,8 @@ export default function AnalysisBoard() {
                         navGuard.reject();
                         setShowSaveDialog(false);
                     }}
-                    createGameRequest={stagedGame}
+                    createGameRequest={gameToSave}
+                    setCreateGameRequest={setStagedGame}
                 />
             )}
         </PgnErrorBoundary>

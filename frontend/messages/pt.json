@@ -2251,7 +2251,8 @@
             "dismiss": "Dispensar",
             "save": "Salvar",
             "saveAnalysis": "Salvar análise",
-            "analysisNotSaved": "Análise não salva"
+            "analysisNotSaved": "Análise não salva",
+            "saveReminder": "Salvar esta partida em Minhas partidas?"
         },
         "unsavedNavigationGuard": {
             "title": "Alterações não salvas?",

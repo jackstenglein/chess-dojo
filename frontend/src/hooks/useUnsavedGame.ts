@@ -1,7 +1,9 @@
 import { toPgnDate } from '@/api/gameApi';
+import { useAuth } from '@/auth/Auth';
 import { useChess } from '@/board/pgn/PgnBoard';
 import { SaveGameForm } from '@/components/games/edit/SaveGameDialog';
 import { Chess } from '@jackstenglein/chess';
+import { MY_GAMES_DIRECTORY_ID } from '@jackstenglein/chess-dojo-common/src/database/directory';
 import {
     CreateGameRequest,
     GameImportTypes,
@@ -15,7 +17,15 @@ import useSaveGame from './useSaveGame';
 export function useUnsavedGame(chessProp?: Chess) {
     const [showDialog, setShowDialog] = useState(false);
     const [showBanner, setShowBanner] = useState(true);
-    const { createGame, stagedGame, setStagedGame, request } = useSaveGame();
+    const { user } = useAuth();
+    const { createGame, stagedGame: savedStagedGame, setStagedGame, request } = useSaveGame();
+    // The save dialog shows My Games until another folder is chosen.
+    const stagedGame = {
+        ...(savedStagedGame ?? { pgnText: '', type: GameImportTypes.manual }),
+        directory:
+            savedStagedGame?.directory ??
+            (user && { owner: user.username, id: MY_GAMES_DIRECTORY_ID }),
+    } as CreateGameRequest;
     const { chess: chessContext } = useChess();
 
     const chess = chessProp ?? chessContext;
@@ -30,13 +40,7 @@ export function useUnsavedGame(chessProp?: Chess) {
         chess.setHeader('Date', toPgnDate(form.date) ?? '???.??.??');
 
         const pgnText = chess.pgn.render();
-        const req: CreateGameRequest = stagedGame
-            ? { ...stagedGame }
-            : {
-                  pgnText,
-                  type: GameImportTypes.manual,
-              };
-
+        const req: CreateGameRequest = { ...stagedGame };
         req.pgnText = pgnText;
         req.publish = form.publish;
         req.orientation = form.orientation;
