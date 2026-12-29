@@ -3498,12 +3498,23 @@
                 "recordingCount": "{count, plural, =1 {# grabación} other {# grabaciones}}",
                 "play": "Reproducir"
             },
+            "homeworkPage": {
+                "back": "Volver a las grabaciones",
+                "positions": "Posiciones",
+                "position": "{current} de {total}",
+                "previous": "Posición anterior",
+                "next": "Posición siguiente",
+                "whiteToPlay": "Juegan blancas",
+                "blackToPlay": "Juegan negras",
+                "unavailable": "Esta tarea no está disponible. Está abierta a los miembros del nivel Workshops o superior."
+            },
             "recordingsPage": {
                 "back": "Volver a clases en vivo",
                 "notFound": "Clase no encontrada",
                 "playlist": "Grabaciones",
                 "aiDescription": "Descripción generada por IA",
-                "homeworkPgn": "PGN de la tarea",
+                "viewHomework": "Ver la tarea",
+                "downloadHomework": "Descargar la tarea",
                 "addHomework": "Añadir tarea",
                 "replaceHomework": "Reemplazar tarea",
                 "homeworkSaved": "Tarea guardada",

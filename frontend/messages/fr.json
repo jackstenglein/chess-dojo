@@ -3498,12 +3498,23 @@
                 "recordingCount": "{count, plural, =1 {# enregistrement} other {# enregistrements}}",
                 "play": "Lire"
             },
+            "homeworkPage": {
+                "back": "Retour aux enregistrements",
+                "positions": "Positions",
+                "position": "{current} sur {total}",
+                "previous": "Position précédente",
+                "next": "Position suivante",
+                "whiteToPlay": "Trait aux Blancs",
+                "blackToPlay": "Trait aux Noirs",
+                "unavailable": "Ces devoirs ne sont pas disponibles. Ils sont ouverts aux membres du niveau Workshops et plus."
+            },
             "recordingsPage": {
                 "back": "Retour aux cours en direct",
                 "notFound": "Cours introuvable",
                 "playlist": "Enregistrements",
                 "aiDescription": "Description générée par l'IA",
-                "homeworkPgn": "PGN des devoirs",
+                "viewHomework": "Voir les devoirs",
+                "downloadHomework": "Télécharger les devoirs",
                 "addHomework": "Ajouter des devoirs",
                 "replaceHomework": "Remplacer les devoirs",
                 "homeworkSaved": "Devoirs enregistrés",
