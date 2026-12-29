@@ -1,5 +1,5 @@
-import { getDailyMixLeaderboard } from '@/api/dojoDrillsApi';
-import { RequestSnackbar, useRequest } from '@/api/Request';
+import { getDailyMixLeaderboard, getDailyMixLifetimeLeaderboard } from '@/api/dojoDrillsApi';
+import { Request, RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
 import Avatar from '@/profile/Avatar';
@@ -8,13 +8,31 @@ import {
     DAILY_MIX_LEVELS,
     DailyMixLeader,
     DailyMixLeaderboard,
+    DailyMixLifetimeLeaderboard,
+    LIFETIME_MIN_SETS,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
-import { Box, Button, ButtonBase, CircularProgress, Stack, Typography } from '@mui/material';
+import {
+    Box,
+    Button,
+    ButtonBase,
+    CircularProgress,
+    Stack,
+    Tooltip,
+    Typography,
+} from '@mui/material';
 import { ReactNode, useEffect, useState } from 'react';
-import { finishedDay, formatDay, formatShortDay, formatTime, LEVEL_TEXT } from './dailyMixText';
+import {
+    finishedDay,
+    formatDay,
+    formatPercent,
+    formatShortDay,
+    formatTime,
+    LEVEL_TEXT,
+} from './dailyMixText';
 import { DayPicker } from './DayPicker';
 import { dayStats } from './dayStats';
 import { DayTally } from './DayTally';
+import { getGuestUsername } from './guestSets';
 import {
     BY_RANK,
     LeaderColumn,
@@ -27,7 +45,8 @@ import { BOOK, headingSx, numberSx, RUBRIC, vellumSx } from './oldWorld';
 
 /** The leaderboards of a day. */
 const BOARDS = ['overall', ...DAILY_MIX_LEVELS] as const;
-type Board = (typeof BOARDS)[number];
+type DayBoard = (typeof BOARDS)[number];
+type Board = DayBoard | 'lifetime';
 
 /** How often today's scores are loaded again. */
 const REFRESH_MS = 60_000;
@@ -35,18 +54,35 @@ const REFRESH_MS = 60_000;
 /** How many members are listed at first. */
 const LEADERS_SHOWN = 10;
 
-/** The columns after the rank, with a shorter label for phones where one is needed. */
-const COLUMNS: { column: LeaderColumn; label: string; short?: string }[] = [
-    { column: 'name', label: 'Name' },
-    { column: 'cohort', label: 'Cohort' },
+interface Column {
+    column: LeaderColumn;
+    label: string;
+    /** A shorter label for phones, where one is needed. */
+    short?: string;
+}
+const NAME: Column = { column: 'name', label: 'Name' };
+const COHORT: Column = { column: 'cohort', label: 'Cohort' };
+const RATING: Column = { column: 'rating', label: 'Performance rating', short: 'Perf. rating' };
+
+/** The columns after the rank, for a day and for all days. */
+const DAY_COLUMNS: Column[] = [
+    NAME,
+    COHORT,
     { column: 'score', label: 'Score' },
     { column: 'time', label: 'Time' },
     { column: 'date', label: 'Date' },
-    { column: 'rating', label: 'Performance rating', short: 'Perf. rating' },
+    RATING,
+];
+const LIFETIME_COLUMNS: Column[] = [
+    NAME,
+    COHORT,
+    { column: 'solved', label: 'Score' },
+    { column: 'percent', label: '%' },
+    RATING,
 ];
 
 /**
- * The best performances of a day.
+ * The best performances of a day, and of all days.
  * @param dates The days to choose from, newest first.
  * @param day The index of the day shown. It is the one the whole page shows.
  */
@@ -61,6 +97,7 @@ export function Leaderboard({
 }) {
     const [board, setBoard] = useState<Board>('overall');
     const [sort, setSort] = useState(BY_RANK);
+    const [membersOnly, setMembersOnly] = useState(false);
     return (
         <Box
             sx={{
@@ -84,35 +121,138 @@ export function Leaderboard({
                 >
                     Leaderboard
                 </Box>
-                {dates.length > 1 && <DayPicker dates={dates} day={day} onDay={onDay} />}
+                {dates.length > 1 && board !== 'lifetime' && (
+                    <DayPicker dates={dates} day={day} onDay={onDay} />
+                )}
             </Stack>
-            <Stack direction='row' sx={{ gap: { xs: 2, sm: 2.5 }, mb: 0.5 }}>
-                {BOARDS.map((b) => (
+            <Stack
+                direction='row'
+                sx={{
+                    alignItems: 'center',
+                    justifyContent: { xs: 'space-between', sm: 'flex-start' },
+                    gap: { xs: 0, sm: 2.5 },
+                    mb: 0.5,
+                }}
+            >
+                {[...BOARDS, 'lifetime' as const].map((b) => (
                     <ButtonBase
                         key={b}
                         aria-pressed={b === board}
-                        onClick={() => setBoard(b)}
+                        onClick={() => {
+                            setBoard(b);
+                            // The two kinds of board do not have all columns in common.
+                            if ((b === 'lifetime') !== (board === 'lifetime')) setSort(BY_RANK);
+                        }}
                         sx={{
                             minHeight: 32,
                             fontFamily: BOOK,
-                            fontSize: 18,
+                            fontSize: 'clamp(14.5px, 4.6vw, 18px)',
                             fontWeight: 500,
                             borderBottom: '2px solid transparent',
                             ...(b === board && { color: RUBRIC, borderBottomColor: RUBRIC }),
                         }}
                     >
-                        {b === 'overall' ? 'Overall' : LEVEL_TEXT[b].name}
+                        {b === 'overall'
+                            ? 'Overall'
+                            : b === 'lifetime'
+                              ? 'Lifetime'
+                              : LEVEL_TEXT[b].name}
                     </ButtonBase>
                 ))}
+                <Tooltip title='Dojo members only'>
+                    <ButtonBase
+                        aria-label='Dojo members only'
+                        aria-pressed={membersOnly}
+                        onClick={() => setMembersOnly(!membersOnly)}
+                        sx={{
+                            ml: { sm: 'auto' },
+                            width: 40,
+                            height: 40,
+                            borderRadius: '50%',
+                            border: '2px solid transparent',
+                            fontSize: 24,
+                            lineHeight: 1,
+                            '& span': { opacity: 0.55, filter: 'grayscale(1)' },
+                            '@media (hover: hover)': { '&:hover span': { opacity: 1 } },
+                            ...(membersOnly && {
+                                borderColor: RUBRIC,
+                                bgcolor: 'rgba(150, 39, 26, 0.12)',
+                                '& span': {},
+                            }),
+                        }}
+                    >
+                        <span aria-hidden>🥋</span>
+                    </ButtonBase>
+                </Tooltip>
             </Stack>
-            <DayLeaders
-                key={dates[day]}
-                date={dates[day]}
-                live={day === 0}
-                board={board}
-                sort={sort}
-                onSort={(column) => setSort(nextSort(sort, column))}
-            />
+            {board === 'lifetime' ? (
+                <LifetimeLeaders
+                    membersOnly={membersOnly}
+                    sort={sort}
+                    onSort={(column) => setSort(nextSort(sort, column))}
+                />
+            ) : (
+                <DayLeaders
+                    key={dates[day]}
+                    date={dates[day]}
+                    live={day === 0}
+                    board={board}
+                    membersOnly={membersOnly}
+                    sort={sort}
+                    onSort={(column) => setSort(nextSort(sort, column))}
+                />
+            )}
+        </Box>
+    );
+}
+
+interface BoardProps {
+    /** Whether people without an account are left out. */
+    membersOnly: boolean;
+    sort: LeaderSort;
+    onSort: (column: LeaderColumn) => void;
+}
+
+const withoutVisitors = (list?: DailyMixLeader[]) => list?.filter((leader) => !leader.visitor);
+
+/** The best over all days, among those who have finished enough sets. */
+function LifetimeLeaders({ membersOnly, ...sorting }: BoardProps) {
+    const request = useRequest<DailyMixLifetimeLeaderboard>();
+    const { onStart, onSuccess, onFailure } = request;
+
+    useEffect(() => {
+        onStart();
+        getDailyMixLifetimeLeaderboard()
+            .then(({ data }) => onSuccess(data))
+            .catch(onFailure);
+    }, [onStart, onSuccess, onFailure]);
+
+    const all = request.data?.leaders;
+    const leaders = membersOnly ? withoutVisitors(all) : all;
+    return (
+        <>
+            <Box component='p' sx={{ m: 0, fontSize: 17, fontStyle: 'italic' }}>
+                {LIFETIME_MIN_SETS} sets or more
+            </Box>
+            {leaders?.length ? (
+                <LeaderTable leaders={leaders} columns={LIFETIME_COLUMNS} {...sorting} />
+            ) : (
+                <NoLeaders
+                    text={leaders && 'No one has finished enough sets yet'}
+                    request={request}
+                />
+            )}
+        </>
+    );
+}
+
+/** What stands in for a board without anyone, or while it loads. */
+function NoLeaders<T>({ text, request }: { text?: string; request: Request<T> }) {
+    return (
+        <Box sx={{ minHeight: 150, display: 'grid', placeItems: 'center' }}>
+            {text && <Typography sx={{ fontStyle: 'italic' }}>{text}</Typography>}
+            {!text && !request.isFailure() && <CircularProgress size={24} color='inherit' />}
+            <RequestSnackbar request={request} />
         </Box>
     );
 }
@@ -125,19 +265,16 @@ function DayLeaders({
     date,
     live,
     board,
+    membersOnly,
     sort,
     onSort,
 }: {
     date: string;
     live: boolean;
-    board: Board;
-    sort: LeaderSort;
-    onSort: (column: LeaderColumn) => void;
-}) {
-    const { user } = useAuth();
+    board: DayBoard;
+} & BoardProps) {
     const request = useRequest<DailyMixLeaderboard>();
     const { onStart, onSuccess, onFailure } = request;
-    const [all, setAll] = useState(false);
 
     useEffect(() => {
         onStart();
@@ -159,28 +296,39 @@ function DayLeaders({
     }, [date, live, onSuccess]);
 
     const { data } = request;
-    const leaders = board === 'overall' ? data?.leaders : data?.sets[board];
-    const finished = data && (board === 'overall' ? Object.values(data.sets).flat() : leaders);
+    const listed = (list?: DailyMixLeader[]) => (membersOnly ? withoutVisitors(list) : list);
+    const leaders = listed(board === 'overall' ? data?.leaders : data?.sets[board]);
+    const finished =
+        data && (board === 'overall' ? listed(Object.values(data.sets).flat()) : leaders);
     const tally = !!finished?.length && <DayTally key={board} stats={dayStats(finished)} />;
-    if (!leaders?.length) {
-        return (
-            <>
-                {tally}
-                <Box sx={{ minHeight: 150, display: 'grid', placeItems: 'center' }}>
-                    {leaders && (
-                        <Typography sx={{ fontStyle: 'italic' }}>
-                            {tally ? 'No one has finished all three yet' : 'No scores yet'}
-                        </Typography>
-                    )}
-                    {!leaders && !request.isFailure() && (
-                        <CircularProgress size={24} color='inherit' />
-                    )}
-                    <RequestSnackbar request={request} />
-                </Box>
-            </>
-        );
-    }
+    const none = tally ? 'No one has finished all three yet' : 'No scores yet';
+    return (
+        <>
+            {tally}
+            {leaders?.length ? (
+                <LeaderTable leaders={leaders} columns={DAY_COLUMNS} sort={sort} onSort={onSort} />
+            ) : (
+                <NoLeaders text={leaders && none} request={request} />
+            )}
+        </>
+    );
+}
 
+/** A leaderboard, best first, with labels that sort it. */
+function LeaderTable({
+    leaders,
+    columns,
+    sort,
+    onSort,
+}: {
+    leaders: DailyMixLeader[];
+    columns: Column[];
+    sort: LeaderSort;
+    onSort: (column: LeaderColumn) => void;
+}) {
+    const { user } = useAuth();
+    const username = user?.username ?? getGuestUsername();
+    const [all, setAll] = useState(false);
     // Everyone keeps their rank, however the board is sorted.
     const ranked = sortLeaders(
         leaders.map((leader, i) => ({ ...leader, rank: i + 1 })),
@@ -188,10 +336,9 @@ function DayLeaders({
     );
     const shown = all ? ranked : ranked.slice(0, LEADERS_SHOWN);
     // Members further down still see where they stand.
-    const mine = all ? undefined : ranked.slice(LEADERS_SHOWN).find(isUser(user?.username));
+    const mine = all ? undefined : ranked.slice(LEADERS_SHOWN).find(isUser(username));
     return (
         <>
-            {tally}
             <Box
                 component='table'
                 aria-label='Leaderboard'
@@ -215,7 +362,7 @@ function DayLeaders({
                         <Box component='th' scope='col' aria-label='Rank' sx={headSx}>
                             #
                         </Box>
-                        {COLUMNS.map((column) => (
+                        {columns.map((column) => (
                             <ColumnHead
                                 key={column.column}
                                 {...column}
@@ -230,9 +377,10 @@ function DayLeaders({
                         <LeaderRow
                             key={leader.username}
                             leader={leader}
-                            me={isUser(user?.username)(leader)}
-                            // Profiles are for members, so visitors get no link.
-                            linked={!!user}
+                            columns={columns}
+                            me={isUser(username)(leader)}
+                            // Only members have profiles, and only members can see them.
+                            linked={!!user && !leader.visitor}
                         />
                     ))}
                 </tbody>
@@ -298,8 +446,31 @@ function ColumnHead({
     );
 }
 
-function LeaderRow({ leader, me, linked }: { leader: RankedLeader; me: boolean; linked: boolean }) {
+function LeaderRow({
+    leader,
+    columns,
+    me,
+    linked,
+}: {
+    leader: RankedLeader;
+    columns: Column[];
+    me: boolean;
+    linked: boolean;
+}) {
     const day = leader.finished && finishedDay(leader.finished);
+    const score = `${leader.correct}/${leader.total}`;
+    /** What the columns between the cohort and the rating show. */
+    const details: Partial<Record<LeaderColumn, ReactNode>> = {
+        score,
+        solved: score,
+        percent: formatPercent(leader),
+        time: formatTime(leader.ms),
+        date: day && (
+            <span title={`Solved ${formatDay(day)}`}>
+                <Narrow narrow={formatShortDay(day)}>{formatDay(day)}</Narrow>
+            </span>
+        ),
+    };
     return (
         <Box
             component='tr'
@@ -329,6 +500,7 @@ function LeaderRow({ leader, me, linked }: { leader: RankedLeader; me: boolean; 
                             username={leader.username}
                             displayName={leader.displayName}
                             size={26}
+                            url={leader.visitor ? '' : undefined}
                         />
                     </Box>
                     <Typography
@@ -354,15 +526,14 @@ function LeaderRow({ leader, me, linked }: { leader: RankedLeader; me: boolean; 
                     <CohortIcon cohort={leader.cohort} size={20} />
                 </Box>
             </td>
-            <Box component='td' sx={detailSx}>
-                {leader.correct}/{leader.total}
-            </Box>
-            <Box component='td' sx={detailSx}>
-                {formatTime(leader.ms)}
-            </Box>
-            <Box component='td' title={day && `Solved ${formatDay(day)}`} sx={detailSx}>
-                {day && <Narrow narrow={formatShortDay(day)}>{formatDay(day)}</Narrow>}
-            </Box>
+            {columns.map(
+                ({ column }) =>
+                    column in details && (
+                        <Box key={column} component='td' sx={detailSx}>
+                            {details[column]}
+                        </Box>
+                    ),
+            )}
             <Box component='td' sx={{ ...numberSx, fontSize: 20 }}>
                 {leader.rating}
             </Box>
