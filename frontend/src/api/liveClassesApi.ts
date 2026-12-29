@@ -3,12 +3,17 @@ import {
     GameReviewCohort,
     GameReviewCohortMember,
     GetGameReviewCohortRequest,
+    GetLiveClassHomeworkRequest,
     GetRecordingRequest,
     LiveClass,
+    LiveClassCoach,
+    LiveClassHomework,
     PauseQueueDateRequest,
     ResetQueueDateRequest,
     SAMPLE_LIVE_CLASS_S3_KEY,
     SetGameReviewCohortsRequest,
+    SetLiveClassCoachesRequest,
+    SetLiveClassHomeworkRequest,
 } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import { fetchAuthSession } from 'aws-amplify/auth';
 import { AxiosResponse } from 'axios';
@@ -50,6 +55,39 @@ export function getRecording(request: GetRecordingRequest) {
             functionName: 'getRecording',
         },
     );
+}
+
+/**
+ * Fetches the homework, including its PGN, for a live class recording. The caller must be
+ * subscribed to the Workshops tier or higher, or be an admin or a coach of the class.
+ * @param request The class and date of the recording.
+ */
+export function getLiveClassHomework(request: GetLiveClassHomeworkRequest) {
+    return axiosService.get<{ homework: LiveClassHomework }>(`/live-classes/homework`, {
+        params: request,
+        functionName: 'getLiveClassHomework',
+    });
+}
+
+/**
+ * Sets the homework for a live class recording. The caller must be an admin or a coach of the
+ * class.
+ * @param request The class and date of the recording, and the homework to save.
+ */
+export function setLiveClassHomework(request: SetLiveClassHomeworkRequest) {
+    return axiosService.put<{ homework: LiveClassHomework }>(`/live-classes/homework`, request, {
+        functionName: 'setLiveClassHomework',
+    });
+}
+
+/**
+ * Admin-only: sets the coaches of a live class.
+ * @param request The class and its coaches.
+ */
+export function setLiveClassCoaches(request: SetLiveClassCoachesRequest) {
+    return axiosService.put<{ coaches: LiveClassCoach[] }>(`/admin/live-classes/coaches`, request, {
+        functionName: 'setLiveClassCoaches',
+    });
 }
 
 /**

@@ -3502,7 +3502,18 @@
                 "back": "Back to Live Classes",
                 "notFound": "Class not found",
                 "playlist": "Recordings",
-                "aiDescription": "AI-generated description"
+                "aiDescription": "AI-generated description",
+                "homeworkPgn": "Homework PGN",
+                "addHomework": "Add homework",
+                "replaceHomework": "Replace homework",
+                "homeworkSaved": "Homework saved",
+                "coaches": "Coaches ({count})",
+                "coachesTitle": "Coaches of {name}",
+                "coachesDescription": "Coaches can add and replace the homework of this class.",
+                "coachesSearch": "Search members by name",
+                "coachesSaved": "Coaches saved",
+                "cancel": "Cancel",
+                "save": "Save"
             },
             "upsell": {
                 "title": "Upgrade to Access All Live Classes",

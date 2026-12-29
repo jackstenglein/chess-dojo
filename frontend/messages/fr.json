@@ -3502,7 +3502,18 @@
                 "back": "Retour aux cours en direct",
                 "notFound": "Cours introuvable",
                 "playlist": "Enregistrements",
-                "aiDescription": "Description générée par l'IA"
+                "aiDescription": "Description générée par l'IA",
+                "homeworkPgn": "PGN des devoirs",
+                "addHomework": "Ajouter des devoirs",
+                "replaceHomework": "Remplacer les devoirs",
+                "homeworkSaved": "Devoirs enregistrés",
+                "coaches": "Entraîneurs ({count})",
+                "coachesTitle": "Entraîneurs de {name}",
+                "coachesDescription": "Les entraîneurs peuvent ajouter et remplacer les devoirs de ce cours.",
+                "coachesSearch": "Rechercher des membres par nom",
+                "coachesSaved": "Entraîneurs enregistrés",
+                "cancel": "Annuler",
+                "save": "Enregistrer"
             },
             "upsell": {
                 "title": "Passe à un forfait supérieur pour accéder à tous les cours en direct",

@@ -3502,7 +3502,18 @@
                 "back": "Volver a clases en vivo",
                 "notFound": "Clase no encontrada",
                 "playlist": "Grabaciones",
-                "aiDescription": "Descripción generada por IA"
+                "aiDescription": "Descripción generada por IA",
+                "homeworkPgn": "PGN de la tarea",
+                "addHomework": "Añadir tarea",
+                "replaceHomework": "Reemplazar tarea",
+                "homeworkSaved": "Tarea guardada",
+                "coaches": "Entrenadores ({count})",
+                "coachesTitle": "Entrenadores de {name}",
+                "coachesDescription": "Los entrenadores pueden añadir y reemplazar las tareas de esta clase.",
+                "coachesSearch": "Buscar miembros por nombre",
+                "coachesSaved": "Entrenadores guardados",
+                "cancel": "Cancelar",
+                "save": "Guardar"
             },
             "upsell": {
                 "title": "Cambia a un plan superior para acceder a todas las clases en vivo",
