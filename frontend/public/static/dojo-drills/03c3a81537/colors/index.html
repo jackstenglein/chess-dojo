@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Square Color</title>
+<link rel="stylesheet" href="../minute.css">
+<style>:root{--main:#2b7a78;--main-hi:#349390;--accent:#6fd3cf}
+/* the tutorial: the square on a small board beside its name, and a speech bubble that points at a button */
+#name.tut{grid-template-columns:1fr 1fr;padding:0 5%;font-size:clamp(64px,20vw,120px);aspect-ratio:1.6}#name.alone{grid-template-columns:1fr}
+.mini{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);}.mini i{background:#efe6d3}.mini .b{background:#6f7f86}.mini .at{position:relative;z-index:1;outline:3px solid #ff8a00}
+.say{order:2;position:relative;padding:10px 14px;border:3px solid #22252b;border-radius:12px;background:#fff;color:#16181c;font-weight:700;font-size:17px;line-height:1.3;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #b9c0cc;display:flex;align-items:center;gap:12px}.say p{margin:0 2px;flex:1}.say button{flex:none;min-width:72px;height:40px;border-radius:9px;background:var(--main);color:#fff;font-size:16px;font-weight:700}
+.say u{position:absolute;bottom:-10px;width:16px;height:16px;margin-left:-8px;background:#fff;border:solid #22252b;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.two .guide{outline:4px solid #ffb300;outline-offset:2px;animation:guide 1.4s ease-in-out infinite}@keyframes guide{50%{outline-color:#ffb30040}}@media(prefers-reduced-motion:reduce){.two .guide{animation:none}}
+@media(max-height:500px){#name.tut{grid-template-columns:1fr auto;font-size:64px}.mini{width:104px}}</style>
+</head>
+<body class="colors">
+<header>
+  <button class="icon" id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b>Square Color</b><span class="gap"></span>
+  <button class="icon" id="how" aria-label="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.300a2.600 2.600 0 1 1 3.700 2.400c-.8.4-1.200.9-1.200 1.800M12 16.700v.1"/></svg></button>
+  <button class="icon" id="mute" aria-label="Sound" aria-pressed="false"></button>
+</header>
+<main>
+  <section id="home"></section>
+  <section id="play" hidden>
+    <div class="line" id="line"><span id="clock"></span><span id="found"></span></div><div class="pips" id="pips"></div>
+    <div id="name" aria-live="assertive"></div>
+    <div class="two"><button data-c="w">White</button><button data-c="b">Black</button></div>
+  </section>
+  <section id="end" hidden></section>
+  <section id="stats" hidden></section>
+</main>
+<script src="../levels.js"></script><script src="../minute.js"></script>
+<script>
+// Square Color Drill, as on the ChessDojo site: a square is named, and you say if it is white or black. W and B work on a keyboard.
+// In 1 minute a wrong answer takes one off the score, so guessing gets nowhere.
+const squares=[...F].flatMap(f=>[1,2,3,4,5,6,7,8].map(r=>f+r)),colorOf=s=>(F.indexOf(s[0])+ +s[1])%2?"b":"w";
+// The tutorial: two squares on a small board, then one without it. Not counted anywhere.
+const TUT=[["a1","a1 is a black square. Tap Black."],["e4","e4 is a white square. Tap White."],["c5","No board this time. What color is c5?"]];
+function teach(){R={tut:1,i:0};view("play");$("line").hidden=$("pips").hidden=true;lesson()}
+function lesson(){const [q,text]=TUT[R.i],b=colorOf(q)==="b",show=R.i<2;R.p=q;R.done=false;
+  $("name").className="tut"+(show?"":" alone");$("name").innerHTML=`<span>${q}</span>`+(show?`<div class="mini" aria-hidden="true">${[8,7,6,5,4,3,2,1].flatMap(r=>[...F].map(f=>`<i class="${colorOf(f+r)}${f+r===q?" at":""}"></i>`)).join("")}</div>`:"");
+  bubble(text,show?b?"75%":"25%":"");for(const e of document.querySelectorAll("[data-c]"))e.classList.toggle("guide",show&&(e.dataset.c==="b")===b)}
+function bubble(text,at,ok){$("say")?.remove();$("name").insertAdjacentHTML("afterend",`<div class="say" id="say" role="status"><p>${text}</p>${ok?"<button>OK</button>":""}${at?`<u style="left:${at}"></u>`:""}</div>`);if(ok){const o=$("say").querySelector("button");o.onclick=ok;o.focus({preventScroll:true})}}
+function reply(c){if(R.done)return;const ok=colorOf(R.p)===c,g=R;
+  if(!ok){sound("no");$("name").classList.add("wrong");R.next=setTimeout(()=>{if(R===g)$("name").classList.remove("wrong")},400);if(R.i===2)bubble("Not quite. Try again!","");return}
+  clearTimeout(R.next);$("name").classList.remove("wrong");R.done=true;sound("done");$("name").classList.add("good");for(const e of document.querySelectorAll(".guide"))e.classList.remove("guide");
+  if(R.i===2)return bubble("You’re ready! In 1 minute, a wrong answer takes one off your score.","",()=>view("home"));
+  R.next=setTimeout(()=>{if(R===g){R.i++;lesson()}},700)}
+minute({key:"colors",teach,goals:true,store:"square-color",name:"Square Color",each:"Per square",rounds:20,items:()=>squares,id:q=>q,
+  score:r=>Math.max(0,r.filter(x=>x[2]).length*2-r.length),
+  show(q){$("say")?.remove();$("line").hidden=false;for(const e of document.querySelectorAll(".guide"))e.classList.remove("guide");$("name").className="";$("name").textContent=q},
+  done(q,ok){$("name").className=ok?"good":"wrong"},
+  wait:(ok,timed)=>timed?ok?110:450:ok?300:900});
+const say=c=>{if(R?.tut)return reply(c);if(R&&!R.done)answer(colorOf(R.p)===c)};
+for(const b of document.querySelectorAll("[data-c]"))b.addEventListener("click",()=>say(b.dataset.c));
+addEventListener("keydown",e=>{const c=e.key.toLowerCase();if(!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(c==="w"||c==="b"))say(c)});
+</script>
+</body>
+</html>
