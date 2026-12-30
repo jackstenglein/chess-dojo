@@ -5,6 +5,7 @@ import { TimerControls, TimerControlsContext } from '@/components/timer/TimerCon
 import { Course, CourseModule, CourseModuleType, CourseType } from '@/database/course';
 import { Game } from '@/database/game';
 import {
+    CustomTask,
     Requirement,
     RequirementCategory,
     RequirementProgress,
@@ -136,6 +137,14 @@ const silmanPart1 = {
     progressBarSuffix: ' Pages',
 } as Requirement;
 
+const minuteGoal = {
+    ...task,
+    id: 'minutes',
+    counts: { '1500-1600': 45, '1600-1700': 60 },
+    scoreboardDisplay: ScoreboardDisplay.Minutes,
+    progressBarSuffix: 'Minutes',
+};
+
 const yearly = {
     ...task,
     id: 'yearly',
@@ -207,7 +216,7 @@ const mocks = vi.hoisted(() => ({
         isAdmin: false,
         dojoCohort: '1500-1600',
         progress: {},
-        customTasks: [],
+        customTasks: [] as CustomTask[],
         timerTaskId: '',
         timerSeconds: 0,
         timerStartedAt: '',
@@ -235,7 +244,7 @@ vi.mock('@/auth/Auth', () => ({
 }));
 vi.mock('@/api/cache/requirements', () => ({
     useRequirements: () => ({
-        requirements: [task, polgar, silman, silmanPart1, folderTask, yearly],
+        requirements: [task, polgar, silman, silmanPart1, folderTask, yearly, minuteGoal],
         request: { isSent: () => true, isLoading: () => false },
     }),
 }));
@@ -2056,6 +2065,165 @@ describe('useStudy: marking an item without the dialog', () => {
         });
     };
 
+    it('starts a new entry when switching away from a shared minute goal after graduation', async () => {
+        timeline = [
+            {
+                id: 'before-graduation',
+                requirementId: minuteGoal.id,
+                cohort: '1400-1500',
+                createdAt: NOW_ISO,
+                previousCount: 0,
+                newCount: 30,
+                minutesSpent: 30,
+                totalMinutesSpent: 30,
+                studyInfo: { items: [], lastMark: 'undone' },
+            },
+        ];
+        mocks.user = {
+            ...mocks.user,
+            progress: {
+                minutes: { ...progressAt(30, minuteGoal.id), minutesSpent: { '1400-1500': 30 } },
+            },
+            ...toUserFields(paused(minuteGoal.id, 960)),
+        };
+        mocks.api.getUser.mockResolvedValue({ data: mocks.user });
+        mocks.api.updateUserProgress.mockImplementation(answer);
+        const { study } = await ready();
+
+        await act(() => study().session?.switchTimer());
+        expect(mocks.api.updateUserProgress.mock.lastCall?.[0]).toMatchObject({
+            requirementId: minuteGoal.id,
+            cohort: '1500-1600',
+            previousCount: 30,
+            newCount: 46,
+            incrementalMinutesSpent: 16,
+        });
+    });
+
+    it('credits only the time before a remote pause when switching tasks', async () => {
+        mocks.user = {
+            ...mocks.user,
+            progress: { minutes: progressAt(30, minuteGoal.id) },
+            ...toUserFields(running(minuteGoal.id, 720)),
+        };
+        mocks.api.getUser.mockResolvedValue({
+            data: { ...mocks.user, ...toUserFields(paused(minuteGoal.id, 120)) },
+        });
+        mocks.api.updateUserProgress.mockImplementation(answer);
+        const { study } = await ready();
+
+        await act(() => study().session?.switchTimer());
+        expect(mocks.api.updateUserProgress.mock.lastCall?.[0]).toMatchObject({
+            requirementId: minuteGoal.id,
+            newCount: 32,
+            incrementalMinutesSpent: 2,
+        });
+    });
+
+    it('keeps the timer running if the student changes cohorts in another tab', async () => {
+        mocks.user = { ...mocks.user, ...toUserFields(running(minuteGoal.id, 420)) };
+        mocks.api.getUser.mockResolvedValue({
+            data: { ...mocks.user, dojoCohort: '1600-1700' },
+        });
+        mocks.api.updateUserProgress.mockImplementation(answer);
+        const { study } = await ready(null, { kind: 'task', taskId: minuteGoal.id });
+        await expect(act(() => study().session?.markItemDone(study().current))).rejects.toThrow(
+            'cohort changed',
+        );
+        expect(mocks.api.updateUserProgress).not.toHaveBeenCalled();
+        expect(mocks.api.updateUserTimeline).not.toHaveBeenCalled();
+        expect(setClock).not.toHaveBeenCalled();
+    });
+
+    it('adds elapsed minutes when the student selects Done', async () => {
+        mocks.user = { ...mocks.user, ...toUserFields(running(minuteGoal.id, 479)) };
+        mocks.api.getUser.mockResolvedValue({ data: mocks.user });
+        mocks.api.updateUserProgress.mockImplementation(answer);
+        const { study } = await ready(null, { kind: 'task', taskId: minuteGoal.id });
+        await act(() => study().session?.markItemDone(study().current));
+        expect(mocks.api.updateUserProgress.mock.lastCall?.[0]).toMatchObject({
+            newCount: 7,
+            incrementalMinutesSpent: 7,
+            studyInfo: { lastMark: 'uncounted' },
+        });
+    });
+
+    it.each([
+        { numberOfCohorts: 0, countKey: 'ALL_COHORTS', total: 37 },
+        { numberOfCohorts: 1, countKey: 'ALL_COHORTS', total: 37 },
+        { numberOfCohorts: -1, countKey: '1500-1600', total: 7 },
+    ])(
+        'preserves logged minutes after graduation and Undo ($numberOfCohorts)',
+        async ({ numberOfCohorts, countKey, total }) => {
+            const weekly: CustomTask = {
+                id: 'weekly',
+                owner: 'student',
+                name: 'Weekly study',
+                category: RequirementCategory.Middlegames,
+                description: '',
+                counts: { '1500-1600': 15 },
+                scoreboardDisplay: ScoreboardDisplay.Minutes,
+                progressBarSuffix: 'Minutes per week',
+                numberOfCohorts,
+                updatedAt: '',
+                material: task.material,
+            };
+            const oldMinutes = { '1400-1500': 30 };
+            const before = {
+                ...progressAt(30, weekly.id),
+                counts: numberOfCohorts === -1 ? { '1400-1500': 30 } : { ALL_COHORTS: 30 },
+                minutesSpent: oldMinutes,
+            };
+            mocks.user = {
+                ...mocks.user,
+                customTasks: [weekly],
+                progress: { weekly: before },
+                ...toUserFields(running(weekly.id, 420)),
+            };
+            mocks.api.getUser.mockImplementation(() => Promise.resolve({ data: mocks.user }));
+            const minutesSpent = { ...oldMinutes, '1500-1600': 7 };
+            mocks.api.updateUserProgress.mockImplementation((posted: UpdateUserProgressRequest) => {
+                const entry = {
+                    id: 'entry-1',
+                    requirementId: weekly.id,
+                    cohort: posted.cohort,
+                    createdAt: NOW_ISO,
+                    previousCount: posted.previousCount,
+                    newCount: posted.newCount,
+                    minutesSpent: posted.incrementalMinutesSpent,
+                    totalMinutesSpent: posted.incrementalMinutesSpent,
+                    studyInfo: posted.studyInfo,
+                };
+                timeline = [entry];
+                mocks.user.progress = {
+                    weekly: {
+                        ...before,
+                        minutesSpent,
+                        counts: { ...before.counts, [countKey]: posted.newCount },
+                    },
+                };
+                return Promise.resolve({ data: { user: mocks.user, timelineEntry: entry } });
+            });
+            mocks.api.updateUserTimeline.mockImplementation(saveDay);
+            const { study } = await ready(null, { kind: 'task', taskId: weekly.id });
+            const item = study().current;
+            await act(() => study().session?.markItemDone(item));
+            expect(mocks.api.updateUserProgress.mock.lastCall?.[0]).toMatchObject({
+                previousCount: total - 7,
+                newCount: total,
+                incrementalMinutesSpent: 7,
+            });
+            expect(study().session?.currentCount).toBe(7);
+            expect(study().session?.canUndo).toBe(true);
+            await act(() => study().session?.undoMark(item.key));
+            expect(mocks.api.updateUserTimeline.mock.lastCall?.[0]).toMatchObject({
+                updated: [{ newCount: total, minutesSpent: 7, studyInfo: { items: [] } }],
+                progress: { counts: { [countKey]: total }, minutesSpent },
+            });
+            expect(study().session?.currentCount).toBe(7);
+        },
+    );
+
     it('records the mark and whole minutes and increments the count', async () => {
         mocks.user = { ...mocks.user, ...toUserFields(running('polgar', 479)) };
         const fresh = { ...mocks.user, progress: { polgar: progressAt(10) } };
@@ -3350,6 +3518,20 @@ describe('useStudy: the clock on another task', () => {
         expect(mocks.api.updateUserProgress).toHaveBeenCalledTimes(1);
         expect(setClock).not.toHaveBeenCalled();
         expect(clockFrom(mocks.user)).toEqual(running('task-2', 0));
+    });
+
+    it('cancels the switch if the server clock moved to a third task', async () => {
+        mocks.api.updateUserProgress.mockResolvedValue({ data: { timelineEntry: {} } });
+        onOther(720);
+        const { study } = await ready(null, POLGAR_SOURCE);
+        mocks.api.getUser.mockResolvedValue({
+            data: { ...mocks.user, ...toUserFields(running('task-2', 90)) },
+        });
+
+        await act(() => study().session?.switchTimer());
+        expect(mocks.api.updateUserProgress).not.toHaveBeenCalled();
+        expect(mocks.api.updateUserTimeline).not.toHaveBeenCalled();
+        expect(setClock).not.toHaveBeenCalled();
     });
 
     it('logs whole minutes on the previous task and starts this timer at zero', async () => {

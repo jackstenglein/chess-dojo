@@ -301,6 +301,13 @@ describe('countsItems', () => {
         expect(countsItems(polgarM2, bookMapping(polgarM2, 3412))).toBe(true);
     });
 
+    it('excludes minute goals from item counts', () => {
+        const goal = requirement({ ...polgarM1, scoreboardDisplay: ScoreboardDisplay.Minutes });
+        const custom = { ...customTask, scoreboardDisplay: ScoreboardDisplay.Minutes };
+        expect(bookMapping(goal, 306).mapped).toBe(false);
+        expect(countsItems(custom, bookMapping(custom, 5))).toBe(false);
+    });
+
     it('leaves the count alone for a task counted in a named unit', () => {
         expect(countsItems(silmanPart1, bookMapping(silmanPart1, 30))).toBe(false);
         expect(countsItems(winningChessTactics, bookMapping(winningChessTactics, 422))).toBe(false);

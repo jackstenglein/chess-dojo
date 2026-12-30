@@ -5,6 +5,7 @@ import {
     isRequirement,
     Requirement,
     RequirementProgress,
+    ScoreboardDisplay,
 } from '@/database/requirement';
 import { TimelineEntry, TimelineStudyItem } from '@/database/timeline';
 import { ALL_COHORTS, compareCohorts, dojoCohorts, User } from '@/database/user';
@@ -89,11 +90,13 @@ export function dayEntry(
     entries: TimelineEntry[],
     taskId: string,
     now: DateTime,
+    cohort?: string,
 ): StudyEntry | undefined {
     let latest: StudyEntry | undefined;
     for (const entry of entries) {
         if (
             entry.requirementId === taskId &&
+            (cohort === undefined || entry.cohort === cohort) &&
             entry.studyInfo &&
             DateTime.fromISO(entry.date || entry.createdAt).hasSame(now, 'day') &&
             (!latest || entry.createdAt > latest.createdAt)
@@ -111,6 +114,19 @@ export function dayEntry(
 /** Match the count key used by getCurrentCount and the progress handler. */
 function countKey(task: Requirement | CustomTask, cohort: string): string {
     return task.numberOfCohorts === 0 || task.numberOfCohorts === 1 ? ALL_COHORTS : cohort;
+}
+
+/** Sum all cohorts for shared goals. Weekly goals also store a cumulative total. */
+export function minuteGoalTotal(
+    task: Requirement | CustomTask,
+    cohort: string,
+    progress: RequirementProgress | undefined,
+) {
+    if (task.scoreboardDisplay !== ScoreboardDisplay.Minutes) return undefined;
+    const minutes = progress?.minutesSpent ?? {};
+    return countKey(task, cohort) === ALL_COHORTS
+        ? Object.values(minutes).reduce((sum, value) => sum + value, 0)
+        : (minutes[cohort] ?? 0);
 }
 
 export interface DayEdit {
@@ -176,7 +192,11 @@ export function editDayEntry(
  * targets by cohort. Exclude custom tasks and per-cohort sets such as Study Master Games.
  */
 export function isWorkbook(task: Requirement | CustomTask): boolean {
-    if (!isRequirement(task) || task.numberOfCohorts !== 1) {
+    if (
+        !isRequirement(task) ||
+        task.numberOfCohorts !== 1 ||
+        task.scoreboardDisplay === ScoreboardDisplay.Minutes
+    ) {
         return false;
     }
     if (task.startCount > 0) {
@@ -213,10 +233,12 @@ export function bookMapping(task: Requirement | CustomTask, itemCount: number): 
 }
 
 /**
- * Done increments the count for custom tasks, mapped workbooks and tasks without a suffix.
+ * Done tracks elapsed time for minute goals. It counts items for custom tasks, mapped
+ * workbooks and tasks without a suffix.
  * Other tasks require a manual count because one item may cover several pages or chapters.
  */
 export function countsItems(task: Requirement | CustomTask, mapping: BookMapping): boolean {
+    if (task.scoreboardDisplay === ScoreboardDisplay.Minutes) return false;
     return !isRequirement(task) || mapping.mapped || !task.progressBarSuffix.trim();
 }
 

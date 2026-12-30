@@ -13,6 +13,7 @@ import {
     getCurrentCount,
     isRequirement,
     Requirement,
+    ScoreboardDisplay,
     TaskMaterial,
 } from '@/database/requirement';
 import { TimelineEntry } from '@/database/timeline';
@@ -48,6 +49,7 @@ import {
     dayEntry,
     doneKeys,
     editDayEntry,
+    minuteGoalTotal,
     planMode,
     pointerDone,
     resolveMode,
@@ -104,15 +106,15 @@ export interface StudySessionState {
      */
     markItemDone: (item: StudyItem, opts?: { stop?: boolean }) => Promise<void>;
     /**
-     * Undo only the latest eligible mark on this item. Reverse any count increase,
-     * keep the logged minutes and resume the clock if Done paused it.
+     * Undo the latest mark on this item. Restore the item count and keep the logged minutes.
+     * Resume the timer if Done paused it.
      */
     undoMark: (itemKey: string) => Promise<void>;
     /** True while the last mark belongs to the current item. */
     canUndo: boolean;
     /**
-     * Wait for pending marks, then log whole minutes on the previous task without changing
-     * its count. Reuse today's entry when possible. Start this task at zero.
+     * Wait for pending marks, then log whole minutes on the previous task without marking an item.
+     * Reuse today's entry when possible. Start this task at zero.
      */
     switchTimer: () => Promise<void>;
     onTimerNoticeShown: () => void;
@@ -838,7 +840,14 @@ export function useStudy(
             completeHistory.current = timeline;
             setEntries(timeline);
             setHistoryStatus('complete');
-            const today = dayEntry(timeline, target.id, now);
+            // Keep each cohort's minutes separate, even when cohorts share a goal.
+            const isMinuteGoal = target.scoreboardDisplay === ScoreboardDisplay.Minutes;
+            const today = dayEntry(
+                timeline,
+                target.id,
+                now,
+                isMinuteGoal ? targetCohort : undefined,
+            );
             let freshUser: User | undefined;
             try {
                 freshUser = (await apiRef.current.getUser()).data;
@@ -847,14 +856,30 @@ export function useStudy(
                 // The first Done can use the tab's count when there is no day entry to overwrite.
                 if (!marking || today) throw error;
             }
+            if (isMinuteGoal && freshUser && taskCohort(target, freshUser) !== targetCohort) {
+                // After graduation in another tab, retry with the new cohort.
+                throw new Error('Your study cohort changed. Try again.');
+            }
             const progress = (freshUser ?? user).progress[target.id];
-            const count = getCurrentCount({
-                cohort: targetCohort,
-                requirement: target,
+            // Save cumulative minutes even when the progress bar shows only this week.
+            const previousMinutes = minuteGoalTotal(target, targetCohort, progress);
+            const count =
+                previousMinutes ??
+                getCurrentCount({
+                    cohort: targetCohort,
+                    requirement: target,
+                    progress,
+                    timeline,
+                });
+            return {
+                today,
+                now,
                 progress,
+                count,
+                isMinuteGoal,
+                freshUser,
                 timeline,
-            });
-            return { today, now, progress, count, freshUser, timeline };
+            };
         },
         [user, updateUser],
     );
@@ -867,19 +892,20 @@ export function useStudy(
                 now,
                 progress: fresh,
                 count,
+                isMinuteGoal,
                 freshUser,
                 timeline,
             } = await readProgress(task, cohort, true);
             if (doneKeys(timeline, task.id).has(item.key)) return;
-            // Increment item counts up to the target. Members update page counts by hand.
-            const newCount = countsItems(task, mapping) && count < totalCount ? count + 1 : count;
             // Check for pauses and task changes on other devices before counting minutes.
             const minutes = peek(freshUser);
+            const counted = countsItems(task, mapping) && count < totalCount;
+            const newCount = count + (isMinuteGoal ? minutes : Number(counted));
             const at = now.toUTC().toISO();
             const mark = { key: item.key, name: item.name, minutes, at };
             const studyInfo: StudyEntry['studyInfo'] = {
                 items: [...(today?.studyInfo.items ?? []), mark],
-                lastMark: newCount !== count ? 'counted' : 'uncounted',
+                lastMark: counted ? 'counted' : 'uncounted',
             };
             if (today) {
                 const edit = editDayEntry(today, {
@@ -951,12 +977,17 @@ export function useStudy(
             enqueue(async () => {
                 // Another mark may have finished since the member clicked Undo.
                 if (!task) return;
-                const { today: entry, progress: fresh, count } = await readProgress(task, cohort);
+                const {
+                    today: entry,
+                    progress: fresh,
+                    count,
+                    isMinuteGoal,
+                } = await readProgress(task, cohort);
                 if (!entry || !canUndoMark(entry, itemKey, count)) return;
                 const { items, lastMark } = entry.studyInfo;
                 const edit = editDayEntry(entry, {
                     studyInfo: { items: items.slice(0, -1), lastMark: 'undone' },
-                    newCount: lastMark === 'counted' ? count - 1 : count,
+                    newCount: !isMinuteGoal && lastMark === 'counted' ? count - 1 : count,
                     minutes: 0,
                     task,
                     cohort,
@@ -993,12 +1024,19 @@ export function useStudy(
                     now,
                     progress: otherProgress,
                     count,
+                    isMinuteGoal,
+                    freshUser,
                 } = await readProgress(otherTask, otherCohort);
+                const confirmed = foreign(freshUser);
+                if (confirmed?.taskId !== agreed.taskId) return;
+                const { minutes } = confirmed;
+                if (!minutes) return switchHere(agreed.taskId);
+                const newCount = isMinuteGoal ? count + minutes : count;
                 if (today) {
                     const edit = editDayEntry(today, {
                         studyInfo: today.studyInfo,
-                        newCount: count,
-                        minutes: other.minutes,
+                        newCount,
+                        minutes,
                         task: otherTask,
                         cohort: otherCohort,
                         progress: otherProgress,
@@ -1018,8 +1056,8 @@ export function useStudy(
                         cohort: otherCohort,
                         requirementId: otherTask.id,
                         previousCount: count,
-                        newCount: count,
-                        incrementalMinutesSpent: other.minutes,
+                        newCount,
+                        incrementalMinutesSpent: minutes,
                         date: now,
                         notes: '',
                     });
@@ -1031,8 +1069,8 @@ export function useStudy(
                     is_custom_requirement: !isRequirement(otherTask),
                     dojo_cohort: otherCohort,
                     previous_count: count,
-                    new_count: count,
-                    incremental_minutes: other.minutes,
+                    new_count: newCount,
+                    incremental_minutes: minutes,
                 });
             }
             await switchHere(agreed.taskId);
@@ -1253,9 +1291,14 @@ export function useStudy(
             markItemDone,
             undoMark,
             canUndo: canUndoMark(
-                dayEntry(entries, task.id, DateTime.now()),
+                dayEntry(
+                    entries,
+                    task.id,
+                    DateTime.now(),
+                    task.scoreboardDisplay === ScoreboardDisplay.Minutes ? cohort : undefined,
+                ),
                 current.key,
-                currentCount,
+                minuteGoalTotal(task, cohort, progress) ?? currentCount,
             ),
             switchTimer,
             onTimerNoticeShown,
