@@ -71,14 +71,14 @@ describe('JanuaryBanner', () => {
         window.localStorage.clear();
     });
 
-    it('tells a visitor February is free and links to the offer', () => {
+    it('tells a visitor to join Core and links to the offer', () => {
         render(<JanuaryBanner />);
 
         const banner = screen.getByTestId('january-banner');
-        expect(banner).toHaveTextContent('Train free in January.');
-        expect(banner).toHaveTextContent('premium Dojo plan free for February');
-        expect(banner).toHaveTextContent('Workshops and Sensei Review included');
-        expect(banner).toHaveTextContent('Join by January 7');
+        expect(banner).toHaveTextContent('Join Core before January 10.');
+        expect(banner).toHaveTextContent('Core is free in February');
+        expect(banner).toHaveTextContent('premium plans at 50% off');
+        expect(banner).toHaveTextContent('Sign up before January 10');
         const link = screen.getByRole('link', { name: 'See the offer' });
         expect(link).toHaveAttribute('href', '/live-classes');
         expect(mocks.track).toHaveBeenCalledWith('view', {
@@ -127,7 +127,7 @@ describe('JanuaryBanner', () => {
     });
 
     it('goes away for visitors once signups close', () => {
-        mocks.now = new Date('2027-01-08T20:00:00.000Z');
+        mocks.now = new Date('2027-01-10T20:00:00.000Z');
         const { container } = render(<JanuaryBanner />);
         expect(container).toBeEmptyDOMElement();
         expect(mocks.track).not.toHaveBeenCalled();

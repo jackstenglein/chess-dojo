@@ -78,8 +78,8 @@ describe('JanuaryNoteCard', () => {
         mocks.now = new Date('2027-02-05T12:00:00.000Z');
         render(<JanuaryNoteCard user={member(inWindow, { StarterPlan: true })} />);
         const note = screen.getByTestId('january-note-cohortDone');
-        expect(note).toHaveTextContent('premium Dojo plan free for February');
-        expect(note).not.toHaveTextContent('50%');
+        expect(note).toHaveTextContent('Core is free for February');
+        expect(note).toHaveTextContent('50% off');
     });
 
     it('covers both routes for a member whose account is older than the window', () => {

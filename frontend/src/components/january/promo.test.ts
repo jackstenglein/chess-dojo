@@ -33,9 +33,9 @@ describe('getJanuaryPhase', () => {
     it.each([
         ['2026-12-20T07:59:59.000Z', 'before'],
         ['2026-12-20T08:00:00.000Z', 'signup'],
-        // January 7 runs to midnight US Pacific.
-        ['2027-01-08T07:59:59.000Z', 'signup'],
-        ['2027-01-08T08:00:00.000Z', 'training'],
+        // January 9 runs to midnight US Pacific, so signups close before January 10.
+        ['2027-01-10T07:59:59.000Z', 'signup'],
+        ['2027-01-10T08:00:00.000Z', 'training'],
         ['2027-02-01T07:59:59.000Z', 'training'],
         ['2027-02-01T08:00:00.000Z', 'claim'],
         ['2027-02-16T07:59:59.000Z', 'claim'],
@@ -81,11 +81,10 @@ describe('getJanuaryAudience', () => {
         ).toBe('newcomer');
     });
 
-    it('puts paying accounts created in the signup window in the cohort', () => {
+    it('puts Core accounts created in the signup window in the cohort', () => {
         expect(getJanuaryAudience(member(SubscriptionTier.Basic, duringSignup))).toBe('cohort');
-        expect(getJanuaryAudience(member(SubscriptionTier.GameReview, duringSignup))).toBe(
-            'cohort',
-        );
+        expect(getJanuaryAudience(member(SubscriptionTier.Lecture, duringSignup))).toBe('member');
+        expect(getJanuaryAudience(member(SubscriptionTier.GameReview, duringSignup))).toBe('top');
     });
 
     it('keeps paying members from before apart, by whether they can move up', () => {
@@ -95,7 +94,7 @@ describe('getJanuaryAudience', () => {
     });
 
     it('does not count an account created after signups closed as cohort', () => {
-        expect(getJanuaryAudience(member(SubscriptionTier.Basic, '2027-01-08T08:00:00.000Z'))).toBe(
+        expect(getJanuaryAudience(member(SubscriptionTier.Basic, '2027-01-10T08:00:00.000Z'))).toBe(
             'member',
         );
     });
@@ -123,12 +122,12 @@ describe('getJanuaryNote', () => {
         expect(getJanuaryNote(cohort, new Date('2027-03-01T00:00:00.000Z'), true)).toBeUndefined();
     });
 
-    it('puts a signed-in free account in the cohort, since January is free', () => {
+    it('shows nothing to a signed-in free account, since the cohort must be on Core', () => {
         const free = {
             subscriptionStatus: SubscriptionStatus.NotSubscribed,
             createdAt: beforePromo,
         } as User;
-        expect(getJanuaryNote(free, training, false)).toEqual({ kind: 'cohortProgress' });
+        expect(getJanuaryNote(free, training, false)).toBeUndefined();
     });
 
     it('shows nothing to visitors and Sensei Review members from before', () => {

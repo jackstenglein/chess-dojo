@@ -15,7 +15,8 @@ export type JanuaryPlacement =
     | 'prices'
     | 'prices_journey'
     | 'prices_offer'
-    | 'training_plan';
+    | 'training_plan'
+    | 'signup_pricing';
 
 export interface JanuaryEventParams {
     placement: JanuaryPlacement;

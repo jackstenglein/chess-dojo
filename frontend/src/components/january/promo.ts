@@ -18,14 +18,14 @@ export const JANUARY_PROMO = {
     signupOpensAt: '2026-12-20T08:00:00.000Z',
     /** The gift angle runs through December 25. The resolution angle follows. */
     resolutionAngleAt: '2026-12-26T08:00:00.000Z',
-    /** Signups close at the end of January 7. */
-    signupClosesAt: '2027-01-08T08:00:00.000Z',
+    /** Core signups close at the start of January 10. */
+    signupClosesAt: '2027-01-10T08:00:00.000Z',
     /** The Starter Plan, or the hours of Dojo Work, must be done by the end of January 31. */
     ruleDeadlineAt: '2027-02-01T08:00:00.000Z',
     /** The half-price upgrade must be claimed by the end of February 15. */
     upgradeClaimByAt: '2027-02-16T08:00:00.000Z',
 
-    signupClosesLabel: 'January 7',
+    signupClosesLabel: 'January 10',
     ruleDeadlineLabel: 'January 31',
     upgradeClaimByLabel: 'February 15',
 
@@ -62,8 +62,8 @@ export const JANUARY_SEMINARS: JanuarySeminar[] = [
 /**
  * Where the promotion stands:
  * before - not announced yet, the site looks as it always does.
- * signup - December 20 to January 7, the offer is open.
- * training - January 8 to 31, signups are closed and the cohort is doing the work.
+ * signup - December 20 until January 10, the offer is open.
+ * training - January 10 to 31, signups are closed and the cohort is doing the work.
  * claim - February 1 to 15, earned upgrades can be claimed.
  * over - nothing of the promotion shows.
  */
@@ -99,8 +99,8 @@ export function getJanuaryAngle(now: Date, requested?: string | null): JanuaryAn
 
 /**
  * Who is looking at the offer:
- * newcomer - a visitor or a free account, who can join the cohort.
- * cohort - a paying member whose account was created during the signup window.
+ * newcomer - a visitor or a free account, who can join the cohort on Core.
+ * cohort - a Core member whose account was created during the signup window.
  * member - a paying member from before, who can earn the upgrade.
  * top - a Sensei Review member from before, who has no tier to move up to.
  *
@@ -120,6 +120,7 @@ export function getJanuaryAudience(user: User | undefined): JanuaryAudience {
     }
     const created = Date.parse(user.createdAt ?? '');
     if (
+        tier === SubscriptionTier.Basic &&
         created >= Date.parse(JANUARY_PROMO.signupOpensAt) &&
         created < Date.parse(JANUARY_PROMO.signupClosesAt)
     ) {
@@ -150,8 +151,8 @@ export type JanuaryNote =
     | { kind: 'memberUpgrade'; canClaimUpgrade: boolean };
 
 /**
- * Returns the note for the player, or undefined when they get none: visitors, Sensei
- * Review members from before, and everyone outside the promotion.
+ * Returns the note for the player, or undefined when they get none: visitors, free
+ * accounts, Sensei Review members from before, and everyone outside the promotion.
  * @param starterPlanFinished Whether the member finished or skipped the Starter Plan.
  */
 export function getJanuaryNote(
@@ -165,8 +166,7 @@ export function getJanuaryNote(
     }
     const canClaimUpgrade = phase === 'claim';
     const audience = getJanuaryAudience(user);
-    // January is free, so a signed-in free account on the Starter Plan is in the cohort.
-    switch (user && audience === 'newcomer' ? 'cohort' : audience) {
+    switch (audience) {
         case 'cohort':
             if (starterPlanFinished) {
                 return { kind: 'cohortDone', canClaimUpgrade };

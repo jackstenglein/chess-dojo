@@ -19,10 +19,11 @@ describe('JanuaryJourney', () => {
 
         const list = within(screen.getByRole('list'));
         const titles = list.getAllByRole('heading', { level: 3 }).map((step) => step.textContent);
-        // A free account has no master game step, and January is free.
+        // A Core account also has the master game step.
         expect(titles).toEqual([
             'Complete the Welcome to the Dojo tasks',
             'Do one run of Dojo Rush',
+            'Study 1 master game',
             'Complete 1 Endgame Algorithm',
             'Play 1 classical game',
             'Annotate 1 game',
@@ -34,15 +35,17 @@ describe('JanuaryJourney', () => {
         renderWithIntl(<JanuaryJourney onCta={() => undefined} />);
 
         const journey = screen.getByTestId('january-journey');
-        expect(journey).toHaveTextContent('5of 5');
+        expect(journey).toHaveTextContent('6of 6');
         expect(journey).toHaveTextContent('$0');
-        expect(journey).toHaveTextContent('All done by January 31, then pick any plan.');
+        expect(journey).toHaveTextContent(
+            'All done by January 31, then Core is free in February. Premium plans are 50% off.',
+        );
     });
 
     it('sends the reader on to the plans', () => {
         const onCta = vi.fn();
         renderWithIntl(<JanuaryJourney onCta={onCta} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Join free' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Join with Core' }));
         expect(onCta).toHaveBeenCalledOnce();
     });
 });

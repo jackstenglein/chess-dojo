@@ -36,7 +36,6 @@ import { useJanuaryUser } from './useJanuaryUser';
 export type PlansMode = 'cohort' | 'member' | 'evergreen';
 
 const ON_ORANGE = '#0b0b12';
-const STARTER_PLAN_PATH = '/starter-plan';
 const TIER_ORDER: SubscriptionTier[] = [
     SubscriptionTier.Free,
     SubscriptionTier.Basic,
@@ -144,9 +143,6 @@ function BigPrice({
 }) {
     return (
         <Box sx={{ py: 2.25, borderTop: `1px dashed ${HAIRLINE}`, textAlign: 'center' }}>
-            <Condensed sx={{ fontSize: '1.4rem', fontWeight: 500, color: 'common.white' }}>
-                {PLANS_COPY.price}
-            </Condensed>
             <Typography
                 component='span'
                 sx={{
@@ -209,7 +205,10 @@ function PlanCard({
     onSubscribeNow: () => void;
 }) {
     const copy = PLAN_CARDS[offer.tier];
-    const featured = offer.tier === WORKSHOPS_OFFER.tier;
+    const featured =
+        mode === 'cohort'
+            ? offer.tier === SubscriptionTier.Basic
+            : offer.tier === WORKSHOPS_OFFER.tier;
     const isCurrent = currentTier === offer.tier;
     const isUpgrade = TIER_ORDER.indexOf(offer.tier) > TIER_ORDER.indexOf(currentTier);
     const price = offer.price[interval];
@@ -217,6 +216,8 @@ function PlanCard({
     const yearly = `$${(price * 12).toLocaleString('en-US')}`;
     const upgradePrice = (offer.price.month * (100 - JANUARY_PROMO.upgradeDiscountPercent)) / 100;
     const memberUpgrade = mode === 'member' && isUpgrade;
+    const cohortCore = mode === 'cohort' && offer.tier === SubscriptionTier.Basic;
+    const cohortUpgrade = mode === 'cohort' && offer.tier !== SubscriptionTier.Basic;
     const buttonLabel = isCurrent
         ? PLANS_COPY.current
         : memberUpgrade
@@ -285,24 +286,35 @@ function PlanCard({
                 ))}
             </Box>
 
-            <ReceiptRow label={copy.anchor.label}>
-                <Figure color='common.white' small>
-                    {copy.anchor.value}
-                </Figure>
-            </ReceiptRow>
-            {mode === 'cohort' || memberUpgrade ? (
+            {cohortCore || cohortUpgrade || memberUpgrade ? (
                 <BigPrice
-                    value={mode === 'cohort' ? february.value : PLANS_COPY.upgrade.value}
-                    unit={mode === 'cohort' ? february.unit : PLANS_COPY.upgrade.unit}
+                    value={
+                        cohortCore
+                            ? february.value
+                            : cohortUpgrade
+                              ? PLANS_COPY.cohortUpgrade.value
+                              : PLANS_COPY.upgrade.value
+                    }
+                    unit={
+                        cohortCore
+                            ? february.unit
+                            : cohortUpgrade
+                              ? PLANS_COPY.cohortUpgrade.unit
+                              : PLANS_COPY.upgrade.unit
+                    }
                     caption={
-                        mode === 'cohort'
+                        cohortCore
                             ? february.caption
-                            : PLANS_COPY.upgrade.caption(money(upgradePrice))
+                            : cohortUpgrade
+                              ? PLANS_COPY.cohortUpgrade.caption
+                              : PLANS_COPY.upgrade.caption(money(upgradePrice))
                     }
                     regular={
-                        mode === 'cohort'
+                        cohortCore
                             ? february.regular(money(price))
-                            : PLANS_COPY.upgrade.regular(money(price))
+                            : cohortUpgrade
+                              ? PLANS_COPY.cohortUpgrade.regular(money(price))
+                              : PLANS_COPY.upgrade.regular(money(price))
                     }
                 />
             ) : (
@@ -335,7 +347,7 @@ function PlanCard({
                 >
                     {buttonLabel}
                 </Button>
-                {mode === 'cohort' && !isCurrent && (
+                {mode === 'cohort' && !isCurrent && offer.tier !== SubscriptionTier.Basic && (
                     <Button
                         fullWidth
                         variant='text'
@@ -397,21 +409,12 @@ export function JanuaryPlans({
     const subscribeRef = useRef<Subscribe>(null);
     const copy = PLANS_COPY[mode];
     const currentTier = getSubscriptionTier(user);
-    // Name, line, list, shop price, price and button.
-    const rows = 6;
+    // Name, line, list, price and button.
+    const rows = 5;
 
-    const onJoin = (offer: Offer, now = false) => {
+    const onJoin = (offer: Offer) => {
         onJoinClick?.(offer, interval);
         setPicked(offer.tier);
-        if (mode === 'cohort' && !now) {
-            // January is free: the cohort joins with a free account and starts the Starter Plan.
-            router.push(
-                status === AuthStatus.Authenticated
-                    ? STARTER_PLAN_PATH
-                    : `/signup?redirectUri=${encodeURIComponent(STARTER_PLAN_PATH)}`,
-            );
-            return;
-        }
         if (status !== AuthStatus.Authenticated) {
             savePendingCheckout(offer.tier, interval);
             router.push(`/signup?redirectUri=${encodeURIComponent(redirectUri)}`);
@@ -582,11 +585,15 @@ export function JanuaryPlans({
                             mode={mode}
                             rows={rows}
                             currentTier={currentTier}
-                            cta={mode === 'cohort' ? PLANS_COPY.cohort.cta : cta}
+                            cta={
+                                mode === 'cohort' && offer.tier === SubscriptionTier.Basic
+                                    ? PLANS_COPY.cohort.cta
+                                    : cta
+                            }
                             disabled={status === AuthStatus.Loading}
                             loading={loading && picked === offer.tier}
                             onJoin={() => onJoin(offer)}
-                            onSubscribeNow={() => onJoin(offer, true)}
+                            onSubscribeNow={() => onJoin(offer)}
                         />
                     ))}
                 </Box>
@@ -601,10 +608,10 @@ export function JanuaryPlans({
                         color: MUTED,
                     }}
                 >
-                    {mode !== 'cohort' && <Lock aria-hidden sx={{ fontSize: 16 }} />}
+                    <Lock aria-hidden sx={{ fontSize: 16 }} />
                     <Typography variant='body2'>
                         {mode === 'cohort'
-                            ? PLANS_COPY.cohort.note
+                            ? `${PLANS_COPY.cohort.note} ${PLANS_COPY.checkout}`
                             : mode === 'member'
                               ? `${PLANS_COPY.member.note} ${PLANS_COPY.checkout}`
                               : PLANS_COPY.checkout}
