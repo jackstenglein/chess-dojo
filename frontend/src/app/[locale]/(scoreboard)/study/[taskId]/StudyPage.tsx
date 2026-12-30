@@ -15,6 +15,7 @@ import { CourseCover } from '@/components/profile/trainingPlan/study/CourseCover
 import { CourseOverview } from '@/components/profile/trainingPlan/study/CourseOverview';
 import { LessonBoard } from '@/components/profile/trainingPlan/study/LessonBoard';
 import { PracticeLayout } from '@/components/profile/trainingPlan/study/PracticeLayout';
+import { ReaderFonts } from '@/components/profile/trainingPlan/study/ReaderTypography';
 import { SolveBoard, SolveStatus } from '@/components/profile/trainingPlan/study/SolveBoard';
 import type { SolveReview } from '@/components/profile/trainingPlan/study/SolveCard';
 import { StudyBoardActions } from '@/components/profile/trainingPlan/study/StudyBoardActions';
@@ -551,6 +552,7 @@ function StudyReadyView({
 
     return (
         <>
+            <ReaderFonts />
             <StudyLayout
                 catalog={(onCollapse, onNavigate) => (
                     <StudyCatalog

@@ -299,7 +299,7 @@ export function StudyPanel({
                 role={titled ? undefined : 'region'}
                 aria-label={titled ? undefined : current.name}
                 sx={{ flexGrow: 1, minHeight: 0 }}
-                style={mode === 'book' ? undefined : readerTextStyle(text.size)}
+                style={mode === 'book' ? undefined : readerTextStyle(text)}
             >
                 {status?.kind === 'lesson' ? (
                     <LessonCard

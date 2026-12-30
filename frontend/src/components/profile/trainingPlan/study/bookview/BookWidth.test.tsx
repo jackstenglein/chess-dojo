@@ -5,7 +5,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import messages from '~/messages/en.json';
-import { BookSettings, useBookSettings } from './BookSettings';
+import { useBookSettings } from '../ReaderTypography';
+import { BookSettings } from './BookSettings';
 import { columnWidth, useBookWidth } from './BookWidth';
 
 declare const happyDOM: DetachedWindowAPI;

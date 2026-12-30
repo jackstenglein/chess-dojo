@@ -1,3 +1,4 @@
+import type { Theme } from '@mui/material';
 import type { CSSProperties } from 'react';
 
 export const CoordinateSizeKey = 'coordinateSize';
@@ -47,6 +48,16 @@ export function scalePgnRem(rem: number): string {
 
 /** Inline comments default to a smaller font than moves. */
 export const inlineCommentFontSize = `var(--pgn-inline-comment-font-size, ${scalePgnRem(0.75)})`;
+
+/** The Reader sets its font on an ancestor. On other boards the text keeps the theme font. */
+export function readerFontFamily(theme: Theme): string {
+    return `var(--reader-font, ${theme.typography.fontFamily ?? 'inherit'})`;
+}
+
+/** Outside the Reader, comments use the given line height. */
+export function commentLineHeight(lineHeight: number | 'inherit'): string {
+    return `var(--reader-line-height, ${lineHeight})`;
+}
 
 /**
  * Overrides the viewer setting so moves and comments share one font size.

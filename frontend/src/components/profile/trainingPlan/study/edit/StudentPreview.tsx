@@ -62,10 +62,7 @@ export function StudentPreview({
                 onComplete={recordNothing}
                 panel={({ state, send }) => (
                     <>
-                        <Stack
-                            sx={{ flexGrow: 1, minHeight: 0 }}
-                            style={readerTextStyle(text.size)}
-                        >
+                        <Stack sx={{ flexGrow: 1, minHeight: 0 }} style={readerTextStyle(text)}>
                             <LessonCard
                                 state={state}
                                 send={send}

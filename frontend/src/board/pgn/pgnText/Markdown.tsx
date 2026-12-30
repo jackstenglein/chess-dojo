@@ -5,7 +5,9 @@ import { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
+    commentLineHeight,
     inlineCommentFontSize,
+    readerFontFamily,
     scalePgnRem,
 } from '../boardTools/underboard/settings/viewerSettingsConstants';
 import { ChessContext, useChess } from '../PgnBoard';
@@ -37,6 +39,14 @@ interface MarkdownProps {
     inline?: boolean;
     move?: Move;
 }
+
+/** List items have no Typography element, so the list sets the font and line height. */
+const listStyle = {
+    margin: '4px 0',
+    fontFamily: 'var(--reader-font, inherit)',
+    fontSize: scalePgnRem(0.875),
+    lineHeight: commentLineHeight('inherit'),
+};
 
 const Markdown: React.FC<MarkdownProps> = ({ text, inline, move }) => {
     const theme = useTheme();
@@ -90,26 +100,10 @@ const Markdown: React.FC<MarkdownProps> = ({ text, inline, move }) => {
                         <Text {...props} inline={inline} fontSize={scalePgnRem(0.9375)} />
                     ),
                     ul: (props) => (
-                        <ul
-                            style={{
-                                margin: '4px 0',
-                                paddingLeft: '24px',
-                                fontSize: scalePgnRem(0.875),
-                            }}
-                        >
-                            {props.children}
-                        </ul>
+                        <ul style={{ ...listStyle, paddingLeft: '24px' }}>{props.children}</ul>
                     ),
                     ol: (props) => (
-                        <ol
-                            style={{
-                                margin: '4px 0',
-                                paddingLeft: '26px',
-                                fontSize: scalePgnRem(0.875),
-                            }}
-                        >
-                            {props.children}
-                        </ol>
+                        <ol style={{ ...listStyle, paddingLeft: '26px' }}>{props.children}</ol>
                     ),
                     li: (props) => <li>{props.children}</li>,
                     blockquote: (props) => (
@@ -167,16 +161,9 @@ function Text(props: {
     let sx: SxProps | undefined;
     if (props.inline) {
         if (props.first) {
-            sx = {
-                lineHeight: '1.43',
-                display: 'inline',
-            };
+            sx = { display: 'inline' };
         } else {
-            sx = {
-                lineHeight: '1.43',
-                marginLeft: 0,
-                paddingLeft: 0,
-            };
+            sx = { marginLeft: 0, paddingLeft: 0 };
         }
     }
 
@@ -189,6 +176,8 @@ function Text(props: {
                 color: 'text.secondary',
                 p: props.p || '6px',
                 whiteSpace: 'pre-line',
+                fontFamily: readerFontFamily,
+                lineHeight: commentLineHeight(1.43),
                 fontSize:
                     props.fontSize ?? (props.inline ? inlineCommentFontSize : scalePgnRem(0.875)),
                 ...sx,

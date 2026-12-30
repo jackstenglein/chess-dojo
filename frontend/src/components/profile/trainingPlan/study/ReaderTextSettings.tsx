@@ -1,4 +1,5 @@
 import { useAuth } from '@/auth/Auth';
+import { readerFontFamily } from '@/board/pgn/boardTools/underboard/settings/viewerSettingsConstants';
 import { SettingsOutlined } from '@mui/icons-material';
 import {
     Button,
@@ -6,43 +7,53 @@ import {
     FormControlLabel,
     IconButton,
     Popover,
-    Slider,
     Stack,
     Switch,
     Typography,
-    useMediaQuery,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { CSSProperties, useId, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import { z } from 'zod';
-
-const MIN = 12;
-const MAX = 32;
+import {
+    MAX_TEXT_SIZE,
+    MIN_TEXT_SIZE,
+    panelTypography,
+    readerTypographyStyle,
+    TypographyControls,
+    useAutomaticTextSize,
+    useBookSettings,
+    type ReaderTypography,
+} from './ReaderTypography';
 
 // With no saved size, use the viewport width.
-const schema = z.number().int().min(MIN).max(MAX).nullable().catch(null);
+const schema = z.number().int().min(MIN_TEXT_SIZE).max(MAX_TEXT_SIZE).nullable().catch(null);
 const deserialize = (stored: string) => schema.parse(JSON.parse(stored));
 
-function useAutomaticSize() {
-    const tablet = useMediaQuery('(min-width:600px)');
-    const fhd = useMediaQuery('(min-width:1920px)');
-    const qhd = useMediaQuery('(min-width:2560px)');
-    if (qhd) return 24;
-    if (fhd) return 20;
-    return tablet ? 18 : 16;
-}
-
-/** Read, Solve and Lesson share one text size per account in this browser. */
+/**
+ * Read, Solve and Lesson share one text size per account in this browser.
+ * The font and line spacing also apply to Book.
+ */
 export function useReaderTextSize() {
     const { user } = useAuth();
-    const automaticSize = useAutomaticSize();
+    const automaticSize = useAutomaticTextSize();
     const [stored, change] = useLocalStorage<number | null>(
         `study.readerTextSize:${user?.username ?? ''}`,
         null,
         { deserializer: deserialize, initializeWithValue: false },
     );
-    return { size: stored ?? automaticSize, change, reset: () => change(null) };
+    const [book, changeBook] = useBookSettings();
+    return {
+        size: stored ?? automaticSize,
+        change,
+        typography: panelTypography(book),
+        changeTypography: (typography: Partial<ReaderTypography>) =>
+            changeBook({ ...book, ...typography }),
+        reset: () => {
+            change(null);
+            changeBook({ size: book.size });
+        },
+    };
 }
 
 const ALWAYS_SHOW_HINTS = true;
@@ -72,18 +83,32 @@ export const footerButtonSx = {
 };
 
 /** Set the size inline so dragging the slider doesn't generate a CSS class per step. */
-export function readerTextStyle(size: number) {
-    return { '--reader-text-size': `${size / 16}rem` } as CSSProperties;
+export function readerTextStyle({
+    size,
+    typography,
+}: Pick<ReturnType<typeof useReaderTextSize>, 'size' | 'typography'>) {
+    return {
+        ...readerTypographyStyle(typography),
+        '--reader-text-size': `${size / 16}rem`,
+    } as CSSProperties;
 }
 
-/** Buttons keep their own font size when the reader adjusts the text. */
+/** Buttons keep their own font when the reader adjusts the text. */
 export const readerTextSx = {
-    '& .MuiTypography-root': { fontSize: 'var(--reader-text-size)' },
+    '& .MuiTypography-root': {
+        fontFamily: readerFontFamily,
+        fontSize: 'var(--reader-text-size)',
+        lineHeight: 'var(--reader-line-height)',
+    },
+    // MUI aligns the alert icon to this line height.
+    '& .MuiAlertTitle-root': { lineHeight: 1.5 },
 };
 
 export function ReaderTextSettings({
     size,
     change,
+    typography,
+    changeTypography,
     reset,
     hints,
     container,
@@ -97,7 +122,6 @@ export function ReaderTextSettings({
     const settingsLabel = useTranslations('navbar')('settings');
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const titleId = useId();
-    const sizeLabelId = useId();
 
     return (
         <>
@@ -146,33 +170,12 @@ export function ReaderTextSettings({
                             {t('reset')}
                         </Button>
                     </Stack>
-                    <Stack>
-                        <Stack
-                            direction='row'
-                            sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
-                        >
-                            <Typography id={sizeLabelId} variant='subtitle2'>
-                                {t('size')}
-                            </Typography>
-                            <Typography
-                                component='output'
-                                variant='body2'
-                                sx={{ fontVariantNumeric: 'tabular-nums' }}
-                            >
-                                {t('sizeValue', { size })}
-                            </Typography>
-                        </Stack>
-                        <Slider
-                            min={MIN}
-                            max={MAX}
-                            step={1}
-                            value={size}
-                            aria-labelledby={sizeLabelId}
-                            getAriaValueText={(value) => t('sizeValue', { size: value })}
-                            onChange={(_, value) => change(value)}
-                            sx={{ mx: 1, width: 'calc(100% - 16px)' }}
-                        />
-                    </Stack>
+                    <TypographyControls
+                        typography={typography}
+                        onChange={changeTypography}
+                        size={size}
+                        onSizeChange={change}
+                    />
                     {hints && (
                         <>
                             <Divider />

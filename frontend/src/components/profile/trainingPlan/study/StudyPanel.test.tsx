@@ -957,6 +957,120 @@ describe('Reader text size', () => {
     });
 });
 
+describe('Reader font and line spacing', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        auth.user = { username: 'student' };
+    });
+    afterEach(() => localStorage.clear());
+
+    const shared = 'study.bookSettings:student';
+    const save = (settings: object, username = 'student') =>
+        localStorage.setItem(`study.bookSettings:${username}`, JSON.stringify(settings));
+    const saved = () => JSON.parse(localStorage.getItem(shared) ?? '{}') as object;
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const choose = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const pressed = () =>
+        within(screen.getByRole('dialog', { name: 'Settings' }))
+            .getAllByRole('button', { pressed: true })
+            .map((button) => button.textContent);
+
+    const pgn = '{Start here.} 1. e4 {[%dojoHint Fight for the center.]} *';
+    const start = initialLessonState(
+        readLesson(new Chess({ pgn }), { mode: 'lesson', side: 'white' }),
+    );
+    const lesson: PracticeStatus = {
+        kind: 'lesson',
+        state: reduceLesson(start, { type: 'start' }).state,
+        send: vi.fn(),
+    };
+
+    it.each<[string, Partial<StudyPanelProps>, string[]]>([
+        ['Lesson', { status: lesson }, ['Start here.', 'Hint', 'Fight for the center.']],
+        [
+            'Solve feedback',
+            { status: { kind: 'wrong', toMove: 'white', feedback: 'Look for a fork.' } },
+            ['White to move', 'Look for a fork.'],
+        ],
+    ])('applies the settings saved in Book to %s but not its buttons', (_, overrides, prose) => {
+        save({ font: 'literata', spacing: 'loose', size: 30 });
+        renderPanel(overrides);
+        const texts = prose.map((text) => screen.getByText(text, { ignore: 'button' }));
+        for (const text of texts) {
+            expect(getComputedStyle(text).fontFamily).toContain('Reader Literata');
+        }
+        expect(getComputedStyle(texts[texts.length - 1]).lineHeight).toBe('2.1');
+        for (const button of screen.getAllByRole('button')) {
+            expect(getComputedStyle(button).fontFamily).not.toContain('Reader');
+        }
+    });
+
+    it.each<[string, Partial<StudyPanelProps>]>([
+        ['Read', { status: undefined }],
+        ['Solve', {}],
+        ['Lesson', { status: lesson }],
+    ])('changes the shared settings from %s and keeps the Book size', (_, overrides) => {
+        save({ font: 'literata', spacing: 'loose', size: 30 });
+        renderPanel(overrides);
+        open();
+        expect(pressed()).toEqual(['Literata', 'Loose']);
+        expect(screen.queryByRole('slider', { name: 'Text width' })).toBeNull();
+        choose('Roboto');
+        choose('Compact');
+        expect(pressed()).toEqual(['Roboto', 'Compact']);
+        expect(saved()).toEqual({ font: 'roboto', spacing: 'compact', size: 30 });
+        expect(localStorage.getItem('study.readerTextSize:student')).toBeNull();
+    });
+
+    it('saves only the line spacing when no font is chosen', () => {
+        renderPanel({ status: undefined });
+        open();
+        expect(pressed()).toEqual(['Roboto', 'Compact']);
+        expect(localStorage.getItem(shared)).toBeNull();
+        choose('Loose');
+        expect(pressed()).toEqual(['Roboto', 'Loose']);
+        expect(saved()).toEqual({ spacing: 'loose' });
+    });
+
+    it('clears the shared font and spacing on Reset and keeps the Book size and width', () => {
+        save({ font: 'literata', spacing: 'loose', size: 30 });
+        localStorage.setItem('study.bookWidth:student', '80');
+        localStorage.setItem('study.readerTextSize:student', '14');
+        renderPanel({ status: undefined });
+        open();
+        choose('Reset');
+        expect(pressed()).toEqual(['Roboto', 'Compact']);
+        expect(saved()).toEqual({ size: 30 });
+        expect(localStorage.getItem('study.bookWidth:student')).toBe('80');
+        expect(localStorage.getItem('study.readerTextSize:student')).toBe('null');
+    });
+
+    it('does not save a Book size when the font changes in Read', () => {
+        renderPanel({ status: undefined });
+        open();
+        choose('Literata');
+        expect(saved()).toEqual({ font: 'literata' });
+        choose('Reset');
+        expect(saved()).toEqual({});
+    });
+
+    it('switches the font and spacing with the account', () => {
+        save({ font: 'literata', spacing: 'loose' });
+        save({ font: 'roboto', spacing: 'compact' }, 'other');
+        const { rerender } = renderPanel({ status: undefined });
+        open();
+        expect(pressed()).toEqual(['Literata', 'Loose']);
+        auth.user = { username: 'other' };
+        rerender({});
+        expect(pressed()).toEqual(['Roboto', 'Compact']);
+        choose('Regular');
+        auth.user = { username: 'student' };
+        rerender({});
+        expect(pressed()).toEqual(['Literata', 'Loose']);
+        expect(saved()).toEqual({ font: 'literata', spacing: 'loose' });
+    });
+});
+
 describe('StudyPanel timer', () => {
     const onPolgarM3: Clock = { kind: 'running', taskId: 'polgar-m3', base: 0, since: 0 };
     const polgarM3 = {

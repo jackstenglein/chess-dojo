@@ -1,7 +1,6 @@
 import { Request, RequestStatus } from '@/api/Request';
 import { Link } from '@/components/navigation/Link';
 import { CanonicalItem, courseBook, StudyItem } from '@/components/profile/trainingPlan/study/book';
-import { useBookSettings } from '@/components/profile/trainingPlan/study/bookview/BookSettings';
 import {
     courseStore,
     ItemId,
@@ -10,6 +9,10 @@ import {
 } from '@/components/profile/trainingPlan/study/courseEditor';
 import { allowSubscriberCourses } from '@/components/profile/trainingPlan/study/courseEditor/testing/memberCourses';
 import { polgarPart1 } from '@/components/profile/trainingPlan/study/overviewFixtures';
+import {
+    bookTypography,
+    useBookSettings,
+} from '@/components/profile/trainingPlan/study/ReaderTypography';
 import { BookMapping, resolveMode } from '@/components/profile/trainingPlan/study/selectors';
 import type { SolveStatus } from '@/components/profile/trainingPlan/study/SolveBoard';
 import { StudyMode, StudySessionState } from '@/components/profile/trainingPlan/study/useStudy';
@@ -1528,10 +1531,10 @@ describe('StudyPage mode selection', () => {
         getComputedStyle(screen.getByRole('article', { hidden: true })).fontFamily;
 
     it.each([
-        { saved: 'nothing', font: undefined, selected: 'sourceSerif4' },
-        { saved: 'no font', font: {}, selected: 'sourceSerif4' },
-        { saved: 'the former default', font: { font: 'default' }, selected: 'sourceSerif4' },
-        { saved: 'an unknown font', font: { font: 'papyrus' }, selected: 'sourceSerif4' },
+        { saved: 'nothing', font: undefined, selected: 'literata' },
+        { saved: 'no font', font: {}, selected: 'literata' },
+        { saved: 'the former default', font: { font: 'default' }, selected: 'literata' },
+        { saved: 'an unknown font', font: { font: 'papyrus' }, selected: 'literata' },
         { saved: 'Source Serif 4', font: { font: 'sourceSerif4' }, selected: 'sourceSerif4' },
         { saved: 'Literata', font: { font: 'literata' }, selected: 'literata' },
     ])('reads the Book font as $selected with $saved stored', ({ font, selected }) => {
@@ -1554,30 +1557,64 @@ describe('StudyPage mode selection', () => {
             wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
         });
         const [settings, , size] = result.current;
-        expect(settings).toEqual({
-            ...(font ? saved : { spacing: 'regular' }),
+        expect(bookTypography(settings)).toEqual({
             font: selected,
+            spacing: font ? 'compact' : 'regular',
         });
         expect(size).toBe(font ? 21 : 18);
     });
 
-    it('changes the Book font and restores Source Serif 4 on Reset', () => {
+    it('changes the Book font and restores Literata on Reset', () => {
         const menu = startBook(1536);
         const choice = (name: string) => menu.getByRole('button', { name });
-        expect(choice('Source Serif 4')).toHaveAttribute('aria-pressed', 'true');
-        expect(bookFontFamily()).toContain('Source Serif 4');
-        fireEvent.click(choice('Literata'));
         expect(choice('Literata')).toHaveAttribute('aria-pressed', 'true');
         expect(bookFontFamily()).toContain('Literata');
+        fireEvent.click(choice('Source Serif 4'));
+        expect(choice('Source Serif 4')).toHaveAttribute('aria-pressed', 'true');
+        expect(bookFontFamily()).toContain('Source Serif 4');
         fireEvent.click(choice('Roboto'));
         expect(choice('Roboto')).toHaveAttribute('aria-pressed', 'true');
         expect(bookFontFamily()).not.toContain('Reader');
         expect(localStorage.getItem('study.bookSettings:student')).toContain('"font":"roboto"');
         expect(localStorage.getItem('study.bookSettings')).toBeNull();
         fireEvent.click(choice('Reset'));
-        expect(choice('Source Serif 4')).toHaveAttribute('aria-pressed', 'true');
+        expect(choice('Literata')).toHaveAttribute('aria-pressed', 'true');
         expect(choice('Roboto')).toHaveAttribute('aria-pressed', 'false');
-        expect(bookFontFamily()).toContain('Source Serif 4');
+        expect(bookFontFamily()).toContain('Literata');
+    });
+
+    it('shares the font and line spacing between Read and Book but not the text size', () => {
+        onTestFinished(() => localStorage.removeItem('study.readerTextSize:student'));
+        const book = startBook(1536);
+        fireEvent.click(book.getByRole('button', { name: 'Source Serif 4' }));
+        fireEvent.change(book.getByRole('slider', { name: 'Text size' }), {
+            target: { value: '27' },
+        });
+        fireEvent.keyDown(book.getByRole('slider', { name: 'Text size' }), { key: 'Escape' });
+
+        fireEvent.click(screen.getByTestId('study-mode-read'));
+        fireEvent.click(screen.getByTestId('study-text-settings'));
+        const read = within(screen.getByRole('dialog', { name: 'Settings' }));
+        expect(read.getByRole('button', { name: 'Source Serif 4' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+        const readSize = read.getByRole('slider', { name: 'Text size' });
+        expect(readSize).toHaveValue('18');
+        fireEvent.click(read.getByRole('button', { name: 'Loose' }));
+        fireEvent.change(readSize, { target: { value: '14' } });
+        fireEvent.keyDown(readSize, { key: 'Escape' });
+
+        const reopened = openBookSettings();
+        expect(reopened.getByRole('button', { name: 'Loose' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+        expect(reopened.getByRole('slider', { name: 'Text size' })).toHaveValue('27');
+        const article = getComputedStyle(screen.getByRole('article', { hidden: true }));
+        expect(article.fontFamily).toContain('Source Serif 4');
+        expect(article.lineHeight).toBe('2.1');
+        expect(article.fontSize).toBe('27px');
     });
 
     it('shows the lesson line and enables Done in Book before practice when Read is off', async () => {
