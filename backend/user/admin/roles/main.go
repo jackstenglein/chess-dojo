@@ -22,13 +22,18 @@ func main() {
 	lambda.Start(Handler)
 }
 
+// putRolesRequest has the roles to grant (true) or remove (false). Roles that are left out
+// are not changed, but there must be at least one.
 type putRolesRequest struct {
-	// Whether the user should be a junior admin. Required.
-	IsJuniorAdmin *bool `json:"isJuniorAdmin"`
+	IsJuniorAdmin     *bool `json:"isJuniorAdmin"`
+	IsCalendarAdmin   *bool `json:"isCalendarAdmin"`
+	IsTournamentAdmin *bool `json:"isTournamentAdmin"`
+	IsCoach           *bool `json:"isCoach"`
+	IsBetaTester      *bool `json:"isBetaTester"`
 }
 
-// Handler sets the roles of the user in the path. Only full admins can call it, so junior
-// admins cannot pass their role on. Full admin access cannot be granted here.
+// Handler sets the roles of the user in the path. Only full admins can call it, so nobody
+// else can pass their role on. Full admin access cannot be granted or removed here.
 func Handler(ctx context.Context, event api.Request) (api.Response, error) {
 	log.SetRequestId(event.RequestContext.RequestID)
 	log.Infof("Event: %#v", event)
@@ -55,8 +60,8 @@ func Handler(ctx context.Context, event api.Request) (api.Response, error) {
 	if err := json.Unmarshal([]byte(event.Body), &req); err != nil {
 		return api.Failure(errors.Wrap(400, "Invalid request: unable to unmarshal request body", "", err)), nil
 	}
-	if req.IsJuniorAdmin == nil {
-		return api.Failure(errors.New(400, "Invalid request: isJuniorAdmin is required", "")), nil
+	if req == (putRolesRequest{}) {
+		return api.Failure(errors.New(400, "Invalid request: at least one role is required", "")), nil
 	}
 
 	// Updating a user that does not exist would create a partial record.
@@ -64,11 +69,17 @@ func Handler(ctx context.Context, event api.Request) (api.Response, error) {
 		return api.Failure(err), nil
 	}
 
-	user, err := repository.UpdateUser(targetUsername, &database.UserUpdate{IsJuniorAdmin: req.IsJuniorAdmin})
+	user, err := repository.UpdateUser(targetUsername, &database.UserUpdate{
+		IsJuniorAdmin:     req.IsJuniorAdmin,
+		IsCalendarAdmin:   req.IsCalendarAdmin,
+		IsTournamentAdmin: req.IsTournamentAdmin,
+		IsCoach:           req.IsCoach,
+		IsBetaTester:      req.IsBetaTester,
+	})
 	if err != nil {
 		return api.Failure(err), nil
 	}
-	log.Infof("%s set isJuniorAdmin to %t for %s", info.Username, *req.IsJuniorAdmin, targetUsername)
+	log.Infof("%s changed the roles of %s: %s", info.Username, targetUsername, event.Body)
 
 	return api.Success(user), nil
 }

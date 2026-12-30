@@ -1,9 +1,10 @@
 'use client';
 
 import { WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
+import CheckIcon from '@mui/icons-material/Check';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import { Box, Card, CardActionArea, Stack, Typography } from '@mui/material';
+import { Box, Card, CardActionArea, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { isExternalLink } from './useWhatsNewCardClick';
 import { WhatsNewIconView } from './whatsNewIcons';
@@ -18,10 +19,12 @@ export interface WhatsNewCardItemProps {
     unread?: boolean;
     /** Called when the card is clicked. Omit for a static preview. */
     onClick?: () => void;
+    /** Called when the member marks the card read. Unread cards show the icon only when set. */
+    onMarkRead?: () => void;
 }
 
 /** A compact, clickable What's New card: thumbnail, title, short description and a call to action. */
-export function WhatsNewCardItem({ card, unread, onClick }: WhatsNewCardItemProps) {
+export function WhatsNewCardItem({ card, unread, onClick, onMarkRead }: WhatsNewCardItemProps) {
     const t = useTranslations('whatsNew');
     const external = isExternalLink(card.link);
 
@@ -30,6 +33,8 @@ export function WhatsNewCardItem({ card, unread, onClick }: WhatsNewCardItemProp
             variant='outlined'
             data-testid='whats-new-card'
             sx={{
+                display: 'flex',
+                alignItems: 'center',
                 borderRadius: 2,
                 borderColor: unread ? 'primary.main' : undefined,
                 bgcolor: unread ? 'action.hover' : undefined,
@@ -38,7 +43,7 @@ export function WhatsNewCardItem({ card, unread, onClick }: WhatsNewCardItemProp
             <CardActionArea
                 disabled={!onClick}
                 onClick={onClick}
-                sx={{ p: 1.25, '&.Mui-disabled': { opacity: 1 } }}
+                sx={{ p: 1.25, minWidth: 0, '&.Mui-disabled': { opacity: 1 } }}
             >
                 <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
                     <Box
@@ -115,6 +120,20 @@ export function WhatsNewCardItem({ card, unread, onClick }: WhatsNewCardItemProp
                     </Stack>
                 </Stack>
             </CardActionArea>
+            {unread && onMarkRead && (
+                <Tooltip title={t('markRead')}>
+                    <IconButton
+                        size='small'
+                        color='primary'
+                        aria-label={`${t('markRead')}: ${card.title}`}
+                        onClick={onMarkRead}
+                        data-testid='whats-new-mark-card-read'
+                        sx={{ flexShrink: 0, mx: 0.75 }}
+                    >
+                        <CheckIcon fontSize='small' />
+                    </IconButton>
+                </Tooltip>
+            )}
         </Card>
     );
 }

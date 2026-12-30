@@ -24,7 +24,7 @@ export function useOnSubscribe() {
     const [tier, setTier] = useState<SubscriptionTier>();
     const request = useRequest();
     const { searchParams } = useNextSearchParams();
-    const redirect = searchParams.get('redirect') || '';
+    const redirect = searchParams.get('redirect') || getProfileReturn(searchParams);
 
     const onSubscribe: onSubscribeFunc = (tier, interval, price) => {
         if (!user) {
@@ -77,6 +77,15 @@ export function useOnSubscribe() {
     };
 
     return { tier, request, onSubscribe };
+}
+
+/**
+ * New users pick a plan at /profile?redirectUri=, so checkout brings them back there to
+ * finish their profile and go on to the page that asked for the sign-up.
+ */
+function getProfileReturn(searchParams: URLSearchParams): string {
+    const redirectUri = searchParams.get('redirectUri');
+    return redirectUri ? `/profile?redirectUri=${encodeURIComponent(redirectUri)}` : '';
 }
 
 function isValidStripe(paymentInfo?: PaymentInfo): boolean {

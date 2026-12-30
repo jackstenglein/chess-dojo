@@ -3,38 +3,11 @@ import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { Reaction, TimelineEntry } from '@/database/timeline';
 import { User } from '@/database/user';
+import { REACTION_TYPES } from '@jackstenglein/chess-dojo-common/src/reactions/reactions';
 import AddReactionIcon from '@mui/icons-material/AddReaction';
 import { Button, IconButton, Menu, Stack, Tooltip, Typography, useTheme } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { CSSProperties, useMemo, useState } from 'react';
-
-const ReactionTypes = [
-    ':WhiteLogoText:',
-    ':DojoHeart:',
-    ':JessePOG1:',
-    ':YodaKraai:',
-    ':LevelUp:',
-    ':LetsGo:',
-    ':SlowDown:',
-    ':Exclam:',
-    ':DoubleExclam:',
-    ':Mate:',
-    '♟️', // Pawn
-    '🦖',
-    '📈',
-    '🥥',
-    '💪',
-    '🦀',
-    '🍉',
-    '⚔️', // crossed swords
-    '🛠️',
-    '\u2764\uFE0F', // heart
-    '😃',
-    '👍',
-    '🤯',
-    '🎉',
-    '📕',
-];
 
 const ReactionTypesToImage = {
     ':LetsGo:':
@@ -153,7 +126,6 @@ interface ReactionListProps {
 }
 
 const ReactionList: React.FC<ReactionListProps> = ({ owner, id, reactions, onEdit }) => {
-    const t = useTranslations('newsfeed');
     const { user } = useAuth();
     const api = useApi();
     const request = useRequest();
@@ -172,16 +144,6 @@ const ReactionList: React.FC<ReactionListProps> = ({ owner, id, reactions, onEdi
         return reactionMap;
     }, [reactions]);
 
-    const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-    const open = Boolean(anchorEl);
-
-    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-        setAnchorEl(event.currentTarget);
-    };
-    const handleClose = () => {
-        setAnchorEl(null);
-    };
-
     const onReact = (type: string) => {
         if (!user) {
             return;
@@ -197,28 +159,61 @@ const ReactionList: React.FC<ReactionListProps> = ({ owner, id, reactions, onEdi
             .catch((err) => {
                 request.onFailure(err);
             });
-        handleClose();
     };
 
     return (
         <>
             <RequestSnackbar request={request} />
+            <ReactionButtons
+                reactionMap={reactionMap}
+                isMine={(type) => isReactor(user, reactions, type)}
+                onReact={onReact}
+            />
+        </>
+    );
+};
 
-            <Tooltip title={t('addReaction')}>
-                <IconButton color='primary' size='small' onClick={handleClick}>
-                    <AddReactionIcon fontSize='small' />
-                </IconButton>
-            </Tooltip>
+interface ReactionButtonsProps {
+    /** The display names of the people who reacted, by type. */
+    reactionMap: Record<string, string[]>;
+    /** Returns true if the user has reacted with the type. */
+    isMine: (type: string) => boolean;
+    /** Called to add or remove the user's reaction. If missing, reactions can only be seen. */
+    onReact?: (type: string) => void;
+}
+
+/** The reactions to something, and a button to add one. */
+export function ReactionButtons({ reactionMap, isMine, onReact }: ReactionButtonsProps) {
+    const t = useTranslations('newsfeed');
+    const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+    const open = Boolean(anchorEl);
+
+    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+        setAnchorEl(event.currentTarget);
+    };
+    const handleClose = () => {
+        setAnchorEl(null);
+    };
+
+    return (
+        <>
+            {onReact && (
+                <Tooltip title={t('addReaction')}>
+                    <IconButton color='primary' size='small' onClick={handleClick}>
+                        <AddReactionIcon fontSize='small' />
+                    </IconButton>
+                </Tooltip>
+            )}
 
             {Object.entries(reactionMap).map(([type, reactors]) => {
-                const mine = isReactor(user, reactions, type);
+                const mine = isMine(type);
                 return (
                     <Tooltip key={type} title={t('reactedBy', { names: reactors.join(', ') })}>
                         <Button
                             variant='outlined'
                             size='small'
                             aria-pressed={mine}
-                            onClick={() => onReact(type)}
+                            onClick={() => onReact?.(type)}
                             sx={(theme) => ({
                                 minWidth: 0,
                                 height: 28,
@@ -262,11 +257,14 @@ const ReactionList: React.FC<ReactionListProps> = ({ owner, id, reactions, onEdi
                         maxWidth: 'calc(6 * 2.96875rem)',
                     }}
                 >
-                    {ReactionTypes.map((type) => (
+                    {REACTION_TYPES.map((type) => (
                         <IconButton
                             key={type}
                             sx={{ width: '2.96875rem' }}
-                            onClick={() => onReact(type)}
+                            onClick={() => {
+                                onReact?.(type);
+                                handleClose();
+                            }}
                         >
                             <ReactionEmoji type={type} icon />
                         </IconButton>
@@ -275,6 +273,6 @@ const ReactionList: React.FC<ReactionListProps> = ({ owner, id, reactions, onEdi
             </Menu>
         </>
     );
-};
+}
 
 export default ReactionList;

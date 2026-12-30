@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb/expression"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/errors"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/log"
+	"golang.org/x/sync/errgroup"
 )
 
 type SubscriptionStatus string
@@ -1007,6 +1008,18 @@ type UserUpdate struct {
 	// set it, through the admin roles endpoint.
 	IsJuniorAdmin *bool `dynamodbav:"isJuniorAdmin,omitempty" json:"-"`
 
+	// Whether the user is a calendar admin. Set in the same way as IsJuniorAdmin.
+	IsCalendarAdmin *bool `dynamodbav:"isCalendarAdmin,omitempty" json:"-"`
+
+	// Whether the user is a tournament admin. Set in the same way as IsJuniorAdmin.
+	IsTournamentAdmin *bool `dynamodbav:"isTournamentAdmin,omitempty" json:"-"`
+
+	// Whether the user is a coach. Set in the same way as IsJuniorAdmin.
+	IsCoach *bool `dynamodbav:"isCoach,omitempty" json:"-"`
+
+	// Whether the user is a beta tester. Set in the same way as IsJuniorAdmin.
+	IsBetaTester *bool `dynamodbav:"isBetaTester,omitempty" json:"-"`
+
 	// The IDs of the user's pinned tasks.
 	PinnedTasks *[]string `dynamodbav:"pinnedTasks,omitempty" json:"pinnedTasks,omitempty"`
 
@@ -1587,6 +1600,93 @@ func (repo *dynamoRepository) ScanUsers(startKey string) ([]*User, string, error
 		return nil, "", err
 	}
 	return users, lastKey, nil
+}
+
+const yearReviewUserProjection = "username, displayName, createdAt, updatedAt, hasCreatedProfile, dojoCohort, ratingSystem, ratings, ratingHistories"
+
+// ScanYearReviewUsers returns users with only the fields needed to calculate a
+// year review. startKey can be passed to perform pagination.
+func (repo *dynamoRepository) ScanYearReviewUsers(startKey string) ([]*User, string, error) {
+	input := scanYearReviewUsersInput()
+
+	var users []*User
+	lastKey, err := repo.scan(input, startKey, &users)
+	if err != nil {
+		return nil, "", err
+	}
+	return users, lastKey, nil
+}
+
+func scanYearReviewUsersInput() *dynamodb.ScanInput {
+	return &dynamodb.ScanInput{
+		ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
+			":statistics": {
+				S: new("STATISTICS"),
+			},
+		},
+		FilterExpression:     new("username <> :statistics"),
+		ProjectionExpression: new(yearReviewUserProjection),
+		TableName:            new(userTable),
+	}
+}
+
+// UserRoles is the part of a User that says which roles they have.
+type UserRoles struct {
+	Username          string     `dynamodbav:"username" json:"username"`
+	DisplayName       string     `dynamodbav:"displayName" json:"displayName"`
+	DojoCohort        DojoCohort `dynamodbav:"dojoCohort" json:"dojoCohort"`
+	IsAdmin           bool       `dynamodbav:"isAdmin" json:"isAdmin"`
+	IsJuniorAdmin     bool       `dynamodbav:"isJuniorAdmin" json:"isJuniorAdmin"`
+	IsCalendarAdmin   bool       `dynamodbav:"isCalendarAdmin" json:"isCalendarAdmin"`
+	IsTournamentAdmin bool       `dynamodbav:"isTournamentAdmin" json:"isTournamentAdmin"`
+	IsCoach           bool       `dynamodbav:"isCoach" json:"isCoach"`
+	IsBetaTester      bool       `dynamodbav:"isBetaTester" json:"isBetaTester"`
+}
+
+// The number of parts of the users table that are scanned at the same time.
+const roleScanSegments = 8
+
+// ListUserRoles returns every user who has at least one role. No index covers the roles, so
+// this reads the whole users table and should only be used by admin pages.
+func (repo *dynamoRepository) ListUserRoles() ([]UserRoles, error) {
+	var group errgroup.Group
+	segments := make([][]UserRoles, roleScanSegments)
+
+	for segment := range segments {
+		group.Go(func() error {
+			startKey := ""
+			for {
+				input := &dynamodb.ScanInput{
+					ExpressionAttributeValues: map[string]*dynamodb.AttributeValue{
+						":true": {BOOL: new(true)},
+					},
+					FilterExpression: new("isAdmin = :true OR isJuniorAdmin = :true OR isCalendarAdmin = :true" +
+						" OR isTournamentAdmin = :true OR isCoach = :true OR isBetaTester = :true"),
+					ProjectionExpression: new("username, displayName, dojoCohort, isAdmin, isJuniorAdmin," +
+						" isCalendarAdmin, isTournamentAdmin, isCoach, isBetaTester"),
+					Segment:       new(int64(segment)),
+					TotalSegments: new(int64(roleScanSegments)),
+					TableName:     new(userTable),
+				}
+
+				var page []UserRoles
+				lastKey, err := repo.scan(input, startKey, &page)
+				if err != nil {
+					return err
+				}
+				segments[segment] = append(segments[segment], page...)
+				if lastKey == "" {
+					return nil
+				}
+				startKey = lastKey
+			}
+		})
+	}
+
+	if err := group.Wait(); err != nil {
+		return nil, err
+	}
+	return slices.Concat(segments...), nil
 }
 
 const ratingsProjection = "username, dojoCohort, subscriptionStatus, paymentInfo, wixEmail, updatedAt, progress, minutesSpent, ratingSystem, ratings, ratingHistories, lichessBan"

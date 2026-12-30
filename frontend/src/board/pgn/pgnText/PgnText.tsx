@@ -3,6 +3,7 @@ import { UnpublishedGameBanner } from '@/components/games/edit/UnpublishedGameBa
 import { UnsavedGameBanner } from '@/components/games/edit/UnsavedGameBanner';
 import { isWorkingCopy } from '@/components/profile/trainingPlan/study/copies';
 import useGame from '@/context/useGame';
+import { useIsInMyGames } from '@/hooks/useIsInMyGames';
 import { useLightMode } from '@/style/useLightMode';
 import { Box, Card, Stack } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -93,11 +94,15 @@ const PgnTextBody = ({ textSize }: PgnTextBodyProps) => {
 export function PgnTextBanners() {
     const { unsaved, silentUnsaved, game, isOwner } = useGame();
 
+    // Games kept elsewhere, such as studies, are usually unpublished on purpose.
+    const showUnpublished = useIsInMyGames(
+        game,
+        Boolean(game?.unlisted && isOwner && !isWorkingCopy(game.headers)),
+    );
+
     return (
         <>
-            {game?.unlisted && isOwner && !isWorkingCopy(game.headers) && (
-                <UnpublishedGameBanner dismissable />
-            )}
+            {showUnpublished && <UnpublishedGameBanner dismissable />}
             {unsaved && !silentUnsaved && <UnsavedGameBanner dismissable />}
             <SaveAllVariationsButton />
         </>
@@ -146,10 +151,14 @@ interface ResizablePgnTextProps {
     hidden?: boolean;
     resizeData: ResizableData;
     onResize: (width: number, height: number) => void;
+    /** Element whose left edge drags are measured from. Defaults to the panel itself. */
+    dragOrigin?: HTMLElement;
+    /** Put the resize handle in the bottom left corner, next to the board, instead of the right. */
+    resizeFromLeft?: boolean;
 }
 
 export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
-    const { resizeData, onResize, hidden } = props;
+    const { resizeData, onResize, dragOrigin, resizeFromLeft, hidden } = props;
     const { chess, slots } = useChess();
 
     const handleResize = (_: React.SyntheticEvent, data: ResizeCallbackData) => {
@@ -186,18 +195,21 @@ export const ResizablePgnText: React.FC<ResizablePgnTextProps> = (props) => {
             maxConstraints={[resizeData.maxWidth, resizeData.maxHeight]}
             onResize={handleResize}
             handle={<ResizeHandle />}
+            resizeHandles={resizeFromLeft ? ['sw'] : ['se']}
+            // A left handle already accounts for the panel moving as it is resized.
+            draggableOpts={{ offsetParent: resizeFromLeft ? undefined : dragOrigin }}
         >
             <Stack
                 ref={rootRef}
                 sx={{
                     mb: { xs: 1, md: 0 },
                     display: hidden ? 'none' : undefined,
-                    width: `${resizeData.width}px`,
                     maxHeight: `${panelHeight}px`,
                     ...(hasFooter ? { height: `${panelHeight}px` } : {}),
                     visibility: chess ? undefined : 'hidden',
                     position: 'relative',
                 }}
+                style={{ width: resizeData.width }}
             >
                 {Pgn}
                 {slots?.overPgnText && (

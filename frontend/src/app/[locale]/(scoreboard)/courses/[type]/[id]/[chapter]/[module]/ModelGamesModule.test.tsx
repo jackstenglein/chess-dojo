@@ -9,6 +9,7 @@ import ModelGamesModule from './ModelGamesModule';
 import PgnViewerModule from './PgnViewerModule';
 
 vi.mock('@lichess-org/chessground', { spy: true });
+vi.mock('@/hooks/useIsInMyGames', () => ({ useIsInMyGames: () => false }));
 vi.mock('next-navigation-guard', () => ({
     useNavigationGuard: () => ({ active: false, accept: vi.fn(), reject: vi.fn() }),
 }));

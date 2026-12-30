@@ -36,7 +36,9 @@ export const SignUpForm = () => {
     const request = useRequest();
 
     if (auth.status === AuthStatus.Authenticated) {
-        router.push('/profile');
+        router.push(
+            `/profile${redirectUri ? `?redirectUri=${encodeURIComponent(redirectUri)}` : ''}`,
+        );
         return;
     }
 

@@ -5,6 +5,7 @@
         "esModuleInterop": true,
         "target": "ES2015",
         "moduleResolution": "NodeNext",
-        "module": "NodeNext"
+        "module": "NodeNext",
+        "resolveJsonModule": true
     }
 }

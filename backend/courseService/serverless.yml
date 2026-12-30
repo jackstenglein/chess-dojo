@@ -268,6 +268,27 @@ functions:
         Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem]
         Resource: !GetAtt CourseReviewsTable.Arn
 
+  lessonStats:
+    handler: ./lessonStats
+    events:
+      - httpApi:
+          path: /courses/{type}/{id}/lesson-stats
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource:
+          - !GetAtt CoursesTable.Arn
+          - ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LessonStatsTable.Arn
+
 resources:
   Conditions:
     IsProd: !Equals ['${sls:stage}', 'prod']
@@ -288,6 +309,25 @@ resources:
           - AttributeName: courseKey
             KeyType: HASH
           - AttributeName: username
+            KeyType: RANGE
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If [IsProd, true, false]
+    # Match lessonStatsTable in backend/database/lessonStats.go.
+    LessonStatsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-lesson-stats
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: courseKey
+            AttributeType: S
+          - AttributeName: stepKey
+            AttributeType: S
+        KeySchema:
+          - AttributeName: courseKey
+            KeyType: HASH
+          - AttributeName: stepKey
             KeyType: RANGE
         PointInTimeRecoverySpecification:
           PointInTimeRecoveryEnabled: !If [IsProd, true, false]

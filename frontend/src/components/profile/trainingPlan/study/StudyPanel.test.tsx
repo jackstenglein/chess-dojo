@@ -25,6 +25,7 @@ const auth = vi.hoisted(() => ({ user: { username: 'student' } }));
 
 vi.mock('@/auth/Auth', () => ({ useAuth: () => ({ user: auth.user }) }));
 vi.mock('@/board/pgn/pgnText/PgnText', () => ({
+    PgnTextBanners: () => null,
     UnderboardPgnText: ({ textSize }: { textSize?: number }) => (
         <div data-testid='pgn-text' data-text-size={textSize} />
     ),

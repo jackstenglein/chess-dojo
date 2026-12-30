@@ -41,6 +41,7 @@ describe('admin pages', () => {
 
     it.each([
         '/admin/stats',
+        '/admin/roles',
         '/admin/game-review',
         '/admin/blog/new',
         '/admin/courses',
@@ -76,7 +77,7 @@ describe('admin pages', () => {
         const reader = screen.getByRole('link', { name: 'Courses for Reader' });
         expect(reader).toHaveAttribute('href', '/admin/courses/study');
         const links = screen.getAllByRole('link');
-        expect(links).toHaveLength(8);
+        expect(links).toHaveLength(9);
         expect(links[links.indexOf(courses) + 1]).toBe(reader);
     });
 });

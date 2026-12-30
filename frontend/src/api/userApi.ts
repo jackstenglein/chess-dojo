@@ -346,18 +346,36 @@ export function deleteAdminComplimentary(username: string) {
     });
 }
 
+/** The roles admins can grant. Full admins can only be made in the database. */
+export type GrantableRole =
+    'isJuniorAdmin' | 'isCalendarAdmin' | 'isTournamentAdmin' | 'isCoach' | 'isBetaTester';
+
+/** A user with their roles. */
+export type UserRoles = Pick<
+    User,
+    'username' | 'displayName' | 'dojoCohort' | 'isAdmin' | GrantableRole
+>;
+
 /**
- * Admin-only: makes the user a junior admin or removes that role.
+ * Admin-only: returns every user who has a role.
+ * @returns An AxiosResponse containing the users.
+ */
+export function listAdminRoles() {
+    return axiosService.get<{ users: UserRoles[] }>(`/admin/roles`, {
+        functionName: 'listAdminRoles',
+    });
+}
+
+/**
+ * Admin-only: grants or removes roles of the user.
  * @param username The username of the user to update.
- * @param isJuniorAdmin Whether the user should be a junior admin.
+ * @param roles The roles to grant (true) or remove (false). Others are not changed.
  * @returns An AxiosResponse containing the updated user.
  */
-export function putAdminRoles(username: string, isJuniorAdmin: boolean) {
-    return axiosService.put<User>(
-        `/admin/user/${encodeURIComponent(username)}/roles`,
-        { isJuniorAdmin },
-        { functionName: 'putAdminRoles' },
-    );
+export function putAdminRoles(username: string, roles: Partial<Record<GrantableRole, boolean>>) {
+    return axiosService.put<User>(`/admin/user/${encodeURIComponent(username)}/roles`, roles, {
+        functionName: 'putAdminRoles',
+    });
 }
 
 /**

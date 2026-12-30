@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import ExercisesModule from './ExercisesModule';
 
 vi.mock('@lichess-org/chessground', { spy: true });
+vi.mock('@/hooks/useIsInMyGames', () => ({ useIsInMyGames: () => false }));
 vi.mock('@/board/pgn/boardTools/underboard/share/MergeLineDialog', () => ({
     MergeLineDialog: () => null,
 }));

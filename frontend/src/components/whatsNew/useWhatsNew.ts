@@ -14,6 +14,9 @@ import { useLocalStorage } from 'usehooks-ts';
 /** Local storage key holding when the newest card the member has seen went live. */
 export const WHATS_NEW_LAST_SEEN_KEY = 'whatsNewLastSeen';
 
+/** Local storage key holding the ids of the cards the member marked read one by one. */
+export const WHATS_NEW_READ_IDS_KEY = 'whatsNewReadIds';
+
 /** Cards older than this never count as unread, so new members don't get a big badge. */
 const UNREAD_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -76,13 +79,14 @@ export function isWhatsNewUnread(
 
 /**
  * Returns the active What's New cards for the signed-in member, which of them are
- * unread, and a function to mark them all seen.
+ * unread, and functions to mark one or all of them read.
  */
 export function useWhatsNew() {
     const { user } = useAuth();
     const [cards, setCards] = useState<WhatsNewCard[] | undefined>(cache);
     const [error, setError] = useState(false);
     const [lastSeen, setLastSeen] = useLocalStorage(WHATS_NEW_LAST_SEEN_KEY, '');
+    const [readIds, setReadIds] = useLocalStorage<string[]>(WHATS_NEW_READ_IDS_KEY, []);
 
     useEffect(() => {
         if (!user) {
@@ -103,15 +107,26 @@ export function useWhatsNew() {
         };
     }, [user]);
 
-    const unreadCount = (cards ?? []).filter((c) => isWhatsNewUnread(c, lastSeen)).length;
+    const isUnread = useCallback(
+        (card: WhatsNewCard) => !readIds.includes(card.id) && isWhatsNewUnread(card, lastSeen),
+        [lastSeen, readIds],
+    );
+    const unreadCount = (cards ?? []).filter(isUnread).length;
+
+    const markSeen = useCallback(
+        (id: string) => setReadIds((ids) => (ids.includes(id) ? ids : [...ids, id])),
+        [setReadIds],
+    );
 
     const markAllSeen = useCallback(() => {
         // Pinned cards come first, so the newest card is not always the first one.
         const newest = (cards ?? []).map(whatsNewCardDate).sort().at(-1);
         if (newest && newest > lastSeen) {
             setLastSeen(newest);
+            // Every card is now covered by lastSeen, so the list doesn't grow forever.
+            setReadIds([]);
         }
-    }, [cards, lastSeen, setLastSeen]);
+    }, [cards, lastSeen, setLastSeen, setReadIds]);
 
     /** Fetches the cards again after a failure. */
     const retry = useCallback(() => {
@@ -119,5 +134,14 @@ export function useWhatsNew() {
         fetchCards().catch(() => setError(true));
     }, []);
 
-    return { cards, loading: !cards && !error, error, lastSeen, unreadCount, markAllSeen, retry };
+    return {
+        cards,
+        loading: !cards && !error,
+        error,
+        isUnread,
+        unreadCount,
+        markSeen,
+        markAllSeen,
+        retry,
+    };
 }

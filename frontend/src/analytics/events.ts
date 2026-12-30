@@ -63,6 +63,12 @@ export enum EventType {
     WcShare = 'wc_share',
     WcOfferClick = 'wc_offer_click',
 
+    // Dojo Wrapped and the postmortem share card
+    PostmortemShare = 'postmortem_share',
+    WrappedOpen = 'wrapped_open',
+    WrappedComplete = 'wrapped_complete',
+    WrappedEntryClick = 'wrapped_entry_click',
+
     // Dojo Rush landing page
     RushDemoStart = 'rush_demo_start',
     RushDemoFinish = 'rush_demo_finish',

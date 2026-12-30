@@ -2,7 +2,7 @@ import { Color } from '@lichess-org/chessground/types';
 import UnfoldMore from '@mui/icons-material/UnfoldMore';
 import { Box, IconButton, Stack, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ResizeCallbackData } from 'react-resizable';
 import Board, { onInitializeFunc } from '../Board';
 import { useChess } from './PgnBoard';
@@ -13,9 +13,17 @@ import NagControls from './boardTools/underboard/NagControls';
 import { UnderboardApi } from './boardTools/underboard/Underboard';
 import { ResizableData, RESTORE_GUTTER_WIDTH } from './resize';
 
+/** The width the buttons are laid out for, which only changes where their layout does. */
+function getButtonsWidth(boardWidth: number): number {
+    if (boardWidth < 360) return 0;
+    return boardWidth < 480 ? 360 : 480;
+}
+
 interface ResizableBoardAreaProps {
     showNagControls?: boolean;
     onHeightChange?: (height: number) => void;
+    /** Called with the area's root element once it is mounted. */
+    onAreaElement?: (element: HTMLElement) => void;
     barsHidden?: boolean;
     onToggleBars?: () => void;
     panelControls?: PanelControls;
@@ -34,6 +42,7 @@ interface ResizableBoardAreaProps {
 const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
     showNagControls = false,
     onHeightChange,
+    onAreaElement,
     barsHidden = false,
     onToggleBars,
     panelControls,
@@ -49,6 +58,10 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
     underboardRef,
 }) => {
     const { board, slotProps } = useChess();
+    const config = useMemo(
+        () => ({ pgn, fen, orientation: startOrientation }),
+        [pgn, fen, startOrientation],
+    );
     const areaRef = useRef<HTMLDivElement>(null);
     const pixelRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
     const renderedBoardWidth = (Math.floor((resizeData.width * pixelRatio) / 8) * 8) / pixelRatio;
@@ -63,6 +76,9 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
         observer.observe(area);
         return () => observer.disconnect();
     }, [onHeightChange]);
+    useEffect(() => {
+        if (areaRef.current) onAreaElement?.(areaRef.current);
+    }, [onAreaElement]);
     const t = useTranslations('analysisBoard.boardButtons');
     const hideButton = useRef<HTMLButtonElement>(null);
     const restoreButton = useRef<HTMLButtonElement>(null);
@@ -89,23 +105,18 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
         <Stack
             ref={areaRef}
             direction='row'
-            sx={{
-                width: `${resizeData.width + (barsHidden ? RESTORE_GUTTER_WIDTH : 0)}px`,
-            }}
+            // Sizes are not in sx, which would add a CSS class for every size during a drag.
+            style={{ width: resizeData.width + (barsHidden ? RESTORE_GUTTER_WIDTH : 0) }}
         >
-            <Stack sx={{ width: `${resizeData.width}px` }}>
+            <Stack style={{ width: resizeData.width }}>
                 {showPlayerHeaders && !barsHidden && (
-                    <Box sx={{ width: renderedBoardWidth }}>
+                    <Box style={{ width: renderedBoardWidth }}>
                         <PlayerHeader type='header' />
                     </Box>
                 )}
 
                 <Board
-                    config={{
-                        pgn,
-                        fen,
-                        orientation: startOrientation,
-                    }}
+                    config={config}
                     onInitialize={onInitialize}
                     resizeData={resizeData}
                     onResize={handlResize}
@@ -114,7 +125,7 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
                 />
 
                 {showPlayerHeaders && !barsHidden && (
-                    <Box sx={{ width: renderedBoardWidth }}>
+                    <Box style={{ width: renderedBoardWidth }}>
                         <PlayerHeader type='footer' />
                     </Box>
                 )}
@@ -123,14 +134,14 @@ const ResizableBoardArea: React.FC<ResizableBoardAreaProps> = ({
                     <Box
                         sx={{
                             display: barsHidden ? 'none' : undefined,
-                            width: renderedBoardWidth ?? resizeData.width,
                             ...(showNagControls && { '& > .MuiPaper-root': { mb: 0 } }),
                         }}
+                        style={{ width: renderedBoardWidth }}
                     >
                         <BoardButtons
                             underboardRef={underboardRef}
                             panelControls={panelControls}
-                            boardWidth={renderedBoardWidth ?? resizeData.width}
+                            boardWidth={getButtonsWidth(renderedBoardWidth)}
                             onHideBars={onToggleBars}
                             hideBarsRef={hideButton}
                         />
