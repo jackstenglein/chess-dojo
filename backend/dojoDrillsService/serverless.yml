@@ -1,5 +1,6 @@
 # Deploys the Dojo Drills backend: records how members use Dojo Drills
-# (frontend/public/static/dojo-drills) and adds it up for /admin/dojo-drills. Also holds Daily Mix:
+# (frontend/public/static/dojo-drills) and adds it up for /admin/dojo-drills, and keeps their
+# levels and stats, so they are the same on every device. Also holds Daily Mix:
 # the puzzle sets of each day, how members did on them and their comments.
 
 service: chess-dojo-drills
@@ -41,6 +42,40 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+
+  getProgress:
+    handler: progress.getHandler
+    timeout: 15
+    memorySize: 512
+    events:
+      - httpApi:
+          path: /dojo-drills/progress
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt DojoDrillsProgressTable.Arn
+
+  saveProgress:
+    handler: progress.saveHandler
+    timeout: 15
+    memorySize: 512
+    events:
+      - httpApi:
+          path: /dojo-drills/progress
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+        Resource: !GetAtt DojoDrillsProgressTable.Arn
 
   getStats:
     handler: stats.handler
@@ -299,6 +334,29 @@ resources:
           - AttributeName: day
             KeyType: HASH
           - AttributeName: sk
+            KeyType: RANGE
+
+    # Each member's levels, sets and stats in the drills, a row per part.
+    DojoDrillsProgressTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-dojo-drills-progress
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: username
+            AttributeType: S
+          - AttributeName: part
+            AttributeType: S
+        KeySchema:
+          - AttributeName: username
+            KeyType: HASH
+          - AttributeName: part
             KeyType: RANGE
 
     # The sets of Daily Mix and everyone's answers to them.
