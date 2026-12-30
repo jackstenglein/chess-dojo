@@ -1,22 +1,18 @@
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
-    getSubscriptionTier,
-    SubscriptionTier,
-} from '@jackstenglein/chess-dojo-common/src/database/user';
-import {
     getRecordingRequestSchema,
     SAMPLE_LIVE_CLASS_S3_KEY,
 } from '@jackstenglein/chess-dojo-common/src/liveClasses/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
-    ApiError,
     errToApiGatewayProxyResultV2,
     parseEvent,
     requireUserInfo,
     success,
 } from '../directoryService/api';
 import { getUser } from '../directoryService/database';
+import { countOpen, countSiteView, requireRecordingAccess } from './recordingViews';
 
 const S3_CLIENT = new S3Client({ region: 'us-east-1' });
 const S3_BUCKET = process.env.s3Bucket;
@@ -33,33 +29,19 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const request = parseEvent(event, getRecordingRequestSchema);
         if (request.s3Key === SAMPLE_LIVE_CLASS_S3_KEY) {
             const url = await getRecordingUrl(request.s3Key);
+            await Promise.all([countSiteView(request.s3Key), countOpen(request.s3Key)]);
             return success({ url });
         }
 
         const userInfo = requireUserInfo(event);
         const user = await getUser(userInfo.username);
-        const subscriptionTier = getSubscriptionTier(user);
-
-        if (
-            request.s3Key.startsWith(SubscriptionTier.GameReview) &&
-            subscriptionTier !== SubscriptionTier.GameReview
-        ) {
-            throw new ApiError({
-                statusCode: 403,
-                publicMessage: `You must be a subscriber on the Sensei Review tier to download this recording`,
-            });
-        }
-        if (
-            subscriptionTier !== SubscriptionTier.GameReview &&
-            subscriptionTier !== SubscriptionTier.Lecture
-        ) {
-            throw new ApiError({
-                statusCode: 403,
-                publicMessage: `You must be a subscriber on the Group Classes tier or higher to download this recording`,
-            });
-        }
+        requireRecordingAccess(user, request.s3Key);
 
         const url = await getRecordingUrl(request.s3Key);
+        await Promise.all([
+            countSiteView(request.s3Key),
+            countOpen(request.s3Key, userInfo.username),
+        ]);
         return success({ url });
     } catch (err) {
         return errToApiGatewayProxyResultV2(err);

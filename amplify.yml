@@ -11,13 +11,15 @@ applications:
             - node --version
             - pnpm --version
             - pnpm config set store-dir .pnpm-store
-            - pnpm install --frozen-lockfile --filter "...frontend"
+            # Amplify needs next as a real folder in node_modules, not a pnpm symlink.
+            - pnpm install --frozen-lockfile --config.node-linker=hoisted --filter "frontend..."
         build:
           commands:
             - pwd
             # Server-side code only sees the Amplify variables written to .env.production.
             - if [ -n "$LICHESS_API_TOKEN" ]; then printf '\nLICHESS_API_TOKEN=%s\n' "$LICHESS_API_TOKEN" >> .env.production; fi
-            - pnpm build:$AMPLIFY_ENV
+            # Without this, pnpm reinstalls before the build and puts the symlinks back.
+            - pnpm --config.verify-deps-before-run=false build:$AMPLIFY_ENV
             # Server source maps are not used at runtime and push the SSR
             # bundle over Amplify's 220 MiB limit.
             - find .next/server -type f -name '*.map' -delete

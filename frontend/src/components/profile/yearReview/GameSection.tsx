@@ -1,246 +1,86 @@
-import { Box, Card, CardContent, Grid, Stack, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
-import { HorizontalBarChart, months } from './DojoPointSection';
-import Percentiles from './Percentiles';
+import { BarRow, MONTHS } from './barRows';
+import { BarList, ChartBlock, PostmortemSection, StatList, TwoColumns } from './PageParts';
+import { usePercentileStats } from './Percentiles';
 import { SectionProps } from './section';
+import { DOJO } from './wrapped/tokens';
+
+function gameRow(label: string, published = 0, unpublished = 0): BarRow {
+    return {
+        label,
+        text: String(published + unpublished),
+        parts: [
+            { value: published, color: DOJO.white },
+            { value: unpublished, color: DOJO.outline },
+        ],
+    };
+}
 
 const GameSection = ({ review }: SectionProps) => {
     const t = useTranslations('profile.yearReview.games');
-
     const data = review.total.games;
-
-    const monthData = useMemo(() => {
-        return [
-            {
-                label: t('published'),
-                data: Object.entries(months)
-                    .sort((lhs, rhs) => lhs[1].localeCompare(rhs[1]))
-                    .map((month) => ({
-                        primary: month[0],
-                        secondary: data.byPeriod?.[month[1]] || 0,
-                    })),
-            },
-            {
-                label: t('unpublished'),
-                data: Object.entries(months)
-                    .sort((lhs, rhs) => lhs[1].localeCompare(rhs[1]))
-                    .map((month) => ({
-                        primary: month[0],
-                        secondary: data.byPeriod?.[`${month[1]}-hidden`] || 0,
-                    })),
-            },
-        ];
-    }, [data, t]);
-
-    const resultData = useMemo(() => {
-        return [
-            {
-                label: t('published'),
-                data: [
-                    {
-                        primary: t('win'),
-                        secondary: data.win?.value || 0,
-                        color: 'var(--mui-palette-success-dark)',
-                    },
-                    {
-                        primary: t('draw'),
-                        secondary: data.draw?.value || 0,
-                        color: 'var(--mui-palette-warning-dark)',
-                    },
-                    {
-                        primary: t('loss'),
-                        secondary: data.loss?.value || 0,
-                        color: 'var(--mui-palette-error-dark)',
-                    },
-                    {
-                        primary: t('analysis'),
-                        secondary: data.analysis?.value || 0,
-                        color: 'var(--mui-palette-info-dark)',
-                    },
-                ],
-            },
-            {
-                label: t('unpublished'),
-                data: [
-                    {
-                        primary: t('win'),
-                        secondary: data.winHidden || 0,
-                        color: 'var(--mui-palette-success-light)',
-                    },
-                    {
-                        primary: t('draw'),
-                        secondary: data.drawHidden || 0,
-                        color: 'var(--mui-palette-warning-light)',
-                    },
-                    {
-                        primary: t('loss'),
-                        secondary: data.lossHidden || 0,
-                        color: 'var(--mui-palette-error-light)',
-                    },
-                    {
-                        primary: t('analysis'),
-                        secondary: data.analysisHidden || 0,
-                        color: 'var(--mui-palette-info-light)',
-                    },
-                ],
-            },
-        ];
-    }, [data, t]);
+    const totalPercentiles = usePercentileStats({
+        cohort: review.currentCohort,
+        percentile: data.total.percentile,
+        cohortPercentile: data.total.cohortPercentile,
+        description: t('totalGamesDescription'),
+    });
+    const publishedPercentiles = usePercentileStats({
+        cohort: review.currentCohort,
+        percentile: data.published.percentile,
+        cohortPercentile: data.published.cohortPercentile,
+        description: t('publishedGamesDescription'),
+    });
+    const legend = [
+        { label: t('published'), color: DOJO.white },
+        { label: t('unpublished'), color: DOJO.outline },
+    ];
 
     return (
-        <Stack
-            sx={{
-                width: 1,
-                alignItems: 'center',
-            }}
-        >
-            <Typography
-                variant='h6'
-                sx={{
-                    fontWeight: '800',
-                    fontSize: 'clamp(16px,3vw,32px)',
-                    textAlign: 'center',
-                }}
-            >
-                {t('intro')}
-            </Typography>
-            <Card variant='outlined' sx={{ width: 1, mt: 4 }}>
-                <CardContent>
-                    <Grid
-                        container
-                        rowSpacing={2}
-                        sx={{
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Grid
-                            size={{
-                                xs: 12,
-                                sm: 4,
-                            }}
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <Stack
-                                sx={{
-                                    alignItems: 'center',
-                                }}
-                            >
-                                <Typography
-                                    variant='caption'
-                                    sx={{
-                                        color: 'text.secondary',
-                                    }}
-                                >
-                                    {t('totalGames')}
-                                </Typography>
-
-                                <Typography
-                                    sx={{
-                                        fontSize: '2.25rem',
-                                        lineHeight: 1,
-                                        fontWeight: 'bold',
-                                    }}
-                                >
-                                    {data.total.value}
-                                </Typography>
-                            </Stack>
-                        </Grid>
-
-                        <Percentiles
-                            description={t('totalGamesDescription')}
-                            cohort={review.currentCohort}
-                            percentile={data.total.percentile}
-                            cohortPercentile={data.total.cohortPercentile}
+        <PostmortemSection title={t('intro')}>
+            <TwoColumns>
+                <StatList
+                    stats={[
+                        { label: t('totalGames'), value: data.total.value },
+                        ...totalPercentiles,
+                    ]}
+                />
+                <StatList
+                    stats={[
+                        { label: t('publishedGames'), value: data.published.value },
+                        ...publishedPercentiles,
+                    ]}
+                />
+            </TwoColumns>
+            <Box sx={{ mt: 6 }}>
+                <TwoColumns>
+                    <ChartBlock title={t('byResult')}>
+                        <BarList
+                            legend={legend}
+                            rows={[
+                                gameRow(t('win'), data.win?.value, data.winHidden),
+                                gameRow(t('draw'), data.draw?.value, data.drawHidden),
+                                gameRow(t('loss'), data.loss?.value, data.lossHidden),
+                                gameRow(t('analysis'), data.analysis?.value, data.analysisHidden),
+                            ]}
                         />
-
-                        <Grid
-                            size={{
-                                xs: 12,
-                                sm: 4,
-                            }}
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <Stack
-                                sx={{
-                                    alignItems: 'center',
-                                }}
-                            >
-                                <Typography
-                                    variant='caption'
-                                    sx={{
-                                        color: 'text.secondary',
-                                    }}
-                                >
-                                    {t('publishedGames')}
-                                </Typography>
-
-                                <Typography
-                                    sx={{
-                                        fontSize: '2.25rem',
-                                        lineHeight: 1,
-                                        fontWeight: 'bold',
-                                    }}
-                                >
-                                    {data.published.value}
-                                </Typography>
-                            </Stack>
-                        </Grid>
-
-                        <Percentiles
-                            description={t('publishedGamesDescription')}
-                            cohort={review.currentCohort}
-                            percentile={data.published.percentile}
-                            cohortPercentile={data.published.cohortPercentile}
+                    </ChartBlock>
+                    <ChartBlock title={t('byMonth')}>
+                        <BarList
+                            legend={legend}
+                            rows={MONTHS.map(([label, key]) =>
+                                gameRow(
+                                    label,
+                                    data.byPeriod?.[key],
+                                    data.byPeriod?.[`${key}-hidden`],
+                                ),
+                            )}
                         />
-                    </Grid>
-
-                    <Stack
-                        spacing={4}
-                        sx={{
-                            mt: 4,
-                        }}
-                    >
-                        <Stack
-                            spacing={0.5}
-                            sx={{
-                                alignItems: 'start',
-                            }}
-                        >
-                            <Typography>{t('byResult')}</Typography>
-                            <Box sx={{ width: 1, mt: 2 }}>
-                                <HorizontalBarChart series={resultData} height={400} stacked />
-                            </Box>
-                        </Stack>
-                    </Stack>
-
-                    <Stack
-                        spacing={4}
-                        sx={{
-                            mt: 4,
-                        }}
-                    >
-                        <Stack
-                            spacing={0.5}
-                            sx={{
-                                alignItems: 'start',
-                            }}
-                        >
-                            <Typography>{t('byMonth')}</Typography>
-                            <Box sx={{ width: 1, mt: 2 }}>
-                                <HorizontalBarChart series={monthData} height={400} stacked />
-                            </Box>
-                        </Stack>
-                    </Stack>
-                </CardContent>
-            </Card>
-        </Stack>
+                    </ChartBlock>
+                </TwoColumns>
+            </Box>
+        </PostmortemSection>
     );
 };
 

@@ -158,9 +158,7 @@ function ladderStart(meta, tp, tr = track) {
   if (sr != null) { let f = 0; for (const [min, n] of meta.bandSets) if (min < sr) f += n; s = Math.max(s, f); }
   const rt = trackRating(tr);
   if (rt.calibrated) {
-    const eng = ratingEngine();
-    const u = unitOf(tr, meta.key);
-    const target = eng.units[u]?.games.length ? eng.estOf(u) : rt.rating ?? 0;
+    const target = liveLevel(tr, meta.key);
     let f = 0;
     for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
     s = Math.max(s, f);
@@ -174,7 +172,7 @@ const lowestUncleared = (tp, total) => {
   return f;
 };
 // Every stage is open to everyone. Your place (tp.at) is the last set you played; the next set is the
-// first uncleared one from there, wrapping back to the lowest uncleared set once the top is done.
+// first uncleared one from there. With nothing left above, it's the theme's hardest sets (topSets) in order.
 // Failing a set you haven't cleared (under PASS_SCORE) starts a 24-hour wait: you can still play
 // it as practice, but it can't be cleared until the wait is over. tp.failed[set] = when it failed.
 const CLEAR_WAIT_MS = 24 * 3600e3;
@@ -188,13 +186,116 @@ const nextSet = (tp, total) => {
   let f = Math.max(0, Math.min(tp.at ?? tp.frontier ?? 0, total));
   while (f < total && (tp.stars[f] > 0 || waitLeft(tp, f) > 0)) f++; // skip sets you're waiting on
   if (f < total) return f;
-  // Top done: back to the lowest uncleared set at or above where your rating put you (tp.floor),
-  // then anything below it.
-  const floor = Math.min(tp.floor ?? 0, total);
-  for (let g = floor; g < total; g++) if (!(tp.stars[g] > 0) && !waitLeft(tp, g)) return g;
-  return lowestUncleared(tp, total);
+  const g = fromTop(total, (x) => !(tp.stars[x] > 0) && !waitLeft(tp, x));
+  return g >= 0 ? g : lowestUncleared(tp, total);
 };
 const nextFlat = (tp, total) => Math.min(nextSet(tp, total), total - 1);
+// ---- Next set (scripts/test_next_set.mjs) -- begin ----------------------------------------------
+// Which set Continue solving opens once a tab is rated, worked out from the sets you've played:
+//  - a theme you haven't played lately starts NEXT.ease below your level in it (liveLevel: your rating
+//    plus this week's puzzles, so it doesn't wait for the weekly update);
+//  - 9 or 10: a stage up. A plain clear (8): the next set. Below your start both move up faster;
+//  - a near miss (7): another set in the same stage;
+//  - 6 or less: one stage easier than the set you played; 4 or less: two, and never above your start.
+// Ratings here are on the puzzle scale. A band (stage) is { from, n, max }: its first set and size.
+const NEXT = { ease: 175, days: 30, strong: 9, near: 7, bigMiss: 4 };
+function setBands(bandSets, size) {
+  let from = 0;
+  return bandSets.map(([min, n, max]) => {
+    const b = { from, n, max: max ?? min + size };
+    from += n;
+    return b;
+  });
+}
+const startBand = (bands, rating) => {
+  const i = bands.findIndex((b) => b.max > rating - NEXT.ease);
+  return i < 0 ? bands.length - 1 : i;
+};
+// playable(flat): not cleared, and not waiting after a miss.
+function placeAfter(bands, start, { flat, score }, pass, playable) {
+  const b = bands.findIndex((x) => flat < x.from + x.n);
+  const openIn = (i) => {
+    const { from, n } = bands[i];
+    for (let f = from; f < from + n; f++) if (playable(f)) return f;
+    return -1;
+  };
+  const up = (from) => {
+    for (let i = from; i < bands.length; i++) if (openIn(i) >= 0) return openIn(i);
+    return flat;
+  };
+  if (score >= pass) {
+    if (b < start) return up(b + Math.max(1, Math.ceil((start - b) / 2))); // halfway back up to your start
+    return score >= NEXT.strong ? up(b + 1) : flat; // flat: the next playable set from here
+  }
+  if (score >= NEXT.near && openIn(b) >= 0) return openIn(b);
+  const to = score <= NEXT.bigMiss ? Math.min(b - 2, start) : b - 1;
+  for (let i = Math.max(0, to); i >= 0; i--) if (openIn(i) >= 0) return openIn(i);
+  return flat;
+}
+// A theme counts as cleared once its hardest sets are: the top 20, or the top half of a short ladder.
+const TOP_SETS = 20;
+const topSets = (total) => Math.min(TOP_SETS, Math.ceil(total / 2));
+const topDone = (tp, total) => {
+  for (let f = total - topSets(total); f < total; f++) if (!(tp?.stars[f] > 0)) return false;
+  return true;
+};
+// The first playable set among the hardest ones, lowest first (80, 81, 82...), then the same in the
+// block of sets below them, and so on down. -1 if there's none.
+function fromTop(total, playable) {
+  const n = topSets(total);
+  for (let end = total; end > 0; end -= n) {
+    for (let f = Math.max(0, end - n); f < end; f++) if (playable(f)) return f;
+  }
+  return -1;
+}
+// Whose turn it is: a different theme after every set, the weakest third coming up twice as often.
+// recent: theme keys of the sets you've played, oldest first. value(k): strength, or null if unknown.
+function themeTurn(keys, recent, value) {
+  const mine = recent.filter((k) => keys.includes(k));
+  const last = mine.at(-1);
+  const lately = mine.slice(-4 * keys.length);
+  const known = keys.filter((k) => value(k) != null).sort((a, b) => value(a) - value(b));
+  const weak = new Set(known.slice(0, Math.ceil(keys.length / 3)));
+  const due = (k) => (lately.filter((x) => x === k).length + 1) / (weak.has(k) ? 2 : 1);
+  const val = (k) => value(k) ?? Infinity;
+  const pool = keys.length > 1 ? keys.filter((k) => k !== last) : keys;
+  // Ties: the one you played longest ago, then the weaker.
+  return pool.reduce((a, b) => ((due(b) - due(a) || mine.lastIndexOf(b) - mine.lastIndexOf(a) || (val(b) < val(a) ? -1 : 0)) < 0 ? b : a));
+}
+// ---- Next set -- end ----------------------------------------------------------------------------
+// Every set you've played through, oldest first (not sets cleared by puzzles solved elsewhere).
+let setRunsMemo = { of: null, n: -1 };
+function setRuns() {
+  const n = progress.sessions.reduce((a, s) => a + s.sets.length, 0);
+  if (setRunsMemo.of !== progress || setRunsMemo.n !== n) {
+    const list = progress.sessions.flatMap((s) => s.sets.filter((x) => x[5]).map(([sk, flat, , score, , t]) => ({ sk, flat, score, at: t.end ?? s.end })));
+    setRunsMemo = { of: progress, n, list, last: new Map(list.map((r) => [r.sk, r])) };
+  }
+  return setRunsMemo;
+}
+// The set to play next on one of this tab's ladders. Before the tab is rated: the next one from your place.
+function goFlat(meta) {
+  const tp = store()[meta.key];
+  const rt = trackRating(track);
+  if (!rt.calibrated) return nextFlat(tp, meta.sets);
+  const sk = sessionKey(meta.key);
+  const last = setRuns().last.get(sk);
+  const left = tp?.at != null && openSet(sk, tp.at); // a set you left partway
+  let at;
+  if (tp?.own || (left && (left.at ?? 0) > (last?.at ?? 0))) at = tp.at;
+  else {
+    const bands = setBands(meta.bandSets, index.bandSize);
+    const start = startBand(bands, liveLevel(track, meta.key));
+    // Been to the top stage: clear the hardest sets in order from here.
+    const top = meta.sets - topSets(meta.sets);
+    const reached = Object.keys(tp?.stars ?? {}).some((f) => f >= bands.at(-1).from && tp.stars[f] > 0);
+    if (last && last.score >= PASS_SCORE && last.flat >= top && reached && !topDone(tp, meta.sets)) at = meta.sets;
+    else at = last && last.at > Date.now() - NEXT.days * 864e5
+      ? placeAfter(bands, start, last, PASS_SCORE, (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f))
+      : bands[start].from;
+  }
+  return nextFlat({ ...(tp ?? { stars: {} }), at }, meta.sets);
+}
 const themeProgress = (key) =>
   (store()[key] ??= { frontier: 0, stars: {}, start: 0 });
 
@@ -230,8 +331,11 @@ const reviewIds = () => Object.entries(progress.puzzles).filter(([, r]) => r.rev
 const REVIEW_DAYS = [1, 3, 7, 30];
 const DAY_MS = 864e5;
 const WARMUP_SIZE = 5;
+// Reviews come in by the day: everything due on a date is ready from its start, your local time.
+const dayStart = (t) => new Date(t).setHours(0, 0, 0, 0);
+const daysOn = (t, n) => { const d = new Date(t); return d.setDate(d.getDate() + n); };
 // Puzzles missed before spaced review came in have no due date: due a day after you last played them.
-const dueAt = (r) => r.due ?? (r.last ?? 0) + DAY_MS;
+const dueAt = (r) => dayStart(r.due ?? (r.last ?? 0) + DAY_MS);
 // Puzzles due for review now, the longest overdue first.
 const dueIds = (now = Date.now()) => Object.entries(progress.puzzles).filter(([, r]) => r.rev && dueAt(r) <= now)
   .sort((a, b) => dueAt(a[1]) - dueAt(b[1])).map(([id]) => id);
@@ -240,7 +344,7 @@ function scheduleReview(rec, firstTryOk, now = Date.now()) {
   if (!firstTryOk) {
     rec.rev = 1;
     rec.step = 0;
-    rec.due = now + REVIEW_DAYS[0] * DAY_MS;
+    rec.due = daysOn(now, REVIEW_DAYS[0]);
     return;
   }
   if (!rec.rev || dueAt(rec) > now) return; // not in the queue, or solved before it's due
@@ -249,7 +353,7 @@ function scheduleReview(rec, firstTryOk, now = Date.now()) {
     rec.rev = 0;
     delete rec.due;
     delete rec.step;
-  } else rec.due = now + REVIEW_DAYS[rec.step] * DAY_MS;
+  } else rec.due = daysOn(now, REVIEW_DAYS[rec.step]);
 }
 // Returns what changed so the play screen can celebrate it.
 function recordPuzzle(p, sk, firstTryOk, ms) {
@@ -375,6 +479,7 @@ function scoreAttempt(a, cfg = SCORING) {
 }
 // ---- Puzzle scoring -- end ----------------------------------------------------------------------
 // Time the page is hidden (switched tab, locked phone) so timing-based scores can leave it out.
+const dotsOn = () => progress.settings.dots !== false;
 const idleClock = { since: document.visibilityState === 'hidden' ? performance.now() : null, ms: 0 };
 document.addEventListener('visibilitychange', () => {
   const now = performance.now();
@@ -417,7 +522,7 @@ function sessionSummary(s) {
     avgFirstMs: firstMoves.length ? sum(firstMoves) / firstMoves.length : 0,
     n: a.length, ok, acc: a.length ? ok / a.length : 0,
     avgMs: a.length ? sum(a.map((x) => x[3])) / a.length : 0,
-    avgRating: a.length ? Math.round(sum(a.map((x) => x[1])) / a.length) : 0,
+    avgRating: a.length ? shownAvg(a) : 0,
     duration: s.end - s.start,
     themes,
     setsPlayed: s.sets.length,
@@ -549,10 +654,48 @@ function setTrack(tr) {
   STAGES = tr === 'tactics' ? TACTIC_STAGES : groupStages(tr);
 }
 const themeCache = new Map();
+// Each release on chessdojo.club has its own folder and the old one goes away, so a page left open
+// across an update can't find puzzle files it hasn't loaded yet. Then the site page is reloaded: it
+// opens the new version on the same page (see mirrorPageToSite). Not in the middle of a puzzle, and
+// not twice in a row, in case the reload still brings the old version.
+const RELOADED_KEY = 'tacticsLadder.reloadedAt';
+function reloadForUpdate() {
+  if (!HOSTED || runState || review) return false;
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(RELOADED_KEY) ?? 0) < 60e3) return false;
+    sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+    window.parent.location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function loadPuzzleFile(url) {
+  try {
+    const res = await fetch(url);
+    if (res.status === 404 && reloadForUpdate()) return await new Promise(() => {}); // the page is going away
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    throw Object.assign(err, { puzzlesNotLoaded: true });
+  }
+}
+function showLoadError() {
+  const page = el(`<div class="result"><div class="result-card">
+    <h1>Couldn't load the puzzles</h1>
+    <p>${navigator.onLine ? 'Something went wrong. Try again, or refresh the page.' : "You're offline, and these puzzles aren't downloaded on this device."}</p>
+    <div class="controls center"><button type="button" class="btn primary">Try again</button> <a class="btn ghost" href="#">Dashboard</a></div></div></div>`);
+  page.querySelector('button').onclick = () => route();
+  $app.replaceChildren(page);
+}
+// Puzzles asked for from a button on a page (e.g. Custom): the page stays, with a message.
+window.addEventListener('unhandledrejection', (e) => {
+  if (e.reason?.puzzlesNotLoaded) toast("Couldn't load the puzzles. Try again, or refresh the page.");
+});
 async function loadTheme(key, tr = track) {
   const ck = `${tr}:${key}`;
   if (!themeCache.has(ck)) {
-    const data = await fetch(`${TRACKS[tr].dir}/${key}.json`).then((r) => r.json());
+    const data = await loadPuzzleFile(`${TRACKS[tr].dir}/${key}.json`);
     const sets = [];
     data.bands.forEach((band, bi) => {
       for (let i = 0; i < band.puzzles.length; i += SET_SIZE) {
@@ -646,6 +789,7 @@ function seedRating() {
 const START_POINTS = [400, 1000, 1500];
 const startOpen = {}; // tabs where "change starting point" is open
 const knowsStart = () => !!(progress.seed?.cohort || cloud.cohort || progress.placement);
+const tierOf = (r) => (r < 1000 ? 0 : r < 1500 ? 1 : 2);
 const tierStart = (r) => (r < 1000 ? 400 : r < 1500 ? 1000 : 1500);
 function cohortStart(cohort) {
   if (!cohort && !knowsStart()) return null;
@@ -666,23 +810,24 @@ function ensureStart(tr, force = false) {
   saveProgress();
   return true;
 }
-const startName = (tr, r) => (tr === 'tactics' ? TACTIC_STAGES[Math.max(0, START_POINTS.indexOf(tierStart(r)))].name : r <= 400 ? 'The whole ladder' : `From ${r}`);
+const startName = (tr, r) => (tr === 'tactics' ? TACTIC_STAGES[Math.max(0, START_POINTS.indexOf(tierStart(r)))].name : r <= 400 ? 'The whole ladder' : `From ${shownEdge(tr, r)}`);
 function startCard(tr) {
   const asked = needsStart(tr);
-  if (!asked && !startOpen[tr]) return '';
+  if (!asked && (!startOpen[tr] || trackRating(tr).calibrated)) return '';
   const sug = knowsStart() ? autoStartPoint(tr) : null;
   const cur = progress.start?.[tr]?.rating;
   const points = tr === 'tactics' || !sug || START_POINTS.includes(sug) ? START_POINTS : [...START_POINTS, sug].sort((a, b) => a - b);
-  const sub = (r) => tr === 'tactics' ? `Puzzles from ${r}` : r === 400 ? 'Every stage' : `Skip the stages below ${r}`;
+  const sub = (r) => tr === 'tactics' ? TACTIC_STAGES[START_POINTS.indexOf(r)].blurb : r === 400 ? 'Every stage' : `Skip the stages below ${shownEdge(tr, r)}`;
   return `<section class="start-card">
     <h2>${asked ? 'Where do you want to start?' : 'Change your starting point'}</h2>
-    <p>${sug ? `Suggested from your rating start (${seedRating()}): <b>${startName(tr, sug)}</b>. ` : ''}Every stage stays open, so you can always go back to the easier ones.</p>
+    <p>${sug ? `Suggested for you: <b>${startName(tr, sug)}</b>. ` : ''}Every stage stays open, so you can always go back to the easier ones.</p>
     <div class="start-opts">${points.map((r) => `<button type="button" class="start-opt ${r === sug ? 'sug' : ''} ${r === cur ? 'cur' : ''}" data-start-pick="${tr}:${r}">
       <b>${startName(tr, r)}</b><small>${sub(r)}</small>${r === sug ? '<em>Suggested</em>' : r === cur ? '<em>Current</em>' : ''}</button>`).join('')}</div>
     ${asked ? '' : `<button type="button" class="btn small ghost" data-start-cancel="${tr}">Cancel</button>`}
   </section>`;
 }
-const startLink = (tr) => (needsStart(tr) || startOpen[tr] ? '' :
+// Only before the tab is rated: after that your results decide.
+const startLink = (tr) => (needsStart(tr) || startOpen[tr] || trackRating(tr).calibrated ? '' :
   `<button type="button" class="start-link" data-start-open="${tr}">Starting point: <b>${startName(tr, progress.start?.[tr]?.rating ?? 400)}</b> · change</button>`);
 function applyStart(tr, rating) {
   placeStart(tr, rating, false);
@@ -701,6 +846,8 @@ function placeStart(tr, rating, auto) {
       if (flat >= meta.sets) continue;
       const tp = (store(tr)[meta.key] ??= { frontier: 0, stars: {}, start: 0 });
       tp.at = flat;
+      if (auto) delete tp.own;
+      else tp.own = true; // you picked it: Continue solving starts here
     }
   }
   ringView[tr] = undefined;
@@ -735,7 +882,7 @@ function placeFromPlacement(tr) {
       if (flat >= meta.sets) flat = Math.max(0, meta.sets - meta.bandSets.at(-1)[1]); // keep the top rung
       const tp = (store(tr)[meta.key] ??= { frontier: 0, stars: {}, start: 0 });
       if ((tp.floor ?? 0) < flat) tp.floor = flat;
-      if ((tp.at ?? 0) < flat) { tp.at = flat; placedStarts[u] = bandOfFlat(meta, flat).min; moved = `Your ${TRACKS[tr].label} sections now start near your rating.`; }
+      if ((tp.at ?? 0) < flat) { tp.at = flat; delete tp.own; placedStarts[u] = bandOfFlat(meta, flat).min; moved = `Your ${TRACKS[tr].label} sections now start near your rating.`; }
     }
   }
   (progress.placedFrom ??= {})[tr] = placementStart(r); // the rating step this placed you at
@@ -811,10 +958,10 @@ function ratingChanges(before, skipXp) {
     const xpHere = tr !== skipXp; // skipXp: that tab's XP and rank-up play in the animated XP bar
     const L = TRACKS[tr].label;
     const r = trackRating(tr);
-    if (r.calibrated && !b.calibrated) html += `<div class="rating-change">${L} rating unlocked: <b>${r.rating}</b></div>`;
-    else if (r.calibrated && r.rating !== b.rating) {
-      const d = r.rating - b.rating;
-      html += `<div class="rating-change">${L} rating <b>${r.rating}</b> <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</span></div>`;
+    if (r.calibrated && !b.calibrated) html += `<div class="rating-change">${L} rating unlocked: <b>${r.shown}</b></div>`;
+    else if (r.calibrated && r.shown !== shownRating(tr, b.rating)) {
+      const d = r.shown - shownRating(tr, b.rating);
+      html += `<div class="rating-change">${L} rating <b>${r.shown}</b> <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</span></div>`;
     }
     const gained = Math.round(tabXp(tr) - b.xp);
     if (gained > 0 && xpHere) html += `<div class="rating-change">${L} XP <span class="up">+${gained.toLocaleString()}</span></div>`;
@@ -930,6 +1077,32 @@ function xpBar(before, after = {}) { // after: XP to show per tab (tests); defau
 const CAL = { need: { tactics: 25, openings: 20, endgames: 10 }, batch: 10, priorSd: 300, halfLife: 120 };
 const ENDGAME_SECTIONS = ['pawnEndgame', 'rookEndgame', 'bishopEndgame', 'knightEndgame', 'queenEndgame',
   'queenRookEndgame', 'passedPawns', 'endgameTactics', 'endgameMates'];
+// ---- Dojo scale -- begin
+// Ratings are worked out, saved and sent to the leaderboard on the puzzles' Lichess scale, and shown on
+// the Dojo scale, where a typical 1200-1300 player is about 1250. Puzzle ratings are shown on it too: a
+// 1250 puzzle is one that player solves about half the time. Only what's shown is converted: picking
+// puzzles, starting places and XP all work on the Lichess scale underneath.
+// Each tab's line, puzzle scale = [0] + [1] × Dojo rating, was fitted on every rated player's cohort
+// (December 26, 2026: 130 players rated in at least one tab). Refit it as more players get rated.
+const DOJO_SCALE = { openings: [1097, 0.627], tactics: [1143, 0.654], endgames: [773, 0.806] };
+// The line has almost no players under 300 to go by and would run far below 0, so puzzle ratings from
+// RATING_FLOOR up to there spread evenly over 100-300 instead.
+const DOJO_LOW = { from: 300, min: 100 };
+function dojoRating(tr, r) {
+  const [at0, per] = DOJO_SCALE[tr];
+  const dojo = (r - at0) / per;
+  if (dojo >= DOJO_LOW.from) return dojo;
+  const share = (r - RATING_FLOOR) / (at0 + per * DOJO_LOW.from - RATING_FLOOR);
+  return DOJO_LOW.min + Math.max(0, share) * (DOJO_LOW.from - DOJO_LOW.min);
+}
+// ---- Dojo scale -- end
+// A tab (or one of its parts) as shown: rounded, on the Dojo scale. null stays null.
+const shownRating = (tr, r) => (r == null ? null : Math.round(dojoRating(tr, r)));
+// A stage's edge or range ("780–860"), to the nearest 10.
+const shownEdge = (tr, r) => Math.round(dojoRating(tr, r) / 10) * 10;
+const shownRange = (tr, b) => `${shownEdge(tr, b.min)}–${shownEdge(tr, b.max)}`;
+// The average rating of some saved attempts ([theme key, puzzle rating, ...]), as shown.
+const shownAvg = (atts) => Math.round(sum(atts.map((a) => dojoRating(splitKey(a[0])[0], a[1]))) / atts.length);
 const eloExpected = (r, puzzleRating) => 1 / (1 + 10 ** ((puzzleRating - r) / 400));
 // "1200-1300" -> 1250, "2400+" -> 2450, at least RATING_FLOOR.
 function cohortMid(cohort) {
@@ -1127,7 +1300,8 @@ function ratingEngine(upd = lastUpdate()) {
 }
 function trackRating(tr = track, eng = ratingEngine()) {
   const st = eng.state[tr];
-  return { rating: Math.round(st.exact), exact: st.exact, games: st.games, calibrated: st.calibrated, provisional: true };
+  // rating, exact: puzzle scale (for picking puzzles and the leaderboard save). shown: Dojo scale.
+  return { rating: Math.round(st.exact), exact: st.exact, shown: shownRating(tr, st.exact), games: st.games, calibrated: st.calibrated, provisional: true };
 }
 // Since the last weekly update, per tab: puzzles that will count at the next one, and your
 // performance on them (the rating that best explains just those results, starting from your
@@ -1135,7 +1309,23 @@ function trackRating(tr = track, eng = ratingEngine()) {
 function sinceUpdate(tr) {
   const eng = ratingEngine();
   const games = eng.rows.filter((r) => r.pend && r.tr === tr).map((r) => [r.a[1], r.a[2] ? 1 : 0, r.wt]);
-  return { n: games.length, perf: games.length ? Math.round(estimateRating(games, trackRating(tr, eng).exact)) : null };
+  return { n: games.length, perf: games.length ? shownRating(tr, estimateRating(games, trackRating(tr, eng).exact)) : null };
+}
+// Your level right now, for picking puzzles only: the rating plus the puzzles waiting for the weekly
+// update, so a good (or bad) week changes what you get straight away. One theme's level, or without a
+// key the whole tab's. The rating you see still moves once a week.
+let liveMemo = { eng: null, by: {} };
+function liveLevel(tr, key = null) {
+  const eng = ratingEngine();
+  if (liveMemo.eng !== eng) liveMemo = { eng, by: {} };
+  const one = (u) => (liveMemo.by[u] ??= (() => {
+    const games = [...(eng.units[u]?.games ?? []), ...eng.rows.filter((x) => x.pend && x.unit === u).map((x) => [x.a[1], x.a[2] ? 1 : 0, x.wt])];
+    return games.length ? estimateRating(games, eng.prior) : null;
+  })());
+  const tab = trackRating(tr, eng).rating ?? 0;
+  if (key) return one(unitOf(tr, key)) ?? tab;
+  const all = tabUnits(tr).map((u) => u && one(u)).filter((x) => x != null);
+  return all.length ? sum(all) / all.length : tab;
 }
 // During placement: a provisional rating from that tab's placement puzzles so far (all of them
 // pooled, so a few in each section already say something), once there are PROV_MIN. Shown as
@@ -1144,21 +1334,21 @@ const PROV_MIN = 10;
 function provisionalRating(tr, eng = ratingEngine()) {
   if (eng.state[tr].calibrated) return null;
   const games = tabUnits(tr).flatMap((u) => (u && eng.units[u]?.games) || []);
-  return games.length >= PROV_MIN ? Math.round(estimateRating(games, eng.prior)) : null;
+  return games.length >= PROV_MIN ? shownRating(tr, estimateRating(games, eng.prior)) : null;
 }
 const provText = (r) => `~${r}?`;
 const PROV_TIP = 'Provisional: from your placement puzzles so far. It settles as you finish placement.';
-const ratingText = (tr = track) => (trackRating(tr).calibrated ? `${trackRating(tr).rating}` : provisionalRating(tr) != null ? provText(provisionalRating(tr)) : '–');
+const ratingText = (tr = track) => (trackRating(tr).calibrated ? `${trackRating(tr).shown}` : provisionalRating(tr) != null ? provText(provisionalRating(tr)) : '–');
 // The overall rating for display: the real one, or "~1450?" while every tab has at least a provisional one.
 function overallText() {
   const ov = overallRating();
   if (ov != null) return `${ov}`;
-  const rs = Object.keys(TRACKS).map((tr) => (trackRating(tr).calibrated ? trackRating(tr).exact : provisionalRating(tr)));
+  const rs = Object.keys(TRACKS).map((tr) => (trackRating(tr).calibrated ? dojoRating(tr, trackRating(tr).exact) : provisionalRating(tr)));
   return rs.every((r) => r != null) ? provText(Math.round(sum(rs) / rs.length)) : '–';
 }
 // The overall rating: the average of the three tab ratings, once all three are calibrated.
 const overallRating = () => (Object.keys(TRACKS).every((tr) => trackRating(tr).calibrated)
-  ? Math.round(sum(Object.keys(TRACKS).map((tr) => trackRating(tr).exact)) / Object.keys(TRACKS).length) : null);
+  ? Math.round(sum(Object.keys(TRACKS).map((tr) => dojoRating(tr, trackRating(tr).exact))) / Object.keys(TRACKS).length) : null);
 // How close you are to the next rank.
 function rankProgress(tr = track) {
   const xp = tabXp(tr);
@@ -1176,7 +1366,7 @@ const reqBar = (label, have, need, frac, done) => `<div class="req ${done ? 'met
 function ratingHelp(trk) {
   const L = TRACKS[trk].label;
   const avg = trk === 'tactics' ? ' It is the average of your tactical themes and checkmates ratings.' : trk === 'openings' ? ' It is the average of your three repertoire ratings.' : trk === 'endgames' ? ' It is the average of your nine endgame section ratings.' : '';
-  return `Your ${L} rating starts from your placement puzzles. After that, puzzles you play count at the weekly update (Fridays): new ones in full, repeats at ${Math.round(REPEAT_WEIGHT * 100)}%.${avg} Provisional while the community data is still small.`;
+  return `Your ${L} rating starts from your placement puzzles. After that, puzzles you play count at the weekly update (Fridays): new ones in full, repeats at ${Math.round(REPEAT_WEIGHT * 100)}%.${avg} It's on the Dojo scale, so it lines up with cohorts. Provisional while the community data is still small.`;
 }
 function rankRoad(trk = track) {
   const tr = trackRating(trk);
@@ -1210,8 +1400,8 @@ function xpHelp(L) {
     <b>XP</b>
     <p>Every ${L.toLowerCase()} puzzle you solve on the first try earns XP toward your ${L} rank, by how hard it is for you:</p>
     <ul>
-      ${row('300+ above your rating', 16)}${row('150+ above', 13)}${row('Around your rating', 10)}
-      ${row('150+ below', 6)}${row('300+ below', 3)}${row('500+ below', 1)}
+      ${row('Much harder than your level', 16)}${row('Harder', 13)}${row('Around your level', 10)}
+      ${row('Easier', 6)}${row('Much easier', 3)}${row('Far below your level', 1)}
     </ul>
     <p>A puzzle you've already solved earns a quarter. Clearing a set adds ${SET_CLEAR_XP}, a perfect set ${PERFECT_XP}. XP never changes your rating.</p>
   </div>`;
@@ -1294,6 +1484,7 @@ function stageKeys(si) {
   return keys.filter((k) => index.themes.some((t) => t.key === k));
 }
 const themeMeta = (k) => index.themes.find((t) => t.key === k);
+const themeCleared = (k) => topDone(store()[k], themeMeta(k).sets);
 function clearedCount(key) {
   const tp = store()[key];
   return tp ? Object.values(tp.stars).filter((x) => x > 0).length : 0;
@@ -2057,6 +2248,13 @@ function revealActiveTab() {
 }
 
 function route() {
+  const at = location.hash;
+  Promise.resolve(openPage()).catch((err) => {
+    if (!err?.puzzlesNotLoaded) throw err;
+    if (location.hash === at) showLoadError();
+  });
+}
+function openPage() {
   let h = location.hash.replace(/^#\/?/, '');
   const isHub = h === ''; // '#' is the Dashboard ('#/o' strips to '' below but is Openings)
   let tr = 'tactics';
@@ -2176,32 +2374,40 @@ function strengths(tr = track) {
 }
 // Red (weak) -> amber -> green (strong).
 const strengthColor = (score) => `hsl(${Math.round(Math.min(100, Math.max(0, score)) * 1.2)} 62% 52%)`;
-// The next set to play in this tab. Once the tab is rated: the first theme with an uncleared set
-// at your level (from the set around your rating in it, like Keep training), in the tier for your
-// rating; before that, the first uncleared set in the stage you're working on.
+// The next set to play in this tab. Once the tab is rated: the set you left partway, or the next set
+// (goFlat) of the theme whose turn it is. Themes take turns within your repertoire (Openings), the
+// tier for your rating (Middlegames), or all sections (Endgames). Before that: where you left off.
 function nextUp() {
   const rt = trackRating(track);
   if (track === 'openings' && !rt.calibrated) return null;
   if (rt.calibrated) {
     const eng = ratingEngine();
-    const r = rt.rating ?? 0;
-    const want = track === 'tactics' ? (r < 1000 ? 0 : r < 1500 ? 1 : 2) : 0;
-    // Openings: your repertoire, weakest opening first.
-    const est = (k) => (eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : r);
-    const groups = track === 'openings'
-      ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k)).sort((a, b) => est(a) - est(b))]
-      : [...STAGES.keys()].filter((si) => si >= want).concat([...STAGES.keys()].filter((si) => si < want).reverse()).map((si) => stageProgress(si).keys);
-    for (const keys of groups) {
-      for (const key of keys) {
-        const meta = themeMeta(key);
-        const tp = store()[key];
-        const u = unitOf(track, key);
-        const target = eng.units[u]?.games.length ? eng.estOf(u) : r;
-        let f = 0;
-        for (const [min, n, max] of meta.bandSets) { if ((max ?? min + index.bandSize) > target - 50) break; f += n; }
-        f = Math.min(Math.max(f, tp?.at ?? 0), meta.sets - 1);
-        while (f < meta.sets && (tp?.stars[f] > 0 || waitLeft(tp, f) > 0)) f++;
-        if (f < meta.sets) return { key, flat: f, meta, band: bandOfFlat(meta, f) };
+    const r = liveLevel(track);
+    const at = (key, flat) => ({ key, flat, meta: themeMeta(key), band: bandOfFlat(themeMeta(key), flat) });
+    const runs = setRuns().list.map((x) => ({ ...x, tr: splitKey(x.sk)[0], key: splitKey(x.sk)[1] })).filter((x) => x.tr === track);
+    const left = Object.entries(progress.openSets ?? {}).map(([id, o]) => {
+      const [sk, flat] = id.split('#');
+      const [tr, key] = splitKey(sk);
+      return { tr, key, flat: Number(flat), t: o.at ?? 0 };
+    }).filter((o) => o.tr === track && o.t > (runs.at(-1)?.at ?? 0) && o.flat < (themeMeta(o.key)?.sets ?? 0)).sort((x, y) => y.t - x.t)[0];
+    if (left) return at(left.key, left.flat);
+    const want = tierOf(r - NEXT.ease);
+    const tiers = [...STAGES.keys()];
+    const groups = track === 'openings' ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))]
+      : track === 'endgames' ? [tiers.flatMap(stageKeys)]
+      : tiers.filter((si) => si >= want).concat(tiers.filter((si) => si < want).reverse()).map(stageKeys);
+    const st = strengths();
+    const value = (k) => (track === 'tactics' ? st[k]?.score ?? null : eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : null);
+    // Themes you haven't cleared yet; once they all are, the sets left in them.
+    for (const [keys, all] of [...groups.map((g) => [g, false]), ...groups.map((g) => [g, true])]) {
+      const open = keys.filter((k) => {
+        if (!all && themeCleared(k)) return false;
+        const tp = store()[k], f = goFlat(themeMeta(k));
+        return !(tp?.stars[f] > 0) && !waitLeft(tp, f);
+      });
+      if (open.length) {
+        const key = themeTurn(open, runs.map((x) => x.key), value);
+        return at(key, goFlat(themeMeta(key)));
       }
     }
   }
@@ -2218,7 +2424,7 @@ function nextUpBox() {
   const n = nextUp();
   if (!n) return '';
   return `<div class="rr-up" style="--cat:${CAT_LOOK[track].color}">
-    <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span>
+    <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>${shownRange(track, n.band)} · set ${n.band.n + 1} of ${n.band.count}</span>
     <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : 'Continue solving'}</a>
   </div>`;
 }
@@ -2228,7 +2434,7 @@ function continueBar() {
   if (!n) return '';
   return `<section class="continue-bar" style="--cat:${CAT_LOOK[track].color}">
     <span class="cc-icon">${CAT_LOOK[track].icon}</span>
-    <div class="cb-text"><small>Next up</small><b>${esc(n.meta.name)}</b><span>${n.band.min}–${n.band.max} · set ${n.band.n + 1} of ${n.band.count}</span></div>
+    <div class="cb-text"><small>Next up</small><b>${esc(n.meta.name)}</b><span>${shownRange(track, n.band)} · set ${n.band.n + 1} of ${n.band.count}</span></div>
     <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : solvedCount(track) ? 'Continue solving' : 'Start solving'}</a>
   </section>`;
 }
@@ -2241,7 +2447,7 @@ function showHome() {
       cleared: tp ? Object.values(tp.stars).filter((s) => s > 0).length : 0,
       stars: tp ? sum(Object.values(tp.stars)) : 0,
       started: !!tp,
-      rating: tp ? bandOfFlat(t, nextFlat(tp, t.sets)).min : 0,
+      rating: tp ? bandOfFlat(t, goFlat(t)).min : 0,
     };
   });
   const allSets = sum(totals.map((t) => t.sets));
@@ -2297,7 +2503,7 @@ function showHome() {
     const color = STAGE_COLORS[si];
     const nextKey = sp.keys.find((k) => clearedCount(k) < themeMeta(k).sets);
     const nextT = nextKey && themeMeta(nextKey);
-    const nextF = nextKey ? nextFlat(store()[nextKey], nextT.sets) : 0;
+    const nextF = nextKey ? goFlat(nextT) : 0;
     const nextB = nextT && bandOfFlat(nextT, nextF);
     const left = sp.sets - sp.cleared;
     const strong = ringMode[track] === 'strengths';
@@ -2319,18 +2525,19 @@ function showHome() {
       const t = themeMeta(k);
       const cl = clearedCount(k);
       const f = cl / t.sets;
+      const done = themeCleared(k);
       // Tapping a category starts its next set; the ☰ button opens its full ladder.
-      const flat = nextFlat(store()[k], t.sets);
+      const flat = goFlat(t);
       const b = bandOfFlat(t, flat);
-      return `<div class="slice-row ${f >= 1 ? 'done' : cl ? 'started' : ''}" data-key="${k}">
-        <a class="slice-go" href="${f >= 1 ? hrefTheme(k) : hrefPlay(k, flat)}" title="${f >= 1 ? 'Ladder complete' : `Play ${esc(shortName(t))} ${b.min}–${b.max}`}">
+      return `<div class="slice-row ${done ? 'done' : cl ? 'started' : ''}" data-key="${k}">
+        <a class="slice-go" href="${done ? hrefTheme(k) : hrefPlay(k, flat)}" title="${done ? `${esc(shortName(t))} cleared` : `Play ${esc(shortName(t))} ${shownRange(track, b)}`}">
           <span class="slice-name">${esc(shortName(t))}</span>
           ${strong
             ? `<span class="slice-bar" style="--c:${sg[k]?.score != null ? strengthColor(sg[k].score) : '#3a3a3c'}"><i style="width:${sg[k]?.score ?? 0}%"></i></span>
           <span class="slice-left"><i class="sl-pill ${sg[k]?.label ? `sl-${sg[k].label.toLowerCase()}` : 'sl-none'}" title="${sg[k]?.score != null ? `${Math.round(sg[k].acc * 100)}% first try · ${fmtSec(sg[k].med)} median` : `${sg[k]?.n ?? 0} of ${STRENGTH.min} puzzles played`}">${sg[k]?.score != null ? sg[k].label : `${sg[k]?.n ?? 0}/${STRENGTH.min}`}</i></span>`
             : `<span class="slice-bar" style="--c:${color}"><i style="width:${f > 0 ? Math.max(f * 100, 1.5) : 0}%"></i></span>
-          <span class="slice-left">${f >= 1 ? 'Done' : `${b.min}–${b.max}`}</span>`}
-          <span class="slice-play" aria-hidden="true">${f >= 1 ? ICON.check : ICON.chevron}</span>
+          <span class="slice-left">${done ? 'Cleared' : shownRange(track, b)}</span>`}
+          <span class="slice-play" aria-hidden="true">${done ? ICON.check : ICON.chevron}</span>
         </a>
         <a class="slice-ladder" href="${hrefTheme(k)}" title="${esc(shortName(t))} ladder: ${t.bands} stages, ${t.sets} sets" aria-label="${esc(shortName(t))} ladder">${ICON.list}</a>
       </div>`;
@@ -2357,7 +2564,7 @@ function showHome() {
           <h2>${esc(STAGES[si].name)}</h2>
           <div class="slice-list">${rows}</div>
           ${strong && weakest && sg[weakest].score < 60
-            ? `<a class="btn primary next-up" href="${hrefPlay(weakest, nextFlat(store()[weakest], themeMeta(weakest).sets))}">Train your weakest: ${esc(themeMeta(weakest).name)}</a>`
+            ? `<a class="btn primary next-up" href="${hrefPlay(weakest, goFlat(themeMeta(weakest)))}">Train your weakest: ${esc(themeMeta(weakest).name)}</a>`
             : ''}
         </div>
       </div>`;
@@ -2416,7 +2623,7 @@ function showHome() {
     const frontier = tp?.frontier ?? 0;
     const done = frontier >= t.sets;
     const tot = totals[index.themes.indexOf(t)];
-    const b = bandOfFlat(t, nextFlat(tp, t.sets));
+    const b = bandOfFlat(t, goFlat(t));
     const rungNo = t.bandSets.findIndex(([m]) => m === b.min) + 1;
     const segs = Array.from({ length: b.count }, (_, i) =>
       `<span class="seg ${done || i < b.n ? 'on' : i === b.n ? 'cur' : ''}"></span>`).join('');
@@ -2425,7 +2632,7 @@ function showHome() {
         <span class="card-name">${esc(shortName(t))}</span>
         <span class="card-stars">★ ${tot.stars}<small>/${t.sets * 3}</small></span>
       </div>
-      <div class="card-rung">${done ? 'Complete' : `${b.min}–${b.max}`}</div>
+      <div class="card-rung">${done ? 'Complete' : themeCleared(t.key) ? 'Cleared' : shownRange(track, b)}</div>
       <div class="card-sub">${done ? 'Every stage cleared' : `Stage ${rungNo} of ${t.bands} · set ${b.n + 1} of ${b.count}`}</div>
       <div class="segs" title="Sets in this stage">${segs}</div>
       <div class="card-foot">
@@ -2540,7 +2747,7 @@ function repCard(t, slot) {
   const tp = store('openings')[t.key];
   const cleared = openingSets(t.key);
   const stars = sum(Object.values(tp?.stars || {}));
-  const frontier = nextFlat(tp, t.sets);
+  const frontier = goFlat(t);
   const done = (tp?.frontier ?? 0) >= t.sets;
   const b = bandOfFlat(t, frontier);
   const rungNo = t.bandSets.findIndex(([m]) => m === b.min) + 1;
@@ -2556,7 +2763,7 @@ function repCard(t, slot) {
     <a class="rep-board" href="${hrefTheme(t.key, 'openings')}" title="Open the ${esc(t.name)} ladder">${openingDiagram(t)}</a>
     <div class="rep-title"><span class="starter-emblem"><i>${STARTERS[t.key]?.emblem ?? OPT_EMBLEM[t.key] ?? '♟'}</i></span>
       <div><b class="rep-name">${esc(t.opening)}</b><small>${sub}${st ? ` · <span style="color:${STARTER_COLORS[st.color]}">${st.icon} ${st.label}</span>` : ''}</small></div></div>
-    <a class="rep-stage" href="${hrefTheme(t.key, 'openings')}">${done ? '<span>Ladder complete</span>' : `<span>Stage ${rungNo}/${t.bands} · Set ${b.n + 1}/${b.count}</span><b>${b.min}–${b.max}</b>`}</a>
+    <a class="rep-stage" href="${hrefTheme(t.key, 'openings')}">${done ? '<span>Ladder complete</span>' : `<span>${themeCleared(t.key) ? 'Cleared · ' : ''}Stage ${rungNo}/${t.bands} · Set ${b.n + 1}/${b.count}</span><b>${shownRange('openings', b)}</b>`}</a>
     <div class="rep-bar"><i style="width:${p > 0 ? Math.max(p, 1.5) : 0}%"></i></div>
     <div class="rep-nums"><span><b>${cleared}</b>/${t.sets} sets</span><span>★ <b>${stars}</b></span><span><b>${solved.toLocaleString()}</b>/${t.puzzles.toLocaleString()} solved</span></div>
     ${done ? `<a class="btn rep-go" href="${hrefTheme(t.key, 'openings')}">View ladder</a>` : `<a class="btn primary rep-go" href="${hrefPlay(t.key, frontier, 'openings')}">${cleared || tp ? 'Continue solving' : 'Start solving'}</a>`}
@@ -2586,7 +2793,10 @@ function showOpeningsHome() {
       <div class="rep-head">
         <div><h1>Your repertoire ${teamStyle(mine)}</h1>
           <p>Tactics from real games in the openings you play, from your side of the board. Get <b>${PASS_SCORE}/${SET_SIZE}</b> first try to clear a set.</p></div>
-        <a class="btn ghost" href="#/o/choose">⇄ Change repertoire</a>
+        <div class="rep-actions">
+          <button type="button" class="btn" id="tryOthers">Explore other openings</button>
+          <a class="btn" href="#/o/choose">Change repertoire</a>
+        </div>
       </div>
       <div class="rep-grid">${cat.slots.map((slot) => {
         const t = sp[slot.key] && cat.themes.find((x) => x.key === sp[slot.key]);
@@ -2610,6 +2820,7 @@ function showOpeningsHome() {
       }).join('')}
     </section>
   </div>`);
+  page.querySelector('#tryOthers').onclick = () => page.querySelector('.try-others').scrollIntoView({ behavior: 'smooth', block: 'start' });
   page.querySelectorAll('.rep-swap select').forEach((sel) => {
     sel.onchange = () => {
       setSpecialty(sel.dataset.slot, sel.value);
@@ -2957,20 +3168,20 @@ const wPick = (xs, w) => {
 // The tabs Keep training mixes: the ones you've been placed in (placement puzzles don't come from ladders).
 const nextTracks = () => NEXT_TRACKS.filter((tr) => indexes[tr] && calibrationStatus(tr).done && !tabLocked(tr));
 // The themes Keep training draws from in one tab: your repertoire for Openings; for Middlegames the
-// tier for your rating (Basic under 1000, Intermediate to 1500, Advanced above), whatever tier your
+// tier for the puzzles you'd get (Basic under 1000, Intermediate to 1500, Advanced above), whatever tier your
 // ladder started in; for Endgames every theme.
 function nextThemes(tr) {
   const was = track;
   setTrack(tr);
   try {
     catchUpPlacement(tr); // ladders start where your rating put you
-    const r = trackRating(tr).rating ?? 0;
+    const r = liveLevel(tr);
     const all = tr === 'openings'
       ? [...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))
-      : tr === 'tactics' ? stageKeys(r < 1000 ? 0 : r < 1500 ? 1 : 2)
+      : tr === 'tactics' ? stageKeys(tierOf(r - 50))
       // Not ladders that start well above your rating (Zugzwang starts at 1500).
       : STAGES.flatMap((_, si) => stageKeys(si)).filter((k) => themeMeta(k).min <= Math.max(RATING_FLOOR, r) + 100);
-    const open = all.filter((k) => clearedCount(k) < themeMeta(k).sets);
+    const open = all.filter((k) => !themeCleared(k));
     return open.length ? open : all;
   } finally {
     setTrack(was);
@@ -2978,7 +3189,8 @@ function nextThemes(tr) {
 }
 // More puzzles from a tab the further its rating is below your average: 1x at or above it, up to 3x.
 function nextTrackWeights(trs) {
-  const r = Object.fromEntries(trs.map((tr) => [tr, trackRating(tr)]));
+  // On the Dojo scale: the tabs' puzzle ratings run at different heights and can't be compared directly.
+  const r = Object.fromEntries(trs.map((tr) => { const t = trackRating(tr); return [tr, { calibrated: t.calibrated, exact: dojoRating(tr, t.exact) }]; }));
   const rated = trs.filter((tr) => r[tr].calibrated);
   const mean = rated.length ? sum(rated.map((tr) => r[tr].exact)) / rated.length : 0;
   return Object.fromEntries(trs.map((tr) => [tr, r[tr].calibrated ? 1 + Math.min(2, Math.max(0, (mean - r[tr].exact) / 100)) : 1]));
@@ -2993,9 +3205,7 @@ async function nextPuzzleIn(tr, key, taken) {
   const theme = await loadTheme(key, tr);
   const total = theme.sets.length;
   const tp = store(tr)[key];
-  const eng = ratingEngine();
-  const u = unitOf(tr, key);
-  const target = eng.units[u]?.games.length ? eng.estOf(u) : trackRating(tr).rating ?? 0;
+  const target = liveLevel(tr, key);
   let near = theme.sets.findIndex((st) => st.max > target - 50);
   if (near < 0) near = total - 1; // above the whole theme: its top set
   const from = Math.max(near, tp ? nextFlat(tp, total) : 0);
@@ -3029,7 +3239,6 @@ async function clearFromRun(puzzles) {
     let bonus = 0;
     if (prev === 0) {
       bonus += SET_CLEAR_XP;
-      tp.at = p.flat;
       done.push(`${theme.name} ${p.flat + 1}`);
       progress.recentClears = [...(progress.recentClears ?? []), { name: theme.name, track: p.track, set: p.flat + 1, stars, at: Date.now() }].slice(-5);
     }
@@ -3147,7 +3356,7 @@ function practiceScopes() {
   };
   const range = (tr, keys) => {
     const ms = keys.map((k) => catalog(tr).themes.find((t) => t.key === k));
-    return [Math.min(...ms.map((t) => t.min)), Math.max(...ms.map((t) => t.max))];
+    return [Math.floor(dojoRating(tr, Math.min(...ms.map((t) => t.min))) / 10) * 10, Math.ceil(dojoRating(tr, Math.max(...ms.map((t) => t.max))) / 10) * 10];
   };
   // Everything: every puzzle in every tab. Picks are a whole tab ('openings') or one theme in a
   // tab ('openings|b_sicilian'), so you can mix e.g. Sicilian + Benoni + Fork + Knight endgames.
@@ -3223,7 +3432,12 @@ const shuffle = (a) => {
 };
 async function showPractice() {
   const scopes = practiceScopes();
-  const ps = (progress.settings.practice ??= { scope: 'all', themes: [], min: 400, max: 2500, unsolved: true });
+  const ps = (progress.settings.practice ??= { scope: 'all', themes: [], min: 100, max: 2300, unsolved: true, dojo: 1 });
+  // Ranges saved before puzzle ratings moved to the Dojo scale.
+  if (!ps.dojo) {
+    const tr = scopes.find((sc) => sc.id === ps.scope)?.track ?? 'tactics';
+    Object.assign(ps, { min: ps.min <= 400 ? 100 : shownEdge(tr, ps.min), max: ps.max >= 2500 ? 2300 : shownEdge(tr, ps.max), dojo: 1 });
+  }
   if (!Array.isArray(ps.themes)) ps.themes = ps.theme ? [ps.theme] : []; // older saves had one theme
   const page = el(`<div class="practice-page">
     <div class="sessions-head"><h1>Custom</h1></div>
@@ -3233,7 +3447,7 @@ async function showPractice() {
       <label>Range of puzzles <select id="pScope">${scopeOptions(scopes)}</select></label>
       <div class="theme-pick"><span class="tp-label"><span id="pPickLabel">Themes</span> <small>pick one or more · none picked = all</small></span><div class="chips pick" id="pThemes"></div></div>
       <div class="rating-range">
-        <label>Rating from <input id="pMin" type="number" step="50"></label>
+        <label>Puzzle rating from <input id="pMin" type="number" step="50"></label>
         <label>to <input id="pMax" type="number" step="50"></label>
       </div>
       <label class="check"><input id="pUnsolved" type="checkbox"> Only puzzles I haven't solved yet</label>
@@ -3347,7 +3561,7 @@ async function showPractice() {
   const refilter = () => {
     const lo = Number($min.value) || 0;
     const hi = Number($max.value) || 9999;
-    const inRange = pool.filter((p) => p.rating >= lo && p.rating < hi);
+    const inRange = pool.filter((p) => { const v = dojoRating(p.track, p.rating); return v >= lo && v < hi; });
     filtered = $uns.checked ? inRange.filter((p) => !isSolved(p.id)) : inRange;
     const done = inRange.length - inRange.filter((p) => !isSolved(p.id)).length;
     $count.innerHTML = `<b>${inRange.length.toLocaleString()}</b> puzzles in range · <b>${done.toLocaleString()}</b> solved · <b>${(inRange.length - done).toLocaleString()}</b> to go`;
@@ -3355,7 +3569,7 @@ async function showPractice() {
     $start.textContent = filtered.length ? 'Start solving' : 'Nothing left in this range';
     // Saved only once you change something, so opening the page never overwrites your last choice.
     if (!touched) return;
-    Object.assign(ps, { scope: $scope.value, themes: [...chosen], min: lo, max: hi, unsolved: $uns.checked });
+    Object.assign(ps, { scope: $scope.value, themes: [...chosen], min: lo, max: hi, unsolved: $uns.checked, dojo: 1 });
     delete ps.theme;
     saveProgress();
   };
@@ -3488,7 +3702,7 @@ function placementCard() {
     return `<section class="placement-done">
       <div class="pd-main">
         <div class="pd-label">Placement rating</div>
-        <div class="pd-rating">${Math.round(pl.perf)}</div>
+        <div class="pd-rating">${shownRating('tactics', pl.perf)}</div>
         <div class="pd-sub">${pl.score}/${pl.n} solved · ${esc(when)}</div>
       </div>
       <div class="pd-actions">
@@ -3535,7 +3749,7 @@ function showPlacementHistory() {
     <section class="panel">${h.length
       ? `<table class="theme-table placement-table wide"><thead><tr><th>Date</th><th>Score</th><th>Performance</th><th>Start it gave</th><th></th></tr></thead><tbody>
         ${[...h].reverse().map((t) => `<tr><td>${new Date(t.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</td>
-          <td>${t.score}/${t.n}</td><td>${Math.round(t.perf)}</td><td>${placementStart(t.perf)}</td>
+          <td>${t.score}/${t.n}</td><td>${shownRating('tactics', t.perf)}</td><td>${placementStart(t.perf)}</td>
           <td><button type="button" class="btn ghost small pl-del" data-at="${t.at}">Delete</button></td></tr>`).join('')}
         </tbody></table>`
       : '<div class="empty-card">No placement tests yet.</div>'}
@@ -3560,7 +3774,7 @@ function placementTable() {
   const h = placementHistory();
   if (!h.length) return '';
   return `<table class="theme-table placement-table"><thead><tr><th>Date</th><th>Score</th><th>Performance</th></tr></thead><tbody>
-    ${[...h].reverse().map((t) => `<tr><td>${new Date(t.at).toLocaleDateString()}</td><td>${t.score}/${t.n}</td><td>${Math.round(t.perf)}</td></tr>`).join('')}
+    ${[...h].reverse().map((t) => `<tr><td>${new Date(t.at).toLocaleDateString()}</td><td>${t.score}/${t.n}</td><td>${shownRating('tactics', t.perf)}</td></tr>`).join('')}
   </tbody></table>`;
 }
 // The rating that best explains the results: the maximum-likelihood Elo performance.
@@ -3584,7 +3798,7 @@ async function showPlacement() {
     const days = Math.ceil(placementWait() / (24 * 3600e3));
     $app.replaceChildren(el(`<div class="result"><div class="result-card">
       <h1>Placement test done</h1>
-      ${pl ? `<p>You scored <b>${pl.score}/${pl.n}</b> (performance ${Math.round(pl.perf)}). Your puzzle ratings start at <b>${seedRating()}</b>.</p>` : ''}
+      ${pl ? `<p>You scored <b>${pl.score}/${pl.n}</b> (performance ${shownRating('tactics', pl.perf)}). Your puzzle ratings start at <b>${seedRating()}</b>.</p>` : ''}
       <p>You can take it again in ${days} day${days === 1 ? '' : 's'}.</p>
       ${placementTable()}
       <div class="controls center"><a class="btn" href="#/placement-history">All results</a> <a class="btn primary" href="#/m">Back to Middlegames</a></div></div></div>`));
@@ -3640,8 +3854,8 @@ async function showPlacement() {
       renderStats();
       runResult(r, puzzles, {
         title: 'Placement test done',
-        extra: `<p class="solved-note">Performance ${Math.round(progress.placement.perf)} · ${trackRating('tactics').games
-          ? `your Middlegames rating is now <b>${trackRating('tactics').rating}</b>`
+        extra: `<p class="solved-note">Performance ${shownRating('tactics', progress.placement.perf)} · ${trackRating('tactics').games
+          ? `your Middlegames rating is now <b>${trackRating('tactics').shown}</b>`
           : `your puzzle ratings start at <b>${seedRating()}</b>`}.</p>${placementHistory().length > 1 ? placementTable() : ''}`,
         again: ['Back to Middlegames', () => (location.hash = '#/m')],
         back: ['See your stats', () => (location.hash = '#/stats')],
@@ -3676,6 +3890,15 @@ function unitShort(tr, name) {
   const short = name.replace(/ Endgames?$/, '').replace(/^Endgame /, '').replace(/ & Promotion$/, '');
   return short === 'Tricks' ? 'Endgame Tricks' : short;
 }
+// Placement puzzles done in each category, beside the board. It doesn't mark which category the
+// current puzzle is from: that would give away a checkmate.
+function placementCounts(tr) {
+  const c = calibrationStatus(tr);
+  return `<ul class="${c.units.length > 3 ? 'many' : ''}" style="--cat:${CAT_LOOK[tr].color}">${c.units.map((x) => {
+    const n = Math.min(x.n, c.need);
+    return `<li class="${n >= c.need ? 'ok' : ''}"><span>${esc(unitShort(tr, unitName(x.unit)))}</span><b>${n}/${c.need}</b><i><u style="width:${(n / c.need) * 100}%"></u></i></li>`;
+  }).join('')}</ul>`;
+}
 function calibrationCard(tr) {
   const c = calibrationStatus(tr);
   if (c.done) return '';
@@ -3706,7 +3929,7 @@ function unitChips(tr) {
   const units = st.units.filter((x) => x.unit);
   if (units.length < 2) return '';
   return `<div class="unit-chips">${units.map((x) => `<span class="unit-chip ${x.n >= st.need ? 'ok' : ''}" title="${x.n >= st.need ? 'Provisional rating' : `${x.n} of ${st.need} placement puzzles`}">
-    ${esc(unitName(x.unit))} <b>${x.n >= st.need ? Math.round(x.est) : `${x.n}/${st.need}`}</b></span>`).join('')}</div>`;
+    ${esc(unitName(x.unit))} <b>${x.n >= st.need ? shownRating(tr, x.est) : `${x.n}/${st.need}`}</b></span>`).join('')}</div>`;
 }
 // Section ratings under a rated tab's rank card. Up to three: each as a small stat. More
 // (Endgames' nine): your strongest and weakest, with the full list one click away.
@@ -3715,7 +3938,7 @@ function unitChips(tr) {
 // Endgames (nine sections): strongest and weakest, with the full list one click away.
 // A tab's Accuracy (last 100) and Performance (since the last update), as on its dashboard card.
 function tabAccPerf(tr) {
-  const su = sinceUpdate(tr), d = su.n ? su.perf - trackRating(tr).rating : 0;
+  const su = sinceUpdate(tr), d = su.n ? su.perf - trackRating(tr).shown : 0;
   return `<div class="cc-stats">
     ${(() => {
       const acc = recentAccuracy(tr), prev = previousAccuracy(tr);
@@ -3737,11 +3960,11 @@ function unitSummary(tr) {
   const units = ratingEngine().state[tr].units.filter((x) => x.unit);
   if (!units.length) return '';
   const L = TRACKS[tr].label;
-  const main = Math.round(tr === 'openings' ? sum(units.map((u) => u.est)) / units.length : trackRating(tr).exact);
+  const main = shownRating(tr, tr === 'openings' ? sum(units.map((u) => u.est)) / units.length : trackRating(tr).exact);
   const link = (x) => (tr === 'tactics' ? '' : hrefTheme(x.unit.split(':')[1], tr));
   const name = (x) => esc(unitShort(tr, unitName(x.unit)));
   const col = (x, label, sub, color) => {
-    const inner = `<small>${label}</small><b>${Math.round(x.est)}</b>${sub ? `<span>${sub}</span>` : ''}`;
+    const inner = `<small>${label}</small><b>${shownRating(tr, x.est)}</b>${sub ? `<span>${sub}</span>` : ''}`;
     return link(x) ? `<a class="ors-col" href="${link(x)}" style="--c:${color}">${inner}</a>` : `<div class="ors-col" style="--c:${color}">${inner}</div>`;
   };
   let cols = '';
@@ -3759,7 +3982,7 @@ function unitSummary(tr) {
     const sorted = [...units].sort((a, b) => b.est - a.est);
     cols = col(sorted[0], 'Strongest', name(sorted[0]), CAT_LOOK[tr].color) + col(sorted.at(-1), 'Weakest', name(sorted.at(-1)), CAT_LOOK[tr].color);
     more = `<details class="us-all ors-all" style="--cat:${CAT_LOOK[tr].color}" ${lsGet(ALL_SECTIONS_KEY) === '1' ? 'open' : ''}><summary>All ${units.length} sections</summary>
-      <ul class="pl-units">${sorted.map((x) => `<li class="ok">${link(x) ? `<a class="us-row" href="${link(x)}">` : '<div class="us-row">'}<span>${name(x)}</span><b>${Math.round(x.est)}</b>${link(x) ? '</a>' : '</div>'}</li>`).join('')}</ul>
+      <ul class="pl-units">${sorted.map((x) => `<li class="ok">${link(x) ? `<a class="us-row" href="${link(x)}">` : '<div class="us-row">'}<span>${name(x)}</span><b>${shownRating(tr, x.est)}</b>${link(x) ? '</a>' : '</div>'}</li>`).join('')}</ul>
     </details>`;
   }
   return `<div class="op-ratings-wrap"><div class="op-ratings" title="${ratingHelp(tr)}">
@@ -3820,6 +4043,7 @@ async function showCalibration(tr) {
     backHref: hrefHome(tr),
     backLabel: L,
     head: `<h2>${L} placement</h2><div class="set-sub">Puzzles ${c.have + 1}–${c.have + n} of ${c.total} · they adapt to you</div>`,
+    counts: () => placementCounts(tr),
     pick: () => pickNext() ?? puzzles[0],
     finish: (r) => {
       const after = calibrationStatus(tr);
@@ -3845,8 +4069,8 @@ function unlockResult(tr, moved) {
   const panel = el(`<div class="result pass"><div class="result-card unlock-card" style="--cat:${CAT_LOOK[tr].color}">
     <span class="cc-icon">${CAT_LOOK[tr].icon}</span>
     <small class="uc-kicker">Your ${L} rating</small>
-    <div class="uc-rating">${trackRating(tr).rating}</div>
-    ${units.length > 1 ? `<div class="uc-units">${units.map((x) => `<div><small>${esc(unitName(x.unit))}</small><b>${Math.round(x.est)}</b>${placedStarts[x.unit] ? `<em>Starts at ${placedStarts[x.unit]}</em>` : ''}</div>`).join('')}</div>` : ''}
+    <div class="uc-rating">${trackRating(tr).shown}</div>
+    ${units.length > 1 ? `<div class="uc-units">${units.map((x) => `<div><small>${esc(unitName(x.unit))}</small><b>${shownRating(tr, x.est)}</b>${placedStarts[x.unit] ? `<em>Puzzles from ${shownEdge(tr, placedStarts[x.unit])}</em>` : ''}</div>`).join('')}</div>` : ''}
     ${moved ? `<p class="placed-note">${moved.replace(' Easier stages stay open.', '')}</p>` : ''}
     <div class="controls center"><a class="btn primary" href="${hrefHome(tr)}">Start training</a><a class="btn ghost" href="#">Dashboard</a></div>
   </div></div>`);
@@ -3939,7 +4163,7 @@ function catCard(tr, i, next) {
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
       <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3>${c.done ? '' : `<small>Step ${i + 1} · ${c.total} puzzles</small>`}${status ? `<small>${status}</small>` : ''}</div></div>
-    ${c.done ? `<b class="cc-rating">${trackRating(tr).rating}</b>` : ''}
+    ${c.done ? `<b class="cc-rating">${trackRating(tr).shown}</b>` : ''}
     ${c.done ? '' : `<div class="cc-ring">${catRing(c.have / c.total)}
       <div class="cc-center"><b>${c.have}</b><small>of ${c.total}</small></div></div>`}
     ${provRow}
@@ -3950,7 +4174,7 @@ function catCard(tr, i, next) {
       const [ut, uk] = u?.unit?.split(':') ?? [];
       const go = !c.done ? '' : !u || ut === 'tactics' ? hrefHome(tr) : hrefTheme(uk, ut);
       return `<li class="${rated ? 'ok' : ''}${go ? ' cu-go' : ''}">${go ? `<a class="cu-link" href="${go}">` : ''}<span class="cu-name${name ? ' has-tip' : ''}" data-tip="${esc(name)}">${slot ? `<em class="cu-slot">${esc(slot)}</em>` : ''}${esc(short(name))}</span>
-        <span class="cu-val">${note ? note : rated ? Math.round(u.est) : `${n}/${c.need}`}</span>
+        <span class="cu-val">${note ? note : rated ? shownRating(tr, u.est) : `${n}/${c.need}`}</span>
         <span class="cu-bar"><i style="width:${Math.min(100, (n / c.need) * 100)}%"></i></span>${go ? '</a>' : ''}</li>`;
     }).join('')}</ul>
     <a class="btn ${c.done ? 'ghost' : tr === next ? 'primary' : ''} cc-btn" href="${href}">${label}</a>
@@ -4037,6 +4261,31 @@ function lbName(p) {
   const you = p.me ? ' <span class="you">you</span>' : '';
   return HOSTED && user ? `<a class="lb-who" href="/profile/${encodeURIComponent(user)}" target="_blank" rel="noopener">${name}</a>${you}` : `<span class="lb-who">${name}</span>${you}`;
 }
+// Explains the move to the Dojo scale, above your ratings, until you close it (kept with your account).
+// oldOverall: the plain average on the puzzle scale, which is what Overall showed before.
+function scaleNote() {
+  const trs = Object.keys(TRACKS);
+  if (progress.settings.dojoScaleNote || !trs.some((tr) => trackRating(tr).calibrated || provisionalRating(tr) != null)) return '';
+  const ov = overallRating();
+  const oldOverall = Math.round(sum(trs.map((tr) => trackRating(tr).exact)) / trs.length);
+  return `<section class="scale-note" aria-label="About the new ratings">
+    <button type="button" class="sn-x" data-scale-close aria-label="Close">×</button>
+    <h2>Ratings now match Dojo cohorts</h2>
+    ${ov != null ? `<p class="sn-move">Overall <s>${oldOverall}</s> <span aria-hidden="true">→</span> <b>${ov}</b></p>` : ''}
+    <ul>
+      <li>A typical 1200–1300 player is now around 1250.</li>
+      <li>Only the scale changed. Your progress, XP and puzzles are the same.</li>
+      <li>Puzzle ratings use the same scale. You'll solve about half the puzzles rated the same as you.</li>
+    </ul>
+    <div class="sn-foot"><button type="button" class="btn primary small" data-scale-close>Got it</button><a href="#/info/ratings">How ratings work</a></div>
+  </section>`;
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-scale-close]')) return;
+  progress.settings.dojoScaleNote = 1;
+  saveProgress();
+  document.querySelector('.scale-note')?.remove();
+});
 // One leaderboard (cohort or Dojo-wide) into `sec`, sortable by any rating column.
 function fillBoard(sec, players, view) {
   const col = HUB_COLS.find((c) => c.key === view.sort) || HUB_COLS.find((c) => c.key === 'overall');
@@ -4080,6 +4329,7 @@ async function showHub() {
   const done = Object.values(cal).every((c) => c.done);
   const page = el(`<div class="hub">
     <h1 class="sr-only">Dashboard</h1>
+    ${scaleNote()}
     ${done ? ratingsPanel() : welcomePanel(cal)}
     <div class="hub-boards"><div class="loading">Loading the leaderboards…</div></div>
     <div class="hub-community"></div>
@@ -4148,7 +4398,7 @@ function weekTraining(from, to, eng) {
     const [tr, key] = splitKey(a[0]);
     exp += eloExpected(eng.estOf(unitOf(tr, key)), a[1]);
   }
-  const avgRating = n ? Math.round(sum(atts.map((x) => x.a[1])) / n) : null;
+  const avgRating = n ? shownAvg(atts.map((x) => x.a)) : null;
   return { n, ok, ms, med, acc: n ? ok / n : null, expAcc: n ? exp / n : null, avgRating, fresh: atts.filter((x) => !x.a[5]?.seen).length };
 }
 // The Stats page's two tabs.
@@ -4177,14 +4427,14 @@ async function showWeekly(pick = null) {
   const points = Array.from({ length: REPORT_WEEKS + 1 }, (_, i) => (upd ?? WEEKLY.start - W) - (REPORT_WEEKS - i) * W);
   const engs = points.map((u) => ratingEngine(u >= WEEKLY.start ? u : null));
   const labels = points.map((u) => (u >= WEEKLY.start ? fmtDay(u) : u === points.at(-1) ? 'Now' : fmtDay(u)));
-  const tabVal = (e, tr) => (trackRating(tr, e).calibrated ? trackRating(tr, e).exact : null);
+  const tabVal = (e, tr) => (trackRating(tr, e).calibrated ? dojoRating(tr, trackRating(tr, e).exact) : null);
   const ovVal = (e) => (trs.every((tr) => tabVal(e, tr) != null) ? sum(trs.map((tr) => tabVal(e, tr))) / trs.length : null);
   const cur = engs.at(-1), prev = engs.at(-2);
   const delta = (d) => (d == null ? '' : Math.round(d) ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${Math.round(d)}</span>` : '<small>no change</small>');
   const ov = ovVal(cur), ovP = ovVal(prev);
   const dd = (a, b) => delta(Math.round(a) - Math.round(b));
   // Component moves (evidence and decay together), biggest first.
-  const unitRows = (e) => Object.fromEntries(trs.flatMap((tr) => e.state[tr].units.filter((x) => x.unit && x.n >= e.state[tr].need).map((x) => [x.unit, { ...x, tr }])));
+  const unitRows = (e) => Object.fromEntries(trs.flatMap((tr) => e.state[tr].units.filter((x) => x.unit && x.n >= e.state[tr].need).map((x) => [x.unit, { ...x, tr, est: dojoRating(tr, x.est), decay: x.decay ? dojoRating(tr, x.est) - dojoRating(tr, x.raw) : x.decay }])));
   const uNow = unitRows(cur), uPrev = unitRows(prev);
   const moves = Object.entries(uNow).filter(([u]) => uPrev[u]).map(([u, x]) => ({ u, tr: x.tr, d: Math.round(x.est) - Math.round(uPrev[u].est) })).filter((m) => m.d);
   const ups = moves.filter((m) => m.d > 0).sort((a, b) => b.d - a.d).slice(0, 3);
@@ -4205,7 +4455,7 @@ async function showWeekly(pick = null) {
   const cats = el(`<div class="wr-cats">${trs.map((tr) => {
     const units = cur.state[tr].units.filter((x) => x.unit);
     const series = units.map((x, i) => ({ unit: x.unit, name: unitName(x.unit), color: UNIT_COLORS[i % UNIT_COLORS.length],
-      values: engs.map((e) => { const y = e.state[tr].units.find((z) => z.unit === x.unit); return y && y.n >= e.state[tr].need ? y.est : null; }) }));
+      values: engs.map((e) => { const y = e.state[tr].units.find((z) => z.unit === x.unit); return y && y.n >= e.state[tr].need ? dojoRating(tr, y.est) : null; }) }));
     const hid = (reportView.hidden[tr] ??= new Set());
     return `<details class="panel wr-cat" data-tr="${tr}"><summary><span class="wr-cat-name" style="color:${CAT_LOOK[tr].color}">${CAT_TITLE[tr]}</span>
         <span>${tabVal(prev, tr) == null ? '–' : Math.round(tabVal(prev, tr))} → <b>${tabVal(cur, tr) == null ? '–' : Math.round(tabVal(cur, tr))}</b> ${tabVal(cur, tr) != null && tabVal(prev, tr) != null ? dd(tabVal(cur, tr), tabVal(prev, tr)) : ''}</span></summary>
@@ -4389,10 +4639,10 @@ async function pruneReview() {
   return dropped;
 }
 
-// When a review puzzle is next due, in words: "now", "tomorrow", "in 5 days".
+// When a review puzzle is next due, in words: "today", "tomorrow", "in 5 days".
 function dueText(r, now = Date.now()) {
-  const days = Math.ceil((dueAt(r) - now) / DAY_MS);
-  return days <= 0 ? 'now' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  const days = Math.round((dueAt(r) - dayStart(now)) / DAY_MS);
+  return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
 }
 // Review: puzzles you missed on the first try come back on a schedule (REVIEW_DAYS). The main
 // button plays what's due now; "Practice ahead" plays others early (that doesn't move them on).
@@ -4660,7 +4910,7 @@ async function showTopPuzzles() {
          <div class="vt-scroll"><table class="theme-table vt-table"><thead><tr><th>#</th><th>Puzzle</th><th>Theme</th><th>Tab</th>${th('rating', 'Rating')}${th('score', 'Score')}${th('up', '👍')}${th('down', '👎')}${th('total', 'Votes')}<th></th></tr></thead><tbody>
          ${shown.map((t, i) => `<tr class="vt-row" data-id="${esc(t.puzzleId)}" data-k="${esc(t.key)}">
            <td>${i + 1}</td><td><a href="https://lichess.org/training/${esc(t.puzzleId)}" target="_blank" rel="noopener">${esc(t.puzzleId)}</a></td>
-           <td>${esc(themeName(t.key))}</td><td>${tabOf(t.key)}</td><td>${t.rating}</td>
+           <td>${esc(themeName(t.key))}</td><td>${tabOf(t.key)}</td><td>${shownRating(splitKey(t.key)[0], t.rating) ?? '–'}</td>
            <td class="vt-score ${score(t) > 0 ? 'pos' : 'neg'}">${fmtScore(score(t))}</td><td>${t.up}</td><td>${t.down}</td><td>${t.up + t.down}</td>
            <td><button type="button" class="btn ghost small vt-go">Solve</button>${admin ? '<button type="button" class="btn ghost small vt-rm" title="Take this puzzle out of the app for everyone. Saved progress is kept.">Remove</button>' : ''}</td></tr>`).join('')}</tbody></table></div>
          ${list.length > shown.length ? `<p class="muted">Showing the first 100 of ${list.length.toLocaleString()}.</p>` : ''}`
@@ -4696,7 +4946,7 @@ async function showTopPuzzles() {
       ? `<div class="vt-scroll"><table class="theme-table vt-table"><thead><tr><th>Puzzle</th><th>Theme</th><th>Tab</th><th>Rating</th><th>Removed</th><th></th></tr></thead><tbody>
          ${list.map((t) => `<tr class="vt-row" data-id="${esc(t.puzzleId)}">
            <td><a href="https://lichess.org/training/${esc(t.puzzleId)}" target="_blank" rel="noopener">${esc(t.puzzleId)}</a></td>
-           <td>${esc(themeName(t.key))}</td><td>${tabOf(t.key)}</td><td>${t.rating}</td>
+           <td>${esc(themeName(t.key))}</td><td>${tabOf(t.key)}</td><td>${shownRating(splitKey(t.key)[0], t.rating) ?? '–'}</td>
            <td>${t.removedAt ? new Date(t.removedAt).toLocaleDateString() : ''}</td>
            <td><button type="button" class="btn ghost small vt-restore">Put back</button></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty-card">No puzzles have been removed.</div>';
@@ -4756,8 +5006,9 @@ const COHORT_SOURCES = {
       const others = rows.filter((p) => p.username?.toLowerCase() !== me_).map((p) => ({
         id: p.username, name: p.displayName, cohort: p.cohort,
         solved: p.solved, setsCleared: p.setsCleared, stars: p.stars, accuracy: p.accuracy, avgMs: p.avgMs,
-        rating: p.tracks?.tactics?.rating ?? null, openingsRating: p.tracks?.openings?.rating ?? null,
-        endgamesRating: p.tracks?.endgames?.rating ?? null, attempts: p.attempts, xp: p.xp,
+        // Saved on the puzzle scale, shown on the Dojo scale.
+        rating: shownRating('tactics', p.tracks?.tactics?.rating), openingsRating: shownRating('openings', p.tracks?.openings?.rating),
+        endgamesRating: shownRating('endgames', p.tracks?.endgames?.rating), attempts: p.attempts, xp: p.xp,
         openingsAcc: p.tracks?.openings?.accuracy ?? null, tacticsAcc: p.tracks?.tactics?.accuracy ?? null, endgamesAcc: p.tracks?.endgames?.accuracy ?? null,
       })).map((p) => {
         // Overall once all three tab ratings are calibrated, like your own.
@@ -4928,7 +5179,7 @@ function myProfile() {
   const attempts = progress.sessions.flatMap((s) => s.attempts);
   const ok = attempts.filter((a) => a[2]).length;
   const n = attempts.length;
-  const rt = (tr) => (trackRating(tr).calibrated ? trackRating(tr).rating : null);
+  const rt = (tr) => (trackRating(tr).calibrated ? trackRating(tr).shown : null);
   return {
     solved: solvedCount(),
     setsCleared: starVals.filter((x) => x > 0).length,
@@ -4993,6 +5244,10 @@ const INFO_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
 const infoIcon = (sec, tip) => `<a class="info-i" href="#/info/${sec}" data-tip="${esc(tip)}" aria-label="${esc(tip)} More in How it works.">${INFO_ICON}</a>`;
 const INFO_SLUG = (t) => t.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 // Plain-language rules. Numbers come from the constants they describe, so the page stays true.
+// The ratings explainer video lives with the site's other media (/static/tactics), outside the
+// app's folder, so exports don't copy it and "Download for offline" doesn't fetch it.
+const MEDIA_DIR = document.querySelector('meta[name="asset-base"]')?.content.replace(/board\/?$/, 'tactics');
+
 function showAbout(focus) {
   const sec = (title, body) => `<section class="info-sec" id="info-${INFO_SLUG(title)}"><h2>${title}</h2>${body}</section>`;
   const ranks = RANKS.map((r, i) => `<li>${rankIcon(r[1], 22)}<b>${r[2]}</b><span>${rankXp(i, 'tactics').toLocaleString()} XP</span></li>`).join('');
@@ -5011,11 +5266,14 @@ function showAbout(focus) {
 
     ${sec('Placement', `<ul>
       <li>Each tab starts with a placement test: <b>${CAL.need.openings * 3}</b> Openings puzzles (${CAL.need.openings} for each of your three repertoires), <b>${CAL.need.tactics * 2}</b> Middlegames puzzles (${CAL.need.tactics} tactical themes, ${CAL.need.tactics} checkmates) and <b>${CAL.need.endgames * ENDGAME_SECTIONS.length}</b> Endgames puzzles (${CAL.need.endgames} for each of the ${ENDGAME_SECTIONS.length} endgame types).</li>
-      <li>It sets your first rating, and your ladders start a bit below it (about 200 points) so you warm up on puzzles you can solve.</li>
+      <li>It sets your first rating, and your ladders start a bit below your level so you warm up on puzzles you can solve.</li>
     </ul>`)}
 
-    ${sec('Ratings', `<ul>
-      <li>Every puzzle has a rating. Solving it on the first try against a harder puzzle counts for more; missing an easy one counts against you more.</li>
+    ${sec('Ratings', `${MEDIA_DIR && navigator.onLine ? `<video class="info-video" controls playsinline preload="none" width="720" height="1280"
+      poster="${MEDIA_DIR}/forger-ratings-poster.webp" src="${MEDIA_DIR}/forger-ratings.mp4" aria-label="How ratings work, a 29-second video"></video>` : ''}<ul>
+      <li>Your ratings are on the <b>Dojo scale</b>, so they line up with cohorts: a typical 1200–1300 player is around 1250.</li>
+      <li>Puzzle ratings use the same scale. They start from each puzzle's Lichess rating, converted with how Dojo players in each cohort do. Expect to solve about half the puzzles rated the same as you.</li>
+      <li>Solving a harder puzzle on the first try counts for more; missing an easy one counts against you more.</li>
       <li>Ratings <b>update once a week</b>, on Friday. Between updates they stay the same, so one bad session can't tank them.</li>
       <li>At the update, every new puzzle counts in full. A repeat counts at ${Math.round(REPEAT_WEIGHT * 100)}%, once per puzzle per week.</li>
       <li>Each tab's rating is the average of its parts: Middlegames has tactical themes and checkmates, Openings your three repertoires, Endgames each type of ending.</li>
@@ -5159,12 +5417,14 @@ async function showStanding() {
 // totals are always complete. Ratings are replayed puzzle by puzzle (per tab) to know what your
 // rating was when you played each set.
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Dates show their year only when it isn't this one.
+const otherYear = (k) => (k.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' });
 const PERIODS = {
-  day: { label: 'Daily', key: (t) => ymd(new Date(t)), fmt: (k) => new Date(`${k}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) },
+  day: { label: 'Daily', key: (t) => ymd(new Date(t)), fmt: (k) => new Date(`${k}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...otherYear(k) }) },
   week: {
     label: 'Weekly',
     key: (t) => { const d = new Date(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); }, // Monday
-    fmt: (k) => `Week of ${new Date(`${k}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`,
+    fmt: (k) => `Week of ${new Date(`${k}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...otherYear(k) })}`,
   },
   month: { label: 'Monthly', key: (t) => ymd(new Date(t)).slice(0, 7), fmt: (k) => new Date(`${k}-01T12:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) },
   year: { label: 'Yearly', key: (t) => String(new Date(t).getFullYear()), fmt: (k) => k },
@@ -5197,7 +5457,7 @@ function statsModel() {
   const sets = progress.sessions.flatMap((s) => s.sets.map(([k, flat, min, score, stars, tm]) => {
     const [tr, key] = splitKey(k);
     const ri = tm?.run ? runInfo[tm.run] : null;
-    return { t: tm?.start ?? s.start, tr, key, sk: k, flat, min, score, stars, ms: tm?.ms ?? ri?.ms ?? 0, solver: ri?.solver ?? null };
+    return { t: tm?.start ?? s.start, tr, key, sk: k, flat, min, score, stars, ms: tm?.ms ?? ri?.ms ?? 0, solver: shownRating(tr, ri?.solver) };
   }));
   const value = { attempts, sets };
   statsMemo = { n, value };
@@ -5215,7 +5475,7 @@ function periodTotals(period, tr) {
   for (const a of attempts) {
     const r = row(P.key(a.t));
     if (tr !== 'all' && a.tr !== tr) continue;
-    r.n++; r.ok += a.ok; r.ms += a.ms; r.ratingSum += a.rating; r.newSolves += a.firstSolve;
+    r.n++; r.ok += a.ok; r.ms += a.ms; r.ratingSum += dojoRating(a.tr, a.rating); r.newSolves += a.firstSolve;
   }
   for (const st of sets) {
     if (tr !== 'all' && st.tr !== tr) continue;
@@ -5255,15 +5515,16 @@ function setStats(tr) {
 }
 // ---- Stats graphs: accuracy and performance over sessions ---------------------------------
 // One point per session (the sessions list, oldest first). Accuracy is first-try accuracy over
-// the last ACC_WINDOW sessions that had puzzles in that tab (weighted by puzzles). Performance is
-// what each session's rating puzzles point to (the graph); ratings at the end of each session
+// the last avgWindow() sessions that had puzzles in that tab (weighted by puzzles). Performance is
+// what each session's rating puzzles point to, averaged the same way (the dots are single sessions); ratings at the end of each session
 // (snaps) feed the Today box and the period tables. Both start once that tab's placement is done.
-const ACC_WINDOW = 5;
+const AVG_CHOICES = [5, 10, 20]; // sessions each point on the charts averages over
+const avgWindow = () => (AVG_CHOICES.includes(progress.settings.statsAvg) ? progress.settings.statsAvg : 5);
 const PERF_MIN = 5; // rating puzzles in a tab before a session gets a performance point
 let historyMemo = { n: -1 };
 function sessionHistory() {
   const eng = ratingEngine();
-  const n = `${eng.rows.length}:${engineCache.spec}`;
+  const n = `${eng.rows.length}:${engineCache.spec}:${avgWindow()}`;
   if (historyMemo.n === n) return historyMemo.value;
   const tabs = Object.keys(TRACKS);
   const S = progress.sessions.length;
@@ -5286,7 +5547,7 @@ function sessionHistory() {
     perSession.forEach((c, i) => {
       if (!c[k][0]) return;
       win.push(c[k]);
-      if (win.length > ACC_WINDOW) win.shift();
+      if (win.length > avgWindow()) win.shift();
       const tot = sum(win.map((w) => w[0]));
       pts.push([i, (sum(win.map((w) => w[1])) / tot) * 100]);
     });
@@ -5325,23 +5586,28 @@ function sessionHistory() {
     const now = {};
     for (const t of tabs) if (rated(t)) now[t] = sum(lists[t].map(est)) / lists[t].length;
     const when = progress.sessions[i].end ?? progress.sessions[i].start;
-    for (const t of tabs) if (now[t] != null) { rating[t].push([i, now[t]]); snaps[t].push({ t: when, r: Math.round(now[t]) }); }
-    if (tabs.every((t) => now[t] != null)) rating.all.push([i, sum(tabs.map((t) => now[t])) / tabs.length]);
+    for (const t of tabs) if (now[t] != null) { rating[t].push([i, dojoRating(t, now[t])]); snaps[t].push({ t: when, r: shownRating(t, now[t]) }); }
+    if (tabs.every((t) => now[t] != null)) rating.all.push([i, sum(tabs.map((t) => dojoRating(t, now[t]))) / tabs.length]);
     let pn = 0, psum = 0;
     for (const t of tabs) {
       const g = played[t];
       if (now[t] == null || g.length < PERF_MIN) continue;
-      const v = estimateRating(g, now[t]);
-      perf[t].push([i, v]);
+      const v = dojoRating(t, estimateRating(g, now[t]));
+      perf[t].push([i, v, g.length]);
       pn += g.length; psum += v * g.length;
     }
-    if (pn) perf.all.push([i, psum / pn]);
+    if (pn) perf.all.push([i, psum / pn, pn]);
   }
-  const value = { S, acc, rating, snaps, perf };
+  const perfAvg = Object.fromEntries(Object.entries(perf).map(([k, pts]) => [k, pts.map(([x], i) => {
+    const w = pts.slice(Math.max(0, i + 1 - avgWindow()), i + 1);
+    return [x, sum(w.map((p) => p[1] * p[2])) / sum(w.map((p) => p[2]))];
+  })]));
+  const value = { S, acc, rating, snaps, perf, perfAvg };
   historyMemo = { n, value };
   return value;
 }
-// A small responsive line chart. series: [{ name, color, pts: [[x, y]] }], x is a session index.
+// A small responsive line chart. series: [{ name, color, pts: [[x, y]], dots?: [[x, y]], bold?, faded? }],
+// x is a session index. dots: faint marks behind the lines (single sessions).
 function lineChart({ series, xMax, yMin, yMax, yTicks, yFmt, tipFmt, empty }) {
   const W = 640, H = 220, L = 40, R = 12, T = 12, B = 26;
   const live = series.filter((s) => s.pts.length);
@@ -5356,11 +5622,12 @@ function lineChart({ series, xMax, yMin, yMax, yTicks, yFmt, tipFmt, empty }) {
     <div class="chart-plot">
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         ${yTicks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>`).join('')}
-        ${live.map((s) => `<path d="${path(s.pts)}" fill="none" stroke="${s.color}" stroke-width="${s.bold ? 2.6 : 2}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}
+        ${[...live].sort((a, b) => !!a.bold - !!b.bold).map((s) => `<path d="${path(s.pts)}" fill="none" stroke="${s.color}" stroke-width="${s.bold ? 3 : 2}" ${s.faded ? 'opacity=".45" ' : ''}stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}
         <line class="hover-line" x1="0" x2="0" y1="${T}" y2="${H - B}" vector-effect="non-scaling-stroke"/>
       </svg>
+      ${live.flatMap((s) => (s.dots ?? []).map(([x, y]) => `<span class="pt" style="--c:${s.color};left:${(X(x) / W) * 100}%;top:${(Y(y) / H) * 100}%"></span>`)).join('')}
       ${yTicks.map((v) => `<span class="y-tick" style="top:${(Y(v) / H) * 100}%">${yFmt(v)}</span>`).join('')}
-      ${live.map((s) => `<span class="dot" style="--c:${s.color};left:${(X(s.pts.at(-1)[0]) / W) * 100}%;top:${(Y(s.pts.at(-1)[1]) / H) * 100}%"></span>`).join('')}
+      ${live.map((s) => `<span class="dot ${s.faded ? 'faded' : ''}" style="--c:${s.color};left:${(X(s.pts.at(-1)[0]) / W) * 100}%;top:${(Y(s.pts.at(-1)[1]) / H) * 100}%"></span>`).join('')}
       <div class="chart-tip" hidden></div>
     </div>
     <div class="chart-x"><span>${dateOf(0)}</span><span>${(xMax + 1).toLocaleString()} session${xMax ? 's' : ''}</span><span>${dateOf(xMax)}</span></div>
@@ -5394,13 +5661,14 @@ function statsGraphs(tr) {
   const h = sessionHistory();
   const tabs = tr === 'all' ? Object.keys(TRACKS) : [tr];
   const xMax = Math.max(0, h.S - 1);
-  const ser = (src, allName) => [
-    ...(tr === 'all' ? [{ name: allName, color: '#f5f5f7', pts: src.all, bold: true }] : []),
-    ...tabs.map((t) => ({ name: TRACKS[t].label, color: CAT_LOOK[t].color, pts: src[t] })),
+  // On All, the overall line leads and the three tabs sit behind it. Dots only for the leading line.
+  const ser = (src, allName, dots) => [
+    ...(tr === 'all' ? [{ name: allName, color: '#f5f5f7', pts: src.all, bold: true, dots: dots?.all }] : []),
+    ...tabs.map((t) => ({ name: TRACKS[t].label, color: CAT_LOOK[t].color, pts: src[t], ...(tr === 'all' ? { faded: true } : { bold: true, dots: dots?.[t] }) })),
   ];
   const accSeries = ser(h.acc, 'All');
-  const ratSeries = ser(h.perf, 'Overall');
-  const rv = ratSeries.flatMap((s) => s.pts.map((p) => p[1]));
+  const ratSeries = ser(h.perfAvg, 'Overall', h.perf);
+  const rv = ratSeries.flatMap((s) => [...s.pts, ...(s.dots ?? [])].map((p) => p[1]));
   const lo = rv.length ? Math.floor((Math.min(...rv) - 50) / 100) * 100 : 0;
   const hi = rv.length ? Math.ceil((Math.max(...rv) + 50) / 100) * 100 : 100;
   const step = hi - lo > 1200 ? 400 : hi - lo > 600 ? 200 : 100;
@@ -5413,9 +5681,16 @@ function statsGraphs(tr) {
   const aTicks = [];
   for (let v = 100; v >= aLo; v -= aStep) aTicks.unshift(v);
   const sec = el(`<section class="panel stats-graphs">
-    <div class="sg-card"><h2>Accuracy <span class="h2-meta">first try · average of your last ${ACC_WINDOW} sessions</span></h2><div class="sg-acc"></div></div>
-    <div class="sg-card"><h2>Performance <span class="h2-meta">rating per session · your weekly rating is in the Weekly report</span></h2><div class="sg-rat"></div></div>
+    <div class="sg-avg"><span id="avgLbl">Average of last</span>
+      <span class="seg-tabs small" role="group" aria-labelledby="avgLbl">${AVG_CHOICES.map((n) => `<button type="button" data-n="${n}" class="${n === avgWindow() ? 'on' : ''}" aria-pressed="${n === avgWindow()}">${n}</button>`).join('')}</span><span>sessions</span></div>
+    <div class="sg-card"><h2>Accuracy <span class="h2-meta">first try</span></h2><div class="sg-acc"></div></div>
+    <div class="sg-card"><h2>Performance <span class="h2-meta">dots are single sessions</span></h2><div class="sg-rat"></div></div>
   </section>`);
+  sec.querySelectorAll('.sg-avg button').forEach((b) => (b.onclick = () => {
+    progress.settings.statsAvg = Number(b.dataset.n);
+    saveProgress();
+    sec.replaceWith(statsGraphs(tr));
+  }));
   sec.querySelector('.sg-acc').append(lineChart({
     series: accSeries, xMax, yMin: aLo, yMax: 100, yTicks: aTicks,
     yFmt: (v) => `${Math.round(v)}%`, tipFmt: (v) => `${Math.round(v)}%`, empty: 'Solve some puzzles to see your accuracy here.',
@@ -5428,7 +5703,8 @@ function statsGraphs(tr) {
   return sec;
 }
 const STATS_FILTERS = [['all', 'All'], ['openings', 'Openings'], ['tactics', 'Middlegames'], ['endgames', 'Endgames']];
-const statsView = { tr: 'all', period: 'day', open: null, unplayed: false };
+const TOTALS_ROWS = 10; // before Show more
+const statsView = { tr: 'all', period: 'day', open: null, unplayed: false, rows: TOTALS_ROWS };
 const avg = (a) => (a.length ? Math.round(sum(a) / a.length) : null);
 const accCell = (ok, n) => (n ? `<span class="acc ${accClass(ok / n)}">${Math.round((ok / n) * 100)}%</span>` : '–');
 function showStats() {
@@ -5438,7 +5714,7 @@ function showStats() {
     <div class="sessions-head"><h1>Stats</h1>${statsTabs('overview')}
       <div class="seg-tabs" id="trf">${STATS_FILTERS.map(([k, l]) => `<button type="button" data-k="${k}" class="${k === tr ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   </div>`);
-  page.querySelectorAll('#trf button').forEach((b) => (b.onclick = () => { statsView.tr = b.dataset.k; statsView.open = null; showStats(); }));
+  page.querySelectorAll('#trf button').forEach((b) => (b.onclick = () => { statsView.tr = b.dataset.k; statsView.open = null; statsView.rows = TOTALS_ROWS; showStats(); }));
 
   // Current day / week / month / year at a glance.
   const now = Date.now();
@@ -5455,20 +5731,21 @@ function showStats() {
   const rows = periodTotals(statsView.period, tr);
   const rt = (r, t) => {
     if (r.end[t] == null) return '<td class="muted">–</td>';
-    if (r.start[t] == null) return `<td>${r.end[t]}</td>`;
-    const d = r.end[t] - r.start[t];
-    return `<td>${r.end[t]} <small class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</small></td>`;
+    const d = r.end[t] - (r.start[t] ?? r.end[t]);
+    if (!d) return `<td>${r.end[t]}</td>`;
+    return `<td>${r.end[t]} <small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</small></td>`;
   };
   const per = el(`<section class="panel"><h2>Totals <span class="seg-tabs small" id="pf">${Object.entries(PERIODS).map(([k, P]) =>
       `<button type="button" data-k="${k}" class="${k === statsView.period ? 'on' : ''}">${P.label}</button>`).join('')}</span></h2>
-    ${rows.length ? `<div class="table-wrap"><table class="theme-table stats-table"><thead><tr><th>Period</th><th>Puzzles</th><th>New solves</th><th>Accuracy</th><th>Time</th>
-      <th>Sets played</th><th>Cleared</th><th>Avg puzzle</th>${trs.map((t) => `<th>${TRACKS[t].label} rating</th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r) => `<tr><td>${esc(PERIODS[statsView.period].fmt(r.k))}</td><td>${r.n.toLocaleString()}</td><td>${r.newSolves.toLocaleString()}</td>
-        <td>${accCell(r.ok, r.n)}</td><td>${fmtDur(r.ms)}</td><td>${r.setsPlayed}</td><td>${r.setsCleared}${r.perfect ? ` <small class="muted">(${r.perfect}★★★)</small>` : ''}</td>
-        <td>${r.n ? Math.round(r.ratingSum / r.n) : '–'}</td>${trs.map((t) => rt(r, t)).join('')}</tr>`).join('')}</tbody></table></div>`
+    ${rows.length ? `<div class="table-wrap"><table class="theme-table stats-table totals"><thead><tr><th>Period</th><th>Puzzles</th><th title="Solved for the first time">New</th><th title="First-try accuracy">Acc.</th><th>Time</th>
+      <th title="Sets cleared">Sets</th>${trs.map((t) => `<th title="${TRACKS[t].label} rating">${tr === 'all' ? { openings: 'Open.', tactics: 'Middle.', endgames: 'End.' }[t] : 'Rating'}</th>`).join('')}</tr></thead>
+      <tbody>${rows.slice(0, statsView.rows).map((r) => `<tr><td>${esc(PERIODS[statsView.period].fmt(r.k))}</td><td>${r.n.toLocaleString()}</td><td>${r.newSolves.toLocaleString()}</td>
+        <td>${accCell(r.ok, r.n)}</td><td>${fmtDur(r.ms)}</td><td>${r.setsCleared}${r.perfect ? ` <small class="muted">(${r.perfect}★★★)</small>` : ''}</td>${trs.map((t) => rt(r, t)).join('')}</tr>`).join('')}</tbody></table></div>
+      ${rows.length > statsView.rows ? '<div class="controls center"><button type="button" class="btn small" id="moreRows">Show more</button></div>' : ''}`
       : '<p class="muted">Nothing played yet. Totals appear here as you train.</p>'}
   </section>`);
-  per.querySelectorAll('#pf button').forEach((b) => (b.onclick = () => { statsView.period = b.dataset.k; showStats(); }));
+  per.querySelectorAll('#pf button').forEach((b) => (b.onclick = () => { statsView.period = b.dataset.k; statsView.rows = TOTALS_ROWS; showStats(); }));
+  per.querySelector('#moreRows')?.addEventListener('click', () => { statsView.rows += 20; const y = scrollY; showStats(); scrollTo(0, y); });
   page.append(per);
 
   // Sets: every ladder with sets available / played / cleared; click one for set-by-set stats.
@@ -5517,7 +5794,7 @@ function showStats() {
     const cols = tr === 'all' ? 10 : 9;
     const detail = l.played.sort((a, b) => a.flat - b.flat).map((x) => {
       const b = bandOfFlat(l.meta, x.flat);
-      return `<tr><td><a href="${hrefPlay(l.meta.key, x.flat, l.t)}">${b.min}–${b.max} · set ${b.n + 1}</a></td><td>${x.attempts}</td><td>${x.best}/${SET_SIZE}</td>
+      return `<tr><td><a href="${hrefPlay(l.meta.key, x.flat, l.t)}">${shownRange(l.t, b)} · set ${b.n + 1}</a></td><td>${x.attempts}</td><td>${x.best}/${SET_SIZE}</td>
         <td class="stars">${starStr(x.bestStars)}</td><td>${fmtDur(x.ms)}</td><td>${fmtClock(x.ms / x.attempts)}</td>
         <td>${accCell(x.scoreSum, x.attempts * SET_SIZE)}</td><td>${x.solvers.length ? `${avg(x.solvers)}${x.solvers.length > 1 ? ` <small class="muted">(last ${x.solvers.at(-1)})</small>` : ''}` : '–'}</td>
         <td class="muted">${new Date(x.last).toLocaleDateString()}</td></tr>`;
@@ -5557,7 +5834,7 @@ function exportData() {
     rules: { setSize: SET_SIZE, passScore: PASS_SCORE },
     totals: {
       xp: totalXp(), solved: solvedCount(),
-      tracks: Object.fromEntries(Object.keys(TRACKS).map((tr) => [tr, { solved: solvedCount(tr), rating: trackRating(tr).rating, rank: userRank(tr)[2] }])),
+      tracks: Object.fromEntries(Object.keys(TRACKS).map((tr) => [tr, { solved: solvedCount(tr), rating: trackRating(tr).shown, puzzleScaleRating: trackRating(tr).rating, rank: userRank(tr)[2] }])),
     },
     puzzles: progress.puzzles,
     sessions: progress.sessions.map((s) => ({
@@ -5607,7 +5884,7 @@ function showSessions() {
     <div class="dash-tile"><small>Avg move</small><b>${allMoves.length ? fmtSec(sum(allMoves) / allMoves.length) : '–'}</b><span>${allMoves.length.toLocaleString()} moves timed</span></div>
     <div class="dash-tile"><small>First move</small><b>${allFirst.length ? fmtSec(sum(allFirst) / allFirst.length) : '–'}</b><span>avg think time</span></div>
     <div class="dash-tile"><small>Sets</small><b>${sets.filter((x) => x[4] > 0).length}/${sets.length}</b><span>cleared · ${sets.filter((x) => x[4] === 3).length} perfect</span></div>
-    <div class="dash-tile"><small>Avg rating</small><b>${Math.round(sum(all.map((a) => a[1])) / all.length)}</b><span>puzzles played</span></div>
+    <div class="dash-tile"><small>Avg puzzle</small><b>${shownAvg(all)}</b><span>puzzles played</span></div>
   </div>`));
 
   // Accuracy trend (last 20 sessions)
@@ -5633,13 +5910,13 @@ function showSessions() {
   const rows = Object.entries(byTheme).sort((a, b) => b[1].n - a[1].n);
   const weakest = rows.length < 2 ? null : rows.filter(([, t]) => t.n >= 10).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n)[0];
   const tbl = el(`<section class="panel"><h2>By theme ${weakest ? `<span class="h2-meta">Weakest: <a href="${themeHref(weakest[0])}">${esc(themeName(weakest[0]))}</a> (${Math.round((weakest[1].ok / weakest[1].n) * 100)}%)</span>` : ''}</h2>
-    <table class="theme-table"><thead><tr><th>Theme</th><th>Puzzles</th><th>Accuracy</th><th>Avg rating</th><th>Avg time</th></tr></thead><tbody></tbody></table></section>`);
+    <table class="theme-table"><thead><tr><th>Theme</th><th>Puzzles</th><th>Accuracy</th><th>Avg puzzle</th><th>Avg time</th></tr></thead><tbody></tbody></table></section>`);
   const tb = tbl.querySelector('tbody');
   for (const [k, t] of rows) {
     const a = t.ok / t.n;
     tb.append(el(`<tr><td><a href="${themeHref(k)}">${esc(themeName(k))}</a></td><td>${t.n}</td>
       <td><div class="acc-cell"><div class="acc-bar"><div class="${accClass(a)}" style="width:${Math.round(a * 100)}%"></div></div><span>${Math.round(a * 100)}%</span></div></td>
-      <td>${Math.round(t.r / t.n)}</td><td>${fmtSec(t.ms / t.n)}</td></tr>`));
+      <td>${shownRating(splitKey(k)[0], t.r / t.n)}</td><td>${fmtSec(t.ms / t.n)}</td></tr>`));
   }
   page.append(tbl);
 
@@ -5661,7 +5938,7 @@ function showSessions() {
           <div class="sc-stats">
             <div><b>${sm.n}</b><small>puzzles</small></div>
             <div><b class="acc ${accClass(sm.acc)}">${sm.n ? Math.round(sm.acc * 100) + '%' : '–'}</b><small>accuracy</small></div>
-            <div><b>${sm.avgRating || '–'}</b><small>avg rating</small></div>
+            <div><b>${sm.avgRating || '–'}</b><small>avg puzzle</small></div>
             <div><b>${sm.n ? fmtSec(sm.avgMs) : '–'}</b><small>avg puzzle</small></div>
             <div><b>${sm.moveN ? fmtSec(sm.avgMoveMs) : '–'}</b><small>avg move</small></div>
             <div><b>${sm.setsCleared}/${sm.setsPlayed}</b><small>sets</small></div>
@@ -5713,7 +5990,7 @@ async function showLadder(key) {
         <label class="jump">Jump to
           <select id="jump">${theme.bands.map((b, i) => {
             const flat = theme.sets.findIndex((s) => s.band === i);
-            return `<option value="${flat}">${b.min}</option>`;
+            return `<option value="${flat}">${shownEdge(track, b.min)}</option>`;
           }).join('')}</select>
         </label>
     </div>
@@ -5738,7 +6015,8 @@ async function showLadder(key) {
   const cleared = Object.values(tp.stars).filter((s) => s > 0).length;
   const stars = sum(Object.values(tp.stars));
   const perfect = Object.values(tp.stars).filter((s) => s === 3).length;
-  const here = nextSet(tp, total);
+  const here = goFlat(meta);
+  const top = Math.max(here, ...Object.keys(tp.stars).filter((f) => tp.stars[f] > 0).map(Number)); // the furthest you've been
   const curSet = theme.sets[Math.min(here, total - 1)];
   const rungNo = curSet.band + 1;
   const ltr = trackRating();
@@ -5748,7 +6026,7 @@ async function showLadder(key) {
     <div class="sum-rank"><span class="rank-icon">${rankIcon(rIcon, 48)}</span><div class="sum-rank-main"><b>${rTitle}</b>
       <small>${T().label} rating ${ratingText(track)} · ${solvedCount(track).toLocaleString()} solved${lrp.next ? ` · next ${lrp.next[2]}` : ' · top rank'}</small>
       <div class="rr-bar small"><div style="width:${lrp.frac > 0 ? Math.max(2, lrp.frac * 100) : 0}%"></div></div></div></div>
-    <div class="sum-tile"><small>Current stage</small><b>${curSet.min}–${curSet.max}</b><span>Stage ${rungNo} of ${theme.bands.length}</span></div>
+    <div class="sum-tile"><small>Current stage</small><b>${shownRange(track, curSet)}</b><span>Stage ${rungNo} of ${theme.bands.length}</span></div>
     <div class="sum-tile"><small>Sets cleared</small><b>${cleared}/${total}</b><span>${pct(cleared, total)}% complete</span></div>
     <div class="sum-tile"><small>Stars</small><b>★ ${stars}</b><span>of ${total * 3} · ${perfect} perfect</span></div>
     <div class="sum-bar"><div class="bar big"><div style="width:${pct(cleared, total)}%"></div></div></div>`;
@@ -5758,11 +6036,11 @@ async function showLadder(key) {
     const b = theme.bands[bi];
     const rungCleared = flats.filter((f) => tp.stars[f] > 0).length;
     const rungStars = sum(flats.map((f) => tp.stars[f] || 0));
-    const unlocked = flats[0] <= here;
+    const unlocked = flats[0] <= top;
     const isCurrent = flats.includes(here);
     const complete = rungCleared === flats.length;
     const rung = el(`<div class="rung ${isCurrent ? 'current' : ''} ${complete ? 'complete' : ''}">
-      <div class="rung-label"><b>${b.min}</b><small>–${b.max}</small><span class="rung-no">Stage ${bi + 1}</span></div>
+      <div class="rung-label"><b>${shownEdge(track, b.min)}</b><small>–${shownEdge(track, b.max)}</small><span class="rung-no">Stage ${bi + 1}</span></div>
       <div class="rung-sets"></div>
       <div class="rung-count"><b>${rungCleared}/${flats.length}</b><small>sets</small><span>★ ${rungStars}/${flats.length * 3}</span></div>
     </div>`);
@@ -5774,7 +6052,7 @@ async function showLadder(key) {
       const known = theme.sets[f].puzzles.filter((pz) => isSolved(pz.id)).length;
       const open = openSet(sessionKey(key), f);
       const node = el(`<button class="node ${state} ${open ? 'resume' : ''}"
-        title="Set ${theme.sets[f].n + 1} · ${b.min}–${b.max} · ${open ? `in progress, ${open.idx}/${theme.sets[f].puzzles.length} done · ` : ''}${known}/${theme.sets[f].puzzles.length} puzzles solved${wait ? ` · practice only, clear it in ${fmtWait(wait)}` : ''}">
+        title="Set ${theme.sets[f].n + 1} · ${shownRange(track, b)} · ${open ? `in progress, ${open.idx}/${theme.sets[f].puzzles.length} done · ` : ''}${known}/${theme.sets[f].puzzles.length} puzzles solved${wait ? ` · practice only, clear it in ${fmtWait(wait)}` : ''}">
         <span class="node-n">${theme.sets[f].n + 1}</span>
         <span class="node-stars">${open ? `${open.idx}/${theme.sets[f].puzzles.length}` : st ? starStr(st) : state === 'next' ? 'GO' : state === 'wait' ? ICON.lock : ''}</span>
         ${known && !st && !open ? `<span class="node-known">${known}/${theme.sets[f].puzzles.length}</span>` : ''}
@@ -5783,8 +6061,8 @@ async function showLadder(key) {
       wrap.append(node);
     }
     // Rank milestone just above the rung where that rank starts
-    const rank = RANKS.find(([r]) => r === b.min);
-    if (rank && rank[0] > 0) {
+    const rank = RANKS.find(([r]) => r > shownEdge(track, b.min) - 1 && r < shownEdge(track, b.max));
+    if (rank) {
       ladder.append(el(`<div class="milestone ${unlocked ? 'reached' : ''}"><span class="inline-rank">${rankIcon(rank[1], 20)} ${rank[2]} · ${rank[0]}</span></div>`));
     }
     ladder.append(rung);
@@ -5797,6 +6075,7 @@ async function showLadder(key) {
   jump.onchange = () => {
     // Moves your place to that stage: Continue and Next up carry on from there.
     tp.at = Number(jump.value);
+    tp.own = true;
     saveProgress();
     showLadder(key).then(() => document.querySelector('.rung.current')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   };
@@ -5876,6 +6155,7 @@ const engine = {
 // A window over the puzzle page: the puzzle on its own board, the solution to step through
 // (buttons, arrow keys or the move list), your own moves to try from any position, and Stockfish.
 let review = null;
+let runState = null; // the puzzle on the board: 'solving', or 'review' once it's over; null with no run
 function closeReview() {
   if (!review) return;
   engine.stop();
@@ -5903,7 +6183,7 @@ function openReview(p, n, opts = {}) {
   let sideFrom = 0;
   const node = el(`<div class="review-modal" role="dialog" aria-label="Review puzzle">
     <div class="rv-card">
-      <div class="rv-head"><div><b>${n ? `Puzzle ${n}` : 'Puzzle'}</b> · rated ${p.rating}${p.key ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}
+      <div class="rv-head"><div><b>${n ? `Puzzle ${n}` : 'Puzzle'}</b> · rated ${shownRating(p.track ?? track, p.rating)}${p.key ? ` · ${esc(themeName(sessionKey(p.key, p.track)))}` : ''}
         <small>${solver === 'white' ? 'White' : 'Black'} to play · try any move on the board</small></div>
         <button type="button" class="rv-x" aria-label="Close">✕</button></div>
       <div class="rv-frame"><div class="rv-board cg-board-wrap dojo-board"></div></div>
@@ -5942,7 +6222,7 @@ function openReview(p, n, opts = {}) {
     orientation: solver,
     coordinates: true,
     animation: { enabled: true, duration: 180 },
-    movable: { free: false, showDests: true, events: { after: onMove } },
+    movable: { free: false, showDests: dotsOn(), events: { after: onMove } },
     premovable: { enabled: false },
     trustAllEvents: new URLSearchParams(location.search).has('test'),
   });
@@ -6042,7 +6322,7 @@ function openReview(p, n, opts = {}) {
   node.onclick = (e) => { if (e.target === node) closeReview(); };
   node.querySelector('#rvRetry')?.addEventListener('click', () => retryPuzzles([p], { title: 'Try again' }));
   node.querySelector('#rvAnalyze')?.addEventListener('click', () => {
-    askHost('analyze', { fen: p.fen, moves: p.moves, orientation: solver, title: `Puzzle ${p.id} · ${p.rating}` }).catch(() => toast('Couldn’t open the analysis board'));
+    askHost('analyze', { fen: p.fen, moves: p.moves, orientation: solver, title: `Puzzle ${p.id} · ${shownRating(p.track ?? track, p.rating)}` }).catch(() => toast('Couldn’t open the analysis board'));
   });
   const keys = (e) => {
     if (node.querySelector('.promo-pick')) return; // the promotion picker has its own keys
@@ -6113,7 +6393,7 @@ function resultListHtml(puzzles, results, ms) {
     ${rows.map(({ p, i, ok, t }) => `<button type="button" class="res-row ${ok ? 'ok' : 'bad'}" data-i="${i}">
       <span class="res-mark">${ok ? '✓' : '✗'}</span><span class="res-n">${i + 1}</span>
       <span class="res-theme">${esc(themeName(sessionKey(p.key, p.track)))}</span>
-      <span class="res-r">${p.rating}</span><span class="res-t">${t != null ? fmtSec(t) : ''}</span><span class="res-go" aria-hidden="true">›</span></button>`).join('')}
+      <span class="res-r">${shownRating(p.track ?? track, p.rating)}</span><span class="res-t">${t != null ? fmtSec(t) : ''}</span><span class="res-go" aria-hidden="true">›</span></button>`).join('')}
   </div>`;
 }
 function wireResultList(panel, puzzles, results) {
@@ -6124,6 +6404,7 @@ function wireResultList(panel, puzzles, results) {
 }
 function cleanupBoard() {
   closeReview();
+  runState = null;
   clearInterval(ticker);
   ticker = null;
   timers.forEach(clearTimeout);
@@ -6199,6 +6480,7 @@ async function showPlay(key, flat) {
   const setPuzzles = livePuzzles(set.puzzles).map((p) => ({ ...p, key, track: tr }));
   const sk = sessionKey(key);
   const oid = openSetId(sk, flat);
+  let showResult = null;
   let resume = openSet(sk, flat);
   // Only if it's still the same puzzles (an admin may have removed one since).
   if (resume && (resume.ids?.join() !== setPuzzles.map((p) => p.id).join() || !(resume.idx < setPuzzles.length))) {
@@ -6216,18 +6498,22 @@ async function showPlay(key, flat) {
       ${waitMs ? `<div class="wait-badge" title="You missed this set. Play it as much as you like; it can be cleared again in ${fmtWait(waitMs)}.">Practice only · clear it in ${fmtWait(waitMs)}</div>` : ''}
       ${tryingAhead && !waitMs ? `<div class="ahead-badge" title="You've skipped ahead of sets you haven't cleared. Clearing this one saves its stars and fills your ring; the lower sets stay open.">Trying ahead</div>` : ''}
       ${resume ? `<div class="resume-badge" title="You left this set partway; your results so far are kept.">Resumed · ${resume.idx}/${setPuzzles.length} done</div>` : ''}
-      <div class="set-sub"><b>${set.min}–${set.max}</b> · Stage ${set.band + 1}/${theme.bands.length} · Set ${set.n + 1}/${theme.sets.filter((s) => s.band === set.band).length}${known ? ` · <span class="known-note" title="Puzzles you've solved before are underlined in the progress row.">${known}/${set.puzzles.length} seen before</span>` : ''}</div>`,
+      <div class="set-sub"><b>${shownRange(track, set)}</b> · Stage ${set.band + 1}/${theme.bands.length} · Set ${set.n + 1}/${theme.sets.filter((s) => s.band === set.band).length}${known ? ` · <span class="known-note" title="Puzzles you've solved before are underlined in the progress row.">${known}/${set.puzzles.length} seen before</span>` : ''}</div>`,
     progress: `<div class="theme-progress">
         <div class="tp-row"><span>Sets cleared</span><span>${cleared}/${theme.sets.length}</span></div>
         <div class="bar"><div style="width:${pct(cleared, theme.sets.length)}%"></div></div>
       </div>`,
     rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : 'Your place is saved after every puzzle: you can leave and pick up where you left off.',
     passScore: PASS_SCORE - removedN,
-    finish: finishSet,
+    settle: (out) => { showResult = settleSet(out); },
+    finish: () => showResult(),
   });
 
-  function finishSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
+  // The set counts as soon as its last puzzle is done, even if you leave without opening the
+  // results. Returns the function that shows them.
+  function settleSet({ results, puzzleMs, runId, runStart, runMs, snapAtStart, newlySolved }) {
     if (progress.openSets) delete progress.openSets[oid];
+    delete tp.own;
     const score = results.filter(Boolean).length + removedN;
     const prev = tp.stars[flat] || 0;
     const practice = waitMs > 0 && prev === 0; // started while waiting: can't clear it this time
@@ -6237,6 +6523,7 @@ async function showPlay(key, flat) {
     const waitNow = waitLeft(tp, flat);
     const si = stageOf(key);
     const beforeFrac = clearedCount(key) / theme.sets.length;
+    const wasCleared = topDone(tp, theme.sets.length);
     const stageBefore = si >= 0 ? stageProgress(si).frac : 0;
     let bonus = 0;
     const firstClear = stars > 0 && prev === 0;
@@ -6259,76 +6546,78 @@ async function showPlay(key, flat) {
     }
     recordSet(sessionKey(key), flat, set.min, score, stars, bonus, { run: runId, start: runStart, end: Date.now(), ms: runMs, puzzleMs });
     renderStats();
-    cleanupBoard();
+    return () => {
+      cleanupBoard();
 
-    const next = theme.sets[flat + 1];
-    const newRung = next && next.band !== set.band && firstClear;
-    const passed = stars > 0;
-    const rungSets = theme.sets.map((s, f) => (s.band === set.band ? f : -1)).filter((f) => f >= 0);
-    const rungCleared = rungSets.filter((f) => tp.stars[f] > 0).length;
-    const themeCleared = Object.values(tp.stars).filter((s) => s > 0).length;
-    const xpb = xpBar(snapAtStart);
-    const changes = ratingChanges(snapAtStart, xpb.tr);
-    const solvedNote = newlySolved ? `<div class="solved-note">+${newlySolved} new puzzle${newlySolved === 1 ? '' : 's'} solved · ${solvedCount().toLocaleString()} total</div>` : '';
-    const themeDoneNow = firstClear && clearedCount(key) >= theme.sets.length;
-    const stageAfter = si >= 0 ? stageProgress(si).frac : 0;
-    const ringDoneNow = si >= 0 && stageBefore < 1 && stageAfter >= 1;
-    if (stars === 3 || themeDoneNow || ringDoneNow) confetti();
-    if (ringDoneNow) toast(`${STAGES[si].name} complete!${si < STAGES.length - 1 ? ` ${STAGES[si + 1].name} awaits.` : ''}`);
-    else if (themeDoneNow) toast(`${theme.name} slice complete!`);
-    const panel = el(`<div class="result ${passed ? 'pass' : 'fail'} ${stars === 3 ? 'perfect' : ''}">
-      <div class="result-card">
-        <div class="result-stars">${starStr(stars)}</div>
-        <h1>${passed ? (stars === 3 ? 'Perfect set!' : 'Set cleared!') : practice && score >= PASS_SCORE ? 'Nice practice!' : 'Not quite'}</h1>
-        <div class="result-score"><b>${score}</b>/${SET_SIZE}</div>
-        ${resultListHtml(setPuzzles, results, puzzleMs)}
-        <div class="result-time">
-          <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
-          <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
-          <div><b>${fmtSec(Math.min(...puzzleMs))}</b><small>fastest</small></div>
-          <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
-        </div>
-        <p>${passed
-          ? newRung ? `New stage unlocked: <b>${next.min}–${next.max}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
-          : practice ? `Practice run. You can clear this set in <b>${fmtWait(waitNow)}</b>.`
-          : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
-        ${xpb.html}
-        ${solvedNote}
-        ${changes}
-        ${voteButtons(setPuzzles.at(-1))}
-        ${si >= 0 ? `<div class="result-ring">
-          <div class="ring-wrap small">${ringsSvg({ stages: [si], size: 170, stroke: 18, gap: 0, highlight: key, before: { [key]: beforeFrac }, links: false })}
-            <div class="ring-center"><small>${esc(STAGES[si].name)}</small><b style="color:${STAGE_COLORS[si]}">${ringPct(stageAfter)}%</b></div>
+      const next = theme.sets[flat + 1];
+      const newRung = next && next.band !== set.band && firstClear;
+      const passed = stars > 0;
+      const rungSets = theme.sets.map((s, f) => (s.band === set.band ? f : -1)).filter((f) => f >= 0);
+      const rungCleared = rungSets.filter((f) => tp.stars[f] > 0).length;
+      const themeCleared = Object.values(tp.stars).filter((s) => s > 0).length;
+      const xpb = xpBar(snapAtStart);
+      const changes = ratingChanges(snapAtStart, xpb.tr);
+      const solvedNote = newlySolved ? `<div class="solved-note">+${newlySolved} new puzzle${newlySolved === 1 ? '' : 's'} solved · ${solvedCount().toLocaleString()} total</div>` : '';
+      const themeDoneNow = firstClear && !wasCleared && topDone(tp, theme.sets.length);
+      const stageAfter = si >= 0 ? stageProgress(si).frac : 0;
+      const ringDoneNow = si >= 0 && stageBefore < 1 && stageAfter >= 1;
+      if (stars === 3 || themeDoneNow || ringDoneNow) confetti();
+      if (ringDoneNow) toast(`${STAGES[si].name} complete!${si < STAGES.length - 1 ? ` ${STAGES[si + 1].name} awaits.` : ''}`);
+      else if (themeDoneNow) toast(`${theme.name} cleared!`);
+      const panel = el(`<div class="result ${passed ? 'pass' : 'fail'} ${stars === 3 ? 'perfect' : ''}">
+        <div class="result-card">
+          <div class="result-stars">${starStr(stars)}</div>
+          <h1>${passed ? (stars === 3 ? 'Perfect set!' : 'Set cleared!') : practice && score >= PASS_SCORE ? 'Nice practice!' : 'Not quite'}</h1>
+          <div class="result-score"><b>${score}</b>/${SET_SIZE}</div>
+          ${resultListHtml(setPuzzles, results, puzzleMs)}
+          <div class="result-time">
+            <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
+            <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
+            <div><b>${fmtSec(Math.min(...puzzleMs))}</b><small>fastest</small></div>
+            <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
           </div>
-          <div class="result-ring-text">${stageAfter > stageBefore
-            ? `<b style="color:${STAGE_COLORS[si]}">+${ringPct(stageAfter - stageBefore)}%</b> ${esc(STAGES[si].name)}<br><small>${esc(theme.name)} slice ${ringPct(clearedCount(key) / theme.sets.length)}% full</small>`
-            : `<small>Clear the set to fill your ${esc(theme.name)} slice.</small>`}</div>
-        </div>` : ''}
-        <div class="result-progress">
-          <div class="tp-row"><span>Stage ${set.min}–${set.max}</span><span>${rungCleared}/${rungSets.length} sets</span></div>
-          <div class="segs">${rungSets.map((f) => `<span class="seg ${tp.stars[f] ? 'on' : ''} ${f === flat ? 'cur' : ''}"></span>`).join('')}</div>
-          <div class="tp-row"><span>${esc(theme.name)} ladder</span><span>${themeCleared}/${theme.sets.length} sets · ${pct(themeCleared, theme.sets.length)}%</span></div>
-          <div class="bar"><div style="width:${pct(themeCleared, theme.sets.length)}%"></div></div>
+          <p>${passed
+            ? newRung ? `New stage unlocked: <b>${shownRange(track, next)}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
+            : practice ? `Practice run. You can clear this set in <b>${fmtWait(waitNow)}</b>.`
+            : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
+          ${xpb.html}
+          ${solvedNote}
+          ${changes}
+          ${voteButtons(setPuzzles.at(-1))}
+          ${si >= 0 ? `<div class="result-ring">
+            <div class="ring-wrap small">${ringsSvg({ stages: [si], size: 170, stroke: 18, gap: 0, highlight: key, before: { [key]: beforeFrac }, links: false })}
+              <div class="ring-center"><small>${esc(STAGES[si].name)}</small><b style="color:${STAGE_COLORS[si]}">${ringPct(stageAfter)}%</b></div>
+            </div>
+            <div class="result-ring-text">${stageAfter > stageBefore
+              ? `<b style="color:${STAGE_COLORS[si]}">+${ringPct(stageAfter - stageBefore)}%</b> ${esc(STAGES[si].name)}<br><small>${esc(theme.name)} slice ${ringPct(clearedCount(key) / theme.sets.length)}% full</small>`
+              : `<small>Clear the set to fill your ${esc(theme.name)} slice.</small>`}</div>
+          </div>` : ''}
+          <div class="result-progress">
+            <div class="tp-row"><span>Stage ${shownRange(track, set)}</span><span>${rungCleared}/${rungSets.length} sets</span></div>
+            <div class="segs">${rungSets.map((f) => `<span class="seg ${tp.stars[f] ? 'on' : ''} ${f === flat ? 'cur' : ''}"></span>`).join('')}</div>
+            <div class="tp-row"><span>${esc(theme.name)} ladder</span><span>${themeCleared}/${theme.sets.length} sets · ${pct(themeCleared, theme.sets.length)}%</span></div>
+            <div class="bar"><div style="width:${pct(themeCleared, theme.sets.length)}%"></div></div>
+          </div>
+          <div class="controls center"></div>
         </div>
-        <div class="controls center"></div>
-      </div>
-    </div>`);
-    const ctr = panel.querySelector('.controls');
-    const btn = (label, fn, cls) => {
-      const b = el(`<button class="btn ${cls || ''}">${label}</button>`);
-      b.onclick = fn;
-      ctr.append(b);
+      </div>`);
+      const ctr = panel.querySelector('.controls');
+      const btn = (label, fn, cls) => {
+        const b = el(`<button class="btn ${cls || ''}">${label}</button>`);
+        b.onclick = fn;
+        ctr.append(b);
+      };
+      const replay = () => (route());
+      const nx = goFlat(meta);
+      const canNext = nx !== flat && !(tp.stars[nx] > 0);
+      if (canNext) btn(theme.sets[nx].band < set.band ? 'Easier set →' : 'Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
+      btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
+      btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
+      wireResultList(panel, setPuzzles, results);
+      $app.replaceChildren(panel);
+      animateRings(panel);
+      xpb.play(panel);
     };
-    const replay = () => (route());
-    const nx = nextSet(tp, theme.sets.length);
-    const canNext = nx < theme.sets.length && nx !== flat;
-    if (canNext) btn('Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
-    btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
-    btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
-    wireResultList(panel, setPuzzles, results);
-    $app.replaceChildren(panel);
-    animateRings(panel);
-    xpb.play(panel);
   }
 
 }
@@ -6505,6 +6794,7 @@ function playRun(run) {
       </div>
       <div class="set-title">${run.head}</div>
       ${run.progress || ''}
+      ${run.counts ? `<div class="cat-counts" id="catCounts">${run.counts()}</div>` : ''}
       <div class="pips"></div>
       <div class="combo" id="combo"></div>
       <div class="clock" id="clock" ${progress.settings.hideTimer ? 'hidden' : ''}></div>
@@ -6522,6 +6812,7 @@ function playRun(run) {
         <div class="ps-row" title="Stop after each puzzle so you can review it before the next one. A missed puzzle always stops."><span id="lblPause">Pause after each puzzle</span><button class="ps-switch" id="setPause" type="button" role="switch" aria-labelledby="lblPause"></button></div>
         <div class="ps-row" title="Shake the board when you play a wrong move"><span id="lblShake">Shake on wrong moves</span><button class="ps-switch" id="setShake" type="button" role="switch" aria-labelledby="lblShake"></button></div>
         <div class="ps-row" title="Hide the run and puzzle timer while you solve (times are still recorded)"><span id="lblTimer">Hide timer</span><button class="ps-switch" id="setTimer" type="button" role="switch" aria-labelledby="lblTimer"></button></div>
+        <div class="ps-row" title="Show dots on the squares a piece can move to"><span id="lblDots">Legal move dots</span><button class="ps-switch" id="setDots" type="button" role="switch" aria-labelledby="lblDots"></button></div>
       </details>
     </aside>
   </div>`);
@@ -6568,6 +6859,12 @@ function playRun(run) {
   };
   timerLabel();
   $setTimer.onclick = () => { progress.settings.hideTimer = !progress.settings.hideTimer; saveProgress(); timerLabel(); };
+
+  // Legal move dots: on unless you turn them off.
+  const $setDots = page.querySelector('#setDots');
+  const dotsLabel = () => $setDots.setAttribute('aria-checked', String(dotsOn()));
+  dotsLabel();
+  $setDots.onclick = () => { progress.settings.dots = !dotsOn(); saveProgress(); dotsLabel(); cg.set({ movable: { showDests: dotsOn() } }); };
 
   const $live = page.querySelector('#liveSession');
   const renderLive = () => {
@@ -6644,7 +6941,7 @@ function playRun(run) {
   cg = Chessground(page.querySelector('#board'), {
     animation: { enabled: true, duration: 220 },
     highlight: { lastMove: true, check: true },
-    movable: { free: false, showDests: true },
+    movable: { free: false, showDests: dotsOn() },
     // You can pick up your next piece (click or drag) while the opponent's reply is still coming,
     // and finish the move once it lands. These aren't premoves: a move made before the reply is
     // dropped (the piece goes back), so every move is judged against the position you see.
@@ -6667,8 +6964,8 @@ function playRun(run) {
   let solvedLine = false;
   // Saves your place in a set (after each puzzle, and as soon as the current one is missed, so
   // leaving and coming back can't undo a miss).
-  const keepPlace = (missIdx = null) => run.save?.({
-    ids: run.puzzles.map((p) => p.id), idx, results, puzzleMs, runId, runStart,
+  const keepPlace = (missIdx = null, at = idx) => run.save?.({
+    ids: run.puzzles.map((p) => p.id), idx: at, results, puzzleMs, runId, runStart,
     snap: snapAtStart, solvedAtStart, newlySolved, newBests, missIdx, at: Date.now(),
   });
   // Set time is solving time: the puzzles' own times, not time away or on a pause screen.
@@ -6679,7 +6976,7 @@ function playRun(run) {
   const tick = () => {
     if (!$clock.isConnected) return;
     const pz = tStart && ply > 0 ? (tEnd ?? performance.now()) - tStart : 0;
-    $clock.innerHTML = `<span title="Solving time on this ${run.mode === 'set' ? 'set' : 'run'} (time away doesn't count)">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(solvingMs())}</b></span><span title="Time on this puzzle">Puzzle <b>${(pz / 1000).toFixed(1)}s</b></span>`;
+    $clock.innerHTML = `<span title="Solving time on this ${run.mode === 'set' ? 'set' : 'run'} (time away doesn't count)">${run.mode === 'set' ? 'Set' : 'Run'} <b>${mmss(solvingMs())}</b></span><span title="Time on this puzzle">Puzzle <b>${Math.floor(pz / 1000)}s</b></span>`; // whole seconds here; the exact time is what's saved
   };
   ticker = setInterval(tick, 200);
   tick();
@@ -6717,6 +7014,7 @@ function playRun(run) {
     recorded = false;
     tStart = performance.now();
     idleMark = idleClock.ms + (idleClock.since != null ? performance.now() - idleClock.since : 0);
+    runState = 'solving';
     tDecided = null;
     tEnd = null;
     moveLog = [];
@@ -6800,6 +7098,7 @@ function playRun(run) {
     solvedLine = true;
     tDecided ??= performance.now();
     tEnd = performance.now();
+    runState = 'review';
     sync(lastMove);
     if (placing) {
       results[idx] = !failed;
@@ -6829,6 +7128,7 @@ function playRun(run) {
     if (failed) return pauseHere(); // a miss always waits, so you can see what went wrong
     if (progress.settings.pauseAfter == null) return askPause();
     if (pauseOn()) return pauseHere();
+    recordResult();
     later(finishPuzzle, 750);
   }
   // Your first correct solve asks whether to pause after each one (Yes is the default, and has
@@ -6865,8 +7165,10 @@ function playRun(run) {
     done = true;
     sawSolution = true;
     tEnd ??= performance.now();
+    runState = 'review';
     controls([]);
     showVote();
+    recordResult();
     status('bad', 'Solution:');
     const step = () => {
       if (ply >= moves.length) {
@@ -6885,24 +7187,28 @@ function playRun(run) {
     timers = [];
     closeReview();
     recordResult();
+    runState = null;
     idx++;
     if (idx < N && dailyLimitReached()) return showDailyLimit();
     if (idx < N) {
       // An adaptive run (the placement test) picks each next puzzle from the answers so far.
+      if (run.counts) page.querySelector('#catCounts').innerHTML = run.counts();
       if (run.pick) run.puzzles[idx] = run.pick(idx, results.slice(0, idx), run.puzzles.slice(0, idx));
       keepPlace();
       return startPuzzle();
     }
-    const out = {
-      results, puzzleMs, runId, runStart, runMs: sum(puzzleMs),
-      snapAtStart, newlySolved, newBests, solvedAtStart,
-    };
+    const out = outcome();
     // Set runs clear their own set. Any other run (Review, Custom, Top Puzzles, placement...) also
     // clears the ladder sets its first-try solves complete, before the result screen draws.
     if (run.mode === 'set' || run.practice) return run.finish(out);
     settleClears(run.puzzles.slice(0, idx)).catch(() => []).then(() => run.finish(out));
   }
-  // Saves the current puzzle's result once (on finishing it, or when pausing after it).
+  const outcome = () => ({
+    results, puzzleMs, runId, runStart, runMs: sum(puzzleMs),
+    snapAtStart, newlySolved, newBests, solvedAtStart,
+  });
+  // Saves the current puzzle's result once, as soon as it's over. In a set, leaving now carries on
+  // from the next puzzle; after the last one the set is finished.
   function recordResult() {
     if (results[idx] === null) {
       results[idx] = false;
@@ -6940,6 +7246,8 @@ function playRun(run) {
       logTrainingTime(total);
       renderStats();
       renderLive();
+      if (idx < N - 1) keepPlace(null, idx + 1);
+      else run.settle?.(outcome());
     }
   }
 
@@ -6948,11 +7256,12 @@ function playRun(run) {
 }
 
 // ---- Time on your Dojo training plan (only inside chessdojo.club) --------------------------
-// Puzzle-solving time goes to the "Dojo Tactics Forger" task on your training plan, in whole
+// Solving and review time goes to the "Dojo Tactics Forger" task on your training plan, in whole
 // minutes: about once a minute while you play, and what's left (half a minute or more) when you
 // leave the page. The page makes the API calls ('logTime'); one timeline entry grows per visit.
 // Time not sent yet is kept on this device, so time played offline goes out once the connection
 // is back, or on the next visit if the page was closed first.
+const planEntry = { session: null, at: 0 };
 const trainingTime = { ms: 0, puzzles: 0, sending: false, owner: null };
 try { Object.assign(trainingTime, JSON.parse(localStorage.getItem(PENDING_TIME_KEY)) || {}); } catch {}
 function keepTrainingTime() {
@@ -6963,6 +7272,27 @@ function keepTrainingTime() {
     } else localStorage.removeItem(PENDING_TIME_KEY);
   } catch {}
 }
+// Review time counts too: a finished puzzle before you press Next, the review window, and the Review
+// tab. Not while the tab is hidden, or after 2 minutes without a click, key, scroll or mouse move.
+// It goes to the training plan only; puzzle times and stats stay solving time.
+const REVIEW_IDLE_MS = 2 * 60e3;
+let lastInput = performance.now();
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'touchmove']) {
+  window.addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
+}
+const reviewing = () => runState !== 'solving' && (runState === 'review' || !!review || location.hash === '#/review');
+let reviewTick = performance.now();
+let reviewSent = 0; // last try, so being offline doesn't retry every second
+if (HOSTED) setInterval(() => {
+  const now = performance.now();
+  const ms = Math.min(now - reviewTick, 2000);
+  reviewTick = now;
+  if (!reviewing() || document.visibilityState === 'hidden' || now - lastInput > REVIEW_IDLE_MS) return;
+  trainingTime.ms += ms;
+  trainingTime.owner ??= cloud.username ?? progress.owner ?? null;
+  keepTrainingTime();
+  if (trainingTime.ms >= 60e3 && now - reviewSent > 30e3) { reviewSent = now; sendTrainingTime(); }
+}, 1000);
 function logTrainingTime(ms) {
   if (!HOSTED) return;
   trainingTime.ms += Math.max(0, ms);
@@ -6986,9 +7316,11 @@ async function sendTrainingTime(final = false) {
   trainingTime.puzzles = 0;
   trainingTime.sending = true;
   try {
-    const s = currentSession(false);
-    const res = await askHost('logTime', { minutes, puzzles, session: s?.id ?? null });
+    // Review with no recent puzzle has no session: it stays on the entry last used, or gets one of its own.
+    const session = currentSession(false)?.id ?? (Date.now() - planEntry.at < SESSION_GAP ? planEntry.session : Date.now());
+    const res = await askHost('logTime', { minutes, puzzles, session });
     if (!res?.ok) throw new Error('logTime failed');
+    Object.assign(planEntry, { session, at: Date.now() });
   } catch {
     // Keep it for the next try (e.g. offline).
     trainingTime.ms += minutes * 60e3;
@@ -7122,7 +7454,11 @@ function mergeProgress(a, b) {
         for (const [f, n] of Object.entries(tp.stars ?? {})) m.stars[f] = Math.max(m.stars[f] ?? 0, n);
         m.start = Math.min(m.start ?? 0, tp.start ?? 0);
         m.frontier = Math.min(m.frontier ?? 0, tp.frontier ?? 0);
-        if (tp.at != null) m.at = tp.at; // newer copy's place wins
+        if (tp.at != null) { // newer copy's place wins
+          m.at = tp.at;
+          if (tp.own) m.own = true;
+          else delete m.own;
+        }
         if (tp.floor != null) m.floor = Math.max(m.floor ?? 0, tp.floor);
         for (const [f, t] of Object.entries(tp.failed ?? {})) (m.failed ??= {})[f] = Math.max(m.failed?.[f] ?? 0, t);
       }
@@ -7186,31 +7522,52 @@ function moveLadders(p) {
 
 // Ladders rebuilt with a different number of sets: theme key -> [sets before, sets now]. Set numbers in
 // saved progress are scaled to the new size, so the same share of the ladder stays cleared.
+// Opening ladders give their old stages in index.json (`was`) and are scaled stage by stage, so a
+// cleared set stays at its own rating.
 // progress.resized marks a copy as done; both copies are done before a merge, so numbers never mix.
 const RESIZED = { underPromotion: [45, 33] };
+// Old set number -> new one, from each stage's sets then and now. A stage that's gone maps to the next one up.
+function stageMap(was, bands) {
+  const size = new Map(bands.map(([min, n]) => [min, n]));
+  const map = [];
+  let at = 0;
+  for (const [min, n] of was) {
+    const now = size.get(min) ?? 0;
+    for (let i = 0; i < n; i++) map.push(now ? { f: at + Math.min(now - 1, now >= n ? i : Math.floor((i * now) / n)) } : { f: at, gone: true });
+    at += now;
+  }
+  return (f) => map[f] ?? { f: at };
+}
 function resizeLadders(p) {
   for (const [key, [was, now]] of Object.entries(RESIZED)) {
-    if (p.resized?.[key] === now) continue;
-    (p.resized ??= {})[key] = now;
-    const to = (f) => Math.min(now - 1, Math.floor((Number(f) * now) / was));
-    const tp = p.themes?.[key];
-    if (tp) {
-      const best = (old) => {
-        const out = {};
-        for (const [f, v] of Object.entries(old ?? {})) out[to(f)] = Math.max(out[to(f)] ?? 0, v);
-        return out;
-      };
-      tp.stars = best(tp.stars);
-      tp.failed = best(tp.failed);
-      for (const f of Object.keys(tp.failed)) if (tp.stars[f] > 0) delete tp.failed[f];
-      if (tp.at != null) tp.at = to(tp.at);
-      if (tp.floor != null) tp.floor = to(tp.floor);
-      tp.start = 0;
-      tp.frontier = lowestUncleared(tp, now);
-    }
-    for (const s of p.sessions ?? []) for (const x of s.sets ?? []) if (x[0] === key) x[1] = to(x[1]);
-    for (const id of Object.keys(p.openSets ?? {})) if (id.startsWith(`${key}#`)) delete p.openSets[id];
+    resizeLadder(p, 'tactics', key, now, (f) => ({ f: Math.min(now - 1, Math.floor((f * now) / was)) }));
   }
+  for (const t of catalogs.openings?.themes ?? []) {
+    if (t.was) resizeLadder(p, 'openings', t.key, t.sets, stageMap(t.was, t.bandSets));
+  }
+}
+function resizeLadder(p, tr, key, now, map) {
+  if (p.resized?.[key] === now) return;
+  (p.resized ??= {})[key] = now;
+  const sk = sessionKey(key, tr);
+  const to = (f) => Math.min(now - 1, map(Number(f)).f);
+  const tp = p[TRACKS[tr].store]?.[key];
+  if (tp) {
+    const best = (old) => {
+      const out = {};
+      for (const [f, v] of Object.entries(old ?? {})) if (!map(Number(f)).gone) out[to(f)] = Math.max(out[to(f)] ?? 0, v);
+      return out;
+    };
+    tp.stars = best(tp.stars);
+    tp.failed = best(tp.failed);
+    for (const f of Object.keys(tp.failed)) if (tp.stars[f] > 0) delete tp.failed[f];
+    if (tp.at != null) tp.at = to(tp.at);
+    if (tp.floor != null) tp.floor = to(tp.floor);
+    tp.start = 0;
+    tp.frontier = lowestUncleared(tp, now);
+  }
+  for (const s of p.sessions ?? []) for (const x of s.sets ?? []) if (x[0] === sk) x[1] = to(x[1]);
+  for (const id of Object.keys(p.openSets ?? {})) if (id.startsWith(`${sk}#`)) delete p.openSets[id];
 }
 
 // Swaps in a new progress object and refreshes everything computed from it.

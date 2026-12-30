@@ -20,6 +20,7 @@ import { LiveClassesTab } from '@/components/profile/liveClasses/LiveClassesTab'
 import ResultsTab from '@/components/profile/results/ResultsTab';
 import StatsTab from '@/components/profile/stats/StatsTab';
 import { TrainingPlanTab } from '@/components/profile/trainingPlan/TrainingPlanTab';
+import { WrappedBanner } from '@/components/profile/yearReview/WrappedBanner';
 import { PuzzleStatsTab } from '@/components/puzzles/stats/PuzzleStatsTab';
 import { getConfig } from '@/config';
 import {
@@ -178,6 +179,7 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
         >
             <TimelineProvider owner={user.username}>
                 <Box sx={{ gridArea: 'profile', width: '100%', typography: 'body1' }}>
+                    {currentUserProfile ? <WrappedBanner username={currentUser.username} /> : null}
                     <TabContext value={searchParams.get('view') || 'stats'}>
                         <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                             <Tabs

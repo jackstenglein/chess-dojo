@@ -15,6 +15,9 @@ import { parseEvaluationResults } from './parseResults';
 
 const config = getConfig();
 
+/** The shortest time between two partial evals sent while the engine runs. */
+const PARTIAL_EVAL_INTERVAL_MS = 100;
+
 export abstract class UciEngine {
     protected worker: EngineWorker | undefined;
     private ready = false;
@@ -305,11 +308,29 @@ export abstract class UciEngine {
 
             const whiteToPlay = fen.split(' ')[1] === 'w';
 
-            const onNewMessage = (messages: string[]) => {
+            // The engine sends many lines a second, and each partial eval parses every
+            // line so far and redraws the engine panel. So it is sent at most every
+            // PARTIAL_EVAL_INTERVAL_MS, and once more with the final eval.
+            let lastPartialAt = -Infinity;
+            let partialTimer: ReturnType<typeof setTimeout> | undefined;
+            const sendPartialEval = (messages: string[]) => {
+                partialTimer = undefined;
+                lastPartialAt = performance.now();
                 const parsedResults = parseEvaluationResults(fen, messages, whiteToPlay);
                 logger.debug?.('Setting partial results: ', parsedResults);
                 setPartialEval?.(parsedResults);
             };
+            const onNewMessage = setPartialEval
+                ? (messages: string[]) => {
+                      if (partialTimer !== undefined) return;
+                      const wait = lastPartialAt + PARTIAL_EVAL_INTERVAL_MS - performance.now();
+                      if (wait <= 0) {
+                          sendPartialEval(messages);
+                      } else {
+                          partialTimer = setTimeout(() => sendPartialEval(messages), wait);
+                      }
+                  }
+                : undefined;
 
             this.debug(`Started evaluating ${fen}`);
             const promise = this.sendCommands(
@@ -320,8 +341,11 @@ export abstract class UciEngine {
             this.stopMutex.release(); // Other threads can now stop running this position
 
             const results = await promise;
+            clearTimeout(partialTimer);
             this.debug(`Stopped evaluating ${fen}`);
-            return parseEvaluationResults(fen, results, whiteToPlay);
+            const finalResults = parseEvaluationResults(fen, results, whiteToPlay);
+            setPartialEval?.(finalResults);
+            return finalResults;
         });
     }
 

@@ -150,6 +150,128 @@ functions:
           - - 'arn:aws:s3:::'
             - !Ref LiveClassesBucket
             - /*
+      # Counts the views.
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LiveClassesTable.Arn
+
+  viewRecording:
+    handler: viewRecording.handler
+    events:
+      - httpApi:
+          path: /live-classes/recording/view
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LiveClassesTable.Arn
+
+  getViews:
+    handler: admin/getViews.handler
+    timeout: 29
+    memorySize: 1024
+    package:
+      individually: true
+      patterns:
+        - lectures-${sls:stage}.json
+        - game-reviews-${sls:stage}.json
+    events:
+      - httpApi:
+          path: /admin/live-classes/views
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    environment:
+      stage: ${sls:stage}
+      s3Bucket: !Ref LiveClassesBucket
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt LiveClassesTable.Arn
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !Join
+          - ''
+          - - 'arn:aws:s3:::'
+            - !Ref LiveClassesBucket
+      - Effect: Allow
+        Action:
+          - secretsmanager:GetSecretValue
+        Resource:
+          - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-liveClassesYouTubeOAuthCredentials-*
+
+  getHomework:
+    handler: getHomework.handler
+    events:
+      - httpApi:
+          path: /live-classes/homework
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource:
+          - ${param:UsersTableArn}
+          - !GetAtt LiveClassesTable.Arn
+
+  setHomework:
+    handler: setHomework.handler
+    events:
+      - httpApi:
+          path: /live-classes/homework
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource:
+          - ${param:UsersTableArn}
+          - !GetAtt LiveClassesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LiveClassesTable.Arn
+
+  setCoaches:
+    handler: admin/setCoaches.handler
+    events:
+      - httpApi:
+          path: /admin/live-classes/coaches
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt LiveClassesTable.Arn
 
   getGameReviewCohort:
     handler: getGameReviewCohort.handler

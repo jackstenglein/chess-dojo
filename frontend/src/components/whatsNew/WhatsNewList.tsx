@@ -3,19 +3,22 @@
 import { WhatsNewCard } from '@jackstenglein/chess-dojo-common/src/whatsNew/api';
 import { Stack } from '@mui/material';
 import { useEffect } from 'react';
-import { isWhatsNewUnread, trackWhatsNewCards } from './useWhatsNew';
+import { trackWhatsNewCards } from './useWhatsNew';
 import { useWhatsNewCardClick } from './useWhatsNewCardClick';
 import { WhatsNewCardItem } from './WhatsNewCardItem';
 
 /** A list of clickable What's New cards. Showing it records the cards as viewed. */
 export function WhatsNewList({
     cards,
-    lastSeen,
+    isUnread,
+    onMarkRead,
     onDone,
 }: {
     cards: WhatsNewCard[];
-    /** The lastSeen timestamp to highlight unread cards against. */
-    lastSeen: string;
+    /** Returns whether to highlight the card as new. */
+    isUnread: (card: WhatsNewCard) => boolean;
+    /** Called with the card's id when the member marks it read. */
+    onMarkRead: (id: string) => void;
     /** Called after a card is clicked, e.g. to close the dropdown. */
     onDone?: () => void;
 }) {
@@ -34,7 +37,8 @@ export function WhatsNewList({
                 <WhatsNewCardItem
                     key={card.id}
                     card={card}
-                    unread={isWhatsNewUnread(card, lastSeen)}
+                    unread={isUnread(card)}
+                    onMarkRead={() => onMarkRead(card.id)}
                     onClick={() => onClick(card)}
                 />
             ))}

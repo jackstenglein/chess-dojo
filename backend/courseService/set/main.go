@@ -36,7 +36,7 @@ const memberTextLimit = 100
 var (
 	readerCourseKinds  = []string{"", "games", "opening", "middlegame", "endgame", "tactics", "lesson"}
 	memberCourseModes  = []string{"", "read", "solve", "memorize", "lesson", "book"}
-	offeredCourseModes = []string{"read", "solve", "book"}
+	offeredCourseModes = []string{"read", "solve", "memorize", "lesson", "book"}
 	boardOrientations  = []string{"", "white", "black"}
 
 	// memberIdSuffix matches the part after "{owner}." in a MEMBER course ID.
@@ -308,7 +308,7 @@ func checkCourse(course, stored *database.Course) error {
 	}
 	for i, mode := range course.OfferedModes {
 		if !slices.Contains(offeredCourseModes, mode) || slices.Contains(course.OfferedModes[:i], mode) {
-			return invalidField("offeredModes", "must contain only read, solve or book, each at most once")
+			return invalidField("offeredModes", "must contain only read, solve, memorize, lesson or book, each at most once")
 		}
 	}
 	if err := checkMilestones(course); err != nil {

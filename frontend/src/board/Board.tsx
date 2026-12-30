@@ -5,7 +5,7 @@ import { Config } from '@lichess-org/chessground/config';
 import { DrawShape } from '@lichess-org/chessground/draw';
 import { Color, Key } from '@lichess-org/chessground/types';
 import { Box } from '@mui/material';
-import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { Resizable, ResizeCallbackData } from 'react-resizable';
 import { useLocalStorage } from 'usehooks-ts';
 import { PromotionDialog, type PrePromotionMove } from './PromotionDialog';
@@ -46,16 +46,13 @@ export function toDests(chess?: Chess): Map<Key, Key[]> {
     }
 
     const disableNullMoves = chess.disableNullMoves || Boolean(chess.currentMove()?.isNullMove);
-    const dests = new Map<Key, Key[]>();
-    SQUARES.forEach((s) => {
-        const moves = chess.moves({ square: s, disableNullMoves });
-        if (moves) {
-            dests.set(
-                s,
-                moves.map((m) => (m as Move).to),
-            );
-        }
-    });
+    // Every square is listed, with an empty list when it has no moves.
+    const dests = new Map<Key, Key[]>(SQUARES.map((s) => [s, []]));
+    // One call for all moves: asking square by square generates the moves 64 times,
+    // which was most of the time it took to step through a game.
+    for (const m of chess.moves({ disableNullMoves }) as Move[]) {
+        dests.get(m.from)?.push(m.to);
+    }
     return dests;
 }
 
@@ -460,6 +457,9 @@ const Board: React.FC<BoardProps> = ({ config, onInitialize, onInitializeBoard, 
     );
 };
 
+/** Chessground follows its container's size, so resizing doesn't need to render the board. */
+const MemoBoard = memo(Board);
+
 interface MaybeResizableBoardProps extends BoardProps {
     resizeData?: ResizableData;
     onResize?: (event: React.SyntheticEvent, data: ResizeCallbackData) => void;
@@ -498,7 +498,7 @@ const MaybeResizableBoard: React.FC<MaybeResizableBoardProps> = (props) => {
                         visibility: chess ? undefined : 'hidden',
                     }}
                 >
-                    <Board {...boardProps} />
+                    <MemoBoard {...boardProps} />
                 </div>
             </Resizable>
         );

@@ -29,8 +29,12 @@ export interface BoardLayoutOptions {
     hideBoardButtons?: boolean;
 }
 
-/** The narrowest a side panel is made when the board is given as much room as it can have. */
-const largeBoardPanelWidth = 200;
+/**
+ * The narrowest a side panel is made when the board is given as much room as it can have.
+ * Narrower than this, the explorer, engine lines and move list get squished, so the board
+ * shrinks instead.
+ */
+const largeBoardPanelWidth = 260;
 
 export const RESTORE_GUTTER_WIDTH = 36;
 
@@ -289,11 +293,20 @@ function mdSizes(
 
     const panelCount = Number(Boolean(showUnderboard)) + Number(showPgn);
     const availableWidth = parentWidth - padding - (showPanelControls ? panelCount : 2) * spacing;
+    const defaultBoardWidth =
+        availableWidth * (panelCount === 2 ? 0.4 : panelCount === 1 ? 0.66 : 1);
     const maxBoardWidth = largeBoard
-        ? Math.max(minBoardSize, availableWidth - panelCount * largeBoardPanelWidth)
+        ? Math.max(
+              minBoardSize,
+              defaultBoardWidth,
+              availableWidth - panelCount * largeBoardPanelWidth,
+          )
         : showPanelControls
-          ? Math.max(1, availableWidth - panelCount * 100)
-          : availableWidth * (panelCount === 2 ? 0.4 : panelCount === 1 ? 0.66 : 1);
+          ? Math.max(
+                Math.min(minBoardSize, availableWidth),
+                Math.min(defaultBoardWidth, availableWidth - panelCount * largeBoardPanelWidth),
+            )
+          : defaultBoardWidth;
     const maxBoardHeight = getMaxBoardHeight(
         hidePlayerHeaders,
         showPanelControls,
@@ -329,7 +342,7 @@ function mdSizes(
             height: maxBoardAreaHeight,
             maxWidth: pgnWidth,
             maxHeight: maxBoardAreaHeight,
-            minWidth: 100,
+            minWidth: narrowestPanelWidth(pgnWidth),
             minHeight: showPanelControls ? Math.min(200, maxBoardAreaHeight) : 200,
         },
         underboard: showUnderboard
@@ -338,7 +351,7 @@ function mdSizes(
                   height: maxBoardAreaHeight,
                   maxWidth: underboardWidth,
                   maxHeight: maxBoardAreaHeight,
-                  minWidth: 100,
+                  minWidth: narrowestPanelWidth(underboardWidth),
                   minHeight: showPanelControls ? Math.min(200, maxBoardAreaHeight) : 200,
               }
             : { ...hiddenPanel },
@@ -384,6 +397,12 @@ export function getNewSizes(
         );
     }
 
+    // Where the panels can be hidden, a panel may be widened into the board, down to its minimum.
+    const boardRoom =
+        options.showPanelControls && leftInRow
+            ? Math.min(board.width, board.minWidth)
+            : board.width;
+
     return {
         ...currentSizes,
         board: {
@@ -394,13 +413,13 @@ export function getNewSizes(
         pgn: {
             ...currentSizes.pgn,
             width: pgnWidth,
-            maxWidth: pgnWidth === 0 ? 0 : availableWidth - board.width - underboardWidth,
+            maxWidth: pgnWidth === 0 ? 0 : availableWidth - boardRoom - underboardWidth,
         },
         underboard: leftInRow
             ? {
                   ...currentSizes.underboard,
                   width: underboardWidth,
-                  maxWidth: underboardWidth === 0 ? 0 : availableWidth - board.width - pgnWidth,
+                  maxWidth: underboardWidth === 0 ? 0 : availableWidth - boardRoom - pgnWidth,
               }
             : currentSizes.underboard,
     };
@@ -444,7 +463,11 @@ function getMaxBoardAreaHeight(): number {
     return window.innerHeight - (top ? top + 16 : navbarHeight + margin);
 }
 
-/** Narrow a side panel without changing its height, and give free width to the square board. */
+/**
+ * Resize a side panel without changing its height. A narrowed panel gives the width it frees to
+ * the square board. A widened panel takes the free space beside the board first, so the board stays
+ * the size the user made it, and only then narrows the board.
+ */
 export function resizeSidePanel(
     sizes: AreaSizes,
     area: 'underboard' | 'pgn',
@@ -452,19 +475,171 @@ export function resizeSidePanel(
     hidePlayerHeaders?: boolean,
     options: BoardLayoutOptions = {},
 ): AreaSizes {
+    let { board } = sizes;
+    if (options.showPanelControls && sizes.breakpoint === 'md') {
+        const other = area === 'pgn' ? sizes.underboard : sizes.pgn;
+        const room = sizes.availableWidth - other.width - width;
+        const size = Math.max(Math.min(board.width, board.minWidth), Math.min(board.width, room));
+        board = { ...board, width: size, height: size };
+    }
     const next = getNewSizes(
-        { ...sizes, [area]: { ...sizes[area], width } },
+        { ...sizes, board, [area]: { ...sizes[area], width } },
         hidePlayerHeaders,
         options,
     );
     if (sizes.breakpoint === 'xs' || (area === 'underboard' && sizes.breakpoint === 'sm'))
         return next;
+
+    const leftWidth = next.breakpoint === 'md' ? next.underboard.width : 0;
+    const boardSize = Math.min(
+        next.board.width + Math.max(0, sizes[area].width - next[area].width),
+        next.availableWidth - leftWidth - next.pgn.width,
+        next.board.maxWidth,
+    );
+    return getNewSizes(
+        { ...next, board: { ...next.board, width: boardSize, height: boardSize } },
+        hidePlayerHeaders,
+        options,
+    );
+}
+
+/**
+ * Resize the board. The visible side panels beside it share the width a smaller board frees, and
+ * share giving it back when the board grows again.
+ */
+export function resizeBoard(
+    sizes: AreaSizes,
+    size: number,
+    visible: { underboard: boolean; pgn: boolean },
+    hidePlayerHeaders?: boolean,
+    options: BoardLayoutOptions = {},
+): AreaSizes {
+    const board = { ...sizes.board, width: size, height: size };
+    const panels = (['underboard', 'pgn'] as const).filter(
+        (area) => visible[area] && sizes[area].width > 0,
+    );
+    if (!options.showPanelControls || sizes.breakpoint !== 'md' || !panels.length) {
+        return getNewSizes({ ...sizes, board }, hidePlayerHeaders, options);
+    }
+
+    const next = { ...sizes, board };
+    const used = size + sizes.underboard.width + sizes.pgn.width;
+    // Positive when the board shrank, negative when it needs room the panels have.
+    const change =
+        size < sizes.board.width
+            ? sizes.board.width - size
+            : Math.min(0, sizes.availableWidth - used);
+    for (const area of panels) {
+        const width = sizes[area].width;
+        next[area] = {
+            ...sizes[area],
+            width: Math.max(narrowestPanelWidth(width), width + change / panels.length),
+        };
+    }
+    // Whatever a panel at its minimum couldn't give comes from the other one.
+    return getNewSizes(next, hidePlayerHeaders, options);
+}
+
+/** The widths a user dragged the areas to, which are kept when the page or window changes. */
+export interface ChosenSizes {
+    /** The room the areas shared when they were dragged. */
+    availableWidth: number;
+    board: number;
+    underboard: number;
+    pgn: number;
+}
+
+/** The widths to remember, or null if the side panels aren't beside the board. */
+export function getChosenSizes(sizes: AreaSizes): ChosenSizes | null {
+    if (sizes.breakpoint !== 'md') return null;
+    const { availableWidth, board, underboard, pgn } = sizes;
+    return {
+        availableWidth,
+        board: board.width,
+        underboard: underboard.width,
+        pgn: pgn.width,
+    };
+}
+
+/**
+ * Apply remembered widths to a fresh layout. In a window of another width the areas keep their
+ * proportions, except that the board always fits the window's height and the side panels never get
+ * narrower than their minimum.
+ */
+export function applyChosenSizes(
+    sizes: AreaSizes,
+    chosen: ChosenSizes,
+    hidePlayerHeaders?: boolean,
+    options: BoardLayoutOptions = {},
+): AreaSizes {
+    if (sizes.breakpoint !== 'md') return sizes;
+
+    const { availableWidth } = sizes;
+    const scale = availableWidth / chosen.availableWidth;
+    const maxBoardSize = getMaxBoardHeight(
+        hidePlayerHeaders,
+        options.showPanelControls,
+        options.hideBoardButtons,
+        options.extraControlsHeight,
+    );
+    const chosenBoard = chosen.board * scale;
+    let boardSize = Math.min(maxBoardSize, Math.max(sizes.board.minWidth, chosenBoard));
+
+    // The panels share the width of a board that is too tall for the window.
+    const panelCount = Number(sizes.underboard.width > 0) + Number(sizes.pgn.width > 0);
+    const spare = panelCount ? Math.max(0, chosenBoard - boardSize) / panelCount : 0;
+    const panelWidth = (panel: ResizableData, width: number) => {
+        if (panel.width === 0) return 0;
+        // A panel that wasn't shown when the widths were chosen has none to restore.
+        return width ? Math.max(panel.minWidth, width * scale + spare) : panel.width;
+    };
+    let underboardWidth = panelWidth(sizes.underboard, chosen.underboard);
+    let pgnWidth = panelWidth(sizes.pgn, chosen.pgn);
+
+    // Panels held at their minimum need more than their share: the board gives way first.
+    let overflow = Math.max(0, underboardWidth + pgnWidth + boardSize - availableWidth);
+    const fromBoard = Math.min(overflow, Math.max(0, boardSize - sizes.board.minWidth));
+    boardSize -= fromBoard;
+    overflow -= fromBoard;
+    const fromPgn = Math.min(overflow, Math.max(0, pgnWidth - sizes.pgn.minWidth));
+    pgnWidth -= fromPgn;
+    overflow -= fromPgn;
+    underboardWidth -= Math.min(overflow, Math.max(0, underboardWidth - sizes.underboard.minWidth));
+
     return getNewSizes(
         {
-            ...next,
-            board: { ...next.board, width: next.board.maxWidth, height: next.board.maxHeight },
+            ...sizes,
+            board: { ...sizes.board, width: boardSize, height: boardSize },
+            underboard: { ...sizes.underboard, width: underboardWidth },
+            pgn: { ...sizes.pgn, width: pgnWidth },
         },
         hidePlayerHeaders,
         options,
     );
+}
+
+/** Read remembered widths, ignoring anything that isn't usable. */
+export function loadChosenSizes(storageKey: string): ChosenSizes | null {
+    try {
+        const value = JSON.parse(
+            localStorage.getItem(storageKey) ?? 'null',
+        ) as Partial<ChosenSizes> | null;
+        if (!value) return null;
+        const { availableWidth, board, underboard, pgn } = value;
+        const isWidth = (width: unknown): width is number =>
+            typeof width === 'number' && Number.isFinite(width) && width >= 0;
+        if (!isWidth(availableWidth) || !availableWidth) return null;
+        if (!isWidth(board) || !isWidth(underboard) || !isWidth(pgn)) return null;
+        return { availableWidth, board, underboard, pgn };
+    } catch {
+        return null;
+    }
+}
+
+export function saveChosenSizes(storageKey: string, sizes: ChosenSizes): void {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(sizes));
+    } catch {
+        // Without storage the widths last until the page or window changes.
+    }
 }

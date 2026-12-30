@@ -1,3 +1,4 @@
+import { useChess } from '@/board/pgn/PgnBoard';
 import {
     SOLITAIRE_DEFAULT_CORRECT_SOUND,
     SOLITAIRE_DEFAULT_INCORRECT_SOUND,
@@ -20,6 +21,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useLocalStorage } from 'usehooks-ts';
 import KeyboardShortcuts, { KeyboardShortcutsProps } from './KeyboardShortcuts';
+import { ShortcutAction } from './ShortcutAction';
 import {
     CoordinateSize,
     CoordinateSizeKey,
@@ -173,6 +175,7 @@ const ViewerSettings = ({
     defaultCoordinateSize?: CoordinateSize;
 }) => {
     const t = useTranslations('analysisBoard.underboard.settings');
+    const engineAvailable = !useChess().config?.disableEngine;
     const [boardStyle, setBoardStyle] = useLocalStorage<string>(BoardStyleKey, BoardStyle.Standard);
     const [pieceStyle, setPieceStyle] = useLocalStorage<string>(PieceStyleKey, PieceStyle.Standard);
     const [coordinateStyle, setCoordinateStyle] = useLocalStorage<CoordinateStyle>(
@@ -514,7 +517,7 @@ const ViewerSettings = ({
                     />
                 )}
 
-                {!enabledSettings && (
+                {engineAvailable && !enabledSettings && (
                     <Typography
                         variant='h6'
                         sx={{
@@ -525,41 +528,44 @@ const ViewerSettings = ({
                     </Typography>
                 )}
 
-                {(!enabledSettings || enabledSettings[ViewerSetting.ShowEngine]) && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={!hideEngine}
-                                onChange={(e) => setHideEngine(!e.target.checked)}
-                            />
-                        }
-                        label={t('showEngineLabel')}
-                    />
-                )}
+                {engineAvailable &&
+                    (!enabledSettings || enabledSettings[ViewerSetting.ShowEngine]) && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={!hideEngine}
+                                    onChange={(e) => setHideEngine(!e.target.checked)}
+                                />
+                            }
+                            label={t('showEngineLabel')}
+                        />
+                    )}
 
-                {(!enabledSettings || enabledSettings[ViewerSetting.HighlightEngineLines]) && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={highlightEngineLines}
-                                onChange={(e) => setHighlightEngineLines(e.target.checked)}
-                            />
-                        }
-                        label={t('highlightEngineLinesLabel')}
-                    />
-                )}
+                {engineAvailable &&
+                    (!enabledSettings || enabledSettings[ViewerSetting.HighlightEngineLines]) && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={highlightEngineLines}
+                                    onChange={(e) => setHighlightEngineLines(e.target.checked)}
+                                />
+                            }
+                            label={t('highlightEngineLinesLabel')}
+                        />
+                    )}
 
-                {(!enabledSettings || enabledSettings[ViewerSetting.PersistEngineLines]) && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={persistEngineLines}
-                                onChange={(e) => setPersistEngineLines(e.target.checked)}
-                            />
-                        }
-                        label={t('showCalculatedLinesLabel')}
-                    />
-                )}
+                {engineAvailable &&
+                    (!enabledSettings || enabledSettings[ViewerSetting.PersistEngineLines]) && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={persistEngineLines}
+                                    onChange={(e) => setPersistEngineLines(e.target.checked)}
+                                />
+                            }
+                            label={t('showCalculatedLinesLabel')}
+                        />
+                    )}
 
                 {!enabledSettings && (
                     <Typography
@@ -621,7 +627,18 @@ const ViewerSettings = ({
                 )}
             </Stack>
 
-            {!compact && <KeyboardShortcuts {...keyboardShortcutsProps} />}
+            {!compact && (
+                <KeyboardShortcuts
+                    actions={
+                        engineAvailable
+                            ? undefined
+                            : Object.values(ShortcutAction).filter(
+                                  (action) => action !== ShortcutAction.InsertEngineMove,
+                              )
+                    }
+                    {...keyboardShortcutsProps}
+                />
+            )}
         </Stack>
     );
 };

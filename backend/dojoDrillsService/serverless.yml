@@ -1,0 +1,330 @@
+# Deploys the Dojo Drills backend: records how members use Dojo Drills
+# (frontend/public/static/dojo-drills) and adds it up for /admin/dojo-drills. Also holds Daily Mix:
+# the puzzle sets of each day, how members did on them and their comments.
+
+service: chess-dojo-drills
+
+plugins:
+  - serverless-plugin-custom-roles
+  - serverless-esbuild
+
+package:
+  individually: true
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: us-east-1
+  logRetentionInDays: 14
+  environment:
+    stage: ${sls:stage}
+  httpApi:
+    id: ${param:httpApiId}
+  deploymentMethod: direct
+
+functions:
+  recordEvents:
+    handler: events.handler
+    events:
+      - httpApi:
+          path: /dojo-drills/events
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:BatchWriteItem
+        Resource: !GetAtt DojoDrillsEventsTable.Arn
+
+  getStats:
+    handler: stats.handler
+    timeout: 28
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /admin/dojo-drills/stats
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt DojoDrillsEventsTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  getDailyMixHistory:
+    handler: dailyMix.historyHandler
+    timeout: 28
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+          - dynamodb:UpdateItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  getDailyMixSet:
+    handler: dailyMix.setHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/{date}/{level}
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  answerDailyMix:
+    handler: dailyMix.answerHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/answers
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:DeleteItem
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+          - dynamodb:UpdateItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:UpdateItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource: ${param:TimelineTableArn}
+
+  checkDailyMix:
+    handler: dailyMix.checkHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/check
+          method: post
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:DeleteItem
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  getDailyMixLeaderboard:
+    handler: dailyMix.leaderboardHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/leaderboard/{date}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  getDailyMixLifetimeLeaderboard:
+    handler: dailyMix.lifetimeHandler
+    memorySize: 1024
+    timeout: 28
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/leaderboard/lifetime
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub '${DojoDailyMixTable.Arn}/index/bySet'
+
+  listDailyMixComments:
+    handler: dailyMixComments.listHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /public/dojo-drills/daily-mix/comments/{date}/{level}
+          method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !GetAtt DojoDailyMixTable.Arn
+
+  createDailyMixComment:
+    handler: dailyMixComments.createHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/comments
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  reactToDailyMixComment:
+    handler: dailyMixComments.reactHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/comments/reactions
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  deleteDailyMixComment:
+    handler: dailyMixComments.deleteHandler
+    memorySize: 1024
+    events:
+      - httpApi:
+          path: /dojo-drills/daily-mix/comments/{date}/{level}/{id}
+          method: delete
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:DeleteItem
+        Resource: !GetAtt DojoDailyMixTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+resources:
+  Conditions:
+    IsProd: !Equals ['${sls:stage}', 'prod']
+
+  Resources:
+    DojoDrillsEventsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-dojo-drills-events
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: day
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: day
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+
+    # The sets of Daily Mix and everyone's answers to them.
+    DojoDailyMixTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${sls:stage}-dojo-daily-mix
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: !If
+            - IsProd
+            - true
+            - false
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+          - AttributeName: setKey
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: bySet
+            KeySchema:
+              - AttributeName: setKey
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL

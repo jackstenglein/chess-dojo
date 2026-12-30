@@ -17,12 +17,14 @@ interface ResizeHandleProps {
 const ResizeHandle = forwardRef<HTMLSpanElement, ResizeHandleProps>((props, ref) => {
     const { dark, position, right, bottom, fontSize, visibility, handleAxis, ...others } = props;
     const t = useTranslations('analysisBoard.chrome');
+    const onLeft = handleAxis === 'sw';
     return (
         <span
             ref={ref}
+            data-testid='resize-handle'
             style={{
                 position: position || 'relative',
-                cursor: 'nwse-resize',
+                cursor: onLeft ? 'nesw-resize' : 'nwse-resize',
                 right: 0,
                 visibility,
             }}
@@ -33,8 +35,8 @@ const ResizeHandle = forwardRef<HTMLSpanElement, ResizeHandleProps>((props, ref)
                     sx={{
                         position: 'absolute',
                         bottom: bottom || 0,
-                        right: right || -2,
-                        transform: 'rotate(-45deg)',
+                        ...(onLeft ? { left: -2 } : { right: right || -2 }),
+                        transform: onLeft ? 'rotate(45deg)' : 'rotate(-45deg)',
                         color: dark ? grey[700] : 'text.secondary',
                         fontSize: fontSize || '1.25rem',
                     }}
