@@ -43,57 +43,64 @@ describe('JanuaryPlans', () => {
         vi.clearAllMocks();
     });
 
-    it('gives the cohort a free January and $0 for February, with the regular price as small print', () => {
+    it('gives the cohort Core free in February and 50% off premium plans', () => {
         render(<JanuaryPlans mode='cohort' redirectUri='/live-classes' />);
 
         expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-            'The Starter Plan is free in January. Finish it and get a premium plan free for February.',
+            'Sign up on Core. Finish the Starter Plan and Core is free in February.',
         );
+        const core = screen.getByTestId(`january-plan-${SubscriptionTier.Basic}`);
+        expect(core).toHaveTextContent('$0for February');
+        expect(core).not.toHaveTextContent('Price');
+        expect(core).toHaveTextContent('if you finish the Starter Plan in January');
+        expect(core).toHaveTextContent('Core is $20 / month in January');
+        expect(core).toHaveTextContent('From March the regular $20 / month');
         const workshops = screen.getByTestId(`january-plan-${SubscriptionTier.Lecture}`);
-        expect(workshops).toHaveTextContent('$745');
-        expect(workshops).toHaveTextContent('Price$0for February');
+        expect(workshops).not.toHaveTextContent('$745');
+        expect(workshops).toHaveTextContent('50% offfor February');
+        expect(workshops).not.toHaveTextContent('on a premium plan');
         expect(workshops).toHaveTextContent('if you finish the Starter Plan in January');
-        expect(workshops).toHaveTextContent(
-            'January is free. From March the regular $75 / month, only if you stay.',
-        );
-        expect(workshops).not.toHaveTextContent('$75/ month');
-        expect(screen.getByTestId(`january-plan-${SubscriptionTier.Basic}`)).toHaveTextContent(
-            'From March the regular $20 / month',
-        );
+        expect(workshops).toHaveTextContent('The regular price is $75 / month');
         expect(screen.getByTestId(`january-plan-${SubscriptionTier.GameReview}`)).toHaveTextContent(
-            'From March the regular $200 / month',
+            'The regular price is $200 / month',
         );
-        expect(screen.getByTestId('january-plans')).toHaveTextContent('No card needed in January.');
+        expect(screen.getByTestId('january-plans')).toHaveTextContent(
+            'Sign up on Core before January 10.',
+        );
     });
 
-    it('has no billing choice for the cohort, since January costs nothing', () => {
+    it('has no billing choice for the cohort, since the January offer is monthly', () => {
         render(<JanuaryPlans mode='cohort' redirectUri='/live-classes' />);
         expect(screen.queryByRole('radio', { name: 'Yearly' })).not.toBeInTheDocument();
     });
 
-    it('sends a cohort visitor to a free signup that lands on the Starter Plan', () => {
+    it('sends a cohort visitor to signup and remembers Core', () => {
         const onJoinClick = vi.fn();
         render(
             <JanuaryPlans mode='cohort' redirectUri='/live-classes' onJoinClick={onJoinClick} />,
         );
 
-        fireEvent.click(plan(SubscriptionTier.Lecture).getByRole('button', { name: 'Join free' }));
+        fireEvent.click(
+            plan(SubscriptionTier.Basic).getByRole('button', { name: 'Join with Core' }),
+        );
         expect(onJoinClick).toHaveBeenCalledWith(
-            expect.objectContaining({ tier: SubscriptionTier.Lecture }),
+            expect.objectContaining({ tier: SubscriptionTier.Basic }),
             'month',
         );
-        expect(mocks.savePendingCheckout).not.toHaveBeenCalled();
-        expect(mocks.push).toHaveBeenCalledWith('/signup?redirectUri=%2Fstarter-plan');
+        expect(mocks.savePendingCheckout).toHaveBeenCalledWith(SubscriptionTier.Basic, 'month');
+        expect(mocks.push).toHaveBeenCalledWith('/signup?redirectUri=%2Flive-classes');
     });
 
-    it('sends a signed-in free account in the cohort straight to the Starter Plan', () => {
+    it('starts Core checkout for a signed-in free account in the cohort', () => {
         mocks.auth = {
             status: AuthStatus.Authenticated,
             user: { subscriptionStatus: SubscriptionStatus.NotSubscribed },
         };
         render(<JanuaryPlans mode='cohort' redirectUri='/live-classes' />);
-        fireEvent.click(plan(SubscriptionTier.Basic).getByRole('button', { name: 'Join free' }));
-        expect(mocks.push).toHaveBeenCalledWith('/starter-plan');
+        fireEvent.click(
+            plan(SubscriptionTier.Basic).getByRole('button', { name: 'Join with Core' }),
+        );
+        expect(mocks.push).not.toHaveBeenCalled();
     });
 
     it('leaves February off the cards when no offer is running', () => {
@@ -137,7 +144,8 @@ describe('JanuaryPlans', () => {
             '50% off',
         );
         const workshops = screen.getByTestId(`january-plan-${SubscriptionTier.Lecture}`);
-        expect(workshops).toHaveTextContent('Price50% offfor 3 months');
+        expect(workshops).toHaveTextContent('50% offfor 3 months');
+        expect(workshops).not.toHaveTextContent('Price');
         expect(workshops).toHaveTextContent('$37.50 / month if you log 15 hours of Dojo Work');
         expect(workshops).toHaveTextContent(
             'Claim it February 1 to February 15. Upgrading before then is at the regular $75 / month.',
@@ -152,7 +160,7 @@ describe('JanuaryPlans', () => {
         expect(screen.queryByRole('radio', { name: 'Yearly' })).not.toBeInTheDocument();
     });
 
-    it('lets a newcomer subscribe now at the regular price instead of joining free', () => {
+    it('lets a newcomer subscribe to a premium plan now at the regular price', () => {
         render(<JanuaryPlans mode='cohort' redirectUri='/prices?redirect=%2Fcourses' />);
         fireEvent.click(
             plan(SubscriptionTier.Lecture).getByRole('button', {

@@ -30,16 +30,16 @@ export const HERO_COPY: Record<HeroVariant, HeroCopy> = {
         lead: 'New year, same rating?',
         answer: 'Start January with ',
         mark: 'a plan',
-        body: `The Starter Plan is free in January. Finish it by ${ruleDeadlineLabel} and you get a premium Dojo plan free for February. Join by ${signupClosesLabel}.`,
-        primaryCta: 'Join free',
+        body: `Sign up on Core before ${signupClosesLabel}. Finish the Starter Plan by ${ruleDeadlineLabel} and Core is free in February, with premium plans at ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
+        primaryCta: 'Join with Core',
         secondaryCta: 'Watch a free class first',
     },
     gift: {
         lead: 'Know a chess player?',
         answer: 'Bring them to ',
         mark: 'the Dojo in January',
-        body: 'The Starter Plan is free in January, built for their rating. If they finish it, they get a premium Dojo plan free for February. Same for you.',
-        primaryCta: 'Join free',
+        body: `They sign up on Core before ${signupClosesLabel}. If they finish the Starter Plan, Core is free in February and premium plans are ${JANUARY_PROMO.upgradeDiscountPercent}% off. Same for you.`,
+        primaryCta: 'Join with Core',
         secondaryCta: 'Invite a friend',
     },
     member: {
@@ -64,11 +64,11 @@ export const HERO_COPY: Record<HeroVariant, HeroCopy> = {
 export const TICKET = {
     cohort: {
         lines: [
-            { label: 'Join free', value: `by ${signupClosesLabel}` },
+            { label: 'Join Core', value: `before ${signupClosesLabel}` },
             { label: 'Finish the Starter Plan', value: `by ${ruleDeadlineLabel}` },
             { label: 'February', value: '$0' },
         ],
-        footer: 'Starter Plan free in January. Then a premium plan free for February, Workshops and Sensei Review included.',
+        footer: `Core free in February. Upgrade to Workshops or Sensei Review at ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
     },
     member: {
         lines: [
@@ -88,9 +88,9 @@ export const TICKET = {
  * ask for, come from the training plan's own text.
  */
 export const JOURNEY_COPY = {
-    heading: 'Finish the Starter Plan. Get a premium plan free for February.',
+    heading: 'Finish the Starter Plan. Get Core free in February.',
     description:
-        'This is the Dojo’s Starter Plan, free on every account. Five steps, in order. You tick each one off in your training plan.',
+        'This is the Dojo’s Starter Plan on Core. Six steps, in order. You tick each one off in your training plan.',
     /** The part of the game each step trains. */
     trains: {
         [StarterStepId.Welcome]: 'Getting set up',
@@ -106,9 +106,9 @@ export const JOURNEY_COPY = {
         february: 'February',
         before: 'Regular price',
         after: '$0',
-        caption: `All done by ${ruleDeadlineLabel}, then pick any plan.`,
+        caption: `All done by ${ruleDeadlineLabel}, then Core is free in February. Premium plans are ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
     },
-    cta: 'Join free',
+    cta: 'Join with Core',
     replay: 'Play it again',
 };
 
@@ -137,31 +137,31 @@ export const MEMBER_STEPS: StepCopy[] = [
  * For a member whose account is older than the signup window. The site can't tell an
  * old free account that subscribed in the window from a long-time member, so both read this.
  */
-export const MEMBER_COHORT_LINE = `Joined between December 20 and ${signupClosesLabel}? You’re in the January cohort: finish the Starter Plan by ${ruleDeadlineLabel} and you get a premium Dojo plan free for February.`;
+export const MEMBER_COHORT_LINE = `Joined Core between December 20 and ${signupClosesLabel}? You’re in the January cohort: finish the Starter Plan by ${ruleDeadlineLabel} and Core is free in February, with premium plans at ${JANUARY_PROMO.upgradeDiscountPercent}% off.`;
 
 export const MEMBER_OFFER_TERMS = `January upgrade: log ${JANUARY_PROMO.memberDojoWorkHours} hours of Dojo Work by ${ruleDeadlineLabel}, then claim ${UPGRADE} on this plan by ${upgradeClaimByLabel}. Upgrading today is at the regular price.`;
 
 export const SEMINAR_COPY = {
     heading: 'Week one: meet a GM, live',
-    body: 'Two orientation seminars with GM Jesse Kraai. Say out loud what you want from your chess this year. Both are recorded, and you only need one.',
+    body: 'Two optional orientation seminars with GM Jesse Kraai. Discuss your chess goals and learn how the Dojo can help you achieve them.',
 };
 
 export const INVITE_COPY = {
-    heading: 'Bring a friend. January is free for them too.',
-    body: 'They make their own free account, so the plan follows their rating and they train with players at their level. No card, nothing to buy.',
+    heading: 'Bring a friend. The January offer is for them too.',
+    body: 'They sign up on Core, so the plan follows their rating and they train with players at their level.',
     steps: [
         'Send them the invite link.',
-        `They join free by ${signupClosesLabel} and start the Starter Plan with the cohort.`,
-        `If they finish it by ${ruleDeadlineLabel}, they get a premium Dojo plan free for February.`,
+        `They join Core before ${signupClosesLabel} and start the Starter Plan with the cohort.`,
+        `If they finish it by ${ruleDeadlineLabel}, Core is free in February and premium plans are ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
     ],
     cta: 'Copy the invite link',
     share: 'Share the invite',
     copied: 'Link copied',
     shareText:
-        'The ChessDojo Starter Plan is free in January. Finish it and you get a premium Dojo plan free for February. Join me:',
+        'Sign up on ChessDojo Core before January 10. Finish the Starter Plan and Core is free in February, with premium plans at 50% off. Join me:',
     card: {
         title: 'January in the Dojo',
-        line: 'A free month on the Starter Plan',
+        line: 'Join Core, finish the Starter Plan, get February free',
         link: 'chessdojo.club/january',
     },
 };
@@ -169,10 +169,10 @@ export const INVITE_COPY = {
 /** The line across the top of every page while the offer runs. */
 export const BANNER_COPY = {
     newcomer: {
-        lead: 'Train free in January.',
-        line: `Finish the Starter Plan and get a premium Dojo plan free for February, Workshops and Sensei Review included. Join by ${signupClosesLabel}.`,
+        lead: 'Join Core before January 10.',
+        line: `Finish the Starter Plan and Core is free in February, with premium plans at ${JANUARY_PROMO.upgradeDiscountPercent}% off. Sign up before ${signupClosesLabel}.`,
         /** The line on a phone. */
-        short: `Starter Plan free in January. Finish it, get a premium plan free for February. Join by ${signupClosesLabel}.`,
+        short: `Join Core before ${signupClosesLabel}. Finish the Starter Plan, get Core free in February.`,
         cta: 'See the offer',
     },
     member: {
@@ -185,16 +185,14 @@ export const BANNER_COPY = {
 };
 
 export const STICKY_COPY = {
-    message: `Starter Plan free in January. Finish it, get a premium plan free for February. Join by ${signupClosesLabel}.`,
-    cta: 'Join free',
+    message: `Join Core before ${signupClosesLabel}. Finish the Starter Plan, get Core free in February.`,
+    cta: 'Join with Core',
 };
 
 export interface PlanCardCopy {
     /** Who the plan is for, in one line. */
     line: string;
     includes: string[];
-    /** What the same thing costs bought on its own. Every figure is already on the site. */
-    anchor: { label: string; value: string };
     tag?: string;
     cta: string;
 }
@@ -208,7 +206,6 @@ export const PLAN_CARDS: Record<ClassOfferTier, PlanCardCopy> = {
             'Dojo Rush, puzzles and the game database',
             'Your cohort on Discord',
         ],
-        anchor: { label: 'The opening courses in the Dojo shop', value: '$225' },
         cta: 'Join with Core',
     },
     [SubscriptionTier.Lecture]: {
@@ -220,7 +217,6 @@ export const PLAN_CARDS: Record<ClassOfferTier, PlanCardCopy> = {
             'A Discord channel for every class',
             'Everything in Core',
         ],
-        anchor: { label: 'The same courses in the Dojo shop', value: '$745' },
         cta: 'Join with Workshops',
     },
     [SubscriptionTier.GameReview]: {
@@ -231,18 +227,16 @@ export const PLAN_CARDS: Record<ClassOfferTier, PlanCardCopy> = {
             'A weekly peer review with your team',
             'Everything in Workshops',
         ],
-        anchor: { label: 'One private hour with a US GM', value: '$150 to $200' },
         cta: 'Join with Sensei Review',
     },
 };
 
 export const PLANS_COPY = {
     cohort: {
-        heading:
-            'The Starter Plan is free in January. Finish it and get a premium plan free for February.',
-        description: `Join free and finish the Starter Plan by ${ruleDeadlineLabel}. Then any premium plan below is $0 for February.`,
-        cta: 'Join free',
-        note: 'No card needed in January. You pick your plan in February.',
+        heading: 'Sign up on Core. Finish the Starter Plan and Core is free in February.',
+        description: `Join Core before ${signupClosesLabel} and finish the Starter Plan by ${ruleDeadlineLabel}. Then Core is $0 for February, and Workshops and Sensei Review are ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
+        cta: 'Join with Core',
+        note: `Sign up on Core before ${signupClosesLabel}. Finish the Starter Plan by ${ruleDeadlineLabel}.`,
         /** For members who aren't signed in: their offer is the upgrade, not the free month. */
         members: {
             lead: 'Already a member?',
@@ -253,7 +247,7 @@ export const PLANS_COPY = {
     member: {
         heading: `Members: move up a tier at ${JANUARY_PROMO.upgradeDiscountPercent}% off`,
         description: `Log ${JANUARY_PROMO.memberDojoWorkHours} hours of Dojo Work by ${ruleDeadlineLabel} and your first ${JANUARY_PROMO.upgradeDiscountMonths} months of Workshops or Sensei Review are half price. Claim it by ${upgradeClaimByLabel}.`,
-        note: 'The free February is for new players. Your offer as a member is 50% off the next tier.',
+        note: 'The free Core February is for new members. Your offer as a member is 50% off the next tier.',
     },
     evergreen: {
         heading: 'Pick how closely you want to train with the senseis',
@@ -271,7 +265,15 @@ export const PLANS_COPY = {
         unit: 'for February',
         caption: 'if you finish the Starter Plan in January',
         regular: (price: string) =>
-            `January is free. From March the regular ${price} / month, only if you stay.`,
+            `Core is ${price} / month in January. February is free if you finish. From March the regular ${price} / month, only if you stay.`,
+    },
+    /** A cohort finisher's price on Workshops or Sensei Review. */
+    cohortUpgrade: {
+        value: `${JANUARY_PROMO.upgradeDiscountPercent}% off`,
+        unit: 'for February',
+        caption: 'if you finish the Starter Plan in January',
+        regular: (price: string) =>
+            `Upgrade from Core. Claim it by ${upgradeClaimByLabel}. The regular price is ${price} / month.`,
     },
     /** For a newcomer who wants a paid plan now, outside the free January. */
     subscribeNow: (price: string) => `Or subscribe now at ${price} / month`,
@@ -333,23 +335,23 @@ export const MEMBER_VOICES = {
 export const NOTE_COPY = {
     cohortProgress: {
         title: JANUARY_PROMO.name,
-        body: `Finish the Starter Plan by ${ruleDeadlineLabel} and you get a premium Dojo plan free for February. Steps marked Skip don’t count.`,
+        body: `Finish the Starter Plan by ${ruleDeadlineLabel} and Core is free in February, with premium plans at ${JANUARY_PROMO.upgradeDiscountPercent}% off. Steps marked Skip don’t count.`,
     },
     cohortDone: {
         title: JANUARY_PROMO.name,
-        body: 'You’re through the Starter Plan. We check the cohort every Monday, and once it’s confirmed you get an email to pick your free premium plan for February.',
+        body: 'You’re through the Starter Plan. We check the cohort every Monday, and once it’s confirmed you get an email: Core is free for February, and you can upgrade to a premium plan at 50% off.',
     },
     cohortClaim: {
         title: JANUARY_PROMO.name,
-        body: `If you finished the Starter Plan by ${ruleDeadlineLabel}, you get a premium Dojo plan free for February. Check your email for how to claim it.`,
+        body: `If you finished the Starter Plan by ${ruleDeadlineLabel}, Core is free for February and premium plans are ${JANUARY_PROMO.upgradeDiscountPercent}% off. Check your email for how to claim it.`,
     },
     memberUpgrade: {
         title: 'January in the Dojo',
-        body: `Members from before December 20: log ${JANUARY_PROMO.memberDojoWorkHours} hours of Dojo Work by ${ruleDeadlineLabel} and you can move up a tier at ${UPGRADE}. Joined between December 20 and ${signupClosesLabel}: finish the Starter Plan by ${ruleDeadlineLabel} and you get a premium plan free for February.`,
+        body: `Members from before December 20: log ${JANUARY_PROMO.memberDojoWorkHours} hours of Dojo Work by ${ruleDeadlineLabel} and you can move up a tier at ${UPGRADE}. Joined Core between December 20 and ${signupClosesLabel}: finish the Starter Plan by ${ruleDeadlineLabel} and Core is free in February, with premium plans at ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
     },
     memberClaim: {
         title: 'January in the Dojo',
-        body: `If you logged ${JANUARY_PROMO.memberDojoWorkHours} hours of Dojo Work in January, you can move up a tier at ${UPGRADE}. Claim it by ${upgradeClaimByLabel}. Joined the January cohort and finished the Starter Plan? Your premium plan is free for February.`,
+        body: `If you logged ${JANUARY_PROMO.memberDojoWorkHours} hours of Dojo Work in January, you can move up a tier at ${UPGRADE}. Claim it by ${upgradeClaimByLabel}. Joined the January cohort on Core and finished the Starter Plan? Core is free for February, and premium plans are ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
     },
     cta: 'How it works',
 };
@@ -367,39 +369,39 @@ export const PRICES_COPY = {
 };
 
 export const CLOSING_COPY = {
-    title: `The January cohort closes on ${signupClosesLabel}.`,
-    body: `Join free, come to a seminar and finish the Starter Plan by ${ruleDeadlineLabel}. Your premium plan for February is on us.`,
-    cta: 'Join free',
+    title: `The January cohort closes before ${signupClosesLabel}.`,
+    body: `Join Core, come to a seminar and finish the Starter Plan by ${ruleDeadlineLabel}. Core is free in February, and premium plans are ${JANUARY_PROMO.upgradeDiscountPercent}% off.`,
+    cta: 'Join with Core',
 };
 
 export const JANUARY_FAQ = [
     {
         question: 'What exactly do I have to do in January?',
-        answer: `Join free by ${signupClosesLabel} and finish the Starter Plan by ${ruleDeadlineLabel}: the welcome tasks, one Dojo Rush run, one Endgame Algorithm, one classical game and one annotated game. Pressing Skip on the plan doesn’t count.`,
+        answer: `Sign up on Core before ${signupClosesLabel} and finish the Starter Plan by ${ruleDeadlineLabel}: the welcome tasks, one Dojo Rush run, one master game, one Endgame Algorithm, one classical game and one annotated game. Pressing Skip on the plan doesn’t count.`,
     },
     {
         question: 'Do I pay anything in January?',
-        answer: 'No. January is free on the Starter Plan, and you don’t need a card to join.',
+        answer: 'Yes. You sign up on Core, which is $20 a month. February is free on Core if you finish the Starter Plan.',
     },
     {
-        question: 'When do I get my free premium plan?',
-        answer: 'We check the cohort every Monday in January. Once your Starter Plan is done, you get an email with how to claim February. Pick any plan, Core, Workshops or Sensei Review, and your first month is $0.',
+        question: 'When do I get Core free in February?',
+        answer: 'If you choose to stay on the Core tier, you will automatically get February for free. If you want to upgrade to Workshops or Sensei Review, you will be able to claim your 50% off starting in late January until February 15th.',
     },
     {
         question: 'I’m already a member. What do I get?',
-        answer: 'Members have their own January offer. Sign in and open this page to see it. The free February is for the new cohort.',
+        answer: 'Members have their own January offer. Sign in and open this page to see it. The free Core February is for new members.',
     },
     {
         question: 'I already have a free account. Does that count?',
-        answer: `Yes. Open chessdojo.club/starter-plan by ${signupClosesLabel} to put your training plan on the Starter Plan.`,
+        answer: `Not until you sign up on Core. Subscribe to Core before ${signupClosesLabel}, then finish the Starter Plan by ${ruleDeadlineLabel}.`,
     },
     {
         question: 'Can I bring a friend?',
-        answer: `Yes, and it’s free for them too. Send them chessdojo.club/january. They make their own account by ${signupClosesLabel} and start the Starter Plan with the cohort.`,
+        answer: `Yes. Send them chessdojo.club/january. They sign up on Core before ${signupClosesLabel} and start the Starter Plan with the cohort.`,
     },
     {
         question: 'What happens at the orientation seminars?',
-        answer: 'Two live sessions with GM Jesse Kraai, on January 4 and January 5. You meet the senseis and the players starting with you, and you talk about what you want from your chess this year. Both are recorded.',
+        answer: 'Two live sessions with GM Jesse Kraai, on January 4 and January 5. You meet the sensei and the players starting with you, and you talk about what you want from your chess this year. Both are recorded and optional.',
     },
     {
         question: 'What if I don’t want to stay after February?',

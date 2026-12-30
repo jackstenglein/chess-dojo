@@ -48,7 +48,7 @@ const JANUARY_QUESTIONS = JANUARY_FAQ.filter((item) =>
     [
         'What exactly do I have to do in January?',
         'Do I pay anything in January?',
-        'When do I get my free premium plan?',
+        'When do I get Core free in February?',
         'What if I don’t want to stay after February?',
     ].includes(item.question),
 );

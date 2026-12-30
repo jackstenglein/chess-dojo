@@ -24,10 +24,10 @@ import { GREEN } from './JanuaryHero';
 export const JOURNEY_ELEMENT_ID = 'how-it-works';
 
 /**
- * The Starter Plan's steps as a free account gets them, in the order the training plan
- * shows them. Free accounts have no master game step (starterPlan.ts), and January is free.
+ * The Starter Plan's steps as a Core account gets them, in the order the training plan
+ * shows them. Paid members also get the master game step (starterPlan.ts).
  */
-const STEP_IDS = Object.values(StarterStepId).filter((id) => id !== StarterStepId.MasterGame);
+const STEP_IDS = Object.values(StarterStepId);
 const TOTAL = STEP_IDS.length;
 const TICK_MS = 520;
 const ON_ORANGE = '#0b0b12';
