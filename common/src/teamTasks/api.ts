@@ -1,0 +1,217 @@
+import { z } from 'zod';
+
+/** The partition keys of the team tasks table. */
+export const TEAM_TASK_TYPE = 'TASK';
+export const TEAM_MEMBER_TYPE = 'MEMBER';
+
+/** The time zone that decides which day it is for the team. */
+export const TEAM_TIME_ZONE = 'America/New_York';
+
+/** The path of the team tasks page. */
+export const TEAM_TASKS_PATH = '/team-tasks';
+
+/** How many days a finished task is kept. */
+export const DONE_TASK_DAYS = 90;
+
+/** What someone on the team can do. */
+export const TEAM_ROLES = ['manager', 'member'] as const;
+
+/**
+ * What someone on the team can do. Managers do everything. Members see every task, finish
+ * the ones assigned to them, and add and edit tasks for themselves.
+ */
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+/** How often a task comes back after it is finished. */
+export const TASK_REPEATS = ['none', 'daily', 'weekdays', 'weekly', 'biweekly', 'monthly'] as const;
+
+/** How often a task comes back after it is finished. */
+export type TaskRepeat = (typeof TASK_REPEATS)[number];
+
+/** The names of the repeats, as shown to the team. */
+export const TASK_REPEAT_LABELS: Record<TaskRepeat, string> = {
+    none: 'Does not repeat',
+    daily: 'Every day',
+    weekdays: 'Every weekday',
+    weekly: 'Every week',
+    biweekly: 'Every 2 weeks',
+    monthly: 'Every month',
+};
+
+/** Someone on the team. */
+export interface TeamMember {
+    type: typeof TEAM_MEMBER_TYPE;
+    /** Their username. */
+    id: string;
+    displayName: string;
+    role: TeamRole;
+}
+
+const taskFieldsObject = z.object({
+    title: z.string().trim().min(1).max(200),
+    notes: z.string().trim().max(5000).default(''),
+    /** The username of the person responsible. */
+    assignee: z.string().min(1),
+    /** The day the task is due, as YYYY-MM-DD. Empty if it has no due date. */
+    dueDate: z.union([z.iso.date(), z.literal('')]).default(''),
+    repeat: z.enum(TASK_REPEATS).default('none'),
+});
+
+const repeatNeedsDueDate = {
+    check: (task: { repeat: TaskRepeat; dueDate: string }) =>
+        task.repeat === 'none' || task.dueDate !== '',
+    params: { message: 'A repeating task needs a due date', path: ['dueDate'] },
+};
+
+/** A request to add a task. */
+export const createTeamTaskSchema = taskFieldsObject.refine(
+    repeatNeedsDueDate.check,
+    repeatNeedsDueDate.params,
+);
+
+/** A request to change a task. */
+export const updateTeamTaskSchema = taskFieldsObject
+    .extend({ id: z.string().min(1) })
+    .refine(repeatNeedsDueDate.check, repeatNeedsDueDate.params);
+
+/** A request to finish or reopen a task. */
+export const setTeamTaskDoneSchema = z.object({ id: z.string().min(1), done: z.boolean() });
+
+/** A request that only names a task. */
+export const teamTaskIdSchema = z.object({ id: z.string().min(1) });
+
+/** A request to add someone to the team or change their role. */
+export const setTeamMemberSchema = z.object({
+    username: z.string().min(1),
+    role: z.enum(TEAM_ROLES),
+});
+
+/** A request to take someone off the team. */
+export const removeTeamMemberSchema = z.object({ username: z.string().min(1) });
+
+/** The fields of a task that people fill in. */
+export type TeamTaskFields = z.infer<typeof createTeamTaskSchema>;
+
+/** A task of the team. */
+export interface TeamTask extends TeamTaskFields {
+    type: typeof TEAM_TASK_TYPE;
+    id: string;
+    /** The name of the assignee, kept for when they leave the team. */
+    assigneeName: string;
+    /** The day of the month a monthly task falls on, so one on the 31st stays there. */
+    repeatDay?: number;
+    status: 'open' | 'done';
+    completedAt?: string;
+    completedBy?: string;
+    /** The task that replaced this one when it was finished, if it repeats. */
+    nextTaskId?: string;
+    createdAt: string;
+    createdBy: string;
+    updatedAt: string;
+    /** When a finished task is deleted, in seconds since the epoch. */
+    expiresAt?: number;
+}
+
+/** The caller, as someone on the team. */
+export interface TeamCaller {
+    username: string;
+    role: TeamRole;
+}
+
+/** Everything the team tasks page shows. */
+export interface ListTeamTasksResponse {
+    me: TeamCaller;
+    members: TeamMember[];
+    tasks: TeamTask[];
+}
+
+/** The result of finishing or reopening a task. */
+export interface SetTeamTaskDoneResponse {
+    task: TeamTask;
+    /** The next task, when a repeating one was finished. */
+    next?: TeamTask;
+    /** The next task that was taken back, when a repeating one was reopened. */
+    removedId?: string;
+}
+
+/** Returns whether the caller can finish and reopen the task. */
+export function canFinishTask(me: TeamCaller, task: Pick<TeamTask, 'assignee'>): boolean {
+    return me.role === 'manager' || task.assignee === me.username;
+}
+
+/** Returns whether the caller can edit and delete the task. */
+export function canEditTask(
+    me: TeamCaller,
+    task: Pick<TeamTask, 'assignee' | 'createdBy'>,
+): boolean {
+    return (
+        me.role === 'manager' || (task.assignee === me.username && task.createdBy === me.username)
+    );
+}
+
+/** Returns the day it is for the team, as YYYY-MM-DD. */
+export function teamToday(now = new Date()): string {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: TEAM_TIME_ZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** Returns the day a number of days after the given one. Days are YYYY-MM-DD. */
+export function addDays(day: string, count: number): string {
+    const date = new Date(`${day}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + count);
+    return date.toISOString().slice(0, 10);
+}
+
+/** Returns the same day a month later, or the last day of a month that is too short. */
+function addMonth(day: string, repeatDay: number): string {
+    const [year, month] = day.split('-').map(Number);
+    // Month is 1-based here and 0-based in Date, so this is the next month.
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(repeatDay, lastDay))).toISOString().slice(0, 10);
+}
+
+/**
+ * Returns when a repeating task is due next: the first of its days that is after the
+ * current due date and not already past. A task finished late skips the days it missed.
+ * @param today The day it is finished, as YYYY-MM-DD.
+ */
+export function nextDueDate(
+    task: Pick<TeamTask, 'dueDate' | 'repeat' | 'repeatDay'>,
+    today: string,
+): string | undefined {
+    const { repeat, dueDate } = task;
+    if (repeat === 'none' || !dueDate) {
+        return undefined;
+    }
+    const repeatDay = task.repeatDay ?? Number(dueDate.slice(8));
+
+    let next = dueDate;
+    do {
+        switch (repeat) {
+            case 'daily':
+                next = addDays(next, 1);
+                break;
+            case 'weekdays':
+                do {
+                    next = addDays(next, 1);
+                } while ([0, 6].includes(new Date(`${next}T00:00:00Z`).getUTCDay()));
+                break;
+            case 'weekly':
+                next = addDays(next, 7);
+                break;
+            case 'biweekly':
+                next = addDays(next, 14);
+                break;
+            case 'monthly':
+                next = addMonth(next, repeatDay);
+                break;
+        }
+    } while (next < today);
+    return next;
+}

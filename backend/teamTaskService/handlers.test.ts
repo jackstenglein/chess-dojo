@@ -1,0 +1,211 @@
+import { TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
+import { unmarshall } from '@aws-sdk/util-dynamodb';
+import { TeamMember, TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { create, list, remove, removeMember, setDone, setMember, update } from './handlers';
+
+const mocks = vi.hoisted(() => ({
+    send: vi.fn(),
+    getUser: vi.fn(),
+    items: new Map<string, any>(),
+    notifyAssigned: vi.fn(),
+    notifyFinished: vi.fn(),
+}));
+
+vi.mock('../directoryService/database', () => ({
+    dynamo: { send: mocks.send },
+    getUser: mocks.getUser,
+}));
+vi.mock('./notify', () => ({
+    notifyAssigned: mocks.notifyAssigned,
+    notifyFinished: mocks.notifyFinished,
+}));
+
+const member = (id: string, role: TeamMember['role'] = 'member'): TeamMember => ({
+    type: 'MEMBER',
+    id,
+    displayName: id.toUpperCase(),
+    role,
+});
+
+const task = (fields: Partial<TeamTask> = {}): TeamTask => ({
+    type: 'TASK',
+    id: 't1',
+    title: 'Post the reel',
+    notes: '',
+    assignee: 'ann',
+    assigneeName: 'ANN',
+    dueDate: '2027-01-04',
+    repeat: 'none',
+    status: 'open',
+    createdAt: '2027-01-01T00:00:00Z',
+    createdBy: 'boss',
+    updatedAt: '2027-01-01T00:00:00Z',
+    ...fields,
+});
+
+const key = (item: { type: string; id: string }) => `${item.type}/${item.id}`;
+const save = (item: TeamMember | TeamTask) => mocks.items.set(key(item), item);
+const tasks = () => [...mocks.items.values()].filter((i) => i.type === 'TASK') as TeamTask[];
+
+/** A stand-in for the table that applies the writes. */
+async function send(command: any) {
+    const { input } = command;
+    if (command instanceof TransactWriteItemsCommand) {
+        for (const { Put, Delete } of input.TransactItems) {
+            if (Put) {
+                save(unmarshall(Put.Item) as TeamTask);
+            } else {
+                mocks.items.delete(key(unmarshall(Delete.Key) as TeamTask));
+            }
+        }
+        return {};
+    }
+    const { marshall } = await import('@aws-sdk/util-dynamodb');
+    switch (command.constructor.name) {
+        case 'GetItemCommand': {
+            const item = mocks.items.get(key(unmarshall(input.Key) as TeamTask));
+            return { Item: item && marshall(item, { removeUndefinedValues: true }) };
+        }
+        case 'QueryCommand': {
+            const type = input.ExpressionAttributeValues[':type'].S;
+            const items = [...mocks.items.values()].filter((i) => i.type === type);
+            return { Items: items.map((i) => marshall(i, { removeUndefinedValues: true })) };
+        }
+        case 'PutItemCommand':
+            save(unmarshall(input.Item) as TeamTask);
+            return {};
+        case 'DeleteItemCommand':
+            mocks.items.delete(key(unmarshall(input.Key) as TeamTask));
+            return {};
+    }
+    throw new Error(`Unexpected command ${command.constructor.name}`);
+}
+
+async function call(handler: any, username: string, body?: object, pathParameters?: object) {
+    const response = await handler({
+        body: body && JSON.stringify(body),
+        pathParameters,
+        requestContext: { authorizer: { jwt: { claims: { 'cognito:username': username } } } },
+    });
+    return { status: response.statusCode, body: JSON.parse(response.body) };
+}
+
+describe('team tasks', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ now: new Date('2027-01-04T15:00:00Z'), toFake: ['Date'] });
+        vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        mocks.items.clear();
+        mocks.send.mockReset().mockImplementation(send);
+        mocks.getUser.mockReset().mockImplementation(async (username: string) => ({
+            username,
+            displayName: username.toUpperCase(),
+            isAdmin: username === 'admin',
+        }));
+        mocks.notifyAssigned.mockReset();
+        mocks.notifyFinished.mockReset();
+        [member('boss', 'manager'), member('ann'), member('bob')].forEach(save);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('is closed to people who are not on the team', async () => {
+        expect((await call(list, 'stranger')).status).toBe(403);
+        expect((await call(create, 'stranger', { title: 'x', assignee: 'ann' })).status).toBe(403);
+    });
+
+    it('lets site admins in as managers before they are on the team', async () => {
+        expect((await call(list, 'admin')).body.me).toEqual({ username: 'admin', role: 'manager' });
+    });
+
+    it('lets managers give tasks to others and members only to themselves', async () => {
+        expect((await call(create, 'boss', { title: 'x', assignee: 'ann' })).status).toBe(200);
+        expect((await call(create, 'ann', { title: 'x', assignee: 'ann' })).status).toBe(200);
+        expect((await call(create, 'ann', { title: 'x', assignee: 'bob' })).status).toBe(403);
+        expect(mocks.notifyAssigned).toHaveBeenCalledTimes(2);
+    });
+
+    it('only gives tasks to people on the team', async () => {
+        expect((await call(create, 'boss', { title: 'x', assignee: 'stranger' })).status).toBe(400);
+    });
+
+    it('stops members from editing or deleting what a manager gave them', async () => {
+        save(task());
+        const fields = { title: 'y', assignee: 'ann' };
+        expect((await call(update, 'ann', fields, { id: 't1' })).status).toBe(403);
+        expect((await call(remove, 'ann', undefined, { id: 't1' })).status).toBe(403);
+        expect((await call(remove, 'boss', undefined, { id: 't1' })).status).toBe(200);
+        expect(tasks()).toEqual([]);
+    });
+
+    it('announces an edit only when the task moves to someone else', async () => {
+        save(task());
+        await call(update, 'boss', { title: 'y', assignee: 'ann' }, { id: 't1' });
+        expect(mocks.notifyAssigned).not.toHaveBeenCalled();
+        const { body } = await call(update, 'boss', { title: 'y', assignee: 'bob' }, { id: 't1' });
+        expect(body).toMatchObject({ title: 'y', assignee: 'bob', assigneeName: 'BOB' });
+        expect(mocks.notifyAssigned).toHaveBeenCalledTimes(1);
+    });
+
+    it('finishes a one-off task', async () => {
+        save(task());
+        expect((await call(setDone, 'bob', { done: true }, { id: 't1' })).status).toBe(403);
+        const { body } = await call(setDone, 'ann', { done: true }, { id: 't1' });
+        expect(body.next).toBeUndefined();
+        expect(tasks()).toHaveLength(1);
+        expect(tasks()[0]).toMatchObject({ status: 'done', completedBy: 'ann' });
+        expect(tasks()[0].expiresAt).toBeGreaterThan(Date.now() / 1000);
+    });
+
+    it('adds the next task when a repeating one is finished, and takes it back on undo', async () => {
+        save(task({ repeat: 'weekly' }));
+        const { body } = await call(setDone, 'ann', { done: true }, { id: 't1' });
+        expect(body.next).toMatchObject({ status: 'open', dueDate: '2027-01-11', assignee: 'ann' });
+        expect(tasks()).toHaveLength(2);
+
+        // A second click changes nothing.
+        await call(setDone, 'ann', { done: true }, { id: 't1' });
+        expect(tasks()).toHaveLength(2);
+        expect(mocks.notifyFinished).toHaveBeenCalledTimes(1);
+
+        const undone = await call(setDone, 'ann', { done: false }, { id: 't1' });
+        expect(undone.body.removedId).toBe(body.next.id);
+        expect(tasks()).toEqual([
+            { ...task({ repeat: 'weekly' }), updatedAt: '2027-01-04T15:00:00.000Z' },
+        ]);
+    });
+
+    it('remembers the 31st for monthly tasks', async () => {
+        const request = {
+            title: 'Pay',
+            assignee: 'ann',
+            dueDate: '2027-01-31',
+            repeat: 'monthly',
+        };
+        const { body: created } = await call(create, 'boss', request);
+        const { body: first } = await call(setDone, 'ann', { done: true }, { id: created.id });
+        expect(first.next.dueDate).toBe('2027-02-28');
+        // An edit that keeps the date keeps the 31st too.
+        const edit = { ...request, title: 'Pay rent', dueDate: '2027-02-28' };
+        await call(update, 'boss', edit, { id: first.next.id });
+        const { body: second } = await call(setDone, 'ann', { done: true }, { id: first.next.id });
+        expect(second.next).toMatchObject({ title: 'Pay rent', dueDate: '2027-03-31' });
+    });
+
+    it('lets only managers change the team', async () => {
+        const args = [{ role: 'member' }, { username: 'cat' }] as const;
+        expect((await call(setMember, 'ann', ...args)).status).toBe(403);
+        expect((await call(setMember, 'boss', ...args)).body).toEqual(member('cat'));
+        expect((await call(removeMember, 'ann', undefined, { username: 'cat' })).status).toBe(403);
+    });
+
+    it('keeps people on the team while they have open tasks', async () => {
+        save(task());
+        expect((await call(removeMember, 'boss', undefined, { username: 'ann' })).status).toBe(400);
+        save(task({ status: 'done' }));
+        expect((await call(removeMember, 'boss', undefined, { username: 'ann' })).status).toBe(200);
+    });
+});

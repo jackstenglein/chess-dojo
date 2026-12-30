@@ -1,0 +1,252 @@
+'use strict';
+
+import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
+import {
+    TASK_REPEAT_LABELS,
+    TEAM_TASKS_PATH,
+    TeamCaller,
+    TeamTask,
+    teamToday,
+} from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
+import axios from 'axios';
+import { getUser } from '../directoryService/database';
+import { listTasks } from './database';
+
+const ses = new SESv2Client({ region: 'us-east-1' });
+const SENDER = 'ChessDojo <notifications@chessdojo.club>';
+
+/** The most characters Discord accepts in a message. */
+const DISCORD_MAX = 2000;
+
+type Caller = TeamCaller & { name: string };
+
+/** How to reach someone. */
+interface Contact {
+    name: string;
+    email?: string;
+    discordId?: string;
+}
+
+const tasksUrl = () => `${process.env.frontendHost}${TEAM_TASKS_PATH}`;
+
+/** Returns how to reach the person responsible for a task. */
+async function getContact(username: string, name: string): Promise<Contact> {
+    // The email is stored on the user but left out of the shared type.
+    const user = (await getUser(username)) as Awaited<ReturnType<typeof getUser>> & {
+        email?: string;
+        wixEmail?: string;
+    };
+    return { name, email: user.email || user.wixEmail, discordId: user.discordId };
+}
+
+/** Returns a day like "Mon, Jan 4". */
+export function formatDay(day: string): string {
+    return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'UTC',
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+    }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** Escapes text so Discord shows it as typed. */
+export function escapeDiscord(text: string): string {
+    return text.replace(/([\\*_~`|<>[\]()#])/g, '\\$1').replace(/\s+/g, ' ');
+}
+
+/** Escapes text for use in HTML. */
+export function escapeHtml(text: string): string {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+/** Tags someone on Discord, or names them if their account is not linked. */
+function mention({ discordId, name }: Contact): string {
+    return discordId ? `<@${discordId}>` : `**${escapeDiscord(name)}**`;
+}
+
+/** Posts in the team's Discord channel. Does nothing where no webhook is set. */
+async function postToDiscord(content: string) {
+    const url = process.env.discordTasksWebhookUrl;
+    if (!url) {
+        console.log('No Discord webhook for tasks; skipping: %s', content);
+        return;
+    }
+    await axios.post(url, {
+        content: content.length > DISCORD_MAX ? `${content.slice(0, DISCORD_MAX - 1)}…` : content,
+        // Only people can be tagged, never roles or @everyone. The flag hides link previews.
+        allowed_mentions: { parse: ['users'] },
+        flags: 4,
+    });
+}
+
+/** Emails someone a heading, some lines and a button to the tasks page. */
+async function sendEmail(address: string, subject: string, lines: string[]) {
+    const html = [
+        '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222">',
+        ...lines.map(
+            (l) => `<p style="margin:0 0 12px">${escapeHtml(l).replace(/\n/g, '<br>')}</p>`,
+        ),
+        `<p><a href="${tasksUrl()}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#f7941f;color:#111;font-weight:bold;text-decoration:none">Open tasks</a></p>`,
+        '</div>',
+    ].join('');
+    await ses.send(
+        new SendEmailCommand({
+            FromEmailAddress: SENDER,
+            Destination: { ToAddresses: [address] },
+            Content: {
+                Simple: {
+                    Subject: { Data: subject.replace(/\s+/g, ' '), Charset: 'UTF-8' },
+                    Body: {
+                        Html: { Data: html, Charset: 'UTF-8' },
+                        Text: { Data: [...lines, tasksUrl()].join('\n\n'), Charset: 'UTF-8' },
+                    },
+                },
+            },
+        }),
+    );
+}
+
+/** Waits for every message and logs those that failed, so a task is saved regardless. */
+async function settle(messages: Promise<unknown>[]) {
+    for (const result of await Promise.allSettled(messages)) {
+        if (result.status === 'rejected') {
+            // Not the whole error, which for Discord contains the secret webhook URL.
+            console.error('Failed to send message: %s', result.reason?.message ?? 'unknown');
+        }
+    }
+}
+
+/** Tells the team, and the assignee by email, that a task was assigned. */
+export async function notifyAssigned(task: TeamTask, by: Caller) {
+    await settle([
+        (async () => {
+            const contact = await getContact(task.assignee, task.assigneeName);
+            const when = [
+                task.dueDate && `due ${formatDay(task.dueDate)}`,
+                task.repeat !== 'none' && TASK_REPEAT_LABELS[task.repeat].toLowerCase(),
+            ].filter(Boolean);
+            const suffix = when.length > 0 ? ` (${when.join(', ')})` : '';
+            const own = task.assignee === by.username;
+
+            await settle([
+                postToDiscord(
+                    `📌 ${mention(contact)}: [${escapeDiscord(task.title)}](${tasksUrl()})${suffix}` +
+                        (own ? '' : `, from ${escapeDiscord(by.name)}`),
+                ),
+                // Nobody needs an email about a task they gave themselves.
+                ...(contact.email && !own
+                    ? [
+                          sendEmail(contact.email, `New task: ${task.title}`, [
+                              `${by.name} gave you a task:`,
+                              `${task.title}${suffix}`,
+                              ...(task.notes ? [task.notes] : []),
+                          ]),
+                      ]
+                    : []),
+            ]);
+        })(),
+    ]);
+}
+
+/** Tells the team that a task was finished. */
+export async function notifyFinished(task: TeamTask, by: Caller, next?: TeamTask) {
+    await settle([
+        postToDiscord(
+            `✅ ${escapeDiscord(by.name)} finished **${escapeDiscord(task.title)}**` +
+                (task.assignee === by.username ? '' : ` for ${escapeDiscord(task.assigneeName)}`) +
+                (next ? ` (next: ${formatDay(next.dueDate)})` : ''),
+        ),
+    ]);
+}
+
+/** Orders tasks by due date, then title. */
+const byDueDate = (a: TeamTask, b: TeamTask) =>
+    a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title);
+
+/**
+ * Returns the messages of the morning digest: as many as it takes to list every task
+ * within Discord's limit.
+ */
+export function digestMessages(
+    tasks: TeamTask[],
+    contacts: Record<string, Contact>,
+    today: string,
+): string[] {
+    const line = (t: TeamTask) =>
+        `• ${escapeDiscord(t.title)}: ${mention(contacts[t.assignee] ?? { name: t.assigneeName })}` +
+        (t.dueDate < today ? ` (was due ${formatDay(t.dueDate)})` : '');
+    const overdue = tasks.filter((t) => t.dueDate < today);
+    const due = tasks.filter((t) => t.dueDate === today);
+    const lines = [
+        `☀️ **[Tasks for ${formatDay(today)}](${tasksUrl()})**`,
+        ...(due.length > 0 ? ['**Due today**', ...due.map(line)] : []),
+        ...(overdue.length > 0 ? ['**Overdue**', ...overdue.map(line)] : []),
+    ];
+
+    const messages = [''];
+    for (const l of lines) {
+        const last = messages.length - 1;
+        if (messages[last].length + l.length + 1 > DISCORD_MAX) {
+            messages.push(l);
+        } else {
+            messages[last] += messages[last] ? `\n${l}` : l;
+        }
+    }
+    return messages;
+}
+
+/**
+ * Runs every morning. Posts the tasks that are due today or overdue on Discord and emails
+ * each person theirs. Sends nothing when there are none.
+ */
+export const digest = async () => {
+    const today = teamToday();
+    const tasks = (await listTasks())
+        .filter((t) => t.status === 'open' && t.dueDate && t.dueDate <= today)
+        .sort(byDueDate);
+    if (tasks.length === 0) {
+        console.log('Nothing is due');
+        return;
+    }
+
+    const byAssignee: Record<string, TeamTask[]> = {};
+    for (const task of tasks) {
+        (byAssignee[task.assignee] ??= []).push(task);
+    }
+
+    const contacts: Record<string, Contact> = {};
+    await settle(
+        Object.entries(byAssignee).map(async ([username, [{ assigneeName }]]) => {
+            contacts[username] = await getContact(username, assigneeName);
+        }),
+    );
+
+    await settle([
+        (async () => {
+            for (const message of digestMessages(tasks, contacts, today)) {
+                await postToDiscord(message);
+            }
+        })(),
+        ...Object.entries(byAssignee).map(async ([username, own]) => {
+            const email = contacts[username]?.email;
+            if (!email) {
+                console.error('No email address for %s', username);
+                return;
+            }
+            const count = `${own.length} ${own.length === 1 ? 'task' : 'tasks'}`;
+            await sendEmail(email, `You have ${count} due`, [
+                'Here is what is on your list today:',
+                own
+                    .map(
+                        (t) =>
+                            `• ${t.title}${t.dueDate < today ? ` (was due ${formatDay(t.dueDate)})` : ''}`,
+                    )
+                    .join('\n'),
+            ]);
+        }),
+    ]);
+};
