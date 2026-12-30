@@ -18,6 +18,11 @@ import {
     DeleteDailyMixCommentRequest,
     ReactToDailyMixCommentRequest,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixComments';
+import {
+    GetDojoDrillsProgressResponse,
+    SaveDojoDrillsProgressRequest,
+    SaveDojoDrillsProgressResponse,
+} from '@jackstenglein/chess-dojo-common/src/dojoDrills/progress';
 import { AxiosResponse } from 'axios';
 import { axiosService } from './axiosService';
 
@@ -27,6 +32,22 @@ export function recordDojoDrillsEvents(
 ): Promise<AxiosResponse<{ saved: number }>> {
     return axiosService.post<{ saved: number }>('/dojo-drills/events', request, {
         functionName: 'recordDojoDrillsEvents',
+    });
+}
+
+/** Loads the signed-in member's levels, sets and stats in the drills. */
+export function getDojoDrillsProgress(): Promise<AxiosResponse<GetDojoDrillsProgressResponse>> {
+    return axiosService.get<GetDojoDrillsProgressResponse>('/dojo-drills/progress', {
+        functionName: 'getDojoDrillsProgress',
+    });
+}
+
+/** Saves one part of the member's progress. Fails with 409 if another device saved since. */
+export function saveDojoDrillsProgress(
+    request: SaveDojoDrillsProgressRequest,
+): Promise<AxiosResponse<SaveDojoDrillsProgressResponse>> {
+    return axiosService.put<SaveDojoDrillsProgressResponse>('/dojo-drills/progress', request, {
+        functionName: 'saveDojoDrillsProgress',
     });
 }
 

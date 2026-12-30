@@ -15,7 +15,8 @@ const GAMES=[
 ["Alexander Alekhine","Bornholz","New York simul 1929","1–0","d4 d5 c4 c6 Nf3 Nf6 e3 Bf5 cxd5 cxd5 Nc3 Nbd7 Ne5 e6 g4 Bg6 h4 h6 Nxg6 fxg6 Bd3 Kf7 Qc2 Nxg4 Bxg6+ Kg8 Nxd5 exd5 Qf5 Qf6 Qxd5+",14,1],
 ["Alexander Alekhine","Nabarro","Madrid simul 1941","1–0","e4 c6 Nc3 d5 Nf3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Ne5 Nd7 Nxg6 fxg6 d4 e5 Qg4 Qf6 Be3 Ne7 Ne4 exd4 Nxf6+ Nxf6 Qxd4 Rd8 Qxa7 Nf5 Qxb7",14,1],
 ["Mikhail Botvinnik","Mikhail Mukhin","Leningrad 1926","1–0","d4 Nf6 Nf3 d5 c4 c6 e3 e6 Nbd2 Ne4 Bd3 f5 Ne5 Nd7 Qh5+ g6 Nxg6 Ndf6 Qh4 Rg8 Nxf8 Kxf8 f3 Nxd2 Bxd2 Rxg2 O-O-O Kf7 Rhg1 Qg8 Rxg2 Qxg2 e4 dxe4 fxe4 Qg4 Qh6 Qg6 Qe3 Bd7 Rg1 Ng4 Qf4 Ne5 Rg3 Nxd3+ Rxd3 Ke7 Rg3 Qf7 Qh4+ Ke8 Bb4 Bc8 Rg8+ Kd7 Qd8#",14,1],
-["Alexander Alekhine","an amateur","Paris simul 1925","1–0","d4 d5 c4 e6 Nc3 c5 cxd5 exd5 Nf3 Nf6 Bg5 c4 Bxf6 Qxf6 Nxd5 Qd6 e4 b5 a4 Bb7 axb5 Bxd5 exd5 Qxd5 Qa4 Qe4+ Be2 Be7 b6+ Nc6 Ne5 Bb4+ Kf1 O-O Nxc6",14,1]],
+// Kept to add later, so that Level 1 has 15 games: ["Alexander Alekhine","an amateur","Paris simul 1925","1–0","d4 d5 c4 e6 Nc3 c5 cxd5 exd5 Nf3 Nf6 Bg5 c4 Bxf6 Qxf6 Nxd5 Qd6 e4 b5 a4 Bb7 axb5 Bxd5 exd5 Qxd5 Qa4 Qe4+ Be2 Be7 b6+ Nc6 Ne5 Bb4+ Kf1 O-O Nxc6",14,1]
+],
 [["Magnus Carlsen","Alireza Firouzja","lichess.org 2021","1–0","d4 Nf6 Nf3 g6 c4 Bg7 Nc3 O-O e4 d6 Be2 e5 d5 a5 Bg5 Bh6 Bxh6",16,1],
 ["Garry Kasparov","Benjamin Kocijancic","Pula 2015","1–0","e4 g6 d4 Bg7 Be3 Nf6 f3 O-O Nc3 d6 Qd2 e5 O-O-O Nc6 Nge2 Be6 d5 Bd7 dxc6 Bxc6 g4 Qe7 Ng3 a6 h4 a5 h5 b6 Bc4 gxh5 Nf5 Qd8 Bh6 Bxh6 Qxh6 Ne8 Rxh5 Qf6 Qxh7#",16,1],
 ["Bill Gates","Magnus Carlsen","TV show 2014","0–1","e4 Nc6 Nf3 d5 Bd3 Nf6 exd5 Qxd5 Nc3 Qh5 O-O Bg4 h3 Ne5 hxg4 Nfxg4 Nxe5 Qh2#",17,1],
