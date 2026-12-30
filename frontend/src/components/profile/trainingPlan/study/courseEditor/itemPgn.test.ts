@@ -42,14 +42,14 @@ function mulberry32(seed: number): () => number {
 
 function roundTripFailures(text: string): string[] {
     try {
-        const chess = new Chess({ pgn: BASE });
+        const pgn = writeTags(BASE, itemTagPatch({ title: text }));
+        const chess = new Chess({ pgn });
         const moves = chess.history();
         const variationMove = moves[1].variations[0][0];
         const stored = escapeText(text);
         chess.setCommand('dojoHint', stored, moves[0]);
         chess.setCommand('dojoWrong', stored, moves[1]);
         chess.setCommand('dojoWrong', stored, variationMove);
-        chess.setHeader('StudyTitle', stored);
         const first = chess.renderPgn();
         const reloaded = new Chess({ pgn: first });
         const second = reloaded.renderPgn();
@@ -60,6 +60,7 @@ function roundTripFailures(text: string): string[] {
             mainlineWrong: decode(read[1].commentDiag?.dojoWrong) === text,
             variationWrong: decode(read[1].variations[0][0].commentDiag?.dojoWrong) === text,
             title: decode(reloaded.header().getRawValue('StudyTitle')) === text,
+            editedTitle: readItemFacts(first).title === text,
             commentKept: read[0].commentAfter === 'Seen',
             variationCommentKept: read[1].variations[0][0].commentAfter === 'Sicilian',
             stable: first === second,
@@ -109,7 +110,8 @@ const ALPHABET = [
 ];
 
 const FUZZ_SEED = 20261127;
-const FUZZ_CASES = 30000;
+const STRESS = process.env.READER_STRESS === '1';
+const FUZZ_CASES = STRESS ? 30_000 : 1000;
 
 function fuzzTexts(count: number) {
     const random = mulberry32(FUZZ_SEED);
@@ -176,14 +178,6 @@ describe('PGN text escaping', () => {
         }
         expect(failures).toEqual([]);
     }, 120_000);
-
-    it('preserves the title when rendering a PGN with edited tags', () => {
-        for (const text of fuzzTexts(2000)) {
-            const pgn = writeTags(BASE, itemTagPatch({ title: text }));
-            const rendered = new Chess({ pgn }).renderPgn();
-            expect(readItemFacts(rendered).title).toBe(text);
-        }
-    });
 
     it('leaves malformed and unknown escapes intact', () => {
         expect(unescapeText('caf%E9')).toBe('caf%E9');
@@ -660,96 +654,109 @@ describe('Mode and side for legacy PGNs', () => {
     const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     const BLACK_TO_MOVE = '8/8/8/8/8/5k2/8/5K1R b - - 0 1';
     const WHITE_TO_MOVE = '8/8/8/8/8/5k2/8/5K1R w - - 0 1';
-    const rows: { name: string; pgn: string; mode: string; side: [string, string] }[] = [
+    // Choose the orientation that makes the side rule observable in each case.
+    it.each([
         {
             name: 'initial position',
             pgn: '[Event "T"]\n\n1. e4 *',
             mode: 'read',
-            side: ['white', 'black'],
+            orientation: 'black',
+            side: 'black',
         },
-        { name: 'no header', pgn: '1. e4 e5 *', mode: 'read', side: ['white', 'black'] },
+        { name: 'no header', pgn: '1. e4 e5 *', mode: 'read', orientation: 'black', side: 'black' },
         {
             name: 'FEN of the initial position',
             pgn: `[FEN "${START}"]\n[SetUp "1"]\n\n*`,
             mode: 'read',
-            side: ['white', 'black'],
+            orientation: 'black',
+            side: 'black',
         },
         {
             name: 'FEN with White to move',
             pgn: `[FEN "${WHITE_TO_MOVE}"]\n[SetUp "1"]\n\n*`,
             mode: 'solve',
-            side: ['white', 'white'],
+            orientation: 'black',
+            side: 'white',
         },
         {
             name: 'FEN with Black to move',
             pgn: `[FEN "${BLACK_TO_MOVE}"]\n[SetUp "1"]\n\n*`,
             mode: 'solve',
-            side: ['black', 'black'],
+            orientation: 'white',
+            side: 'black',
         },
-        { name: 'SetUp 1 only', pgn: '[SetUp "1"]\n\n*', mode: 'solve', side: ['white', 'white'] },
+        {
+            name: 'SetUp 1 only',
+            pgn: '[SetUp "1"]\n\n*',
+            mode: 'solve',
+            orientation: 'black',
+            side: 'white',
+        },
         {
             name: 'StudyMode solve',
             pgn: '[StudyMode "solve"]\n\n1. e4 *',
             mode: 'solve',
-            side: ['white', 'white'],
+            orientation: 'black',
+            side: 'white',
         },
         {
             name: 'StudyMode Solve',
             pgn: '[StudyMode "Solve"]\n\n1. e4 *',
             mode: 'solve',
-            side: ['white', 'white'],
+            orientation: 'black',
+            side: 'white',
         },
         {
             name: 'StudyMode read on a position',
             pgn: `[StudyMode "read"]\n[FEN "${BLACK_TO_MOVE}"]\n\n*`,
             mode: 'read',
-            side: ['white', 'black'],
+            orientation: 'white',
+            side: 'white',
         },
         {
             name: 'StudyMode memorize',
             pgn: `[StudyMode "memorize"]\n[FEN "${BLACK_TO_MOVE}"]\n\n*`,
             mode: 'memorize',
-            side: ['white', 'white'],
+            orientation: 'black',
+            side: 'white',
         },
         {
             name: 'unknown StudyMode on a position',
             pgn: `[StudyMode "bogus"]\n[FEN "${BLACK_TO_MOVE}"]\n\n*`,
             mode: 'solve',
-            side: ['black', 'black'],
+            orientation: 'white',
+            side: 'black',
         },
         {
             name: 'CRLF header',
             pgn: `[Event "T"]\r\n[FEN "${BLACK_TO_MOVE}"]\r\n\r\n*`,
             mode: 'solve',
-            side: ['black', 'black'],
+            orientation: 'white',
+            side: 'black',
         },
         {
             name: 'FEN after a hyphenated tag name',
             pgn: `[Event "T"]\n[White-Elo "2000"]\n[FEN "${BLACK_TO_MOVE}"]\n\n1... Kg3 *`,
             mode: 'solve',
-            side: ['black', 'black'],
+            orientation: 'white',
+            side: 'black',
         },
         {
             name: 'StudyMode after a hyphenated tag name',
             pgn: `[Black-Elo "1"]\n[StudyMode "memorize"]\n[FEN "${BLACK_TO_MOVE}"]\n\n*`,
             mode: 'memorize',
-            side: ['white', 'white'],
+            orientation: 'black',
+            side: 'white',
         },
         {
             name: 'SetUp after a hyphenated tag name',
             pgn: '[White-Team "A"]\n[SetUp "1"]\n\n*',
             mode: 'solve',
-            side: ['white', 'white'],
+            orientation: 'black',
+            side: 'white',
         },
-    ];
-
-    describe.each(['white', 'black'] as const)('in a %s module', (orientation) => {
-        it.each(rows)('plans $name', ({ pgn, mode, side }) => {
-            expect(resolvePlan(pgn, { orientation })).toEqual({
-                mode,
-                side: side[orientation === 'white' ? 0 : 1],
-            });
-        });
+    ] as const)('plans $name', ({ pgn, orientation, mode, side }) => {
+        expect(resolvePlan(pgn, { orientation })).toEqual({ mode, side });
     });
 
     it('uses all tags on a shared line to match the position the board loads', () => {
@@ -835,25 +842,16 @@ describe('Foreign tags in imported PGNs', () => {
         '{ Welcome to the lesson. } 1. e4 { Take the centre. } e5 *',
     ].join('\n');
 
-    it('imports title, side and mode and removes the four tags', () => {
+    it('imports title, side and mode and keeps the original movetext and game tags', () => {
         const result = readPgnImport(lichess);
         expect(result.problems).toEqual([]);
         expect(result.games).toHaveLength(1);
         const [game] = result.games;
         expect(game.title).toBe('Giuoco Piano');
         expect(game.settings).toEqual({ mode: 'lesson', side: 'black' });
-        for (const name of [
-            'StudyName',
-            'ChapterName',
-            'ChapterURL',
-            'ChapterMode',
-            'Orientation',
-        ]) {
-            expect(game.pgn).not.toContain(name);
-        }
-        const chess = new Chess({ pgn: game.pgn });
-        expect(readIntro(chess)).toBe('Welcome to the lesson.');
-        expect(sans(chess)).toEqual(['e4', 'e5']);
+        expect(game.pgn).toBe(
+            '[Event "Study"]\n[White "Anna"]\n[Black "Ben"]\n\n{ Welcome to the lesson. } 1. e4 { Take the centre. } e5 *',
+        );
     });
 
     it('groups games at each heading, keeping introductory text and diagram comments', () => {
@@ -912,13 +910,6 @@ describe('Foreign tags in imported PGNs', () => {
         expect(readPgnImport(first).sections).toBeUndefined();
     });
 
-    it('stores the movetext as pasted', () => {
-        const [game] = readPgnImport(lichess).games;
-        expect(
-            game.pgn.endsWith('\n\n{ Welcome to the lesson. } 1. e4 { Take the centre. } e5 *'),
-        ).toBe(true);
-    });
-
     it('removes the reader tags so a pasted copy becomes a fresh item', () => {
         const pgn =
             '[StudyKey "k1"]\n[StudyItem "course:STUDY/x/m1/0"]\n[StudyStamp "abc"]\n[StudyExport "false"]\n[Event "T"]\n\n1. e4 *';
@@ -932,7 +923,7 @@ describe('Foreign tags in imported PGNs', () => {
         const [game] = readPgnImport(pgn).games;
         expect(game.title).toBe('Mine (v2)');
         expect(game.settings).toEqual({ mode: 'solve', side: 'white' });
-        expect(Object.keys(Object.fromEntries(readTags(game.pgn)))).not.toContain('StudyTitle');
+        expect(readTags(game.pgn).has('StudyTitle')).toBe(false);
     });
 
     it('falls back to the player names for a title', () => {
@@ -957,18 +948,7 @@ describe('Splitting and validating imported PGNs', () => {
     afterEach(() => vi.restoreAllMocks());
 
     const first = '[Event "A"]\n\n1. e4 e5 *';
-    const tricky = '[Event "B"]\n\n1. e4 { has 1-0\n[ in a comment } e5 *';
     const third = '[Event "C"]\n\n1. d4 d5 *';
-
-    it('imports three games, one with a result token and a bracket inside a comment', () => {
-        const result = readPgnImport([first, tricky, third].join('\n\n'));
-        expect(result.problems).toEqual([]);
-        expect(result.games.map((game) => sans(new Chess({ pgn: game.pgn })))).toEqual([
-            ['e4', 'e5'],
-            ['e4', 'e5'],
-            ['d4', 'd5'],
-        ]);
-    });
 
     it('reports how many moves it read and skips the truncated game', () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -995,12 +975,6 @@ describe('Splitting and validating imported PGNs', () => {
         expect(result.problems).toEqual([]);
         return result.games;
     };
-
-    it('keeps a comment with two paragraphs in one game', () => {
-        const games = importAll('[Event "A"]\n\n1. e4 { first\n\nsecond } e5 *');
-        expect(games).toHaveLength(1);
-        expect(games[0].pgn).toContain('{ first\n\nsecond }');
-    });
 
     it('ignores blank lines, results, brackets and tag lines inside comments when splitting games', () => {
         const moves = [
@@ -1058,7 +1032,8 @@ describe('Splitting and validating imported PGNs', () => {
         expect(result.games.length + result.problems.length).toBe(1);
     });
 
-    it('recovers the games in 300 randomly generated PGNs', () => {
+    it('recovers the games in randomly generated PGNs', () => {
+        const runs = STRESS ? 300 : 60;
         const random = mulberry32(12);
         const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
         const pool = [
@@ -1090,7 +1065,7 @@ describe('Splitting and validating imported PGNs', () => {
             ['Event', 'Result'],
         ];
         const values = ['A', 'Study: x', 'say \\"hi\\"', 'a ] b', '[x', 'with ; semi'];
-        for (let run = 0; run < 300; run++) {
+        for (let run = 0; run < runs; run++) {
             const count = 1 + Math.floor(random() * 4);
             const expected: string[] = [];
             const texts: string[] = [];

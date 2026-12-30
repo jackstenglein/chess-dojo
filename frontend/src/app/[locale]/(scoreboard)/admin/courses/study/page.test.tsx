@@ -103,7 +103,7 @@ function orderedNames() {
     return screen
         .getAllByRole('row')
         .slice(1)
-        .map((element) => within(element).getAllByRole('gridcell')[0].textContent);
+        .map((element) => element.querySelector('[role="gridcell"]')?.textContent);
 }
 
 function row(name: string) {
@@ -114,7 +114,7 @@ function row(name: string) {
 
 function select(label: string, option: string) {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
-    fireEvent.click(screen.getByRole('option', { name: option }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByText(option));
 }
 
 describe('Study course administration', () => {
@@ -191,7 +191,7 @@ describe('Study course administration', () => {
         expect(row('Bravo').getByRole('link', { name: 'Manage' })).toBeVisible();
     });
 
-    it('orders courses by their first task in the selected cohort and fetches tasks once', async () => {
+    it('orders courses by their first task in the selected cohort', async () => {
         api.listRequirements.mockResolvedValue([
             task(
                 'later',
@@ -202,11 +202,7 @@ describe('Study course administration', () => {
             ),
             task('early', 'Early training', { '1100-1200': 0 }, ['draft'], '1'),
         ]);
-        renderWithIntl(
-            <StrictMode>
-                <StudyCoursesPage />
-            </StrictMode>,
-        );
+        renderWithIntl(<StudyCoursesPage />);
         await screen.findByText('Lesson');
         fireEvent.click(screen.getByRole('columnheader', { name: /^Name/ }));
         select('Cohort', '900-1000');
@@ -217,6 +213,16 @@ describe('Study course administration', () => {
         expect(orderedNames()).toEqual(['Alpha', 'Bravo']);
         expect(row('Alpha').getByText('Workbook through 4')).toBeVisible();
         expect(row('Alpha').getByText('Early training')).toBeVisible();
+        expect(api.listRequirements).toHaveBeenCalledOnce();
+    });
+
+    it('fetches assignments once across tab changes in StrictMode', async () => {
+        renderWithIntl(
+            <StrictMode>
+                <StudyCoursesPage />
+            </StrictMode>,
+        );
+        await screen.findByText('Lesson');
         fireEvent.click(screen.getByRole('tab', { name: 'Member courses' }));
         expect(screen.queryByRole('combobox', { name: 'Cohort' })).toBeNull();
         fireEvent.click(screen.getByRole('tab', { name: 'Dojo courses' }));
@@ -348,11 +354,6 @@ describe('Study course administration', () => {
         const header = screen.getByRole('columnheader', { name: 'Chapters' });
         fireEvent.click(header);
         await waitFor(() => expect(header).toHaveAttribute('aria-sort', 'ascending'));
-        const orderedNames = () =>
-            screen
-                .getAllByRole('row')
-                .slice(1)
-                .map((element) => within(element).getByText(/^(Alpha|Bravo)$/).textContent);
         expect(orderedNames()).toEqual(['Bravo', 'Alpha']);
         fireEvent.click(header);
         await waitFor(() => expect(orderedNames()).toEqual(['Alpha', 'Bravo']));

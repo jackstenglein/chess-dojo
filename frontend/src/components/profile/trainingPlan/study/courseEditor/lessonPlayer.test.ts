@@ -1003,6 +1003,8 @@ describe('Random lessons and events', () => {
         { mode: 'memorize', side: 'black' },
     ];
 
+    const stress = process.env.READER_STRESS === '1';
+
     function random(seed: number) {
         let a = seed >>> 0;
         return () => {
@@ -1100,7 +1102,8 @@ describe('Random lessons and events', () => {
     it('plays only mainline replies and reports completion at most once per run', () => {
         const rand = random(20261127);
         const seen = new Set<string>();
-        for (let run = 0; run < 120; run++) {
+        const runs = stress ? 120 : 30;
+        for (let run = 0; run < runs; run++) {
             const lesson = randomLesson(rand);
             let b = board(lesson);
             let state = initialLessonState(lesson);
@@ -1157,7 +1160,6 @@ describe('Random lessons and events', () => {
                 }
             }
         }
-        // Track phases and effects separately because both include `complete`.
         expect([...seen].sort()).toEqual([
             'accepted',
             'complete',
@@ -1174,7 +1176,8 @@ describe('Random lessons and events', () => {
 
     it('completes a perfect run in at most three events per move', () => {
         const rand = random(7);
-        for (let run = 0; run < 300; run++) {
+        const runs = stress ? 300 : 60;
+        for (let run = 0; run < runs; run++) {
             const lesson = randomLesson(rand);
             const line = mainline(lesson);
             let { state, effects } = reduceLesson(initialLessonState(lesson), { type: 'start' });

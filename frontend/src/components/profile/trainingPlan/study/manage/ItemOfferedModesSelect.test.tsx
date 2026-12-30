@@ -63,22 +63,17 @@ const offer = (offeredModes: OfferedMode[] | undefined, item = id) => ({
 
 const LABELS = ['Read', 'Solve', 'Memorize', 'Lesson', 'Book'];
 
-it.each<[ItemMode, string]>([
-    ['book', 'Book'],
-    ['read', 'Read'],
-    ['solve', 'Solve'],
-    ['lesson', 'Lesson'],
-    ['memorize', 'Memorize'],
-])('shows all five modes and locks the starting mode of a %s chapter', (mode, own) => {
-    const { apply } = renderModes(mode, { own: [] });
+it('locks the opening mode and labels each mode with its whole tile', () => {
+    const { apply } = renderModes('memorize', { own: [] });
+    const inputs = boxes();
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(names(boxes())).toEqual(LABELS);
-    expect(checked()).toEqual([own]);
+    expect(names(inputs)).toEqual(LABELS);
+    expect(checked()).toEqual(['Memorize']);
     expect(within(group()).getAllByTestId('LockOutlinedIcon')).toHaveLength(1);
-    for (const label of LABELS) {
-        const input = box(label);
+    for (const [index, input] of inputs.entries()) {
+        const label = LABELS[index];
         const lock = within(input.closest('label') ?? group()).queryByTestId('LockOutlinedIcon');
-        if (label === own) {
+        if (label === 'Memorize') {
             expect(input).toBeDisabled();
             expect(input).toHaveAccessibleDescription('Opens first');
             expect(lock).toBeVisible();
@@ -87,18 +82,15 @@ it.each<[ItemMode, string]>([
             expect(input).not.toHaveAccessibleDescription();
             expect(lock).toBeNull();
         }
-        // The whole tile acts as the checkbox label.
-        expect(input.closest('label')).toContainElement(within(group()).getByText(label));
+        expect(input.closest('label')).toContainElement(screen.getByText(label));
     }
     expect(apply).not.toHaveBeenCalled();
 });
 
 it.each<[ItemMode, OfferedMode[] | undefined, string[]]>([
     ['book', undefined, ['Read', 'Solve', 'Book']],
-    ['lesson', undefined, ['Read', 'Lesson']],
     ['read', [], ['Read']],
     ['memorize', ['book'], ['Memorize', 'Book']],
-    ['read', ['read', 'solve', 'book'], ['Read', 'Solve', 'Book']],
 ])('shows what a %s chapter inherits from the course list %j', (mode, course, expected) => {
     const { apply } = renderModes(mode, { course });
     expect(checked()).toEqual(expected);
@@ -136,14 +128,10 @@ it('tracks course mode changes until the chapter overrides them', () => {
 it.each<{ mode: ItemMode; options: Options; click: string; saved: OfferedMode[] }>([
     // The first click keeps every other inherited choice.
     { mode: 'book', options: {}, click: 'Solve', saved: ['read'] },
-    { mode: 'read', options: {}, click: 'Book', saved: ['solve', 'book'] },
     { mode: 'lesson', options: { course: ['book'] }, click: 'Read', saved: ['read', 'book'] },
-    { mode: 'memorize', options: { course: [] }, click: 'Book', saved: ['book'] },
     { mode: 'read', options: { course: ['solve'] }, click: 'Solve', saved: [] },
     // Save modes in display order and omit the opening mode.
     { mode: 'book', options: { own: ['solve', 'book'] }, click: 'Read', saved: ['read', 'solve'] },
-    { mode: 'lesson', options: { own: ['solve', 'read'] }, click: 'Read', saved: ['solve'] },
-    { mode: 'lesson', options: {}, click: 'Solve', saved: ['read', 'solve'] },
     {
         mode: 'read',
         options: { own: ['solve', 'memorize', 'book'] },

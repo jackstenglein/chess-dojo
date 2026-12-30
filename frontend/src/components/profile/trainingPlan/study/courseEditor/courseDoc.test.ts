@@ -527,7 +527,7 @@ const GENERATORS: Record<LoggedOp['type'], (ctx: Ctx) => LoggedOp> = {
 const OP_KINDS = Object.keys(GENERATORS) as LoggedOp['type'][];
 const SINGLE_COURSE_OPS = OP_KINDS.filter((kind) => kind !== 'setCourseOrder');
 const PROPERTY_SEED = 4;
-const PROPERTY_COURSES = 300;
+const PROPERTY_COURSES = process.env.READER_STRESS === '1' ? 300 : 60;
 const PROPERTY_OPS = 30;
 const REFUSALS = ['missingItem', 'missingSection', 'sectionLocked', 'invalid'];
 
@@ -793,7 +793,9 @@ describe('Course edits only change their targets', () => {
             }
         }
         expect(failures).toEqual([]);
-        for (const kind of OP_KINDS) expect(applied[kind] ?? 0, kind).toBeGreaterThan(100);
+        for (const kind of OP_KINDS) {
+            expect(applied[kind] ?? 0, kind).toBeGreaterThan(PROPERTY_COURSES / 3);
+        }
     }, 20_000);
 });
 

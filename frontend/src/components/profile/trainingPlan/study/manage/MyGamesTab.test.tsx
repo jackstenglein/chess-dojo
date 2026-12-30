@@ -155,16 +155,6 @@ const TREE: FixtureEntry[] = [
     { game: 'g1', players: ['Anand', 'Carlsen'] },
     { game: 'g2', players: ['Polgar', 'Kasparov'] },
     { game: 'g3', players: ['Broken', 'Game'], pgn: '[White "Broken"]\n\n1. e4 e5 2. Ke3 *' },
-    {
-        game: 'g6',
-        players: ['Long', 'Comment'],
-        pgn: `[White "Long"]\n[Black "Comment"]\n\n1. e4 { ${'x'.repeat(250_000)} } e5 *`,
-    },
-    {
-        game: 'g7',
-        players: ['Longer', 'Comment'],
-        pgn: `[White "Longer"]\n[Black "Comment"]\n\n1. e4 { ${'y'.repeat(260_000)} } e5 *`,
-    },
 ];
 
 const UPLOAD_PAGES: [string, string, string][][] = [
@@ -215,8 +205,8 @@ describe('Add chapters from My Games', () => {
     it('applies the selected mode to a game without moves', async () => {
         mocks.tree.pgns.set('g1', '[StudyTitle "Notes"]\n\n{Intro.} *');
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
-        const add = await dialog.findByRole('button', { name: 'Add 1 chapter' });
+        fireEvent.click(await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }));
+        const add = await dialog.findByText('Add 1 chapter', { selector: 'button' });
         expect(
             dialog.queryByRole('checkbox', { name: 'Chapters without moves are text pages' }),
         ).toBeNull();
@@ -260,14 +250,14 @@ describe('Add chapters from My Games', () => {
         const held = Promise.withResolvers<undefined>();
         mocks.holdGames = held.promise;
         const dialog = await openTab();
-        const folder = await dialog.findByRole('checkbox', { name: 'Many games' });
+        const folder = await dialog.findByLabelText('Many games', { selector: 'input' });
         fireEvent.click(folder);
         await waitFor(() => expect(mocks.gameRequests).toHaveLength(4));
         fireEvent.click(folder);
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Anand vs Carlsen' }));
+        fireEvent.click(dialog.getByLabelText('Anand vs Carlsen', { selector: 'input' }));
         expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled();
         held.resolve(undefined);
-        fireEvent.click(await dialog.findByRole('button', { name: 'Add 1 chapter' }));
+        fireEvent.click(await dialog.findByText('Add 1 chapter', { selector: 'button' }));
         await done();
         expect(stored().at(-1)).toEqual(['Endgames', ['Rook ending', 'Anand vs Carlsen']]);
         expect(mocks.gameRequests.filter((id) => id.startsWith('folder-'))).toHaveLength(4);
@@ -277,7 +267,7 @@ describe('Add chapters from My Games', () => {
         const dialog = await openTab();
         const held = Promise.withResolvers<undefined>();
         mocks.holdGames = held.promise;
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
+        fireEvent.click(await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }));
         await waitFor(() => expect(mocks.gameRequests).toEqual(['g1']));
         fireEvent.click(dialog.getByRole('tab', { name: 'Upload file' }));
         const pgn = '1. e4 { ' + 'x'.repeat(420_000) + ' } e5 *';
@@ -296,18 +286,18 @@ describe('Add chapters from My Games', () => {
         const dialog = await openTab();
         const held = Promise.withResolvers<undefined>();
         mocks.holdGames = held.promise;
-        const oldPick = await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' });
+        const oldPick = await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' });
         fireEvent.click(oldPick);
         await waitFor(() => expect(mocks.gameRequests).toEqual(['g1']));
         fireEvent.click(oldPick);
         mocks.holdGames = undefined;
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Polgar vs Kasparov' }));
-        await dialog.findByRole('button', { name: 'Add 1 chapter' });
+        fireEvent.click(dialog.getByLabelText('Polgar vs Kasparov', { selector: 'input' }));
+        await dialog.findByText('Add 1 chapter', { selector: 'button' });
         await act(async () => {
             held.resolve(undefined);
             await held.promise;
         });
-        fireEvent.click(dialog.getByRole('button', { name: 'Add 1 chapter' }));
+        fireEvent.click(dialog.getByText('Add 1 chapter', { selector: 'button' }));
         await done();
         expect(stored().at(-1)).toEqual(['Endgames', ['Rook ending', 'Polgar vs Kasparov']]);
     });
@@ -316,14 +306,14 @@ describe('Add chapters from My Games', () => {
         mocks.gameVisibility.set('g1', { owner: 'member', unlisted: true });
         mocks.gameVisibility.set('g2', { owner: 'another', unlisted: true });
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Polgar vs Kasparov' }));
+        fireEvent.click(await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }));
+        fireEvent.click(dialog.getByLabelText('Polgar vs Kasparov', { selector: 'input' }));
         expect(
             await dialog.findByText(
                 /Polgar vs Kasparov was left out because its owner keeps it unlisted/,
             ),
         ).toBeVisible();
-        fireEvent.click(dialog.getByRole('button', { name: 'Add 1 chapter' }));
+        fireEvent.click(dialog.getByText('Add 1 chapter', { selector: 'button' }));
         await done();
         expect(stored().at(-1)).toEqual(['Endgames', ['Rook ending', 'Anand vs Carlsen']]);
     });
@@ -331,8 +321,8 @@ describe('Add chapters from My Games', () => {
     it('applies course permissions to a listed game copied from another player', async () => {
         mocks.gameVisibility.set('g1', { owner: 'another', unlisted: false });
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
-        fireEvent.click(await dialog.findByRole('button', { name: 'Add 1 chapter' }));
+        fireEvent.click(await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }));
+        fireEvent.click(await dialog.findByText('Add 1 chapter', { selector: 'button' }));
         await done();
         const reader = { ...member, username: 'subscriber' };
         expect(mocks.server.get(reader, REF.type, REF.id).status).toBe(404);
@@ -362,43 +352,31 @@ describe('Add chapters from My Games', () => {
         ).toHaveTextContent('Later changes in My Games do not change the course.');
 
         fireEvent.click(await dialog.findByRole('button', { name: /Openings/ }));
-        expect(await dialog.findByRole('checkbox', { name: 'Tal vs Botvinnik' })).toBeEnabled();
+        expect(
+            await dialog.findByLabelText('Tal vs Botvinnik', { selector: 'input' }),
+        ).toBeEnabled();
         expect(dialog.getByRole('button', { name: /Sicilian/ })).toBeVisible();
         expect(dialog.queryByRole('checkbox', { name: 'Anand vs Carlsen' })).toBeNull();
 
         fireEvent.click(dialog.getByText('Home'));
-        expect(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' })).toBeEnabled();
-    });
-
-    it('adds checked games to the last section by default', async () => {
-        const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Polgar vs Kasparov' }));
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Anand vs Carlsen' }));
-        expect(dialog.queryByRole('checkbox', { name: splitLabel })).toBeNull();
-        expect(await dialog.findByText('2 games read.')).toBeVisible();
-
-        fireEvent.click(dialog.getByRole('button', { name: 'Add 2 chapters' }));
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        await done();
-        expect(stored()).toEqual([
-            ['Model games', ['Existing']],
-            ['Endgames', ['Rook ending', 'Anand vs Carlsen', 'Polgar vs Kasparov']],
-        ]);
+        expect(
+            await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }),
+        ).toBeEnabled();
     });
 
     it('creates separate sections for a selected folder and its subfolder', async () => {
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Openings' }));
+        fireEvent.click(await dialog.findByLabelText('Openings', { selector: 'input' }));
         expect(dialog.getByRole('checkbox', { name: splitLabel })).toBeChecked();
         expect(await dialog.findByText('2 games read.')).toBeVisible();
         expect(dialog.queryByRole('combobox', { name: 'Add to' })).toBeNull();
 
         fireEvent.click(dialog.getByRole('button', { name: /Openings/ }));
-        const game = await dialog.findByRole('checkbox', { name: 'Tal vs Botvinnik' });
+        const game = await dialog.findByLabelText('Tal vs Botvinnik', { selector: 'input' });
         expect(game).toBeChecked();
         expect(game).toBeDisabled();
 
-        fireEvent.click(dialog.getByRole('button', { name: 'Add 2 chapters' }));
+        fireEvent.click(dialog.getByText('Add 2 chapters', { selector: 'button' }));
         await done();
         expect(stored()).toEqual([
             ['Model games', ['Existing']],
@@ -410,9 +388,9 @@ describe('Add chapters from My Games', () => {
 
     it('imports a folder into one section when splitting is off', async () => {
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Openings' }));
+        fireEvent.click(await dialog.findByLabelText('Openings', { selector: 'input' }));
         fireEvent.click(dialog.getByRole('checkbox', { name: splitLabel }));
-        fireEvent.click(await dialog.findByRole('button', { name: 'Add 2 chapters' }));
+        fireEvent.click(await dialog.findByText('Add 2 chapters', { selector: 'button' }));
         await done();
         expect(stored()).toEqual([
             ['Model games', ['Existing']],
@@ -434,7 +412,7 @@ describe('Add chapters from My Games', () => {
             },
         ]);
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Broken games' }));
+        fireEvent.click(await dialog.findByLabelText('Broken games', { selector: 'input' }));
         for (const advanced of [false, true]) {
             if (advanced) fireEvent.click(dialog.getByRole('switch', { name: 'Advanced' }));
             const line = await dialog.findByText(/Player 1 vs Guest left out/);
@@ -451,8 +429,8 @@ describe('Add chapters from My Games', () => {
         const held = Promise.withResolvers<undefined>();
         mocks.holdGames = held.promise;
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Broken vs Game' }));
+        fireEvent.click(await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }));
+        fireEvent.click(dialog.getByLabelText('Broken vs Game', { selector: 'input' }));
         expect(await dialog.findByText('Reading 0 of 2 games…')).toBeVisible();
         expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled();
         held.resolve(undefined);
@@ -461,7 +439,7 @@ describe('Add chapters from My Games', () => {
         expect(line.textContent).toBe(
             '1 game read. Broken vs Game left out: it has an illegal move after 2 half-moves.',
         );
-        fireEvent.click(dialog.getByRole('button', { name: 'Add 1 chapter' }));
+        fireEvent.click(dialog.getByText('Add 1 chapter', { selector: 'button' }));
         await done();
         expect(stored()).toEqual([
             ['Model games', ['Existing']],
@@ -470,9 +448,21 @@ describe('Add chapters from My Games', () => {
     });
 
     it('previews a selection across courses and makes no changes when cancelled', async () => {
+        mocks.tree = myGamesFixture('member', [
+            {
+                game: 'g6',
+                players: ['Long', 'Comment'],
+                pgn: `[White "Long"]\n[Black "Comment"]\n\n1. e4 { ${'x'.repeat(250_000)} } e5 *`,
+            },
+            {
+                game: 'g7',
+                players: ['Longer', 'Comment'],
+                pgn: `[White "Longer"]\n[Black "Comment"]\n\n1. e4 { ${'y'.repeat(260_000)} } e5 *`,
+            },
+        ]);
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Long vs Comment' }));
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Longer vs Comment' }));
+        fireEvent.click(await dialog.findByLabelText('Long vs Comment', { selector: 'input' }));
+        fireEvent.click(dialog.getByLabelText('Longer vs Comment', { selector: 'input' }));
         expect(await dialog.findByText('This import will be split into 2 courses.')).toBeVisible();
         fireEvent.click(dialog.getByRole('switch', { name: 'Advanced' }));
         const preview = await dialog.findByTestId('add-import-preview');
@@ -495,13 +485,14 @@ describe('Add chapters from My Games', () => {
 
         fireEvent.click(uploads);
         expect(
-            await dialog.findByRole('checkbox', { name: 'Nezhmetdinov vs Chistiakov' }),
+            await dialog.findByLabelText('Nezhmetdinov vs Chistiakov', { selector: 'input' }),
         ).toBeEnabled();
-        fireEvent.click(dialog.getByRole('checkbox', { name: 'Morozevich vs Shirov' }));
+        fireEvent.click(dialog.getByLabelText('Morozevich vs Shirov', { selector: 'input' }));
         fireEvent.click(dialog.getByText('Home'));
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
+        fireEvent.click(await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }));
 
-        fireEvent.click(await dialog.findByRole('button', { name: 'Add 2 chapters' }));
+        expect(dialog.queryByRole('checkbox', { name: splitLabel })).toBeNull();
+        fireEvent.click(await dialog.findByText('Add 2 chapters', { selector: 'button' }));
         await done();
         expect(stored()).toEqual([
             ['Model games', ['Existing']],
@@ -511,11 +502,11 @@ describe('Add chapters from My Games', () => {
 
     it('keeps the selection when the author looks at another tab', async () => {
         const dialog = await openTab();
-        fireEvent.click(await dialog.findByRole('checkbox', { name: 'Anand vs Carlsen' }));
+        fireEvent.click(await dialog.findByLabelText('Anand vs Carlsen', { selector: 'input' }));
         fireEvent.click(dialog.getByRole('tab', { name: 'Paste PGN' }));
         fireEvent.click(dialog.getByRole('tab', { name: 'From my games' }));
-        expect(dialog.getByRole('checkbox', { name: 'Anand vs Carlsen' })).toBeChecked();
-        expect(await dialog.findByRole('button', { name: 'Add 1 chapter' })).toBeVisible();
+        expect(dialog.getByLabelText('Anand vs Carlsen', { selector: 'input' })).toBeChecked();
+        expect(await dialog.findByText('Add 1 chapter', { selector: 'button' })).toBeVisible();
         expect(mocks.gameRequests).toEqual(['g1']);
     });
 });

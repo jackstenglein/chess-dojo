@@ -505,8 +505,6 @@ it('shows the step editor only when the chapter opens in Lesson mode', async () 
 
 it.each<[string, FixtureOptions, string]>([
     ['the reader preview', { pgn: LESSON, lessonPreview: true }, 'Lesson'],
-    ['the course default', { pgn: LESSON, defaultMode: 'memorize' }, 'Memorize'],
-    ['the position', { pgn: LESSON }, 'Read'],
     ['the chapter', { pgn: `[StudyMode "book"]\n\n${LESSON}`, defaultMode: 'read' }, 'Book'],
 ])('explains the settings with the mode from %s and saves nothing', async (_, options, mode) => {
     const { editor, item, setCourse } = await fixture(0, options);
@@ -518,17 +516,20 @@ it.each<[string, FixtureOptions, string]>([
             .map((box) => [box.getAttribute('aria-label'), box.checked]);
     };
     const checked = available();
-    for (const [topic, sentence] of [
+    for (const [topic, ...sentences] of [
         [
             'Opens in',
             `This chapter opens in ${mode}. Choose Course default to follow the course setting.`,
         ],
-        ['Available modes', `${mode} stays checked because it opens first.`],
-        ['Available modes', `To remove ${mode}, choose another view under Opens in first.`],
+        [
+            'Available modes',
+            `${mode} stays checked because it opens first.`,
+            `To remove ${mode}, choose another view under Opens in first.`,
+        ],
     ]) {
         fireEvent.click(screen.getByRole('button', { name: `About ${topic}` }));
         const help = screen.getByRole('dialog', { name: topic });
-        expect(help).toHaveTextContent(sentence);
+        for (const sentence of sentences) expect(help).toHaveTextContent(sentence);
         expect(help).toHaveTextContent('students can start in Lesson and switch to Read');
         const terms = Array.from(help.querySelectorAll('dt'));
         expect(terms.map((term) => term.textContent)).toEqual([

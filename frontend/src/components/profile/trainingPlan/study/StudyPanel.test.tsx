@@ -301,27 +301,19 @@ describe('the edit button', () => {
         send: vi.fn(),
     };
 
-    it.each<[ItemPlan['mode'], PracticeStatus | undefined]>([
-        ['read', undefined],
-        ['solve', prompt],
-        ['memorize', prompt],
-        ['lesson', lesson],
-    ])('sits left of the settings in %s for editors only', (mode, status) => {
-        const current: CanonicalItem = { ...first, plan: { mode, side: 'white' } };
+    it.each<[ItemPlan['mode'], PracticeStatus | undefined, CanonicalItem['offeredModes']]>([
+        ['read', undefined, undefined],
+        ['solve', prompt, []],
+        ['memorize', prompt, ['read', 'solve', 'book']],
+        ['lesson', lesson, undefined],
+    ])('sits left of the settings in %s for editors only', (mode, status, offeredModes) => {
+        const current: CanonicalItem = { ...first, plan: { mode, side: 'white' }, offeredModes };
         const onEditChapter = vi.fn();
         const { rerender } = renderPanel({ current, status, onEditChapter });
-        const variants: Partial<StudyPanelProps>[] = [
-            {},
-            { current: { ...current, offeredModes: [] } },
-            { current: { ...current, offeredModes: ['read', 'solve', 'book'] } },
-            { session: undefined },
-        ];
-        for (const variant of variants) {
-            rerender(variant);
-            const buttons = within(screen.getByTestId('study-footer')).getAllByRole('button');
-            const settings = buttons.indexOf(screen.getByTestId('study-text-settings'));
-            expect(buttons[settings - 1]).toHaveAccessibleName('Edit chapter');
-        }
+        const buttons = within(screen.getByTestId('study-footer')).getAllByRole('button');
+        const settings = buttons.indexOf(screen.getByTestId('study-text-settings'));
+        expect(buttons[settings - 1]).toHaveAccessibleName('Edit chapter');
+        rerender({ session: undefined });
         fireEvent.click(screen.getByRole('button', { name: 'Edit chapter' }));
         expect(onEditChapter).toHaveBeenCalledOnce();
 

@@ -775,7 +775,7 @@ describe('board bindings and retries', () => {
         expect(chess.observers).toHaveLength(0);
     });
 
-    it('announces and saves the removal of the final board drawing', async () => {
+    it('autosaves board drawings and their removal without other edits', async () => {
         const fixture = setup();
         const { editor, sent } = await fixture.open(memberA);
         const chess = boardOf(editor, 'a');
@@ -783,7 +783,7 @@ describe('board bindings and retries', () => {
         chess.setDrawables(['Ge2e4'], ['Rd4'], lastMove(chess));
         await vi.advanceTimersByTimeAsync(300 + 2000);
         const drawn = itemOf(storedOutline(fixture.server), 'a').pgn;
-        expect(drawn).toContain('Ge2e4');
+        expect(drawn).toContain('[%cal Ge2e4]');
         expect(drawn).toContain('Rd4');
         chess.setDrawables([], [], lastMove(chess));
         expect(editor.getState().save.status).toBe('unsaved');
@@ -942,18 +942,6 @@ describe('the board', () => {
         await settleBoard();
 
         expect(movetext(itemOf(editor.getState().outline, 'a').pgn)).toBe('1. e4 e5 *');
-    });
-
-    it('saves a board drawing without other edits', async () => {
-        const fixture = setup();
-        const { editor } = await fixture.open(memberA);
-        const chess = boardOf(editor, 'a');
-        editor.bindBoard(id('a'), chess);
-
-        chess.setDrawables(['Ge2e4'], undefined, lastMove(chess));
-        await vi.advanceTimersByTimeAsync(300 + 2000);
-
-        expect(itemOf(storedOutline(fixture.server), 'a').pgn).toContain('[%cal Ge2e4]');
     });
 });
 
@@ -1431,15 +1419,9 @@ describe('two editors', () => {
         boardB.move('Bc4');
         await settleBoard();
         const conflict = await b.editor.flush();
-        return { fixture, a, b, conflict };
+        expect(conflict).toMatchObject({ status: 'conflict', report: { overwritten: ['a'] } });
+        return { fixture, b };
     }
-
-    it('asks which board edits to keep when both editors change the same item', async () => {
-        const { conflict } = await sameItemOnTwoBoards();
-
-        expect(conflict.status).toBe('conflict');
-        expect(conflict.status === 'conflict' && conflict.report.overwritten).toEqual(['a']);
-    });
 
     it('takeTheirs shows the stored course and remounts the board', async () => {
         const { fixture, b } = await sameItemOnTwoBoards();

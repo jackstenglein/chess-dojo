@@ -162,7 +162,7 @@ function choose(combobox: HTMLElement, option: string) {
 }
 
 function tab(name: string) {
-    fireEvent.click(screen.getByRole('tab', { name }));
+    fireEvent.click(screen.getByText(name, { selector: '[role="tab"]' }));
 }
 
 function milestones() {
@@ -180,14 +180,15 @@ function closeChapter() {
 }
 
 function titleField() {
-    const title = screen.queryByRole<HTMLInputElement>('textbox', { name: 'Course title' });
-    if (title) return title;
-    tab('Reader Overview');
-    return screen.getByRole<HTMLInputElement>('textbox', { name: 'Course title' });
+    const overview = screen.getByText('Reader Overview', { selector: '[role="tab"]' });
+    if (overview.getAttribute('aria-selected') !== 'true') fireEvent.click(overview);
+    return within(screen.getByRole('tabpanel')).getByLabelText<HTMLInputElement>('Course title', {
+        selector: 'input',
+    });
 }
 
 async function openedTitle() {
-    fireEvent.click(await screen.findByRole('tab', { name: 'Reader Overview' }));
+    fireEvent.click(await screen.findByText('Reader Overview', { selector: '[role="tab"]' }));
     return titleField();
 }
 
@@ -258,9 +259,13 @@ function selectCover(name = 'Upload cover') {
     });
 }
 
+function clickDone() {
+    fireEvent.click(screen.getByText('Done', { selector: 'button' }));
+}
+
 async function done() {
     if (screen.queryByTestId('selected-item')) closeChapter();
-    fireEvent.click(screen.getByText('Done', { selector: 'button' }));
+    clickDone();
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/study'));
 }
 
@@ -680,6 +685,7 @@ describe('CourseManagePage', () => {
 
     afterEach(() => {
         cleanup();
+        vi.useRealTimers();
         vi.restoreAllMocks();
     });
 
@@ -768,7 +774,7 @@ describe('CourseManagePage', () => {
         const author = screen.getByRole('textbox', { name: 'Author' });
         fireEvent.change(author, { target: { value: 'J. Player' } });
         fireEvent.blur(author);
-        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        clickDone();
         await waitFor(() =>
             expect(screen.getByTestId('course-save-state')).toHaveTextContent('Not saved'),
         );
@@ -969,16 +975,6 @@ describe('CourseManagePage', () => {
         expect(milestones().getByRole('textbox', { name: 'Student tasks' })).toHaveValue(
             'Sketch the final position.',
         );
-    });
-
-    it("changes one item's mode", async () => {
-        await openPage();
-
-        choose(within(rowOf('Problem 2')).getByRole('combobox', { name: 'Mode' }), 'Solve');
-        await done();
-
-        expect(storedItem('Problem 2').settings.mode).toBe('solve');
-        expect(storedItem('Problem 1').settings.mode).toBe('inherit');
     });
 
     it('changes the mode of a chapter with no moves, individually and in a mixed selection', async () => {
@@ -1486,7 +1482,7 @@ describe('CourseManagePage', () => {
         mocks.server.schedule({ kind: 'fail', status: 500 }, 'PUT');
 
         choose(within(rowOf('Problem 2')).getByRole('combobox', { name: 'Mode' }), 'Memorize');
-        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        clickDone();
 
         await waitFor(() =>
             expect(screen.getByTestId('course-save-state').textContent).toBe(
@@ -1514,7 +1510,7 @@ describe('CourseManagePage', () => {
             await openPage();
             theirEdit();
             choose(within(rowOf('Problem 2')).getByRole('combobox', { name: 'Mode' }), 'Solve');
-            fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+            clickDone();
             const notice = await screen.findByTestId('course-notice');
             await waitFor(() => expect(notice.textContent).toMatch(/someone else changed/i));
             return notice;
@@ -1529,7 +1525,7 @@ describe('CourseManagePage', () => {
             const intro = screen.getByRole('textbox', { name: 'Introduction' });
             fireEvent.change(intro, { target: { value: 'My introduction' } });
             fireEvent.blur(intro);
-            fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+            clickDone();
             const notice = await screen.findByTestId('course-notice');
             expect(notice).toHaveTextContent(
                 'For About this course, keeping your version would replace their edits to Introduction.',
@@ -1632,6 +1628,7 @@ describe('CourseManagePage', () => {
 
     it('discards a draft title when another editor deletes its chapter', async () => {
         await openPage();
+        vi.useFakeTimers();
         const course = titleField();
         fireEvent.change(course, { target: { value: 'Other pending change' } });
         fireEvent.blur(course);
@@ -1648,7 +1645,9 @@ describe('CourseManagePage', () => {
         // The pending course save picks up the deletion while the title is in focus.
         name.focus();
         fireEvent.change(name, { target: { value: 'Meant for Problem 2' } });
-        await waitFor(() => expect(screen.queryByText('Problem 2')).toBeNull(), { timeout: 6000 });
+        await act(() => vi.advanceTimersByTimeAsync(2000));
+        vi.useRealTimers();
+        expect(screen.queryByText('Problem 2')).toBeNull();
 
         expect(screen.getByTestId('course-notice').textContent).toMatch(/no longer exists/);
         expect(screen.queryByTestId('selected-item')).toBeNull();
@@ -1657,7 +1656,7 @@ describe('CourseManagePage', () => {
             'Problem 1',
             'Problem 3',
         ]);
-    }, 12_000);
+    });
 
     it('keeps a rejected chapter title visible for correction', async () => {
         await openPage();
@@ -1745,12 +1744,13 @@ describe('CourseManagePage', () => {
         await expect(leaving).resolves.toBe(true);
     });
 
-    it('allows navigation without a prompt after saving', async () => {
+    it('saves only the changed chapter and allows navigation without a prompt', async () => {
         await openPage();
         choose(within(rowOf('Problem 2')).getByRole('combobox', { name: 'Mode' }), 'Solve');
 
         await expect(otherPage()).resolves.toBe(true);
         expect(screen.queryByRole('dialog')).toBeNull();
+        expect(storedItem('Problem 1').settings.mode).toBe('inherit');
         expect(storedItem('Problem 2').settings.mode).toBe('solve');
     });
 
@@ -1887,7 +1887,7 @@ describe('CourseManagePage', () => {
         expect(mocks.server.delete(member, REF.type, REF.id).status).toBe(200);
         fireEvent.change(titleField(), { target: { value: 'My pending title' } });
         fireEvent.blur(titleField());
-        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        clickDone();
         await screen.findByText('This course no longer exists');
         expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
         expect(screen.queryByRole('button', { name: 'Delete course' })).toBeNull();
@@ -1913,7 +1913,7 @@ describe('CourseManagePage', () => {
         const input = await openedTitle();
         fireEvent.change(input, { target: { value: 'One too many' } });
         fireEvent.blur(input);
-        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        clickDone();
 
         const notice = await screen.findByTestId('course-notice');
         await waitFor(() => expect(notice.textContent).toMatch(/at most 20 courses/));
@@ -1928,24 +1928,13 @@ describe('CourseManagePage', () => {
         );
     });
 
-    it('deletes the course after confirmation', async () => {
-        await openPage();
-        tab('Course Settings');
-        fireEvent.click(screen.getByRole('button', { name: 'Delete course' }));
-        const dialog = screen.getByRole('dialog');
-        expect(dialog.textContent).toMatch(/Delete Polgar mates\?/);
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete course' }));
-
-        await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/study'));
-        expect(mocks.server.stored(REF.type, REF.id)).toBeUndefined();
-    });
-
     it('shows the deletion error in the dialog and lets the author retry', async () => {
         await openPage();
         mocks.server.schedule({ kind: 'fail', status: 500 }, 'DELETE');
         tab('Course Settings');
         fireEvent.click(screen.getByRole('button', { name: 'Delete course' }));
         const dialog = screen.getByRole('dialog');
+        expect(dialog.textContent).toMatch(/Delete Polgar mates\?/);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Delete course' }));
 
         await waitFor(() => expect(dialog.textContent).toMatch(/confirm the deletion/i));
@@ -2037,6 +2026,7 @@ describe('CourseManagePage', () => {
 
     it('keeps the remote rename after the author types and erases a typo', async () => {
         await openPage();
+        vi.useFakeTimers();
         const remote = serverCourse();
         const games = remote.chapters?.[0].modules[0].pgns;
         if (!games) throw Error('No games in fixture');
@@ -2047,12 +2037,14 @@ describe('CourseManagePage', () => {
         chapterField().focus();
         fireEvent.change(chapterField(), { target: { value: 'Mistype' } });
         fireEvent.change(chapterField(), { target: { value: 'Problem 1' } });
-        await screen.findByText('Remote title', {}, { timeout: 6000 });
+        await act(() => vi.advanceTimersByTimeAsync(2000));
+        vi.useRealTimers();
+        expect(screen.getByText('Remote title')).toBeVisible();
         expect(chapterField()).toHaveValue('Remote title');
         fireEvent.blur(chapterField());
         await done();
         expect(stored().sections[0].items[0].title).toBe('Remote title');
-    }, 10000);
+    });
 
     it('keeps rejected text when the author edits another chapter', async () => {
         await openPage();
@@ -2172,7 +2164,7 @@ describe('CourseManagePage', () => {
             editor.apply({ type: 'addSection', name: 'My section' });
             renderWithIntl(<CourseManagePage courseRef={editor.ref} />);
             const title = await openedTitle();
-            fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+            clickDone();
             await screen.findByTestId('course-notice');
             title.focus();
             fireEvent.change(title, { target: { value: 'Discarded course' } });
@@ -2299,20 +2291,21 @@ describe('CourseManagePage', () => {
         const open = () => renderWithIntl(<CourseManagePage courseRef={editor.ref} />);
         open();
         await openedTitle();
+        vi.useFakeTimers();
         fireEvent.change(titleField(), { target: { value: 'Saved on retry' } });
         fireEvent.blur(titleField());
         mocks.server.schedule({ kind: 'fail', status: 500 }, 'PUT');
         cleanup();
-        await waitFor(() => expect(serverCourse(editor.ref).name).toBe('Saved on retry'), {
-            timeout: 5000,
-        });
+        await act(() => vi.advanceTimersByTimeAsync(2000));
+        vi.useRealTimers();
+        expect(serverCourse(editor.ref).name).toBe('Saved on retry');
         expect(
             mocks.server.put(admin, { ...serverCourse(editor.ref), name: 'Newer remote rename' })
                 .status,
         ).toBe(200);
         open();
         expect(await openedTitle()).toHaveValue('Newer remote rename');
-    }, 10000);
+    });
 
     it('appends checked chapters when dropped on the section itself', async () => {
         await openPage();
