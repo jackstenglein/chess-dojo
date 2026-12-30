@@ -1815,6 +1815,7 @@
         "updatedRequirement": "A mis à jour <strong>{name}</strong>",
         "dojoPointsGained": "+{count} points Dojo",
         "markedNotDone": "Marquée comme non faite",
+        "playedClassicalGames": "{count, plural, =1 {A joué une partie classique} other {A joué # parties classiques}}",
         "dojoPoints": "Dojo Points :",
         "totalTime": "Temps total :",
         "customTask": "Tâche personnalisée",
@@ -2257,7 +2258,7 @@
         "logGame": {
             "logGame": "Consigner la partie",
             "logged": "Consignée",
-            "loggedTime": "{time} consignées",
+            "gameLogged": "Partie consignée !",
             "alreadyLogged": "Cette partie est déjà consignée",
             "maybeLogged": "Vous avez déjà consigné une partie ce jour-là. En consigner une autre ?",
             "date": "Date",

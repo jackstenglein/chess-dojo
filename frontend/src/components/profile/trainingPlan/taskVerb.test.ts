@@ -50,6 +50,7 @@ describe('splitDisplayName', () => {
         ['Read Endgame Strategy, Shereshevsky', 'read', 'Endgame Strategy, Shereshevsky'],
         ['Spar White Repertoire', 'spar', 'Spar White Repertoire'],
         ['Review With a Coach', 'review', 'Review With a Coach'],
+        ['Annotate Games', 'annotate', 'Annotate Games'],
     ])('%s', (name, verb, rest) => {
         expect(splitDisplayName(name)).toEqual({ verb, rest });
     });

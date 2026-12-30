@@ -12,17 +12,17 @@ describe('getGameDuration', () => {
             '1. e4 {[%clk 0:30:00]} e5 {[%clk 0:25:30]} 2. Nf3 {[%clk 0:20:30]} Nc6 {[%clk 0:16:00]}',
         );
         // White used 0:30 + 10:00, Black 5:00 + 10:00.
-        expect(getGameDuration(chess)).toEqual({ minutes: 26, complete: true });
+        expect(getGameDuration(chess)).toBe(26);
     });
 
     it('covers moves without a clock by the next clock', () => {
         const chess = game('1800', '1. e4 e5 2. Nf3 {[%clk 0:20:00]} Nc6 {[%clk 0:15:00]}');
-        expect(getGameDuration(chess)).toEqual({ minutes: 25, complete: true });
+        expect(getGameDuration(chess)).toBe(25);
     });
 
-    it('is incomplete if the clocks stop before the end', () => {
+    it('counts up to the last clock if the clocks stop before the end', () => {
         const chess = game('1800', '1. e4 {[%clk 0:20:00]} e5 {[%clk 0:20:00]} 2. Nf3 Nc6');
-        expect(getGameDuration(chess)).toEqual({ minutes: 20, complete: false });
+        expect(getGameDuration(chess)).toBe(20);
     });
 
     it('is unknown without clocks, without a time control or for correspondence games', () => {

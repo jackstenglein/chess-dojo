@@ -1815,6 +1815,7 @@
         "updatedRequirement": "Actualizó <strong>{name}</strong>",
         "dojoPointsGained": "+{count} puntos Dojo",
         "markedNotDone": "Marcada como no hecha",
+        "playedClassicalGames": "{count, plural, =1 {Jugó una partida clásica} other {Jugó # partidas clásicas}}",
         "dojoPoints": "Puntos Dojo:",
         "totalTime": "Tiempo total:",
         "customTask": "Tarea personalizada",
@@ -2257,7 +2258,7 @@
         "logGame": {
             "logGame": "Registrar partida",
             "logged": "Registrada",
-            "loggedTime": "{time} registrados",
+            "gameLogged": "¡Partida registrada!",
             "alreadyLogged": "Esta partida ya está registrada",
             "maybeLogged": "Ya registraste una partida ese día. ¿Registrar otra?",
             "date": "Fecha",

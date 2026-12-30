@@ -29,12 +29,15 @@ export function splitTaskVerb(name: string): { verb?: TaskVerb; rest: string } {
     };
 }
 
-/** Verbs that stay in a task's name, alongside their icon: "Review" and "Spar" read oddly without them. */
-const VERBS_KEPT_IN_NAME: TaskVerb[] = ['review', 'spar'];
+/**
+ * Verbs that stay in a task's name, alongside their icon, because the rest reads oddly without
+ * them: "Annotate Games" would be just "Games".
+ */
+const VERBS_KEPT_IN_NAME: TaskVerb[] = ['review', 'spar', 'annotate'];
 
 /**
  * Splits a task name for display: its verb, to show as an icon, and the name to
- * show beside it. Review and spar tasks keep their verb in the name, and reading
+ * show beside it. Review, spar and annotate tasks keep their verb in the name, and reading
  * a guide ("Read How to Find a Training Partner") is told apart from a book.
  * @param name The task's display name.
  */
