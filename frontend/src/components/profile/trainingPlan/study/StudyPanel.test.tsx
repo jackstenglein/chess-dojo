@@ -373,7 +373,7 @@ describe('StudyPanel in solve mode', () => {
         ],
         [
             'solve',
-            'Find the mate and play it on the board. The moves stay hidden until you solve it.',
+            'Find the best move. The full line stays hidden until you solve the position.',
             'Solve the position or give up to see the solution.',
         ],
     ] as const)(
@@ -425,6 +425,20 @@ describe('StudyPanel in solve mode', () => {
         expect(screen.queryByTestId('study-mark-next')).toBeNull();
         fireEvent.click(screen.getByTestId('study-mark-done'));
         expect(props.onMarkDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets students mark a position done when it has no saved solution', () => {
+        const { props } = renderPanel({
+            status: { kind: 'freePlay', toMove: 'black' },
+            solveReview: { kind: 'inline', pgn: '*', giveUp: vi.fn() },
+        });
+        expect(screen.getByTestId('study-mark-done')).toBeEnabled();
+        expect(screen.getByText('Black to move')).toBeVisible();
+        expect(screen.getByText(/no saved solution/i)).toBeVisible();
+        expect(screen.queryByTestId('study-give-up')).toBeNull();
+        expect(screen.queryByTestId('study-show-solution')).toBeNull();
+        fireEvent.click(screen.getByTestId('study-mark-done'));
+        expect(props.onMarkDone).toHaveBeenCalledOnce();
     });
 
     it('explains why a position without a student move cannot be solved', () => {

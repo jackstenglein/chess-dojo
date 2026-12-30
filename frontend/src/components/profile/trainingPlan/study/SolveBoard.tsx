@@ -14,6 +14,7 @@ import type { Side } from './courseEditor';
 
 export type SolveStatus =
     | { kind: 'empty' }
+    | { kind: 'freePlay'; toMove?: 'white' | 'black' }
     | { kind: 'prompt'; toMove: 'white' | 'black' }
     | { kind: 'wrong'; toMove: 'white' | 'black'; feedback?: string }
     | { kind: 'correct' }
@@ -36,7 +37,7 @@ const OPTIONAL_NAG_MAX = 140;
 
 /** Ignore moves during replies and takebacks. */
 interface Run {
-    phase: 'solving' | 'waiting' | 'complete' | 'givenUp' | 'empty';
+    phase: 'solving' | 'waiting' | 'complete' | 'givenUp' | 'empty' | 'freePlay';
     timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -59,10 +60,15 @@ function showPosition(board: BoardApi, chess: Chess, movable: boolean) {
     });
 }
 
-function lineEnds(chess: Chess): boolean {
+function freePlayStatus(chess: Chess): SolveStatus {
+    if (chess.isCheckmate() || chess.isStalemate()) return { kind: 'freePlay' };
+    return { kind: 'freePlay', toMove: toColor(chess) };
+}
+
+function lineEnds(chess: Chess, playBothSides: boolean): boolean {
     return (
         chess.lastMove() === chess.currentMove() ||
-        chess.hasNagInRange(OPTIONAL_NAG_MIN, OPTIONAL_NAG_MAX)
+        (!playBothSides && chess.hasNagInRange(OPTIONAL_NAG_MIN, OPTIONAL_NAG_MAX))
     );
 }
 
@@ -97,25 +103,36 @@ export function SolveBoard({ pgn, side, givenUp, onStatus, onComplete }: SolveBo
     const onInitialize = useCallback(
         (board: BoardApi, chess: Chess) => {
             chess.loadPgn(pgn);
+            const freePlay = !playBothSides && !chess.lastMove();
+            const tags = chess.header().tags;
+            // Without SetUp, seeking to the start ignores the diagram's FEN.
+            if (freePlay && tags.FEN && !tags.SetUp) chess.setHeader('SetUp', '1');
             chess.seek(null);
             const first = chess.nextMove();
             if (first && side !== 'both' && side !== toColor(chess)) {
                 chess.seek(first);
             }
-            const empty = lineEnds(chess);
-            run.current.phase = empty ? 'empty' : 'solving';
             board.set({
                 orientation: side === 'both' ? 'white' : side,
                 movable: { free: false },
                 premovable: { enabled: false },
             });
-            showPosition(board, chess, !empty);
             setBoard(board);
+            if (freePlay) {
+                chess.disableNullMoves = true;
+                run.current.phase = 'freePlay';
+                showPosition(board, chess, true);
+                callbacks.current.onStatus(freePlayStatus(chess));
+                return;
+            }
+            const empty = lineEnds(chess, playBothSides);
+            run.current.phase = empty ? 'empty' : 'solving';
+            showPosition(board, chess, !empty);
             callbacks.current.onStatus(
                 empty ? { kind: 'empty' } : { kind: 'prompt', toMove: toColor(chess) },
             );
         },
-        [pgn, side],
+        [pgn, side, playBothSides],
     );
 
     const complete = (board: BoardApi, chess: Chess) => {
@@ -130,9 +147,12 @@ export function SolveBoard({ pgn, side, givenUp, onStatus, onComplete }: SolveBo
         (board: BoardApi, chess: Chess, move: PrimitiveMove) => {
             const r = run.current;
             const candidate = { from: move.orig, to: move.dest, promotion: move.promotion };
-            if (r.phase === 'complete') {
+            if (r.phase === 'complete' || r.phase === 'freePlay') {
                 chess.move(candidate);
                 reconcile(chess, board);
+                if (r.phase === 'freePlay') {
+                    callbacks.current.onStatus(freePlayStatus(chess));
+                }
                 return;
             }
             if (r.phase !== 'solving') {
@@ -159,7 +179,7 @@ export function SolveBoard({ pgn, side, givenUp, onStatus, onComplete }: SolveBo
                 return;
             }
             chess.seek(chess.nextMove());
-            if (lineEnds(chess)) {
+            if (lineEnds(chess, playBothSides)) {
                 complete(board, chess);
                 return;
             }
@@ -186,7 +206,7 @@ export function SolveBoard({ pgn, side, givenUp, onStatus, onComplete }: SolveBo
                     chess.seek(reply);
                     board.move(reply.from, reply.to);
                     r.phase = 'solving';
-                    if (lineEnds(chess)) {
+                    if (lineEnds(chess, playBothSides)) {
                         complete(board, chess);
                         return;
                     }

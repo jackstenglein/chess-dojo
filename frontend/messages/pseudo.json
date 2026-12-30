@@ -5786,7 +5786,8 @@
         "solve": {
             "whiteToMove": "[T] White to move",
             "blackToMove": "[T] Black to move",
-            "prompt": "[T] Find the mate and play it on the board. The moves stay hidden until you solve it.",
+            "prompt": "[T] Find the best move. The full line stays hidden until you solve the position.",
+            "freePlay": "[T] This position has no saved solution. You can play both sides.",
             "showSolution": "[T] Show solution",
             "restrictedPrompt": "[T] Solve the position or give up to see the solution.",
             "giveUp": "[T] Give up",

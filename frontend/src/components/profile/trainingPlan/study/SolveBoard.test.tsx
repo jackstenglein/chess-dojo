@@ -200,7 +200,42 @@ describe('SolveBoard with a selected side', () => {
         expect(onComplete).toHaveBeenCalledTimes(1);
     });
 
-    it.each(['1. d4 *', '1. d4 $10 d5 *', '*'])(
+    it('plays from the supplied FEN even when a diagram omits SetUp', () => {
+        const fen = '8/8/8/8/8/3k4/8/3K4 b - - 0 37';
+        mount(`[FEN "${fen}"]\n\n*`);
+        expect(fake.current().fen).toBe(fen);
+        expect(movable().color).toBe('black');
+        expect(movable().dests?.get('d3')).toContain('e3');
+        play('d3', 'e3');
+        expect(fake.current().fen).toBe('8/8/8/8/8/4k3/8/3K4 w - - 1 38');
+        expect(movable().color).toBe('white');
+        expect(onComplete).not.toHaveBeenCalled();
+    });
+
+    it('lets students play both sides without a saved solution', () => {
+        mount(`[FEN "${START}"]\n[SetUp "1"]\n\n*`, 'black');
+        expect(fake.current().orientation).toBe('black');
+        expect(movable().color).toBe('white');
+        expect(movable().dests?.get('e2')).toContain('e6');
+        expect(movable().dests?.get('g1')).not.toContain('f7');
+        play('e2', 'e6');
+        expect(fake.current().fen).toBe(AFTER_QXE6);
+        expect(movable().color).toBe('black');
+        expect(movable().dests?.get('f7')).toContain('f8');
+        play('f7', 'f8');
+        expect(fake.current().fen).toBe(AFTER_KF8);
+        expect(statuses).toEqual([
+            { kind: 'freePlay', toMove: 'white' },
+            { kind: 'freePlay', toMove: 'black' },
+            { kind: 'freePlay', toMove: 'white' },
+        ]);
+        play('e6', 'f7');
+        expect(fake.current().fen).toBe(MATE);
+        expect(statuses.at(-1)).toEqual({ kind: 'freePlay' });
+        expect(onComplete).not.toHaveBeenCalled();
+    });
+
+    it.each(['1. d4 *', '1. d4 $10 d5 *'])(
         'does not prompt or award a solve without a move for Black in %s',
         (pgn) => {
             mount(pgn, 'black');
@@ -212,6 +247,22 @@ describe('SolveBoard with a selected side', () => {
 });
 
 describe('SolveBoard playing both sides', () => {
+    it('continues past evaluation symbols in Memorize', () => {
+        mount('1. e4 ± e5 $10 2. Nf3 *', 'both');
+        play('e2', 'e4');
+        expect(onComplete).not.toHaveBeenCalled();
+        play('e7', 'e5');
+        expect(onComplete).not.toHaveBeenCalled();
+        play('g1', 'f3');
+        expect(onComplete).toHaveBeenCalledOnce();
+    });
+
+    it('keeps Memorize inactive when there is no line to learn', () => {
+        mount('*', 'both');
+        expect(statuses).toEqual([{ kind: 'empty' }]);
+        expect(movable().color).toBeUndefined();
+    });
+
     it('reports correct, then complete, and nothing after two quick moves', async () => {
         mount('[Event "Line"]\n[Result "*"]\n\n1. e4 e5 *', 'both');
         expect(fake.current().orientation).toBe('white');

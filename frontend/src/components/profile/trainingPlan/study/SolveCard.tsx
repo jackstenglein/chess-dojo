@@ -64,11 +64,13 @@ export function SolveCard({ memorize, status, review }: SolveCardProps) {
             {status.kind === 'empty' && (
                 <Typography variant='body2'>{explorer('noMovesPlayed')}</Typography>
             )}
-            {status.kind === 'prompt' && (
+            {(status.kind === 'prompt' || status.kind === 'freePlay') && (
                 <>
-                    {toMoveLabel(status.toMove)}
+                    {status.toMove && toMoveLabel(status.toMove)}
                     <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                        {prompt(review.kind === 'inline' ? 'restrictedPrompt' : 'prompt')}
+                        {status.kind === 'freePlay'
+                            ? t('freePlay')
+                            : prompt(review.kind === 'inline' ? 'restrictedPrompt' : 'prompt')}
                     </Typography>
                 </>
             )}

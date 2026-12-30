@@ -140,7 +140,10 @@ export function StudyPanel({
     const undo = mark?.canUndo ? mark : undefined;
     const complete =
         status?.kind === 'lesson' ? status.state.phase === 'complete' : status?.kind === 'complete';
-    const doneDisabled = isDone || Boolean(mark?.saving) || (status !== undefined && !complete);
+    const doneDisabled =
+        isDone ||
+        Boolean(mark?.saving) ||
+        (status !== undefined && status.kind !== 'freePlay' && !complete);
 
     const footer = useRef<HTMLElement>(null);
     const portal = () =>
