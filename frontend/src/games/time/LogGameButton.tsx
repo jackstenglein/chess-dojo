@@ -6,7 +6,6 @@ import { SolitaireAfterPgnText } from '@/board/pgn/solitaire/SolitaireAfterPgnTe
 import { CLASSICAL_GAMES_TASK_ID } from '@/components/profile/trainingPlan/suggestedTasks';
 import useGame from '@/context/useGame';
 import { Game } from '@/database/game';
-import { formatTime } from '@/database/requirement';
 import { useIsInMyGames } from '@/hooks/useIsInMyGames';
 import { Chess } from '@jackstenglein/chess';
 import { Check, EventAvailable } from '@mui/icons-material';
@@ -45,11 +44,10 @@ export function GameAfterPgnText() {
 
 /**
  * Logs the game as played to the user's training plan, on the game's date and with the time
- * from its clocks. Asks for whichever of the two is unknown.
+ * from its clocks. Both are shown for confirmation before anything is logged.
  */
 export function LogGameButton({ game, chess }: { game: Game; chess: Chess }) {
     const t = useTranslations('games.logGame');
-    const tTime = useTranslations('common');
     const api = useApi();
     const request = useRequest<string>();
     const [logged, setLogged] = useState(false);
@@ -75,11 +73,7 @@ export function LogGameButton({ game, chess }: { game: Game; chess: Chess }) {
                         source: 'log_game',
                     });
                 }
-                request.onSuccess(
-                    result === 'logged'
-                        ? t('loggedTime', { time: formatTime(minutes, tTime) })
-                        : t('alreadyLogged'),
-                );
+                request.onSuccess(result === 'logged' ? t('gameLogged') : t('alreadyLogged'));
                 setLogged(true);
                 setDialog(undefined);
             })
@@ -87,13 +81,10 @@ export function LogGameButton({ game, chess }: { game: Game; chess: Chess }) {
     };
 
     const onClick = () => {
-        const date = getGameDate(chess.header().getRawValue('Date'));
-        const duration = getGameDuration(chess);
-        if (date && duration?.complete) {
-            onLog(date, duration.minutes);
-        } else {
-            setDialog({ date, minutes: duration?.minutes });
-        }
+        setDialog({
+            date: getGameDate(chess.header().getRawValue('Date')),
+            minutes: getGameDuration(chess),
+        });
     };
 
     return (

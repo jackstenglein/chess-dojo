@@ -1815,6 +1815,7 @@
         "updatedRequirement": "[T] Updated <strong>{name}</strong>",
         "dojoPointsGained": "[T] +{count} Dojo Points",
         "markedNotDone": "[T] Marked not done",
+        "playedClassicalGames": "[T] {count, plural, =1 {Played a Classical Game} other {Played # Classical Games}}",
         "dojoPoints": "[T] Dojo Points:",
         "totalTime": "[T] Total Time:",
         "customTask": "[T] Custom Task",
@@ -2257,7 +2258,7 @@
         "logGame": {
             "logGame": "[T] Log game",
             "logged": "[T] Logged",
-            "loggedTime": "[T] Logged {time}",
+            "gameLogged": "[T] Game Logged!",
             "alreadyLogged": "[T] This game is already logged",
             "maybeLogged": "[T] You already logged a game on this day. Log another?",
             "date": "[T] Date",

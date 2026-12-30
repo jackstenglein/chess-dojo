@@ -1,6 +1,7 @@
 import { useRequirement } from '@/api/cache/requirements';
 import { useAuth } from '@/auth/Auth';
 import { TACTICS_FORGER_TASK_ID } from '@/components/profile/trainingPlan/ForgerGoalDialog';
+import { CLASSICAL_GAMES_TASK_ID } from '@/components/profile/trainingPlan/suggestedTasks';
 import { TaskName } from '@/components/profile/trainingPlan/TaskName';
 import { getTaskUnit, singularUnit } from '@/components/profile/trainingPlan/taskUnit';
 import { TrainingPlanIcon } from '@/components/profile/trainingPlan/TrainingPlanIcon';
@@ -205,6 +206,16 @@ export function CompactNewsfeedItem({
     );
 }
 
+/** What the entry was logged on: its task's name, or that a classical game was played. */
+export function EntryName({ entry }: { entry: TimelineEntry }) {
+    const t = useTranslations('newsfeed');
+    const played = entry.newCount - entry.previousCount;
+    if (entry.requirementId === CLASSICAL_GAMES_TASK_ID && played > 0) {
+        return t('playedClassicalGames', { count: played });
+    }
+    return <TaskName name={entry.requirementName} iconColor='text.secondary' />;
+}
+
 /**
  * What the entry did to its task: the task, a bar showing where it now stands,
  * the change this entry made ("+5 exercises" or "Completed"), and the time logged.
@@ -298,7 +309,7 @@ function ProgressBody({ entry, simple }: { entry: TimelineEntry; simple?: boolea
                             sx={{ fontSize: '1.1rem', color }}
                         />
                         <Typography sx={{ fontWeight: 600, fontSize: '0.95rem', lineHeight: 1.3 }}>
-                            <TaskName name={entry.requirementName} iconColor='text.secondary' />
+                            <EntryName entry={entry} />
                         </Typography>
                     </Stack>
                 )}
@@ -367,7 +378,7 @@ function ProgressBody({ entry, simple }: { entry: TimelineEntry; simple?: boolea
                         />
                     }
                     color={color}
-                    title={<TaskName name={entry.requirementName} iconColor='text.secondary' />}
+                    title={<EntryName entry={entry} />}
                     subtitle={categoryName}
                     aside={
                         showBar && (

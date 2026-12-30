@@ -32,9 +32,13 @@ function renderButton(headers: string, moves: string) {
 beforeEach(() => logPlayedGame.mockReset().mockResolvedValue('logged'));
 afterEach(cleanup);
 
-it('logs in one click if the date and clocks are known', async () => {
+it('confirms the date and time before logging', async () => {
     renderButton('[Date "2026.12.20"]\n[TimeControl "1800"]', CLOCKS);
-    expect(await screen.findByText('Logged 25m')).toBeInTheDocument();
+    expect(logPlayedGame).not.toHaveBeenCalled();
+    expect(screen.getByRole('group', { name: 'Date' })).toHaveTextContent('12/20/2026');
+    expect(screen.getByLabelText('Minutes')).toHaveValue('25');
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }));
+    expect(await screen.findByText('Game Logged!')).toBeInTheDocument();
     expect(logPlayedGame).toHaveBeenCalledWith(expect.objectContaining({ minutes: 25 }));
     expect(screen.getByTestId('log-game-button')).toBeDisabled();
 });
@@ -45,7 +49,7 @@ it('asks for the time if there are no clocks', async () => {
     expect(screen.getByRole('button', { name: 'Log' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '90' } });
     fireEvent.click(screen.getByRole('button', { name: 'Log' }));
-    expect(await screen.findByText('Logged 1h 30m')).toBeInTheDocument();
+    expect(await screen.findByText('Game Logged!')).toBeInTheDocument();
 });
 
 it('asks for the date if it is incomplete', () => {
@@ -58,8 +62,9 @@ it('asks for the date if it is incomplete', () => {
 it('asks before logging a second game on the same day', async () => {
     logPlayedGame.mockResolvedValueOnce('maybeLogged');
     renderButton('[Date "2026.12.20"]\n[TimeControl "1800"]', CLOCKS);
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }));
     expect(await screen.findByText(/already logged a game on this day/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Log' }));
-    expect(await screen.findByText('Logged 25m')).toBeInTheDocument();
+    expect(await screen.findByText('Game Logged!')).toBeInTheDocument();
     expect(logPlayedGame).toHaveBeenLastCalledWith(expect.objectContaining({ force: true }));
 });

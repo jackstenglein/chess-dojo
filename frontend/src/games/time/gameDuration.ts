@@ -5,19 +5,13 @@ import { MIN_TIME_CONTROL } from '@jackstenglein/chess-dojo-common/src/ratings/c
 /** Longer than any game played in one sitting, so the clocks belong to a correspondence game. */
 const MAX_GAME_SECONDS = 12 * 60 * 60;
 
-export interface GameDuration {
-    /** The minutes used on both clocks. */
-    minutes: number;
-    /** Whether the clocks cover the game to its end. If not, minutes is only a lower bound. */
-    complete: boolean;
-}
-
 /**
  * Returns how long the game took, from the time used on both clocks.
  * @param chess The game to get the duration of.
- * @returns The duration, or undefined if the game has no time control or clock times.
+ * @returns The minutes, or undefined if the game has no time control or clock times. If the clocks
+ * stop before the end of the game, this is a lower bound.
  */
-export function getGameDuration(chess: Chess): GameDuration | undefined {
+export function getGameDuration(chess: Chess): number | undefined {
     const timeControl = chess.header().tags.TimeControl?.items?.[0];
     if (!timeControl?.seconds) {
         return undefined;
@@ -44,11 +38,7 @@ export function getGameDuration(chess: Chess): GameDuration | undefined {
         return undefined;
     }
 
-    return {
-        minutes: Math.max(1, Math.round(total / 60)),
-        // A move without a clock is covered by the player's next one, so the last of each will do.
-        complete: clocks.slice(-2).every((clock) => clock !== undefined),
-    };
+    return Math.max(1, Math.round(total / 60));
 }
 
 /** Returns whether the game's time control is known to be too short for a classical game. */
