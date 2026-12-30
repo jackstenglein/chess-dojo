@@ -89,7 +89,7 @@ export const FORGER_INTRO = {
     body: 'The Tactics Forger is the ChessDojo’s tactics trainer. It turns puzzles from real games into ladders you climb one set at a time, with a separate rating for opening, middlegame and endgame tactics. It comes with every ChessDojo membership and works on your phone, tablet or computer.',
     facts: [
         {
-            value: '130,000+',
+            value: '120,000+',
             label: 'Puzzles',
             detail: 'All from real games, rated by millions of Lichess solves.',
         },
@@ -267,7 +267,7 @@ export const COMPARISON = {
         {
             topic: 'When you finish',
             generic: 'The course ends',
-            forger: 'Over 130,000 puzzles, so there’s always a next set',
+            forger: 'Over 120,000 puzzles, so there’s always a next set',
         },
     ],
 };
