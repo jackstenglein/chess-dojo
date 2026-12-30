@@ -117,6 +117,8 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
     const { leftTabs, rightTabs } = useSidePanelTabs(availableSidePanelTabs);
 
     const { deviation, color: playedColor } = useOpeningDeviation(game);
+    const repertoireColor: OpeningColor =
+        playedColor ?? (game?.orientation === 'black' ? 'black' : 'white');
     const [addSheet, setAddSheet] = useState<{
         throughPly: number;
         previewSans: string[];
@@ -137,13 +139,13 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
                 setAddSheet({
                     throughPly,
                     previewSans,
-                    color: playedColor,
+                    color: repertoireColor,
                 });
             } catch {
                 // ignore parse errors
             }
         },
-        [game?.pgn, playedColor],
+        [game?.pgn, repertoireColor],
     );
 
     if (status === AuthStatus.Loading) {
