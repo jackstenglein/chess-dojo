@@ -40,9 +40,9 @@ import {
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useTimelineContext } from '../../activity/useTimeline';
-import { AnnotateGameButton } from '../AnnotateGame';
+import { AddNewGameButton, isAddGameTask } from '../AddNewGame';
 import { TaskTimerIconButton } from '../daily/TaskTimerIconButton';
-import { ANNOTATE_GAMES_TASK_ID, MINIMUM_TASKS } from '../suggestedTasks';
+import { MINIMUM_TASKS } from '../suggestedTasks';
 import { TaskDialog, TaskDialogView } from '../TaskDialog';
 
 interface FullTrainingPlanItemProps {
@@ -155,6 +155,16 @@ export const FullTrainingPlanItem = ({
     let requirementName = requirement.name.replaceAll('{{count}}', `${totalCount}`);
     if (requirement.scoreboardDisplay === ScoreboardDisplay.Checkbox && totalCount > 1) {
         requirementName += ` (${totalCount})`;
+    }
+
+    if (isCurrentUser && isAddGameTask(requirement.id)) {
+        UpdateElement = (
+            <AddNewGameButton
+                taskId={requirement.id}
+                variant='icon'
+                onLogManually={() => setTaskDialogView(TaskDialogView.Progress)}
+            />
+        );
     }
 
     if (blocker.isBlocked) {
@@ -306,11 +316,6 @@ export const FullTrainingPlanItem = ({
                                     {time}
                                 </Typography>
                             )}
-                            {isCurrentUser &&
-                                !blocker.isBlocked &&
-                                requirement.id === ANNOTATE_GAMES_TASK_ID && (
-                                    <AnnotateGameButton variant='icon' />
-                                )}
                             {UpdateElement}
 
                             {isCurrentUser && isPinnable(requirement) && (

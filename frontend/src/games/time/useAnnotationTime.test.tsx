@@ -1,5 +1,6 @@
 import { TimerContext } from '@/components/timer/TimerContext';
 import { Game } from '@/database/game';
+import { Chess } from '@jackstenglein/chess';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -9,22 +10,20 @@ import { useAnnotationTime } from './useAnnotationTime';
 const state = vi.hoisted(() => ({ inMyGames: true, running: false }));
 const user = vi.hoisted(() => ({ username: 'me' }));
 vi.mock('@/auth/Auth', () => ({ useAuth: () => ({ user }) }));
-vi.mock('@/hooks/useIsInMyGames', () => ({
-    useIsInMyGames: (_: unknown, enabled: boolean) => enabled && state.inMyGames,
-}));
 vi.mock('@/components/timer/TimerContext', async () => {
     const { createContext } = await import('react');
     return { TimerContext: createContext(null) };
 });
 vi.mock('./gameProgress', () => ({ getGameNotes: () => '' }));
 
-const game = { id: 'g', owner: 'me' } as Game;
+const game = { id: 'g', owner: 'me', createdAt: '2026-12-29' } as Game;
+const unlinked = new Chess({ pgn: '[TrainingLog "classical"]\n\n1. e4 *' });
 
-function start(g = game) {
+function start(g = game, chess?: Chess) {
     const wrapper = ({ children }: { children: ReactNode }) => (
         <TimerContext value={{ isRunning: state.running } as never}>{children}</TimerContext>
     );
-    return renderHook(() => useAnnotationTime(g), { wrapper });
+    return renderHook(() => useAnnotationTime(g, chess, state.inMyGames), { wrapper });
 }
 
 /** Moves the mouse every 10 seconds for the given number of minutes. */
@@ -76,12 +75,13 @@ it('leaves out time spent idle or with the tab hidden', () => {
 });
 
 it.each([
-    ['the game is not in My Games', () => (state.inMyGames = false), game],
-    ['the work timer is running', () => (state.running = true), game],
-    ['someone else owns the game', () => undefined, { ...game, owner: 'you' }],
-])('counts nothing if %s', (_, prepare, g) => {
+    ['the game is not in My Games', () => (state.inMyGames = false), game, undefined],
+    ['the game is not linked to the task', () => undefined, game, unlinked],
+    ['the work timer is running', () => (state.running = true), game, undefined],
+    ['someone else owns the game', () => undefined, { ...game, owner: 'you' }, undefined],
+])('counts nothing if %s', (_, prepare, g, chess) => {
     prepare();
-    const { result, unmount } = start(g);
+    const { result, unmount } = start(g, chess);
     result.current();
     work(2);
     unmount();

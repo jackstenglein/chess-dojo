@@ -13,8 +13,9 @@ import { GameMoveButtonExtras } from '@/components/games/view/GameMoveButtonExtr
 import { GameContext } from '@/context/useGame';
 import { Game } from '@/database/game';
 import { mergeSuggestedVariations } from '@/games/mergeSuggestedVariations';
-import { GameAfterPgnText } from '@/games/time/LogGameButton';
 import { observeAnnotations, useAnnotationTime } from '@/games/time/useAnnotationTime';
+import { usePlayedGame } from '@/games/time/usePlayedGame';
+import { useIsInMyGames } from '@/hooks/useIsInMyGames';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
 import { logger } from '@/logging/logger';
@@ -99,7 +100,12 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
     // Use currentGame to keep the board visible while switching games
     const game = currentGame ?? request.data;
     const isOwner = game?.owner === user?.username;
-    const onAnnotate = useAnnotationTime(game);
+    const isInMyGames = useIsInMyGames(game, Boolean(user) && isOwner);
+    // The board of the previous game stays until the next one is ready.
+    const [board, setBoard] = useState<{ chess: Chess; gameId?: string }>();
+    const chess = board?.gameId === game?.id ? board?.chess : undefined;
+    const onAnnotate = useAnnotationTime(game, chess, isInMyGames);
+    usePlayedGame(game, chess, isInMyGames);
     const availableSidePanelTabs = [
         ...(user ? [DefaultUnderboardTab.Directories] : []),
         DefaultUnderboardTab.PgnText,
@@ -189,6 +195,7 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
     };
 
     const onInitialize = (_: BoardApi, chess: Chess) => {
+        setBoard({ chess, gameId: game?.id });
         if (isOwner) {
             observeAnnotations(chess, onAnnotate);
         }
@@ -244,7 +251,6 @@ const GamePage = ({ cohort: initialCohort, id: initialId }: { cohort: string; id
                         showElapsedMoveTimes
                         slots={{
                             moveButtonExtras: GameMoveButtonExtras,
-                            afterPgnText: <GameAfterPgnText />,
                         }}
                         onInitialize={onInitialize}
                     />

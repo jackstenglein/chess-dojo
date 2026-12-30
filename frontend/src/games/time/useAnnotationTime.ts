@@ -1,7 +1,6 @@
 import { useAuth } from '@/auth/Auth';
 import { TimerContext } from '@/components/timer/TimerContext';
 import { Game } from '@/database/game';
-import { useIsInMyGames } from '@/hooks/useIsInMyGames';
 import { Chess, EventType } from '@jackstenglein/chess';
 import { use, useCallback, useEffect, useRef } from 'react';
 import {
@@ -11,6 +10,7 @@ import {
     takeCarriedTime,
 } from './annotationTimeStore';
 import { getGameNotes } from './gameProgress';
+import { getTrainingLinks } from './trainingLinks';
 import { useActiveTime } from './useActiveTime';
 
 /** The changes to a game that count as annotating it. */
@@ -36,24 +36,33 @@ export function observeAnnotations(chess: Chess, onAnnotate: () => void) {
  * AnnotationTimeLogger to log. A visit counts once the user annotates something, from its
  * start. Nothing counts while the work timer runs, as that time is logged from the timer.
  * @param game The open game.
+ * @param chess The chess instance of the open game.
+ * @param isInMyGames Whether the game is in My Games.
  * @returns A function to call each time the user annotates the game.
  */
-export function useAnnotationTime(game: Game | undefined): () => void {
+export function useAnnotationTime(
+    game: Game | undefined,
+    chess: Chess | undefined,
+    isInMyGames: boolean,
+): () => void {
     const { user } = useAuth();
     const timer = use(TimerContext);
     const isOwner = Boolean(user) && game?.owner === user?.username;
-    const isInMyGames = useIsInMyGames(game, isOwner);
     const visit = useRef<CarriedTime>({ ms: 0, edited: false });
 
     const gameId = game?.id;
-    const latest = useRef({ game, user, isInMyGames });
+    const latest = useRef({ game, chess, user, isInMyGames });
     useEffect(() => {
-        latest.current = { game, user, isInMyGames };
+        latest.current = { game, chess, user, isInMyGames };
     });
 
     const save = useCallback(() => {
-        const { game, user, isInMyGames } = latest.current;
+        const { game, chess, user, isInMyGames } = latest.current;
         if (!game || !user || !isInMyGames || !visit.current.edited) {
+            return;
+        }
+        if (chess && !getTrainingLinks(chess, game.createdAt).annotate) {
+            visit.current.ms = 0;
             return;
         }
         addAnnotationTime({

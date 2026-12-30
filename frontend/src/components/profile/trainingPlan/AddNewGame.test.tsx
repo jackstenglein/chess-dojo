@@ -5,7 +5,8 @@ import { AdapterLuxon } from '@mui/x-date-pickers-pro/AdapterLuxon';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { DateTime } from 'luxon';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AnnotateGameButton, newGamePgn, parseGame } from './AnnotateGame';
+import { AddNewGameButton, newGamePgn, parseGame } from './AddNewGame';
+import { CLASSICAL_GAMES_TASK_ID } from './suggestedTasks';
 
 const { createGame, onFailure } = vi.hoisted(() => ({
     onFailure: vi.fn(),
@@ -31,6 +32,8 @@ const empty = {
     increment: '',
 };
 const tags = (pgn: string) => new Chess({ pgn }).header();
+
+const onLogManually = vi.fn();
 
 describe('newGamePgn', () => {
     it('always has a header, as the backend rejects a PGN without any', () => {
@@ -94,22 +97,27 @@ describe('imported games', () => {
     });
 });
 
-describe('AnnotateGameButton', () => {
+describe('AddNewGameButton', () => {
     beforeEach(() => {
         createGame.mockClear();
         renderWithIntl(
             <LocalizationProvider dateAdapter={AdapterLuxon}>
-                <AnnotateGameButton variant='button' />
+                <AddNewGameButton
+                    taskId={CLASSICAL_GAMES_TASK_ID}
+                    variant='button'
+                    onLogManually={onLogManually}
+                />
             </LocalizationProvider>,
         );
-        fireEvent.click(screen.getByTestId('annotate-game-button'));
+        fireEvent.click(screen.getByTestId('add-game-button'));
+        fireEvent.click(screen.getByText('Add to My Games'));
         fireEvent.change(screen.getByLabelText('Black'), { target: { value: 'Bob' } });
     });
     afterEach(cleanup);
 
     it('creates the game in My Games with the info', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Swap colors' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
         expect(createGame).toHaveBeenCalledWith(
             expect.objectContaining({
                 directory: { owner: 'me', id: 'mygames' },
@@ -127,15 +135,16 @@ describe('AnnotateGameButton', () => {
         fireEvent.change(white, { target: { value: 'Cat' } });
         fireEvent.keyDown(white, { key: 'Enter' });
         expect(document.activeElement).toBe(screen.getByLabelText('Black'));
-        fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
         const { pgnText } = createGame.mock.calls[0][0];
         expect(tags(pgnText).tags).toMatchObject({ White: 'Cat', Black: 'Bob' });
     });
 
-    it('can be skipped', () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    it('needs none of the info', () => {
+        fireEvent.change(screen.getByLabelText('White'), { target: { value: '' } });
+        fireEvent.change(screen.getByLabelText('Black'), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
         expect(createGame).toHaveBeenCalledOnce();
-        expect(createGame.mock.calls[0][0].pgnText).not.toContain('Bob');
     });
 
     const paste = (pgn: string) => {
@@ -150,7 +159,7 @@ describe('AnnotateGameButton', () => {
         expect(screen.getByLabelText<HTMLInputElement>('White').value).toBe('Cat');
         expect(screen.getByLabelText<HTMLInputElement>('Black').value).toBe('Ann');
         expect(screen.getByLabelText<HTMLInputElement>('Tournament').value).toBe('Club Night');
-        fireEvent.click(screen.getByText('Start'));
+        fireEvent.click(screen.getByText('Next'));
         expect(createGame.mock.calls[0][0].pgnText).toContain('Nf3');
     });
 
@@ -166,4 +175,18 @@ describe('AnnotateGameButton', () => {
             expect.objectContaining({ directory: { owner: 'me', id: 'mygames' } }),
         );
     });
+});
+
+it('can log the task by hand instead', () => {
+    renderWithIntl(
+        <AddNewGameButton
+            taskId={CLASSICAL_GAMES_TASK_ID}
+            variant='icon'
+            onLogManually={onLogManually}
+        />,
+    );
+    fireEvent.click(screen.getByTestId('add-game-button'));
+    fireEvent.click(screen.getByText('Log manually'));
+    expect(onLogManually).toHaveBeenCalledOnce();
+    cleanup();
 });

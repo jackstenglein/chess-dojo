@@ -129,18 +129,13 @@
             "disconnectSuccess": "Discord account disconnected."
         },
         "trainingPlan": {
-            "annotateGame": {
-                "annotate": "Annotate",
+            "addGame": {
+                "addNewGame": "Add new game",
+                "addToMyGames": "Add to My Games",
+                "logManually": "Log manually",
                 "title": "New game",
-                "white": "White",
-                "black": "Black",
-                "swap": "Swap colors",
-                "tournament": "Tournament",
-                "date": "Date",
-                "minutes": "Time control (min)",
-                "increment": "Increment (sec)",
-                "skip": "Skip",
-                "start": "Start"
+                "cancel": "Cancel",
+                "next": "Next"
             },
             "common": {
                 "pinned": "Pinned",
@@ -2268,16 +2263,8 @@
             "analysisNotSaved": "Analysis not saved",
             "saveReminder": "Save this game to My Games?"
         },
-        "logGame": {
-            "logGame": "Log game",
-            "logged": "Logged",
-            "gameLogged": "Game Logged!",
-            "alreadyLogged": "This game is already logged",
-            "maybeLogged": "You already logged a game on this day. Log another?",
-            "date": "Date",
-            "minutes": "Minutes",
-            "cancel": "Cancel",
-            "log": "Log"
+        "playedGame": {
+            "gameLogged": "Game Logged!"
         },
         "unsavedNavigationGuard": {
             "title": "Unsaved Changes?",
@@ -2474,6 +2461,15 @@
             "submit": "Submit"
         },
         "edit": {
+            "info": {
+                "white": "White",
+                "black": "Black",
+                "swap": "Swap colors",
+                "tournament": "Tournament",
+                "date": "Date",
+                "minutes": "Time control (min)",
+                "increment": "Increment (sec)"
+            },
             "editGamePage": {
                 "replacePgn": "Replace PGN",
                 "replacePgnDescription": "Overwrite this game's PGN data? Any comments will remain."
@@ -4228,9 +4224,9 @@
                 "playCorrectSoundLabel": "Play sound on correct move (in solitaire chess)",
                 "playIncorrectSoundLabel": "Play sound on incorrect move (in solitaire chess)",
                 "gameSettingsTitle": "Game Settings",
-                "whitesNameLabel": "White's Name",
-                "blacksNameLabel": "Black's Name",
-                "datePlayedLabel": "Date Played",
+                "trainingLogLabel": "Log to training plan",
+                "classicalGamesLabel": "Classical Games",
+                "annotateGamesLabel": "Annotate Games",
                 "defaultOrientationLabel": "Default Orientation",
                 "whiteOrientationLabel": "White",
                 "blackOrientationLabel": "Black",

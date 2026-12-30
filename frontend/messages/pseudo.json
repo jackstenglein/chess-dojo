@@ -129,18 +129,13 @@
             "disconnectSuccess": "[T] Discord account disconnected."
         },
         "trainingPlan": {
-            "annotateGame": {
-                "annotate": "[T] Annotate",
+            "addGame": {
+                "addNewGame": "[T] Add new game",
+                "addToMyGames": "[T] Add to My Games",
+                "logManually": "[T] Log manually",
                 "title": "[T] New game",
-                "white": "[T] White",
-                "black": "[T] Black",
-                "swap": "[T] Swap colors",
-                "tournament": "[T] Tournament",
-                "date": "[T] Date",
-                "minutes": "[T] Time control (min)",
-                "increment": "[T] Increment (sec)",
-                "skip": "[T] Skip",
-                "start": "[T] Start"
+                "cancel": "[T] Cancel",
+                "next": "[T] Next"
             },
             "common": {
                 "pinned": "[T] Pinned",
@@ -2268,16 +2263,8 @@
             "analysisNotSaved": "[T] Analysis not saved",
             "saveReminder": "[T] Save this game to My Games?"
         },
-        "logGame": {
-            "logGame": "[T] Log game",
-            "logged": "[T] Logged",
-            "gameLogged": "[T] Game Logged!",
-            "alreadyLogged": "[T] This game is already logged",
-            "maybeLogged": "[T] You already logged a game on this day. Log another?",
-            "date": "[T] Date",
-            "minutes": "[T] Minutes",
-            "cancel": "[T] Cancel",
-            "log": "[T] Log"
+        "playedGame": {
+            "gameLogged": "[T] Game Logged!"
         },
         "unsavedNavigationGuard": {
             "title": "[T] Unsaved Changes?",
@@ -2474,6 +2461,15 @@
             "submit": "[T] Submit"
         },
         "edit": {
+            "info": {
+                "white": "[T] White",
+                "black": "[T] Black",
+                "swap": "[T] Swap colors",
+                "tournament": "[T] Tournament",
+                "date": "[T] Date",
+                "minutes": "[T] Time control (min)",
+                "increment": "[T] Increment (sec)"
+            },
             "editGamePage": {
                 "replacePgn": "[T] Replace PGN",
                 "replacePgnDescription": "[T] Overwrite this game's PGN data? Any comments will remain."
@@ -4228,9 +4224,9 @@
                 "playCorrectSoundLabel": "[T] Play sound on correct move (in solitaire chess)",
                 "playIncorrectSoundLabel": "[T] Play sound on incorrect move (in solitaire chess)",
                 "gameSettingsTitle": "[T] Game Settings",
-                "whitesNameLabel": "[T] White's Name",
-                "blacksNameLabel": "[T] Black's Name",
-                "datePlayedLabel": "[T] Date Played",
+                "trainingLogLabel": "[T] Log to training plan",
+                "classicalGamesLabel": "[T] Classical Games",
+                "annotateGamesLabel": "[T] Annotate Games",
                 "defaultOrientationLabel": "[T] Default Orientation",
                 "whiteOrientationLabel": "[T] White",
                 "blackOrientationLabel": "[T] Black",

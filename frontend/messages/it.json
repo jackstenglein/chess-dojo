@@ -129,18 +129,13 @@
             "disconnectSuccess": "Account Discord scollegato."
         },
         "trainingPlan": {
-            "annotateGame": {
-                "annotate": "Annota",
+            "addGame": {
+                "addNewGame": "Aggiungi partita",
+                "addToMyGames": "Aggiungi a Le mie partite",
+                "logManually": "Registra manualmente",
                 "title": "Nuova partita",
-                "white": "Bianco",
-                "black": "Nero",
-                "swap": "Scambia i colori",
-                "tournament": "Torneo",
-                "date": "Data",
-                "minutes": "Tempo (min)",
-                "increment": "Incremento (s)",
-                "skip": "Salta",
-                "start": "Inizia"
+                "cancel": "Annulla",
+                "next": "Avanti"
             },
             "common": {
                 "pinned": "Fissata",
@@ -2268,16 +2263,8 @@
             "analysisNotSaved": "Analisi non salvata",
             "saveReminder": "Salvare questa partita in Le mie partite?"
         },
-        "logGame": {
-            "logGame": "Registra partita",
-            "logged": "Registrata",
-            "gameLogged": "Partita registrata!",
-            "alreadyLogged": "Questa partita è già registrata",
-            "maybeLogged": "Hai già registrato una partita in questo giorno. Registrarne un'altra?",
-            "date": "Data",
-            "minutes": "Minuti",
-            "cancel": "Annulla",
-            "log": "Registra"
+        "playedGame": {
+            "gameLogged": "Partita registrata!"
         },
         "unsavedNavigationGuard": {
             "title": "Modifiche non salvate?",
@@ -2474,6 +2461,15 @@
             "submit": "Invia"
         },
         "edit": {
+            "info": {
+                "white": "Bianco",
+                "black": "Nero",
+                "swap": "Scambia i colori",
+                "tournament": "Torneo",
+                "date": "Data",
+                "minutes": "Tempo (min)",
+                "increment": "Incremento (s)"
+            },
             "editGamePage": {
                 "replacePgn": "Sostituisci PGN",
                 "replacePgnDescription": "Vuoi sovrascrivere i dati PGN di questa partita? Eventuali commenti verranno mantenuti."
@@ -4228,9 +4224,9 @@
                 "playCorrectSoundLabel": "Riproduci un suono alla mossa corretta (negli scacchi solitario)",
                 "playIncorrectSoundLabel": "Riproduci un suono alla mossa errata (negli scacchi solitario)",
                 "gameSettingsTitle": "Impostazioni della partita",
-                "whitesNameLabel": "Nome del Bianco",
-                "blacksNameLabel": "Nome del Nero",
-                "datePlayedLabel": "Data della partita",
+                "trainingLogLabel": "Registra nel piano di allenamento",
+                "classicalGamesLabel": "Partite classiche",
+                "annotateGamesLabel": "Annota partite",
                 "defaultOrientationLabel": "Orientamento predefinito",
                 "whiteOrientationLabel": "Bianco",
                 "blackOrientationLabel": "Nero",

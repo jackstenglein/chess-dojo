@@ -129,18 +129,13 @@
             "disconnectSuccess": "Cuenta de Discord desconectada."
         },
         "trainingPlan": {
-            "annotateGame": {
-                "annotate": "Anotar",
+            "addGame": {
+                "addNewGame": "Añadir partida",
+                "addToMyGames": "Añadir a Mis partidas",
+                "logManually": "Registrar manualmente",
                 "title": "Nueva partida",
-                "white": "Blancas",
-                "black": "Negras",
-                "swap": "Cambiar colores",
-                "tournament": "Torneo",
-                "date": "Fecha",
-                "minutes": "Tiempo (min)",
-                "increment": "Incremento (s)",
-                "skip": "Omitir",
-                "start": "Empezar"
+                "cancel": "Cancelar",
+                "next": "Siguiente"
             },
             "common": {
                 "pinned": "Fijada",
@@ -2268,16 +2263,8 @@
             "analysisNotSaved": "Análisis sin guardar",
             "saveReminder": "¿Guardar esta partida en Mis partidas?"
         },
-        "logGame": {
-            "logGame": "Registrar partida",
-            "logged": "Registrada",
-            "gameLogged": "¡Partida registrada!",
-            "alreadyLogged": "Esta partida ya está registrada",
-            "maybeLogged": "Ya registraste una partida ese día. ¿Registrar otra?",
-            "date": "Fecha",
-            "minutes": "Minutos",
-            "cancel": "Cancelar",
-            "log": "Registrar"
+        "playedGame": {
+            "gameLogged": "¡Partida registrada!"
         },
         "unsavedNavigationGuard": {
             "title": "¿Cambios sin guardar?",
@@ -2474,6 +2461,15 @@
             "submit": "Enviar"
         },
         "edit": {
+            "info": {
+                "white": "Blancas",
+                "black": "Negras",
+                "swap": "Cambiar colores",
+                "tournament": "Torneo",
+                "date": "Fecha",
+                "minutes": "Tiempo (min)",
+                "increment": "Incremento (s)"
+            },
             "editGamePage": {
                 "replacePgn": "Reemplazar PGN",
                 "replacePgnDescription": "¿Sobrescribir los datos PGN de esta partida? Los comentarios se conservarán."
@@ -4228,9 +4224,9 @@
                 "playCorrectSoundLabel": "Reproducir sonido al acertar la jugada (en ajedrez solitario)",
                 "playIncorrectSoundLabel": "Reproducir sonido al fallar la jugada (en ajedrez solitario)",
                 "gameSettingsTitle": "Configuración de la partida",
-                "whitesNameLabel": "Nombre de las blancas",
-                "blacksNameLabel": "Nombre de las negras",
-                "datePlayedLabel": "Fecha de la partida",
+                "trainingLogLabel": "Registrar en el plan de entrenamiento",
+                "classicalGamesLabel": "Partidas clásicas",
+                "annotateGamesLabel": "Anotar partidas",
                 "defaultOrientationLabel": "Orientación predeterminada",
                 "whiteOrientationLabel": "Blancas",
                 "blackOrientationLabel": "Negras",

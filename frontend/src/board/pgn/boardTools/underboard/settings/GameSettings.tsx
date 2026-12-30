@@ -1,13 +1,23 @@
 import { EventType, trackEvent } from '@/analytics/events';
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
-import { isMissingData, parsePgnDate, toPgnDate } from '@/api/gameApi';
-import { useFreeTier } from '@/auth/Auth';
+import { isMissingData } from '@/api/gameApi';
+import { useAuth, useFreeTier } from '@/auth/Auth';
 import useGame from '@/context/useGame';
 import { Game, PgnHeaders } from '@/database/game';
+import { GameInfoFields } from '@/games/edit/GameInfoFields';
 import { MissingGameDataPreflight } from '@/games/edit/MissingGameDataPreflight';
+import { EditableGameInfo, getChangedHeaders, readGameInfo } from '@/games/edit/gameInfo';
+import {
+    formatTrainingLinks,
+    getTrainingLinks,
+    TRAINING_LOG_TAG,
+    TrainingLinks,
+} from '@/games/time/trainingLinks';
 import DeleteGameButton from '@/games/view/DeleteGameButton';
+import { useIsInMyGames } from '@/hooks/useIsInMyGames';
 import { useRouter } from '@/hooks/useRouter';
+import { Chess, EventType as ChessEventType } from '@jackstenglein/chess';
 import {
     GameHeader,
     GameImportTypes,
@@ -17,19 +27,19 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/database/game';
 import {
     Button,
+    Checkbox,
     FormControl,
     FormControlLabel,
+    FormGroup,
     FormHelperText,
     FormLabel,
     Radio,
     RadioGroup,
     Stack,
-    TextField,
     Typography,
 } from '@mui/material';
-import { DatePicker } from '@mui/x-date-pickers-pro';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { useChess } from '../../../PgnBoard';
 import AnnotationWarnings from '../../../annotations/AnnotationWarnings';
 import RequestReviewDialog from './RequestReviewDialog';
@@ -47,7 +57,7 @@ const GameSettings: React.FC<GameSettingsProps> = ({ game, onSaveGame }) => {
     const isFreeTier = useFreeTier();
     const [visibility, setVisibility] = useState(initialVisibility);
     const [orientation, setOrientation] = useState<GameOrientation>(initialOrientation);
-    const [headers, setHeaders] = useState<PgnHeaders>(game.headers);
+    const { user } = useAuth();
     const router = useRouter();
 
     useEffect(() => {
@@ -55,18 +65,14 @@ const GameSettings: React.FC<GameSettingsProps> = ({ game, onSaveGame }) => {
         setOrientation(initialOrientation);
     }, [initialVisibility, initialOrientation, setVisibility, setOrientation]);
 
-    const { White, Black, Date } = game.headers;
-    const headersChanged = Object.entries({ White, Black, Date }).some(
-        ([name, value]) => value !== headers[name],
-    );
+    const { info, onChangeInfo, links, onChangeLinks, headerChanges, reset } = useGameDetails(game);
+    const canLog = useIsInMyGames(game, game.owner === user?.username);
 
     const unlisted = visibility === 'unlisted';
     const dirty =
-        headersChanged || orientation !== game.orientation || (game.unlisted ?? false) !== unlisted;
-
-    const onChangeHeader = (name: string, value: string) => {
-        setHeaders((oldHeaders) => ({ ...oldHeaders, [name]: value }));
-    };
+        Object.keys(headerChanges).length > 0 ||
+        orientation !== game.orientation ||
+        (game.unlisted ?? false) !== unlisted;
 
     return (
         <Stack
@@ -81,36 +87,37 @@ const GameSettings: React.FC<GameSettingsProps> = ({ game, onSaveGame }) => {
                 <Typography variant='h5'>{t('gameSettingsTitle')}</Typography>
 
                 <Stack spacing={2}>
-                    <TextField
-                        fullWidth
-                        data-testid='white'
-                        label={t('whitesNameLabel')}
-                        value={headers.White}
-                        onChange={(e) => onChangeHeader('White', e.target.value)}
-                    />
-                    <TextField
-                        fullWidth
-                        data-testid='black'
-                        label={t('blacksNameLabel')}
-                        value={headers.Black}
-                        onChange={(e) => onChangeHeader('Black', e.target.value)}
-                    />
-                    <DatePicker
-                        label={t('datePlayedLabel')}
-                        value={parsePgnDate(headers.Date)}
-                        onChange={(newValue) => {
-                            onChangeHeader('Date', toPgnDate(newValue) ?? '');
-                        }}
-                        slotProps={{
-                            textField: {
-                                id: 'date',
-                                fullWidth: true,
-                            },
-                            field: {
-                                clearable: true,
-                            },
-                        }}
-                    />
+                    <GameInfoFields narrow info={info} onChange={onChangeInfo} />
+
+                    {canLog && (
+                        <FormControl>
+                            <FormLabel>{t('trainingLogLabel')}</FormLabel>
+                            <FormGroup row>
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            checked={links.classical}
+                                            onChange={(e) =>
+                                                onChangeLinks({ classical: e.target.checked })
+                                            }
+                                        />
+                                    }
+                                    label={t('classicalGamesLabel')}
+                                />
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            checked={links.annotate}
+                                            onChange={(e) =>
+                                                onChangeLinks({ annotate: e.target.checked })
+                                            }
+                                        />
+                                    }
+                                    label={t('annotateGamesLabel')}
+                                />
+                            </FormGroup>
+                        </FormControl>
+                    )}
 
                     <FormControl>
                         <FormLabel>{t('defaultOrientationLabel')}</FormLabel>
@@ -161,12 +168,11 @@ const GameSettings: React.FC<GameSettingsProps> = ({ game, onSaveGame }) => {
                 <SaveGameButton
                     game={game}
                     dirty={dirty}
-                    headersChanged={headersChanged}
-                    headers={headers}
+                    headerChanges={headerChanges}
                     orientation={orientation}
                     unlisted={unlisted}
                     onSaveGame={(game) => {
-                        setHeaders(game.headers);
+                        reset();
                         onSaveGame?.(game);
                     }}
                 />
@@ -188,12 +194,51 @@ const GameSettings: React.FC<GameSettingsProps> = ({ game, onSaveGame }) => {
     );
 };
 
+/** Returns the game's details with the user's unsaved changes, and the headers they change. */
+function useGameDetails(game: Game) {
+    const { chess: boardChess } = useChess();
+    const chess = useMemo(() => boardChess ?? new Chess({ pgn: game.pgn }), [boardChess, game.pgn]);
+    const [infoChanges, setInfoChanges] = useState<Partial<EditableGameInfo>>({});
+    const [linkChanges, setLinkChanges] = useState<Partial<TrainingLinks>>({});
+
+    // The headers can also change outside of the settings, such as in the tags.
+    const [, onHeadersChanged] = useReducer((count: number) => count + 1, 0);
+    useEffect(() => {
+        const observer = { types: [ChessEventType.UpdateHeader], handler: onHeadersChanged };
+        chess.addObserver(observer);
+        return () => chess.removeObserver(observer);
+    }, [chess]);
+
+    const oldInfo = readGameInfo(chess);
+    const info = { ...oldInfo, ...infoChanges };
+    const oldLinks = getTrainingLinks(chess, game.createdAt);
+    const links = { ...oldLinks, ...linkChanges };
+    const headerChanges = getChangedHeaders(info, oldInfo);
+    if (links.classical !== oldLinks.classical || links.annotate !== oldLinks.annotate) {
+        headerChanges[TRAINING_LOG_TAG] = formatTrainingLinks(links);
+    }
+
+    return {
+        info,
+        onChangeInfo: (values: Partial<EditableGameInfo>) =>
+            setInfoChanges((old) => ({ ...old, ...values })),
+        links,
+        onChangeLinks: (values: Partial<TrainingLinks>) =>
+            setLinkChanges((old) => ({ ...old, ...values })),
+        headerChanges,
+        reset: () => {
+            setInfoChanges({});
+            setLinkChanges({});
+        },
+    };
+}
+
 interface SaveGameButtonProps {
     game: Game;
     unlisted: boolean;
     orientation: GameOrientation;
-    headers: PgnHeaders;
-    headersChanged: boolean;
+    /** The headers changed in the settings, by name. */
+    headerChanges: Record<string, string>;
     dirty: boolean;
     onSaveGame?: (g: Game) => void;
 }
@@ -202,8 +247,7 @@ const SaveGameButton = ({
     game,
     unlisted,
     orientation,
-    headers,
-    headersChanged,
+    headerChanges,
     dirty,
     onSaveGame,
 }: SaveGameButtonProps) => {
@@ -214,6 +258,14 @@ const SaveGameButton = ({
     const [showPreflight, setShowPreflight] = useState<boolean>(false);
     const loading = request.isLoading();
     const { updatedAtRef } = useGame();
+
+    const { White, Black, Date } = headerChanges;
+    const headers: PgnHeaders = {
+        ...game.headers,
+        ...(White !== undefined && { White }),
+        ...(Black !== undefined && { Black }),
+        ...(Date !== undefined && { Date }),
+    };
 
     const isPublishing = (game.unlisted ?? false) && !unlisted;
     const needsPreflight = !unlisted && isMissingData({ ...game, headers });
@@ -230,7 +282,7 @@ const SaveGameButton = ({
     const onSave = (newHeaders?: GameHeader, newOrientation?: GameOrientation) => {
         request.onStart();
 
-        if (!newHeaders && headersChanged) {
+        if (!newHeaders && Object.keys(headerChanges).length > 0) {
             newHeaders = {
                 white: headers.White || '?',
                 black: headers.Black || '??',
@@ -261,7 +313,7 @@ const SaveGameButton = ({
                 Date: newHeaders.date,
             };
 
-            for (const [name, value] of Object.entries(pgnHeaders)) {
+            for (const [name, value] of Object.entries({ ...headerChanges, ...pgnHeaders })) {
                 chess?.setHeader(name, value);
             }
 
@@ -276,6 +328,10 @@ const SaveGameButton = ({
                     dojo_cohort: game.cohort,
                 });
 
+                if (updatedAtRef && resp.data.updatedAt) {
+                    // Otherwise the next autosave looks like it is from an outdated tab.
+                    updatedAtRef.current = resp.data.updatedAt;
+                }
                 onSaveGame?.(resp.data);
                 request.onSuccess();
                 setShowPreflight(false);

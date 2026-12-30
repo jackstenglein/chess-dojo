@@ -32,7 +32,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { use, useMemo, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
-import { AnnotateGameButton } from '../AnnotateGame';
+import { AddNewGameButton, isAddGameTask } from '../AddNewGame';
 import { useDoneColor } from '../barColor';
 import { CategoryLabel } from '../CategoryLabel';
 import { displayProgress } from '../full/FullTrainingPlanItem';
@@ -41,11 +41,7 @@ import { useTrainingPlanSections } from '../PlanMenu';
 import { ScheduleClassicalGameDaily } from '../ScheduleClassicalGame';
 import { SectionHeader } from '../SectionHeader';
 import { GRADUATION_SKIP_ID } from '../skippedTasks';
-import {
-    ANNOTATE_GAMES_TASK_ID,
-    SCHEDULE_CLASSICAL_GAME_TASK_ID,
-    SuggestedTask,
-} from '../suggestedTasks';
+import { SCHEDULE_CLASSICAL_GAME_TASK_ID, SuggestedTask } from '../suggestedTasks';
 import { TaskDescription } from '../TaskDescription';
 import { TaskDialog, TaskDialogView } from '../TaskDialog';
 import { taskDisplayName } from '../taskDisplayName';
@@ -356,7 +352,7 @@ function DailyTrainingPlanItem({
     const title = taskDisplayName({ task, cohort: user.dojoCohort });
     const isGuide = isGuideTask(task, user.dojoCohort);
 
-    const isAnnotateTask = task.id === ANNOTATE_GAMES_TASK_ID;
+    const isAddGame = isAddGameTask(task.id);
 
     const menuActions: DailyTaskMenuAction[] = [
         {
@@ -367,15 +363,6 @@ function DailyTrainingPlanItem({
         },
     ];
     if (isCurrentUser) {
-        // The main button of this task starts a new game instead of logging by hand.
-        if (isAnnotateTask) {
-            menuActions.push({
-                key: 'log',
-                label: tQuickLog('logTraining'),
-                icon: <Add fontSize='small' />,
-                onClick: () => onOpenTask(task, TaskDialogView.Progress),
-            });
-        }
         if (isPinnable(task)) {
             menuActions.push({
                 key: 'pin',
@@ -548,10 +535,14 @@ function DailyTrainingPlanItem({
                     )}
                     {!checkOff && (
                         <>
-                            {isCurrentUser && isAnnotateTask && (
-                                <AnnotateGameButton variant='button' />
+                            {isCurrentUser && isAddGame && (
+                                <AddNewGameButton
+                                    taskId={task.id}
+                                    variant='button'
+                                    onLogManually={() => onOpenTask(task, TaskDialogView.Progress)}
+                                />
                             )}
-                            {isCurrentUser && !isAnnotateTask && (
+                            {isCurrentUser && !isAddGame && (
                                 <Tooltip title={tQuickLog('logTooltip')}>
                                     <Button
                                         size='small'

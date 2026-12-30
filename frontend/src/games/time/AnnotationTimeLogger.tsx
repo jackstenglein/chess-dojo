@@ -13,13 +13,9 @@ import {
     takeAnnotationMinutes,
 } from './annotationTimeStore';
 import { logAnnotationTime } from './gameProgress';
+import { inTurn } from './inTurn';
 
 const CHECK_INTERVAL_MS = 60_000;
-
-/** Runs the function while no other tab is running one. */
-function inTurn(fn: () => Promise<void>): Promise<void> {
-    return navigator.locks ? navigator.locks.request('annotationTime', fn) : fn();
-}
 
 /**
  * Logs the time tracked by useAnnotationTime to the user's training plan. Renders nothing.

@@ -129,18 +129,13 @@
             "disconnectSuccess": "Compte Discord déconnecté."
         },
         "trainingPlan": {
-            "annotateGame": {
-                "annotate": "Annoter",
+            "addGame": {
+                "addNewGame": "Ajouter une partie",
+                "addToMyGames": "Ajouter à Mes parties",
+                "logManually": "Consigner manuellement",
                 "title": "Nouvelle partie",
-                "white": "Blancs",
-                "black": "Noirs",
-                "swap": "Inverser les couleurs",
-                "tournament": "Tournoi",
-                "date": "Date",
-                "minutes": "Cadence (min)",
-                "increment": "Incrément (s)",
-                "skip": "Passer",
-                "start": "Commencer"
+                "cancel": "Annuler",
+                "next": "Suivant"
             },
             "common": {
                 "pinned": "Épinglée",
@@ -2268,16 +2263,8 @@
             "analysisNotSaved": "Analyse non enregistrée",
             "saveReminder": "Enregistrer cette partie dans Mes parties ?"
         },
-        "logGame": {
-            "logGame": "Consigner la partie",
-            "logged": "Consignée",
-            "gameLogged": "Partie consignée !",
-            "alreadyLogged": "Cette partie est déjà consignée",
-            "maybeLogged": "Vous avez déjà consigné une partie ce jour-là. En consigner une autre ?",
-            "date": "Date",
-            "minutes": "Minutes",
-            "cancel": "Annuler",
-            "log": "Consigner"
+        "playedGame": {
+            "gameLogged": "Partie consignée !"
         },
         "unsavedNavigationGuard": {
             "title": "Modifications non enregistrées ?",
@@ -2474,6 +2461,15 @@
             "submit": "Envoyer"
         },
         "edit": {
+            "info": {
+                "white": "Blancs",
+                "black": "Noirs",
+                "swap": "Inverser les couleurs",
+                "tournament": "Tournoi",
+                "date": "Date",
+                "minutes": "Cadence (min)",
+                "increment": "Incrément (s)"
+            },
             "editGamePage": {
                 "replacePgn": "Remplacer le PGN",
                 "replacePgnDescription": "Écraser les données PGN de cette partie ? Tous les commentaires seront conservés."
@@ -4228,9 +4224,9 @@
                 "playCorrectSoundLabel": "Jouer un son lors d'un coup correct (en échecs solitaire)",
                 "playIncorrectSoundLabel": "Jouer un son lors d'un coup incorrect (en échecs solitaire)",
                 "gameSettingsTitle": "Paramètres de la partie",
-                "whitesNameLabel": "Nom des Blancs",
-                "blacksNameLabel": "Nom des Noirs",
-                "datePlayedLabel": "Date de la partie",
+                "trainingLogLabel": "Consigner dans le plan d'entraînement",
+                "classicalGamesLabel": "Parties classiques",
+                "annotateGamesLabel": "Annoter des parties",
                 "defaultOrientationLabel": "Orientation par défaut",
                 "whiteOrientationLabel": "Blancs",
                 "blackOrientationLabel": "Noirs",

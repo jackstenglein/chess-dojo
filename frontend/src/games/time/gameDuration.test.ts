@@ -1,6 +1,6 @@
 import { Chess } from '@jackstenglein/chess';
 import { describe, expect, it } from 'vitest';
-import { getGameDuration, isShortGame } from './gameDuration';
+import { estimateGameDuration, getGameDuration, isShortGame } from './gameDuration';
 
 const game = (timeControl: string, moves: string) =>
     new Chess({ pgn: `${timeControl && `[TimeControl "${timeControl}"]\n`}\n${moves} *` });
@@ -20,9 +20,9 @@ describe('getGameDuration', () => {
         expect(getGameDuration(chess)).toBe(25);
     });
 
-    it('counts up to the last clock if the clocks stop before the end', () => {
+    it('is unknown if the clocks stop before the end', () => {
         const chess = game('1800', '1. e4 {[%clk 0:20:00]} e5 {[%clk 0:20:00]} 2. Nf3 Nc6');
-        expect(getGameDuration(chess)).toBe(20);
+        expect(getGameDuration(chess)).toBeUndefined();
     });
 
     it('is unknown without clocks, without a time control or for correspondence games', () => {
@@ -32,6 +32,12 @@ describe('getGameDuration', () => {
             getGameDuration(game('259200', '1. e4 {[%clk 10:00:00]} e5 {[%clk 10:00:00]}')),
         ).toBeUndefined();
     });
+});
+
+it('estimateGameDuration doubles the starting time', () => {
+    expect(estimateGameDuration(game('5400+30', '1. e4'))).toBe(180);
+    expect(estimateGameDuration(game('', '1. e4'))).toBeUndefined();
+    expect(estimateGameDuration(game('259200', '1. e4'))).toBeUndefined();
 });
 
 it('isShortGame is only true for known time controls under 30 minutes', () => {
