@@ -63,13 +63,26 @@ export function forgerGoal(task: CustomTask | undefined, cohort: string | undefi
 }
 
 /**
- * Lets the user set (or clear) their own goal, in minutes, for the Dojo Tactics Forger task.
+ * Lets the user set (or clear) their own goal, in minutes, for a task that logs its own time: the
+ * Dojo Tactics Forger's, unless another one is given.
  * With a goal the task shows a progress bar of minutes played; without one it only logs time.
  */
-export function ForgerGoalDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ForgerGoalDialog({
+    open,
+    onClose,
+    taskId = TACTICS_FORGER_TASK_ID,
+    name = 'Tactics Forger',
+    description = TACTICS_FORGER_TASK_DESCRIPTION,
+}: {
+    open: boolean;
+    onClose: () => void;
+    taskId?: string;
+    name?: string;
+    description?: string;
+}) {
     const { user } = useAuth();
     const api = useApi();
-    const task = user?.customTasks?.find((t) => t.id === TACTICS_FORGER_TASK_ID);
+    const task = user?.customTasks?.find((t) => t.id === taskId);
     const current = forgerGoal(task, user?.dojoCohort);
     const currentPeriod: Period = (task && goalPeriod(task)) || (current ? 'total' : 'week');
     const [period, setPeriod] = useState<Period>(currentPeriod);
@@ -87,7 +100,7 @@ export function ForgerGoalDialog({ open, onClose }: { open: boolean; onClose: ()
         setSaving(true);
         const updated: CustomTask = {
             ...task,
-            description: TACTICS_FORGER_TASK_DESCRIPTION,
+            description,
             counts: Object.fromEntries(dojoCohorts.map((c) => [c, goal])),
             scoreboardDisplay: goal > 0 ? ScoreboardDisplay.Minutes : ScoreboardDisplay.NonDojo,
             // The period lives in the unit label; see goalPeriod().
@@ -108,12 +121,12 @@ export function ForgerGoalDialog({ open, onClose }: { open: boolean; onClose: ()
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth='xs' fullWidth>
-            <DialogTitle>Set your Tactics Forger goal</DialogTitle>
+            <DialogTitle>Set your {name} goal</DialogTitle>
             <DialogContent>
                 <DialogContentText sx={{ mb: 2 }}>
-                    Your time in the Dojo Tactics Forger is logged to your training plan
-                    automatically. Pick a goal for each day, week or month (it starts over each
-                    time), or for all time. Leave it empty to just log your time.
+                    Your time in the {name} is logged to your training plan automatically. Pick a
+                    goal for each day, week or month (it starts over each time), or for all time.
+                    Leave it empty to just log your time.
                 </DialogContentText>
                 <ToggleButtonGroup
                     exclusive

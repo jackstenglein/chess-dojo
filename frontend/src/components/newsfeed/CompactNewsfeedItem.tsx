@@ -4,6 +4,7 @@ import { TACTICS_FORGER_TASK_ID } from '@/components/profile/trainingPlan/Forger
 import { TaskName } from '@/components/profile/trainingPlan/TaskName';
 import { getTaskUnit, singularUnit } from '@/components/profile/trainingPlan/taskUnit';
 import { TrainingPlanIcon } from '@/components/profile/trainingPlan/TrainingPlanIcon';
+import { VISION_TRAINER_TASK_ID } from '@/components/profile/trainingPlan/visionTrainerTask';
 import { formatTime, ScoreboardDisplay } from '@/database/requirement';
 import { TimelineEntry, TimelineSpecialRequirementId } from '@/database/timeline';
 import Avatar from '@/profile/Avatar';
@@ -169,12 +170,13 @@ export function CompactNewsfeedItem({
                     )}
                     {!commentBox && <Box sx={{ flexGrow: 1 }} />}
                     {/* Published games and graduations aren't logged activity, and the Tactics
-                        Forger and Daily Mix log their own time, so none of them can be edited here. */}
+                        Forger, Vision Trainer and Daily Mix log their own time, so none of them can be edited here. */}
                     {onChangeActivity &&
                         entry.owner === user?.username &&
                         !isGame &&
                         !isGraduation &&
                         entry.requirementId !== TACTICS_FORGER_TASK_ID &&
+                        entry.requirementId !== VISION_TRAINER_TASK_ID &&
                         entry.requirementId !== DAILY_MIX_TASK_ID && (
                             <Tooltip title={t('editActivity')}>
                                 <IconButton
