@@ -89,6 +89,102 @@ describe('buildStats', () => {
         expect(stats.hardest[1]).toMatchObject({ tries: 4, failed: 2, rating: 900 });
     });
 
+    it('averages the timed runs of each cohort, every player counting once', () => {
+        const run = (username: string, cohort: string, score: number, timed = true) =>
+            row(username, '2026-12-25', {
+                type: 'run',
+                run: 'colors',
+                timed,
+                score,
+                cohort,
+                ...(timed && { seconds: 60 }),
+            });
+        const stats = buildStats(
+            [
+                run('a', '1000-1100', 10),
+                run('a', '1000-1100', 20),
+                run('a', '1000-1100', 30),
+                run('b', '1000-1100', 41),
+                run('b', '1000-1100', 500, false),
+                run('c', '400-500', 7),
+                run('d', '2400+', 60),
+            ],
+            7,
+            NOW,
+        );
+        expect(stats.runs[0]).toEqual({
+            run: 'colors',
+            seconds: 60,
+            coords: false,
+            players: 4,
+            runs: 6,
+            cohorts: [
+                { cohort: '400-500', players: 1, runs: 1, average: 7 },
+                { cohort: '1000-1100', players: 2, runs: 4, average: 30.5 },
+                { cohort: '2400+', players: 1, runs: 1, average: 60 },
+            ],
+        });
+        expect(stats.runs).toHaveLength(1);
+    });
+
+    it('keeps run lengths apart, and runs with coordinates', () => {
+        const run = (seconds: number, score: number, coords = false) =>
+            row('a', '2026-12-25', {
+                type: 'run',
+                run: 'mates',
+                timed: true,
+                seconds,
+                score,
+                coords,
+                cohort: '1000-1100',
+            });
+        const { runs } = buildStats([run(180, 9), run(60, 3), run(180, 99, true)], 7, NOW);
+        expect(runs.map((r) => [r.run, r.seconds, r.coords, r.cohorts[0].average])).toEqual([
+            ['mates', 60, false, 3],
+            ['mates', 180, false, 9],
+            ['mates', 180, true, 99],
+        ]);
+    });
+
+    it('shows how each cohort did, apart for hard mode and coordinates', () => {
+        const solve = (username: string, o: Partial<EventRow> = {}) =>
+            row(username, '2026-12-25', {
+                type: 'puzzle',
+                drill: 'puzzles',
+                level: 1,
+                result: 'solved',
+                ms: 10_000,
+                cohort: '1000-1100',
+                ...o,
+            });
+        const stats = buildStats(
+            [
+                ...[1, 2, 3].map(() => solve('a')),
+                solve('b', { misses: 1 }),
+                solve('b', { result: 'skipped' }),
+                solve('a', { hard: true }),
+                solve('a', { coords: true }),
+                solve('c', { cohort: '400-500' }),
+                solve('d', { cohort: undefined }),
+                solve('a', { drill: 'games', puzzleId: 'A|B|1960|18', coords: true }),
+            ],
+            7,
+            NOW,
+        );
+        const rows = (drill: string) =>
+            stats.drills
+                .find((d) => d.drill === drill)
+                ?.cohorts.map((c) => [c.cohort, c.hard, c.coords, c.players, c.puzzles, c.clean]);
+        expect(rows('puzzles')).toEqual([
+            ['400-500', false, false, 1, 1, 100],
+            ['1000-1100', false, false, 2, 5, 50],
+            ['1000-1100', false, true, 1, 1, 100],
+            ['1000-1100', true, false, 1, 1, 100],
+        ]);
+        expect(rows('games')).toEqual([['1000-1100', false, true, 1, 1, 100]]);
+        expect(rows('frozen')).toEqual([]);
+    });
+
     it('is empty without events', () => {
         const stats = buildStats([], 30, NOW);
         expect(stats).toMatchObject({ players: 0, puzzles: 0, minutes: 0, hardest: [] });
@@ -106,6 +202,15 @@ describe('toRow', () => {
             day: '2026-12-24',
             sk: `a#${event.id}`,
         });
+    });
+    it('saves the cohort with results only', () => {
+        const at = '2026-12-25T10:00:00Z';
+        for (const type of ['run', 'puzzle', 'setEnd'] as const) {
+            expect(toRow({ ...event, type, at }, 'a', NOW, '1000-1100').cohort).toBe('1000-1100');
+        }
+        expect(toRow({ ...event, type: 'open', at }, 'a', NOW, '1000-1100')).not.toHaveProperty(
+            'cohort',
+        );
     });
     it.each(['2027-06-01T00:00:00Z', '2020-01-01T00:00:00Z'])('does not trust %s', (at) => {
         expect(toRow({ ...event, at }, 'a', NOW).day).toBe('2026-12-25');

@@ -6,12 +6,13 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
+    ApiError,
     errToApiGatewayProxyResultV2,
     parseBody,
     requireUserInfo,
     success,
 } from '../directoryService/api';
-import { dynamo } from '../directoryService/database';
+import { dynamo, getUser } from '../directoryService/database';
 import { EventRow } from './statsCore';
 
 /** Every recorded event, by UTC day. */
@@ -23,18 +24,43 @@ const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** How many times rows that DynamoDB did not take are sent again. */
 const WRITE_TRIES = 4;
 
+/** What is saved with the player's cohort: everything with a result. */
+const RESULTS: DojoDrillsEvent['type'][] = ['puzzle', 'setEnd', 'run'];
+
+/** Returns the member's cohort, or undefined if they have no profile yet. */
+async function getCohort(username: string): Promise<string | undefined> {
+    try {
+        return (await getUser(username)).dojoCohort;
+    } catch (err) {
+        if (err instanceof ApiError && err.statusCode === 404) return undefined;
+        throw err;
+    }
+}
+
 /** A row of the events table. */
 type StoredEvent = EventRow & { sk: string };
 
 /**
  * Turns an event into a row. An event dated in the future or long ago (a wrong clock) is
- * filed under the current time.
+ * filed under the current time. A result is saved with the player's cohort.
  */
-export function toRow({ id, ...event }: DojoDrillsEvent, username: string, now: Date): StoredEvent {
+export function toRow(
+    { id, ...event }: DojoDrillsEvent,
+    username: string,
+    now: Date,
+    cohort?: string,
+): StoredEvent {
     const age = now.getTime() - Date.parse(event.at);
     const at = age < 0 || age > MAX_AGE_MS ? now.toISOString() : new Date(event.at).toISOString();
     // The key uses the id, not the time, so an event sent twice on the same day is saved once.
-    return { ...event, at, username, day: at.slice(0, 10), sk: `${username}#${id}` };
+    return {
+        ...event,
+        ...(cohort && RESULTS.includes(event.type) ? { cohort } : {}),
+        at,
+        username,
+        day: at.slice(0, 10),
+        sk: `${username}#${id}`,
+    };
 }
 
 /**
@@ -47,8 +73,13 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const { username } = requireUserInfo(event);
         const request = parseBody(event, recordDojoDrillsEventsSchema);
         const now = new Date();
+        const cohort = request.events.some((e) => RESULTS.includes(e.type))
+            ? await getCohort(username)
+            : undefined;
         const rows = new Map(
-            request.events.map((e) => toRow(e, username, now)).map((r) => [`${r.day}${r.sk}`, r]),
+            request.events
+                .map((e) => toRow(e, username, now, cohort))
+                .map((r) => [`${r.day}${r.sk}`, r]),
         );
 
         let left: WriteRequest[] = [...rows.values()].map((row) => ({
