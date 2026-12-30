@@ -37,6 +37,10 @@ functions:
         Action:
           - dynamodb:BatchWriteItem
         Resource: !GetAtt DojoDrillsEventsTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
 
   getStats:
     handler: stats.handler

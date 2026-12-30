@@ -91,7 +91,7 @@ body[data-look=resource] .board::before{background-image:url(board-green.png)}
 .pc.out{opacity:0;transition:opacity .25s ease-out}
 .board.peeking .pc,.board.glance .pc{animation:none}
 /* The first puzzle: the pieces fade in and out behind the pop-up, then fade in and out once more for the real look. */
-.board.demo .pc{animation:demo 4s ease-in-out infinite}@keyframes demo{0%,6%,94%,100%{opacity:0}32%,68%{opacity:1}}
+.board.demo .pc{animation:demo 3s ease-in-out infinite}@keyframes demo{0%,100%{opacity:0}45%,55%{opacity:1}}
 .board.soft .pc{animation:softin .6s ease-out}@keyframes softin{from{opacity:0}}.board.soft .pc.out{transition-duration:.6s}
 @keyframes fade{from{opacity:0;transform:scale(.85)}}
 .board-next{display:flex;gap:8px;margin-top:12px}
@@ -180,11 +180,11 @@ body.home .chip,body.home .back,body:not(.home) #stats,body.anl #how,body.fin:no
 .stage{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,1.500vh,14px) 8px;justify-items:center}.stage+.stage{margin-top:12px}
 .stage h2{grid-column:1/-1;justify-self:stretch;position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;height:34px;margin:0 -6px -1px;padding:0 6px;background:var(--bg);font:600 15px var(--display);color:var(--text)}.stage h2::after{content:"";position:absolute;inset:100% 0 auto;height:14px;background:linear-gradient(var(--bg),transparent);pointer-events:none;opacity:var(--ft,0)}.stage h2 span{margin-left:auto;font-weight:500;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .node{aspect-ratio:1;width:100%;padding:0;border:2px solid #434346;border-radius:50%;background:#222224;color:var(--text);cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 clamp(15px,4.2vw,18px)/1 var(--display);transition:background .15s,border-color .15s}
-.node small{font-size:10px;line-height:1;letter-spacing:0;color:#c9a6ff}.node.done{border-color:#a566e8;background:#250f38}.node.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4.5px #fff}.node:active{transform:scale(.93)}.node{transition:transform .12s,background .15s,box-shadow .15s!important}
+.node .part{width:46%;height:4px;border-radius:2px;background:#fff3;overflow:hidden}.part b{display:block;height:100%;background:#c9a6ff}.node small{font-size:10px;line-height:1;letter-spacing:0;color:#c9a6ff}.node.done{border-color:#a566e8;background:#250f38}.node.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4.5px #fff}.node:active{transform:scale(.93)}.node{transition:transform .12s,background .15s,box-shadow .15s!important}
 @media(hover:hover){.node:not(.sel):hover{background:#333336}.node.done:not(.sel):hover{background:rgba(139,61,255,.4)}}
 body.home .topbar{border-color:transparent}body.home .mute{padding:12px}@media(max-width:380px){body.home .mute{padding:12px 7px}}
 #home .hero{flex:none;width:100%;min-height:clamp(52px,7.2vh,62px);margin:clamp(12px,2.600vh,34px) 0 0;border-radius:16px;justify-content:center;gap:10px;font:600 21px var(--display);background:#9356da;color:#fff;box-shadow:none;transition:transform .12s}#home .hero:active{transform:scale(.975)}.hero svg{width:24px;height:24px;margin-left:-6px;fill:currentColor}
-.pips[hidden]{display:none}#home .go{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none;margin-top:clamp(12px,2.600vh,34px)}#home .go .btn{width:auto;margin:0;padding:0 8px;min-width:0;justify-content:center;border-radius:16px;font:600 20px var(--display);white-space:nowrap;gap:4px;background:#9356da;box-shadow:inset 0 1px 0 #ffffff40,inset 0 -4px 0 #00000038}#home .go svg{width:22px;height:22px;margin-left:-6px;flex:none;fill:currentColor}#home .go .btn:active{transform:scale(.97)}@media(max-width:420px){#home .go .btn{font-size:18px}}@media(max-width:350px){#home .go .btn{font-size:16px;gap:2px}#home .go svg{width:18px;height:18px;margin-left:-4px}}@media(max-height:600px){#home .go{margin-top:10px}}
+.pips[hidden]{display:none}#home .go{display:grid;flex:none;margin-top:clamp(12px,2.600vh,34px)}#home .go .btn{width:auto;margin:0;padding:0 8px;min-width:0;justify-content:center;border-radius:16px;font:600 20px var(--display);white-space:nowrap;gap:4px;background:#9356da;box-shadow:inset 0 1px 0 #ffffff40,inset 0 -4px 0 #00000038}#home .go svg{width:22px;height:22px;margin-left:-6px;flex:none;fill:currentColor}#home .go .btn:active{transform:scale(.97)}@media(max-width:420px){#home .go .btn{font-size:18px}}@media(max-width:350px){#home .go .btn{font-size:16px;gap:2px}#home .go svg{width:18px;height:18px;margin-left:-4px}}@media(max-height:600px){#home .go{margin-top:10px}}
 @media(hover:hover){#home .hero:hover{filter:brightness(1.08)}}
 @media(max-height:690px){.mine-h{font-size:0;margin:14px 0 0}}@media(max-width:600px) and (min-height:500px){#home .dash{flex:1 1 auto;max-height:250px;grid-auto-rows:1fr}#home:not([hidden]){padding-bottom:10px}#home .hero{min-height:clamp(54px,8vh,68px)}.dash b{font-size:clamp(20px,5.7vw,26px)}.dash span{min-height:clamp(23px,6.6vw,30px)}}@media(max-height:620px){.name{font-size:28px}.mine-h{font-size:0;margin:14px 0 0}.dash{gap:7px}.dash button{min-height:clamp(46px,10.4vh,64px);padding-block:4px;gap:1px}.dash svg{height:19px}.dash b{font-size:19px}}
 @media(max-height:600px){.mine-h{margin-top:9px}.dash button{min-height:43px;padding-block:2px}.dash b{font-size:17px}#home .hero{min-height:46px;margin-top:10px;font-size:18px}.pick .arrow{width:38px;height:38px}.name{min-height:38px}.lvl{margin-top:4px}.stages{margin-bottom:6px}}
@@ -308,6 +308,7 @@ body.hubbed #gear,body.anl #gear,#gear[hidden]{display:none}@media(max-width:600
 /* First puzzle of Opponent's Resource: an arrow for the move you want to play. */
 .arrow-mv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.82;fill:var(--bad)}.arrow-mv.right{fill:#15911f;opacity:.75}.arrow-mv.bye{opacity:0;transition:opacity .13s}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* One puzzle at a time: no lives. */
 /* The calibration test: no score, lives or help, and before each flash the board and the list stay empty. */
 body.cal .stats .chip,body.cal .pips,body.cal .worth,body.cal #listen{visibility:hidden}body.cal #how,body.cal #how2,body.cal #hint,body.cal #skip small,body.cal #gear{display:none!important}
 body.calwait #pos{visibility:hidden}body.calwait #frame,body.calwait #skip,body.calwait #peek{pointer-events:none}
@@ -315,6 +316,19 @@ body.cal .board-next{grid-template-columns:1fr!important}body.cal #peek{grid-col
 .tut-row #tutLater{margin-left:auto;min-width:88px}.tut-row #tutLater:not([hidden])+.btn{margin-left:0}
 .trend{margin:0 0 16px;padding:12px 14px;border-radius:14px;background:var(--panel-2)}.trend svg{display:block;width:100%;height:76px;overflow:visible}.trend div{display:flex;justify-content:space-between;margin-top:6px;font:600 15px var(--display);font-variant-numeric:tabular-nums}.trend div span:last-child{color:var(--accent-hi)}
 .sheet .calib{width:100%;margin-top:14px}
+/* Blindfold Puzzles: with the flash, or without it */
+#home .flashes{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:none;padding:4px;margin-top:clamp(10px,2vh,22px);border-radius:14px;background:var(--panel-2)}#home .flashes[hidden]{display:none}#home .flashes button{height:36px;border:0;border-radius:10px;background:none;color:var(--muted);font:600 15px var(--display);cursor:pointer}#home .flashes [aria-pressed=true]{background:#5a5a60;color:#fff}#home .flashes+.go{margin-top:10px}@media(max-height:600px){#home .flashes button{height:30px}}
+/* vision:style */
+.mode.tint{background:#1f6f6d}.mode.see{background:#b56a14}.mode.ice{background:#136d92}.mode.walk{background:#4d5666}
+#colors:not([hidden]),#vision:not([hidden]),#frozen:not([hidden]),#games:not([hidden]){position:fixed;inset:0;z-index:6;background:var(--bg);padding-top:env(safe-area-inset-top)}#colors iframe,#vision iframe,#frozen iframe,#games iframe{display:block;border:0;width:100%;height:100%}
+.mode.eye{background:#7a3fc4}body.hubbed.vt #back{display:block!important}body.hubbed.vt .brand img{display:none}
+/* The level of each drill, on its box: LVL, a number and a bar. Gold with a check once there is nothing left. */
+.vt .hub .mode{gap:5%}.vt .hub .mode svg{height:47%}.hub .mode .lv{display:flex;align-items:center;gap:8px;width:78%;height:20px;font:700 clamp(12px,3.4vw,13px)/1 var(--display);letter-spacing:.02em;white-space:nowrap}.lv i{flex:1;height:7px;border-radius:4px;background:#0004;overflow:hidden}.lv i b{display:block;height:100%;border-radius:4px;background:#fff}
+.lv.max{color:#ffd23f}.lv.max i b{background:#ffd23f}.vt .hub .mode .lv svg{flex:none;width:20px;height:20px;margin-left:-3px}
+@media(min-width:601px) and (min-height:600px){.hub .mode .lv{font-size:16px;height:24px;gap:11px}.lv i{height:9px;border-radius:5px}.vt .hub .mode .lv svg{width:24px;height:24px}}
+/* Six drills: two across on a phone, three across otherwise, six in a short row. */
+.vt .hub{max-width:min(640px,calc((100dvh - 150px)*.66));gap:10px;padding-bottom:3vh}@media(min-width:601px) and (orientation:landscape){.vt .hub{grid-template-columns:repeat(3,minmax(0,1fr));max-width:min(1000px,calc((100dvh - 150px)*1.45))}}@media(min-width:601px) and (orientation:landscape) and (max-height:500px){.vt .hub{grid-template-columns:repeat(6,minmax(0,1fr));max-width:1180px}.vt .hub .mode{font-size:clamp(14px,1.9vw,20px)}}
+/* /vision:style */
 /* The longer name goes on two lines beside the logo on phones. */
 @media(max-width:430px){body.hubbed .brand img{flex:none}body.hubbed #brand{width:min-content;white-space:normal;line-height:1.1}}
 body.only.home #front{display:none!important}
@@ -322,7 +336,7 @@ body.only.home #front{display:none!important}
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><button id="back" class="back" aria-label="Back to levels" title="Back to levels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="front" class="back front" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 9.500V20h4.500v-5.500h3V20H18V9.500"/></svg></button><img src="logo-kick.png" alt=""><span id="brand">Visualization Training</span><b id="count" class="count"></b></div>
+  <div class="brand"><button id="back" class="back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="front" class="back front" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 9.500V20h4.500v-5.500h3V20H18V9.500"/></svg></button><img src="logo-kick.png" alt=""><span id="brand">Visualization Training</span><b id="count" class="count"></b></div>
   <div class="stats">
     <div class="chip score"><small>Score</small><b id="score">0</b></div>
     <div class="chip"><small>Lives</small><div class="hearts" id="lives"></div></div>
@@ -381,6 +395,7 @@ body.only.home #front{display:none!important}
     </div>
   </div>
 </main>
+<!-- vision:place --><section id="colors" hidden aria-label="Square Color"></section><section id="vision" hidden aria-label="Piece Vision"></section><section id="frozen" hidden aria-label="Stepping Stone"></section><section id="games" hidden aria-label="Deep Visualization"></section><script src="levels.js"></script><script src="games/games.js"></script><!-- /vision:place -->
 <div id="over" class="over" hidden>
   <div class="result" role="dialog" aria-modal="true" aria-labelledby="ovt">
     <button id="ovx" aria-label="Close and look at the puzzles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -404,7 +419,207 @@ body.only.home #front{display:none!important}
 // Blindfold Puzzles. 5,000 Lichess puzzles: ten levels of 500, where level m is m moves to find. Within a level they run from easiest to hardest.
 // One per line: id | rating | theme | position | moves.
 const THEMES=["Anastasia's mate", "Arabian mate", "Attraction", "Back-rank mate", "Balestra mate", "Bishop endgame", "Blind swine mate", "Clearance", "Corner mate", "Defensive move", "Deflection", "Discovered attack", "Double check", "Dovetail mate", "Epaulette mate", "Exposed king", "Fork", "Hanging piece", "Hook mate", "In-between move", "Interference", "Kill box mate", "Knight endgame", "Long mate", "Mate in 1", "Mate in 2", "Mate in 3", "Mate in 4", "Morphy's mate", "Opera mate", "Pawn endgame", "Pillsbury's mate", "Pin", "Promotion", "Queen and rook endgame", "Queen endgame", "Quiet move", "Remove the defender", "Rook endgame", "Sacrifice", "Skewer", "Smothered mate", "Swallow's tail mate", "Trapped piece", "Triangle mate", "Two-bishop mate", "Vukovic's mate", "X-ray attack", "Zugzwang"];
-const PUZZLES=`S9xAC|100|24|5k2/5P2/4K3/6R1/8/8/8/1q6 w - -|g5g8
+const PUZZLES=`m3-1|50|24|4Q3/8/8/8/8/k1K5/8/8 w - -|e8a8
+m3-2|50|24|8/8/8/8/2k5/K7/8/5q2 b - -|f1a1
+m3-3|50|24|2k5/8/2K5/8/R7/8/8/8 w - -|a4a8
+m3-4|50|24|8/7r/8/8/8/K1k5/8/8 b - -|h7a7
+m3-5|50|24|4k3/8/4K3/8/4Q3/8/8/8 w - -|e4a8
+m3-6|50|24|4K3/8/q4k2/8/8/8/8/8 b - -|a6c8
+m3-7|50|24|5K1k/8/8/8/8/8/5R2/8 w - -|f2h2
+m3-8|50|24|8/8/8/5k1K/8/8/6r1/8 b - -|g2h2
+m3-9|50|24|3k4/8/2K5/2Q5/8/8/8/8 w - -|c5f8
+m3-10|50|24|6K1/4q3/5k2/8/8/8/8/8 b - -|e7g7
+m3-11|50|24|8/5K1k/8/8/8/8/6R1/8 w - -|g2h2
+m3-12|50|24|6r1/8/8/8/8/8/5k2/7K b - -|g8h8
+m3-13|50|24|8/8/8/8/8/2K5/7Q/k7 w - -|h2b2
+m3-14|50|24|8/8/2q5/8/5k2/7K/8/8 b - -|c6h1
+m3-15|50|24|8/8/k1K5/8/8/3R4/8/8 w - -|d3a3
+m3-16|50|24|6r1/8/5k1K/8/8/8/8/8 b - -|g8h8
+m3-17|50|24|k7/2K5/8/5Q2/8/8/8/8 w - -|f5a5
+m3-18|50|24|8/3q4/8/8/8/K1k5/8/8 b - -|d7a7
+m3-19|50|24|8/8/8/8/8/5K1k/8/6R1 w - -|g1h1
+m3-20|50|24|8/8/K1k5/8/8/2r5/8/8 b - -|c3a3
+m3-21|50|24|7k/8/6K1/8/8/8/Q7/8 w - -|a2a8
+m3-22|50|24|8/8/8/8/8/8/3q1k2/7K b - -|d2h6
+m3-23|50|24|8/8/8/8/3R4/1K6/8/1k6 w - -|d4d1
+m3-24|50|24|7K/5k2/8/8/8/8/8/6r1 b - -|g1h1
+m3-25|50|24|8/8/5Q2/8/8/3K4/8/2k5 w - -|f6a1
+m3-26|50|24|8/8/8/8/8/q2k4/8/3K4 b - -|a3a1
+m3-27|50|24|8/8/8/8/8/R5K1/8/7k w - -|a3a1
+m3-28|50|24|1K6/8/1k6/8/8/7r/8/8 b - -|h3h8
+m3-29|50|24|8/8/8/8/8/K7/6Q1/1k6 w - -|g2b2
+m3-30|50|24|7q/8/8/8/8/4k3/8/5K2 b - -|h8h1
+m3-31|50|24|5K1k/8/8/8/8/4R3/8/8 w - -|e3h3
+m3-32|50|24|8/8/8/8/8/5k1K/8/r7 b - -|a1h1
+m3-33|50|24|8/5Q2/7k/5K2/8/8/8/8 w - -|f7g6
+m3-34|50|24|3K4/8/3k4/8/8/8/5q2/8 b - -|f2f8
+m3-35|50|24|8/8/4R3/8/8/K7/8/k7 w - -|e6e1
+m3-36|50|24|8/8/8/8/3r4/8/8/5k1K b - -|d4h4
+m3-37|50|24|7k/8/7K/8/8/8/8/4Q3 w - -|e1e8
+m3-38|50|24|8/4q3/8/8/8/1k6/8/K7 b - -|e7e1
+m3-39|50|24|8/8/2R5/8/8/K7/8/k7 w - -|c6c1
+m3-40|50|24|8/5k1K/8/8/8/8/8/2r5 b - -|c1h1
+m3-41|50|24|8/8/8/8/8/7Q/8/k1K5 w - -|h3a3
+m3-42|50|24|8/8/8/7q/8/6k1/8/6K1 b - -|h5d1
+m3-43|50|24|8/8/8/8/5R2/8/5K2/7k w - -|f4h4
+m3-44|50|24|K1k5/8/8/8/8/8/8/7r b - -|h1a1
+m3-45|50|24|4k3/8/5K2/8/8/Q7/8/8 w - -|a3e7
+m3-46|50|24|4K3/7q/5k2/8/8/8/8/8 b - -|h7e7
+m3-47|50|24|5k2/8/5K2/8/1R6/8/8/8 w - -|b4b8
+m3-48|50|24|2r5/8/8/8/8/5k2/8/5K2 b - -|c8c1
+m3-49|50|24|8/1Q6/8/8/8/1K6/8/k7 w - -|b7h1
+m3-50|50|24|1q6/8/8/8/8/3k4/8/3K4 b - -|b8b1
+m3-51|50|24|4k3/8/4K3/8/8/2R5/8/8 w - -|c3c8
+m3-52|50|24|K7/8/k7/8/5r2/8/8/8 b - -|f4f8
+m3-53|50|24|8/2Q5/8/8/8/8/5K2/7k w - -|c7h7
+m3-54|50|24|8/8/8/8/3q4/3k4/8/2K5 b - -|d4a1
+m3-55|50|24|8/5K1k/8/8/6R1/8/8/8 w - -|g4h4
+m3-56|50|24|7r/8/8/8/8/2k5/8/2K5 b - -|h8h1
+m3-57|50|24|6Q1/8/8/8/8/8/7k/5K2 w - -|g8g2
+m3-58|50|24|8/8/1q6/8/8/1k6/8/1K6 b - -|b6g1
+m3-59|50|24|7k/8/7K/8/8/8/5R2/8 w - -|f2f8
+m3-60|50|24|5k1K/8/8/8/8/8/6r1/8 b - -|g2h2
+m3-61|50|24|8/5K1k/8/8/8/8/3Q4/8 w - -|d2h2
+m3-62|50|24|8/8/5k1K/8/8/8/q7/8 b - -|a2h2
+m3-63|50|24|7k/R7/6K1/8/8/8/8/8 w - -|a7a8
+m3-64|50|24|8/5k1K/8/8/8/8/8/5r2 b - -|f1h1
+m3-65|50|24|2Q5/8/7k/5K2/8/8/8/8 w - -|c8h8
+m3-66|50|24|8/8/8/8/8/6q1/2k5/K7 b - -|g3a3
+m3-67|50|24|7k/5K2/8/8/8/8/R7/8 w - -|a2h2
+m3-68|50|24|1K6/8/1k5r/8/8/8/8/8 b - -|h6h8
+m3-69|50|24|k7/3Q4/2K5/8/8/8/8/8 w - -|d7b7
+m3-70|50|24|8/K7/2k5/8/8/8/1q6/8 b - -|b2b7
+m3-71|50|24|8/8/8/8/8/4K3/7R/4k3 w - -|h2h1
+m3-72|50|24|7K/8/7k/8/8/8/8/2r5 b - -|c1c8
+m3-73|50|24|8/8/8/8/2Q5/8/7k/5K2 w - -|c4h4
+m3-74|50|24|8/8/8/8/4q3/K1k5/8/8 b - -|e4a8
+m3-75|50|24|4k3/8/4K3/8/8/8/8/2R5 w - -|c1c8
+m3-76|50|24|8/8/8/8/8/1r6/2k5/K7 b - -|b3a3
+m3-77|50|24|8/8/2Q5/k7/2K5/8/8/8 w - -|c6b5
+m3-78|50|24|8/K1k5/8/8/8/6q1/8/8 b - -|g3a3
+m3-79|50|24|8/8/8/8/8/1R4K1/8/7k w - -|b3b1
+m3-80|50|24|8/8/8/8/7r/1k6/8/1K6 b - -|h4h1
+m3-81|50|24|2k5/8/2K5/2Q5/8/8/8/8 w - -|c5f8
+m3-82|50|24|8/8/8/8/8/5k2/1q6/7K b - -|b2g2
+m3-83|50|24|8/R7/8/8/8/2K5/8/2k5 w - -|a7a1
+m3-84|50|24|8/5r2/8/8/8/K1k5/8/8 b - -|f7a7
+m3-85|50|24|8/6Q1/8/8/5K2/7k/8/8 w - -|g7g3
+m3-86|50|24|2k5/K7/8/8/8/8/3q4/8 b - -|d2a5
+m3-87|50|24|6k1/8/6K1/3R4/8/8/8/8 w - -|d5d8
+m3-88|50|24|8/8/8/8/8/1k6/3r4/1K6 b - -|d2d1
+m3-89|50|24|8/8/k1K5/8/8/7Q/8/8 w - -|h3a3
+m3-90|50|24|8/8/7q/8/8/8/K1k5/8 b - -|h6a6
+m3-91|50|24|5k2/8/5K2/1R6/8/8/8/8 w - -|b5b8
+m3-92|50|24|2K5/r7/2k5/8/8/8/8/8 b - -|a7a8
+m3-93|50|24|6k1/8/6K1/8/8/8/6Q1/8 w - -|g2a8
+m3-94|50|24|8/8/8/8/2q5/6k1/8/6K1 b - -|c4c1
+m3-95|50|24|5K1k/8/8/8/1R6/8/8/8 w - -|b4h4
+m3-96|50|24|K7/2k5/8/8/8/8/8/2r5 b - -|c1a1
+m3-97|50|24|8/8/8/8/2Q5/2K5/8/2k5 w - -|c4f1
+m3-98|50|24|5k2/7K/8/8/8/8/4q3/8 b - -|e2h5
+m3-99|50|24|7k/5K2/3R4/8/8/8/8/8 w - -|d6h6
+m3-100|50|24|8/8/8/8/r7/7k/8/7K b - -|a4a1
+m4-1|75|24|8/8/3R4/8/6Q1/4K3/7k/8 w - -|d6h6
+m4-2|75|24|8/8/1q6/3k4/8/K7/8/2r5 b - -|c1a1
+m4-3|75|24|8/8/8/8/8/6Q1/B7/3K1k2 w - -|a2c4
+m4-4|75|24|2q5/K7/2k5/8/8/7b/8/8 b - -|c8b7
+m4-5|75|24|8/8/8/8/2K5/2N5/6Q1/4k3 w - -|g2e2
+m4-6|75|24|6K1/8/6k1/8/8/3q4/n7/8 b - -|d3d8
+m4-7|75|24|8/8/5K1k/1p6/3Q4/8/8/8 w - -|d4h4
+m4-8|75|24|8/8/8/8/8/2P2k2/1q6/6K1 b - -|b2g2
+m4-9|75|24|8/6p1/8/8/6R1/8/5K2/7k w - -|g4h4
+m4-10|75|24|K7/8/k7/2r5/6P1/8/8/8 b - -|c5c8
+m4-11|75|24|8/8/8/8/8/2K4Q/7R/3k4 w - -|h3f1
+m4-12|75|24|1q6/8/1k6/8/K7/5r2/8/8 b - -|b8f4
+m4-13|75|24|8/8/6K1/8/7k/8/2Q5/3B4 w - -|c2h2
+m4-14|75|24|8/8/5q1b/5k1K/8/8/8/8 b - -|f6g5
+m4-15|75|24|8/N7/Q7/8/8/8/8/5K1k w - -|a6h6
+m4-16|75|24|8/8/8/8/nq6/5k2/8/5K2 b - -|b4b1
+m4-17|75|24|8/5K1k/8/2p5/8/1Q6/8/8 w - -|b3h3
+m4-18|75|24|7q/8/8/7P/8/4k3/8/4K3 b - -|h8a1
+m4-19|75|24|4R3/8/7p/8/8/2K5/8/2k5 w - -|e8e1
+m4-20|75|24|8/6r1/5k2/7K/6P1/8/8/8 b - -|g7h7
+m4-21|75|24|8/8/8/7R/6K1/8/6Q1/3k4 w - -|h5h1
+m4-22|75|24|8/8/8/8/k7/q7/r7/1K6 b - -|a3b2
+m4-23|75|24|2k5/8/3K4/3Q2B1/8/8/8/8 w - -|d5a8
+m4-24|75|24|8/8/8/5k2/7K/7b/6q1/8 b - -|g2g4
+m4-25|75|24|4Q3/8/3N4/k7/2K5/8/8/8 w - -|e8b5
+m4-26|75|24|4nK2/3k4/8/8/8/8/6q1/8 b - -|g2g7
+m4-27|75|24|1Q6/8/3p4/8/8/4K3/8/4k3 w - -|b8b1
+m4-28|75|24|3K4/4P3/3k4/8/8/8/8/7q b - -|h1a8
+m4-29|75|24|8/1p6/8/8/8/4K3/R7/4k3 w - -|a2a1
+m4-30|75|24|8/8/5P2/8/8/6r1/2k5/K7 b - -|g3a3
+m4-31|75|24|8/8/8/7k/8/5K2/6R1/5Q2 w - -|f1h1
+m4-32|75|24|2k5/K7/7q/8/8/8/8/3r4 b - -|d1a1
+m4-33|75|24|8/8/8/8/1B5k/5K2/8/6Q1 w - -|g1g4
+m4-34|75|24|8/8/3q4/8/b7/7K/5k2/8 b - -|d6g3
+m4-35|75|24|4Q3/8/8/8/2N5/3K4/8/2k5 w - -|e8e1
+m4-36|75|24|8/7q/8/1n6/8/k7/8/K7 b - -|h7h1
+m4-37|75|24|8/8/3Q4/6p1/8/7k/5K2/8 w - -|d6g3
+m4-38|75|24|8/8/2k5/K7/8/8/2P5/1q6 b - -|b1b5
+m4-39|75|24|7k/8/7K/8/8/4R3/6p1/8 w - -|e3e8
+m4-40|75|24|K7/2k5/8/5P2/8/8/1r6/8 b - -|b2a2
+m4-41|75|24|8/8/8/4K2k/R7/6Q1/8/8 w - -|a4h4
+m4-42|75|24|8/1r2q3/8/K7/2k5/8/8/8 b - -|e7a3
+m4-43|75|24|5k1K/8/8/Q7/2B5/8/8/8 w - -|a5d8
+m4-44|75|24|2K2k2/8/1q6/8/8/1b6/8/8 b - -|b3e6
+m4-45|75|24|5K1k/8/Q7/8/8/8/N7/8 w - -|a6h6
+m4-46|75|24|5K2/8/5k2/8/8/8/3q2n1/8 b - -|d2d8
+m4-47|75|24|5Q2/5K1k/8/8/p7/8/8/8 w - -|f8g7
+m4-48|75|24|2q5/K7/2k1P3/8/8/8/8/8 b - -|c8b7
+m4-49|75|24|8/8/k1K5/8/8/2p5/2R5/8 w - -|c2a2
+m4-50|75|24|5k1K/8/2r5/8/5P2/8/8/8 b - -|c6h6
+m4-51|75|24|6Q1/8/8/8/7k/8/8/4KR2 w - -|f1h1
+m4-52|75|24|3K1k2/8/8/8/2q5/8/8/1r6 b - -|b1d1
+m4-53|75|24|5B2/7k/4K3/8/8/6Q1/8/8 w - -|g3g7
+m4-54|75|24|8/8/8/8/b7/1q6/8/2K1k3 b - -|b3c2
+m4-55|75|24|3k4/8/1K3N2/8/6Q1/8/8/8 w - -|g4d7
+m4-56|75|24|1q6/8/6n1/8/8/k7/8/K7 b - -|b8b2
+m4-57|75|24|8/1Q6/3p4/8/8/4K3/8/5k2 w - -|b7h1
+m4-58|75|24|2K5/8/2k5/8/8/8/P4q2/8 b - -|f2f8
+m4-59|75|24|8/8/8/8/6p1/4K2R/8/4k3 w - -|h3h1
+m4-60|75|24|8/8/8/8/P7/3r4/2k5/K7 b - -|d3a3
+m4-61|75|24|7Q/8/8/8/8/8/K6R/2k5 w - -|h8a1
+m4-62|75|24|8/7K/8/8/5kr1/8/q7/8 b - -|a2h2
+m4-63|75|24|8/8/Q7/8/8/2K5/8/3k2B1 w - -|a6f1
+m4-64|75|24|3b4/8/8/8/1k6/8/2q5/K7 b - -|d8f6
+m4-65|75|24|8/8/N7/8/4QK2/7k/8/8 w - -|e4h1
+m4-66|75|24|5k2/8/7K/8/7n/8/6q1/8 b - -|g2g6
+m4-67|75|24|8/8/8/4Q3/8/k1K5/4p3/8 w - -|e5a5
+m4-68|75|24|1q6/8/8/3P4/8/8/K7/2k5 b - -|b8b2
+m4-69|75|24|k7/8/K7/8/3R3p/8/8/8 w - -|d4d8
+m4-70|75|24|1r6/8/8/8/6P1/6k1/8/7K b - -|b8b1
+m4-71|75|24|4Q3/7k/8/7K/R7/8/8/8 w - -|a4a7
+m4-72|75|24|8/K7/8/2k5/8/1q6/2r5/8 b - -|c2a2
+m4-73|75|24|8/8/8/8/4Q3/7k/4B3/7K w - -|e4g4
+m4-74|75|24|3b4/K7/2k5/1q6/8/8/8/8 b - -|b5b7
+m4-75|75|24|2K1k3/8/8/4N3/5Q2/8/8/8 w - -|f4f7
+m4-76|75|24|8/5q2/8/4n3/8/2k5/8/3K4 b - -|f7f1
+m4-77|75|24|8/8/3Q4/8/7p/1K6/8/1k6 w - -|d6d1
+m4-78|75|24|8/2P5/8/8/7K/5k2/3q4/8 b - -|d2h6
+m4-79|75|24|8/8/8/8/3R4/5Kp1/8/5k2 w - -|d4d1
+m4-80|75|24|8/4r3/8/3P4/K1k5/8/8/8 b - -|e7a7
+m4-81|75|24|8/8/5K2/8/7k/1R6/3Q4/8 w - -|d2g5
+m4-82|75|24|8/8/5k1K/8/3qr3/8/8/8 b - -|e4h4
+m4-83|75|24|k7/4Q3/8/1K6/8/8/5B2/8 w - -|e7a7
+m4-84|75|24|8/6q1/8/8/5b1K/8/6k1/8 b - -|g7g5
+m4-85|75|24|5k2/8/6K1/8/2Q5/3N4/8/8 w - -|c4f7
+m4-86|75|24|8/8/8/2n5/8/K1k5/8/4q3 b - -|e1a1
+m4-87|75|24|8/1p6/6Q1/8/5K2/7k/8/8 w - -|g6g3
+m4-88|75|24|8/8/8/3P4/1q6/1k6/8/K7 b - -|b4e1
+m4-89|75|24|8/8/8/1p6/k7/2K5/1R6/8 w - -|b2a2
+m4-90|75|24|8/5k1K/8/8/8/5P2/5r2/8 b - -|f2h2
+m4-91|75|24|8/8/5Q2/8/4K3/8/4R3/3k4 w - -|f6f1
+m4-92|75|24|8/8/7K/4r3/6q1/5k2/8/8 b - -|e5h5
+m4-93|75|24|8/8/8/3Q4/8/5B1k/5K2/8 w - -|d5h5
+m4-94|75|24|8/8/b7/8/K7/8/k7/2q5 b - -|c1a3
+m4-95|75|24|8/8/8/8/3K4/8/5Q2/2k1N3 w - -|f2c2
+m4-96|75|24|8/1n6/7K/5k2/8/8/8/6q1 b - -|g1g6
+m4-97|75|24|2Q5/8/7p/8/8/8/8/5K1k w - -|c8h3
+m4-98|75|24|2K5/8/3k4/8/8/2P2q2/8/8 b - -|f3a8
+m4-99|75|24|3R4/8/8/5K1k/8/2p5/8/8 w - -|d8h8
+m4-100|75|24|4K3/8/4kP2/8/r7/8/8/8 b - -|a4a8
+S9xAC|100|24|5k2/5P2/4K3/6R1/8/8/8/1q6 w - -|g5g8
 cuYqr|129|16|8/8/p7/1k6/nP6/8/4K3/1R6 b - -|a4c3
 V1b6I|139|24|8/8/8/8/5P2/1k1Nn3/p7/K7 b - -|e3c2
 eKpEo|144|14|8/3R4/1pr5/2k5/2P5/1K6/8/8 w - -|d7d5
@@ -6417,7 +6632,7 @@ const $=id=>document.getElementById(id);
 // Usage: told to the ChessDojo page this one sits in, which saves it for the signed-in member.
 const track=(type,o)=>{if(parent!==window)parent.postMessage({source:"dojo-drills",event:{type,...o}},location.origin)};
 const inSet=()=>({drill:S.mode.d,level:S.mode.n,...(S.mode.k?{set:S.mode.k}:{})});          // a single puzzle has no set
-const trackPuzzle=(result,took)=>track("puzzle",{...inSet(),puzzleId:P.id,rating:Math.round(P.r),result,ms:Math.max(0,Math.round(took)),misses:S.missed||0,hint:!!S.hinted,...(P.bad?{}:{boardMs:Math.max(0,Math.round(boardMs())),peeks:S.peeks||0})});
+const trackPuzzle=(result,took)=>track("puzzle",{...inSet(),puzzleId:P.id,rating:Math.round(P.r),result,ms:Math.max(0,Math.round(took)),misses:S.missed||0,hint:!!S.hinted,coords:!!S.edges,...(P.bad?{}:{hard:!!S.hard,boardMs:Math.max(0,Math.round(boardMs())),peeks:S.peeks||0})});
 const kept={},store={get(k,d){if(k in kept)return kept[k];try{const v=localStorage.getItem("blindfold-puzzles:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){kept[k]=v;try{localStorage.setItem("blindfold-puzzles:"+k,JSON.stringify(v))}catch(e){}}};
 const S={level:store.get("level",1)===2?2:1,best:0};
@@ -6432,13 +6647,12 @@ const LV=[1,2,3,4,5,6],RANGE=["0–800","800–1200","1200–1600","1600–2000"
 for(const [d,list] of [["puzzles",PUZZLES],["resource",RESOURCE]])for(const n of LV){const pool=list.filter(p=>levelOf(p.r)===n),q=DRILLS[d].S[n]=[];for(let i=0;i<pool.length-pool.length%(5*SET);i+=SET)q.push(pool.slice(i,i+SET))}
 let drill=store.get("drill","puzzles")==="resource"?"resource":"puzzles",SETS=DRILLS[drill].S;
 function setDrill(d){drill=d;SETS=DRILLS[d].S;store.set("drill",d);document.body.dataset.look=d}
-function markSeen(id){store.set("seen",store.get("seen",[]).filter(x=>x!==id).concat(id).slice(-600))}
 // Saved progress: per set {best, clean, cleared, perfect}, plus lifetime totals.
 const keyOf=m=>m.n+"-"+m.k,records=()=>store.get(DRILLS[drill].sets,{}),recOf=m=>records()[keyOf(m)]||null;
 // pp: flash length in ms per piece. n, t, b: timed solves, their total solve time and total board time (ms). by: the same three per level.
 const totals=()=>Object.assign({solved:0,clean:0,run:0,streak:0,most:0,pp:PP.start,n:0,t:0,b:0,by:{}},store.get(DRILLS[drill].totals,{}));
 const secs=ms=>{const s=ms/1000;return s<1?s.toFixed(2)+"s":s<10?s.toFixed(1)+"s":s<60?Math.round(s)+"s":Math.floor(Math.round(s)/60)+"m "+String(Math.round(s)%60).padStart(2,"0")+"s"};
-const modeName=m=>m.one?`Level ${m.n}`:`Level ${m.n} · Set ${m.k}`;
+const modeName=m=>`Level ${m.n} · Set ${m.k}`;
 // mode is {n: level, k: set number}.
 function start(mode){
   mode={...mode,d:drill};
@@ -6446,33 +6660,37 @@ function start(mode){
   const r=recOf(mode);
   Object.assign(S,{mode,live:true,score:0,lives:3,streak:0,bestStreak:0,solved:0,cleanN:0,perfectN:0,peeksTotal:0,time:{n:0,t:0,b:0},cal:null,calAsked:false,idx:0,queue:SETS[mode.n][mode.k-1],results:[],took:[],helped:[],plays:[],after:null,best:r?r.best:0});
   S.cold=false;track("setStart",inSet());showPlay();load()}
-// One puzzle at a time: a puzzle from the level, then another for as long as you like. It has three tries of its own and counts in your stats, but not toward a set. A set in progress stays saved.
-function startOne(n){if(S.live)saveLive();const on=!!S.mode?.one,had=on?{score:S.score,streak:S.streak,bestStreak:S.bestStreak}:{};homeLv=n;const seen=store.get("seen",[]),all=SETS[n].flat(),un=all.filter(p=>!seen.includes(p.id)),pool=un.length?un:[...all].sort((a,b)=>seen.indexOf(a.id)-seen.indexOf(b.id)).slice(0,50);
-  Object.assign(S,{mode:{n,k:0,d:drill,one:true},live:false,score:0,lives:3,streak:0,bestStreak:0,solved:0,cleanN:0,perfectN:0,peeksTotal:0,time:{n:0,t:0,b:0},cal:null,calAsked:false,idx:0,queue:[pool[Math.random()*pool.length|0]],results:[],took:[],helped:[],plays:[],after:null,best:0},had);
-  showPlay();S.cold=false;load()}
 function showPlay(){$("hub").hidden=true;document.body.classList.remove("hubbed");$("over").hidden=true;$("home").hidden=true;$("play").hidden=false;document.body.classList.remove("home");scrollTo(0,0)}
 // Going home pauses the set, clock included, so Continue picks it up where it was.
-// The front page: a box for each mode.
-const ONLY=Object.keys(DRILLS).find(d=>parent!==window&&location.hash==="#"+d);
+// The front page: a box for each drill. at="vision": the Vision Trainer page, with the six drills it holds.
+const ONLY=Object.keys(DRILLS).find(d=>parent!==window&&location.hash==="#"+d),TRAINER=parent!==window&&location.hash==="#vision";
 function leave(){sendTime();parent.postMessage({source:"dojo-drills",home:true},location.origin)}
-function showHub(){if(ONLY)return leave();showHome();$("home").hidden=true;$("hub").hidden=false;document.body.classList.add("hubbed");$("brand").textContent="Visualization Training";
+function showHub(at){if(ONLY||TRAINER&&at!=="vision")return leave();const vt=at==="vision";showHome();$("home").hidden=true;$("hub").hidden=false;document.body.classList.add("hubbed");document.body.classList.toggle("vt",vt);$("brand").textContent=vt?"Vision Trainer":"Visualization Training";
   // Folded-paper pictures: a blindfolded knight, and a king slipping on a banana peel.
   const pic={puzzles:`<svg aria-hidden="true" viewBox="8 -8 208 214"><path d="M120 26 140 2 143 44z" fill="#ab95de" /><path d="M98 24 110 -6 127 28z" fill="#ffffff" /><path d="M112 12 78 40 34 92 88 86 118 54z" fill="#ffffff" /><path d="M34 92 20 118 38 138 76 126 88 86z" fill="#f1ecff" /><path d="M88 86 76 126 102 118 118 54z" fill="#d9cdf5" /><path d="M118 54 102 118 62 162 54 184 122 184z" fill="#f1ecff" /><path d="M118 54 122 184 148 122z" fill="#d9cdf5" /><path d="M112 12 130 28 154 56 148 122 118 54z" fill="#c5b4ec" /><path d="M154 56 174 114 168 184 122 184 148 122z" fill="#ab95de" /><path d="M44 184 178 184 184 200 38 200z" fill="#ffffff" /><path d="M111 184 178 184 184 200 111 200z" fill="#d9cdf5" /><path d="M30 112 38 110 36 118 29 119z" fill="#8f78c9" /><path d="M150 62 204 34 196 64 208 72 156 80z" fill="#2c1152" /><path d="M152 74 200 104 182 112 184 128 148 88z" fill="#1b0b33" /><path d="M66 54 44 80 88 96 118 92 118 58 92 62z" fill="#2c1152" /><path d="M118 58 156 54 164 84 118 92z" fill="#1b0b33" /><path d="M146 56 166 58 168 84 148 88z" fill="#43207a" /></svg>`,resource:`<svg aria-hidden="true" viewBox="-3 14 226 198"><path d="M34.0 104 84.7 104 81.5 133.4 24.4 133.4z" fill="#0f3f28" /><path d="M84.7 104 135.3 104 138.5 133.4 81.5 133.4z" fill="#eaf4ee" /><path d="M135.3 104 186.0 104 195.6 133.4 138.5 133.4z" fill="#0f3f28" /><path d="M24.4 133.4 81.5 133.4 77.9 165.7 13.8 165.7z" fill="#eaf4ee" /><path d="M81.5 133.4 138.5 133.4 142.1 165.7 77.9 165.7z" fill="#0f3f28" /><path d="M138.5 133.4 195.6 133.4 206.2 165.7 142.1 165.7z" fill="#eaf4ee" /><path d="M13.8 165.7 77.9 165.7 74.0 202 2.0 202z" fill="#0f3f28" /><path d="M77.9 165.7 142.1 165.7 146.0 202 74.0 202z" fill="#eaf4ee" /><path d="M142.1 165.7 206.2 165.7 218.0 202 146.0 202z" fill="#0f3f28" /><path d="M2 202 218 202 218 209 2 209z" fill="#0a2c1c" /><ellipse cx="58.0" cy="192.24" rx="47.84" ry="7.800000000000001" fill="#06190f" opacity=".35"/><g transform="translate(6 134) scale(0.52)"><path d="M96 40C66 50 40 70 6 100C34 104 66 96 92 78z" fill="#f3dc98" /><path d="M104 40C134 50 160 70 196 98C168 104 134 96 108 78z" fill="#f3dc98" /><path d="M92 56C66 66 40 84 6 100C34 104 66 96 92 78z" fill="#fff4cc" /><path d="M108 56C134 66 160 82 196 98C168 104 134 96 108 78z" fill="#fff4cc" /><path d="M98 26C64 24 26 48 2 92C0 97 2 101 6 100C32 82 62 70 92 64z" fill="#ffd53a" /><path d="M98 26C64 24 26 48 2 92C30 60 62 44 96 42z" fill="#ffe26a" /><path d="M102 26C138 24 174 48 198 90C200 95 200 99 196 98C168 82 138 70 108 64z" fill="#f7bd22" /><path d="M108 64C138 70 168 82 196 98C200 99 200 95 198 90C168 66 138 54 104 50z" fill="#dd9a12" /><path d="M2 92C0 97 2 101 6 100L16 93L10 80z" fill="#6b4517" /><path d="M198 90C200 95 200 99 196 98L184 91L190 78z" fill="#6b4517" /><path d="M116 60C122 84 132 104 156 118C150 128 138 132 126 130C112 116 106 92 108 66z" fill="#fff4cc" /><path d="M116 60C122 84 132 104 156 118L151 124C130 112 116 92 112 64z" fill="#f3dc98" /><path d="M80 40C62 62 58 92 78 114C94 130 122 138 150 126C126 116 114 92 122 36C110 50 92 52 80 40z" fill="#ffd53a" /><path d="M103 48C92 78 100 112 128 131C136 131 143 129 150 126C126 116 114 92 122 36C117 44 110 47 103 48z" fill="#f7bd22" /><path d="M80 40C62 62 58 92 78 114C72 90 76 64 90 47C86 46 83 43 80 40z" fill="#ffe26a" /><path d="M136 130C143 129 151 128 157 118L146 112C142 116 138 122 136 130z" fill="#6b4517" /><path d="M80 40C84 30 80 16 70 4L84 -6C98 6 108 20 122 36C114 50 92 52 80 40z" fill="#ffd53a" /><path d="M79 -2L84 -6C98 6 108 20 122 36C117 44 110 47 103 48C102 30 92 12 79 -2z" fill="#f7bd22" /><path d="M70 6L64 -4Q71 -14 82 -14L87 -4Q76 -2 70 6z" fill="#6b4517" /></g><g transform="translate(97 85) rotate(47) scale(0.68) translate(-64 -86)"><path d="M56 -30 72 -30 72 -17 87 -17 87 -1 72 -1 72 26 56 26 56 -1 41 -1 41 -17 56 -17z" fill="#ffd23f" /><path d="M64 30 64 74 36 74 8 34 14 14 38 10z" fill="#ffffff" /><path d="M64 30 90 10 114 14 120 34 92 74 64 74z" fill="#cfe0d6" /><path d="M64 8 78 30 64 66 50 30z" fill="#ffd23f" /><path d="M64 8 78 30 64 66z" fill="#e0a21b" /><path d="M30 72 64 72 64 90 38 90z" fill="#ffd23f" /><path d="M64 72 98 72 90 90 64 90z" fill="#e0a21b" /><path d="M46 90 64 90 64 158 24 158 42 128z" fill="#ffffff" /><path d="M64 90 82 90 86 128 104 158 64 158z" fill="#cfe0d6" /><path d="M16 158 64 158 64 176 10 176z" fill="#e9f3ec" /><path d="M64 158 112 158 118 176 64 176z" fill="#b5cbbe" /></g><g fill="none" stroke="#a9e8c6" stroke-width="6" stroke-linecap="round"><path d="M22 96Q20 72 36 54"/><path d="M176 92Q190 82 194 66"/></g></svg>`};
-  $("hub").innerHTML=Object.entries(DRILLS).map(([d,x])=>`<button class="mode" data-drill="${d}">${pic[d]}<span>${x.name}</span></button>`).join("")}
-function openDrill(d){track("drill",{drill:d});setDrill(d);homeLv=S.live&&S.mode.d===d?S.mode.n:0;showHome()}
-function showHome(){hush();closeAn();if(S.cal)calStop(true);if(S.mode?.one){S.mode={...S.mode,one:false};S.live=false;restoreLive()}
+  const box=d=>`<button class="mode" data-drill="${d}">${pic[d]}<span>${DRILLS[d].name}</span></button>`;if(vt){$("hub").innerHTML=visionBoxes(box("puzzles"),box("resource"));return}
+  $("hub").innerHTML=`<button class="mode eye" data-vision>${EYE_ICON}<span>Vision Trainer</span></button>`}
+function openDrill(d){track("drill",{drill:d});setDrill(d);homeLv=leftOff(d)?.n||0;showHome()}
+function showHome(){hush();closeAn();if(S.cal)calStop(true);
   $("hub").hidden=true;document.body.classList.remove("hubbed");
   closePromo();endPeek();if(S.live&&!$("play").hidden)S.pausedAt=performance.now();
-  $("over").hidden=true;$("play").hidden=true;$("home").hidden=false;document.body.classList.add("home");if(!S.live&&homeLv&&clearedIn(records(),homeLv)===SETS[homeLv].length)homeLv=0;selSet=0;renderHome();scrollTo(0,0)}
-// The set in progress is saved after every puzzle, so it is still there once the page has been closed. The puzzle you were on starts over.
+  $("over").hidden=true;$("play").hidden=true;$("home").hidden=false;document.body.classList.add("home");if(!leftOff(drill)&&homeLv&&doneIn(records(),homeLv))homeLv=0;selSet=0;renderHome();scrollTo(0,0)}
+// A set is saved after every puzzle, each one apart, so any of them can be gone back to, also once the page has been closed. The puzzle you were on starts over. live: the one being played. open: all that are unfinished, by drill, level and set. last: the one left last in each drill.
 const KEEP=["mode","score","lives","streak","bestStreak","solved","cleanN","perfectN","peeksTotal","time","idx","results","took","helped","best"],here=()=>S.at??S.idx;
-function saveLive(){if(S.cal||S.mode?.one)return;store.set("live",S.live?{...Object.fromEntries(KEEP.map(k=>[k,S[k]])),plays:S.plays,id:S.queue[0].id}:null)}
-function restoreLive(){const o=store.get("live",null),q=o&&o.mode&&DRILLS[o.mode.d]?.S[o.mode.n]?.[o.mode.k-1];if(!q||q[0].id!==o.id||!q[o.idx]||KEEP.some(k=>o[k]===undefined))return;
-  for(const k of KEEP)S[k]=o[k];Object.assign(S,{plays:o.plays||[],queue:q,live:true,cold:true,done:true})}
+const opened=()=>store.get("open",{}),openKey=m=>m.d+":"+keyOf(m);
+function saveLive(){if(S.cal)return;const o=S.live?{...Object.fromEntries(KEEP.map(k=>[k,S[k]])),plays:S.plays,id:S.queue[0].id}:null,all=opened(),last=store.get("last",{}),k=openKey(S.mode),d=S.mode.d;store.set("live",o);
+  delete all[k];if(o&&(o.results.length||o.lives<3)){all[k]=o;last[d]=k}else if(!o)delete last[d];for(const x of Object.keys(all).slice(0,-100))delete all[x];store.set("open",all);store.set("last",last)}
+// The set you left off in.
+const leftOff=d=>S.live&&S.mode.d===d?S.mode:opened()[store.get("last",{})[d]]?.mode;
+// Goes on with a set, or starts it.
+function openSet(m){m={...m,d:drill};if(S.live&&openKey(S.mode)===openKey(m))return resume();if(S.live)saveLive();if(restore(opened()[openKey(m)]))resume();else start(m)}
+function restoreLive(){if(restore(store.get("live",null)))saveLive()}
+function restore(o){const q=o&&o.mode&&DRILLS[o.mode.d]?.S[o.mode.n]?.[o.mode.k-1];if(!q||q[0].id!==o.id||!q[o.idx]||KEEP.some(k=>o[k]===undefined))return false;
+  for(const k of KEEP)S[k]=o[k];Object.assign(S,{plays:o.plays||[],queue:q,live:true,cold:true,done:true,cal:null,calAsked:false,after:null});return true}
 function resume(){if(S.cold){S.cold=false;S.pausedAt=0;showPlay();if(S.results[S.idx])next();else load();return}
   S.t0+=performance.now()-(S.pausedAt||performance.now());S.pausedAt=0;showPlay();syncHover()}
 let hiddenAt=0;
-document.addEventListener("visibilitychange",()=>{if(document.hidden)hush();if(document.hidden)hiddenAt=(S.live||S.mode?.one)&&playing()?performance.now():0;else if(hiddenAt){S.t0+=performance.now()-hiddenAt;hiddenAt=0;if(S.cal&&!S.done)load()}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hush();if(document.hidden)hiddenAt=S.live&&playing()?performance.now():0;else if(hiddenAt){S.t0+=performance.now()-hiddenAt;hiddenAt=0;if(S.cal&&!S.done)load()}});
 const playing=()=>!LS&&$("an").hidden&&$("over").hidden&&$("home").hidden&&$("hub").hidden;
 function nextMode(m){if(m.k<SETS[m.n].length)return {n:m.n,k:m.k+1};return m.n<LV.length?{n:m.n+1,k:1}:null}
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -6489,29 +6707,32 @@ function pushUp(R,isNew){const m=S.mode,o=pushOf(),was=o.n===m.n?o.run||0:0;if(!
   const quick=S.time.n&&S.time.t/S.time.n<=S.queue.reduce((a,p)=>a+8e3+6e3*p.m,0)/S.queue.length,run=S.cleanN===S.queue.length?was+(quick?1:.5):0;setPush({...o,n:m.n,run});
   if(Math.floor(run)<=Math.floor(was))return null;
   const open=(n,from)=>{for(let k=from;k<=SETS[n].length;k++)if(!(R[n+"-"+k]||{}).cleared)return {n,k};return null};
-  if(run<2){const to=open(m.n,(stageOf(m.k,m.n)+1)*stageLen(m.n)+1);if(to)return to}
+  if(run<2){const to=open(m.n,(stageOf(m.k)+1)*STAGE+1);if(to)return to}
   for(let n=m.n+1;n<=LV.length;n++){const to=open(n,1);if(to)return to}return null}
+// done: every set cleared. Whoever had finished Level 1 before the mates in one came is not sent back to it.
+const doneIn=(R,n)=>clearedIn(R,n)===SETS[n].length||n===1&&drill==="puzzles"&&store.get("mates1")==="done";
 const clearedIn=(R,n)=>SETS[n].filter((_,i)=>(R[n+"-"+(i+1)]||{}).cleared).length;
-const upIn=(R,n)=>S.live&&S.mode.d===drill&&S.mode.n===n?S.mode.k:nextIn(R,n);
+const upIn=(R,n)=>{const m=leftOff(drill);return m&&m.n===n?m.k:nextIn(R,n)};
 // Stars: one for clearing a set, two for four puzzles solved without help, three for all five.
 const stars=o=>!o||!o.cleared?0:o.clean>=SET?3:o.clean>=SET-1?2:1,sum=a=>a.reduce((x,y)=>x+y,0);
 history.scrollRestoration="manual";
 let selSet=0;
 // Each level has five stages of 20 sets.
-const stageLen=n=>SETS[n].length/5,STAGES=[1,2,3,4,5].map(i=>"Stage "+i);
-const stageOf=(k,n)=>Math.floor((k-1)/stageLen(n)),stageDone=(R,n,i)=>SETS[n].slice(i*stageLen(n),(i+1)*stageLen(n)).filter((_,j)=>(R[n+"-"+(i*stageLen(n)+j+1)]||{}).cleared).length;
+// A stage is 20 sets. Every level has five, and Level 1 has two more in front: mates in one with 3 and 4 pieces (tools/add-mates.cjs).
+const STAGE=20,STAGES=[1,2,3,4,5,6,7].map(i=>"Stage "+i);
+const stageOf=k=>Math.floor((k-1)/STAGE),stageDone=(R,n,i)=>SETS[n].slice(i*STAGE,(i+1)*STAGE).filter((_,j)=>(R[n+"-"+(i*STAGE+j+1)]||{}).cleared).length;
 // Longest puzzle solved, and the most pieces in one solved without help. Saves from before these were tracked fill in from cleared and perfect sets.
 function bests(R,T){let long=Math.max(T.long||0,T.most||0),pcs=T.pcs||0;for(const n of LV)SETS[n].forEach((q,i)=>{const o=R[n+"-"+(i+1)];if(!o)return;if(o.clean>=SET)pcs=Math.max(pcs,...q.map(p=>p.n))});return{long,pcs}}
 function renderHome(from){
-  const R=records(),T=totals(),home=$("home");homeLv=homeLv||[pushOf().go?.n].find(n=>n&&clearedIn(R,n)<SETS[n].length)||LV.find(n=>clearedIn(R,n)<SETS[n].length)||LV.find(n=>nextIn(R,n))||1;
+  const R=records(),T=totals(),home=$("home");homeLv=homeLv||[pushOf().go?.n].find(n=>n&&!doneIn(R,n))||LV.find(n=>!doneIn(R,n))||LV.find(n=>nextIn(R,n))||1;
   const n=homeLv,N=SETS[n].length,c=clearedIn(R,n);selSet=selSet||upIn(R,n)||1;
   const body=`<div class="prog"><span class="bar"><i style="width:${c/N*100}%"></i></span><span>${c}/${N}</span></div>
-    <div class="rung-sets">${STAGES.map((t,g)=>`<section class="stage" role="group" aria-label="${t}"><h2>${t}<span>${stageDone(R,n,g)}/${stageLen(n)}</span></h2>${SETS[n].slice(g*stageLen(n),(g+1)*stageLen(n)).map((_,i)=>{const k=g*stageLen(n)+i+1,o=R[n+"-"+k],st=stars(o);
-      return`<button class="node${st?" done":""}" data-k="${k}" aria-label="Set ${k}${st?`, cleared, ${st} of 3 stars`:""}">${k}${st?`<small>${"★".repeat(st)}</small>`:""}</button>`}).join("")}</section>`).join("")}</div>`;
+    <div class="rung-sets">${STAGES.slice(0,N/STAGE).map((t,g)=>`<section class="stage" role="group" aria-label="${t}"><h2>${t}<span>${stageDone(R,n,g)}/${STAGE}</span></h2>${SETS[n].slice(g*STAGE,(g+1)*STAGE).map((_,i)=>{const k=g*STAGE+i+1,o=R[n+"-"+k],st=stars(o),on=st?0:opened()[openKey({n,k,d:drill})]?.results.length;
+      return`<button class="node${st?" done":""}" data-k="${k}" aria-label="Set ${k}${st?`, cleared, ${st} of 3 stars`:on?", started":""}">${k}${st?`<small>${"★".repeat(st)}</small>`:on?`<i class="part"><b style="width:${on/SET*100}%"></b></i>`:""}</button>`}).join("")}</section>`).join("")}</div>`;
   if(!home.querySelector(".dash"))home.innerHTML=`
     <div class="pick"><button class="arrow" data-step="-1" aria-label="Previous level">${svg('<path d="m15 5-7 7 7 7"/>')}</button><h1 class="name" aria-live="polite"></h1><button class="arrow" data-step="1" aria-label="Next level">${svg('<path d="m9 5 7 7-7 7"/>')}</button></div>
-    <div class="lvl"></div><div class="go"><button class="btn primary one" data-one>${PLAY}Solve 1</button><button class="btn primary hero"></button></div><h2 class="mine-h">Your stats</h2><div class="dash"></div>`;
-  $("gear").hidden=drill!=="puzzles";$("brand").textContent=DRILLS[drill].name;home.querySelector(".name").innerHTML=`Level ${n}<small>${RANGE[n-1]}</small>`;
+    <div class="lvl"></div><div class="flashes" role="group" aria-label="Mode"><button data-hard="0">Normal</button><button data-hard="1">Hard</button></div><div class="go"><button class="btn primary hero"></button></div><h2 class="mine-h">Your stats</h2><div class="dash"></div>`;
+  $("gear").hidden=home.querySelector(".flashes").hidden=drill!=="puzzles";showHard();$("brand").textContent=DRILLS[drill].name;home.querySelector(".name").innerHTML=`Level ${n}<small>${RANGE[n-1]}</small>`;
   home.querySelector('[data-step="-1"]').disabled=n===LV[0];home.querySelector('[data-step="1"]').disabled=n===LV.at(-1);
   const tile=(icon,v,l,unit="",cls="")=>`<button class="${cls}" data-stats aria-label="${l}: ${v} ${unit}. All stats"><span>${icon}<b${(v+unit).length>5?` class="long"`:""}>${v}${unit&&`<u>${unit}</u>`}</b></span><small>${l}</small></button>`,B=bests(R,T);
   home.querySelector(".dash").innerHTML=tile(ICON.solved,T.solved||0,"Solved","","lead")+tile(ICON.streak,T.streak||0,"Best streak")+tile(ICON.time,T.n?secs(T.t/T.n):"–","Average solve")
@@ -6523,16 +6744,16 @@ function sizeSets(){const g=$("home").querySelector(".rung-sets");if(!g||$("home
   for(const k of [2.5,1.5]){g.style.height=Math.round(head+row*Math.floor(k)+h*.5)+"px";if(document.documentElement.scrollHeight<=innerHeight)break}
   g.scrollTop=Math.max(0,e[selSet-1].offsetTop-head);g.onscroll=()=>{const y=g.scrollTop+34,c=tops.find(t=>t<y&&t+h>y);g.style.setProperty("--ft",c===undefined?0:Math.min(1,(y-c)/14));g.style.setProperty("--fb",Math.max(0,Math.min(20,g.scrollHeight-g.clientHeight-g.scrollTop))+"px")};g.onscroll()}
 addEventListener("resize",sizeSets);
-function pickSet(k){selSet=k;const h=$("home"),b=h.querySelector(".hero"),cont=S.live&&S.mode.d===drill&&S.mode.n===homeLv&&S.mode.k===k;
+function pickSet(k){selSet=k;const h=$("home"),b=h.querySelector(".hero"),m={n:homeLv,k,d:drill},cont=S.live&&openKey(S.mode)===openKey(m)||!!opened()[openKey(m)];
   for(const e of h.querySelectorAll(".node")){const on=+e.dataset.k===k;e.classList.toggle("sel",on);e.setAttribute("aria-pressed",on)}
-  b.dataset.go=cont?"resume":homeLv+"-"+k;b.innerHTML=PLAY+(cont?"Continue Set":"Solve Set");b.setAttribute("aria-label",`${b.textContent} ${k}`)}
+  b.dataset.go=homeLv+"-"+k;b.innerHTML=PLAY+(cont?"Continue":"Start")+" Set "+k}
 function toLevel(n){if(!LV.includes(n)||n===homeLv)return;const d=n>homeLv?"r":"l";homeLv=n;selSet=0;renderHome(d)}
 const statList=(cls,rows)=>`<dl class="${cls}">${rows.map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 function openSheet(title,html){const d=$("sheet");d.innerHTML=`<header><h2 id="sheetT">${title}</h2><button data-close aria-label="Close">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button></header>${html}`;d.showModal()}
 // Board time per piece over the solved puzzles, oldest first, in up to 12 groups. Per piece, because the higher levels have more of them.
 function trend(h){if(h.length<6)return"";const k=Math.min(12,Math.floor(h.length/3)),v=[...Array(k)].map((_,i)=>{const g=h.slice(Math.round(i*h.length/k),Math.round((i+1)*h.length/k));return sum(g.map(x=>x[1]))/sum(g.map(x=>x[2]))}),top=Math.max(...v),at=v.map((x,i)=>[i/(k-1)*300,70-x/top*64]);
   return `<h3>Board time per piece</h3><div class="trend"><svg viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="Board time per piece went from ${secs(v[0])} to ${secs(v[k-1])}"><path d="M0 75H300" stroke="rgba(255,255,255,.14)" vector-effect="non-scaling-stroke"/><path d="M${at.map(p=>p.map(x=>x.toFixed(1)).join(" ")).join("L")}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><div><span>${secs(v[0])}</span><span>${secs(v[k-1])}</span></div></div>`}
-function openStats(){const T=totals(),n=homeLv,th=Object.entries(T.th||{}),top=(l,a)=>drill==="resource"&&a.length?`<h3>${l}</h3>`+statList("mine rank",a.slice(0,5)):"",L=drill==="resource"?0:T.by[n],rs=SETS[n].flat().map(p=>p.r);
+function openStats(){const T=totals(),n=homeLv,th=Object.entries(T.th||{}),top=(l,a)=>drill==="resource"&&a.length?`<h3>${l}</h3>`+statList("mine rank",a.slice(0,5)):"",L=drill==="resource"?0:T.by[n],rs=SETS[n].flat().map(p=>p.r).filter(r=>r>=100);
   openSheet("Your stats",statList("mine",[["Solved",T.solved||0],["Without help",T.solved?Math.round(T.clean/T.solved*100)+"%":"–"],["Average solve",T.n?secs(T.t/T.n):"–"],...(drill==="resource"?[["Fastest solve",T.fast?secs(T.fast):"–"]]:[["Board time",T.n?secs(T.b/T.n):"–"],["Flash for 5 pieces",secs(lookFor(T.pp,5))]]),["Current streak",T.run||0],["Best streak",T.streak||0]])+(drill==="resource"?"":trend(T.bh||[]))+top("Slowest to find",th.filter(([,x])=>x.s).sort((a,b)=>b[1].t/b[1].s-a[1].t/a[1].s).map(([k,x])=>[k,secs(x.t/x.s)]))+top("Missed most",th.filter(([,x])=>x.ok<x.n).sort((a,b)=>a[1].ok/a[1].n-b[1].ok/b[1].n||b[1].n-a[1].n).map(([k,x])=>[k,`${Math.round(x.ok/x.n*100)}%<small>${x.ok} of ${x.n}</small>`]))+`<h3>Level ${n}</h3>`+statList("mine",[["Rating",Math.min(...rs)+"–"+Math.max(...rs)],...(drill==="resource"?[]:[["Average solve",L?secs(L.t/L.n):"–"],["Board time",L?secs(L.b/L.n):"–"]])]))}
 
 // The flash (the free look at the start) adapts. It starts at 0.4s per piece, two seconds for five.
@@ -6545,12 +6766,14 @@ const PP={start:400,min:15,max:2500},LONGER=[1.3,1.6,2],SHORTER=[.93,.9,.85],loo
 function tally(T,ok,took){const h=T.th=T.th||{},x=h[P.theme]=h[P.theme]||{n:0,ok:0,s:0,t:0};x.n++;if(ok){x.s++;x.t+=took;if(!S.hinted)x.ok++}}
 function adapt(T,ok,took){
   tally(T,ok,took);
-  if(P.bad)return;
+  if(P.bad||S.hard)return;
   const help=!ok||S.hinted||S.peeks,need=(S.lookMs+S.peekMs)/P.n,quick=!help&&took<=quickMs(P.m);
   T.up=help?(T.up||0)+1:0;T.down=quick?(T.down||0)+1:0;
   const more=LONGER[Math.min(T.up,3)-1],less=SHORTER[Math.min(T.down,3)-1];let pp=T.pp;
   if(!ok||S.hinted)pp*=more;else if(S.peeks)pp+=Math.max(pp*.1,Math.min(pp*(more-.8),(need-pp)*.5));else if(quick)pp*=less;
   T.pp=Math.max(PP.min,Math.min(PP.max,pp))}
+// Hard mode (Blindfold only): the pieces never flash. There is the list, and the same peek, hint and skip as always.
+let hardOn=store.get("hard",false);const showHard=()=>{for(const b of $("home").querySelectorAll("[data-hard]"))b.setAttribute("aria-pressed",(b.dataset.hard==="1")===hardOn)};
 // Each puzzle opens with a free look. Only the pieces are removed at the end, so a drag already under way carries on.
 const GLANCE_FADE=250;let glanceT=0;
 function endGlance(fade){if(!S.glance)return false;S.glance=false;S.seenMs=performance.now()-S.t0;S.lookMs=Math.min(S.look,S.seenMs);clearTimeout(glanceT);$("board").classList.remove("glance");
@@ -6597,29 +6820,30 @@ async function read(L){hush();const me=VO={on:[]};showListen();
 function load(){
   if(calDue())return calBegin(load);
   closePromo();hush();
-  P=S.queue[S.idx];G=new Chess(P.fen);markSeen(P.id);const vis=!!P.bad,badMove=vis&&tryMove(G,P.bad);$("play").classList.toggle("vis",vis);$("board").setAttribute("aria-label",vis?"Chessboard":"Empty chessboard");
-  Object.assign(S,{gen:(S.gen||0)+1,shown:0,queued:null,review:null,ply:0,failMarks:{},peekPen:0,peekMs:0,missed:0,look:S.cal?S.cal.ms:lookFor(totals().pp,P.n),lookMs:0,seenMs:0,badPen:0,hinted:false,glance:!vis,demo:false,soft:false,guide:false,gKey:"",view:vis?new Chess(P.fen):null,bad:vis?badMove.san:"",good:"",at:null,edges:S.level===1,lastMv:null,me:G.turn(),side:vis?badMove.color:G.turn(),step:0,sel:null,hint:null,peeks:0,peeking:false,done:false,busy:false,show:vis,marks:{},log:vis?[{san:badMove.san+"?",c:badMove.color,n:1,u:P.bad}]:[],prev:null,t0:performance.now()});if(vis)S.look=0;
+  P=S.queue[S.idx];G=new Chess(P.fen);const vis=!!P.bad,badMove=vis&&tryMove(G,P.bad);$("play").classList.toggle("vis",vis);$("board").setAttribute("aria-label",vis?"Chessboard":"Empty chessboard");
+  Object.assign(S,{gen:(S.gen||0)+1,shown:0,queued:null,review:null,ply:0,failMarks:{},peekPen:0,peekMs:0,missed:0,look:S.cal?S.cal.ms:lookFor(totals().pp,P.n),lookMs:0,seenMs:0,badPen:0,hinted:false,glance:!vis,demo:false,soft:false,guide:false,gKey:"",view:vis?new Chess(P.fen):null,bad:vis?badMove.san:"",good:"",at:null,edges:S.level===1,lastMv:null,me:G.turn(),side:vis?badMove.color:G.turn(),step:0,sel:null,hint:null,peeks:0,peeking:false,done:false,busy:false,show:vis,marks:{},log:vis?[{san:badMove.san+"?",c:badMove.color,n:1,u:P.bad}]:[],prev:null,t0:performance.now()});S.hard=hardOn&&!vis&&!S.cal;if(S.hard)S.glance=false;if(vis||S.hard)S.look=0;
   const first=TUTORIAL&&!S.cal&&!store.get("tut",{})[drill],coach=S.cal?0:store.get("coach",{})[drill],tour=TUTORIAL&&!vis&&!first&&coach===2;S.coach=vis?first||!!coach:!first&&!!coach;S.grad=false;
-  saveLive();setStatus();tip(vis?S.coach?"The arrow is your move. Play the reply.":"The move isn’t shown. Play the reply.":"Take a quick look…");
+  saveLive();setStatus();tip(vis?S.coach?"The arrow is your move. Play the reply.":"The move isn’t shown. Play the reply.":S.hard?"Use the list of pieces to picture it, then move.":"Take a quick look…");
   render();reserve();fit();
   clearTimeout(glanceT);
   if(vis){if(first)lesson([
       ["board","This is your move",`You’re ${COLOR[S.side]} and you want to play <b>${S.bad}</b>, the arrow on the board. But it’s a mistake!`,"Next"],
       ["board",`Now play ${COLOR[S.me]}’s best reply`,`Picture <b>${S.bad}</b> on the board. Then move one of ${COLOR[S.me]}’s pieces to show what’s wrong with <b>${S.bad}</b>.`,"Let’s go"]],lessonDone);return}
   if(S.cal)return calReady();
-  if(!first&&!tour){glance();return}
+  if(!first&&!tour){if(!S.hard)glance();return}
   // Blindfold: the first puzzle is one pop-up, a flash, and then theirs to solve. The second starts with a tour of the buttons.
   // The pieces wait for "I'm ready", and the clock stops while a pop-up is open.
-  S.glance=false;S.demo=first&&!calm.matches;render();
+  S.glance=false;S.demo=first&&!S.hard&&!calm.matches;render();
   // At least two and a half seconds each time here. It does not count toward how long the next flashes are: the timer has its length once glance() has run.
   const flash=()=>{const usual=S.look;S.look=Math.max(usual,2500);S.glance=true;S.t0=performance.now();tip("Take a quick look…");render();glance();S.look=usual};
-  if(first)lesson([["board","Memorize the position",`The pieces show up for a moment, then disappear. The <b>list of pieces</b> stays, and you can look at it any time to figure out the position. Then make ${COLOR[S.me]}’s best move. We’ll show you how!`,"I’m ready"]],()=>{coachStep(2);S.demo=false;S.soft=S.guide=true;flash()});
+  if(first&&S.hard)lesson([["board","Picture the position",`The pieces stay hidden. Use the <b>list of pieces</b> to picture them, then make ${COLOR[S.me]}’s best move. We’ll show you how!`,"I’m ready"]],()=>{coachStep(2);S.guide=true;render()});
+  else if(first)lesson([["board","Memorize the position",`The pieces show up for a moment, then disappear. The <b>list of pieces</b> stays, and you can look at it any time to figure out the position. Then make ${COLOR[S.me]}’s best move. We’ll show you how!`,"I’m ready"]],()=>{coachStep(2);S.demo=false;S.soft=S.guide=true;flash()});
   else lesson([
       ["pos","You’re allowed to look here","This list shows where every piece is. Use it to figure out the position, or press the headphones to hear it. Both are free.","Next"],
       ["peek","Still stuck?","Hold this to see the pieces again. The time you look counts as board time.","Next"],
       ["hint","Need a hint?","This shows which piece to move. The puzzle is then worth much less.","Next"],
       ["skip","Want to move on?","This shows the answer. It costs a life.","Next"],
-      store.get("cal",{}).ms?["board","You’re on your own now","The flash gets faster or slower by itself, based on how you do. Have fun!","Let’s go"]:["board","Ready?","The pieces show up for a moment. Then it’s your turn!","I’m ready"]],()=>{lessonDone();if(store.get("cal",{}).ms){S.coach=false;store.set("coach",{...store.get("coach",{}),[drill]:0})}flash()});
+      S.hard?["board","Ready?","The pieces stay hidden. Now it’s your turn!","I’m ready"]:store.get("cal",{}).ms?["board","You’re on your own now","The flash gets faster or slower by itself, based on how you do. Have fun!","Let’s go"]:["board","Ready?","The pieces show up for a moment. Then it’s your turn!","I’m ready"]],()=>{lessonDone();if(store.get("cal",{}).ms){S.coach=false;store.set("coach",{...store.get("coach",{}),[drill]:0})}if(!S.hard)flash()});
 }
 // The look is counted from when the pieces are really on the screen, not from when the puzzle starts loading. The first one after opening the
 // page or a set takes at least a second. That extra does not count toward how long the next looks are (S.look stays as it was).
@@ -6634,7 +6858,7 @@ function glance(){clearTimeout(glanceT);const gen=S.gen,ms=S.cal||looked&&S.idx?
 const CAL={first:1500,second:500,min:100,max:6000,quick:10000,least:5,most:9,wait:900,
   // The two take turns when the test is taken again. The first is the plain back-rank mate; the rest are from level 1, all with 6 to 8 pieces.
   set:[["6k1/5ppp/8/8/8/8/6PP/3R2K1 w - -|d1d8","4r1k1/6pp/8/8/8/8/5PPP/6K1 b - -|e8e1"],["8/8/2b5/8/2P2pk1/3N4/5K2/8 w - -|d3e5|Fork","8/8/2r3k1/8/2N3K1/5P1P/8/8 w - -|c4e5|Fork"],["8/r3k3/4p3/3p4/5P2/8/5K1R/8 w - -|h2h7|Skewer","8/5p2/2r2k1p/7R/5P2/5K2/5P2/8 w - -|h5h6|Skewer"],["8/7p/1Q3p1k/7p/7K/q7/8/8 w - -|b6f6|Epaulette mate","1Q6/8/5pkp/p7/6PK/8/8/6q1 w - -|b8g8|Epaulette mate"],["8/8/4k3/2B4K/7P/8/5rp1/8 w - -|c5f2|Hanging piece","8/5n1k/7p/4B3/6P1/2PK4/5P2/8 b - -|f7e5|Hanging piece"],["8/3k4/7N/2b5/5P2/6P1/P1b5/K7 b - -|c5d4|Two-bishop mate","8/8/8/4b3/6bk/5B2/8/6BK b - -|g4f3|Two-bishop mate"],["2b3k1/p1P3P1/8/6r1/3K4/8/1R6/8 w - -|b2b8|Pin","8/3r2p1/1KQ1kp2/7p/8/8/2P5/8 b - -|d7d6|Pin"],["6R1/8/5r2/8/KPPn4/P7/5k2/8 b - -|f6a6|Anastasia's mate","1q6/7p/4N1pk/3K4/2R5/8/8/8 w - -|c4h4|Anastasia's mate"],["2Q5/6p1/6kp/5q2/4K3/7P/8/8 w - -|c8f5|Dovetail mate","5Q2/8/6p1/6kp/8/4P3/q5PK/8 w - -|f8f4|Dovetail mate"]]};
-const calDue=()=>TUTORIAL&&!S.mode.one&&drill==="puzzles"&&!S.cal&&!S.calAsked&&!!store.get("tut",{})[drill]&&!store.get("cal",{}).ms&&(store.get("cal",{}).later||0)<2;
+const calDue=()=>TUTORIAL&&!hardOn&&drill==="puzzles"&&!S.cal&&!S.calAsked&&!!store.get("tut",{})[drill]&&!store.get("cal",{}).ms&&(store.get("cal",{}).later||0)<2;
 const calPuzzle=(i,turn)=>{const x=CAL.set[i][turn%2],[fen,u,t]=x.split("|");return{id:"cal"+i,r:400,n:fen.split(" ")[0].replace(/[^a-z]/gi,"").length,m:1,fen:fen+" 0 1",sol:[u],theme:t||"Back-rank mate"}};
 let calT=0;
 // The set being played is put aside and comes back when the test ends or is left. then: what follows; null = back to the levels.
@@ -6749,11 +6973,11 @@ function say(t,k){const m=$("msg");m.textContent=t;m.className="msg "+(k||"");
 
 function render(){renderBoard();renderPos();renderLog();renderStats();renderPips();
   const d=S.done&&!S.cal;$("play").classList.toggle("ended",d);
-  $("sub").innerHTML=`${S.mode.one?"":`Puzzle <b>${here()+1}</b> of ${S.queue.length} · `}Rating <b>${P.r}</b>`;$("count").textContent=S.mode.one?"":`${here()+1}/${S.queue.length}`;$("pips").hidden=!!S.mode.one;$("head").textContent=d?P.theme:modeName(S.mode);if(S.cal){$("sub").innerHTML=`Flash <b>${secs(S.cal.ms)}</b>`;$("count").textContent="";$("head").textContent="Calibration"}
+  $("sub").innerHTML=`Puzzle <b>${here()+1}</b>`+(P.r<100?"":` · Rating <b>${P.r}</b>`);$("count").textContent=here()+1;$("head").textContent=d?P.theme:modeName(S.mode);if(S.cal){$("sub").innerHTML=`Flash <b>${secs(S.cal.ms)}</b>`;$("count").textContent="";$("head").textContent="Calibration"}
   renderNav();
-  $("peek").hidden=d||!!P.bad;$("hint").hidden=d;$("skip").hidden=d;$("next").hidden=!d;$("analyze").hidden=!d;document.body.classList.toggle("fin",d&&!S.mode.one&&(S.lives<=0||S.idx+1>=S.queue.length));
-  $("next").textContent=S.mode.one||S.lives>0&&S.idx+1<S.queue.length?"Next puzzle":"See results";
-  $("pager").hidden=!d||!S.plays.some((r,i)=>r&&i!==S.idx);$("pageN").textContent=`${here()+1} of ${S.queue.length}`;for(const b of $("pager").querySelectorAll("button"))b.disabled=!S.plays[here()+ +b.dataset.p]}
+  $("peek").hidden=d||!!P.bad;$("hint").hidden=d;$("skip").hidden=d;$("next").hidden=!d;$("analyze").hidden=!d;document.body.classList.toggle("fin",d&&(S.lives<=0||S.idx+1>=S.queue.length));
+  $("next").textContent=S.lives>0&&S.idx+1<S.queue.length?"Next puzzle":"See results";
+  $("pager").hidden=!d||!S.plays.some((r,i)=>r&&i!==S.idx);$("pageN").textContent=here()+1;for(const b of $("pager").querySelectorAll("button"))b.disabled=!S.plays[here()+ +b.dataset.p]}
 
 function renderNav(){
   for(const b of document.querySelectorAll(".btn.nav"))b.hidden=!S.review;
@@ -6942,6 +7166,7 @@ function attempt(from,to,piece){
     tip("Your move.");
     if(S.queued){const q=S.queued;S.queued=null;attempt(q[0],q[1])}},160);
 }
+// Lives belong to a set. One puzzle at a time has none: try as often as you like, or skip.
 // A wrong move costs a life and part of the points, and then it is the same position again. The answer stays hidden.
 function countMiss(){if(!S.missed){const T=totals();T.run=0;adapt(T,false);store.set(DRILLS[drill].totals,T)}S.missed++;S.lives--;S.streak=0}
 function miss(m){
@@ -6971,7 +7196,7 @@ function solved(){
   S.took[S.idx]=took;S.helped[S.idx]=!clean;trackPuzzle("solved",took);
   let run=0;{const T=totals();T.solved++;if(clean){T.clean++;T.run++;T.streak=Math.max(T.streak,T.run)}else T.run=0;if(!S.peeks)T.most=Math.max(T.most,P.m);T.long=Math.max(T.long||0,P.m);if(clean)T.pcs=Math.max(T.pcs||0,P.n);
     const L=T.by[S.mode.n]=T.by[S.mode.n]||{n:0,t:0,b:0};for(const x of [T,L,S.time]){x.n++;x.t+=took;x.b+=board}
-    if(!P.bad)T.bh=(T.bh||[]).concat([[Math.floor(Date.now()/864e5),Math.round(board),P.n]]).slice(-600);
+    if(!P.bad&&!S.hard)T.bh=(T.bh||[]).concat([[Math.floor(Date.now()/864e5),Math.round(board),P.n]]).slice(-600);
     if(!S.missed)adapt(T,true,took);T.top=Math.max(T.top||0,P.r);T.fast=Math.min(T.fast||1e9,took);store.set(DRILLS[drill].totals,T);run=T.run}
   const mile=milestone(run);sound(mile?"streak"+mile:"bell");
   if(clean){S.cleanN++;if(!S.badPen)S.perfectN++}
@@ -6991,7 +7216,7 @@ function showPuzzle(i){const r=S.plays[i];if(!S.done||!r||i===here())return;
   Object.assign(S,{log:r.log,marks:r.marks,good:r.good,side:c,me:P.bad?o:c,bad:P.bad?r.log[0].san.replace("?",""):"",sel:null,hint:null,prev:null});
   startReview(r.more);G=new Chess(S.review.fens[S.ply]);render();card(...r.card);say("")}
 function next(){
-  S.tour=null;if(S.grad)return graduate(next);if(S.mode.one)return startOne(S.mode.n);
+  S.tour=null;if(S.grad)return graduate(next);
   if(S.lives<=0||S.idx+1>=S.queue.length)return finish();
   S.idx++;load();
 }
@@ -7000,15 +7225,15 @@ function finish(){
   if(!S.live){$("over").hidden=false;$(S.after?"nextset":"again").focus();return}
   S.live=false;saveLive();track("setEnd",{...inSet(),score:S.score,solved:S.solved,cleared:S.lives>0});
   const R=records(),k=keyOf(S.mode),old=R[k],cleared=S.lives>0,perfect=S.perfectN===S.queue.length,nb=!old||S.score>old.best;
-  const o=old||{best:0,clean:0};R[k]={best:Math.max(o.best,S.score),clean:Math.max(o.clean,S.cleanN),cleared:!!o.cleared||cleared,perfect:!!o.perfect||perfect};const sg=stageOf(S.mode.k,S.mode.n),was=stageDone(R,S.mode.n,sg)-(cleared&&!(old&&old.cleared)?1:0);store.set(DRILLS[drill].sets,R);S.best=R[k].best;const stageUp=was<stageLen(S.mode.n)&&stageDone(R,S.mode.n,sg)===stageLen(S.mode.n)?STAGES[sg]:"";
+  const o=old||{best:0,clean:0};R[k]={best:Math.max(o.best,S.score),clean:Math.max(o.clean,S.cleanN),cleared:!!o.cleared||cleared,perfect:!!o.perfect||perfect};const sg=stageOf(S.mode.k),was=stageDone(R,S.mode.n,sg)-(cleared&&!(old&&old.cleared)?1:0);store.set(DRILLS[drill].sets,R);S.best=R[k].best;const stageUp=was<STAGE&&stageDone(R,S.mode.n,sg)===STAGE?STAGES[sg]:"";
   // Too easy: the big button jumps ahead, and Next set takes the place of Play again.
   const up=cleared?pushUp(R,!(old&&old.cleared)):null,stay=up&&nextMode(S.mode),nx=up||(cleared?nextMode(S.mode):null);
   S.stay=stay&&keyOf(stay)!==keyOf(up)?stay:null;S.goWas=pushOf().go||null;if(up){setPush({...pushOf(),go:up});homeLv=up.n}
   $("ovt").textContent=stageUp?stageUp+" cleared!":perfect?"Perfect set!":cleared?"Set cleared":"Out of lives";
   $("ovnew").textContent=DRILLS[drill].name+" · "+modeName(S.mode)+(nb&&S.score?" · New best!":` · Best ${S.best}`);
-  $("ovscore").textContent=S.score;$("ovsolved").textContent=`${S.solved} of ${S.queue.length}`;$("ovclean").textContent=`${S.cleanN} of ${S.queue.length}`;
+  $("ovscore").textContent=S.score;$("ovsolved").textContent=S.solved;$("ovclean").textContent=S.cleanN;
   const tm=S.time;$("ovtime").textContent=tm.n?secs(tm.t/tm.n):"–";$("ovlast").textContent=drill==="resource"?"Longest streak":"Average board time";$("ovboard").textContent=drill==="resource"?S.bestStreak:tm.n?secs(tm.b/tm.n):"–";
-  $("nextset").hidden=!nx;if(up)$("nextset").textContent="Jump to "+(up.n===S.mode.n?STAGES[stageOf(up.k,up.n)]:`Level ${up.n}`);else if(nx)$("nextset").textContent=nx.n===S.mode.n?stageOf(nx.k,nx.n)!==stageOf(S.mode.k,nx.n)?STAGES[stageOf(nx.k,nx.n)]:"Next set":`Level ${nx.n}`;S.after=nx;
+  $("nextset").hidden=!nx;if(up)$("nextset").textContent="Jump to "+(up.n===S.mode.n?STAGES[stageOf(up.k)]:`Level ${up.n}`);else if(nx)$("nextset").textContent=nx.n===S.mode.n?stageOf(nx.k)!==stageOf(S.mode.k)?STAGES[stageOf(nx.k)]:"Next set":`Level ${nx.n}`;S.after=nx;
   $("again").classList.toggle("primary",!nx);$("again").textContent=S.stay?"Next set":"Play again";
   $("over").hidden=false;renderStats();$(nx?"nextset":"again").focus();
 }
@@ -7128,12 +7353,12 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("over").hidden)c
 $("pager").addEventListener("click",e=>{const b=e.target.closest("button");if(b)showPuzzle(here()+ +b.dataset.p)});
 $("pips").addEventListener("click",e=>{const i=[...$("pips").children].indexOf(e.target.closest(".pip"));if(i>=0)showPuzzle(i)});
 $("again").addEventListener("click",()=>{if(!S.stay)return start(S.mode);setPush({...pushOf(),go:S.goWas});start(S.stay)});
-$("nextset").addEventListener("click",()=>{if(S.after)start(S.after)});
-$("tohome").addEventListener("click",showHome);$("front").addEventListener("click",()=>ONLY?showHome():showHub());document.body.classList.toggle("only",!!ONLY);$("back").addEventListener("click",()=>!$("an").hidden?closeAn():$("home").hidden?showHome():showHub());
-$("hub").addEventListener("click",e=>{const b=e.target.closest("[data-drill]");if(b)openDrill(b.dataset.drill)});
-function go(g){if(g==="resume")resume();else{const [n,k]=g.split("-").map(Number);start({n,k})}}
-$("home").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||swiped)return;const d=b.dataset;
-  if("stats" in d)openStats();else if("one" in d)startOne(homeLv);else if(d.step)toLevel(homeLv+ +d.step);else if(d.k)pickSet(+d.k);else go(d.go)});
+$("nextset").addEventListener("click",()=>{if(S.after)openSet(S.after)});
+$("tohome").addEventListener("click",showHome);$("front").addEventListener("click",()=>ONLY?showHome():showHub(TRAINER?"vision":""));document.body.classList.toggle("only",!!ONLY);$("back").addEventListener("click",()=>!$("an").hidden?closeAn():!$("hub").hidden?showHub():$("home").hidden?showHome():showHub("vision"));
+$("hub").addEventListener("click",e=>{const b=e.target.closest("[data-drill]");if(b&&OWN[b.dataset.drill])openOwn(b.dataset.drill);else if(b)openDrill(b.dataset.drill)});
+function go(g){const [n,k]=g.split("-").map(Number);openSet({n,k})}
+$("home").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||swiped)return;const d=b.dataset;if(d.hard){hardOn=d.hard==="1";store.set("hard",hardOn);return showHard()}
+  if("stats" in d)openStats();else if(d.step)toLevel(homeLv+ +d.step);else if(d.k)pickSet(+d.k);else go(d.go)});
 // Swipe sideways or use the arrow keys to change level.
 let swiped=false;{let x0=null,y0=0;$("home").addEventListener("pointerdown",e=>{swiped=false;x0=e.isPrimary&&!e.target.closest(".hero")?e.clientX:null;y0=e.clientY});
 addEventListener("pointerup",e=>{if(x0===null)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(e.clientY-y0)*1.5&&!$("home").hidden){swiped=true;toLevel(homeLv+(dx<0?1:-1));setTimeout(()=>swiped=false,50)}});
@@ -7146,7 +7371,7 @@ function pickVoice(v){who=v;store.set("reader",v);for(const x of $("sheet").quer
 $("gear").addEventListener("click",openSettings);$("sheet").addEventListener("close",hush);
 // "?" plays the pop-ups again: on this puzzle, or on the next one if this one is over. From the levels page, on the set in progress if there is one.
 $("how").addEventListener("click",()=>{if(drill==="puzzles"&&store.get("tut",{})[drill])coachStep(2);else store.set("tut",{...store.get("tut",{}),[drill]:0});S.grad=false;
-  if(!S.mode?.one&&!(S.live&&S.mode.d===drill))return start({n:homeLv,k:selSet});
+  if(!(S.live&&S.mode.d===drill))return openSet({n:homeLv,k:selSet});
   const cold=S.cold;if(!$("home").hidden)resume();if(cold)return;if(S.done)return next();
   // The same puzzle from its start. What help and mistakes already cost stays.
   endPeek();const kept=Object.fromEntries(["peekPen","peekMs","peeks","badPen","hinted","missed"].map(k=>[k,S[k]]));load();Object.assign(S,kept);showWorth()});
@@ -7161,6 +7386,10 @@ if(!store.get("sets3",null)){const T=store.get("totals",{});store.set("sets3",{}
 if(!store.get("sets5",null)){const T=store.get("totals",null);store.set("sets5",{});if(T){T.by={};store.set("totals",T)}}
 // Levels go by Dojo cohort: cleared sets, per-level times, the hardest solve and the jump ahead start fresh, totals stay.
 if(!store.get("sets6",null)){store.set("sets6",{});store.set("push",{});for(const k of ["totals","rtotals"]){const T=store.get(k,null);if(T){T.by={};delete T.top;store.set(k,T)}}}
+// Level 1 has 40 new sets in front (mates in one), so what was saved for its sets moves up by 40, once.
+if(!store.get("mates1",null)){const R=store.get("sets6",{}),up=k=>k+40,L=store.get("live",null),U=store.get("push",{}),g=U.puzzles?.go,old=Object.keys(R).filter(k=>k.startsWith("1-"));
+  store.set("mates1",old.filter(k=>R[k].cleared).length===100?"done":"yes");store.set("sets6",Object.fromEntries(Object.entries(R).map(([k,v])=>[k.startsWith("1-")?"1-"+up(+k.slice(2)):k,v])));
+  if(L?.mode?.d==="puzzles"&&L.mode.n===1)store.set("live",{...L,mode:{...L.mode,k:up(L.mode.k)}});if(g?.n===1)store.set("push",{...U,puzzles:{...U.puzzles,go:{...g,k:up(g.k)}}})}
 // ---- Analyze: any finished puzzle on a free board, with Stockfish. The puzzle's line is the main line; what you tried, and in Opponent's Resource the better move, are variations.
 // Evals (v) are centipawns for White; mate in n is ±(10000-n).
 const AN={root:null,at:null,sel:null,drag:null,promo:null},ab=$("ab"),NAV_AT={first:n=>AN.root,prev:n=>n.par||n,next:n=>n.kids[0]||n,last:n=>{while(n.kids[0])n=n.kids[0];return n}};
@@ -7246,12 +7475,37 @@ $("anav").addEventListener("click",e=>{const b=e.target.closest("[data-an]");if(
 $("analyze").addEventListener("click",openAn);
 document.addEventListener("keydown",e=>{if($("an").hidden||e.altKey||e.metaKey||e.ctrlKey)return;const k={ArrowLeft:"prev",ArrowRight:"next",ArrowUp:"first",ArrowDown:"last"}[e.key];if(k){e.preventDefault();anGo(NAV_AT[k](AN.at))}else if(e.key==="Escape")closeAn()});
 
+/* vision:code */
+// The Vision Trainer holds six drills: Square Color (colors/), Piece Vision (vision/), Stepping Stone (frozen/), Blindfold Puzzles and Opponent’s Resource (in this page) and Deep Visualization (games/). The others are pages of their own, each in a frame. They will be drills of their own on the Dojo site, so they share nothing but the board picture.
+const OWN={colors:"Square Color",vision:"Piece Vision",frozen:"Stepping Stone",games:"Deep Visualization"},frames={};
+// The level on a box. Blindfold Puzzles and Opponent’s Resource: how many sets are cleared in the highest level with any.
+// Every finished run of Square Color and Piece Vision comes through here. Only the Dojo site saves it, for the averages of each cohort (export-site.py fills this in).
+const ran=(drill,run)=>track("run",{run:drill,...run});
+// The same for every puzzle and set of Stepping Stone and Deep Visualization.
+const did=(drill,{type,...o})=>track(type,{drill,...o});
+const said={},levelNow={colors:()=>LADDER.saved.colors(),vision:()=>LADDER.saved.vision(),frozen:()=>LADDER.saved.frozen(),games:()=>LADDER.saved.games(GAMES),
+puzzles:()=>setLevel("puzzles"),resource:()=>setLevel("resource")};
+function setLevel(d){const R=store.get(DRILLS[d].sets,{}),Q=DRILLS[d].S;return LADDER.solved(LV.map(n=>{const c=Q[n].filter((_,i)=>R[n+"-"+(i+1)]?.cleared).length;return[n===1&&d==="puzzles"&&store.get("mates1")==="done"?Q[n].length:c,Q[n].length]}))}
+function lvBar(k){let o;try{o=said[k]||levelNow[k]()}catch(e){return""}
+  return`<span class="lv${o.max?" max":""}" aria-label="Level ${o.lv}, ${o.max?"complete":Math.round(o.p*100)+"%"}"><span aria-hidden="true">LVL ${o.lv}</span><i aria-hidden="true"><b style="width:${o.p*100}%"></b></i>${o.max?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ffd23f"/><path d="m7 12.500 3.500 3.500L17 9" fill="none" stroke="#5a3200" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>':""}</span>`}
+const visionBoxes=(blind,resource)=>`<button class="mode tint" data-drill="colors">${TINT_ICON}<span>Square Color</span>${lvBar("colors")}</button><button class="mode see" data-drill="vision">${SEE_ICON}<span>Piece Vision</span>${lvBar("vision")}</button><button class="mode ice" data-drill="frozen">${ICE_ICON}<span>Stepping Stone</span>${lvBar("frozen")}</button>`+blind.replace("</button>",lvBar("puzzles")+"</button>")+resource.replace("</button>",lvBar("resource")+"</button>")+`<button class="mode walk" data-drill="games">${WALK_ICON}<span>Deep Visualization</span>${lvBar("games")}</button>`;
+$("hub").addEventListener("click",e=>{if(e.target.closest("[data-vision]"))showHub("vision")});
+function openOwn(k){sendTime();track("drill",k==="frozen"||k==="games"?{drill:k}:{run:k});$(k).hidden=false;let f=frames[k];if(!f){f=frames[k]=document.createElement("iframe");f.title=OWN[k];f.allow="autoplay";f.src=k+"/index.html";f.addEventListener("load",()=>watchUse(f.contentWindow));$(k).append(f)}else f.contentWindow.postMessage({muted},"*");f.focus()}
+addEventListener("message",e=>{const k=Object.keys(frames).find(k=>frames[k].contentWindow===e.source),m=k&&e.data&&e.data[k];if(!m)return;if(m.level)said[k]=m.level;if(m.run)ran(k,m.run);if(m.did)did(k,m.did);if(m.ready)e.source.postMessage({muted},"*");if(m.home){sendTime();$(k).hidden=true;showHub("vision")}
+  if(typeof m.muted==="boolean"&&m.muted!==muted){muted=m.muted;store.set("muted",muted);showMute()}});
+const TINT_ICON=`<svg aria-hidden="true" viewBox="0 0 160 160"><rect width="160" height="160" rx="12" fill="#f3efe4"/><path d="M80 0h68a12 12 0 0 1 12 12v68H80zM0 80h80v80H12a12 12 0 0 1-12-12z" fill="#16302f"/></svg>`;
+const ICE_ICON=`<svg aria-hidden="true" viewBox="4 4 192 192"><defs><filter id="chalk" x="0" y="0" width="200" height="200" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency=".22" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.5"/></filter></defs><rect x="6" y="6" width="188" height="188" rx="12" fill="#d79a4a"/><path d="M6 182 18 170H182L194 182A12 12 0 0 1 182 194H18A12 12 0 0 1 6 182z" fill="#a8692a"/><rect x="18" y="18" width="164" height="164" rx="4" fill="#1d3a34"/><path d="M18 22a4 4 0 0 1 4-4h100L18 122z" fill="#fff" opacity=".05"/><g fill="none" stroke-linecap="round" filter="url(#chalk)"><path d="M76 29Q73 100 75 171M125 28Q127 100 124 172M29 75Q100 73 171 76M28 125Q100 127 172 124" stroke="#f4f6f1" stroke-width="5"/><g stroke="#9fe0fb" stroke-width="7"><path d="M36 35Q51 48 65 64M64 36Q48 51 35 65"/><path d="M136 35Q151 48 165 64M164 36Q148 51 135 65"/><path d="M86 85Q101 98 115 114M114 86Q98 101 85 115"/></g><g stroke="#ffd45a" stroke-width="7"><path d="M104 34C88 31 82 46 85 56C89 68 109 69 115 56C120 44 112 33 97 35"/><path d="M54 134C38 131 32 146 35 156C39 168 59 169 65 156C70 144 62 133 47 135"/><path d="M154 84C138 81 132 96 135 106C139 118 159 119 165 106C170 94 162 83 147 85"/></g><g stroke="#ff9d6b" stroke-width="6" stroke-linejoin="round"><path d="M154 122C148 160 112 176 78 160M92 153 77 160 88 173"/><path d="M42 125C40 92 52 62 78 49M62 47 79 48 73 64"/></g></g></svg>`;
+const EYE=`<path d="M22 58 62 22 110 8V58z" fill="#ffffff" /><path d="M198 58 158 22 110 8V58z" fill="#f1f4f9" /><path d="M22 58 62 94 110 108V58z" fill="#ccd4e1" /><path d="M198 58 158 94 110 108V58z" fill="#a3aec1" /><path d="M110 20 137 31 148 58 137 85 110 96 83 85 72 58 83 31z" fill="#2f8fd0" /><path d="M110 20 137 31 148 58H110z" fill="#56b0e8" /><path d="M110 96 137 85 148 58H110z" fill="#1f6ba3" /><path d="M110 20 83 31 72 58H110z" fill="#7cc7f3" /><path d="M110 38 124 44 130 58 124 72 110 78 96 72 90 58 96 44z" fill="#141821" /><path d="M96 36 106 40 102 52 91 48z" fill="#ffffff" />`,EYE_ICON=`<svg aria-hidden="true" viewBox="22 8 176 100">${EYE}</svg>`;
+const WALK_ICON=`<svg aria-hidden="true" viewBox="-2 4 224 210"><path d="M58.0 112.0 84.0 112.0 77.0 134.4 44.1 134.4z" fill="#95602f"/><path d="M84.0 112.0 110.0 112.0 110.0 134.4 77.0 134.4z" fill="#efd3a6"/><path d="M110.0 112.0 136.0 112.0 143.0 134.4 110.0 134.4z" fill="#95602f"/><path d="M136.0 112.0 162.0 112.0 175.9 134.4 143.0 134.4z" fill="#efd3a6"/><path d="M44.1 134.4 77.0 134.4 67.7 164.4 25.4 164.4z" fill="#efd3a6"/><path d="M77.0 134.4 110.0 134.4 110.0 164.4 67.7 164.4z" fill="#95602f"/><path d="M110.0 134.4 143.0 134.4 152.3 164.4 110.0 164.4z" fill="#efd3a6"/><path d="M143.0 134.4 175.9 134.4 194.6 164.4 152.3 164.4z" fill="#95602f"/><path d="M25.4 164.4 67.7 164.4 56.0 202.0 2.0 202.0z" fill="#95602f"/><path d="M67.7 164.4 110.0 164.4 110.0 202.0 56.0 202.0z" fill="#efd3a6"/><path d="M110.0 164.4 152.3 164.4 164.0 202.0 110.0 202.0z" fill="#95602f"/><path d="M152.3 164.4 194.6 164.4 218.0 202.0 164.0 202.0z" fill="#efd3a6"/><path d="M2 202h216v8H2z" fill="#5f3a18"/><ellipse cx="110" cy="156" rx="56" ry="8" fill="#2a1705" opacity=".4"/>${EYE}</svg>`;
+const SEE_ICON=`<svg aria-hidden="true" viewBox="14 2 192 192"><path d="M20 8h36v36h-36z" fill="#d79a4a"/><path d="M56 8h36v36h-36z" fill="#8a4f0c"/><path d="M92 8h36v36h-36z" fill="#d79a4a"/><path d="M128 8h36v36h-36z" fill="#8a4f0c"/><path d="M164 8h36v36h-36z" fill="#d79a4a"/><path d="M20 44h36v36h-36z" fill="#8a4f0c"/><path d="M56 44h36v36h-36z" fill="#d79a4a"/><path d="M92 44h36v36h-36z" fill="#8a4f0c"/><path d="M128 44h36v36h-36z" fill="#d79a4a"/><path d="M164 44h36v36h-36z" fill="#8a4f0c"/><path d="M20 80h36v36h-36z" fill="#d79a4a"/><path d="M56 80h36v36h-36z" fill="#8a4f0c"/><path d="M92 80h36v36h-36z" fill="#d79a4a"/><path d="M128 80h36v36h-36z" fill="#8a4f0c"/><path d="M164 80h36v36h-36z" fill="#d79a4a"/><path d="M20 116h36v36h-36z" fill="#8a4f0c"/><path d="M56 116h36v36h-36z" fill="#d79a4a"/><path d="M92 116h36v36h-36z" fill="#8a4f0c"/><path d="M128 116h36v36h-36z" fill="#d79a4a"/><path d="M164 116h36v36h-36z" fill="#8a4f0c"/><path d="M20 152h36v36h-36z" fill="#d79a4a"/><path d="M56 152h36v36h-36z" fill="#8a4f0c"/><path d="M92 152h36v36h-36z" fill="#d79a4a"/><path d="M128 152h36v36h-36z" fill="#8a4f0c"/><path d="M164 152h36v36h-36z" fill="#d79a4a"/><g stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M94.8 67.6 78.5 34.9"/><path d="M125.2 67.6 141.5 34.9"/><path d="M79.6 82.8 46.9 66.5"/><path d="M140.4 82.8 173.1 66.5"/><path d="M79.6 113.2 46.9 129.5"/><path d="M140.4 113.2 173.1 129.5"/><path d="M94.8 128.4 78.5 161.1"/><path d="M125.2 128.4 141.5 161.1"/></g><path d="M70.9 19.7 87.0 30.7 70.0 39.2z" fill="#fff"/><path d="M149.1 19.7 150.0 39.2 133.0 30.7z" fill="#fff"/><path d="M31.7 58.9 51.2 58.0 42.7 75.0z" fill="#fff"/><path d="M188.3 58.9 177.3 75.0 168.8 58.0z" fill="#fff"/><path d="M31.7 137.1 42.7 121.0 51.2 138.0z" fill="#fff"/><path d="M188.3 137.1 168.8 138.0 177.3 121.0z" fill="#fff"/><path d="M70.9 176.3 70.0 156.8 87.0 165.3z" fill="#fff"/><path d="M149.1 176.3 133.0 165.3 150.0 156.8z" fill="#fff"/><g transform="translate(66 53) scale(.42)"><path d="M120 26 140 2 143 44z" fill="#e0b06a" /><path d="M98 24 110 -6 127 28z" fill="#ffffff" /><path d="M112 12 78 40 34 92 88 86 118 54z" fill="#ffffff" /><path d="M34 92 20 118 38 138 76 126 88 86z" fill="#fff6e8" /><path d="M88 86 76 126 102 118 118 54z" fill="#f6dcb4" /><path d="M118 54 102 118 62 162 54 184 122 184z" fill="#fff6e8" /><path d="M118 54 122 184 148 122z" fill="#f6dcb4" /><path d="M112 12 130 28 154 56 148 122 118 54z" fill="#ecc68c" /><path d="M154 56 174 114 168 184 122 184 148 122z" fill="#e0b06a" /><path d="M44 184 178 184 184 200 38 200z" fill="#ffffff" /><path d="M111 184 178 184 184 200 111 200z" fill="#f6dcb4" /><path d="M30 112 38 110 36 118 29 119z" fill="#4a7cc7" /></g></svg>`;
+/* /vision:code */
 if(typeof Chess==="undefined")$("hub").textContent="The chess engine didn't load. Reload the page to try again.";
-else{restoreLive();renderLevels();if(!ONLY)showHub()}
+else{restoreLive();renderLevels();if(!ONLY)showHub(TRAINER?"vision":"")}
 // Time spent: only while the page is in view and used in the last minute (two while a position is on the board). Sent every 30 seconds and on leaving.
-let usedAt=performance.now(),spent=0,tickAt=usedAt;for(const e of ["pointerdown","pointermove","keydown","wheel","touchstart"])addEventListener(e,()=>usedAt=performance.now(),{passive:true,capture:true});
-const sendTime=()=>{if(spent>=1000)track("time",{...(document.body.classList.contains("hubbed")?{}:{drill}),ms:Math.round(spent)});spent=0};
-setInterval(()=>{const t=performance.now(),d=Math.min(t-tickAt,5000);tickAt=t;if(!document.hidden&&t-usedAt<((S.live||S.mode?.one)&&playing()?120000:60000))spent+=d;if(spent>=30000)sendTime()},1000);
+let usedAt=performance.now(),spent=0,tickAt=usedAt;const watchUse=w=>{for(const e of ["pointerdown","pointermove","keydown","wheel","touchstart"])w.addEventListener(e,()=>usedAt=performance.now(),{passive:true,capture:true})};watchUse(window);
+const inFrame=()=>typeof OWN==="object"&&Object.keys(frames).find(k=>!$(k).hidden),timeOf=k=>k?k==="colors"||k==="vision"?{run:k}:{drill:k}:document.body.classList.contains("hubbed")?{}:{drill};
+const sendTime=()=>{if(spent>=1000)track("time",{...timeOf(inFrame()),ms:Math.round(spent)});spent=0};
+setInterval(()=>{const t=performance.now(),d=Math.min(t-tickAt,5000);tickAt=t;if(!document.hidden&&t-usedAt<(inFrame()||(S.live||S.mode?.one)&&playing()?120000:60000))spent+=d;if(spent>=30000)sendTime()},1000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)sendTime()});addEventListener("pagehide",sendTime);
 track("open");if(ONLY)openDrill(ONLY);
 }

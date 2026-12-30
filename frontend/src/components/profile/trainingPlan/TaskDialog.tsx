@@ -36,6 +36,11 @@ import { ForgerGoalDialog, TACTICS_FORGER_TASK_ID } from './ForgerGoalDialog';
 import { TaskDescription } from './TaskDescription';
 import { TaskDialogFooter, TaskDialogHeader, taskDialogPrimaryButtonSx } from './TaskDialogFrame';
 import { useMarkComplete } from './useMarkComplete';
+import {
+    VISION_TRAINER_TASK_DESCRIPTION,
+    VISION_TRAINER_TASK_ID,
+    VISION_TRAINER_TASK_NAME,
+} from './visionTrainerTask';
 
 export enum TaskDialogView {
     Details = 'DETAILS',
@@ -333,8 +338,9 @@ function DetailsDialog({
 
                         {isOwner && !isRequirement(task) && task.owner === user?.username && (
                             <>
-                                {task.id === TACTICS_FORGER_TASK_ID ? (
-                                    // The Forger's task works like a normal task: its name and
+                                {task.id === TACTICS_FORGER_TASK_ID ||
+                                task.id === VISION_TRAINER_TASK_ID ? (
+                                    // These tasks log their own time: their name and
                                     // category are fixed, only the goal is the user's.
                                     <>
                                         <Button
@@ -347,6 +353,11 @@ function DetailsDialog({
                                             <ForgerGoalDialog
                                                 open
                                                 onClose={() => setShowGoal(false)}
+                                                {...(task.id === VISION_TRAINER_TASK_ID && {
+                                                    taskId: VISION_TRAINER_TASK_ID,
+                                                    name: VISION_TRAINER_TASK_NAME,
+                                                    description: VISION_TRAINER_TASK_DESCRIPTION,
+                                                })}
                                             />
                                         )}
                                     </>

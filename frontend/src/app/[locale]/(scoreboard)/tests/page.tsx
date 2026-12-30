@@ -1,15 +1,7 @@
 import { ExamCard } from '@/components/exams/ExamCard';
 import { PuzzleBaseCard } from '@/components/puzzles/base/PuzzleBaseCard';
 import { KingIcon, QueenIcon, RookIcon } from '@/style/ChessIcons';
-import {
-    Bolt,
-    EmojiEvents,
-    Hardware,
-    Shield,
-    Today,
-    Visibility,
-    VisibilityOff,
-} from '@mui/icons-material';
+import { Bolt, Hardware, Today, VisibilityOff } from '@mui/icons-material';
 import { Chip, Container, Grid, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 
@@ -79,33 +71,11 @@ export default function ExamLandingPage() {
                 />
 
                 <ExamCard
-                    name='Blindfold Puzzles'
+                    name='Vision Trainer'
                     description={t('allRatings')}
-                    href='/dojo-drills?drill=puzzles'
+                    href='/dojo-drills?drill=vision'
                     icon={VisibilityOff}
                     badge={<Chip label={t('beta')} color='success' />}
-                />
-
-                <ExamCard
-                    name='Opponent’s Resource'
-                    description={t('allRatings')}
-                    href='/dojo-drills?drill=resource'
-                    icon={Shield}
-                    badge={<Chip label={t('beta')} color='success' />}
-                />
-
-                <ExamCard
-                    name={t('squareColorDrill')}
-                    description={t('allRatings')}
-                    href='/puzzles/square-colors'
-                    icon={Visibility}
-                />
-
-                <ExamCard
-                    name='Mate in One Visualization Drill'
-                    description='All Ratings'
-                    href='/puzzles/mate-in-one'
-                    icon={EmojiEvents}
                 />
             </Grid>
         </Container>

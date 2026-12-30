@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Piece Vision</title>
+<style>
+:root{color-scheme:dark;--bg:#010402;--panel:#1a1e1b;--panel-2:#2a302c;--text:#f5f5f7;--muted:#98989f;--main:#c2761b;--accent:#f0a742;--soft:rgba(240,167,66,.2);--good:#30d158;--bad:#ff453a;
+--display:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.45 var(--display);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;gap:4px;height:52px;padding:0 12px;max-width:1040px;margin:0 auto}
+header b{font-size:17px;font-weight:600;margin-left:6px}header .gap{flex:1}
+.icon{width:40px;height:40px;display:grid;place-items:center;border-radius:12px}.icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#c9c9cf}
+main{max-width:1040px;margin:0 auto;padding:4px 16px 40px}
+.btn{height:54px;border-radius:14px;background:var(--panel-2);font-weight:600;font-size:17px;width:100%}.btn.primary{background:var(--main);color:#fff}
+/* ---- start page */
+#home{display:grid;grid-template-columns:minmax(0,min(620px,calc(100dvh - 160px))) 300px;justify-content:center;gap:0 28px;align-items:start}
+.start{position:sticky;top:12px;aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:url(../board-amber.png) center/100% 100%,#7d9bb0}
+#go{width:34%;aspect-ratio:1;border-radius:50%;background:var(--main);display:grid;place-items:center;box-shadow:0 6px 24px #0007}#go svg{width:52%;fill:#fff;margin-left:8%}@media(hover:hover){#go:hover{background:#d5862a}}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--panel);margin-bottom:8px}.modes button{white-space:nowrap;height:44px;border-radius:11px;font-weight:600;font-size:16px;color:#c9c9cf}.modes [aria-pressed=true]{background:var(--main);color:#fff}
+#clock.lost{color:#ff6b61}
+.opt{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 14px;border-radius:14px;background:var(--panel);margin-bottom:12px;font-weight:500;font-size:16px}
+.opt i{width:48px;height:28px;border-radius:14px;background:#4a4a50;position:relative;flex:none}.opt i:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s}.opt[aria-checked=true] i{background:var(--main)}.opt[aria-checked=true] i:after{left:22px}
+h2{font-size:18px;font-weight:600;margin:26px 2px 10px}
+/* The start page shows three numbers. Tapping them opens the stats page. */
+#full{display:block;width:100%;text-align:left;margin-top:22px}#full .tiles{pointer-events:none}#full .tiles>div{text-align:left}.head{display:flex;justify-content:space-between;align-items:center;margin:0 2px 10px;font-size:18px;font-weight:600}.head span{display:flex;align-items:center;gap:2px;font-size:15px;color:var(--accent)}.head svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}@media(hover:hover){#full:hover .tiles div{background:var(--panel-2)}}
+#stats{display:grid;grid-template-columns:repeat(2,minmax(0,460px));justify-content:center;gap:0 28px;align-items:start}#stats h2:first-child{margin-top:6px}@media(max-width:860px){#stats{display:block;max-width:560px;margin:0 auto}#stats>div+div>h2:first-child{margin-top:26px}}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tiles div{background:var(--panel);border-radius:14px;padding:12px}.tiles b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}.tiles small,.muted{color:var(--muted);font-size:13px}
+.trend{background:var(--panel);border-radius:14px;padding:14px;margin-top:8px}.trend svg{display:block;width:100%;height:76px;overflow:visible}.trend div{display:flex;justify-content:space-between;margin-top:6px;font-weight:600;font-variant-numeric:tabular-nums}.trend div span:last-child{color:var(--accent)}
+.rows{background:var(--panel);border-radius:14px;overflow:hidden}.row{display:grid;grid-template-columns:34px 1fr auto auto;align-items:center;gap:10px;padding:9px 14px;font-variant-numeric:tabular-nums}.row+.row{border-top:1px solid #ffffff12}.row i{width:30px;height:30px;background:center/contain no-repeat}
+.row b{font-weight:600}.row .ch{min-width:62px;text-align:right;font-size:14px;color:var(--muted)}.row .ch.up{color:#7ee39a}
+.row.ses{grid-template-columns:1fr auto 62px}.row.ses small{display:block;color:var(--muted);font-size:13px}
+/* ---- playing */
+#play{display:grid;grid-template-columns:minmax(0,min(620px,calc(100dvh - 160px))) 300px;justify-content:center;gap:0 28px;align-items:start;grid-template-rows:auto auto auto 1fr}
+.bwrap{grid-row:1/span 4}
+#board{position:relative;width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);background:url(../board-amber.png) center/100% 100%,#7d9bb0;border-radius:4px;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#board.flip{background-size:100% 100%}
+.sq{position:relative}.sq i{position:absolute;inset:4%;background:center/contain no-repeat}
+.sq.hit{background:rgba(38,160,84,.78)}.sq.left{background:rgba(52,120,235,.72)}.sq.no{animation:no .5s}@keyframes no{0%,60%{background:rgba(255,69,58,.75)}}
+/* coordinates: outside the board, numbers in the left margin and letters under it. A choice; the board itself stays bare. */
+#mid{position:relative}#mid.co{margin-bottom:19px}.ranks,.files{position:absolute;display:grid;place-items:center;pointer-events:none;color:#d5d5da;font-weight:600;font-size:13px;line-height:1}.ranks{right:100%;top:0;bottom:0;width:15px;grid-template-rows:repeat(8,1fr)}.files{top:100%;left:0;right:0;height:19px;grid-template-columns:repeat(8,1fr)}
+.opt small{display:block;color:var(--muted);font-size:13px;font-weight:400}.opt span{text-align:left}.modes.co .steps{opacity:.3}
+#line[hidden]~#show{margin-top:14px}
+/* whose side is whose: a white bar and a black bar at the two ends of the board, each with the way its pawns go */
+.end{display:flex;align-items:center;justify-content:center;gap:8px;height:30px;font-weight:700;font-size:16px;border-radius:0 0 9px 9px;border:2px solid #f6f3ec;background:#f6f3ec;color:#111}.end.top{border-radius:9px 9px 0 0}.end.b{background:#0b0b0d;border-color:#77777e;color:#fff}.end svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sq.guide:after{content:"";position:absolute;inset:0;z-index:2;background:rgba(40,110,235,.5);box-shadow:inset 0 0 0 4px #1f5fe0;animation:guide 1.1s ease-in-out infinite}@keyframes guide{50%{background:rgba(40,110,235,.14);box-shadow:inset 0 0 0 2px #1f5fe0}}
+.ask{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:16px;padding:12px 16px;min-height:84px}.ask i{width:58px;height:58px;flex:none;border-radius:12px;background:#d9b58a center/86% no-repeat}.ask b{display:block;font-size:26px;line-height:1.15}.ask small{color:var(--muted);font-size:14px}
+.line{display:flex;justify-content:space-between;align-items:center;margin:14px 2px;font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}.line span:last-child{color:var(--muted);font-size:16px}
+.pips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-bottom:14px}.pips i{height:6px;border-radius:3px;background:#ffffff24}.pips .ok{background:var(--accent)}.pips .bad{background:#ff6b61}.pips .cur{background:#ffffff8c}
+#end{max-width:460px;margin:0 auto;text-align:center}#end h1{font-size:30px;margin:26px 0 2px}#end .big{font-size:56px;font-weight:700;line-height:1.1;margin:14px 0 0;font-variant-numeric:tabular-nums}#end .vs{font-weight:600;color:#7ee39a;min-height:24px;margin:4px 0 18px}#end .vs.slow{color:var(--muted)}#end .tiles{text-align:left;margin-bottom:12px}#end .rows{margin-bottom:16px;text-align:left}#end .btn+.btn{margin-top:8px}
+.ghost{animation:ghost .9s ease-in-out infinite}@keyframes ghost{0%,100%{opacity:1;transform:scale(1.12)}50%{opacity:.12;transform:scale(.95)}}.sq.spot:before{content:"";position:absolute;inset:0;background:#ffd400;box-shadow:inset 0 0 0 3px #ff8a00;animation:spot .9s ease-in-out infinite}@keyframes spot{50%{opacity:.15}}.say{position:absolute;z-index:5;width:max-content;max-width:min(94%,290px);padding:10px 12px;border:3px solid #22252b;border-radius:12px;background:#fff;color:#16181c;font-weight:700;font-size:16px;line-height:1.3;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #b9c0cc,0 4px 14px #0006;user-select:none;-webkit-user-select:none}.say p{margin:0 2px}.say button{display:block;margin:8px 0 0 auto;min-width:72px;height:40px;border-radius:9px;background:var(--main);color:#fff;font-weight:700;font-size:16px}.say u{position:absolute;bottom:-10px;width:16px;height:16px;margin-left:-11px;background:#fff;border:solid #22252b;border-width:0 3px 3px 0;transform:rotate(45deg)}.say.short{padding:5px 11px;pointer-events:none}
+.end.look{animation:look .9s ease-in-out infinite}@keyframes look{0%,100%{background:#ffd400;border-color:#ff8a00;color:#111}}
+.arrow{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;fill:#1f5fe0;stroke:#fff;stroke-width:.03}
+@media(max-width:860px){#home{display:block;max-width:min(620px,calc(100dvh - 240px));min-width:min(100%,280px);margin:0 auto}.start{position:relative;top:0;margin:4px 0 24px}#play{display:flex;flex-direction:column;align-items:stretch;gap:0;max-width:min(620px,calc(100dvh - 300px));min-width:min(100%,280px);margin:0 auto}.bwrap{order:2;margin:10px 0 0}.ask{order:1;min-height:70px;padding:8px 14px}.ask i{width:48px;height:48px}.ask b{font-size:23px}.end{height:28px;font-size:15px}.line{order:3;margin:10px 2px}.pips{order:4;margin-bottom:10px}#show{order:5;height:48px}}
+@media(max-width:860px) and (max-height:680px){header{height:44px}main{padding-bottom:8px}.ask{min-height:56px;padding:5px 14px}.ask i{width:42px;height:42px}.ask b{font-size:20px}.ask small{font-size:13px}.bwrap{margin-top:6px}.end{height:24px;font-size:14px}.line{margin:5px 2px;font-size:18px}.pips{margin-bottom:7px}#show{height:44px}}
+@media(prefers-reduced-motion:reduce){.sq.guide:after{animation:none}.ghost,.sq.spot:before{animation:none;opacity:.6}.end.look{animation:none;border-color:#ffd400}.sq.no{animation-timing-function:steps(1)}.opt i:after{transition:none}}
+.row.pc{grid-template-columns:34px minmax(0,1fr) 72px auto 58px}.row.pc .ch{min-width:0}.spark{width:72px;height:22px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.steps{display:flex;align-items:center;gap:12px;height:48px;padding:0 14px;border-radius:14px;background:var(--panel);margin-bottom:8px;font-size:15px}.steps span{flex:1;display:flex;gap:4px}.steps i{flex:1;height:7px;border-radius:4px;background:#ffffff24}.steps .on{background:var(--accent)}.steps small{color:var(--muted);font-size:14px;font-weight:600}.steps.off{justify-content:center;font-weight:600}.steps.max b{color:#ffd23f}.steps.max .on{background:#ffd23f}.steps svg{width:22px;height:22px;flex:none}
+.modes{grid-template-columns:1.35fr 1fr}.modes button{height:48px}.modes .steps{grid-column:1/-1;margin:0;background:none;padding:0 10px;height:44px;transition:opacity .15s}.modes [data-m=free][aria-pressed=true]~.steps{opacity:.3}
+/* What each level takes, as in Square Color (minute.css). */
+.goals{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;list-style:none;margin:0;padding:0 6px 6px;transition:opacity .15s}.goals li{padding:7px 0 8px;border-radius:10px;background:#ffffff0f;text-align:center;box-shadow:inset 0 0 0 2px transparent}.goals small{display:block;font-size:12px;font-weight:600;color:var(--muted)}.goals b{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}.goals .on{background:var(--main)}.goals .on small{color:#ffffffc7}.goals .next{box-shadow:inset 0 0 0 2px var(--accent)}.goals.max li{background:#ffd23f;color:#3a2200}.goals.max small{color:#5a3200}.modes [data-m=free][aria-pressed=true]~.goals{opacity:.3}
+.modes.co .goals{opacity:.3}#found b{color:#fff}#found.made b{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <button class="icon" id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><b>Piece Vision</b><span class="gap"></span>
+  <button class="icon" id="how" aria-label="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.300a2.600 2.600 0 1 1 3.700 2.400c-.8.4-1.200.9-1.200 1.800M12 16.700v.1"/></svg></button>
+  <button class="icon" id="mute" aria-label="Sound" aria-pressed="false"></button>
+</header>
+<main>
+  <section id="home"></section>
+  <section id="play" hidden>
+    <div class="bwrap"><div class="end top" id="far"></div><div id="mid"><div id="board" role="group" aria-label="Empty chessboard"></div></div><div class="end" id="near"></div></div>
+    <div class="ask" id="ask" aria-live="polite"></div>
+    <div class="line" id="line"><span id="clock">0.0s</span><span id="found"></span></div>
+    <div class="pips" id="pips"></div><button class="btn" id="show">Show me</button>
+  </section>
+  <section id="end" hidden></section>
+  <section id="stats" hidden></section>
+</main>
+<script src="pieces.js"></script><script src="../levels.js"></script>
+<script>
+const $=id=>document.getElementById(id),F="abcdefgh",NAME={n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King",p:"Pawn"},ORDER=["n","b","r","q","k","p"],ROUNDS=10;
+const kept={},store={get(k,d){if(k in kept)return kept[k];try{const v=localStorage.getItem("piece-vision:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){kept[k]=v;try{localStorage.setItem("piece-vision:"+k,JSON.stringify(v))}catch(e){}}};
+const img=(c,t)=>`background-image:url(${PIECE_IMG[c+t.toUpperCase()]})`,avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const secs=ms=>{const s=ms/1000;return s<59.95?s.toFixed(1)+"s":Math.floor(Math.round(s)/60)+"m "+String(Math.round(s)%60).padStart(2,"0")+"s"},spent=ms=>ms<6e4?Math.round(ms/1000)+"s":ms<36e5?Math.round(ms/6e4)+" min":(ms/36e5).toFixed(1)+" h";
+// The squares a piece reaches from sq on an empty board. A pawn: the squares it attacks.
+function reach(t,sq,c){const f=F.indexOf(sq[0]),r=+sq[1]-1,out=[],add=(x,y)=>x>=0&&x<8&&y>=0&&y<8&&out.push(F[x]+(y+1)),D=[[1,1],[1,-1],[-1,1],[-1,-1]],S=[[1,0],[-1,0],[0,1],[0,-1]];
+  if(t==="p"){const d=c==="w"?1:-1;add(f-1,r+d);add(f+1,r+d)}
+  else if(t==="n")for(const [a,b] of [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]])add(f+a,r+b);
+  else for(const [a,b] of t==="b"?D:t==="r"?S:[...D,...S])for(let i=1;i<(t==="k"?2:8);i++)add(f+a*i,r+b*i);
+  return out}
+// ---- sound: short wooden ticks and a chime
+let muted=store.get("muted",false),AC;
+function tone(f,at,len,v,type="sine"){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+len)}
+// Starting sound can hold up the page for a moment. With a mouse that would be felt on the first press, so it is done ahead, soon after the page opens.
+if(!muted&&matchMedia("(hover:hover)").matches)setTimeout(()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}},400);
+function sound(k){if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();
+  if(k==="tick")tone(520,0,.07,.12,"triangle");else if(k==="no")tone(170,0,.16,.14,"triangle");else{tone(784,0,.28,.1);tone(1175,.08,.36,.09)}}catch(e){}}
+function showMute(){$("mute").setAttribute("aria-pressed",muted);$("mute").innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${muted?'<path d="m16 9.500 5 5M21 9.500l-5 5"/>':'<path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'}</svg>`}
+$("mute").addEventListener("click",()=>{muted=!muted;store.set("muted",muted);showMute();tell({muted})});
+// ---- every session: {at, ms: time spent, set: the pieces chosen, c: 2 with coordinates beside the board, 0 without (1: a1 and h8 were written on the board, until December 2026), r: [[piece, square, ms, wrong taps, 1 if shown], …]}, and in a timed session t: 30 or 60, the seconds (u:1 if it was left early)
+const sessions=()=>store.get("sessions",[]);
+// Free play: ten pieces, no hurry. 1 minute: as many as you can; each wrong square costs a second. The scores move the level (see levels.js). There was a 30 seconds mode until December 2026; its old runs stay in the stats.
+const COST=1000,SPAN={30:"30 seconds",60:"1 minute"},level=()=>store.get("level",{lv:1,n:0});
+// 1 minute comes first and is how you level up, so the level sits under it, in the same panel. With Practice (free play in the code) the level fades. The choice is remembered ("play"; "mode" is from when free play came first).
+let mode=store.get("play","60"),pick="mix",coords=store.get("coords",false),R=null;
+// Coordinates beside the board are a choice, but a minute with them does not count toward the level.
+const beside=flip=>`<span class="ranks" aria-hidden="true">${[..."87654321"].map((_,i)=>`<b>${flip?i+1:8-i}</b>`).join("")}</span><span class="files" aria-hidden="true">${[...F].map((_,i)=>`<b>${F[flip?7-i:i]}</b>`).join("")}</span>`;
+const solvedOf=s=>s.r.filter(x=>!x[4]),pace=s=>avg(solvedOf(s).map(x=>x[2])),clean=s=>s.r.filter(x=>!x[3]&&!x[4]).length;
+// Usually knights, with everything else mixed in. Never the same piece on the same square twice in a set.
+const WEIGHT={n:4,b:2,r:1.5,k:1.5,q:.6,p:.8};
+function deal(set,n=ROUNDS,quick){const out=[],used=new Set();let last="";while(out.length<n){let t=set;
+    if(set==="mix"){const O=quick?ORDER.filter(k=>k!=="q"):ORDER;let x=Math.random()*O.reduce((a,k)=>a+WEIGHT[k],0);t=O.find(k=>(x-=WEIGHT[k])<0)||"n";if(t===last&&t!=="n")continue}
+    const sq=F[Math.random()*8|0]+(t==="p"?2+(Math.random()*6|0):1+(Math.random()*8|0));if(used.has(t+sq))continue;used.add(t+sq);last=t;
+    const flip=Math.random()<.5;out.push({t,sq,flip,c:t==="p"?Math.random()<.5?"w":"b":flip?"b":"w"})}
+  return out}
+// The guided start: a knight from its own square, then the board turned round and a black pawn. Not counted anywhere.
+const TUT=[{t:"n",sq:"b1",flip:false,c:"w"},{t:"p",sq:"d5",flip:true,c:"b"}];
+// It is told in speech bubbles beside the piece, each closed with OK. First a knight that flashes on its square, then a pawn that is not shown, as in the game: only its square flashes. An arrow points to each square to tap.
+// A bubble that starts with "side" points at the bar under the board, which flashes: whose side you are on decides which way a pawn goes.
+const TALK=[["This knight is on b1. Tap every square it attacks."],["side","Invisible black pawn on d5! Tap every square it attacks."]],SIDE="Look! The board turned. You’re on Black’s side now, so black pawns go up.";
+function teach(){R={tut:1,q:TUT,i:0,c:coords?2:0,log:[],at:0,used:0,lost:0};view("play");round()}
+function bubble(sq,text,ok){const S=[...$("board").querySelectorAll(".sq")],n=sq?S.indexOf(el(sq)):0,x=sq?n%8+.5:4,y=sq?n>>3:8,b=document.createElement("div");b.className="say"+(ok?"":" short");b.innerHTML=`<p>${text}</p>${ok?"<button>OK</button>":""}<u></u>`;$("board").append(b);
+  const W=$("board").clientWidth,w=b.offsetWidth,l=Math.max(4,Math.min(W-w-4,x*W/8-w/2));b.style.left=l+"px";b.style.bottom=(8-y)*W/8+10+"px";b.querySelector("u").style.left=x*W/8-l+"px";
+  if(ok){const o=b.querySelector("button");o.onclick=ok;o.focus({preventScroll:true})}}
+function lesson(){const p=R.p,B=$("board");for(const e of B.querySelectorAll(".arrow,.say"))e.remove();for(const e of B.querySelectorAll(".guide"))e.classList.remove("guide");
+  const side=R.talk[0]==="side";$("near").classList.toggle("look",side);if(side)return bubble("",SIDE,()=>{sound("tick");R.talk.shift();lesson()});
+  if(!R.done&&!el(p.sq).firstChild){el(p.sq).innerHTML=`<i class="ghost" style="${R.i?"":img(p.c,p.t)}"></i>`;el(p.sq).classList.add("spot")}
+  if(R.talk.length)return bubble(p.sq,R.talk[0],()=>{sound("tick");R.talk.shift();if(R.done&&!R.talk.length)onward();else lesson()});
+  const q=[...R.want].find(x=>!R.hit.has(x));if(!q)return;el(q).classList.add("guide");
+  const S=[...B.querySelectorAll(".sq")],at=x=>{const n=S.indexOf(el(x));return[n%8+.5,(n>>3)+.5]},[a,b]=at(p.sq),[c,d]=at(q),l=Math.hypot(c-a,d-b),u=(c-a)/l,v=(d-b)/l,P=(k,w)=>(a+u*k-v*w).toFixed(2)+" "+(b+v*k+u*w).toFixed(2),e=l-.12;
+  B.insertAdjacentHTML("beforeend",`<svg class="arrow" viewBox="0 0 8 8" aria-hidden="true"><path d="M${[P(.42,.07),P(e-.34,.07),P(e-.34,.2),P(e,0),P(e-.34,-.2),P(e-.34,-.07),P(.42,-.07)].join("L")}z"/></svg>`);bubble(q,"Tap "+q+(p.t==="p"?": the pawn attacks it":": the knight attacks it"))}
+function begin(){if(!store.get("tut",0))return teach();const timed=+mode||0;R={timed,lost:0,q:timed?deal(pick,60,true):deal(pick),i:0,set:pick,c:coords?2:0,log:[],at:Date.now(),used:0};view("play");round()}
+function round(){const p=R.q[R.i];Object.assign(R,{p,want:new Set(reach(p.t,p.sq,p.c)),hit:new Set(),wrong:new Set(),done:false,t0:performance.now()});
+  let h="";for(let y=0;y<8;y++)for(let x=0;x<8;x++)h+=`<div class="sq" data-sq="${p.flip?F[7-x]+(y+1):F[x]+(8-y)}"></div>`;
+  $("board").innerHTML=h;$("mid").className=R.c?"co":"";for(const e of $("mid").querySelectorAll(".ranks,.files"))e.remove();if(R.c)$("mid").insertAdjacentHTML("beforeend",beside(p.flip));
+  for(const [id,b,d] of [["far",!p.flip,"M12 4v16M5 13l7 7 7-7"],["near",p.flip,"M12 20V4M5 11l7-7 7 7"]]){$(id).className="end "+(id==="far"?"top ":"")+(b?"b":"w");$(id).innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${b?"Black":"White"}`}
+  $("ask").innerHTML=`<i style="${img(p.c,p.t)}"></i><span><b>${p.t==="p"?(p.c==="w"?"White pawn":"Black pawn"):NAME[p.t]} on ${p.sq}</b><small>Tap every square it attacks</small></span>`;
+  $("line").hidden=!!R.tut;$("pips").hidden=R.timed||!!R.tut;$("show").hidden=!!R.timed||!!R.tut;if(R.tut){R.talk=[...TALK[R.i]];return lesson()}$("show").style.visibility="";$("show").classList.remove("primary");$("show").textContent="Show me";pips();count();clock()}
+const left=()=>Math.max(0,R.timed*1000-R.used-R.lost*COST-(R.done?0:performance.now()-R.t0));
+// In 1 minute: the score, and the number to reach until it is reached. With coordinates, or with every level done, there is nothing to reach.
+const count=()=>{const n=R.log.length,need=R.timed===60&&!R.c&&LADDER.NEED[level().lv-1];$("found").classList.toggle("made",!!need&&n>=need);$("found").innerHTML=R.timed?need&&n<need?`<b>${n}</b> / ${need}`:`<b>${n}</b>`:R.hit.size?R.hit.size+" found":""};
+function pips(){$("pips").innerHTML=R.q.map((_,i)=>{const x=R.log[i];return`<i class="${x?x[3]||x[4]?"bad":"ok":i===R.i?"cur":""}"></i>`}).join("")}
+function clock(){if(!R||$("play").hidden||R.done)return;if(R.timed&&!left())return finish();$("clock").textContent=secs(R.timed?left():performance.now()-R.t0);requestAnimationFrame(clock)}
+const el=sq=>$("board").querySelector(`[data-sq="${sq}"]`);
+function mark(sq,sweep){if(!R||R.done||R.tut&&R.talk.length||R.hit.has(sq)||sweep&&sq===R.p.sq)return;
+  if(R.want.has(sq)){R.hit.add(sq);el(sq).classList.add("hit");count();if(R.hit.size===R.want.size)over(false);else{sound("tick");if(R.tut)lesson()}}
+  // The same wrong square counts once.
+  else{if(R.timed&&!R.wrong.has(sq)){R.lost++;$("clock").classList.add("lost");clearTimeout(R.red);R.red=setTimeout(()=>$("clock").classList.remove("lost"),350)}R.wrong.add(sq);sound("no");const e=el(sq);e.classList.remove("no");void e.offsetWidth;e.classList.add("no")}}
+function over(shown){if(R.tut){R.done=true;el(R.p.sq).innerHTML=`<i style="${img(R.p.c,R.p.t)}"></i>`;el(R.p.sq).classList.remove("spot");sound("done");R.talk=R.i?["You’re ready!"]:[];lesson();if(!R.i){const g=R;R.next=setTimeout(()=>{if(R===g)onward()},1000)}return}
+  const ms=performance.now()-R.t0,p=R.p,gen=R;R.done=true;R.used+=ms;R.log.push([p.t,p.sq,Math.round(ms),R.wrong.size,shown?1:0]);$("clock").textContent=secs(R.timed?left():ms);if(R.timed)count();
+  el(p.sq).innerHTML=`<i style="${img(p.c,p.t)}"></i>`;if(shown)for(const s of R.want)if(!R.hit.has(s))el(s).classList.add("left");
+  if(!shown)sound("done");$("show").textContent=R.i+1<R.q.length?"Next":"See results";pips();save();
+  R.next=setTimeout(()=>{if(R===gen)onward()},R.timed?180:shown?3500:900)}
+function onward(){clearTimeout(R.next);if(R.tut){if(R.i){store.set("tut",1);return begin()}R.i=1;return round()}if(R.timed&&R.i+1===R.q.length)R.q.push(...deal(R.set,60,true));if(R.i+1<R.q.length){R.i++;round()}else finish()}
+// Saved after every piece, so a session that is left early still counts.
+function save(end){const a=sessions().filter(s=>s.at!==R.at);a.push({at:R.at,ms:end&&R.timed?R.timed*1000:Math.round(R.used),set:R.set,c:R.c,r:R.log,...R.timed&&{t:R.timed,...!end&&{u:1}}});store.set("sessions",a.slice(-1000))}
+// The usual pace with the same pieces, and coordinates or not, before this session.
+function usual(s){const past=sessions().filter(x=>x.at<s.at&&!x.t&&x.set===s.set&&x.c===s.c&&solvedOf(x).length>=5).slice(-10);return past.length?{avg:avg(past.map(pace)),best:Math.min(...past.map(pace))}:null}
+// Minutes with coordinates are kept apart from those without.
+const scores=(A,t,co)=>A.filter(s=>s.t===t&&!s.u&&(s.c===2)===!!co).map(s=>s.r.length);
+function finishTimed(){const was=scores(sessions(),R.timed,R.c===2);save(true);const s=sessions().at(-1),old=level(),n=s.r.length;tell({run:{timed:true,seconds:R.timed,score:n,solved:n,misses:R.lost,level:old.lv,coords:!!R.c,ms:R.timed*1000}});const best=Math.max(0,...was),wrong=R.lost;$("clock").classList.remove("lost");if(R.timed===60&&!R.c)store.set("level",LADDER.visionAdd(old,n));
+  $("end").innerHTML=`<h1>Time!</h1><div class="big">${n}</div><div class="muted">solved in ${SPAN[R.timed]}</div><div class="vs${n>best?"":" slow"}">${!was.length?"":n>best?"New best!":"Best: "+best}</div>${R.timed!==60?"":R.c&&old.lv<6?'<div class="steps off">Turn off coordinates to level up</div>':steps()}
+    <div class="tiles"><div><b>${n?secs(pace(s)):"–"}</b><small>Per piece</small></div><div><b>${wrong}</b><small>Wrong taps</small></div><div><b>${was.length?avg(was.slice(-10)).toFixed(1):"–"}</b><small>Usual score</small></div></div>
+    <button class="btn primary" id="again">Play again</button><button class="btn" id="tohome">Done</button>`;
+  view("end");$("again").onclick=begin;$("tohome").onclick=()=>view("home");down=false;sound("done")}
+function finish(){if(R.timed)return finishTimed();const s=sessions().at(-1),u=usual(s),p=pace(s),has=solvedOf(s).length;tell({run:{timed:false,score:clean(s),solved:has,misses:s.r.reduce((a,x)=>a+x[3],0),level:level().lv,coords:!!s.c,ms:s.ms}});
+  const vs=!u||!has?"":p<u.best?`Your fastest! ${secs(u.best-p)} quicker than before`:p<u.avg?`${secs(u.avg-p)} faster than usual`:`${secs(p-u.avg)} slower than usual`;
+  $("end").innerHTML=`<h1>${clean(s)===s.r.length?"Perfect!":"Done"}</h1><div class="big">${has?secs(p):"–"}</div><div class="muted">per piece</div><div class="vs${u&&p>=u.avg?" slow":""}">${vs}</div>
+    <div class="tiles"><div><b>${clean(s)}/${s.r.length}</b><small>No mistakes</small></div><div><b>${s.r.reduce((a,x)=>a+x[3],0)}</b><small>Wrong taps</small></div><div><b>${secs(s.ms)}</b><small>Total time</small></div></div>
+    <button class="btn primary" id="again">Play again</button><button class="btn" id="tohome">Done</button>`;
+  view("end");$("again").onclick=begin;$("tohome").onclick=()=>view("home");$("again").focus({preventScroll:true})}
+// ---- start page and stats
+function trend(v,say=secs){if(v.length<3)return"";const k=Math.min(20,v.length),g=[...Array(k)].map((_,i)=>avg(v.slice(Math.round(i*v.length/k),Math.round((i+1)*v.length/k)))),top=Math.max(...g);
+  return`<div class="trend"><svg viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="From ${say(g[0])} to ${say(g[k-1])}"><path d="M0 75H300" stroke="#ffffff24" vector-effect="non-scaling-stroke"/><path d="M${g.map((x,i)=>(i/(k-1)*300).toFixed(1)+" "+(70-x/top*64).toFixed(1)).join("L")}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div><span>${say(g[0])}</span><span>${say(g[k-1])}</span></div></div>`}
+// The level: LVL, a bar in three parts, and the number to reach in 1 minute. Three times is a level.
+function steps(times){const o=level(),done=o.lv>5;return`<div class="steps${done?" max":""}" role="img" aria-label="Level ${o.lv}${done?", complete":`. ${o.n} of ${LADDER.TIMES} times ${LADDER.NEED[o.lv-1]} in 1 minute`}"><b>LVL ${o.lv}</b><span>${Array.from({length:LADDER.TIMES},(_,i)=>`<i class="${done||i<o.n?"on":""}"></i>`).join("")}</span>${done?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffd23f"/><path d="m7 12.500 3.500 3.500L17 9" fill="none" stroke="#5a3200" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>':`<small>${times?`${o.n} of ${LADDER.TIMES} times`:LADDER.NEED[o.lv-1]+" in 1 min"}</small>`}</div>`}
+// What each level takes, on the start page only. In the run just the number to reach now is shown, beside the score (count).
+const goals=()=>{const lv=level().lv;return`<ol class="goals${lv>5?" max":""}">${LADDER.NEED.map((g,i)=>`<li class="${lv>i+1?"on":lv===i+1?"next":""}"><small>LVL ${i+2}</small><b>${g}</b></li>`).join("")}</ol>`};
+// A small line of the time per piece, first to last. Down is faster.
+function spark(v){const k=Math.min(8,v.length>>1);if(k<3)return"<span></span>";const g=[...Array(k)].map((_,i)=>avg(v.slice(Math.round(i*v.length/k),Math.round((i+1)*v.length/k)))),hi=Math.max(...g),lo=Math.min(...g);return`<svg class="spark" viewBox="0 0 80 24" aria-hidden="true"><path d="M${g.map((x,i)=>(2+i/(k-1)*76).toFixed(1)+" "+(21-(x-lo)/(hi-lo||1)*18).toFixed(1)).join("L")}"/></svg>`}
+let all=false;
+function sums(){const A=sessions(),rs=A.flatMap(s=>s.r),ok=rs.filter(x=>!x[4]);return{A,ok,T:scores(A,60),per:`<div><b>${ok.length?secs(avg(ok.slice(-50).map(x=>x[2]))):"–"}</b><small>Per piece</small></div>`,good:`<div><b>${Math.round(rs.filter(x=>!x[3]&&!x[4]).length/(rs.length||1)*100)}%</b><small>No mistakes</small></div>`,time:`<div><b>${spent(A.reduce((a,s)=>a+s.ms,0))}</b><small>Time spent</small></div>`}}
+function stats(){const {A,ok,per,good,time}=sums();
+  // Per piece: the last 20 solved, and how that compares with the first ones.
+  const rows=ORDER.map(t=>{const v=ok.filter(x=>x[0]===t).map(x=>x[2]);if(!v.length)return"";const now=avg(v.slice(-20)),n=Math.min(20,v.length>>1),was=n>=3?avg(v.slice(0,n)):0,d=was-now;
+    return`<div class="row pc"><i style="${img("w",t)}"></i><span>${NAME[t]}</span>${spark(v)}<b>${secs(now)}</b><span class="ch${d>50?" up":""}">${was&&Math.abs(d)>=50?`${d>0?"−":"+"}${secs(Math.abs(d))}`:""}</span></div>`}).join("");
+  const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})+", "+new Date(t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}),L=[...A].reverse();
+  $("stats").innerHTML=`<div><h2>Overall</h2><div class="tiles">${per}${good}${time}</div>${trend(A.filter(s=>!s.t&&solvedOf(s).length).map(pace))}${[[60],[60,1],[30]].map(([k,co])=>[k,scores(A,k,co),co]).filter(([,T])=>T.length).map(([k,T,co])=>`<h2>${SPAN[k]}${co?" with coordinates":""}</h2><div class="tiles"><div><b>${Math.max(...T)}</b><small>Best</small></div><div><b>${avg(T.slice(-10)).toFixed(1)}</b><small>Usual</small></div><div><b>${T.length}</b><small>Played</small></div></div>${trend(T,x=>String(Math.round(x*10)/10))}`).join("")}
+    <h2>By piece</h2><div class="rows">${rows}</div></div>
+    <div><h2>Sessions</h2><div class="rows">${L.slice(0,all?L.length:8).map(s=>`<div class="row ses"><span>${day(s.at)}<small>${s.t?SPAN[s.t]+(s.u?" · left early":""):spent(s.ms)}${s.set==="mix"?"":" · "+NAME[s.set]+"s"}${s.c===2?" · coordinates":""}</small></span><b>${s.t?s.r.length+" solved":solvedOf(s).length?secs(pace(s)):"–"}</b><span class="ch">${s.t?"":clean(s)+"/"+s.r.length}</span></div>`).join("")}</div>${!all&&L.length>8?`<button class="btn" id="more" style="margin-top:8px">All ${L.length} sessions</button>`:""}</div>`;
+  if($("more"))$("more").onclick=()=>{all=true;stats()}}
+function home(){const {A,T,per,good,time}=sums();
+  $("home").innerHTML=`<div class="start">${coords?beside(false):""}<button id="go" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M6 3.600a1 1 0 0 1 1.500-.87l14 8.400a1 1 0 0 1 0 1.740l-14 8.400A1 1 0 0 1 6 20.400z"/></svg></button></div><div><div class="modes${coords?" co":""}" role="group" aria-label="Mode"><button data-m="60" aria-pressed="${mode==="60"}">1 minute</button><button data-m="free" aria-pressed="${mode==="free"}">Practice</button>${steps(true)}${goals()}</div><button class="opt" id="corn" role="switch" aria-checked="${coords}"><span>Coordinates${level().lv>5?"":"<small>Off to level up</small>"}</span><i></i></button>
+    ${A.length?`<button id="full" aria-label="Your stats, see all"><span class="head">Your stats<span>See all<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></span><span class="tiles">${per}${good}${T.length?`<div><b>${Math.max(...T)}</b><small>Best in 1 min</small></div>`:time}</span></button>`:""}</div>`;
+  for(const b of $("home").querySelectorAll("[data-m]"))b.onclick=()=>{mode=b.dataset.m;store.set("play",mode);for(const x of $("home").querySelectorAll("[data-m]"))x.setAttribute("aria-pressed",x===b)};
+  $("corn").onclick=()=>{coords=!coords;store.set("coords",coords);$("corn").setAttribute("aria-checked",coords);$("home").querySelector(".modes").classList.toggle("co",coords);const st=$("home").firstElementChild;if(coords)st.insertAdjacentHTML("afterbegin",beside(false));else for(const e of st.querySelectorAll(".ranks,.files"))e.remove()};$("go").onclick=begin;if($("full"))$("full").onclick=()=>{all=false;view("stats")}}
+function view(v){for(const k of ["home","play","end","stats"])$(k).hidden=k!==v;$("how").hidden=v==="play"||v==="stats";document.querySelector("header b").textContent=v==="stats"?"Your stats":"Piece Vision";if(v==="stats")stats();if(v!=="play"&&R){clearTimeout(R.next);clearTimeout(R.red);$("clock").classList.remove("lost");R=null}if(v==="home")home();scrollTo(0,0)}
+// Tap, or press and sweep over several squares (handy for rooks, bishops and queens).
+let down=false,lastSq="";const sqAt=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest("#board .sq")?.dataset.sq;
+function touch(e){const s=sqAt(e);if(s&&s!==lastSq){const sweep=!!lastSq;lastSq=s;mark(s,sweep)}}
+$("board").addEventListener("pointerdown",e=>{if(e.button>0||!e.isPrimary)return;e.preventDefault();down=true;lastSq="";touch(e)});
+addEventListener("pointermove",e=>{if(down)for(const x of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e])touch(x)});for(const k of ["pointerup","pointercancel"])addEventListener(k,()=>{down=false});
+$("show").addEventListener("click",()=>{if(!R)return;if(R.done)onward();else over(true)});
+$("how").addEventListener("click",teach);
+$("back").addEventListener("click",()=>{if(!$("home").hidden)tell({home:true,level:LADDER.vision(level())});else view("home")});
+// The clock stops while the page is hidden.
+let hid=0;const pause=on=>{if(on){hid=hid||performance.now()}else if(hid){if(R&&!R.done)R.t0+=performance.now()-hid;hid=0;clock()}};document.addEventListener("visibilitychange",()=>pause(document.hidden));
+// Inside another page: ready, home and sound go through messages.
+const tell=m=>{if(parent!==window)parent.postMessage({vision:m},"*")};
+addEventListener("message",e=>{if(e.source!==parent||!e.data)return;if(typeof e.data.muted==="boolean"&&e.data.muted!==muted){muted=e.data.muted;store.set("muted",muted);showMute()}});
+if(parent===window)$("back").hidden=false;
+showMute();view("home");tell({ready:true});
+</script>
+</body>
+</html>
