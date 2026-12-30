@@ -16,11 +16,13 @@ import {
     DailyMixSet,
     DailyMixSolution,
     dailyMixTimeLeft,
+    LIFETIME_MIN_SETS,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMix';
 import {
     dailyMixStreakDays,
     dateInTimezone,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/dailyMixStreak';
+import games from './dailyMixGames.json';
 import pool from './dailyMixPool.json';
 
 /** A puzzle of a set, as saved. */
@@ -37,6 +39,8 @@ export interface StoredEntry {
     username: string;
     displayName: string;
     cohort: string;
+    /** Whether it is from someone without an account. */
+    visitor?: boolean;
     date: string;
     level: DailyMixLevel;
     answers: StoredAnswer[];
@@ -54,6 +58,17 @@ export type KindRatings = Record<DailyMixKind, number>;
 
 /** id, position, the opponent's last move, best line, rating, theme, game. Made by daily-mix-pool. */
 type PoolRow = [string, string, string, string, number, string, string?];
+
+/** The game, how many moves of the solution it followed, and the move played instead. Made by daily-mix-games. */
+type GameRow = [string, number, string?];
+
+/** Returns how the game of a puzzle went on, if it is known. */
+export function playedIn({ id, moves }: Pick<StoredPuzzle, 'id' | 'moves'>) {
+    const row = (games as unknown as Partial<Record<string, GameRow>>)[id];
+    if (!row || row[1] > moves.length) return undefined;
+    const [game, after, move] = row;
+    return { game, after, ...(move && { move }) };
+}
 
 /** Returns the list in random order. */
 function shuffle<T>(list: T[], random: () => number): T[] {
@@ -184,25 +199,29 @@ const START_MS: Record<DailyMixLevel, number> = {
     medium: 6 * 60_000,
     hard: 8 * 60_000,
 };
-/** What a perfect set gains for each time its time is halved, and loses for each time it doubles. */
-const SPEED_RATING = 200;
-/** A set can't gain more than for halving its time this often, so that a blink is not worth more. */
-const MOST_HALVINGS = 4;
 /** How many members with a result the first guess of what it is worth counts for. */
 const RESULT_WEIGHT = 4;
-/** How close two results are to say something about each other, in rating points. */
+/** How close two scores are to say something about each other, in rating points. */
 const RESULT_SPREAD = 150;
-/** A better result is always worth more, if only by this share of how much better it is. */
+/** A better score is always worth more, if only by this share of how much better it is. */
 const LEAST_SLOPE = 0.25;
-/** The results that are looked at, in rating points. No set is worth less or more. */
-const [LOWEST, HIGHEST, STEP] = [-1000, 5500, 25];
+/** The least that one more right answer is worth. Below 25, ratings of two scores could meet. */
+const LEAST_STEP = 40;
+/**
+ * How far speed can move a rating toward that of the next score. It is less than half, so that the
+ * slowest set with one more right answer is still worth more than the fastest without it.
+ */
+const SPEED_SHARE = 0.45;
+/** What there is above a perfect score for speed to move toward, in rating points. */
+const ABOVE_PERFECT = 1200;
 
 type Result = Pick<StoredEntry, 'answers'>;
 
 /**
- * Finds out what results on a set are worth. The score and the speed make one number, at first by
- * the ratings of the puzzles. Then it moves toward the Dojo ratings of the members with results
- * like it: if many 2300s get 5 of 8 in 4 minutes, 5 of 8 in 4 minutes is worth about 2300.
+ * Finds out what results on a set are worth. The score decides, and the time only tells results
+ * with the same score apart. What a score is worth starts with the ratings of the puzzles, and
+ * moves toward the Dojo ratings of the members with scores like it: if many 2300s get 5 of 8,
+ * then 5 of 8 is worth about 2300.
  * @param puzzles The puzzles with their ratings from calibrate.
  * @param entries All entries of the set. Unfinished ones do not count.
  * @returns A function that gives the performance rating of a finished set.
@@ -221,38 +240,37 @@ export function performanceScale(
         (START_WEIGHT + finished.length);
 
     const ratings = puzzles.map((p) => p.rating);
-    const guess = (result: Result) => {
-        const correct = correctOf(result.answers);
-        const halvings = Math.min(MOST_HALVINGS, typical - logTime(result));
-        // Speed counts by the share solved, so quick guesses that are wrong gain nothing.
-        const speed = SPEED_RATING * halvings * (correct / puzzles.length);
-        return dailyMixPerformance(ratings, correct) + speed;
-    };
-
-    const members = finished.flatMap((entry) => {
-        const rating = cohortRating(entry.cohort);
-        return rating === undefined ? [] : [{ rating, at: guess(entry) }];
+    const guesses = Array.from({ length: puzzles.length + 1 }, (_, correct) =>
+        dailyMixPerformance(ratings, correct),
+    );
+    const members = finished.flatMap(({ cohort, answers }) => {
+        const rating = cohortRating(cohort);
+        return rating === undefined ? [] : [{ rating, guess: guesses[correctOf(answers)] }];
     });
-    const learned = (at: number) => {
+    const learned = (guess: number) => {
         const near = members.map((m) => ({
-            off: m.rating - m.at,
-            weight: Math.exp(-(((m.at - at) / RESULT_SPREAD) ** 2) / 2),
+            off: m.rating - m.guess,
+            weight: Math.exp(-(((m.guess - guess) / RESULT_SPREAD) ** 2) / 2),
         }));
         const off = sum(near.map((n) => n.weight * n.off));
-        return at + off / (RESULT_WEIGHT + sum(near.map((n) => n.weight)));
+        return guess + off / (RESULT_WEIGHT + sum(near.map((n) => n.weight)));
     };
-    // What results are worth, step by step from the weakest to the best. Strong members with weak
-    // results must not make those worth more than better ones, so it goes up with every step.
+    // What each score is worth, from none right to all. Strong members with weak scores must not
+    // make those worth more than better ones, so it goes up with every step.
     const worth: number[] = [];
-    for (let at = LOWEST; at <= HIGHEST; at += STEP) {
-        const before = worth.at(-1);
-        const least = before === undefined ? -Infinity : before + LEAST_SLOPE * STEP;
-        worth.push(Math.max(learned(at), least));
-    }
+    guesses.forEach((guess, correct) => {
+        const step = Math.max(LEAST_STEP, LEAST_SLOPE * (guess - guesses[correct - 1]));
+        worth.push(correct ? Math.max(learned(guess), worth[correct - 1] + step) : learned(guess));
+    });
     return (result) => {
-        const at = (Math.min(HIGHEST - 1, Math.max(LOWEST, guess(result))) - LOWEST) / STEP;
-        const step = Math.floor(at);
-        return Math.round(worth[step] + (at - step) * (worth[step + 1] - worth[step]));
+        const correct = correctOf(result.answers);
+        const at = worth[correct];
+        // Quick guesses that are all wrong gain nothing.
+        if (!correct) return Math.round(at);
+        // From 1 for an instant to -1 for ages. It is 0 for the usual time.
+        const speed = Math.tanh((typical - logTime(result)) / 2);
+        const next = speed > 0 ? (worth[correct + 1] ?? at + ABOVE_PERFECT) : worth[correct - 1];
+        return Math.round(at + SPEED_SHARE * Math.abs(speed) * (next - at));
     };
 }
 
@@ -267,10 +285,11 @@ const byRating = (a: { rating: number; ms: number }, b: { rating: number; ms: nu
 export function rank(entries: StoredEntry[], rate: (result: Result) => number): DailyMixResult[] {
     return entries
         .filter(isFinished)
-        .map(({ username, displayName, cohort, answers, level }) => ({
+        .map(({ username, displayName, cohort, visitor, answers, level }) => ({
             username,
             displayName,
             cohort,
+            ...(visitor && { visitor }),
             ...dailyMixScorecard(answers, level),
             rating: rate({ answers }),
         }))
@@ -297,11 +316,13 @@ export function ratingsUpdatedAt(date: string, now: Date): Date {
 }
 
 /**
- * Returns the entries that ratings go by: those finished before the last update. So a rating does
- * not move with every member who finishes. Those who finished since are rated by the others.
+ * Returns the entries that ratings go by: those of members, finished before the last update. So a
+ * rating does not move with every member who finishes. Those who finished since, and visitors, are
+ * rated by the others.
  */
 function countedEntries(entries: StoredEntry[], now: Date): StoredEntry[] {
     return entries.filter((entry) => {
+        if (entry.visitor) return false;
         const time = finishTime(entry);
         return !time || new Date(time) < ratingsUpdatedAt(entry.date, now);
     });
@@ -357,6 +378,44 @@ export function buildLeaderboards(
     return { leaders: leaders.sort(byRating), sets: boards };
 }
 
+/** What the lifetime leaderboard needs of the sets of a day. */
+export type DayResults = Pick<
+    DailyMixLeader,
+    'username' | 'displayName' | 'cohort' | 'visitor' | 'rating' | 'points' | 'correct' | 'ms'
+>[];
+
+/** Returns every finished set of a day, as short as it can be saved. */
+export function dayResults({ sets }: DailyMixLeaderboard): DayResults {
+    return DAILY_MIX_LEVELS.flatMap((level) =>
+        sets[level].map(({ total, finished, ...result }) => result),
+    );
+}
+
+/**
+ * Adds up all days: the rating is the average of a player's sets, so it does not matter how many
+ * there are, but it takes a few to be listed.
+ * @param days The results of the days, oldest first. Players go by their latest name.
+ */
+export function buildLifetime(days: DayResults[]): DailyMixLeader[] {
+    const players = new Map<string, DayResults>();
+    for (const result of days.flat()) {
+        const results = players.get(result.username);
+        if (results) results.push(result);
+        else players.set(result.username, [result]);
+    }
+    return [...players.values()]
+        .filter((results) => results.length >= LIFETIME_MIN_SETS)
+        .map((results) => ({
+            ...results[results.length - 1],
+            rating: Math.round(sum(results.map((r) => r.rating)) / results.length),
+            points: sum(results.map((r) => r.points)),
+            correct: sum(results.map((r) => r.correct)),
+            total: results.length * DAILY_MIX_SIZE,
+            ms: sum(results.map((r) => r.ms)),
+        }))
+        .sort(byRating);
+}
+
 /** The list of everyone can be a moment behind, so the member's own entry is put in fresh. */
 const withMine = (mine: StoredEntry, everyone: StoredEntry[]) => [
     ...everyone.filter((e) => e.username !== mine.username),
@@ -390,14 +449,19 @@ export function viewSet(
         const rate = performanceScale(rated, counted, level);
         set.review = {
             rating: rate(mine),
-            solutions: rated.map(({ id, kind, moves, rating, theme, game }) => ({
-                id,
-                kind,
-                moves,
-                rating,
-                theme,
-                ...(game && { game }),
-            })),
+            solutions: rated.map(({ id, kind, moves, rating, theme, game }) => {
+                const played = playedIn({ id, moves });
+                return {
+                    id,
+                    kind,
+                    moves,
+                    rating,
+                    theme,
+                    ...(game && { game }),
+                    ...(played && { played }),
+                };
+            }),
+            ...(saved?.visitor && { visitor: saved.username }),
             results: rank(entries, rate),
         };
     }

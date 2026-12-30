@@ -1,4 +1,4 @@
-import { answerDailyMix, checkDailyMix } from '@/api/dojoDrillsApi';
+import { answerDailyMix } from '@/api/dojoDrillsApi';
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import {
@@ -10,6 +10,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatTime } from './dailyMixText';
 import { EvalDrop } from './EvalDrop';
+import { checkGuestAnswers } from './guestSets';
 import { Marks } from './Marks';
 import { afterMoves, MixBoard } from './MixBoard';
 import { useMixSounds, useSoundsOverMusic } from './mixSounds';
@@ -88,14 +89,7 @@ export function PlaySet({
                       ms,
                       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                   })
-                : checkDailyMix({
-                      date,
-                      level,
-                      answers: [
-                          ...set.answers.map((a) => ({ move: a.move, ms: a.ms })),
-                          { move, ms },
-                      ],
-                  });
+                : checkGuestAnswers(set, [...set.answers, { move, ms }]);
             answer
                 .then(({ data }) => {
                     onSuccess();

@@ -2251,7 +2251,19 @@
             "dismiss": "Verwerfen",
             "save": "Speichern",
             "saveAnalysis": "Analyse speichern",
-            "analysisNotSaved": "Analyse nicht gespeichert"
+            "analysisNotSaved": "Analyse nicht gespeichert",
+            "saveReminder": "Diese Partie in „Meine Spiele“ speichern?"
+        },
+        "logGame": {
+            "logGame": "Partie eintragen",
+            "logged": "Eingetragen",
+            "loggedTime": "{time} eingetragen",
+            "alreadyLogged": "Diese Partie ist bereits eingetragen",
+            "maybeLogged": "Du hast an diesem Tag schon eine Partie eingetragen. Noch eine eintragen?",
+            "date": "Datum",
+            "minutes": "Minuten",
+            "cancel": "Abbrechen",
+            "log": "Eintragen"
         },
         "unsavedNavigationGuard": {
             "title": "Nicht gespeicherte Änderungen?",
@@ -3459,11 +3471,44 @@
                 "recordingCount": "{count, plural, =1 {# Aufnahme} other {# Aufnahmen}}",
                 "play": "Spielen"
             },
+            "upcomingHomework": {
+                "title": "Hausaufgaben für die nächste Stunde",
+                "forClass": "Für die Stunde am {date}",
+                "none": "Noch keine Hausaufgaben.",
+                "add": "Hausaufgaben hinzufügen",
+                "description": "Mitglieder ab der Workshops-Stufe können sie in wenigen Minuten öffnen. Sobald die Stunde aufgezeichnet ist, erscheinen die Hausaufgaben bei der Aufzeichnung.",
+                "classDate": "Datum der Stunde",
+                "choosePgn": "PGN-Datei auswählen",
+                "cancel": "Abbrechen",
+                "save": "Speichern"
+            },
+            "homeworkPage": {
+                "back": "Zurück zu den Aufzeichnungen",
+                "positions": "Stellungen",
+                "position": "{current} von {total}",
+                "previous": "Vorherige Stellung",
+                "next": "Nächste Stellung",
+                "whiteToPlay": "Weiß am Zug",
+                "blackToPlay": "Schwarz am Zug",
+                "unavailable": "Diese Hausaufgaben sind nicht verfügbar. Sie stehen Mitgliedern ab der Stufe Workshops offen."
+            },
             "recordingsPage": {
                 "back": "Zurück zu Live-Kursen",
                 "notFound": "Kurs nicht gefunden",
                 "playlist": "Aufnahmen",
-                "aiDescription": "KI-generierte Beschreibung"
+                "aiDescription": "KI-generierte Beschreibung",
+                "viewHomework": "Hausaufgaben ansehen",
+                "downloadHomework": "Hausaufgaben herunterladen",
+                "addHomework": "Hausaufgaben hinzufügen",
+                "replaceHomework": "Hausaufgaben ersetzen",
+                "homeworkSaved": "Hausaufgaben gespeichert",
+                "coaches": "Trainer ({count})",
+                "coachesTitle": "Trainer von {name}",
+                "coachesDescription": "Trainer können die Hausaufgaben dieses Kurses hinzufügen und ersetzen.",
+                "coachesSearch": "Mitglieder nach Namen suchen",
+                "coachesSaved": "Trainer gespeichert",
+                "cancel": "Abbrechen",
+                "save": "Speichern"
             },
             "upsell": {
                 "title": "Upgrade zum Zugriff auf alle Live-Kurse",

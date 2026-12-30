@@ -1,9 +1,15 @@
 import { _Object } from '@aws-sdk/client-s3';
-import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
+import { SubscriptionTier, User } from '@jackstenglein/chess-dojo-common/src/database/user';
 import { APIGatewayProxyEventV2 } from 'aws-lambda';
 import { describe, expect, it } from 'vitest';
 import { gunzipSync } from 'zlib';
-import { getLiveClasses, jsonResponse } from './listRecordings';
+import {
+    addCoaches,
+    addHomework,
+    getLiveClasses,
+    jsonResponse,
+    redactCoaches,
+} from './listRecordings';
 import type { MeetingInfo } from './meetingInfo';
 
 const mockLectureInfo: MeetingInfo = {
@@ -150,5 +156,85 @@ describe('jsonResponse', () => {
         if (typeof resp === 'string') throw new Error('expected a structured response');
         expect(resp.headers?.['Content-Encoding']).toBeUndefined();
         expect(JSON.parse(resp.body ?? '')).toEqual(value);
+    });
+});
+
+describe('addHomework', () => {
+    it('adds only the name, to the recording with the same class and date', () => {
+        const classes = ['class-1', 'class-2'].map((id) => ({
+            ...getLiveClasses(
+                [
+                    s3Item('LECTURE/test-lecture/2026-01-18'),
+                    s3Item('LECTURE/test-lecture/2026-01-24'),
+                ],
+                [mockLectureInfo],
+            )[0],
+            id,
+        }));
+        addHomework(classes, [{ id: 'class-1/2026-01-18', name: 'HW 1' }]);
+        expect(classes[0].recordings.map((r) => r.homework)).toEqual([undefined, { name: 'HW 1' }]);
+        expect(classes[1].recordings.map((r) => r.homework)).toEqual([undefined, undefined]);
+    });
+
+    const classOn = (...dates: string[]) => ({
+        ...getLiveClasses(
+            dates.map((date) => s3Item(`LECTURE/test-lecture/${date}`)),
+            [mockLectureInfo],
+        )[0],
+        id: 'class-1',
+    });
+
+    it('lists the homework of classes that are not recorded yet, soonest first', () => {
+        const liveClass = classOn('2026-01-18');
+        addHomework(
+            [liveClass],
+            [
+                { id: 'class-1/2026-02-01', name: 'HW 3' },
+                { id: 'class-1/2026-01-24', name: 'HW 2' },
+                { id: 'class-2/2026-01-24', name: 'Other class' },
+            ],
+        );
+        expect(liveClass.recordings[0].homework).toBeUndefined();
+        expect(liveClass.upcomingHomework).toEqual([
+            { name: 'HW 2', date: '2026-01-24' },
+            { name: 'HW 3', date: '2026-02-01' },
+        ]);
+    });
+
+    it('moves homework to the next recording when the class took place later', () => {
+        const liveClass = classOn('2026-01-18', '2026-01-25', '2026-02-01');
+        addHomework(
+            [liveClass],
+            [
+                { id: 'class-1/2026-01-18', name: 'HW 1' },
+                { id: 'class-1/2026-01-24', name: 'HW 2' },
+            ],
+        );
+        const byDate = Object.fromEntries(liveClass.recordings.map((r) => [r.date, r.homework]));
+        expect(byDate).toEqual({
+            '2026-01-18': { name: 'HW 1' },
+            '2026-01-25': { name: 'HW 2', date: '2026-01-24' },
+            '2026-02-01': undefined,
+        });
+        expect(liveClass.upcomingHomework).toBeUndefined();
+    });
+});
+
+describe('coaches', () => {
+    const coaches = [{ username: 'coach', displayName: 'Coach' }];
+
+    it.each([
+        ['the public', undefined, [undefined, undefined]],
+        ['coaches of the class', { username: 'coach' }, [coaches, undefined]],
+        ['other members', { username: 'other', isCoach: true }, [undefined, undefined]],
+        ['admins', { username: 'admin', isAdmin: true }, [coaches, undefined]],
+    ])('shows the right coaches to %s', (_, user, expected) => {
+        const classes = ['class-1', 'class-2'].map((id) => ({
+            ...getLiveClasses([s3Item('LECTURE/test-lecture/2026-01-18')], [mockLectureInfo])[0],
+            id,
+        }));
+        addCoaches(classes, [{ id: 'class-1', coaches }]);
+        redactCoaches(user as User | undefined, classes);
+        expect(classes.map((c) => c.coaches)).toEqual(expected);
     });
 });

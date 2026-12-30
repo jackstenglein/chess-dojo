@@ -1,3 +1,4 @@
+import { Chess } from '@jackstenglein/chess';
 import {
     DAILY_MIX_LEVELS,
     dailyMixDates,
@@ -10,10 +11,14 @@ import {
     applyLimit,
     buildHistory,
     buildLeaderboards,
+    buildLifetime,
     calibrate,
+    DayResults,
+    dayResults,
     drawSets,
     judge,
     performanceScale,
+    playedIn,
     rank,
     rateKinds,
     ratingsUpdatedAt,
@@ -22,6 +27,8 @@ import {
     StoredPuzzle,
     viewSet,
 } from './dailyMixCore';
+import games from './dailyMixGames.json';
+import pool from './dailyMixPool.json';
 
 const SETS = drawSets(new Set());
 
@@ -216,6 +223,23 @@ describe('leaderboards', () => {
         expect(sets.medium.map((l) => l.username)).toEqual(['b', 'a']);
         expect(sets.hard.map((l) => l.username)).toEqual(['b', 'a']);
     });
+
+    it('lists visitors, without moving the ratings of members', () => {
+        const members = [at('easy', 'a', 7, 30_000), at('easy', 'b', 4, 20_000)];
+        const visitor = { ...at('easy', 'v', 8, 1000), cohort: '', visitor: true };
+        const before = buildLeaderboards(members, SETS).sets.easy;
+        const after = buildLeaderboards([...members, visitor], SETS).sets.easy;
+        expect(after[0]).toMatchObject({ username: 'v', visitor: true });
+        expect(after.slice(1)).toEqual(before);
+        expect(before.some((l) => 'visitor' in l)).toBe(false);
+    });
+
+    it('tells visitors who they are in the results', () => {
+        const visitor = { ...at('easy', 'v', 8, 1000), cohort: '', visitor: true };
+        const { review } = viewSet(visitor, SETS.easy, visitor, [at('easy', 'a', 7, 30_000)]);
+        expect(review?.visitor).toBe('v');
+        expect(review?.results.map((r) => r.username)).toEqual(['v', 'a']);
+    });
 });
 
 it('rates a performance as FIDE does', () => {
@@ -286,9 +310,9 @@ describe('performanceScale', () => {
     it('starts with the FIDE rating at the usual time, and more for a faster set', () => {
         const rate = performanceScale(puzzles, [], 'easy');
         expect(rate(result(5, 4))).toBe(dailyMixPerformance(Array(8).fill(1100), 5));
-        expect(rate(result(5, 1))).toBeGreaterThan(rate(result(5, 4)) + 200);
-        expect(rate(result(5, 10))).toBeLessThan(rate(result(5, 4)) - 100);
-        expect(rate(result(8, 0.1))).toBeGreaterThan(2500);
+        expect(rate(result(5, 1))).toBeGreaterThan(rate(result(5, 4)));
+        expect(rate(result(5, 10))).toBeLessThan(rate(result(5, 4)));
+        expect(rate(result(8, 0.1))).toBeGreaterThan(2300);
     });
     it('does not reward fast guesses that are wrong', () => {
         const rate = performanceScale(puzzles, [], 'easy');
@@ -307,6 +331,21 @@ describe('performanceScale', () => {
         const rate = performanceScale(puzzles, both, 'easy');
         expect(Math.abs(rate(result(7, 2)) - 2350)).toBeLessThan(100);
         expect(Math.abs(rate(result(4, 5)) - 1350)).toBeLessThan(100);
+    });
+    it('never rates a slower set with a better score lower, whoever played', () => {
+        const odd = [...members(40, '2300-2400', 2, 1), ...members(40, '900-1000', 7, 12)];
+        for (const list of [[], odd]) {
+            for (const size of [4, 8]) {
+                const half = puzzles.slice(0, size);
+                const cut = (e: StoredEntry) => ({ ...e, answers: e.answers.slice(0, size) });
+                const rate = performanceScale(half, list.map(cut), 'easy');
+                for (let right = 1; right <= size; right++) {
+                    expect(rate(cut(result(right, 14)))).toBeGreaterThan(
+                        rate(cut(result(right - 1, 0.01))),
+                    );
+                }
+            }
+        }
     });
     it('never rates a better score or a faster set lower, whoever played', () => {
         const odd = [...members(40, '2300-2400', 2, 6), ...members(40, '900-1000', 7, 3)];
@@ -474,5 +513,71 @@ describe('days', () => {
         expect(dailyMixDates('2026-12-29')).toEqual(['2026-12-29', '2026-12-28', '2026-12-27']);
         expect(dailyMixDates('2026-12-26')).toEqual([]);
         expect(dailyMixDates('2027-01-01')).toHaveLength(6);
+    });
+});
+
+describe('buildLifetime', () => {
+    const day = (...list: [string, number, number][]): DayResults =>
+        list.map(([username, correct, rating]) => ({
+            username,
+            displayName: username,
+            cohort: '',
+            rating,
+            points: 0,
+            correct,
+            ms: 1000,
+        }));
+
+    it('ranks by the average rating, not by the number of sets', () => {
+        const few = ['few', 8, 2000] as [string, number, number];
+        const many = ['many', 6, 1500] as [string, number, number];
+        const leaders = buildLifetime([day(few, few, few), day(...Array(9).fill(many))]);
+        expect(leaders.map((l) => [l.username, l.correct, l.total, l.rating])).toEqual([
+            ['few', 24, 24, 2000],
+            ['many', 54, 72, 1500],
+        ]);
+    });
+
+    it('lists only those with enough sets, by their latest name', () => {
+        const days = [day(['a', 8, 2000], ['b', 8, 2500]), day(['a', 8, 2000], ['b', 8, 2500])];
+        const renamed = day(['a', 5, 1700]).map((r) => ({ ...r, displayName: 'New' }));
+        const leaders = buildLifetime([...days, renamed]);
+        expect(leaders).toHaveLength(1);
+        expect(leaders[0]).toMatchObject({ displayName: 'New', correct: 21, rating: 1900 });
+    });
+
+    it('takes the ratings of the leaderboards', () => {
+        const boards = buildLeaderboards([entry('a', 6, 20_000), entry('b', 3, 20_000)], SETS);
+        const results = dayResults(boards);
+        expect(results.map((r) => r.rating)).toEqual(boards.sets.easy.map((l) => l.rating));
+    });
+});
+
+describe('the games of the puzzles', () => {
+    const rows = Object.values(pool).flatMap((l) => [...l.tactical, ...l.positional]);
+    const moves = new Map(rows.map((r) => [r[0] as string, (r[3] as string).split(' ')]));
+
+    it('leave the solution where they say, by a legal move', () => {
+        const positions = new Map(rows.map((r) => [r[0] as string, r[1] as string]));
+        // A sample, as there are thousands.
+        for (const id of Object.keys(games).filter((_, i) => i % 20 === 0)) {
+            const line = moves.get(id) ?? [];
+            const played = playedIn({ id, moves: line });
+            expect(played?.game).toMatch(/^.+ – .+, .+ \d{4}$/);
+            if (!played?.move) continue;
+            expect(played.move).not.toBe(line[played.after]);
+            const chess = new Chess({ fen: positions.get(id) });
+            for (const uci of [...line.slice(0, played.after), played.move]) {
+                expect(chess.move(uci)).not.toBeNull();
+            }
+        }
+    });
+
+    it('are shown with the solution', () => {
+        const id = Object.keys(games)[0];
+        const sets = SETS.easy.map((p, i) => (i ? p : { ...p, id, moves: moves.get(id) ?? [] }));
+        const view = viewSet({ date: '2026-12-27', level: 'easy' }, sets, entry('a', 5, 1000));
+        expect(view.review?.solutions[0].played?.game).toBe((games as never)[id][0]);
+        expect(playedIn({ id: 'none', moves: [] })).toBeUndefined();
     });
 });

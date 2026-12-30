@@ -6,6 +6,7 @@ import UnfoldLess from '@mui/icons-material/UnfoldLess';
 import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import { Box, IconButton, Paper, Stack, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
+import { memo } from 'react';
 import { useChess } from '../../PgnBoard';
 import { UnderboardApi } from '../underboard/Underboard';
 import ControlButtons from './ControlButtons';
@@ -107,7 +108,7 @@ const BoardButtons = ({
     );
 };
 
-export default BoardButtons;
+export default memo(BoardButtons);
 
 export function PanelToggle({
     panelControls,

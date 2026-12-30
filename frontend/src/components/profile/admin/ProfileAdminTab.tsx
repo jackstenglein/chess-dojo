@@ -256,7 +256,7 @@ export function ProfileAdminTab({
             return;
         }
         mutateRequest.onStart();
-        putAdminRoles(profileUsername, isJuniorAdmin)
+        putAdminRoles(profileUsername, { isJuniorAdmin })
             .then((r) => {
                 mutateRequest.onSuccess(r.data);
                 onProfileUserUpdated?.(r.data);
