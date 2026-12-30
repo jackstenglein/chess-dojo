@@ -12,10 +12,10 @@ export const RoundRobinRegisterSchema = z.object({
     cohort: z.string(),
 
     /** The Lichess username of the player registering. */
-    lichessUsername: z.string(),
+    lichessUsername: z.string().trim(),
 
     /** The Chess.com username of the player registering. */
-    chesscomUsername: z.string(),
+    chesscomUsername: z.string().trim(),
 });
 
 /** A request to register for a round robin. */

@@ -39,6 +39,7 @@ import {
     UpdateItemBuilder,
 } from '../directoryService/database';
 import { getSecret } from './secret';
+import { validateUsernames } from './validateUsernames';
 
 const sqs = new SQSClient({ region: 'us-east-1' });
 export const tournamentsTable = process.env.stage + '-tournaments';
@@ -68,7 +69,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
                 publicMessage: `You must link your Discord account in your Dojo settings to play in the round robin`,
             });
         }
-        await validateRequest(request);
+        await validateUsernames(request);
         await addRoundRobinRole(user);
 
         const banned = await isBanned(username);
@@ -105,48 +106,6 @@ async function fetchUser(username: string): Promise<User> {
         });
     }
     return unmarshall(result.Item) as User;
-}
-
-/**
- * Checks that the Chess.com and Lichess usernames in the request are
- * valid.
- * @param request The request to validate.
- */
-async function validateRequest(request: RoundRobinRegisterRequest) {
-    try {
-        await axios.get(`https://api.chess.com/pub/player/${request.chesscomUsername}/stats`);
-    } catch (err) {
-        throw new ApiError({
-            statusCode: 400,
-            publicMessage: `Unable to find Chess.com username "${request.chesscomUsername}"`,
-            cause: err,
-        });
-    }
-
-    let lichessResponse;
-    try {
-        lichessResponse = await axios.get<{ disabled?: boolean; tosViolation?: boolean }>(
-            `https://lichess.org/api/user/${request.lichessUsername}`,
-        );
-    } catch (err) {
-        throw new ApiError({
-            statusCode: 400,
-            publicMessage: `Unable to find Lichess username "${request.lichessUsername}"`,
-            cause: err,
-        });
-    }
-    if (lichessResponse.data.disabled) {
-        throw new ApiError({
-            statusCode: 400,
-            publicMessage: `Lichess account "${request.lichessUsername}" is disabled`,
-        });
-    }
-    if (lichessResponse.data.tosViolation) {
-        throw new ApiError({
-            statusCode: 400,
-            publicMessage: `Lichess account "${request.lichessUsername}" has a TOS violation`,
-        });
-    }
 }
 
 /**
