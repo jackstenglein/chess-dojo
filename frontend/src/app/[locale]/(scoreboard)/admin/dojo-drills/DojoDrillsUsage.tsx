@@ -10,6 +10,7 @@ import {
     DojoDrillsCohortStats,
     DojoDrillsPuzzleStats,
     DojoDrillsStats,
+    DrillUsage,
     VisionRun,
 } from '@jackstenglein/chess-dojo-common/src/dojoDrills/api';
 import {
@@ -43,6 +44,7 @@ const RUN_NAMES: Record<VisionRun, string> = {
     vision: 'Piece Vision',
     mates: 'Mate in One',
 };
+const NAMES = { ...DRILL_NAMES, ...RUN_NAMES };
 const LEVEL_NAMES = ['0–800', '800–1200', '1200–1600', '1600–2000', '2000–2400', '2400+'];
 
 /** The levels of Blindfold Puzzles and Opponent’s Resource are ratings. The others are numbered. */
@@ -100,6 +102,39 @@ function DailyPuzzles({ daily }: { daily: DojoDrillsStats['daily'] }) {
                 </Tooltip>
             ))}
         </Stack>
+    );
+}
+
+/** Which drills are used, and how much. */
+function UsageTable({ usage }: { usage: DrillUsage[] }) {
+    return (
+        <Box>
+            <Typography variant='h6'>By drill</Typography>
+            <TableContainer>
+                <Table size='small'>
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>Drill</TableCell>
+                            <TableCell align='right'>Players</TableCell>
+                            <TableCell align='right'>Opened</TableCell>
+                            <TableCell align='right'>Puzzles or runs</TableCell>
+                            <TableCell align='right'>Minutes</TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {usage.map((u) => (
+                            <TableRow key={u.drill} data-testid='usage'>
+                                <TableCell>{NAMES[u.drill]}</TableCell>
+                                <TableCell align='right'>{number(u.players)}</TableCell>
+                                <TableCell align='right'>{number(u.opened)}</TableCell>
+                                <TableCell align='right'>{number(u.finished)}</TableCell>
+                                <TableCell align='right'>{number(u.minutes)}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </TableContainer>
+        </Box>
     );
 }
 
@@ -210,6 +245,8 @@ export function DojoDrillsUsage() {
                         </Typography>
                         <DailyPuzzles daily={stats.daily} />
                     </Box>
+
+                    {stats.usage?.length > 0 && <UsageTable usage={stats.usage} />}
 
                     {stats.drills.map((d) => (
                         <Box key={d.drill}>

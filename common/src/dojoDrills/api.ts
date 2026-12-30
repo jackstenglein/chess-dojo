@@ -172,6 +172,17 @@ export interface VisionRunStats {
     cohorts: VisionCohortStats[];
 }
 
+/** How much one drill is used, whether it is made of puzzles or played in runs. */
+export interface DrillUsage {
+    drill: DojoDrill | VisionRun;
+    /** Members who opened it or did something in it. */
+    players: number;
+    opened: number;
+    /** Puzzles or runs finished. */
+    finished: number;
+    minutes: number;
+}
+
 /** The usage of Dojo Drills. Days are UTC days. */
 export interface DojoDrillsStats {
     days: number;
@@ -183,6 +194,8 @@ export interface DojoDrillsStats {
     puzzles: number;
     minutes: number;
     daily: { date: string; players: number; puzzles: number; minutes: number }[];
+    /** Every drill that was used, the one with the most time first. */
+    usage: DrillUsage[];
     drills: DojoDrillsDrillStats[];
     /** Scores of the Vision Trainer by cohort: one entry for each drill, run length and choice of coordinates that was played. */
     runs: VisionRunStats[];

@@ -24,6 +24,27 @@ describe('lastDays', () => {
 });
 
 describe('buildStats', () => {
+    it('says how much each drill is used', () => {
+        const day = '2026-12-25';
+        const { usage } = buildStats(
+            [
+                row('a', day, { type: 'drill', run: 'colors' }),
+                row('a', day, { type: 'run', run: 'colors', score: 12 }),
+                row('b', day, { type: 'time', run: 'colors', ms: 120_000 }),
+                row('a', day, { type: 'drill', drill: 'frozen' }),
+                puzzle('a', day, { drill: 'frozen', result: 'solved' }),
+                row('a', day, { type: 'time', drill: 'frozen', ms: 300_000 }),
+                row('a', day, { type: 'time', ms: 60_000 }),
+            ],
+            7,
+            NOW,
+        );
+        expect(usage).toEqual([
+            { drill: 'frozen', players: 1, opened: 1, finished: 1, minutes: 5 },
+            { drill: 'colors', players: 2, opened: 1, finished: 1, minutes: 2 },
+        ]);
+    });
+
     it('adds up players, puzzles, sets and time', () => {
         const stats = buildStats(
             [

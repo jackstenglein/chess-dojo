@@ -5,6 +5,7 @@ import {
     DojoDrillsEvent,
     DojoDrillsPuzzleStats,
     DojoDrillsStats,
+    DrillUsage,
     VISION_RUNS,
     VisionRun,
     VisionRunStats,
@@ -60,6 +61,23 @@ const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / value
 
 const byCohort = (a: { cohort: string }, b: { cohort: string }) =>
     parseInt(a.cohort) - parseInt(b.cohort);
+
+/** How much each drill is used, the one with the most time first. Unused drills are left out. */
+function drillUsage(rows: EventRow[]): DrillUsage[] {
+    return [...DOJO_DRILLS, ...VISION_RUNS]
+        .map((drill) => {
+            const own = rows.filter((r) => r.drill === drill || r.run === drill);
+            return {
+                drill,
+                players: playersOf(own),
+                opened: own.filter((r) => r.type === 'drill').length,
+                finished: own.filter((r) => r.type === 'puzzle' || r.type === 'run').length,
+                minutes: minutesOf(own),
+            };
+        })
+        .filter((u) => u.players > 0)
+        .sort((a, b) => b.minutes - a.minutes || b.finished - a.finished);
+}
 
 /** How each cohort did in a drill, apart for hard mode and for coordinates. */
 function cohortStats(puzzles: EventRow[]): DojoDrillsCohortStats[] {
@@ -181,6 +199,7 @@ export function buildStats(rows: EventRow[], days: number, now: Date): DojoDrill
             puzzles: list.filter((r) => r.type === 'puzzle').length,
             minutes: minutesOf(list),
         })),
+        usage: drillUsage(rows),
         drills: DOJO_DRILLS.map((drill) => {
             const own = rows.filter((r) => r.drill === drill);
             const ofType = (type: EventRow['type']) => own.filter((r) => r.type === type);

@@ -37,6 +37,10 @@ const stats: DojoDrillsStats = {
         { date: '2026-12-24', players: 1, puzzles: 0, minutes: 0 },
         { date: '2026-12-25', players: 2, puzzles: 8, minutes: 3 },
     ],
+    usage: [
+        { drill: 'vision', players: 6, opened: 11, finished: 23, minutes: 47 },
+        { drill: 'frozen', players: 5, opened: 7, finished: 31, minutes: 19 },
+    ],
     drills: [
         {
             drill: 'puzzles',
@@ -93,7 +97,10 @@ it('shows the usage and loads another range', async () => {
     expect(screen.getByText('21.5')).toBeTruthy();
     expect(screen.getByText('Hard, coordinates')).toBeTruthy();
     expect(screen.getByText('63%')).toBeTruthy();
-    expect(screen.getByText('Stepping Stone')).toBeTruthy();
+    expect(screen.getAllByTestId('usage').map((r) => r.textContent)).toEqual([
+        'Piece Vision6112347',
+        'Stepping Stone573119',
+    ]);
     expect(screen.getAllByText('Level 6')).toHaveLength(2);
     expect(screen.getByText('Deep Visualization')).toBeTruthy();
     expect(screen.getByText('Mate in One, 3 minutes, with coordinates')).toBeTruthy();
