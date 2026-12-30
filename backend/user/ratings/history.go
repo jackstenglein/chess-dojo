@@ -119,7 +119,11 @@ func waitForHistoryTurn(name string) {
 
 func getHistory(req *http.Request, name string) ([]byte, error) {
 	waitForHistoryTurn(name)
-	resp, err := client.Do(req)
+	do := client.Do
+	if name == "lichess" {
+		do = doLichess
+	}
+	resp, err := do(req)
 	if err != nil {
 		return nil, errors.Wrap(500, "Temporary server error", fmt.Sprintf("Failed to get %s rating history", name), err)
 	}

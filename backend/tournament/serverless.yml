@@ -85,6 +85,7 @@ functions:
 
   ocRegister:
     handler: openClassical/register/main.go
+    timeout: 25
     events:
       - httpApi:
           path: /tournaments/open-classical/register
@@ -102,6 +103,11 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - secretsmanager:GetSecretValue
+        Resource:
+          - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-lichessApiToken-*
     environment:
       discordAuth: ${file(../discord.yml):discordAuth}
       discordPrivateGuildId: ${file(../config-${sls:stage}.yml):discordPrivateGuildId}

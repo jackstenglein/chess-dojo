@@ -17,6 +17,7 @@ import (
 )
 
 var repository = database.DynamoDB
+var fetchLichessRating = ratings.FetchLichessRating
 
 const maxByeLength = 7
 
@@ -151,13 +152,17 @@ func checkRequest(req *RegisterRequest) error {
 		errors.New(400, "Invalid request: title is not in list of valid titles", "")
 	}
 
-	rating, err := ratings.FetchLichessRating(req.LichessUsername)
+	req.LichessUsername = strings.TrimSpace(req.LichessUsername)
+	rating, err := fetchLichessRating(req.LichessUsername)
+	if err != nil {
+		return err
+	}
 	if req.Section == "U1900" && rating.CurrentRating >= 1900 {
 		return errors.New(400, "Your Lichess rating is above 1900. Please register for the open section instead.", "")
 	}
 
 	req.LichessRating = rating.CurrentRating
-	return err
+	return nil
 }
 
 func isBanned(request *RegisterRequest, openClassical *database.OpenClassical) bool {

@@ -35,6 +35,7 @@ functions:
 
   register:
     handler: register.handler
+    timeout: 25
     events:
       - httpApi:
           path: /tournaments/round-robin/register
@@ -64,6 +65,7 @@ functions:
           - secretsmanager:GetSecretValue
         Resource:
           - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-stripeKey-*
+          - arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-lichessApiToken-*
       - Effect: Allow
         Action: sqs:SendMessage
         Resource: ${param:NotificationEventQueueArn}

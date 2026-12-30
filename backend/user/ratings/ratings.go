@@ -229,17 +229,11 @@ func chesscomRetryDelay(retryAfter string, attempt int) (time.Duration, bool) {
 }
 
 func FetchLichessRating(lichessUsername string) (*database.Rating, error) {
-	resp, err := client.Get(fmt.Sprintf("%s/api/user/%s", lichessHost, lichessUsername))
+	resp, err := getLichessUser(strings.TrimSpace(lichessUsername))
 	if err != nil {
-		err = errors.Wrap(500, "Temporary server error", "Failed to get lichess stats", err)
 		return nil, err
 	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		err = errors.New(400, fmt.Sprintf("Invalid request: lichess returned status `%d` for given player", resp.StatusCode), "")
-		return nil, err
-	}
 
 	var rating LichessResponse
 	err = json.NewDecoder(resp.Body).Decode(&rating)
@@ -263,7 +257,13 @@ func FetchBulkLichessRatings(lichessUsernames []string) (map[string]LichessRespo
 		return make(map[string]LichessResponse, 0), nil
 	}
 
-	resp, err := client.Post(lichessHost+"/api/users", "text/plain", strings.NewReader(strings.Join(lichessUsernames, ",")))
+	req, err := http.NewRequest(http.MethodPost, lichessHost+"/api/users", strings.NewReader(strings.Join(lichessUsernames, ",")))
+	if err != nil {
+		return nil, errors.Wrap(500, "Temporary server error", "Failed to create lichess bulk request", err)
+	}
+	req.Header.Set("Content-Type", "text/plain")
+
+	resp, err := doLichess(req)
 	if err != nil {
 		err = errors.Wrap(500, "Temporary server error", "Failed to get lichess bulk stats", err)
 		return nil, err
@@ -296,7 +296,11 @@ type lichessFideResponse struct {
 // It uses the Lichess API to fetch the rating.
 // See https://lichess.org/api#tag/fide/GET/api/fide/player/{playerId}
 func FetchFideRating(id string) (*database.Rating, error) {
-	resp, err := client.Get(fmt.Sprintf("%s/api/fide/player/%s", lichessHost, id))
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/api/fide/player/%s", lichessHost, id), nil)
+	if err != nil {
+		return nil, errors.Wrap(500, "Internal server error", "Failed to create FIDE rating request", err)
+	}
+	resp, err := doLichess(req)
 	if err != nil {
 		err = errors.Wrap(500, "Internal server error", "Failed to get FIDE rating", err)
 		return nil, err
