@@ -229,6 +229,11 @@ func writeVEVENT(b *strings.Builder, event *database.Event, username string) {
 		b.WriteString("RRULE:")
 		b.WriteString(rrule)
 		b.WriteString("\r\n")
+
+		for _, line := range icsExceptions(event.RRule) {
+			b.WriteString(line)
+			b.WriteString("\r\n")
+		}
 	}
 
 	b.WriteString("END:VEVENT\r\n")
@@ -261,6 +266,20 @@ func icsRRule(stored string) string {
 		return stored
 	}
 	return ""
+}
+
+// icsExceptions returns the EXDATE and RDATE lines of a stored rrule string. They hold the
+// occurrences of a recurring event which were moved to another time.
+func icsExceptions(stored string) []string {
+	var result []string
+	for line := range strings.SplitSeq(stored, "\n") {
+		line = strings.TrimSpace(line)
+		upper := strings.ToUpper(line)
+		if strings.HasPrefix(upper, "EXDATE") || strings.HasPrefix(upper, "RDATE") {
+			result = append(result, line)
+		}
+	}
+	return result
 }
 
 func escapeICSText(s string) string {
