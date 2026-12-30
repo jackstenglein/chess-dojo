@@ -14,15 +14,19 @@ import {
     Clock,
     clockFrom,
     elapsedSeconds,
+    EXPIRY_MS,
     isExpired,
     pause,
     sameClock,
+    sameRun,
     start,
     toUserFields,
 } from './clock';
 
 /** Regex which matches the timer in the title of the page */
 const TIMER_TITLE_REGEX = /^[\d:]+ - /;
+
+const RETRY_MS = 60_000;
 
 /** Components that use only the controls can skip per-second renders. */
 export interface TimerControls {
@@ -66,16 +70,22 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
     const t = useTranslations('timer');
     const { user, updateUser } = useAuth();
     const api = useApi();
-    const [now, setNow] = useState(() => Date.now());
+    const [{ now, live }, setTick] = useState<{ now: number; live?: Clock }>(() => ({
+        now: Date.now(),
+    }));
     const [showTask, setShowTask] = useState(false);
     const { requirement } = useRequirement(user?.timerTaskId);
     const customTask = user?.customTasks?.find((ct) => ct.id === user.timerTaskId);
     const task = customTask || requirement;
 
     const { timerSeconds: seconds, timerStartedAt: startedAt, timerTaskId } = user ?? {};
-    const clock = useMemo(
+    const saved = useMemo(
         () => clockFrom({ timerSeconds: seconds, timerStartedAt: startedAt, timerTaskId }),
         [seconds, startedAt, timerTaskId],
+    );
+    const clock = useMemo<Clock>(
+        () => (saved.kind === 'running' && sameRun(live, saved) ? { ...saved, live: true } : saved),
+        [saved, live],
     );
     const expired = isExpired(clock, now);
     const isRunning = clock.kind === 'running' && !expired;
@@ -97,13 +107,9 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
     const lastWritten = useRef<Clock | undefined>(undefined);
     const ops = useMemo(() => {
         const getClock = () => latest.current.clock;
-        const write = (next: Clock) => {
+        const save = (next: Clock) => {
             const fields = toUserFields(next);
-            latest.current.clock = next;
-            latest.current.dirty = true;
             lastWritten.current = next;
-            setNow(Date.now());
-            updateUser(fields);
             const gen = ++generation.current;
             // The API applies each response to the user record, even after a newer local write.
             const onDone = () => {
@@ -112,9 +118,18 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
                 }
             };
             // Use keepalive so the Reader can save a pause during page unload.
-            chain.current = chain.current
+            const request = chain.current
                 .then(() => latest.current.api.updateUser(fields, undefined, { keepalive: true }))
-                .then(onDone, () => undefined);
+                .then(onDone);
+            chain.current = request.catch(() => undefined);
+            return request;
+        };
+        const write = (next: Clock) => {
+            latest.current.clock = next;
+            latest.current.dirty = true;
+            setTick({ now: Date.now() });
+            updateUser(toUserFields(next));
+            void save(next);
             return chain.current;
         };
         const onOtherTask = (taskId?: string) => {
@@ -136,7 +151,7 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
                 return undefined;
             }
             updateUser(fetched.data);
-            return clockFrom(fetched.data);
+            return clockFrom(fetched.data, getClock());
         };
         return {
             onStart,
@@ -152,26 +167,31 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
             setClock: write,
             getClock,
             reconcile,
+            // Advance the check-in timestamp only after the server accepts the save.
+            renew: (clock: Clock) => save(checkIn(clock, Date.now())),
         };
     }, [updateUser]);
-
-    // Another tab may have paused, reset or switched tasks since the last check-in.
-    const renew = useCallback(async () => {
-        const clock = await ops.reconcile();
-        if (clock?.kind === 'running') {
-            void ops.setClock(checkIn(clock, Date.now()));
-        }
-    }, [ops]);
 
     useEffect(() => {
         if (!isRunning) {
             return;
         }
-        const tick = () => setNow(Date.now());
+        // During an outage, regular ticks show that the tab stayed awake.
+        const tick = () => {
+            const time = Date.now();
+            setTick((prev) => ({
+                now: time,
+                live:
+                    !isExpired(saved, time) ||
+                    (sameRun(prev.live, saved) && time - prev.now <= EXPIRY_MS)
+                        ? saved
+                        : undefined,
+            }));
+        };
         tick();
         const id = setInterval(tick, 1000);
         return () => clearInterval(id);
-    }, [isRunning, since]);
+    }, [isRunning, saved]);
 
     useEffect(() => {
         const title = document.title.replace(TIMER_TITLE_REGEX, '');
@@ -183,19 +203,28 @@ export function TimerContextProvider({ children }: { children: ReactNode }) {
         if (!isRunning || since === undefined) {
             return;
         }
-        let retry: ReturnType<typeof setInterval> | undefined;
-        const id = setTimeout(
-            () => {
-                void renew();
-                retry = setInterval(() => void renew(), CHECK_IN_MS);
-            },
-            Math.max(0, CHECK_IN_MS - (Date.now() - since)),
-        );
-        return () => {
-            clearTimeout(id);
-            clearInterval(retry);
+        let cancelled = false;
+        const renew = async () => {
+            const current = await ops.reconcile();
+            if (cancelled) return;
+            // Another tab may have paused, reset or switched tasks.
+            if (current) {
+                if (current.kind !== 'running' || !sameClock(current, ops.getClock())) return;
+                try {
+                    await ops.renew(current);
+                    return;
+                } catch {
+                    // Read again in case the server saved the check-in but the response was lost.
+                }
+            }
+            if (!cancelled) id = setTimeout(() => void renew(), RETRY_MS);
         };
-    }, [isRunning, since, renew]);
+        let id = setTimeout(() => void renew(), Math.max(0, CHECK_IN_MS - (Date.now() - since)));
+        return () => {
+            cancelled = true;
+            clearTimeout(id);
+        };
+    }, [isRunning, since, ops, saved]);
 
     // The same expired record can load twice. Save the pause only once per start time.
     const repaired = useRef<number | undefined>(undefined);

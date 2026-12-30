@@ -49,7 +49,7 @@ export function useTimerSession(
     /** Resumes from the remaining seconds only if Done paused the clock. */
     reopen: () => Promise<void>;
     /** Returns the other task and its whole minutes, if any. */
-    foreign: () => { taskId: string; minutes: number } | undefined;
+    foreign: (fresh?: User) => { taskId: string; minutes: number } | undefined;
     /**
      * Claims the session and starts this task at zero in one write. Skips the switch if the clock
      * has moved away from `fromTaskId`.
@@ -245,12 +245,14 @@ export function useTimerSession(
         };
     }, [taskId, setClock, getClock, reconcile, armGrace, cancelGrace, pauseAsReader]);
 
+    const currentClock = useCallback(
+        (fresh?: User) => (fresh ? clockFrom(fresh, getClock()) : getClock()),
+        [getClock],
+    );
     const peek = useCallback(
         (fresh?: User) =>
-            taskId
-                ? (harvest(fresh ? clockFrom(fresh) : getClock(), taskId, Date.now())?.minutes ?? 0)
-                : 0,
-        [taskId, getClock],
+            taskId ? (harvest(currentClock(fresh), taskId, Date.now())?.minutes ?? 0) : 0,
+        [taskId, currentClock],
     );
     const commit = useCallback(
         (minutes: number, { stop }: { stop: boolean }) => {
@@ -294,8 +296,9 @@ export function useTimerSession(
     }, [taskId, setClock, getClock]);
 
     const foreign = useCallback(
-        () => (taskId ? foreignClock(getClock(), taskId, Date.now()) : undefined),
-        [taskId, getClock],
+        (fresh?: User) =>
+            taskId ? foreignClock(currentClock(fresh), taskId, Date.now()) : undefined,
+        [taskId, currentClock],
     );
     const switchHere = useCallback(
         (fromTaskId: string) => {

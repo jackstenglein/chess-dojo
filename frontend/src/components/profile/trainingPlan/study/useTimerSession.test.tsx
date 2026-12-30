@@ -405,6 +405,67 @@ describe('useTimerSession on leave', () => {
 });
 
 describe('useTimerSession peek and commit', () => {
+    it('keeps elapsed time when the server still reports the original start time', () => {
+        const since = secondsAgo(11 * 60);
+        const { result } = mount({
+            kind: 'running',
+            taskId: 'task-a',
+            base: 12,
+            since,
+            live: true,
+        });
+        const fetched = {
+            timerStartedAt: new Date(since).toISOString(),
+            timerSeconds: 12,
+            timerTaskId: 'task-a',
+        } as User;
+        expect(result.current.peek(fetched)).toBe(11);
+        expect(result.current.peek({ ...fetched, timerStartedAt: '', timerSeconds: 90 })).toBe(1);
+    });
+
+    it('distinguishes a missed check-in from a timer restart', () => {
+        const { result } = mount({
+            kind: 'running',
+            taskId: 'task-a',
+            base: 0,
+            since: secondsAgo(16 * 60),
+            live: true,
+        });
+        const fetched = {
+            timerStartedAt: new Date(secondsAgo(11 * 60)).toISOString(),
+            timerSeconds: 300,
+            timerTaskId: 'task-a',
+        } as User;
+        expect(result.current.peek(fetched)).toBe(16);
+        expect(result.current.peek({ ...fetched, timerSeconds: 0 })).toBe(0);
+        expect(result.current.peek({ ...fetched, timerTaskId: 'task-b' })).toBe(0);
+    });
+
+    it('checks the latest task and minutes before switching a running clock', () => {
+        const { result } = mount({
+            kind: 'running',
+            taskId: 'task-b',
+            base: 0,
+            since: secondsAgo(16 * 60),
+            live: true,
+        });
+        const fetched = {
+            timerStartedAt: new Date(secondsAgo(11 * 60)).toISOString(),
+            timerSeconds: 300,
+            timerTaskId: 'task-b',
+        } as User;
+        expect(result.current.foreign(fetched)).toEqual({ taskId: 'task-b', minutes: 16 });
+        expect(result.current.foreign({ ...fetched, timerStartedAt: '' })).toEqual({
+            taskId: 'task-b',
+            minutes: 5,
+        });
+        expect(result.current.foreign({ ...fetched, timerTaskId: 'task-c' })).toEqual({
+            taskId: 'task-c',
+            minutes: 5,
+        });
+        expect(result.current.foreign({ ...fetched, timerTaskId: 'task-a' })).toBeUndefined();
+    });
+
     it('reads minutes from the supplied record even when the local clock differs', () => {
         const { result } = mount(running('task-a', 479, NOW));
         const fetched = { timerTaskId: 'task-a', timerSeconds: 125, timerStartedAt: '' } as User;

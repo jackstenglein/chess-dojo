@@ -186,7 +186,9 @@ describe('TimerContextProvider', () => {
         document.title = 'ChessDojo';
         authState.user = makeUser();
         authState.status = AuthStatus.Authenticated;
-        apiUpdateUser.mockReset();
+        apiUpdateUser
+            .mockReset()
+            .mockImplementation((fields: Partial<User>) => updateUserImpl(fields));
         grabbed = undefined;
         apiGetUser.mockReset();
         apiGetUser.mockImplementation(() => Promise.resolve({ data: authState.user }));
@@ -445,6 +447,7 @@ describe('TimerContextProvider', () => {
             kind: 'running',
             taskId: 'task-a',
             base: 30,
+            live: true,
             since: Date.parse('2026-05-27T11:59:00.000Z'),
         });
 
@@ -555,24 +558,94 @@ describe('TimerContextProvider', () => {
         expect(screen.getByTestId('seconds')).toHaveTextContent('300');
     });
 
-    it('keeps running and checks in five minutes later when the fetch fails', async () => {
+    it.each(['fetch', 'save'])(
+        'retries a failed %s before expiry, even with network latency',
+        async (failure) => {
+            authState.user = makeUser(RUNNING_SINCE_11_59);
+            const remote = authState.user;
+            apiGetUser.mockImplementation(
+                () => new Promise((resolve) => setTimeout(() => resolve({ data: remote }), 250)),
+            );
+            if (failure === 'fetch') apiGetUser.mockRejectedValueOnce(new Error('offline'));
+            else apiUpdateUser.mockRejectedValueOnce(new Error('offline'));
+            renderTimer();
+
+            await advance(4 * 60_000 + 250);
+            expect(screen.getByTestId('seconds').textContent).toBe('300');
+            await advance(61_000);
+            expect(apiGetUser).toHaveBeenCalledTimes(2);
+            expect(apiUpdateUser.mock.calls.at(-1)?.[0]).toMatchObject({
+                timerSeconds: 360,
+                timerStartedAt: '2026-05-27T12:05:00.000Z',
+                timerTaskId: 'task-a',
+            });
+            await advance(4 * 60_000 + 500);
+            expect(screen.getByTestId('seconds').textContent).toBe('601');
+            expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+        },
+    );
+
+    it('keeps an active clock through an outage longer than the expiry window', async () => {
         authState.user = makeUser(RUNNING_SINCE_11_59);
-        apiGetUser.mockRejectedValueOnce(new Error('offline'));
+        const remote = authState.user;
+        apiGetUser.mockRejectedValue(new Error('offline'));
         renderTimer();
 
-        await advance(4 * 60_000);
-        expect(apiUpdateUser).not.toHaveBeenCalled();
+        await advance(9 * 60_000 + 1000);
+        expect(screen.getByTestId('seconds').textContent).toBe('601');
         expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
-        expect(screen.getByTestId('seconds')).toHaveTextContent('300');
+        expect(apiUpdateUser).not.toHaveBeenCalled();
 
-        await advance(5 * 60_000);
+        apiGetUser.mockResolvedValue({ data: remote });
+        await advance(60_000);
         expect(apiUpdateUser.mock.calls).toEqual(
             written({
-                timerSeconds: 600,
-                timerStartedAt: '2026-05-27T12:09:00.000Z',
+                timerSeconds: 660,
+                timerStartedAt: '2026-05-27T12:10:00.000Z',
                 timerTaskId: 'task-a',
             }),
         );
+    });
+
+    it('keeps elapsed time when the server saves a check-in but the response is lost', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        apiUpdateUser.mockRejectedValueOnce(new Error('response lost'));
+        renderTimer();
+        await advance(4 * 60_000);
+        const firstCheckIn = {
+            timerTaskId: 'task-a',
+            timerStartedAt: '2026-05-27T12:04:00.000Z',
+            timerSeconds: 300,
+        };
+        expect(apiUpdateUser.mock.calls).toEqual(written(firstCheckIn));
+        apiGetUser.mockRejectedValue(new Error('offline'));
+        await advance(10 * 60_000);
+        apiGetUser.mockResolvedValue({ data: makeUser(firstCheckIn) });
+        await advance(60_000);
+        expect(screen.getByTestId('seconds').textContent).toBe('960');
+        expect(screen.getByTestId('isRunning')).toHaveTextContent('true');
+        await advance(1);
+        expect(apiUpdateUser.mock.calls).toEqual(
+            written(firstCheckIn, {
+                timerTaskId: 'task-a',
+                timerStartedAt: '2026-05-27T12:15:00.000Z',
+                timerSeconds: 960,
+            }),
+        );
+    });
+
+    it('respects a remote pause when retrying a failed save', async () => {
+        authState.user = makeUser(RUNNING_SINCE_11_59);
+        apiUpdateUser.mockRejectedValueOnce(new Error('offline'));
+        renderTimer();
+        await advance(4 * 60_000);
+        apiGetUser.mockResolvedValueOnce({
+            data: makeUser({ ...RUNNING_SINCE_11_59, timerSeconds: 330, timerStartedAt: '' }),
+        });
+        await advance(60_000);
+        expect(screen.getByTestId('isPaused')).toHaveTextContent('true');
+        expect(screen.getByTestId('seconds').textContent).toBe('330');
+        expect(apiUpdateUser).toHaveBeenCalledTimes(1);
     });
 
     it('shows zero elapsed seconds for a start time in the future', () => {

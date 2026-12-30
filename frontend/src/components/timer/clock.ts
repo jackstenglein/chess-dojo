@@ -3,20 +3,21 @@ import { User } from '@/database/user';
 /**
  * A running clock adds elapsed seconds to the saved total in `base`.
  * `since` records the time of the last start or check-in.
+ * Only the active tab sets `live`. Restored clocks can expire.
  */
 export type Clock =
     | { kind: 'idle' }
-    | { kind: 'running'; taskId: string; base: number; since: number }
+    | { kind: 'running'; taskId: string; base: number; since: number; live?: true }
     | { kind: 'paused'; taskId: string; seconds: number };
 
 /** Time between check-ins while the clock runs. */
 export const CHECK_IN_MS = 5 * 60_000;
-/** Maximum time a clock can run without a check-in. */
+/** Maximum age of a running clock restored from the server. */
 export const EXPIRY_MS = 10 * 60_000;
 
 export type ClockFields = Pick<User, 'timerSeconds' | 'timerStartedAt' | 'timerTaskId'>;
 
-export function clockFrom(user: Partial<ClockFields> | undefined): Clock {
+export function clockFrom(user: Partial<ClockFields> | undefined, local?: Clock): Clock {
     const {
         timerSeconds = 0,
         timerStartedAt = '',
@@ -27,7 +28,9 @@ export function clockFrom(user: Partial<ClockFields> | undefined): Clock {
     }
     const since = Date.parse(timerStartedAt);
     if (Number.isFinite(since)) {
-        return { kind: 'running', taskId: timerTaskId, base: timerSeconds, since };
+        const saved: Clock = { kind: 'running', taskId: timerTaskId, base: timerSeconds, since };
+        if (local?.kind === 'running' && local.live && sameRun(local, saved)) saved.live = true;
+        return saved;
     }
     return { kind: 'paused', taskId: timerTaskId, seconds: timerSeconds };
 }
@@ -58,8 +61,18 @@ export function sameClock(a: Clock, b: Clock): boolean {
     );
 }
 
+/** Check-ins change `since` and `base` but leave the start time unchanged. */
+export function sameRun(a: Clock | undefined, b: Clock): boolean {
+    return (
+        a?.kind === 'running' &&
+        b.kind === 'running' &&
+        a.taskId === b.taskId &&
+        a.since - a.base * 1000 === b.since - b.base * 1000
+    );
+}
+
 export function isExpired(clock: Clock, now: number): boolean {
-    return clock.kind === 'running' && now - clock.since > EXPIRY_MS;
+    return clock.kind === 'running' && !clock.live && now - clock.since > EXPIRY_MS;
 }
 
 export function elapsedSeconds(clock: Clock, now: number): number {
@@ -107,5 +120,12 @@ export function checkIn(clock: Clock, now: number): Clock {
     if (isExpired(clock, now)) {
         return { kind: 'paused', taskId: clock.taskId, seconds: clock.base };
     }
-    return { kind: 'running', taskId: clock.taskId, base: elapsedSeconds(clock, now), since: now };
+    const base = elapsedSeconds(clock, now);
+    // Advance by whole seconds so retries keep the fractional second.
+    return {
+        kind: 'running',
+        taskId: clock.taskId,
+        base,
+        since: clock.since + (base - clock.base) * 1000,
+    };
 }
