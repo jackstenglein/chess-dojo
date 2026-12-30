@@ -1,7 +1,7 @@
 import { Move } from '@jackstenglein/chess';
 import { Button, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect } from 'react';
 
 import { BoardApi, Chess, reconcile, toColor } from '../Board';
 import BoardButtons from '../pgn/boardTools/boardButtons/BoardButtons';
@@ -203,8 +203,6 @@ const CompleteHint: React.FC<HintSectionProps> = ({
     onRestart,
     onNextPuzzle,
 }) => {
-    const keydownMap = useRef({ shift: false });
-
     const onMove = useCallback(
         (move: Move | null) => {
             chess.seek(move);
@@ -217,11 +215,9 @@ const CompleteHint: React.FC<HintSectionProps> = ({
         (event: KeyboardEvent) => {
             event.preventDefault();
             event.stopPropagation();
-            if (event.key === 'Shift') {
-                keydownMap.current.shift = true;
-            } else if (event.key === 'ArrowRight') {
+            if (event.key === 'ArrowRight') {
                 let nextMove = chess.nextMove();
-                if (keydownMap.current.shift && nextMove?.variations.length) {
+                if (event.shiftKey && nextMove?.variations.length) {
                     nextMove = nextMove.variations[0][0];
                 }
                 if (nextMove) {
@@ -235,20 +231,12 @@ const CompleteHint: React.FC<HintSectionProps> = ({
         [chess, onMove],
     );
 
-    const onKeyUp = useCallback((event: KeyboardEvent) => {
-        if (event.key === 'Shift') {
-            keydownMap.current.shift = false;
-        }
-    }, []);
-
     useEffect(() => {
         window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp);
         return () => {
             window.removeEventListener('keydown', onKeyDown);
-            window.removeEventListener('keyup', onKeyUp);
         };
-    }, [onKeyDown, onKeyUp]);
+    }, [onKeyDown]);
 
     const t = useTranslations('puzzles.hintSection');
     const chatText = playBothSides ? t('memorizeComplete') : t('puzzleComplete');
