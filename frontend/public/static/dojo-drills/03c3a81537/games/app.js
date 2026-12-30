@@ -12,7 +12,7 @@ function showMute(){$("mute").setAttribute("aria-pressed",muted);$("mute").inner
 $("mute").addEventListener("click",()=>{muted=!muted;store.set("muted",muted);showMute();tell({muted})});
 // ---- the clock: from "I'm ready" to the answer. It stops while the page is hidden.
 const time=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")},ran=()=>R.used+(R.t0?performance.now()-R.t0:0);
-function clock(on){if(!R)return;if(on&&!R.t0)R.t0=performance.now();else if(!on&&R.t0){const d=performance.now()-R.t0;R.used+=d;R.t0=0;const T=total();T.ms+=d;store.set("total",T)}}
+function clock(on){if(!R||R.tut)return;if(on&&!R.t0)R.t0=performance.now();else if(!on&&R.t0){const d=performance.now()-R.t0;R.used+=d;R.t0=0;const T=total();T.ms+=d;store.set("total",T)}}
 setInterval(()=>{const c=$("clock");if(c&&R?.t0)c.textContent=time(ran())},200);
 addEventListener("pagehide",()=>clock(false));
 document.addEventListener("visibilitychange",()=>{if(R&&(R.at==="walk"||R.at==="ask"))clock(!document.hidden)});
@@ -27,9 +27,24 @@ let lv=Math.min(LAST,store.get("level",0)),R=null;
 const nextIn=(l,after=-1)=>{const D=done(),A=GAMES[l],order=A.map((_,i)=>(after+1+i)%A.length);return order.find(i=>!D[key(A[i])])??-1};
 function begin(l,i){const g=GAMES[l][i],c=new Chess(),mv=[],fens=[c.fen()];g[4].split(" ").forEach((s,k)=>{const m=c.move(s);mv.push({san:m.san,u:m.from+m.to,p:m.promotion,c:m.color,n:(k>>1)+1});fens.push(c.fen())});
   R={l,i,g,mv,fens,q:g[5],me:g[5]%2?"b":"w",ply:0,far:0,at:"ready",sel:null,wrong:0,seen:false,tour:null,used:0,t0:0};lv=l;store.set("level",l);view("play");draw();show()}
+// The guided first game, four moves long: 1.e4 e5 2.Qh5 Ke7, and the queen mates on e5. Not counted anywhere. An arrow shows each move to picture; the board stays empty.
+const FIRST=["","","","","e4 e5 Qh5 Ke7 Qxe5",4,1],PICTURE=["The white pawn goes from e2 to e4","Black’s pawn goes from e7 to e5","The queen flies from d1 to h5","Black’s king steps from e8 to e7"];
+function teach(){const c=new Chess(),mv=[],fens=[c.fen()];FIRST[4].split(" ").forEach((s,k)=>{const m=c.move(s);mv.push({san:m.san,u:m.from+m.to,c:m.color,n:(k>>1)+1});fens.push(c.fen())});
+  R={tut:1,l:lv,g:FIRST,mv,fens,q:4,me:"w",ply:0,at:"ready",sel:null,wrong:0,seen:false,tour:null,used:0,t0:0};view("play");draw();show()}
+function arrow(u){const at=q=>[F.indexOf(q[0])+.5,8.5-+q[1]],[x,y]=at(u.slice(0,2)),[X,Y]=at(u.slice(2,4)),l=Math.hypot(X-x,Y-y),a=(X-x)/l,b=(Y-y)/l,p=(t,n)=>`${(X-a*t-b*n).toFixed(2)} ${(Y-b*t+a*n).toFixed(2)}`;
+  $("board").insertAdjacentHTML("beforeend",`<svg id="arrow" viewBox="0 0 8 8" aria-hidden="true"><g fill="#ffce40" stroke="#ffce40" opacity=".92"><path d="M${x} ${y}L${X-a*.4} ${Y-b*.4}" stroke-width=".17" stroke-linecap="round"/><path d="M${p(.05,0)}L${p(.48,.25)}L${p(.48,-.25)}z" stroke="none"/></g></svg>`)}
+function guide(){$("arrow")?.remove();for(const e of $("board").querySelectorAll(".guide"))e.classList.remove("guide");if(!R?.tut)return;if(R.at==="walk")arrow(R.mv[R.ply-1].u);else if(R.at==="ask")el(R.sel==="h5"?"e5":"h5").classList.add("guide")}
+function lesson(){const m=R.mv[R.ply-1],at=R.at;$("bar").hidden=at==="over";$("bar").firstElementChild.style.width=R.ply/R.q*100+"%";
+  if(at==="ready")ask("","Follow a game on an empty board","Picture every move in your head","");
+  else if(at==="walk")ask("move",num(m),PICTURE[R.ply-1],m.c,"");
+  else if(at==="ask")ask("","White to play and win","Your queen is on h5. Tap h5, then e5.","w","");
+  $("prev").hidden=at==="ready";$("prev").disabled=at==="over"?!R.ply:R.ply<=1;$("fwd").hidden=at!=="over";$("fwd").disabled=R.ply>=R.fens.length-1;$("alt").hidden=true;
+  $("main").hidden=at==="ask";$("main").textContent=at==="over"?"Done":"Next";$("main").classList.add("primary");moves();guide()}
+// The whole game plays through with the pieces.
+function taught(){R.at="over";R.sel=null;R.ply=0;sound("done");ask("good","Correct!","Checkmate. Here is the game you pictured.","","");say("");draw();show();const tour=R.tour={},play=()=>{if(R&&R.tour===tour&&R.ply<R.fens.length-1){go(R.ply+1);setTimeout(play,750)}};setTimeout(play,900)}
 const num=m=>m.n+(m.c==="w"?". ":"… ")+m.san,title=()=>`${R.g[0]} – ${R.g[1]}`;
 // ready: who is playing. walk: one move at a time, nothing on the board. ask: find the move. over: the whole game with the pieces.
-function show(){const m=R.mv[R.ply-1],first=!store.get("known",0),at=R.at;$("bar").hidden=at==="over";$("bar").firstElementChild.style.width=R.ply/R.q*100+"%";
+function show(){if(R.tut)return lesson();$("main").hidden=false;const m=R.mv[R.ply-1],first=!store.get("known",0),at=R.at;$("bar").hidden=at==="over";$("bar").firstElementChild.style.width=R.ply/R.q*100+"%";
   if(at==="ready")ask("",title(),R.g[2],"");
   else if(at==="walk")ask("move",num(m),"",m.c);
   else if(at==="ask")ask("",R.g[6]?`${COLOR[R.me]} to play and win`:`Find ${COLOR[R.me]}’s best move`,first?"Tap the square the piece is on, then where it goes":`After ${num(m)}`,R.me);
@@ -55,6 +70,7 @@ function next(){if(R.at==="ready"||R.at==="walk"){say("");if(R.at==="walk"&&R.pl
 function back(){if(R.at==="over")return go(R.ply-1,true);if(R.at==="ask"){if(R.seen)return;R.at="walk";R.sel=null;say("");draw()}else if(R.at==="walk"&&R.ply>1)R.ply--;else return;show()}
 function go(n,own){if(R?.at!=="over")return;if(own)R.tour=null;n=Math.max(0,Math.min(R.fens.length-1,n));if(n===R.ply)return;const fwd=n===R.ply+1;R.ply=n;draw(fwd);show();if(fwd)sound("move")}
 function attempt(from,to){if(R?.at!=="ask")return;const g=new Chess(R.fens[R.q]),x=R.mv[R.q],m=g.move({from,to,promotion:x.p||"q"});R.sel=null;
+  if(R.tut){if(m&&m.from+m.to===x.u)return taught();sound("no");draw();return guide()}
   if(m&&(m.from+m.to===x.u||g.in_checkmate()))return over(true,m.from+m.to===x.u?"":m.san);
   sound("no");R.wrong++;draw();el(to).classList.add("no");say(m?`${m.san} isn’t it. Try again.`:`${from}–${to} isn’t a legal move here.`,true)}
 function over(ok,other){const clean=ok&&!R.wrong&&!R.seen,r=clean?3:ok?2:1,D=done(),k=key(R.g);clock(false);const TT=total(),ms=Math.round(R.used),was=D[k],same=was?.[0]===r&&was[2];if(!was||r>was[0]||r===was[0]&&!(was[2]<=ms))store.set("done",{...D,[k]:[r,deep(R.g),ms]});count(TT,R.l,r,ms,deep(R.g));store.set("total",TT);store.set("log",[...store.get("log",[]),[Date.now(),R.l,k,r,ms]].slice(-500));store.set("known",1);store.set("streak",clean?store.get("streak",0)+1:0);told("puzzle",{level:R.l+1,puzzleId:k,result:ok?"solved":"skipped",ms,misses:R.wrong,peeks:R.seen?1:0,moves:deep(R.g)});
@@ -62,7 +78,7 @@ function over(ok,other){const clean=ok&&!R.wrong&&!R.seen,r=clean?3:ok?2:1,D=don
   // The move and the next few play out by themselves. The rest of the game can be tapped through.
   const tour=R.tour={},end=Math.min(R.fens.length-1,R.q+5),play=()=>{if(R&&R.tour===tour&&R.ply<end){go(R.ply+1);setTimeout(play,R.ply===R.q+1?1000:750)}};setTimeout(play,500)}
 function onward(l=R.l){R.tour=null;let i=nextIn(l,l===R.l?R.i:-1);if(i<0&&l<LAST&&nextIn(l+1)>=0)i=nextIn(++l);if(i<0)return view("home");begin(l,i)}
-$("main").addEventListener("click",()=>{if(!R)return;if(R.at==="over"){if(up()){store.set("streak",0);return onward(R.l+1)}return onward()}if(R.at==="ask"){if(R.seen)return over(false);if(performance.now()-R.since<900)return;// a tap too many on Next is not a look
+$("main").addEventListener("click",()=>{if(!R)return;if(R.tut&&R.at==="over")return view("home");if(R.at==="over"){if(up()){store.set("streak",0);return onward(R.l+1)}return onward()}if(R.at==="ask"){if(R.seen)return over(false);if(performance.now()-R.since<900)return;// a tap too many on Next is not a look
     R.seen=true;R.sel=null;say("");draw();return show()}next()});
 $("alt").addEventListener("click",()=>{store.set("streak",0);onward()});$("prev").addEventListener("click",()=>R&&back());$("fwd").addEventListener("click",()=>R&&go(R.ply+1,true));
 $("moves").addEventListener("click",e=>{const b=e.target.closest("[data-ply]");if(b)go(+b.dataset.ply,true)});
@@ -71,7 +87,7 @@ document.addEventListener("keydown",e=>{if(!R||e.metaKey||e.ctrlKey||e.altKey)re
   else if(k==="ArrowLeft"){e.preventDefault();back()}else if(R.at!=="ask"&&!e.repeat&&(k==="ArrowRight"||(k===" "||k==="Enter")&&!btn)){e.preventDefault();next()}});
 // ---- answering: tap the square the piece is on, then where it goes. Or drag from one to the other.
 let D=null;const sqAt=e=>{const r=$("board").getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*8),y=Math.floor((e.clientY-r.top)/r.height*8);return x<0||y<0||x>7||y>7?null:flip()?F[7-x]+(y+1):F[x]+(8-y)};
-const paint=()=>{for(const s of $("board").querySelectorAll(".sel"))s.classList.remove("sel");if(R.sel)el(R.sel).classList.add("sel")};
+const paint=()=>{for(const s of $("board").querySelectorAll(".sel"))s.classList.remove("sel");if(R.sel)el(R.sel).classList.add("sel");if(R.tut)guide()};
 $("board").addEventListener("pointerdown",e=>{if(R?.at!=="ask"||e.button>0||!e.isPrimary)return;e.preventDefault();const sq=sqAt(e);if(!sq)return;if(R.sel&&R.sel!==sq)return attempt(R.sel,sq);
   try{$("board").setPointerCapture(e.pointerId)}catch(_){}D={sq,was:R.sel===sq,x:e.clientX,y:e.clientY,ghost:null};R.sel=sq;paint()});
 $("board").addEventListener("pointermove",e=>{if(!D)return;if(!D.ghost){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<5)return;const i=el(D.sq).firstElementChild,g=D.ghost=document.createElement("div");g.id="ghost";if(i){g.style.backgroundImage=i.style.backgroundImage;i.style.opacity=.25}else g.className="dot";$("board").append(g)}
@@ -94,11 +110,15 @@ function stats(){const T=total(),D=done(),ok=Object.values(D).filter(x=>x[0]>1),
     <h2>Accuracy</h2><div class="rows">${GAMES.map((A,l)=>`<div class="row lv"><span>Level ${l+1}</span><span class="muted">${A.filter(g=>D[key(g)]).length} of ${A.length}</span><b class="ch">${pct(T.by[l]||[0])}</b></div>`).join("")}</div></div>
     <div>${L.length?`<h2>Recent games</h2><div class="rows">${L.slice(0,all?L.length:8).map(x=>{const g=LEVEL[x[2]][1];return`<div class="row ses"><span>${g[0]} – ${g[1]}<small>${day(x[0])} · Level ${x[1]+1}</small></span><b class="r${x[3]}">${["","Missed","With help","First try"][x[3]]}</b><span class="ch">${time(x[4])}</span></div>`}).join("")}</div>${L.length>8&&!all?'<button class="btn" id="more">Show all</button>':""}`:""}</div>`;
   if($("more"))$("more").onclick=()=>{all=true;stats()}}
-function view(v){clock(false);for(const k of ["home","play","stats"])$(k).hidden=k!==v;document.querySelector("header b").textContent=v==="stats"?"Your stats":"Deep Visualization";if(v==="stats")stats();if(v!=="play")R=null;say("");if(v==="home")home();scrollTo(0,0)}
+function view(v){clock(false);for(const k of ["home","play","stats"])$(k).hidden=k!==v;document.querySelector("header b").textContent=v==="stats"?"Your stats":"Deep Visualization";$("how").hidden=v==="play"||v==="stats";if(v==="stats")stats();if(v!=="play"){if(R?.tut)store.set("tut",1);R=null}say("");if(v==="home")home();scrollTo(0,0)}
+$("how").addEventListener("click",teach);
 $("back").addEventListener("click",()=>{if(!$("home").hidden)tell({home:true,level:LADDER.games(GAMES,done())});else view("home")});
 // Inside another page: ready, home and sound go through messages.
 const tell=m=>{if(parent!==window)parent.postMessage({games:m},"*")};
 // What was played, for the Dojo site. The coordinates are always beside the board here.
 function told(type,o){tell({did:{type,coords:true,...o}})}
 addEventListener("message",e=>{if(e.source!==parent||!e.data)return;if(typeof e.data.muted==="boolean"&&e.data.muted!==muted){muted=e.data.muted;store.set("muted",muted);showMute()}});
-showMute();if(typeof Chess==="undefined")$("home").innerHTML='<p class="lead">The chess rules didn’t load. Reload the page to try again.</p>';else view("home");tell({ready:true});
+showMute();if(typeof Chess==="undefined")$("home").innerHTML='<p class="lead">The chess rules didn’t load. Reload the page to try again.</p>';else{view("home");
+  // The tutorial opens by itself the first time, for anyone who has not played yet. Leaving it is skipping it; "?" plays it again.
+  if(!store.get("tut",store.get("known",0)||Object.keys(done()).length?1:0))teach()}
+tell({ready:true});

@@ -27,7 +27,7 @@ function upLevel(){const x=store.get("next",null);if(x&&(opened()[idOf(x)]||clea
 let lv=0,sel=0,R=null;
 // The guided first puzzle: 1.Ne5 Qb5, and the knight that is on e5 by then mates on f7. Not counted anywhere.
 const FIRST={id:"yqurd",r:887,theme:"Smothered mate",fen:"6rk/pp4pp/8/8/2NQ4/1q1P3P/1P1K4/8 w - - 0 1",lead:["c4e5","b3b5"],sol:["e5f7"],d:1};
-function begin(){if(!store.get("tut",0))return teach();play({n:lv,k:sel})}
+function begin(){play({n:lv,k:sel})}
 function play(m){const o=opened()[idOf(m)];lv=m.n;sel=m.k;R={...m,set:puzzles(m),i:0,log:[],at:Date.now(),used:0};if(o){Object.assign(R,{i:o.log.length,log:o.log,at:o.at,used:o.used});if(R.i>=SET)return finish()}else told("setStart",{level:m.n,set:m.k});view("play");round(o?.wrong)}
 function teach(){R={tut:1,i:0,log:[],at:0,used:0};view("play");round()}
 function round(wrong=0){const p=R.tut?FIRST:R.set[R.i];
@@ -48,7 +48,7 @@ function ask(cls,b,small){$("ask").className="ask "+cls;$("ask").innerHTML=`${cl
 function say(t,bad){$("msg").textContent=t;$("msg").className=bad?"bad":""}
 function pips(){$("pips").hidden=!!R.tut;$("pips").innerHTML=Array.from({length:SET},(_,i)=>{const x=R.log[i];return`<i class="${x?okay(x)?"ok":"bad":i===R.i?"cur":""}"></i>`}).join("")}
 function foot(){$("play").classList.toggle("ice",!R.done);for(const b of document.querySelectorAll("[data-go]")){b.hidden=!R.done;b.disabled=b.dataset.go==="prev"?!R.ply:R.ply>=R.fens.length-1}
-  $("show").hidden=R.tut===3&&!R.done;$("show").textContent=R.tut?R.done?"Start":"Next":!R.done?R.sel?"Cancel":"Show me":R.i+1<SET?"Next puzzle":"See results";$("show").classList.toggle("primary",R.done||!!R.tut);moves()}
+  $("show").hidden=R.tut===3&&!R.done;$("show").textContent=R.tut?R.done?"Done":"Next":!R.done?R.sel?"Cancel":"Show me":R.i+1<SET?"Next puzzle":"See results";$("show").classList.toggle("primary",R.done||!!R.tut);moves()}
 // Until the puzzle is over the list only shows the moves to picture. Then every move can be tapped.
 function moves(){let h="",open=false;R.mv.forEach((m,i)=>{if(m.c==="w"||!i){h+=(open?"</span>":"")+`<span class="g"><u>${m.n}${m.c==="b"?"…":"."}</u>`;open=true}h+=`<button data-ply="${i+1}" class="${i===R.lead?"tac":""}${R.done?i+1===R.ply?" cur":"":R.tut===i+1?" cur":""}"${R.done?"":" disabled"}>${m.san}</button>`});$("moves").innerHTML=h+(open?"</span>":"")}
 // ---- board
@@ -72,7 +72,7 @@ function over(m,shown){const ms=performance.now()-R.t0,p=R.p,g=new Chess(R.fens.
   if(m)arrow(m.from+m.to,"#30d158");
   // Everything plays out from the frozen position, up to the tactic and what follows.
   const tour=R.tour={},play=()=>{if(R&&R.tour===tour&&R.ply<R.fens.length-1){go(R.ply+1);setTimeout(play,R.ply===R.lead?900:560)}};setTimeout(play,m?1000:650)}
-function onward(){R.tour=null;if(R.tut){store.set("tut",1);return begin()}if(R.i+1<SET){R.i++;round()}else finish()}
+function onward(){R.tour=null;if(R.tut)return view("home");if(R.i+1<SET){R.i++;round()}else finish()}
 function save(){const a=sessions().filter(s=>s.at!==R.at);a.push({at:R.at,ms:Math.round(R.used),n:R.n,k:R.k,r:R.log});store.set("sessions",a.slice(-1000))}
 // Board input: tap the square the piece is on by then, tap where it goes. Or drag, from that square, with or without a piece there.
 let D=null;const sqAt=e=>{const r=$("board").getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*8),y=Math.floor((e.clientY-r.top)/r.height*8);return x<0||y<0||x>7||y>7?null:flip()?F[7-x]+(y+1):F[x]+(8-y)};
@@ -132,7 +132,7 @@ function home(from){const A=played(),R=recs(),H=opened();
   const g=$("home").querySelector(".rung"),e=g.querySelector(".sel");g.scrollTop=Math.max(0,e.offsetTop-g.querySelector(".node").offsetTop)}
 function step(d){const n=lv+d;if(n<1||n>LAST)return;lv=n;sel=upIn(n);home(d>0?"r":"l")}
 document.addEventListener("keydown",e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&!$("home").hidden&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();step(d)}});
-function view(v){for(const k of ["home","play","end","stats"])$(k).hidden=k!==v;$("how").hidden=v==="play"||v==="stats";document.querySelector("header b").textContent=v==="stats"?"Your stats":v==="play"&&!R.tut?`Level ${R.n} · Set ${R.k}`:"Stepping Stone";if(v==="stats")stats();if(v!=="play")R=null;if(v==="home"){lv=upLevel();sel=upIn(lv);home()}scrollTo(0,0)}
+function view(v){for(const k of ["home","play","end","stats"])$(k).hidden=k!==v;$("how").hidden=v==="play"||v==="stats";document.querySelector("header b").textContent=v==="stats"?"Your stats":v==="play"&&!R.tut?`Level ${R.n} · Set ${R.k}`:"Stepping Stone";if(v==="stats")stats();if(v!=="play"){if(R?.tut)store.set("tut",1);R=null}if(v==="home"){lv=upLevel();sel=upIn(lv);home()}scrollTo(0,0)}
 $("how").addEventListener("click",teach);
 $("back").addEventListener("click",()=>{if(!$("home").hidden)tell({home:true,level:level()});else view("home")});
 let hid=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)hid=performance.now();else if(hid){if(R&&!R.done)R.t0+=performance.now()-hid;hid=0}});
@@ -141,4 +141,7 @@ const tell=m=>{if(parent!==window)parent.postMessage({frozen:m},"*")};
 // What was played, for the Dojo site. The coordinates are always beside the board here.
 function told(type,o){tell({did:{type,coords:true,...o}})}
 addEventListener("message",e=>{if(e.source!==parent||!e.data)return;if(typeof e.data.muted==="boolean"&&e.data.muted!==muted){muted=e.data.muted;store.set("muted",muted);showMute()}});
-showMute();if(typeof Chess==="undefined")$("home").innerHTML='<p class="lead">The chess rules didn’t load. Reload the page to try again.</p>';else view("home");tell({ready:true});
+showMute();if(typeof Chess==="undefined")$("home").innerHTML='<p class="lead">The chess rules didn’t load. Reload the page to try again.</p>';else{view("home");
+  // The tutorial opens by itself the first time. Leaving it is skipping it; "?" plays it again.
+  if(!store.get("tut",0))teach()}
+tell({ready:true});
