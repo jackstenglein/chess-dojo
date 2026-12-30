@@ -48,40 +48,43 @@ export function getProcessedRecurrence(event: Event): EventRecurrence | undefine
     }
 
     const set = new RRuleSet();
-    for (const rule of parsed.rrules()) {
-        set.rrule(new RRule({ ...rule.origOptions, dtstart }));
+    const rules = parsed.rrules().map((rule) => new RRule({ ...rule.origOptions, dtstart }));
+    for (const rule of rules) {
+        set.rrule(rule);
     }
     for (const date of parsed.exdates()) {
-        set.exdate(date);
+        set.exdate(findOccurrence(rules, toRRuleDate(date)) ?? toRRuleDate(date));
     }
     for (const date of parsed.rdates()) {
-        set.rdate(date);
+        set.rdate(toRRuleDate(date));
     }
     return set;
 }
 
-/**
- * Returns an RRuleSet for the event's recurrence, creating one if needed.
- */
-function toRRuleSet(rrule: string, seriesStart: Date): RRuleSet {
-    const parsed = rrulestr(rrule, { forceset: true });
-    if (parsed instanceof RRuleSet) {
-        return parsed;
-    }
+const ONE_HOUR_MS = 60 * 60 * 1000;
 
-    const set = new RRuleSet();
-    set.rrule(
-        new RRule({
-            ...parsed.origOptions,
-            dtstart: parsed.origOptions.dtstart ?? toRRuleDate(seriesStart),
-        }),
-    );
-    return set;
+/**
+ * Returns the occurrence of the rules at the given date, allowing for the hour that
+ * daylight saving time can put between a date and the rule's occurrence.
+ */
+function findOccurrence(rules: RRule[], date: Date): Date | undefined {
+    for (const rule of rules) {
+        const [occurrence] = rule.between(
+            new Date(date.getTime() - ONE_HOUR_MS),
+            new Date(date.getTime() + ONE_HOUR_MS),
+            true,
+        );
+        if (occurrence) {
+            return occurrence;
+        }
+    }
+    return undefined;
 }
 
 /**
  * Updates a recurring event's rrule so only one occurrence moves to a new start time.
- * Uses EXDATE for the original occurrence and RDATE for the new time.
+ * Uses EXDATE for the original occurrence and RDATE for the new time. Like DTSTART, both
+ * are saved in UTC, so the move is the same for viewers in every time zone.
  */
 export function moveSingleOccurrence(
     event: Event,
@@ -92,9 +95,45 @@ export function moveSingleOccurrence(
         throw new Error('moveSingleOccurrence requires an event with an rrule');
     }
 
-    const set = toRRuleSet(event.rrule, getEventStart(event));
-    set.exdate(toRRuleDate(originalOccurrenceStart));
-    set.rdate(toRRuleDate(newStart));
+    const seriesStart = getEventStart(event);
+    const parsed = parseStoredRRule(event.rrule);
+    const rules = parsed
+        .rrules()
+        .map((rule) => new RRule({ ...rule.origOptions, dtstart: seriesStart }));
+    const localRules = parsed
+        .rrules()
+        .map((rule) => new RRule({ ...rule.origOptions, dtstart: toRRuleDate(seriesStart) }));
+
+    const isSameTime = (a: Date, b?: Date) => a.getTime() === b?.getTime();
+    const original = findOccurrence(rules, originalOccurrenceStart) ?? originalOccurrenceStart;
+    const target = findOccurrence(rules, newStart) ?? newStart;
+    const localNewStart = toRRuleDate(newStart);
+    const isRegularTime = isSameTime(localNewStart, findOccurrence(localRules, localNewStart));
+
+    let exdates = parsed.exdates();
+    let rdates = parsed.rdates();
+
+    if (rdates.some((date) => isSameTime(date, originalOccurrenceStart))) {
+        // The occurrence was already moved once, so its regular time is already excluded.
+        rdates = rdates.filter((date) => !isSameTime(date, originalOccurrenceStart));
+    } else {
+        // An EXDATE equal to the new time would also remove the moved occurrence.
+        exdates.push(isSameTime(original, newStart) ? originalOccurrenceStart : original);
+    }
+
+    if (isRegularTime) {
+        exdates = exdates.filter(
+            (date) => !isSameTime(findOccurrence(rules, date) ?? date, target),
+        );
+    } else {
+        exdates = exdates.filter((date) => !isSameTime(date, newStart));
+        rdates.push(newStart);
+    }
+
+    const set = new RRuleSet();
+    rules.forEach((rule) => set.rrule(rule));
+    exdates.forEach((date) => set.exdate(date));
+    rdates.forEach((date) => set.rdate(date));
     return set.toString();
 }
 
