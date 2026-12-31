@@ -6,7 +6,7 @@ export interface LessonTurnReport {
     path: string;
     /** Distinct wrong moves in the order played. */
     wrong: string[];
-    /** The move that ended the turn. Absent if the reader left before answering. */
+    /** The move that ended the turn. Absent if the reader started over before answering. */
     answer?: { move: string; kind: 'right' | 'accepted' };
     /** Whether the hint first appeared on request or through "Always show hints". */
     hint?: 'user' | 'auto';
@@ -29,14 +29,10 @@ export function lessonStatsEnabled(): boolean {
     return process.env.NEXT_PUBLIC_LESSON_STATS_ENABLED === 'true';
 }
 
-/**
- * Adds a report to the lesson's anonymous counters. `axiosService` attaches the ID token.
- * @param options Set `keepalive` to let the request continue after the page unloads.
- */
+/** Adds a report to the lesson's anonymous counters. `axiosService` attaches the ID token. */
 export async function postLessonReport(
     course: { type: string; id: string },
     report: LessonReport,
-    options?: { keepalive?: boolean },
 ): Promise<void> {
     await axiosService.post(
         `/courses/${encodeURIComponent(course.type)}/${encodeURIComponent(course.id)}/lesson-stats`,
@@ -44,8 +40,6 @@ export async function postLessonReport(
         {
             functionName: 'postLessonReport',
             omitPayloadFromLogs: true,
-            // Only the fetch adapter supports keepalive.
-            ...(options?.keepalive ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : {}),
         },
     );
 }

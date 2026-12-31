@@ -1,9 +1,10 @@
 /**
- * Group retries in one report until the student answers, resets or leaves.
+ * Group retries in one report until the student answers or resets. Leaving the chapter pauses the
+ * attempt, so an open question waits in the saved state instead of counting as unanswered.
  * An accepted alternative ends the question. The next question follows the main line.
  *
- * Report each question and the first completion once per visit, even after a reset.
- * A visit ends when the board unmounts. Reports omit the reader's identity.
+ * Report each question and the first completion once per saved state, even after a reset.
+ * Reports omit the reader's identity.
  */
 import type { LessonReport, LessonTurnReport } from '@/api/lessonStatsApi';
 import type { Move } from '@jackstenglein/chess';
@@ -31,77 +32,73 @@ export function lessonStatsSource(
     return { course: { type: course.type, id: course.id }, item: item.id };
 }
 
-export interface LessonStats {
-    observe: (
-        previous: LessonState,
-        event: LessonEvent,
-        result: LessonResult,
-        alwaysShowHints: boolean,
-    ) => void;
-    /** Report an open question as unanswered when the student leaves. */
-    leave: (alwaysShowHints: boolean, unloading: boolean) => void;
+/** Saved with the attempt so a restored lesson never repeats a report. */
+export interface LessonStatsState {
+    /** The plies of the questions seen so far. They all belong to the main line. */
+    asked: number[];
+    question?: { ply: number; turn: LessonTurnReport };
+    completed?: boolean;
 }
 
+export type ObserveLesson = (
+    previous: LessonState,
+    event: LessonEvent,
+    result: LessonResult,
+    alwaysShowHints: boolean,
+) => void;
+
+/** @param stats Updated in place after each event. */
 export function createLessonStats(
     item: string,
-    send: (report: LessonReport, unloading: boolean) => void,
-): LessonStats {
-    const asked = new Set<string>();
-    let question: { expected: Move; turn: LessonTurnReport } | undefined;
-    let current: LessonState | undefined;
-    let completed = false;
-
+    stats: LessonStatsState,
+    send: (report: LessonReport) => void,
+): ObserveLesson {
     // Check hints at the end of a turn. The setting can load or change during the turn.
     function see(state: LessonState, alwaysShowHints: boolean) {
         if (state.phase !== 'turn') return;
         const { expected } = state.step;
-        if (question?.expected !== expected) {
-            question = undefined;
+        const { ply } = expected;
+        if (stats.question?.ply !== ply) {
+            stats.question = undefined;
             const path = pathTo(expected);
-            if (path === undefined || asked.has(path)) return;
-            asked.add(path);
-            question = { expected, turn: { path, wrong: [] } };
+            if (path === undefined || stats.asked.includes(ply)) return;
+            stats.asked.push(ply);
+            stats.question = { ply, turn: { path, wrong: [] } };
         }
-        const { turn } = question;
+        const { turn } = stats.question;
         if (state.moveShown) turn.solutionShown = true;
         if (state.hint === 'shown') turn.hint ??= 'user';
         else if (state.hint === 'auto' && alwaysShowHints) turn.hint ??= 'auto';
     }
 
-    function close(finished: boolean, unloading = false) {
+    function close(finished: boolean) {
         const report: LessonReport = { id: crypto.randomUUID(), item };
-        if (question) report.turn = question.turn;
-        if (finished && !completed) report.completed = true;
-        question = undefined;
-        completed ||= finished;
-        if (report.turn || report.completed) send(report, unloading);
+        if (stats.question) report.turn = stats.question.turn;
+        if (finished && !stats.completed) report.completed = true;
+        stats.question = undefined;
+        stats.completed ||= finished;
+        if (report.turn || report.completed) send(report);
     }
 
-    return {
-        observe(previous, event, { state, effects }, alwaysShowHints) {
-            // The player returns the same state for an event it ignores.
-            if (state === previous) return;
-            see(previous, alwaysShowHints);
-            current = state;
+    return (previous, event, { state, effects }, alwaysShowHints) => {
+        // The player returns the same state for an event it ignores.
+        if (state === previous) return;
+        see(previous, alwaysShowHints);
 
-            const finished = effects.some((effect) => effect.type === 'complete');
-            let ended = finished || event.type === 'reset';
-            if (event.type === 'move' && question) {
-                const { expected, turn } = question;
-                const move = uci(event.move);
-                if (state.phase !== 'wrong' && state.phase !== 'takingBack') {
-                    turn.answer = { move, kind: move === uci(expected) ? 'right' : 'accepted' };
-                    ended = true;
-                } else if (turn.wrong.length < WRONG_LIMIT && !turn.wrong.includes(move)) {
-                    turn.wrong.push(move);
-                }
+        const finished = effects.some((effect) => effect.type === 'complete');
+        let ended = finished || event.type === 'reset';
+        if (event.type === 'move' && previous.phase === 'turn' && stats.question) {
+            const { turn } = stats.question;
+            const move = uci(event.move);
+            if (state.phase !== 'wrong' && state.phase !== 'takingBack') {
+                const isExpected = move === uci(previous.step.expected);
+                turn.answer = { move, kind: isExpected ? 'right' : 'accepted' };
+                ended = true;
+            } else if (turn.wrong.length < WRONG_LIMIT && !turn.wrong.includes(move)) {
+                turn.wrong.push(move);
             }
-            if (ended) close(finished);
-        },
-        leave(alwaysShowHints, unloading) {
-            if (current) see(current, alwaysShowHints);
-            close(false, unloading);
-        },
+        }
+        if (ended) close(finished);
     };
 }
 

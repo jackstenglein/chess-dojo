@@ -9,8 +9,10 @@ import {
     ITEM_TAGS,
     itemTagPatch,
     PlanDefaults,
+    readDefaultStep,
     readIntro,
     readItemFacts,
+    readLessonStart,
     readMoveTexts,
     readPgnImport,
     readTags,
@@ -18,6 +20,7 @@ import {
     takeBoardPgn,
     unescapeText,
     writeIntro,
+    writeLessonStart,
     writeMoveTexts,
     writeTags,
 } from './itemPgn';
@@ -300,6 +303,86 @@ describe('Accepted alternatives', () => {
     it.each(['0', 'true'])('ignores the value %s', (value) => {
         const chess = new Chess({ pgn: `1. e4 (1. d4 {[%dojoAccept ${value}]}) e5 *` });
         expect(readMoveTexts(chess.history()[0].variations[0][0])).not.toHaveProperty('accepted');
+    });
+});
+
+describe('Guided moves and lesson start', () => {
+    const reload = (chess: Chess) => new Chess({ pgn: chess.renderPgn() });
+
+    it('preserves annotations when saving the move type', () => {
+        const chess = new Chess({
+            pgn: '1. e4 {Center. [%cal Ge2e4][%dojoHint Pawn]} (1. d4) e5 *',
+        });
+        const e4 = () => chess.history()[0];
+        const texts = readMoveTexts(e4());
+        expect(texts).not.toHaveProperty('step');
+        for (const step of ['guided', 'question'] as const) {
+            writeMoveTexts(chess, e4(), { step });
+            const [saved] = reload(chess).history();
+            expect(readMoveTexts(saved)).toStrictEqual({ ...texts, step });
+            expect(saved.commentDiag?.colorArrows).toEqual(['Ge2e4']);
+            expect(saved.variations).toHaveLength(1);
+        }
+        expect(
+            readMoveTexts(new Chess({ pgn: '1. e4 {[%dojoStep explain]} *' }).history()[0]),
+        ).not.toHaveProperty('step');
+    });
+
+    it('keeps the chapter default when the board saves', () => {
+        const stored = writeTags(BASE, itemTagPatch({ defaultStep: 'guided' }));
+        expect(readItemFacts(stored).defaultStep).toBe('guided');
+        const saved = takeBoardPgn(stored, new Chess({ pgn: '1. d4 d5 *' }).renderPgn());
+        expect(readDefaultStep(new Chess({ pgn: saved }))).toBe('guided');
+        expect(readDefaultStep(new Chess({ pgn: BASE }))).toBe('question');
+    });
+
+    it('moves and clears the start without deleting moves or comments', () => {
+        const chess = new Chess({ pgn: BASE });
+        const plain = chess.renderPgn();
+        const [e4, e5] = chess.history();
+        const saved = () => {
+            const start = readLessonStart(reload(chess));
+            return start && [start.move.san, start.skipEarlier];
+        };
+        writeLessonStart(chess, e4);
+        expect(saved()).toEqual(['e4', false]);
+        writeLessonStart(chess, e4, true);
+        expect(saved()).toEqual(['e4', true]);
+        // Moving the start keeps the choice about the earlier moves.
+        writeLessonStart(chess, e5);
+        expect(saved()).toEqual(['e5', true]);
+        expect(chess.renderPgn().match(/dojoStart/g)).toHaveLength(1);
+        writeLessonStart(chess, null);
+        expect(saved()).toBeUndefined();
+        expect(chess.renderPgn()).toBe(plain);
+    });
+
+    it('ignores and clears a start mark inside a variation', () => {
+        const chess = new Chess({ pgn: '1. e4 e5 (1... c5 {[%dojoStart 1]} 2. Nf3) 2. Nf3 *' });
+        expect(readLessonStart(chess)).toBeUndefined();
+        writeLessonStart(chess, null);
+        expect(chess.renderPgn()).not.toContain('dojoStart');
+    });
+
+    it('keeps the guided arrows option through edits and import, and removes it when off', () => {
+        const shown = writeTags(BASE, itemTagPatch({ guidedArrows: true }));
+        expect(readItemFacts(shown).guidedArrows).toBe(true);
+        expect(readItemFacts(writeTags(shown, itemTagPatch({ title: 'T' }))).guidedArrows).toBe(
+            true,
+        );
+        expect(readPgnImport(shown).games[0].settings.guidedArrows).toBe(true);
+        expect(writeTags(shown, itemTagPatch({ guidedArrows: false }))).toBe(BASE);
+    });
+
+    it.each([
+        ['a plain game', '1. e4 {Best. [%cal Ge2e4]} e5 *', undefined],
+        ['a chapter in another mode', '[StudyMode "read"]\n\n1. e4 *', undefined],
+        ['an exported lesson', '[StudyMode "lesson"]\n\n1. e4 *', 'question'],
+        ['a lesson with a hint', '1. e4 {[%dojoHint Pawn]} *', 'question'],
+        ['a guided lesson', '[StudyDefaultStep "guided"]\n\n1. e4 {[%dojoHint x]} *', 'guided'],
+        ['a question lesson', '[StudyDefaultStep "question"]\n\n1. e4 *', 'question'],
+    ])('reads the default move type when importing %s', (_, pgn, expected) => {
+        expect(readPgnImport(pgn).games[0].settings.defaultStep).toBe(expected);
     });
 });
 
@@ -1208,6 +1291,8 @@ describe('ITEM_TAGS', () => {
             side: 'StudySide',
             allowedModes: 'StudyAllowedModes',
             offeredModes: 'StudyOfferedModes',
+            defaultStep: 'StudyDefaultStep',
+            guidedArrows: 'StudyGuidedArrows',
             description: 'StudyMilestoneDescription',
             tasks: 'StudyMilestoneTasks',
             sections: 'StudySectionSettings',

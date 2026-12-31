@@ -306,6 +306,9 @@ export function StudyPanel({
                     <LessonCard
                         state={status.state}
                         send={status.send}
+                        page={status.page}
+                        hasPrevious={status.hasPrevious}
+                        review={status.review}
                         alwaysShowHints={alwaysShowHints}
                         onNext={onNext}
                         onRead={modes.includes('read') ? () => onSetMode('read') : undefined}

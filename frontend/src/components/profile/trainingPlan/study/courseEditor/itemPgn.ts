@@ -12,8 +12,8 @@ import { parseGame } from '@jackstenglein/pgn-parser';
 import {
     CourseSettings,
     DEFAULT_OFFERED_MODES,
-    ITEM_MODES,
     ImportProblem,
+    ITEM_MODES,
     ItemId,
     ItemMode,
     ItemPlan,
@@ -26,6 +26,8 @@ import {
     PgnImport,
     SectionView,
     Side,
+    STEP_KINDS,
+    StepKind,
     TextResult,
     UnsafeText,
 } from './model';
@@ -38,6 +40,8 @@ export const ITEM_TAGS = {
     allowedModes: 'StudyAllowedModes',
     /** Read for older chapters. An edit replaces it with `allowedModes`. */
     offeredModes: 'StudyOfferedModes',
+    defaultStep: 'StudyDefaultStep',
+    guidedArrows: 'StudyGuidedArrows',
     description: 'StudyMilestoneDescription',
     tasks: 'StudyMilestoneTasks',
     /** One item stores the settings for all sections. See sectionSettings.ts. */
@@ -56,9 +60,20 @@ const OLDER_MODES: readonly ItemMode[] = ['read', 'solve', 'book'];
 const COPY_TAGS = [STUDY_ITEM_HEADER, STUDY_STAMP_HEADER, STUDY_EXPORT_HEADER] as const;
 
 /** Read mode displays plain comments and hides lesson commands. */
-const LESSON_COMMANDS = { hint: 'dojoHint', wrong: 'dojoWrong', accepted: 'dojoAccept' } as const;
+const LESSON_COMMANDS = {
+    hint: 'dojoHint',
+    wrong: 'dojoWrong',
+    accepted: 'dojoAccept',
+    step: 'dojoStep',
+    start: 'dojoStart',
+} as const;
 
-const ACCEPTED = '1';
+/** The value of a command that only marks a move. */
+const MARKED = '1';
+const ARROWS_ON = 'on';
+/** The `start` value for a lesson that hides the moves before it. */
+const SKIP_EARLIER = 'skip';
+const LESSON_COMMAND = new RegExp(`\\[%(?:${Object.values(LESSON_COMMANDS).join('|')}) `);
 
 /** Remove foreign tags after import. A null entry skips translation. */
 const FOREIGN_TAGS: Record<string, ((value: string) => Partial<ItemFacts>) | null> = {
@@ -88,6 +103,8 @@ export interface ItemFacts {
     mode: ItemSettings['mode'];
     side: ItemSettings['side'];
     offeredModes?: ItemSettings['offeredModes'];
+    defaultStep?: ItemSettings['defaultStep'];
+    guidedArrows?: ItemSettings['guidedArrows'];
 }
 
 export interface PlanDefaults {
@@ -233,6 +250,12 @@ export function itemTagPatch(change: Partial<ItemFacts>): TagPatch {
             : null;
         patch[ITEM_TAGS.offeredModes] = null;
     }
+    if (change.defaultStep !== undefined) {
+        patch[ITEM_TAGS.defaultStep] = change.defaultStep;
+    }
+    if (change.guidedArrows !== undefined) {
+        patch[ITEM_TAGS.guidedArrows] = change.guidedArrows ? ARROWS_ON : null;
+    }
     return patch;
 }
 
@@ -341,7 +364,15 @@ function factsFromTags(tags: ReadonlyMap<string, string>): ItemFacts {
     facts.side = side === 'white' || side === 'black' ? side : 'auto';
     const offeredModes = chapterList(tags)?.modes;
     if (offeredModes) facts.offeredModes = offeredModes;
+    const defaultStep = stepKind(tags.get(ITEM_TAGS.defaultStep));
+    if (defaultStep) facts.defaultStep = defaultStep;
+    if (tags.get(ITEM_TAGS.guidedArrows) === ARROWS_ON) facts.guidedArrows = true;
     return facts;
+}
+
+function stepKind(value: string | undefined): StepKind | undefined {
+    const name = value?.toLowerCase();
+    return STEP_KINDS.find((known) => known === name);
 }
 
 function startsFromPosition(fen: string | undefined, setup: string | undefined): boolean {
@@ -386,12 +417,14 @@ function text(value: unknown): string {
  * comment for hints and wrong-move feedback. Read the intro from the game comment.
  */
 export function readMoveTexts(move: Move): MoveTexts {
-    const accepted = text(move.commentDiag?.[LESSON_COMMANDS.accepted]) === ACCEPTED;
+    const accepted = text(move.commentDiag?.[LESSON_COMMANDS.accepted]) === MARKED;
+    const step = stepKind(text(move.commentDiag?.[LESSON_COMMANDS.step]));
     return {
         comment: move.commentAfter ?? '',
         hint: unescapeText(text(move.commentDiag?.[LESSON_COMMANDS.hint])),
         wrong: unescapeText(text(move.commentDiag?.[LESSON_COMMANDS.wrong])),
         ...(accepted ? { accepted } : {}),
+        ...(step ? { step } : {}),
     };
 }
 
@@ -415,9 +448,60 @@ export function writeMoveTexts(chess: Chess, move: Move, patch: Partial<MoveText
         chess.setCommand(LESSON_COMMANDS.wrong, escapeText(patch.wrong), move);
     }
     if (patch.accepted !== undefined) {
-        chess.setCommand(LESSON_COMMANDS.accepted, patch.accepted ? ACCEPTED : '', move);
+        chess.setCommand(LESSON_COMMANDS.accepted, patch.accepted ? MARKED : '', move);
+    }
+    if (patch.step !== undefined) {
+        chess.setCommand(LESSON_COMMANDS.step, patch.step, move);
     }
     return { ok: true };
+}
+
+/** Older lessons have no default tag and still ask for every student move. */
+export function readDefaultStep(chess: Chess): StepKind {
+    return stepKind(chess.header().getRawValue(ITEM_TAGS.defaultStep)) ?? 'question';
+}
+
+export function readGuidedArrows(chess: Chess): boolean {
+    return chess.header().getRawValue(ITEM_TAGS.guidedArrows) === ARROWS_ON;
+}
+
+/** Update the board's copy of the tag. The draft keeps the stored one. */
+export function writeGuidedArrows(chess: Chess, shown: boolean): void {
+    chess.setHeader(ITEM_TAGS.guidedArrows, shown ? ARROWS_ON : '');
+}
+
+/** The start marker follows its mainline move when the author edits the game. */
+export function readLessonStart(chess: Chess): { move: Move; skipEarlier: boolean } | undefined {
+    const move = chess.history().find((move) => startMark(move));
+    return move && { move, skipEarlier: startMark(move) === SKIP_EARLIER };
+}
+
+/**
+ * Start the lesson after a mainline move. Null starts it at the beginning of the game.
+ *
+ * @param skipEarlier Hide the moves before the start. Omit it to keep the author's last choice.
+ */
+export function writeLessonStart(
+    chess: Chess,
+    start: Move | null,
+    skipEarlier = readLessonStart(chess)?.skipEarlier ?? false,
+): void {
+    // A mark in a variation would move the start if the author promotes that variation.
+    for (const move of allMoves(chess.history())) {
+        if (move !== start && startMark(move)) {
+            chess.setCommand(LESSON_COMMANDS.start, '', move);
+        }
+    }
+    if (start) chess.setCommand(LESSON_COMMANDS.start, skipEarlier ? SKIP_EARLIER : MARKED, start);
+}
+
+function startMark(move: Move): string | undefined {
+    const value = text(move.commentDiag?.[LESSON_COMMANDS.start]);
+    return value === MARKED || value === SKIP_EARLIER ? value : undefined;
+}
+
+function allMoves(line: Move[]): Move[] {
+    return line.flatMap((move) => [move, ...move.variations.flatMap(allMoves)]);
 }
 
 /** Read mode shows the plain PGN game comment before the first move. */
@@ -638,6 +722,12 @@ function newGame(pgn: string, tags: ReadonlyMap<string, string>): NewGame {
                 ? readSharedList(list.modes, mode)
                 : list.modes;
     }
+    // Preserve questions in older Reader lessons, even if the import defaults to Guided.
+    const defaultStep =
+        own.defaultStep ??
+        (own.mode === 'lesson' || LESSON_COMMAND.test(pgn) ? 'question' : undefined);
+    if (defaultStep) settings.defaultStep = defaultStep;
+    if (own.guidedArrows) settings.guidedArrows = true;
 
     const white = tags.get('White');
     const black = tags.get('Black');

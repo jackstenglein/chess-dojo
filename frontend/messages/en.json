@@ -5235,6 +5235,39 @@
             "wrong": "If the student plays anything else",
             "variation": "Why this move is wrong",
             "unsafeText": "PGN cannot store {token} in this field.",
+            "stepKinds": {
+                "label": "Move type",
+                "guided": "Guided",
+                "question": "Question",
+                "help": {
+                    "guided": "shows the move and its comments. Students can play the move or press {continue}. The move is unscored.",
+                    "question": "asks students to find the move. They can use hints and get feedback on their answers."
+                },
+                "before": "Comment before the move",
+                "after": "Comment after {move}",
+                "kept": "This move also has a hint or other answers. Students see them if you make it a question.",
+                "several": "Change several moves",
+                "first": "First move",
+                "last": "Last move",
+                "count": "{count, plural, =1 {This changes # move.} other {This changes # moves.}}",
+                "make": {
+                    "guided": "Make guided",
+                    "question": "Make questions"
+                },
+                "startHere": "Start lesson here",
+                "startsHere": "The lesson starts here.",
+                "skipped": "The lesson skips this position. It starts after {move}.",
+                "earlier": "Students click through this position. The lesson starts after {move}.",
+                "clickThrough": "Let students click through the earlier moves",
+                "arrows": "Show arrows for guided moves",
+                "startAtBeginning": "Start from the beginning",
+                "importDefault": "Student moves in new lessons",
+                "import": {
+                    "guided": "Guided: show each move and its comments",
+                    "question": "Question: ask students to find each move"
+                },
+                "importHelp": "You can change individual moves later. Existing Reader lessons keep their settings."
+            },
             "steps": {
                 "view": "Editor view",
                 "steps": "Positions",
@@ -5770,6 +5803,10 @@
         "lesson": {
             "modeSwitch": "Read or play the lesson",
             "prompt": "What would you play here?",
+            "start": "Start lesson",
+            "back": "Back to lesson",
+            "startsAfter": "The lesson starts after {move}.",
+            "play": "Play {move}",
             "hint": "Hint",
             "hideHint": "Hide hint",
             "alwaysShowHints": "Always show hints",
@@ -5780,6 +5817,7 @@
             "resume": "The lesson continues with {move}.",
             "complete": "Lesson complete",
             "next": "Next chapter",
+            "review": "Review lesson",
             "replay": "Play again",
             "read": "Open in Read"
         },

@@ -11,6 +11,9 @@ import {
     FormControl,
     FormControlLabel,
     FormHelperText,
+    FormLabel,
+    Radio,
+    RadioGroup,
     Stack,
     Tab,
     Tabs,
@@ -31,6 +34,8 @@ import {
     PgnImport,
     readPgnImport,
     SectionId,
+    STEP_KINDS,
+    StepKind,
 } from '../courseEditor';
 import { previewMyGames } from './addMyGames';
 import { AdvancedSwitch } from './AdvancedSwitch';
@@ -84,6 +89,7 @@ export function AddChaptersDialog({
     onAdded,
 }: AddChaptersDialogProps) {
     const t = useTranslations('study.manage');
+    const tSteps = useTranslations('study.edit.stepKinds');
     const [source, setSource] = useState<Source>('paste');
     const [text, setText] = useState('');
     const [file, setFile] = useState<{ chosen: File; reading: Reading }>();
@@ -92,6 +98,7 @@ export function AddChaptersDialog({
     const [fen, setFen] = useState('');
     const [mode, setMode] = useState<ItemSettings['mode']>('inherit');
     const [side, setSide] = useState<ItemSettings['side']>('auto');
+    const [defaultStep, setDefaultStep] = useState<StepKind>('guided');
     const lastOpen = outline.sections.findLast((section) => !section.locked);
     const [target, setTarget] = useState<SectionId | typeof NEW_SECTION>(
         initialSection ?? lastOpen?.id ?? NEW_SECTION,
@@ -110,7 +117,8 @@ export function AddChaptersDialog({
             sectionName !== undefined ||
             target !== (initialSection ?? lastOpen?.id ?? NEW_SECTION) ||
             mode !== 'inherit' ||
-            side !== 'auto',
+            side !== 'auto' ||
+            defaultStep !== 'guided',
     );
 
     const pasted = useDeferredValue(text);
@@ -178,11 +186,22 @@ export function AddChaptersDialog({
     const showName = groups ? !groups[0].heading : target === NEW_SECTION;
     const myGamesTarget = source === 'mygames' && myGames?.kind === 'games' ? myGames : undefined;
     const foldersOnly = !!myGamesTarget && !myGamesTarget.loose.length;
+    const targetSection = outline.sections.find((section) => section.id === target);
+
+    // Headings and folders start new sections, which have no default mode of their own.
+    const joining = groups ? [] : (myGamesTarget?.loose ?? importGames);
+    const importsLessons = importGames.some((game) => {
+        if (game.settings.defaultStep || (applyBook && game.emptyPage)) return false;
+        const own = game.settings.mode ?? mode;
+        if (own !== 'inherit') return own === 'lesson';
+        const section = joining.includes(game) ? targetSection : undefined;
+        return (section?.defaultMode ?? outline.settings.defaultMode) === 'lesson';
+    });
 
     const preview = useMemo(() => {
         if (submission) return submission.plan;
         if (reading.kind !== 'games' || !reading.games.length) return;
-        const defaults = { mode, side };
+        const defaults = { mode, side, ...(importsLessons && { defaultStep }) };
         const untitled = t('untitledChapter');
         const destination =
             target === NEW_SECTION
@@ -212,6 +231,8 @@ export function AddChaptersDialog({
         reading,
         mode,
         side,
+        importsLessons,
+        defaultStep,
         t,
         target,
         importName,
@@ -245,7 +266,6 @@ export function AddChaptersDialog({
         : (groups?.reduce((sum, group) => sum + group.games.length, 0) ??
           (reading.kind === 'games' ? reading.games.length : 0));
 
-    const targetSection = outline.sections.find((section) => section.id === target);
     const optionRows: Record<string, (ImportOption | false | undefined)[]> = {
         file: [
             sections && {
@@ -527,6 +547,30 @@ export function AddChaptersDialog({
                             )
                         );
                     })}
+
+                {importsLessons && !submission && (
+                    <FormControl sx={{ mt: 2.5 }}>
+                        <FormLabel id='default-step'>{tSteps('importDefault')}</FormLabel>
+                        <RadioGroup
+                            aria-labelledby='default-step'
+                            aria-describedby='default-step-help'
+                            value={defaultStep}
+                            onChange={(_, kind) => setDefaultStep(kind as StepKind)}
+                        >
+                            {STEP_KINDS.map((kind) => (
+                                <FormControlLabel
+                                    key={kind}
+                                    value={kind}
+                                    control={<Radio size='small' />}
+                                    label={tSteps(`import.${kind}`)}
+                                />
+                            ))}
+                        </RadioGroup>
+                        <FormHelperText id='default-step-help' sx={{ mx: 0 }}>
+                            {tSteps('importHelp')}
+                        </FormHelperText>
+                    </FormControl>
+                )}
 
                 {error?.kind === 'catalogueRequired' &&
                     (catalogue === 'failed' ? (

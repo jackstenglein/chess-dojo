@@ -5235,6 +5235,39 @@
             "wrong": "If the student plays anything else",
             "variation": "Why this move is wrong",
             "unsafeText": "PGN cannot store {token} in this field.",
+            "stepKinds": {
+                "label": "Type de coup",
+                "guided": "Guidé",
+                "question": "Question",
+                "help": {
+                    "guided": "montre le coup et ses commentaires. L’élève le joue ou appuie sur « {continue} ». Il ne compte jamais comme une réponse.",
+                    "question": "demande à l’élève de trouver le coup. Il peut utiliser les indices et reçoit un retour sur ses réponses."
+                },
+                "before": "Commentaire avant le coup",
+                "after": "Commentaire après {move}",
+                "kept": "Ce coup a aussi un indice ou d’autres réponses. L’élève les verra si vous en faites une question.",
+                "several": "Modifier plusieurs coups",
+                "first": "Premier coup",
+                "last": "Dernier coup",
+                "count": "{count, plural, =1 {# coup sera modifié.} other {# coups seront modifiés.}}",
+                "make": {
+                    "guided": "Rendre guidés",
+                    "question": "Poser en questions"
+                },
+                "startHere": "Commencer la leçon ici",
+                "startsHere": "La leçon commence ici.",
+                "skipped": "La leçon passe cette position. Elle commence après {move}.",
+                "earlier": "L’élève passe par cette position. La leçon commence après {move}.",
+                "clickThrough": "Laisser l’élève parcourir les coups précédents",
+                "arrows": "Afficher des flèches pour les coups guidés",
+                "startAtBeginning": "Commencer au début",
+                "importDefault": "Coups de l’élève dans les nouvelles leçons",
+                "import": {
+                    "guided": "Guidé : montrer chaque coup et ses commentaires",
+                    "question": "Question : demander à l’élève de trouver chaque coup"
+                },
+                "importHelp": "Vous pourrez modifier chaque coup plus tard. Les chapitres qui sont déjà des leçons du Reader gardent leur choix."
+            },
             "steps": {
                 "view": "Vue de l’éditeur",
                 "steps": "Positions",
@@ -5770,6 +5803,10 @@
         "lesson": {
             "modeSwitch": "Read or play the lesson",
             "prompt": "Que joueriez-vous ici ?",
+            "start": "Commencer la leçon",
+            "back": "Revenir à la leçon",
+            "startsAfter": "La leçon commence après {move}.",
+            "play": "Jouez {move}",
             "hint": "Hint",
             "hideHint": "Hide hint",
             "alwaysShowHints": "Toujours afficher les indices",
@@ -5780,6 +5817,7 @@
             "resume": "Nous continuons avec {move}.",
             "complete": "Lesson complete",
             "next": "Next chapter",
+            "review": "Revoir la leçon",
             "replay": "Play again",
             "read": "Open in Read"
         },

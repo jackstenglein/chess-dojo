@@ -1,20 +1,85 @@
-import { AltRoute, EmojiEvents, Lightbulb, Visibility } from '@mui/icons-material';
-import { Alert, type AlertColor, AlertTitle, Box, Button, Stack, Typography } from '@mui/material';
+import type { Move } from '@jackstenglein/chess';
+import {
+    AltRoute,
+    CheckCircle,
+    ChevronLeft,
+    ChevronRight,
+    EmojiEvents,
+    Lightbulb,
+    School,
+    Visibility,
+} from '@mui/icons-material';
+import {
+    Alert,
+    type AlertColor,
+    AlertTitle,
+    Box,
+    Button,
+    IconButton,
+    Stack,
+    Typography,
+} from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { ReactNode, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { moveLabel } from './bookview/shared';
-import { LessonEvent, LessonState } from './courseEditor';
+import { LessonEvent, LessonState, LessonStep, readPreface, studentStep } from './courseEditor';
 import { readerTextSx } from './ReaderTextSettings';
+
+/** A position the student has passed. A null move is the first position of the game. */
+export interface LessonPage {
+    move: Move | null;
+    text: string;
+}
+
+/** `current` ends the review where the lesson stopped. */
+export type LessonReviewTarget = 'first' | 'previous' | 'next' | 'current';
 
 export interface LessonControls {
     state: LessonState;
     send: (event: LessonEvent) => void;
+    /** The page under review. The lesson waits in `state` until the review ends. */
+    page?: LessonPage;
+    hasPrevious: boolean;
+    /** Has no effect on answers, progress or the current question. */
+    review: (target: LessonReviewTarget) => void;
 }
 
 /** Space continues the lesson when this board has focus. */
 export const LESSON_BOARD_ID = 'study-lesson-board';
 
-const DIALOGS = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOGS =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-testid="promotion-dialog"]';
+
+/** Elements that use the arrow, Home or End keys themselves. */
+const USES_ARROWS = [
+    'input',
+    'textarea',
+    'select',
+    'audio',
+    'video',
+    '[contenteditable]:not([contenteditable="false"])',
+    ...[
+        'combobox',
+        'grid',
+        'listbox',
+        'menu',
+        'menubar',
+        'radiogroup',
+        'separator',
+        'slider',
+        'spinbutton',
+        'tablist',
+        'textbox',
+        'tree',
+    ].map((role) => `[role="${role}"]`),
+].join();
+
+const REVIEW_KEYS: Partial<Record<string, LessonReviewTarget>> = {
+    ArrowLeft: 'previous',
+    ArrowRight: 'next',
+    Home: 'first',
+    End: 'current',
+};
 
 function isBehindDialog(element: HTMLElement) {
     // MUI modals, including menus, mark the rest of the page as aria-hidden.
@@ -27,7 +92,8 @@ function isBehindDialog(element: HTMLElement) {
     );
 }
 
-type CalloutKind = 'correct' | 'alternative' | 'wrong' | 'complete' | 'hint' | 'solution';
+type CalloutKind =
+    'correct' | 'alternative' | 'wrong' | 'complete' | 'guided' | 'hint' | 'solution';
 
 interface CalloutProps {
     kind: CalloutKind;
@@ -59,6 +125,12 @@ const CALLOUTS: Record<CalloutKind, CalloutStyle> = {
         light: 'info.dark',
         dark: 'info.light',
     },
+    guided: {
+        severity: 'info',
+        icon: <School fontSize='inherit' />,
+        light: 'primary.dark',
+        dark: 'primary.main',
+    },
     hint: {
         severity: 'warning',
         icon: <Lightbulb fontSize='inherit' />,
@@ -75,7 +147,11 @@ const CALLOUTS: Record<CalloutKind, CalloutStyle> = {
 
 const ACTION_HEIGHT = 44;
 
+/** Ignore quick repeat clicks and key presses so they don't skip the next page. */
+const PAGE_MIN_MS = 400;
+
 const actionSx = { color: 'text.secondary' };
+const stepSx = { ...actionSx, width: ACTION_HEIGHT, height: ACTION_HEIGHT };
 
 const keycapSx = {
     display: 'none',
@@ -112,7 +188,7 @@ function Callout({ kind, title, text, note }: CalloutProps) {
                 (kind === 'hint' || kind === 'solution') && { mt: 'auto' },
             ]}
         >
-            <AlertTitle>{title}</AlertTitle>
+            <AlertTitle sx={text || note ? undefined : { mb: 0 }}>{title}</AlertTitle>
             {text && <Typography sx={{ color: 'text.primary' }}>{text}</Typography>}
             {note && (
                 <Typography sx={{ color: 'text.primary', mt: text ? 1 : 0 }}>{note}</Typography>
@@ -124,6 +200,9 @@ function Callout({ kind, title, text, note }: CalloutProps) {
 export function LessonCard({
     state,
     send,
+    page,
+    hasPrevious,
+    review,
     alwaysShowHints,
     onRead,
     onNext,
@@ -133,46 +212,90 @@ export function LessonCard({
     onNext?: () => void;
 }) {
     const t = useTranslations('study');
+    const tBoard = useTranslations('analysisBoard.boardButtons');
     const tSettings = useTranslations('analysisBoard.underboard.settings');
     const scroll = useRef<HTMLDivElement>(null);
     const continueButton = useRef<HTMLButtonElement>(null);
-    const lastClickPhase = useRef<LessonState['phase'] | null>(null);
-    // Text-only chapters have no moves to complete or replay.
-    const played = state.phase === 'complete' && state.lesson.after(null) !== undefined;
-    const text =
-        state.phase === 'wrong'
-            ? state.feedback
-            : state.phase === 'takingBack'
-              ? ''
-              : state.text || (state.phase === 'turn' ? t('lesson.prompt') : '');
+    const lastClickPhase = useRef<LessonState['phase'] | 'review' | null>(null);
+    const shownAt = useRef(0);
+    const { leadIn, start } = state.lesson;
+    // The move that led to the position on the board, unless a callout names it.
+    const reached = page
+        ? page.move
+        : state.phase === 'leadIn'
+          ? leadIn?.steps[state.played - 1]?.expected
+          : state.phase === 'waiting' && !state.answered
+            ? state.after
+            : undefined;
+    // Text-only chapters have no moves to complete, review or replay.
+    const hasMoves = leadIn !== undefined || state.lesson.after(null) !== undefined;
+    const played = state.phase === 'complete' && hasMoves;
+    // After completion the student turns every page freely, past the questions too.
+    const isFreeReview = page !== undefined && state.phase === 'complete';
+    // The preface does not give away the first move.
+    const reviewedStep =
+        isFreeReview && (page.move || !page.text)
+            ? studentStep(state.lesson, page.move)
+            : undefined;
+    const text = page
+        ? page.text || (reviewedStep && !reviewedStep.guided ? t('lesson.prompt') : '')
+        : state.phase === 'wrong'
+          ? state.feedback
+          : state.phase === 'takingBack'
+            ? ''
+            : state.text || (state.phase === 'turn' ? t('lesson.prompt') : '');
     const hintShown =
+        !page &&
         state.phase === 'turn' &&
         (state.hint === 'shown' || (state.hint === 'auto' && alwaysShowHints));
     // Scroll to hints only when the student asks for help.
-    const helpRequested = state.phase === 'turn' && (state.moveShown || state.hint === 'shown');
+    const helpRequested =
+        !page && state.phase === 'turn' && (state.moveShown || state.hint === 'shown');
+    const guidedHelp = ({ expected }: LessonStep): CalloutProps => ({
+        kind: 'guided',
+        title: t('lesson.play', { move: moveLabel(expected) }),
+        text: '',
+    });
     let help: CalloutProps | undefined;
-    if (state.phase === 'turn') {
+    if (page) {
+        if (reviewedStep?.guided) {
+            help = guidedHelp(reviewedStep);
+        } else if (reviewedStep?.texts.hint && alwaysShowHints) {
+            help = { kind: 'hint', title: t('lesson.hint'), text: reviewedStep.texts.hint };
+        }
+    } else if (state.phase === 'turn') {
         const { expected, texts } = state.step;
         if (state.moveShown) {
-            help = { kind: 'solution', title: moveLabel(expected), text: texts.comment };
+            // The move's comment belongs to the position after it.
+            help = { kind: 'solution', title: moveLabel(expected), text: '' };
         } else if (hintShown) {
             help = { kind: 'hint', title: t('lesson.hint'), text: texts.hint };
         }
+    } else if (state.phase === 'guided') {
+        help = guidedHelp(state.step);
     }
-    const result: Omit<CalloutProps, 'text'> | undefined =
-        state.phase === 'wrong' || state.phase === 'takingBack'
-            ? { kind: 'wrong', title: t('solve.wrong') }
-            : state.phase === 'waiting' && state.after
-              ? state.resume
-                  ? {
-                        kind: 'alternative',
-                        title: t('lesson.accepted', { move: moveLabel(state.after) }),
-                        note: t('lesson.resume', { move: moveLabel(state.resume.expected) }),
-                    }
-                  : { kind: 'correct', title: t('solve.correct') }
-              : played
-                ? { kind: 'complete', title: t('lesson.complete') }
-                : undefined;
+    const result: Omit<CalloutProps, 'text'> | undefined = page
+        ? undefined
+        : state.phase === 'wrong' || state.phase === 'takingBack'
+          ? { kind: 'wrong', title: t('solve.wrong') }
+          : state.phase === 'waiting' && state.after && state.answered
+            ? state.resume
+                ? {
+                      kind: 'alternative',
+                      title: t('lesson.accepted', { move: moveLabel(state.after) }),
+                      note: t('lesson.resume', { move: moveLabel(state.resume.expected) }),
+                  }
+                : { kind: 'correct', title: t('solve.correct') }
+            : played
+              ? { kind: 'complete', title: t('lesson.complete') }
+              : undefined;
+    // Identifies the page on screen. Hints and revealed moves belong to the same page.
+    const pageKey = page
+        ? `review ${page.move?.ply ?? 0}`
+        : `${state.phase} ${'step' in state ? state.step.expected.ply : (reached?.ply ?? 0)}`;
+    useLayoutEffect(() => {
+        shownAt.current = performance.now();
+    }, [pageKey]);
     useLayoutEffect(() => {
         const container = scroll.current;
         if (!container) return;
@@ -188,14 +311,43 @@ export function LessonCard({
         // A font size change can move the hint without resizing its container.
         observer.observe(last);
         return () => observer.disconnect();
-    }, [state.phase, text, help?.kind, helpRequested]);
+    }, [pageKey, text, help?.kind, helpRequested]);
+
+    const canStart = !page && state.phase === 'intro' && !!readPreface(state.lesson);
+    const canContinue =
+        canStart ||
+        (!page &&
+            (state.phase === 'leadIn' ||
+                state.phase === 'guided' ||
+                (state.phase === 'waiting' && state.timer === null)));
+    const goOn = () => {
+        // The student has seen the board after their own answer, so Continue can work at once.
+        const isNewPage =
+            state.phase === 'intro' ||
+            state.phase === 'guided' ||
+            (state.phase === 'leadIn' && !!state.text) ||
+            (state.phase === 'waiting' && !state.answered);
+        if (isNewPage && performance.now() - shownAt.current < PAGE_MIN_MS) return;
+        send({ type: state.phase === 'intro' ? 'start' : 'next' });
+    };
+
+    const onReviewKey = useEffectEvent((event: KeyboardEvent, target: LessonReviewTarget) => {
+        event.preventDefault();
+        if (target !== 'next' || page) {
+            review(target);
+        } else if (canContinue && !event.repeat) {
+            // A held key stops where the lesson is waiting.
+            goOn();
+        }
+    });
 
     useEffect(() => {
         // Ignore repeats of the Space press that triggered Continue.
         let handledPress = false;
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== ' ') return;
-            if (!event.repeat) handledPress = false;
+            const reviewTarget = REVIEW_KEYS[event.key];
+            if (event.key !== ' ' && !reviewTarget) return;
+            if (!reviewTarget && !event.repeat) handledPress = false;
             if (
                 !scroll.current ||
                 event.defaultPrevented ||
@@ -204,11 +356,21 @@ export function LessonCard({
                 event.metaKey ||
                 event.altKey ||
                 event.shiftKey ||
-                // Any other focused element keeps its own Space behavior.
-                (event.target !== document.body &&
-                    event.target !== scroll.current &&
-                    event.target !== document.getElementById(LESSON_BOARD_ID)) ||
                 isBehindDialog(scroll.current)
+            ) {
+                return;
+            }
+            if (reviewTarget) {
+                const { target } = event;
+                if (target instanceof Element && target.closest(USES_ARROWS)) return;
+                onReviewKey(event, reviewTarget);
+                return;
+            }
+            if (
+                // Any other focused element keeps its own Space behavior.
+                event.target !== document.body &&
+                event.target !== scroll.current &&
+                event.target !== document.getElementById(LESSON_BOARD_ID)
             ) {
                 return;
             }
@@ -231,9 +393,9 @@ export function LessonCard({
     return (
         <Stack
             data-testid='study-lesson-card'
-            data-status={state.phase}
+            data-status={page ? 'review' : state.phase}
             onClick={() => {
-                lastClickPhase.current = state.phase;
+                lastClickPhase.current = page ? 'review' : state.phase;
             }}
             sx={{ minHeight: 0, flexGrow: 1, ...readerTextSx }}
         >
@@ -252,19 +414,27 @@ export function LessonCard({
                     whiteSpace: 'pre-line',
                 }}
             >
+                {(reached || (page && !text)) && (
+                    <Typography sx={{ fontWeight: 'fontWeightBold' }}>
+                        {reached ? moveLabel(reached) : t('edit.steps.startingPosition')}
+                    </Typography>
+                )}
                 {result ? (
                     <Callout {...result} text={text} />
                 ) : (
                     text && <Typography>{text}</Typography>
                 )}
                 {help && <Callout {...help} />}
+                {!page && leadIn && start && (state.phase === 'leadIn' || canStart) && (
+                    <Typography color='text.secondary'>
+                        {t('lesson.startsAfter', { move: moveLabel(start) })}
+                    </Typography>
+                )}
             </Stack>
             <Stack
                 direction='row'
-                data-testid='study-lesson-actions'
                 sx={{
                     flexShrink: 0,
-                    flexWrap: 'wrap',
                     alignItems: 'center',
                     gap: 0.5,
                     px: 1,
@@ -275,68 +445,140 @@ export function LessonCard({
                     '& .MuiButton-root': { minHeight: ACTION_HEIGHT },
                 }}
             >
-                {/* Separate buttons prevent focus from jumping to Show the move. */}
-                {state.phase === 'turn' && (
-                    <>
-                        <Button
-                            color='inherit'
-                            aria-expanded={state.moveShown}
-                            onClick={(event) => {
-                                const doubleClickBeganBeforeTurn =
-                                    event.detail > 1 && lastClickPhase.current !== 'turn';
-                                if (!doubleClickBeganBeforeTurn) send({ type: 'showMove' });
-                            }}
-                            sx={actionSx}
-                        >
-                            {state.moveShown ? t('lesson.hideMove') : t('lesson.showMove')}
-                        </Button>
-                        {state.hint !== 'none' && (
+                <Stack
+                    direction='row'
+                    data-testid='study-lesson-actions'
+                    sx={{ flexGrow: 1, flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}
+                >
+                    {/* Separate buttons prevent focus from jumping to Show the move. */}
+                    {!page && state.phase === 'turn' && (
+                        <>
                             <Button
                                 color='inherit'
-                                aria-expanded={hintShown}
-                                onClick={() =>
-                                    send({ type: 'hint', choice: hintShown ? 'hidden' : 'shown' })
-                                }
-                                sx={{ ...actionSx, ml: 'auto' }}
+                                aria-expanded={state.moveShown}
+                                onClick={(event) => {
+                                    const doubleClickBeganBeforeTurn =
+                                        event.detail > 1 && lastClickPhase.current !== 'turn';
+                                    if (!doubleClickBeganBeforeTurn) send({ type: 'showMove' });
+                                }}
+                                sx={actionSx}
                             >
-                                {hintShown ? t('lesson.hideHint') : t('lesson.hint')}
+                                {state.moveShown ? t('lesson.hideMove') : t('lesson.showMove')}
                             </Button>
-                        )}
-                    </>
-                )}
-                {state.phase === 'wrong' && (
-                    <Button color='inherit' onClick={() => send({ type: 'retry' })} sx={actionSx}>
-                        {t('lesson.retry')}
-                    </Button>
-                )}
-                {state.phase === 'waiting' && state.timer === null && (
-                    <Button
-                        ref={continueButton}
-                        color='inherit'
-                        aria-keyshortcuts='Space'
-                        onClick={() => send({ type: 'next' })}
-                        sx={actionSx}
-                    >
-                        {t('overview.continue')}
-                        <Box component='kbd' aria-hidden='true' sx={keycapSx}>
-                            {tSettings('keySpace')}
-                        </Box>
-                    </Button>
-                )}
-                {state.phase === 'complete' && (
-                    <>
-                        {onNext && (
-                            <Button variant='contained' onClick={onNext}>
-                                {t('lesson.next')}
-                            </Button>
-                        )}
-                        {played && (
-                            <Button onClick={() => send({ type: 'reset' })}>
+                            {state.hint !== 'none' && (
+                                <Button
+                                    color='inherit'
+                                    aria-expanded={hintShown}
+                                    onClick={() =>
+                                        send({
+                                            type: 'hint',
+                                            choice: hintShown ? 'hidden' : 'shown',
+                                        })
+                                    }
+                                    sx={{ ...actionSx, ml: 'auto' }}
+                                >
+                                    {hintShown ? t('lesson.hideHint') : t('lesson.hint')}
+                                </Button>
+                            )}
+                        </>
+                    )}
+                    {!page && state.phase === 'wrong' && (
+                        <Button
+                            color='inherit'
+                            onClick={() => send({ type: 'retry' })}
+                            sx={actionSx}
+                        >
+                            {t('lesson.retry')}
+                        </Button>
+                    )}
+                    {isFreeReview && (
+                        <>
+                            <Stack
+                                direction='row'
+                                data-testid='study-lesson-completed'
+                                sx={{ typography: 'body2', alignItems: 'center', gap: 0.5, px: 1 }}
+                            >
+                                <CheckCircle color='success' fontSize='small' />
+                                {t('session.completed')}
+                            </Stack>
+                            <Button
+                                color='inherit'
+                                onClick={(event) => {
+                                    const doubleClickBeganBeforeReview =
+                                        event.detail > 1 && lastClickPhase.current !== 'review';
+                                    if (!doubleClickBeganBeforeReview) send({ type: 'reset' });
+                                }}
+                                sx={actionSx}
+                            >
                                 {t('lesson.replay')}
                             </Button>
-                        )}
-                        {onRead && <Button onClick={onRead}>{t('lesson.read')}</Button>}
-                    </>
+                        </>
+                    )}
+                    {((page && !isFreeReview) || canContinue) && (
+                        <Button
+                            ref={continueButton}
+                            variant={canStart ? 'contained' : 'text'}
+                            color={canStart ? 'primary' : 'inherit'}
+                            aria-keyshortcuts='Space'
+                            onClick={page ? () => review('current') : goOn}
+                            sx={canStart ? undefined : actionSx}
+                        >
+                            {page
+                                ? t('lesson.back')
+                                : canStart
+                                  ? t('lesson.start')
+                                  : t('overview.continue')}
+                            <Box component='kbd' aria-hidden='true' sx={keycapSx}>
+                                {tSettings('keySpace')}
+                            </Box>
+                        </Button>
+                    )}
+                    {!page && state.phase === 'complete' && (
+                        <>
+                            {onNext && (
+                                <Button variant='contained' onClick={onNext}>
+                                    {t('lesson.next')}
+                                </Button>
+                            )}
+                            {played && (
+                                <>
+                                    <Button onClick={() => review('first')}>
+                                        {t('lesson.review')}
+                                    </Button>
+                                    <Button onClick={() => send({ type: 'reset' })}>
+                                        {t('lesson.replay')}
+                                    </Button>
+                                </>
+                            )}
+                            {!played && onRead && (
+                                <Button onClick={onRead}>{t('lesson.read')}</Button>
+                            )}
+                        </>
+                    )}
+                </Stack>
+                {hasMoves && (
+                    <Stack direction='row' sx={{ flexShrink: 0, alignSelf: 'flex-end' }}>
+                        <IconButton
+                            aria-label={tBoard('previousMove')}
+                            aria-keyshortcuts='ArrowLeft'
+                            disabled={!hasPrevious}
+                            onClick={() => review('previous')}
+                            sx={stepSx}
+                        >
+                            <ChevronLeft />
+                        </IconButton>
+                        <IconButton
+                            // With nothing else to continue, Space turns the page.
+                            ref={isFreeReview ? continueButton : undefined}
+                            aria-label={tBoard('nextMove')}
+                            aria-keyshortcuts={isFreeReview ? 'ArrowRight Space' : 'ArrowRight'}
+                            disabled={!page && !canContinue}
+                            onClick={page ? () => review('next') : goOn}
+                            sx={stepSx}
+                        >
+                            <ChevronRight />
+                        </IconButton>
+                    </Stack>
                 )}
             </Stack>
         </Stack>

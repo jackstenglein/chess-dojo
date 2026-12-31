@@ -26,7 +26,11 @@ function Dialog({ editor }: { editor: CourseEditor }) {
     );
 }
 
-function openDialog(sectionNames = ['First', 'Last'], family: 'personal' | 'dojo' = 'personal') {
+function openDialog(
+    sectionNames = ['First', 'Last'],
+    family: 'personal' | 'dojo' = 'personal',
+    prepare?: (editor: CourseEditor) => void,
+) {
     const member = user({ username: 'student', isAdmin: family === 'dojo' });
     const server = createFakeCourseServer();
     const result = newCourse(
@@ -39,6 +43,7 @@ function openDialog(sectionNames = ['First', 'Last'], family: 'personal' | 'dojo
         const created = editor.apply({ type: 'addSection', name });
         if (!created.ok) throw new Error(created.error.kind);
     }
+    prepare?.(editor);
     vi.spyOn(editor, 'listImportCourses').mockResolvedValue({ kind: 'ok', courses: [] });
     const preview = vi.spyOn(editor, 'previewImport');
     renderWithIntl(<Dialog editor={editor} />);
@@ -180,6 +185,7 @@ describe('Import preview', () => {
         expect(preview.mock.lastCall?.[1]).toEqual({
             mode: 'lesson',
             side: 'black',
+            defaultStep: 'guided',
             emptyPagesAsBook: false,
         });
         toggle();
@@ -285,5 +291,80 @@ describe('Import preview', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(
             'The course changed. Review the updated preview and confirm again.',
         );
+    });
+});
+
+describe('Student moves in imported lessons', () => {
+    const choice = (name: RegExp) => screen.getByRole('radio', { name });
+    const paste = (value: string) =>
+        fireEvent.change(screen.getByRole('textbox', { name: 'PGN' }), { target: { value } });
+    const imported = (editor: CourseEditor) =>
+        editor.getState().outline.sections.at(-1)?.items.at(-1)?.settings;
+    const add = async () =>
+        fireEvent.click(await screen.findByRole('button', { name: 'Add 1 chapter' }));
+
+    it('lets the author switch from Guided to Question before importing a lesson', async () => {
+        const { editor } = openDialog();
+        paste('1. e4 {Center. [%cal Ge2e4]} e5 *');
+        await screen.findByText('1 game read.');
+        expect(screen.queryByRole('radio')).toBeNull();
+        toggle();
+        choose('Mode', 'Lesson');
+        expect(choice(/^Guided/)).toBeChecked();
+        fireEvent.click(choice(/^Question/));
+        toggle();
+        expect(choice(/^Question/)).toBeChecked();
+        await add();
+        await waitFor(() => expect(imported(editor)?.defaultStep).toBe('question'));
+    });
+
+    it('shows the move type when the section defaults to Lesson mode', async () => {
+        openDialog(undefined, undefined, (editor) => {
+            const [first] = editor.getState().outline.sections;
+            editor.apply({
+                type: 'addItems',
+                to: { section: first.id },
+                games: [{ pgn: '1. c4 *', settings: {} }],
+                untitled: 'Chapter',
+            });
+            editor.apply({
+                type: 'setSectionSettings',
+                section: first.id,
+                settings: { defaultMode: 'lesson' },
+            });
+        });
+        paste('1. e4 e5 *');
+        await screen.findByText('1 game read.');
+        expect(screen.queryByRole('radio')).toBeNull();
+        toggle();
+        choose('Add to', 'First');
+        toggle();
+        expect(choice(/^Guided/)).toBeChecked();
+    });
+
+    it('defaults to Guided only for new lessons in a mixed import', async () => {
+        const { editor } = openDialog();
+        paste('[StudyDefaultStep "question"]\n\n1. d4 *\n\n[Event "New"]\n\n1. e4 e5 *');
+        toggle();
+        choose('Mode', 'Lesson');
+        expect(choice(/^Guided/)).toBeChecked();
+        fireEvent.click(await screen.findByRole('button', { name: 'Add 2 chapters' }));
+        await waitFor(() =>
+            expect(
+                editor
+                    .getState()
+                    .outline.sections.at(-1)
+                    ?.items.map((item) => item.settings.defaultStep),
+            ).toEqual(['question', 'guided']),
+        );
+    });
+
+    it('preserves questions in older Reader lessons', async () => {
+        const { editor } = openDialog();
+        paste('[StudyMode "lesson"]\n[StudySide "white"]\n\n1. e4 {[%dojoHint Pawn]} e5 *');
+        await screen.findByText('1 game read.');
+        expect(screen.queryByRole('radio')).toBeNull();
+        await add();
+        await waitFor(() => expect(imported(editor)?.defaultStep).toBe('question'));
     });
 });

@@ -5235,6 +5235,39 @@
             "wrong": "If the student plays anything else",
             "variation": "Why this move is wrong",
             "unsafeText": "PGN cannot store {token} in this field.",
+            "stepKinds": {
+                "label": "Tipo de lance",
+                "guided": "Guiado",
+                "question": "Pergunta",
+                "help": {
+                    "guided": "mostra o lance e os comentários. O aluno joga o lance ou clica em “{continue}”. Ele nunca conta como resposta.",
+                    "question": "pede que o aluno encontre o lance. Ele pode usar dicas e recebe feedback sobre as respostas."
+                },
+                "before": "Comentário antes do lance",
+                "after": "Comentário depois de {move}",
+                "kept": "Este lance também tem uma dica ou outras respostas. O aluno as verá se você o transformar em pergunta.",
+                "several": "Alterar vários lances",
+                "first": "Primeiro lance",
+                "last": "Último lance",
+                "count": "{count, plural, =1 {Isto altera # lance.} other {Isto altera # lances.}}",
+                "make": {
+                    "guided": "Tornar guiados",
+                    "question": "Tornar perguntas"
+                },
+                "startHere": "Começar a lição aqui",
+                "startsHere": "A lição começa aqui.",
+                "skipped": "A lição pula esta posição. Ela começa depois de {move}.",
+                "earlier": "O aluno passa por esta posição. A lição começa depois de {move}.",
+                "clickThrough": "Permitir que o aluno percorra os lances anteriores",
+                "arrows": "Mostrar setas nos lances guiados",
+                "startAtBeginning": "Começar do início",
+                "importDefault": "Lances do aluno em lições novas",
+                "import": {
+                    "guided": "Guiado: mostrar cada lance e os comentários",
+                    "question": "Pergunta: pedir que o aluno encontre cada lance"
+                },
+                "importHelp": "Você pode alterar qualquer lance depois. Capítulos que já são lições do Reader mantêm a própria escolha."
+            },
             "steps": {
                 "view": "Visualização do editor",
                 "steps": "Posições",
@@ -5770,6 +5803,10 @@
         "lesson": {
             "modeSwitch": "Read or play the lesson",
             "prompt": "O que você jogaria aqui?",
+            "start": "Começar a lição",
+            "back": "Voltar à lição",
+            "startsAfter": "A lição começa depois de {move}.",
+            "play": "Jogue {move}",
             "hint": "Hint",
             "hideHint": "Hide hint",
             "alwaysShowHints": "Mostrar sempre as dicas",
@@ -5780,6 +5817,7 @@
             "resume": "Vamos continuar com {move}.",
             "complete": "Lesson complete",
             "next": "Next chapter",
+            "review": "Rever a lição",
             "replay": "Play again",
             "read": "Open in Read"
         },

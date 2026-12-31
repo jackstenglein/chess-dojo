@@ -18,12 +18,14 @@ describe('the public course editor API', () => {
             'MILESTONE_TEXT_LIMIT',
             'OFFERED_MODES',
             'SECTION_DESCRIPTION_LIMIT',
+            'STEP_KINDS',
             'automaticMode',
             'blankGame',
             'canCreateCourse',
             'canEditCourse',
             'canShowMyCourses',
             'chapterModes',
+            'completedLessonState',
             'courseStore',
             'deleteCourse',
             'initialLessonState',
@@ -38,8 +40,11 @@ describe('the public course editor API', () => {
             'readLesson',
             'readMoveTexts',
             'readPgnImport',
+            'readPreface',
             'reduceLesson',
             'resolvePlan',
+            'sameMove',
+            'studentStep',
         ]);
     });
 

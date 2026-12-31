@@ -6,6 +6,7 @@ import {
     readItemFacts,
     readPgnImport,
     writeIntro,
+    writeLessonStart,
     writeMoveTexts,
     writeTags,
 } from './itemPgn';
@@ -113,6 +114,66 @@ function walk(lesson: ReturnType<typeof readLesson>) {
     }
     return steps;
 }
+
+describe('guided moves', () => {
+    const pgn = '1. e4 {[%cal Ge2e4]} e5 2. Nf3 {[%dojoStep question]} Nc6 3. Bb5 a6 *';
+    const guided = (source: string, plan: ItemPlan) =>
+        walk(readLesson(game(source), plan)).flatMap((step) =>
+            step.guided ? [step.expected.san] : [],
+        );
+    const withDefault = `[StudyDefaultStep "guided"]\n\n${pgn}`;
+
+    it('lets individual moves override the chapter default', () => {
+        expect(guided(withDefault, WHITE)).toEqual(['e4', 'Bb5']);
+        expect(guided(withDefault, BLACK)).toEqual(['e5', 'Nc6', 'a6']);
+        expect(guided(pgn.replace('question', 'guided'), WHITE)).toEqual(['Nf3']);
+    });
+
+    it('treats older lessons as questions even when a move has arrows', () => {
+        expect(guided(pgn, WHITE)).toEqual([]);
+        expect(guided(pgn, BLACK)).toEqual([]);
+    });
+
+    it('applies only in Lesson mode', () => {
+        expect(guided(withDefault, { mode: 'memorize', side: 'white' })).toEqual([]);
+        expect(guided(withDefault, { mode: 'solve', side: 'white' })).toEqual([]);
+    });
+});
+
+describe('a lesson that starts mid-game', () => {
+    function startAt(ply: number, plan = WHITE, skipEarlier = false) {
+        const chess = game('{Game intro} 1. e4 e5 {Now the lesson} 2. Nf3 Nc6 *');
+        writeLessonStart(chess, chess.history()[ply], skipEarlier);
+        return readLesson(game(render(chess)), plan);
+    }
+
+    it('begins after the chosen move with the comment on that position', () => {
+        const lesson = startAt(1);
+        expect(lesson.start?.san).toBe('e5');
+        expect(lesson.intro).toBe('Now the lesson');
+        expect(walk(lesson).map((step) => step.expected.san)).toEqual(['Nf3', 'Nc6']);
+    });
+
+    it('leads in with the game intro and the earlier moves unless the author skips them', () => {
+        const { leadIn } = startAt(1);
+        expect(leadIn?.intro).toBe('Game intro');
+        expect(leadIn?.steps.map((step) => step.expected.san)).toEqual(['e4', 'e5']);
+        expect(startAt(1, WHITE, true).leadIn).toBeUndefined();
+        expect(readLesson(game('1. e4 e5 *'), WHITE).leadIn).toBeUndefined();
+    });
+
+    it('has an empty intro when the position has no comment', () => {
+        expect(startAt(0, BLACK).intro).toBe('');
+    });
+
+    it('plays from the beginning in Memorize mode', () => {
+        const lesson = startAt(1, { mode: 'memorize', side: 'white' });
+        expect(lesson.start).toBeNull();
+        expect(lesson.leadIn).toBeUndefined();
+        expect(lesson.intro).toBe('Game intro');
+        expect(walk(lesson)).toHaveLength(4);
+    });
+});
 
 describe('following the main line', () => {
     const chess = game('1. e4 e5 (1... c5 2. Nf3) 2. Nf3 Nc6 *');

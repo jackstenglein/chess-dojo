@@ -30,6 +30,10 @@ export type { OfferedMode } from '@jackstenglein/chess-dojo-common/src/database/
 
 export type Side = 'white' | 'black';
 
+/** Guided moves show the answer. Questions ask students to find it. */
+export const STEP_KINDS = ['guided', 'question'] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+
 export interface ItemSettings {
     /** For `inherit`, use the section default, then the course default, then the position. */
     mode: ItemMode | 'inherit';
@@ -42,6 +46,10 @@ export interface ItemSettings {
      * group practice modes together.
      */
     offeredModes?: OfferedMode[];
+    /** Default for unmarked student moves. Older lessons default to questions. */
+    defaultStep?: StepKind;
+    /** Draw an arrow for each guided move. Off by default. */
+    guidedArrows?: boolean;
 }
 
 /** A working copy keeps the course item's plan even when a member adds annotations. */
@@ -146,6 +154,8 @@ export interface MoveTexts {
      * the mark.
      */
     accepted?: boolean;
+    /** Overrides the chapter's `defaultStep` for this move. */
+    step?: StepKind;
 }
 
 /** The first available module ID identifies the stored chapter across reloads. */
@@ -273,7 +283,7 @@ export type EditOp =
           type: 'addItems';
           to: Placement;
           games: NewGame[];
-          /** Use the dialog's mode and side when the game omits them. */
+          /** Use the dialog's choices when the game omits them. */
           defaults?: Partial<ItemSettings>;
           /** Append the item's number to this label when a title is missing. */
           untitled: string;

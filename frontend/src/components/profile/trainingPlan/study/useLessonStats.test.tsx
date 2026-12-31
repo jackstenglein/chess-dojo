@@ -44,7 +44,7 @@ vi.mock('@/board/Board', async (importOriginal) => ({
         onMove: onMoveFunc;
     }) {
         useEffect(() => {
-            const board = { set: vi.fn() } as unknown as BoardApi;
+            const board = { set: vi.fn(), cancelMove: vi.fn() } as unknown as BoardApi;
             const chess = new Chess();
             mocks.play = (orig, dest) => onMove(board, chess, { orig, dest } as PrimitiveMove);
             onInitialize(board, chess, { current: null });
@@ -74,16 +74,19 @@ afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
     localStorage.clear();
+    sessionStorage.clear();
 });
 
-const pageHide = () => window.dispatchEvent(new Event('pagehide'));
 const answer = (move: string) => ({ move, kind: 'right' });
 
 describe('useLessonStats', () => {
     const accepting = () => vi.fn<typeof postLessonReport>().mockResolvedValue(undefined);
     function mount(post = accepting()) {
         const pgn = '1. e4 {[%dojoHint Advance] Central.} e5 2. Nf3 *';
-        const rendered = renderHook(() => useLessonStats(SOURCE, post), { wrapper: StrictMode });
+        const stats = { current: { asked: [] } };
+        const rendered = renderHook(() => useLessonStats(SOURCE, stats, post), {
+            wrapper: StrictMode,
+        });
         let state: LessonState = initialLessonState(
             readLesson(new Chess({ pgn }), { mode: 'lesson', side: 'white' }),
         );
@@ -96,40 +99,12 @@ describe('useLessonStats', () => {
         return { ...rendered, post, send };
     }
 
-    it('does not mistake the StrictMode remount for leaving', () => {
-        const { post, send, unmount } = mount();
+    it('sends nothing about an open question when the student leaves', () => {
+        const { post, unmount } = mount();
+        window.dispatchEvent(new Event('pagehide'));
+        unmount();
         vi.runAllTimers();
         expect(post).not.toHaveBeenCalled();
-        send({ type: 'move', move: { from: 'e2', to: 'e4' } });
-        expect(post).toHaveBeenCalledTimes(1);
-        unmount();
-        vi.runAllTimers();
-        expect(post).toHaveBeenCalledTimes(1);
-    });
-
-    it('reports an open question once when the board unmounts', () => {
-        const { post, unmount } = mount();
-        unmount();
-        vi.runAllTimers();
-        pageHide();
-        expect(post).toHaveBeenCalledExactlyOnceWith(
-            SOURCE.course,
-            {
-                id: expect.any(String) as string,
-                item: SOURCE.item,
-                turn: { path: '', wrong: [], hint: 'auto' },
-            },
-            { keepalive: false },
-        );
-    });
-
-    it('keeps the request alive when the page unloads', () => {
-        const { post, unmount } = mount();
-        pageHide();
-        expect(post.mock.lastCall?.[2]).toEqual({ keepalive: true });
-        unmount();
-        vi.runAllTimers();
-        expect(post).toHaveBeenCalledTimes(1);
     });
 
     it("follows the reader's stored hint setting from the first turn", () => {
@@ -157,22 +132,19 @@ describe('useLessonStats', () => {
 
     it.each(['', 'false'])('sends nothing while the flag is "%s"', (flag) => {
         vi.stubEnv('NEXT_PUBLIC_LESSON_STATS_ENABLED', flag);
-        const { post, send, unmount } = mount();
+        const { post, send } = mount();
         send({ type: 'move', move: { from: 'e2', to: 'e4' } });
-        pageHide();
-        unmount();
-        vi.runAllTimers();
         expect(post).not.toHaveBeenCalled();
     });
 
     it('sends nothing without a course item', () => {
         const post = accepting();
-        const { result, unmount } = renderHook(() => useLessonStats(undefined, post));
+        const stats = { current: { asked: [] } };
+        const { result } = renderHook(() => useLessonStats(undefined, stats, post));
         const lesson = readLesson(new Chess({ pgn: '1. e4 *' }), { mode: 'lesson', side: 'white' });
-        const state = initialLessonState(lesson);
-        result.current(state, { type: 'start' }, reduceLesson(state, { type: 'start' }));
-        unmount();
-        vi.runAllTimers();
+        const { state } = reduceLesson(initialLessonState(lesson), { type: 'start' });
+        const event: LessonEvent = { type: 'move', move: { from: 'e2', to: 'e4' } };
+        result.current(state, event, reduceLesson(state, event));
         expect(post).not.toHaveBeenCalled();
     });
 });
@@ -191,29 +163,46 @@ describe('LessonBoard', () => {
             disableExport: true,
         };
         const onComplete = vi.fn();
-        const rendered = render(
+        const inLesson = (
             <StrictMode>
                 <LessonBoard
                     board={board}
+                    progressKey='student k1'
                     onComplete={onComplete}
                     statsSource={statsSource}
-                    panel={({ state, send }) => (
-                        <button data-phase={state.phase} onClick={() => send({ type: 'retry' })}>
-                            Try again
-                        </button>
+                    panel={({ state, send, review }) => (
+                        <>
+                            <button
+                                data-phase={state.phase}
+                                onClick={() => send({ type: 'retry' })}
+                            >
+                                Try again
+                            </button>
+                            <button onClick={() => review('first')}>First</button>
+                            <button onClick={() => review('next')}>Next</button>
+                        </>
                     )}
                 />
-            </StrictMode>,
+            </StrictMode>
         );
-        return { ...rendered, onComplete };
+        const rendered = render(inLesson);
+        const visitRead = () => {
+            rendered.rerender(<StrictMode />);
+            act(() => {
+                vi.advanceTimersByTime(1000);
+            });
+            rendered.rerender(inLesson);
+        };
+        return { ...rendered, onComplete, visitRead };
     }
     const move = (orig: string, dest: string) => act(() => mocks.play(orig, dest));
-    const phase = () => screen.getByRole('button').dataset.phase;
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const phase = () => screen.getByRole('button', { name: 'Try again' }).dataset.phase;
     /** Play the lesson with one wrong move and some moves the player ignores. */
     function playThrough() {
         move('d2', 'd4');
         move('c2', 'c4');
-        fireEvent.click(screen.getByRole('button'));
+        click('Try again');
         move('e2', 'e4');
         move('g1', 'f3');
         act(() => {
@@ -240,6 +229,70 @@ describe('LessonBoard', () => {
                 { id: expect.any(String) as string, item: 'm1/0', ...report },
             ]),
         );
+    });
+
+    it('reports the same answers when the student reviews earlier positions', () => {
+        const { onComplete, unmount } = mount(SOURCE);
+        const reviewAll = () => {
+            click('First');
+            move('d2', 'd4');
+            for (let ply = 0; ply < 4; ply++) click('Next');
+        };
+        move('d2', 'd4');
+        // There is nothing before the first question, so this only takes the move back.
+        click('First');
+        move('e2', 'e4');
+        reviewAll();
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
+        reviewAll();
+        move('g1', 'f3');
+        reviewAll();
+        unmount();
+        vi.runAllTimers();
+        expect(onComplete).toHaveBeenCalledTimes(1);
+        expect(mocks.post.mock.calls.map(([, body]) => body as unknown)).toEqual([
+            expect.objectContaining({
+                turn: { path: '', wrong: ['d2d4'], answer: answer('e2e4') },
+            }),
+            expect.objectContaining({
+                turn: { path: 'e2e4 e7e5', wrong: [], answer: answer('g1f3') },
+                completed: true,
+            }),
+        ]);
+    });
+
+    it('reports the same answers when the student uses another mode during the lesson', () => {
+        const { onComplete, unmount, visitRead } = mount(SOURCE);
+        visitRead();
+        move('d2', 'd4');
+        visitRead();
+        expect(phase()).toBe('wrong');
+        click('Try again');
+        move('e2', 'e4');
+        visitRead();
+        expect(phase()).toBe('waiting');
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
+        expect(phase()).toBe('turn');
+        visitRead();
+        move('g1', 'f3');
+        visitRead();
+        expect(phase()).toBe('complete');
+        unmount();
+        vi.runAllTimers();
+        expect(onComplete).toHaveBeenCalledTimes(1);
+        expect(mocks.post.mock.calls.map(([, body]) => body as unknown)).toEqual([
+            expect.objectContaining({
+                turn: { path: '', wrong: ['d2d4'], answer: answer('e2e4') },
+            }),
+            expect.objectContaining({
+                turn: { path: 'e2e4 e7e5', wrong: [], answer: answer('g1f3') },
+                completed: true,
+            }),
+        ]);
     });
 
     it('completes the lesson when reports fail', () => {

@@ -5235,6 +5235,39 @@
             "wrong": "[T] If the student plays anything else",
             "variation": "[T] Why this move is wrong",
             "unsafeText": "[T] PGN cannot store {token} in this field.",
+            "stepKinds": {
+                "label": "[T] Move type",
+                "guided": "[T] Guided",
+                "question": "[T] Question",
+                "help": {
+                    "guided": "[T] shows the move and its comments. Students can play the move or press {continue}. The move is unscored.",
+                    "question": "[T] asks students to find the move. They can use hints and get feedback on their answers."
+                },
+                "before": "[T] Comment before the move",
+                "after": "[T] Comment after {move}",
+                "kept": "[T] This move also has a hint or other answers. Students see them if you make it a question.",
+                "several": "[T] Change several moves",
+                "first": "[T] First move",
+                "last": "[T] Last move",
+                "count": "[T] {count, plural, =1 {This changes # move.} other {This changes # moves.}}",
+                "make": {
+                    "guided": "[T] Make guided",
+                    "question": "[T] Make questions"
+                },
+                "startHere": "[T] Start lesson here",
+                "startsHere": "[T] The lesson starts here.",
+                "skipped": "[T] The lesson skips this position. It starts after {move}.",
+                "earlier": "[T] Students click through this position. The lesson starts after {move}.",
+                "clickThrough": "[T] Let students click through the earlier moves",
+                "arrows": "[T] Show arrows for guided moves",
+                "startAtBeginning": "[T] Start from the beginning",
+                "importDefault": "[T] Student's moves in new lessons",
+                "import": {
+                    "guided": "[T] Guided: show each move and its comments",
+                    "question": "[T] Question: ask students to find each move"
+                },
+                "importHelp": "[T] You can change any move later. Chapters that are already Reader lessons keep their own choice."
+            },
             "steps": {
                 "view": "[T] Editor view",
                 "steps": "[T] Positions",
@@ -5770,6 +5803,10 @@
         "lesson": {
             "modeSwitch": "[T] Read or play the lesson",
             "prompt": "[T] What would you play here?",
+            "start": "[T] Start lesson",
+            "back": "[T] Back to lesson",
+            "startsAfter": "[T] The lesson starts after {move}.",
+            "play": "[T] Play {move}",
             "hint": "[T] Hint",
             "hideHint": "[T] Hide hint",
             "alwaysShowHints": "[T] Always show hints",
@@ -5780,6 +5817,7 @@
             "resume": "[T] The lesson continues with {move}.",
             "complete": "[T] Lesson complete",
             "next": "[T] Next chapter",
+            "review": "[T] Review lesson",
             "replay": "[T] Play again",
             "read": "[T] Open in Read"
         },

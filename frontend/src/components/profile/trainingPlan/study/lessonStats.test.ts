@@ -12,7 +12,7 @@ import {
     reduceLesson,
     Side,
 } from './courseEditor';
-import { createLessonStats, lessonStatsSource } from './lessonStats';
+import { createLessonStats, lessonStatsSource, LessonStatsState } from './lessonStats';
 
 const ITEM = 'm1/0';
 
@@ -27,15 +27,14 @@ function play(
     { side = 'white', alwaysShowHints = true }: { side?: Side; alwaysShowHints?: boolean } = {},
 ) {
     const lesson = readLesson(new Chess({ pgn }), { mode: 'lesson', side });
-    const sent: { report: LessonReport; unloading: boolean }[] = [];
-    const stats = createLessonStats(ITEM, (report, unloading) => {
-        sent.push({ report, unloading });
-    });
+    const sent: { report: LessonReport }[] = [];
+    let saved: LessonStatsState = { asked: [] };
     const settings = { alwaysShowHints };
     let state: LessonState = initialLessonState(lesson);
     function send(event: LessonEvent) {
         const result = reduceLesson(state, event);
-        stats.observe(state, event, result, settings.alwaysShowHints);
+        const observe = createLessonStats(ITEM, saved, (report) => sent.push({ report }));
+        observe(state, event, result, settings.alwaysShowHints);
         state = result.state;
     }
     send({ type: 'start' });
@@ -49,7 +48,10 @@ function play(
                 send({ type: 'timeout', token: state.timer });
             }
         },
-        leave: (unloading = false) => stats.leave(settings.alwaysShowHints, unloading),
+        /** Continue from the saved state, as after a reload. */
+        reload() {
+            saved = JSON.parse(JSON.stringify(saved)) as LessonStatsState;
+        },
         /** Omit random report IDs so tests can compare the remaining fields. */
         reports: () =>
             sent.map(({ report: { turn, completed } }) => ({
@@ -142,7 +144,6 @@ describe('questions', () => {
 
     it('reports nothing for a chapter without moves', () => {
         const p = play('{Welcome} *');
-        p.leave();
         expect(p.sent).toEqual([]);
     });
 });
@@ -163,6 +164,7 @@ describe('an accepted alternative', () => {
         // The student no longer has to find the expected move.
         p.move('e2e4');
         p.send(next);
+        p.send(next);
         expect(p.reports()).toEqual([first]);
         p.move('g1f3');
         expect(p.reports()).toEqual([
@@ -181,14 +183,12 @@ describe('an accepted alternative', () => {
         p.send({ type: 'reset' });
         p.move('d2d4');
         p.send(next);
-        p.leave();
         expect(p.sent).toHaveLength(2);
     });
 
     it('leaves the lesson incomplete if the reader never continues', () => {
         const p = play('1. e4 (1. d4 {[%dojoAccept 1]}) *');
         p.move('d2d4');
-        p.leave();
         expect(p.reports()).toEqual([{ turn: { path: '', wrong: [], answer: accepted('d2d4') } }]);
     });
 });
@@ -247,43 +247,26 @@ describe('help', () => {
     });
 });
 
-describe('leaving', () => {
+describe('a restored attempt', () => {
     const pgn = '1. e4 {Central.} e5 2. Nf3 *';
 
-    it('reports the open question without an answer, and only once', () => {
+    it('keeps wrong moves with the answer and repeats no report', () => {
         const p = play(pgn);
         p.move('d2d4');
-        p.leave(true);
-        p.leave();
-        expect(p.sent.map(({ unloading }) => unloading)).toEqual([true]);
-        expect(p.reports()).toEqual([{ turn: { path: '', wrong: ['d2d4'] } }]);
-    });
-
-    it('reports a question the reader never tried', () => {
-        const p = play(pgn);
-        p.leave();
-        expect(p.reports()).toEqual([{ turn: { path: '', wrong: [] } }]);
-    });
-
-    it('reports nothing between questions or after the end', () => {
-        const p = play(pgn);
+        p.reload();
+        expect(p.sent).toEqual([]);
+        p.wait();
         p.move('e2e4');
-        p.leave();
-        expect(p.sent).toHaveLength(1);
+        p.reload();
         p.send({ type: 'next' });
         p.move('g1f3');
-        p.leave();
-        expect(p.sent).toHaveLength(2);
-    });
-
-    it('does not report a question again after the page returns from the back/forward cache', () => {
-        const p = play(pgn);
-        p.leave(true);
+        p.reload();
+        p.send({ type: 'reset' });
         p.move('e2e4');
         p.send({ type: 'next' });
         p.move('g1f3');
         expect(p.reports()).toEqual([
-            { turn: { path: '', wrong: [] } },
+            { turn: { path: '', wrong: ['d2d4'], answer: right('e2e4') } },
             { turn: { path: 'e2e4 e7e5', wrong: [], answer: right('g1f3') }, completed: true },
         ]);
     });
@@ -300,11 +283,41 @@ describe('leaving', () => {
             p.move('g1f3');
             p.send({ type: 'reset' });
         }
-        p.leave();
         expect(p.reports()).toEqual([
             { turn: { path: '', wrong: [], answer: right('e2e4') } },
             { turn: { path: 'e2e4 e7e5', wrong: ['h2h3'] } },
             { completed: true },
+        ]);
+    });
+});
+
+describe('guided moves', () => {
+    const pgn =
+        '[StudyDefaultStep "guided"]\n\n1. e4 e5 2. Nf3 {[%dojoStep question]} Nc6 3. Bb5 *';
+
+    it('reports only the questions and the completion', () => {
+        const p = play(pgn);
+        p.move('d2d4');
+        p.send({ type: 'next' });
+        p.wait();
+        p.move('h2h3');
+        p.wait();
+        p.move('g1f3');
+        p.wait();
+        p.move('f1b5');
+        expect(p.reports()).toEqual([
+            { turn: { path: 'e2e4 e7e5', wrong: ['h2h3'], answer: right('g1f3') } },
+            { completed: true },
+        ]);
+    });
+
+    it('gives the full path from the game start when the lesson starts later', () => {
+        const p = play('1. e4 e5 {[%dojoStart 1]} 2. Nf3 *');
+        p.send({ type: 'next' });
+        p.send({ type: 'next' });
+        p.move('g1f3');
+        expect(p.reports()).toEqual([
+            { turn: { path: 'e2e4 e7e5', wrong: [], answer: right('g1f3') }, completed: true },
         ]);
     });
 });

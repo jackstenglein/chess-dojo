@@ -52,7 +52,13 @@ vi.mock('../LessonBoard', () => ({
         return (
             <div data-testid='student-board'>
                 <button onClick={onComplete}>Finish lesson</button>
-                {panel({ kind: 'lesson', state, send: () => undefined })}
+                {panel({
+                    kind: 'lesson',
+                    state,
+                    send: () => undefined,
+                    hasPrevious: false,
+                    review: () => undefined,
+                })}
             </div>
         );
     },

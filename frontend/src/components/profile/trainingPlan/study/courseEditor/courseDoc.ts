@@ -20,6 +20,7 @@ import {
     type CourseAboutKey,
 } from '@jackstenglein/chess-dojo-common/src/database/course';
 import deepEqual from 'deep-equal';
+import { fnv1a } from '../fnv1a';
 import { placementChanged, possiblyMovedChapters } from './chapterPlacement';
 import { familyOf } from './families';
 import {
@@ -177,6 +178,8 @@ function walk(course: Course): Located[] {
                 mode: entry.facts.mode,
                 side: entry.facts.side,
                 ...(entry.facts.offeredModes && { offeredModes: entry.facts.offeredModes }),
+                ...(entry.facts.defaultStep && { defaultStep: entry.facts.defaultStep }),
+                ...(entry.facts.guidedArrows && { guidedArrows: true }),
             },
             milestone: entry.facts.milestone,
             defaults: selfDescribing
@@ -1537,6 +1540,8 @@ function importedPgn(game: NewGame, id: ItemId, title: string, defaults?: Partia
             title,
             mode: game.settings.mode ?? defaults?.mode,
             side: game.settings.side ?? defaults?.side,
+            defaultStep: game.settings.defaultStep ?? defaults?.defaultStep,
+            guidedArrows: game.settings.guidedArrows,
             ...(offeredModes && { offeredModes }),
         }),
     });
@@ -1750,13 +1755,4 @@ function pgnModule(id: string, name: string): CourseModule {
         positions: [],
         boardOrientation: 'white',
     };
-}
-
-/** 32-bit FNV-1a over the UTF-8 bytes, as 8 hex digits. */
-function fnv1a(text: string): string {
-    let hash = 0x811c9dc5;
-    for (const byte of encoder.encode(text)) {
-        hash = Math.imul(hash ^ byte, 0x01000193);
-    }
-    return (hash >>> 0).toString(16).padStart(8, '0');
 }

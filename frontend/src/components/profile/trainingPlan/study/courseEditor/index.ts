@@ -15,6 +15,7 @@ export {
     MILESTONE_TEXT_LIMIT,
     OFFERED_MODES,
     SECTION_DESCRIPTION_LIMIT,
+    STEP_KINDS,
 } from './model';
 export type {
     ApplyResult,
@@ -52,6 +53,7 @@ export type {
     SectionSettings,
     SectionView,
     Side,
+    StepKind,
     TextResult,
     TooLarge,
     UnsafeText,
@@ -67,9 +69,15 @@ export { automaticMode, chapterModes, isEmptyPage, resolvePlan } from './itemPgn
 export type { ModeLists, PlanDefaults } from './itemPgn';
 
 export { readIntro, readMoveTexts } from './itemPgn';
-export { readLesson } from './lesson';
+export { readLesson, studentStep } from './lesson';
 export type { Lesson, LessonStep } from './lesson';
-export { initialLessonState, reduceLesson } from './lessonPlayer';
+export {
+    completedLessonState,
+    initialLessonState,
+    readPreface,
+    reduceLesson,
+    sameMove,
+} from './lessonPlayer';
 export type {
     Hint,
     HintChoice,

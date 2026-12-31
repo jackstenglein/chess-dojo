@@ -641,3 +641,121 @@ describe('new steps', () => {
         expect(screen.getByText('Position 2 of 2')).toBeVisible();
     });
 });
+
+describe('guided moves', () => {
+    const RUY = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 *';
+    const kinds = (chess: Chess, plan: ItemPlan) => {
+        const lesson = readLesson(chess, plan);
+        return chess
+            .history()
+            .flatMap((move) => {
+                const step = lesson.step(move);
+                return step?.by === 'student' ? [step.guided ? 'G' : 'Q'] : [];
+            })
+            .join('');
+    };
+    const pressed = (name: string) => expect(button(name)).toHaveAttribute('aria-pressed', 'true');
+    function choose(name: string, option: RegExp) {
+        fireEvent.mouseDown(screen.getByRole('combobox', { name }));
+        fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }));
+    }
+
+    it('edits the comments of a guided move and keeps its hint and other answers', () => {
+        const { chess, plan, savedPgn } = openLesson();
+        seek(chess, chess.history()[6]);
+        type('Hint for 4... Nc6', 'Develop.');
+        pressed('Question');
+        click('Guided');
+        pressed('Guided');
+        expect(screen.queryByRole('textbox', { name: /Hint|Feedback/ })).toBeNull();
+        expect(field('Comment before the move')).toHaveValue('Where can Black add pressure?');
+        expect(field('Comment after 4... Nc6')).toHaveValue('The knight attacks d4.');
+        expect(screen.getByText(/^This move also has a hint or other answers/)).toBeVisible();
+        type('Comment after 4... Nc6', 'Now d4 is attacked twice.');
+        type('Comment before the move', '');
+
+        const saved = new Chess({ pgn: savedPgn() });
+        const c3 = saved.history()[6];
+        const step = readLesson(saved, plan).after(c3);
+        expect(step).toMatchObject({
+            guided: true,
+            texts: { comment: 'Now d4 is attacked twice.', hint: 'Develop.' },
+        });
+        expect(step?.answered.map(({ move }) => move.san)).toEqual(['Qb6', 'Bd7', 'a6']);
+        expect(readMoveTexts(c3).comment).toBe('');
+    });
+
+    it('changes a range of student moves', () => {
+        const { chess, plan, savedPgn } = openLesson(RUY, 'white');
+        expect(kinds(chess, plan)).toBe('QQQQQQQ');
+        click('Change several moves');
+        expect(screen.getByText('This changes 7 moves.')).toBeVisible();
+        click('Make guided');
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(kinds(chess, plan)).toBe('GGGGGGG');
+
+        seek(chess, chess.history()[7]);
+        click('Change several moves');
+        choose('Last move', /^6\. Re1/);
+        expect(screen.getByText('This changes 2 moves.')).toBeVisible();
+        click('Make questions');
+        expect(kinds(chess, plan)).toBe('GGGGQQG');
+        expect(kinds(new Chess({ pgn: savedPgn() }), plan)).toBe('GGGGQQG');
+    });
+
+    it('sets and clears the starting position', () => {
+        const { chess, plan, savedPgn } = openLesson(RUY, 'white');
+        expect(screen.queryByRole('button', { name: 'Start lesson here' })).toBeNull();
+        seek(chess, chess.history()[3]);
+        click('Start lesson here');
+        expect(screen.getByText('The lesson starts here.')).toBeVisible();
+        expect(readLesson(chess, plan).start?.san).toBe('Nc6');
+        const earlier = () => screen.getByRole('switch', { name: /click through the earlier/ });
+        expect(earlier()).toBeChecked();
+        seek(chess, chess.history()[1]);
+        expect(
+            screen.getByText(
+                'Students click through this position. The lesson starts after 2... Nc6.',
+            ),
+        ).toBeVisible();
+        seek(chess, chess.history()[3]);
+        fireEvent.click(earlier());
+        expect(earlier()).not.toBeChecked();
+        expect(readLesson(chess, plan).leadIn).toBeUndefined();
+        seek(chess, chess.history()[1]);
+        expect(
+            screen.getByText('The lesson skips this position. It starts after 2... Nc6.'),
+        ).toBeVisible();
+        seek(chess, chess.history()[3]);
+        click('Start from the beginning');
+        const saved = savedPgn();
+        expect(saved).not.toContain('dojoStart');
+        expect(new Chess({ pgn: saved }).history()).toHaveLength(14);
+    });
+
+    it('turns arrows on for every guided move of the chapter', () => {
+        const { chess, plan, savedPgn } = openLesson(RUY, 'white');
+        const arrows = () => screen.getByRole('switch', { name: 'Show arrows for guided moves' });
+        expect(screen.queryByRole('switch')).toBeNull();
+        click('Guided');
+        expect(arrows()).not.toBeChecked();
+        fireEvent.click(arrows());
+        expect(arrows()).toBeChecked();
+        // The student preview reads the board's own PGN.
+        expect(readLesson(new Chess({ pgn: chess.renderPgn() }), plan).arrows).toBe(true);
+        expect(readLesson(new Chess({ pgn: savedPgn() }), plan).arrows).toBe(true);
+    });
+
+    it('opens at the saved starting position', () => {
+        const { chess } = openLesson(RUY.replace('Nc6', 'Nc6 {[%dojoStart 1]}'), 'white');
+        expect(chess.currentMove()).toBe(chess.history()[3]);
+    });
+
+    it('hides move type and lesson start controls in variations', () => {
+        const { chess } = openLesson();
+        const qb6 = chess.history()[7].variations[0];
+        seek(chess, qb6[1]);
+        expect(screen.queryByRole('group', { name: 'Move type' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Start lesson here' })).toBeNull();
+    });
+});

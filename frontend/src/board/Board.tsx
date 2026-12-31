@@ -67,13 +67,13 @@ const boardColors: Record<string, string> = {
 
 const chessColors = Object.fromEntries(Object.entries(boardColors).map(([k, v]) => [v, k]));
 
-export function toShapes(chess?: Chess): DrawShape[] {
+/** The author's arrows and highlights for a move. Defaults to the current move. */
+export function toShapes(chess?: Chess, move = chess?.currentMove()): DrawShape[] {
     if (!chess) {
         return [];
     }
 
-    const currentMove = chess.currentMove();
-    const commentDiag = currentMove ? currentMove.commentDiag : chess.pgn.gameComment;
+    const commentDiag = move ? move.commentDiag : chess.pgn.gameComment;
 
     const result: DrawShape[] = [];
     if (commentDiag) {

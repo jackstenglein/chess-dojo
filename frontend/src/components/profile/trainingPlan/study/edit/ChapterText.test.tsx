@@ -216,3 +216,41 @@ describe('chapter text in the move list', () => {
         expect(first.commentAfter).toBe('A good move.');
     });
 });
+
+describe('guided moves in the move list', () => {
+    it('switches the next student move and hides its question fields', () => {
+        const { chess, reopen } = openChapter();
+        type('Hint', 'Use a pawn.');
+        fireEvent.click(screen.getByRole('button', { name: 'Guided' }));
+        expect(fieldNames()).toEqual(['Chapter intro']);
+        expect(readMoveTexts(chess.history()[0])).toMatchObject({
+            step: 'guided',
+            hint: 'Use a pawn.',
+        });
+        // Guided moves hide feedback on alternative lines.
+        seek(chess, chess.history()[0].variations[0][0]);
+        expect(fieldNames()).toEqual(['Comment']);
+
+        const reopened = reopen();
+        expect(fieldNames()).toEqual(['Chapter intro']);
+        fireEvent.click(screen.getByRole('button', { name: 'Question' }));
+        expect(field('Hint')).toHaveValue('Use a pawn.');
+        expect(reopened.history()[0].variations).toHaveLength(1);
+    });
+
+    it('sets the start of the lesson from the move list', () => {
+        const { chess } = openChapter();
+        seek(chess, chess.history()[1]);
+        fireEvent.click(screen.getByRole('button', { name: 'Start lesson here' }));
+        expect(screen.getByText('The lesson starts here.')).toBeInTheDocument();
+        expect(readLesson(chess, { mode: 'lesson', side: 'white' }).start?.san).toBe('e5');
+        seek(chess, chess.history()[2]);
+        expect(screen.queryByRole('button', { name: 'Start lesson here' })).toBeNull();
+    });
+
+    it('offers neither control outside Lesson mode', () => {
+        openChapter({ mode: 'read', side: 'white' });
+        expect(screen.queryByRole('button', { name: 'Guided' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Start lesson here' })).toBeNull();
+    });
+});

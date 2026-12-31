@@ -157,6 +157,7 @@ export function StudyPage({ source: routeSource }: { source: StudySource }) {
             {header}
             <StudyContent
                 key={`${visitKey}/${contents ? 'contents' : 'reader'}/${returnPath ?? ''}`}
+                lessonScope={`${user.username} ${returnPath ? 'preview ' : ''}${visitKey}`}
                 source={source}
                 contents={contents}
                 preview={returnPath ? { returnPath, fullscreenHeader: setFullscreen } : undefined}
@@ -175,10 +176,13 @@ function OpenManager({ href }: { href: string }) {
 
 function StudyContent({
     source,
+    lessonScope,
     contents,
     preview,
 }: {
     source: StudySource;
+    /** Identifies the member and the course or task for saved lesson attempts. */
+    lessonScope: string;
     contents: boolean;
     preview?: CoursePreview;
 }) {
@@ -304,6 +308,7 @@ function StudyContent({
     return (
         <StudyReadyView
             study={study}
+            lessonScope={lessonScope}
             coursePreview={preview}
             contentsHref={hrefFor('contents', study.current.key)}
             editorDirty={editorDirty}
@@ -317,6 +322,7 @@ function StudyContent({
 
 function StudyReadyView({
     study,
+    lessonScope,
     coursePreview,
     contentsHref,
     startEditing,
@@ -324,6 +330,7 @@ function StudyReadyView({
     onDirtyChange,
 }: {
     study: StudyReady;
+    lessonScope: string;
     coursePreview?: CoursePreview;
     contentsHref: string;
     startEditing: boolean;
@@ -631,6 +638,8 @@ function StudyReadyView({
                                     board={shownBoard}
                                     panel={renderPracticePanel}
                                     onComplete={onSolveComplete}
+                                    isDone={isDone}
+                                    progressKey={`${lessonScope} ${shownBoard.key}`}
                                     statsSource={
                                         coursePreview
                                             ? undefined

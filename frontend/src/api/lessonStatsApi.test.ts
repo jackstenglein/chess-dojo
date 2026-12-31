@@ -25,15 +25,6 @@ it('posts only the report to the authenticated route and keeps it out of the log
     });
 });
 
-it('keeps the report request alive when the page unloads', async () => {
-    await postLessonReport({ type: 'STUDY', id: 'c' }, report, { keepalive: true });
-    expect(post).toHaveBeenCalledExactlyOnceWith(
-        '/courses/STUDY/c/lesson-stats',
-        report,
-        expect.objectContaining({ adapter: 'fetch', fetchOptions: { keepalive: true } }),
-    );
-});
-
 it.each([
     ['true', true],
     ['false', false],

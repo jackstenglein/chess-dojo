@@ -299,6 +299,8 @@ describe('the edit button', () => {
             }),
         ),
         send: vi.fn(),
+        hasPrevious: false,
+        review: vi.fn(),
     };
 
     it.each<[ItemPlan['mode'], PracticeStatus | undefined, CanonicalItem['offeredModes']]>([
@@ -502,6 +504,8 @@ describe('StudyPanel in lesson mode', () => {
             initialLessonState(played),
         ),
         send: vi.fn(),
+        hasPrevious: false,
+        review: vi.fn(),
     });
     const after = (...events: LessonEvent[]) => play(lesson, ...events);
     const button = (name: string) => screen.getByRole('button', { name });
@@ -646,11 +650,11 @@ describe('StudyPanel in lesson mode', () => {
         expect(screen.getByTestId('study-lesson-solution')).toBeVisible();
     });
 
-    it("shows the requested move with the author's comment in place of the hint", () => {
+    it('shows the requested move without its comment in place of the hint', () => {
         const status = after(start, hint, showMove);
         renderPanel({ current, status });
         const callout = screen.getByTestId('study-lesson-solution');
-        expect(callout).toHaveTextContent(/^1\. e4Central space\.$/);
+        expect(callout.textContent).toBe('1. e4');
         expect(callout.querySelector('svg')).not.toBeNull();
         expect(callout.previousElementSibling).toBe(screen.getByText('Start here.'));
         expect(screen.queryByTestId('study-lesson-hint')).toBeNull();
@@ -983,6 +987,8 @@ describe('Reader font and line spacing', () => {
         kind: 'lesson',
         state: reduceLesson(start, { type: 'start' }).state,
         send: vi.fn(),
+        hasPrevious: false,
+        review: vi.fn(),
     };
 
     it.each<[string, Partial<StudyPanelProps>, string[]]>([

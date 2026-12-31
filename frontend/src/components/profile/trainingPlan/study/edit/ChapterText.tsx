@@ -21,6 +21,7 @@ import {
     TextResult,
     UnsafeText,
 } from '../courseEditor';
+import { LessonStart, StepKindToggle } from './StepKind';
 
 interface TextEditorProps {
     chess: Chess;
@@ -86,10 +87,13 @@ function ChapterText({ chess, binding, plan, move }: TextEditorProps & { move: M
     const parent = lesson && !onMainLine ? chess.getVariantParent(move) : null;
     const replaced = parent && lesson?.step(parent);
     const answer =
-        replaced?.by === 'student' && replaced.answered.some((entry) => entry.move === move);
+        replaced?.by === 'student' &&
+        !replaced.guided &&
+        replaced.answered.some((entry) => entry.move === move);
 
     // The PGN stores the hint and wrong-move feedback on the solution move.
-    const next = onMainLine ? lesson?.after(move) : undefined;
+    const nextMove = onMainLine ? chess.nextMove(move) : null;
+    const next = nextMove ? lesson?.step(nextMove) : undefined;
     const studentToMove =
         !!lesson &&
         onMainLine &&
@@ -118,6 +122,12 @@ function ChapterText({ chess, binding, plan, move }: TextEditorProps & { move: M
                 />
             )}
             {studentToMove && next && (
+                <StepKindToggle
+                    guided={next.guided}
+                    onChange={(step) => binding.setTexts(next.expected, { step })}
+                />
+            )}
+            {studentToMove && next && !next.guided && (
                 <>
                     <TextEntry
                         label={t('hint')}
@@ -140,6 +150,13 @@ function ChapterText({ chess, binding, plan, move }: TextEditorProps & { move: M
                 <Typography variant='caption' color='text.secondary' sx={{ px: 0.5 }}>
                     {t('hintNeedsMove')}
                 </Typography>
+            )}
+            {lesson && onMainLine && (
+                <LessonStart
+                    lesson={lesson}
+                    position={move}
+                    onChange={(start, skip) => binding.setStart(start, skip)}
+                />
             )}
         </Stack>
     );

@@ -5235,6 +5235,39 @@
             "wrong": "If the student plays anything else",
             "variation": "Why this move is wrong",
             "unsafeText": "PGN cannot store {token} in this field.",
+            "stepKinds": {
+                "label": "Tipo de jugada",
+                "guided": "Guiada",
+                "question": "Pregunta",
+                "help": {
+                    "guided": "muestra la jugada y sus comentarios. El alumno la juega o pulsa «{continue}». Nunca cuenta como respuesta.",
+                    "question": "pide al alumno que encuentre la jugada. Puede usar pistas y recibe comentarios sobre sus respuestas."
+                },
+                "before": "Comentario antes de la jugada",
+                "after": "Comentario después de {move}",
+                "kept": "Esta jugada también tiene una pista u otras respuestas. El alumno las verá si la conviertes en pregunta.",
+                "several": "Cambiar varias jugadas",
+                "first": "Primera jugada",
+                "last": "Última jugada",
+                "count": "{count, plural, =1 {Cambiará # jugada.} other {Cambiarán # jugadas.}}",
+                "make": {
+                    "guided": "Hacer guiadas",
+                    "question": "Hacer preguntas"
+                },
+                "startHere": "Empezar la lección aquí",
+                "startsHere": "La lección empieza aquí.",
+                "skipped": "La lección omite esta posición. Empieza después de {move}.",
+                "earlier": "El alumno pasa por esta posición. La lección empieza después de {move}.",
+                "clickThrough": "Permitir que el alumno recorra las jugadas anteriores",
+                "arrows": "Mostrar flechas en las jugadas guiadas",
+                "startAtBeginning": "Empezar desde el principio",
+                "importDefault": "Jugadas del alumno en lecciones nuevas",
+                "import": {
+                    "guided": "Guiada: mostrar cada jugada y sus comentarios",
+                    "question": "Pregunta: pedir al alumno que encuentre cada jugada"
+                },
+                "importHelp": "Puedes cambiar cualquier jugada más tarde. Los capítulos que ya son lecciones del Reader conservan su opción."
+            },
             "steps": {
                 "view": "Vista del editor",
                 "steps": "Posiciones",
@@ -5770,6 +5803,10 @@
         "lesson": {
             "modeSwitch": "Read or play the lesson",
             "prompt": "¿Qué jugarías aquí?",
+            "start": "Empezar la lección",
+            "back": "Volver a la lección",
+            "startsAfter": "La lección empieza después de {move}.",
+            "play": "Juega {move}",
             "hint": "Hint",
             "hideHint": "Hide hint",
             "alwaysShowHints": "Mostrar siempre las pistas",
@@ -5780,6 +5817,7 @@
             "resume": "Seguimos con {move}.",
             "complete": "Lesson complete",
             "next": "Next chapter",
+            "review": "Repasar la lección",
             "replay": "Play again",
             "read": "Open in Read"
         },

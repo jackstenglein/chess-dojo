@@ -5235,6 +5235,39 @@
             "wrong": "If the student plays anything else",
             "variation": "Why this move is wrong",
             "unsafeText": "PGN cannot store {token} in this field.",
+            "stepKinds": {
+                "label": "Tipo di mossa",
+                "guided": "Guidata",
+                "question": "Domanda",
+                "help": {
+                    "guided": "mostra la mossa e i commenti. Lo studente la gioca o preme «{continue}». Non conta mai come risposta.",
+                    "question": "chiede allo studente di trovare la mossa. Può usare i suggerimenti e riceve un feedback sulle risposte."
+                },
+                "before": "Commento prima della mossa",
+                "after": "Commento dopo {move}",
+                "kept": "Questa mossa ha anche un suggerimento o altre risposte. Lo studente li vede se la trasformi in domanda.",
+                "several": "Modifica più mosse",
+                "first": "Prima mossa",
+                "last": "Ultima mossa",
+                "count": "{count, plural, =1 {Verrà modificata # mossa.} other {Verranno modificate # mosse.}}",
+                "make": {
+                    "guided": "Rendi guidate",
+                    "question": "Rendi domande"
+                },
+                "startHere": "Inizia la lezione qui",
+                "startsHere": "La lezione inizia qui.",
+                "skipped": "La lezione salta questa posizione. Inizia dopo {move}.",
+                "earlier": "Lo studente passa da questa posizione. La lezione inizia dopo {move}.",
+                "clickThrough": "Lascia che lo studente scorra le mosse precedenti",
+                "arrows": "Mostra le frecce per le mosse guidate",
+                "startAtBeginning": "Inizia dal principio",
+                "importDefault": "Mosse dello studente nelle nuove lezioni",
+                "import": {
+                    "guided": "Guidata: mostra ogni mossa e i commenti",
+                    "question": "Domanda: chiedi allo studente di trovare ogni mossa"
+                },
+                "importHelp": "Puoi modificare ogni mossa in seguito. I capitoli che sono già lezioni del Reader mantengono la loro scelta."
+            },
             "steps": {
                 "view": "Vista dell’editor",
                 "steps": "Posizioni",
@@ -5770,6 +5803,10 @@
         "lesson": {
             "modeSwitch": "Read or play the lesson",
             "prompt": "Che cosa giocheresti qui?",
+            "start": "Inizia la lezione",
+            "back": "Torna alla lezione",
+            "startsAfter": "La lezione inizia dopo {move}.",
+            "play": "Gioca {move}",
             "hint": "Hint",
             "hideHint": "Hide hint",
             "alwaysShowHints": "Mostra sempre i suggerimenti",
@@ -5780,6 +5817,7 @@
             "resume": "Continuiamo con {move}.",
             "complete": "Lesson complete",
             "next": "Next chapter",
+            "review": "Rivedi la lezione",
             "replay": "Play again",
             "read": "Open in Read"
         },

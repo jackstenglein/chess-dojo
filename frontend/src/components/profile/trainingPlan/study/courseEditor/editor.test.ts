@@ -29,7 +29,8 @@ import {
     SessionEnv,
 } from './editor';
 import { CourseApi, CourseGateway, httpCourseGateway, WriteResult } from './gateway';
-import { readMoveTexts } from './itemPgn';
+import { readMoveTexts, readPgnImport } from './itemPgn';
+import { readLesson } from './lesson';
 import { CourseRef, ItemId, SaveState, SectionId } from './model';
 import { createFakeCourseServer, FakeCourseServer } from './testing/fakeCourseServer';
 import { allowSubscriberCourses } from './testing/memberCourses';
@@ -900,6 +901,62 @@ describe('the board', () => {
             wrong: 'Not that',
         });
         expect(stored.getComment(CommentType.After, null)).toBe('The open game.');
+    });
+
+    it('imports a guided lesson and restores its questions and start after a reload', async () => {
+        const RUY =
+            '{Welcome} 1. e4 {Center [%cal Ge2e4]} e5 (1... c5) 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 *';
+        const fixture = setup();
+        const { editor } = await fixture.open(memberA);
+        const added = editor.apply({
+            type: 'addItems',
+            to: { section: sid('s1') },
+            games: readPgnImport(RUY).games,
+            defaults: { mode: 'lesson', side: 'white', defaultStep: 'guided' },
+            untitled: 'Lesson',
+        });
+        if (!added.ok) throw new Error(added.error.kind);
+        const [key] = added.created.items;
+        expect(itemOf(editor.getState().outline, key).pgn).toContain('{Center [%cal Ge2e4]}');
+
+        const chess = boardOf(editor, key);
+        const bound = editor.bindBoard(key, chess);
+        const moves = chess.history();
+        for (const ply of [8, 10]) bound.setTexts(moves[ply], { step: 'question' });
+        bound.release();
+        await editor.flush();
+
+        const reopened = (await fixture.open(memberA, MEMBER_REF, 'y')).editor;
+        const stored = boardOf(reopened, key);
+        const steps = () => {
+            const lesson = readLesson(stored, { mode: 'lesson', side: 'white' });
+            const kinds = [];
+            for (let step = lesson.after(null); step; step = lesson.after(step.expected)) {
+                if (step.by === 'student') kinds.push(step.guided ? 'guided' : 'question');
+            }
+            return kinds;
+        };
+        expect(itemOf(reopened.getState().outline, key).settings.defaultStep).toBe('guided');
+        expect(steps()).toEqual([
+            ...Array<string>(4).fill('guided'),
+            'question',
+            'question',
+            'guided',
+        ]);
+
+        const rebound = reopened.bindBoard(key, stored);
+        rebound.setStart(stored.history()[7], true);
+        rebound.setGuidedArrows(true);
+        rebound.release();
+        await reopened.flush();
+        const final = new Chess({ pgn: itemOf(storedOutline(fixture.server), key).pgn });
+        const lesson = readLesson(final, { mode: 'lesson', side: 'white' });
+        expect(lesson).toMatchObject({ start: { san: 'Nf6' }, arrows: true });
+        expect(lesson.leadIn).toBeUndefined();
+        expect(lesson.after(null)?.expected.san).toBe('O-O');
+        expect(final.history()).toHaveLength(14);
+        expect(final.history()[1].variations).toHaveLength(1);
+        expect(final.getComment(CommentType.After, null)).toBe('Welcome');
     });
 
     it('saves, undoes and removes the mark on an accepted alternative', async () => {

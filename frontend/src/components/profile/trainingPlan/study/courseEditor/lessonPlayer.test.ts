@@ -1,6 +1,6 @@
 import { Chess, Move } from '@jackstenglein/chess';
 import { describe, expect, it } from 'vitest';
-import { writeIntro, writeMoveTexts } from './itemPgn';
+import { itemTagPatch, writeIntro, writeLessonStart, writeMoveTexts, writeTags } from './itemPgn';
 import { Lesson, readLesson } from './lesson';
 import {
     LessonEffect,
@@ -10,7 +10,7 @@ import {
     initialLessonState,
     reduceLesson,
 } from './lessonPlayer';
-import { ItemPlan, MoveTexts } from './model';
+import { ItemPlan, MoveTexts, StepKind } from './model';
 
 const WHITE: ItemPlan = { mode: 'lesson', side: 'white' };
 const BLACK: ItemPlan = { mode: 'lesson', side: 'black' };
@@ -26,6 +26,10 @@ interface Written {
     intro?: string;
     /** Texts per mainline ply, counted from 0. */
     texts?: Record<number, Partial<MoveTexts>>;
+    defaultStep?: StepKind;
+    /** The ply of the move the lesson starts after, counted from 0. */
+    start?: number;
+    skipEarlier?: boolean;
 }
 
 function withFen(pgn: string, fen?: string): string {
@@ -41,7 +45,11 @@ function lessonOf(pgn: string, plan: ItemPlan, written: Written = {}): Lesson {
     for (const [ply, texts] of Object.entries(written.texts ?? {})) {
         writeMoveTexts(chess, history[Number(ply)], texts);
     }
-    return readLesson(new Chess({ pgn: chess.renderPgn() }), plan);
+    if (written.start !== undefined) {
+        writeLessonStart(chess, history[written.start], written.skipEarlier);
+    }
+    const saved = writeTags(chess.renderPgn(), itemTagPatch({ defaultStep: written.defaultStep }));
+    return readLesson(new Chess({ pgn: saved }), plan);
 }
 
 function unreachable(value: never): never {
@@ -62,6 +70,14 @@ function view(state: LessonState) {
                 hint: state.hint,
                 // Listed only when shown, so every other expectation rejects a revealed move.
                 ...(state.moveShown && { moveShown: true }),
+            };
+        case 'leadIn':
+            return { phase: state.phase, played: state.played, text: state.text };
+        case 'guided':
+            return {
+                phase: state.phase,
+                expected: state.step.expected.san,
+                text: state.text,
             };
         case 'wrong':
             return {
@@ -194,26 +210,25 @@ describe('a full lesson as White', () => {
 });
 
 describe('a full lesson as Black', () => {
-    it("shows the intro above a comment on the opponent's first move until the student moves", () => {
+    it("shows only the comment on the opponent's move once that move is on the board", () => {
         const p = drive(
             lessonOf('1. e4 c5 2. Nf3 d6 *', BLACK, {
                 intro: 'The Sicilian',
                 texts: { 0: { comment: 'White takes the centre' }, 2: { comment: 'Developing' } },
             }),
         );
-        p.send({ type: 'start' });
-        expect(p.send({ type: 'timeout', token: 1 }).state).toMatchObject({
+        expect(p.send({ type: 'start' }).state).toMatchObject({
             phase: 'turn',
-            text: 'The Sicilian\n\nWhite takes the centre',
+            text: 'White takes the centre',
         });
         p.send(moveAt(p.state, 'c5'));
-        expect(p.send({ type: 'timeout', token: 2 }).state).toMatchObject({
+        expect(p.send({ type: 'timeout', token: 1 }).state).toMatchObject({
             phase: 'turn',
             text: 'Developing',
         });
     });
 
-    it('plays the first move after 300 ms and keeps the intro until the student moves', () => {
+    it('plays the first move when the student leaves the intro', () => {
         const lesson = lessonOf('1. e4 c5 2. Nf3 d6 *', BLACK, {
             intro: 'The Sicilian',
             texts: {
@@ -224,18 +239,14 @@ describe('a full lesson as Black', () => {
         });
         const p = drive(lesson);
         expect(p.send({ type: 'start' })).toEqual({
-            state: { phase: 'waiting', text: 'The Sicilian', timer: 1 },
-            effects: [{ type: 'timer', ms: 300, token: 1 }],
-        });
-        expect(p.send({ type: 'timeout', token: 1 })).toEqual({
-            state: { phase: 'turn', expected: 'c5', text: 'The Sicilian', hint: 'auto' },
+            state: { phase: 'turn', expected: 'c5', text: '', hint: 'auto' },
             effects: [{ type: 'play', san: 'e4' }],
         });
         expect(p.send(moveAt(p.state, 'c5'))).toEqual({
-            state: { phase: 'waiting', text: '', timer: 2 },
-            effects: [{ type: 'timer', ms: 300, token: 2 }],
+            state: { phase: 'waiting', text: '', timer: 1 },
+            effects: [{ type: 'timer', ms: 300, token: 1 }],
         });
-        expect(p.send({ type: 'timeout', token: 2 })).toEqual({
+        expect(p.send({ type: 'timeout', token: 1 })).toEqual({
             state: { phase: 'turn', expected: 'd6', text: 'The main line', hint: 'none' },
             effects: [{ type: 'play', san: 'Nf3' }],
         });
@@ -458,11 +469,15 @@ describe('accepted alternatives', () => {
 
         const turn = { expected: 'Nf3', text: 'Black answers', hint: 'none' };
         expect(p.send(next)).toEqual({
-            state: { phase: 'turn', ...turn },
+            state: { phase: 'waiting', text: '', timer: 1 },
             effects: [
                 { type: 'play', san: 'e4' },
-                { type: 'play', san: 'e5' },
+                { type: 'timer', ms: 300, token: 1 },
             ],
+        });
+        expect(p.send({ type: 'timeout', token: 1 })).toEqual({
+            state: { phase: 'turn', ...turn },
+            effects: [{ type: 'play', san: 'e5' }],
         });
         expect(p.chess.currentMove()).toBe(e5);
 
@@ -474,13 +489,10 @@ describe('accepted alternatives', () => {
         }
 
         expect(p.play('Nc3').state).toMatchObject({ accepted: 'Nc3', main: 'Nf3' });
+        expect(p.send(next).effects).toContainEqual({ type: 'play', san: 'Nf3' });
         expect(p.send(next)).toEqual({
             state: { phase: 'complete', text: '' },
-            effects: [
-                { type: 'play', san: 'Nf3' },
-                { type: 'play', san: 'Nc6' },
-                { type: 'complete' },
-            ],
+            effects: [{ type: 'play', san: 'Nc6' }, { type: 'complete' }],
         });
         expect(p.chess.currentMove()).toBe(nc6);
         expect(p.send(next).effects).toEqual([]);
@@ -502,12 +514,13 @@ describe('accepted alternatives', () => {
         for (const token of [0, 1]) {
             expect(p.send({ type: 'timeout', token }).state.phase).toBe('waiting');
         }
-        expect(p.send(next)).toEqual({
+        expect(p.send(next).effects).toEqual([
+            { type: 'play', san: 'e4' },
+            { type: 'timer', ms: 300, token: 1 },
+        ]);
+        expect(p.send({ type: 'timeout', token: 1 })).toEqual({
             state: { phase: 'turn', expected: 'Nf3', text: '', hint: 'none' },
-            effects: [
-                { type: 'play', san: 'e4' },
-                { type: 'play', san: 'e5' },
-            ],
+            effects: [{ type: 'play', san: 'e5' }],
         });
     });
 
@@ -562,10 +575,8 @@ describe('accepted alternatives', () => {
                 accepted: 'c4',
                 main: 'e4',
             });
-            expect(p.send(next).effects).toEqual([
-                { type: 'play', san: 'e4' },
-                { type: 'play', san: 'e5' },
-            ]);
+            expect(p.send(next).effects[0]).toEqual({ type: 'play', san: 'e4' });
+            expect(p.send(next).effects).toEqual([{ type: 'play', san: 'e5' }]);
             expect(p.chess.currentMove()).toBe(e5);
             p.send(reset);
         }
@@ -581,7 +592,7 @@ describe('accepted alternatives', () => {
         expect(p.play('e4').state).toEqual({ phase: 'waiting', text: '', timer: 1 });
     });
 
-    it('keeps the mainline comment above the reply after Black plays an accepted alternative', () => {
+    it('pauses for the mainline comment after Black plays an accepted alternative', () => {
         const p = onBoard(
             '1. e4 (1. d4 {[%dojoAccept 1]}) 1... e5 {Claims space} (1... c5 {[%dojoAccept 1] Sicilian} 2. Nf3) 2. Nc3 {Vienna} 2... Nf6 *',
             BLACK,
@@ -597,16 +608,12 @@ describe('accepted alternatives', () => {
             main: 'e5',
         });
         expect(p.send(next)).toEqual({
-            state: {
-                phase: 'turn',
-                expected: 'Nf6',
-                text: 'Claims space\n\nVienna',
-                hint: 'none',
-            },
-            effects: [
-                { type: 'play', san: 'e5' },
-                { type: 'play', san: 'Nc3' },
-            ],
+            state: { phase: 'waiting', text: 'Claims space', timer: null },
+            effects: [{ type: 'play', san: 'e5' }],
+        });
+        expect(p.send(next)).toEqual({
+            state: { phase: 'turn', expected: 'Nf6', text: 'Vienna', hint: 'none' },
+            effects: [{ type: 'play', san: 'Nc3' }],
         });
     });
 
@@ -976,15 +983,236 @@ describe('reset', () => {
             [start, (s: LessonState) => moveAt(s, 'e4'), next, (s) => moveAt(s, 'Nf3'), tick],
         ],
     ] as [string, ((state: LessonState) => LessonEvent)[]][])(
-        'returns to the first turn with the intro from %s',
+        'returns to the intro from %s',
         (_, events) => {
             const p = reach(events);
             expect(p.send({ type: 'reset' })).toEqual({
-                state: { phase: 'turn', expected: 'e4', text: 'Again', hint: 'none' },
+                state: { phase: 'intro', text: 'Again' },
                 effects: [],
+            });
+            expect(p.send({ type: 'start' }).state).toEqual({
+                phase: 'turn',
+                expected: 'e4',
+                text: 'Again',
+                hint: 'none',
             });
         },
     );
+});
+
+describe('guided moves', () => {
+    const RUY = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 *';
+
+    it('shows moves 1 to 4, asks for moves 5 and 6, and shows move 7', () => {
+        const lesson = lessonOf(RUY, WHITE, {
+            intro: 'The Ruy Lopez',
+            defaultStep: 'guided',
+            texts: {
+                0: { comment: 'Takes the center.' },
+                1: { comment: 'Black answers in kind.' },
+                7: { comment: 'Black hits e4. What now?' },
+                8: { comment: 'Safety first.', hint: 'King safety', step: 'question' },
+                10: { step: 'question' },
+                12: { comment: 'The bishop steps back.' },
+            },
+        });
+        const game = drive(lesson);
+        expect(game.send({ type: 'start' })).toEqual({
+            state: { phase: 'guided', expected: 'e4', text: '' },
+            effects: [],
+        });
+        // The comment waits for its move, and the reply waits for Continue.
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'waiting', text: 'Takes the center.', timer: null },
+            effects: [{ type: 'play', san: 'e4' }],
+        });
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'guided', expected: 'Nf3', text: 'Black answers in kind.' },
+            effects: [{ type: 'play', san: 'e5' }],
+        });
+        // Without a comment, the reply follows without another press.
+        expect(game.send(play(lesson, 'Nf3', lesson.after(null)?.expected.next))).toEqual({
+            state: { phase: 'waiting', text: '', timer: 1 },
+            effects: [{ type: 'timer', ms: 300, token: 1 }],
+        });
+        game.send({ type: 'timeout', token: 1 });
+        for (const token of [2, 3]) {
+            expect(game.state.phase).toBe('guided');
+            game.send({ type: 'next' });
+            game.send({ type: 'timeout', token });
+        }
+
+        expect(view(game.state)).toEqual({
+            phase: 'turn',
+            expected: 'O-O',
+            text: 'Black hits e4. What now?',
+            hint: 'auto',
+        });
+        expect(game.send({ type: 'next' }).effects).toEqual([]);
+        expect(game.send(moveAt(game.state, 'd3')).state).toMatchObject({ phase: 'takingBack' });
+        game.send({ type: 'retry' });
+        expect(game.send(moveAt(game.state, 'O-O')).state).toEqual({
+            phase: 'waiting',
+            text: 'Safety first.',
+            timer: null,
+        });
+        game.send({ type: 'next' });
+        expect(view(game.state)).toMatchObject({ phase: 'turn', expected: 'Re1', hint: 'none' });
+        game.send(moveAt(game.state, 'Re1'));
+        game.send({ type: 'next' });
+
+        expect(view(game.state)).toEqual({ phase: 'guided', expected: 'Bb3', text: '' });
+        expect(game.send({ type: 'next' }).state).toMatchObject({ text: 'The bishop steps back.' });
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'complete', text: '' },
+            effects: [{ type: 'play', san: 'd6' }, { type: 'complete' }],
+        });
+    });
+
+    it('guides Black from a FEN and completes on the last move', () => {
+        const lesson = lessonOf('1... Kf8 2. Rd8+ Ke7 *', BLACK, {
+            fen: FEN_BLACK,
+            defaultStep: 'guided',
+            texts: { 2: { comment: 'The king attacks the rook.' } },
+        });
+        const game = drive(lesson);
+        expect(game.send({ type: 'start' }).state).toMatchObject({
+            phase: 'guided',
+            expected: 'Kf8',
+        });
+        game.send({ type: 'next' });
+        expect(game.send({ type: 'next' }).state).toMatchObject({
+            phase: 'guided',
+            expected: 'Ke7',
+        });
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'complete', text: 'The king attacks the rook.' },
+            effects: [{ type: 'play', san: 'Ke7' }, { type: 'complete' }],
+        });
+    });
+
+    it('waits for the opponent before a guided first move as Black', () => {
+        const game = drive(lessonOf(RUY, BLACK, { defaultStep: 'guided' }));
+        expect(game.send({ type: 'start' }).state).toMatchObject({ phase: 'waiting', timer: 1 });
+        expect(game.send({ type: 'timeout', token: 1 })).toEqual({
+            state: { phase: 'guided', expected: 'e5', text: '' },
+            effects: [{ type: 'play', san: 'e4' }],
+        });
+    });
+
+    it('ignores other moves and every question control', () => {
+        const lesson = lessonOf('1. e4 {Yes} (1. d4 {[%dojoAccept 1] Also fine}) e5 *', WHITE, {
+            texts: { 0: { step: 'guided', hint: 'Center', wrong: 'No' } },
+        });
+        const game = drive(lesson);
+        game.send({ type: 'start' });
+        const before = game.state;
+        const others: LessonEvent[] = [
+            play(lesson, 'd4'),
+            play(lesson, 'a3'),
+            showHint,
+            { type: 'showMove' },
+            { type: 'retry' },
+            { type: 'timeout', token: 0 },
+        ];
+        for (const event of others) {
+            expect(game.send(event).effects).toEqual([]);
+            expect(game.state).toBe(before);
+        }
+    });
+
+    it('accepts only the promotion it shows', () => {
+        const lesson = lessonOf('1. a8=Q Kg6 *', WHITE, {
+            fen: FEN_PROMOTION,
+            defaultStep: 'guided',
+        });
+        const game = drive(lesson);
+        game.send({ type: 'start' });
+        const before = game.state;
+        game.send(play(lesson, 'a8=N'));
+        expect(game.state).toBe(before);
+        expect(game.send(play(lesson, 'a8=Q')).state).toMatchObject({ phase: 'waiting' });
+    });
+
+    it('clicks through both sides of the earlier moves before the lesson starts', () => {
+        const lesson = lessonOf(RUY, WHITE, {
+            intro: 'Game intro',
+            start: 2,
+            texts: {
+                0: { comment: 'Takes the center.', step: 'guided' },
+                2: { comment: 'Now you.' },
+            },
+        });
+        const game = drive(lesson);
+        const opening = { phase: 'intro', text: 'Game intro' };
+        expect(view(game.state)).toEqual(opening);
+        const first = { phase: 'leadIn', played: 1, text: 'Takes the center.' };
+        expect(game.send({ type: 'start' })).toEqual({
+            state: first,
+            effects: [{ type: 'play', san: 'e4' }],
+        });
+        game.send({ type: 'move', move: { from: 'e7', to: 'e5' } });
+        expect(view(game.state)).toEqual(first);
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'leadIn', played: 2, text: '' },
+            effects: [{ type: 'play', san: 'e5' }],
+        });
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'waiting', text: 'Now you.', timer: null },
+            effects: [{ type: 'play', san: 'Nf3' }],
+        });
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'turn', expected: 'Bb5', text: '', hint: 'none' },
+            effects: [{ type: 'play', san: 'Nc6' }],
+        });
+        expect(game.send({ type: 'reset' }).state).toEqual(opening);
+    });
+
+    it('waits at the first position before the earlier moves of a game without an intro', () => {
+        const game = drive(lessonOf(RUY, WHITE, { start: 1 }));
+        const opening = { phase: 'leadIn', played: 0, text: '' };
+        expect(game.send({ type: 'start' })).toEqual({ state: opening, effects: [] });
+        expect(game.send({ type: 'next' }).effects).toEqual([{ type: 'play', san: 'e4' }]);
+        expect(game.send({ type: 'reset' }).state).toEqual(opening);
+    });
+
+    it('starts and restarts at the chosen position when the author skips the earlier moves', () => {
+        const lesson = lessonOf(RUY, WHITE, {
+            intro: 'Game intro',
+            defaultStep: 'guided',
+            start: 3,
+            skipEarlier: true,
+            texts: { 3: { comment: 'The lesson begins here.' } },
+        });
+        const game = drive(lesson);
+        const first = {
+            phase: 'guided',
+            expected: 'Bb5',
+            text: 'The lesson begins here.',
+        };
+        expect(game.send({ type: 'start' })).toEqual({ state: first, effects: [] });
+        game.send({ type: 'next' });
+        expect(game.send({ type: 'reset' })).toEqual({ state: first, effects: [] });
+    });
+
+    it('lets the opponent move first from the chosen position', () => {
+        const game = drive(
+            lessonOf(RUY, WHITE, {
+                start: 4,
+                skipEarlier: true,
+                texts: { 4: { comment: 'Pin?' } },
+            }),
+        );
+        expect(game.send({ type: 'start' }).state).toEqual({
+            phase: 'waiting',
+            text: 'Pin?',
+            timer: null,
+        });
+        expect(game.send({ type: 'next' })).toEqual({
+            state: { phase: 'turn', expected: 'Ba4', text: '', hint: 'none' },
+            effects: [{ type: 'play', san: 'a6' }],
+        });
+    });
 });
 
 describe('Random lessons and events', () => {
@@ -1025,6 +1253,7 @@ describe('Random lessons and events', () => {
             if (rand() < 0.4) texts.comment = `comment ${ply}`;
             if (rand() < 0.3) texts.hint = `hint ${ply}`;
             if (rand() < 0.3) texts.wrong = `wrong ${ply}`;
+            if (rand() < 0.3) texts.step = 'guided';
             writeMoveTexts(chess, move, texts);
             if (rand() < 0.4) {
                 chess.seek(move.previous);
@@ -1079,7 +1308,8 @@ describe('Random lessons and events', () => {
                         const ply = onLine();
                         expect(ply).toBeGreaterThanOrEqual(0);
                         expect(effect.move).toBe(line[ply].expected);
-                        expect(line[ply].by).toBe(replaces ? 'student' : 'opponent');
+                        const forStudent = replaces || line[ply].guided;
+                        expect(line[ply].by).toBe(forStudent ? 'student' : 'opponent');
                         chess.move(effect.move.san);
                         return;
                     }
@@ -1112,7 +1342,7 @@ describe('Random lessons and events', () => {
             for (let i = 0; i < 80; i++) {
                 const roll = rand();
                 let event: LessonEvent;
-                if (roll < 0.05) event = { type: 'start' };
+                if (roll < (state.phase === 'intro' ? 0.6 : 0.05)) event = { type: 'start' };
                 else if (roll < 0.07) event = { type: 'reset' };
                 else if (roll < 0.09) event = showHint;
                 else if (roll < 0.1) event = hideHint;
@@ -1125,7 +1355,7 @@ describe('Random lessons and events', () => {
                     event = { type: 'timeout', token: token ?? 0 };
                 } else if (roll < 0.6 && state.phase === 'turn' && state.step.answered.length) {
                     event = { type: 'move', move: state.step.answered[0].move };
-                } else if (roll < 0.75 && state.phase === 'turn') {
+                } else if (roll < 0.75 && (state.phase === 'turn' || state.phase === 'guided')) {
                     event = { type: 'move', move: state.step.expected };
                 } else {
                     const moves = b.legalMoves();
@@ -1137,7 +1367,7 @@ describe('Random lessons and events', () => {
                 const before = state;
                 const result = reduceLesson(state, event);
                 state = result.state;
-                if (event.type === 'move' && before.phase === 'turn' && state !== before) {
+                if (event.type === 'move' && state !== before) {
                     b.studentMoves(event.move);
                 }
                 if (event.type === 'reset' && state !== before) {
@@ -1163,6 +1393,7 @@ describe('Random lessons and events', () => {
         expect([...seen].sort()).toEqual([
             'accepted',
             'complete',
+            'guided',
             'intro',
             'play',
             'takeBack',
@@ -1183,18 +1414,24 @@ describe('Random lessons and events', () => {
             let { state, effects } = reduceLesson(initialLessonState(lesson), { type: 'start' });
             let events = 1;
             let completions = effects.filter((e) => e.type === 'complete').length;
-            const played: Move[] = [];
+            const played = effects.flatMap((e) => (e.type === 'play' ? [e.move] : []));
             while (state.phase !== 'complete') {
                 let event: LessonEvent;
                 if (state.phase === 'turn') {
                     event = { type: 'move', move: state.step.expected };
                     played.push(state.step.expected);
-                } else if (state.phase === 'waiting') {
-                    if (state.timer === null) {
-                        // Only a comment on the student's own move may hold up the lesson.
-                        expect(state.text).toBe(state.after?.commentAfter);
-                        expect(state.after).toBe(played.at(-1));
+                } else if (state.phase === 'guided') {
+                    if (rand() < 0.5) {
+                        event = { type: 'move', move: state.step.expected };
+                        played.push(state.step.expected);
+                    } else {
+                        event = { type: 'next' };
                     }
+                } else if (state.phase === 'waiting') {
+                    // Only the comment on the position on the board may hold up the lesson.
+                    expect(state.after).toBe(played.at(-1) ?? null);
+                    expect(state.text).toBe(state.after?.commentAfter ?? '');
+                    expect(state.timer === null).toBe(state.text !== '');
                     event =
                         state.timer !== null && rand() < 0.5
                             ? { type: 'timeout', token: state.timer }

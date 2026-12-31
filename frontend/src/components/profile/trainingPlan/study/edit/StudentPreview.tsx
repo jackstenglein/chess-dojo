@@ -60,14 +60,10 @@ export function StudentPreview({
             <LessonBoard
                 board={board}
                 onComplete={recordNothing}
-                panel={({ state, send }) => (
+                panel={({ kind: _, ...controls }) => (
                     <>
                         <Stack sx={{ flexGrow: 1, minHeight: 0 }} style={readerTextStyle(text)}>
-                            <LessonCard
-                                state={state}
-                                send={send}
-                                alwaysShowHints={alwaysShowHints}
-                            />
+                            <LessonCard {...controls} alwaysShowHints={alwaysShowHints} />
                         </Stack>
                         <Stack
                             direction='row'

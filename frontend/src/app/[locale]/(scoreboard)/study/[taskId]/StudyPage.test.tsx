@@ -50,6 +50,7 @@ afterEach(() => happyDOM.setViewport({ width: defaultWidth }));
 
 beforeEach(() => {
     mocks.searchParams = new URLSearchParams();
+    sessionStorage.clear();
 });
 
 const mocks = vi.hoisted(() => ({
@@ -214,6 +215,15 @@ vi.mock('next-navigation-guard', () => ({
 const TASK = { kind: 'task', taskId: 'task-1' } as const;
 const PREVIEW_RETURN = '/study/course/STUDY/polgar-1/manage?task=task-1&tab=contents&scroll=217';
 
+/** The intro ignores clicks that arrive too soon after it appears. */
+async function startLesson() {
+    const button = await screen.findByRole('button', { name: 'Start lesson' });
+    await waitFor(() => {
+        fireEvent.click(button);
+        expect(button).not.toBeInTheDocument();
+    });
+}
+
 describe('StudyPage cohort links', () => {
     beforeEach(() => {
         mocks.useStudy.mockReset().mockReturnValue({ status: 'loading' });
@@ -290,6 +300,7 @@ function readyOn(
         exportAllowed?: boolean;
         mode?: StudyMode;
         lesson?: { pgn: string; side: 'white' | 'black' };
+        isDone?: boolean;
     } = {},
 ) {
     const { course, copyPgn, lesson } = options;
@@ -307,7 +318,7 @@ function readyOn(
         currentCount: 0,
         totalCount: 10,
         mapping,
-        done: new Set<string>(),
+        done: new Set(options.isDone ? [first.key] : []),
         historyStatus: 'complete' as const,
         timer: { kind: 'attached', pausedBy: 'nobody' },
         markItemDone: vi.fn().mockResolvedValue(undefined),
@@ -1009,7 +1020,7 @@ describe('StudyPage: editing a chapter', () => {
             course: memberCourse,
             lesson: { side: 'white', pgn: '{Start here.} 1. e4 e5 *' },
         });
-        expect(await screen.findByRole('button', { name: 'Show the move' })).toBeVisible();
+        expect(await screen.findByRole('button', { name: 'Start lesson' })).toBeVisible();
         expect(mocks.setStudyBoardMounted).toHaveBeenLastCalledWith(true);
         fireEvent.click(pencil());
         expect(await titleField()).toHaveValue('Problem 307');
@@ -1633,6 +1644,7 @@ describe('StudyPage mode selection', () => {
         expect(screen.getByTestId('study-mark-done')).toBeEnabled();
         expect(screen.queryByTestId('study-mode-read')).toBeNull();
         fireEvent.click(screen.getByTestId('study-mode-lesson'));
+        await startLesson();
         expect(await screen.findByText('Lesson complete')).toBeVisible();
         expect(screen.queryByRole('button', { name: 'Open in Read' })).toBeNull();
     });
@@ -1746,6 +1758,7 @@ describe('StudyPage mode selection', () => {
             });
             expect(screen.getByText('Welcome')).toBeVisible();
             expect(screen.queryByRole('button', { name: 'Copy PGN' })).toBeNull();
+            await startLesson();
             expect(await screen.findByText('Lesson complete')).toBeVisible();
             expect(Boolean(screen.queryByRole('button', { name: 'Copy PGN' }))).toBe(exportAllowed);
             expect(screen.queryByTestId('study-mode-switch')).toBeNull();
@@ -1795,6 +1808,7 @@ describe('StudyPage: playing a lesson', () => {
                 pgn: '[Event "Training"]\n\n{Start here.} {[%cal Bg1f3]} 1. e4 {[%dojoHint Advance] Central space.} (1. d4 {Try the other pawn.}) e5 {Now develop.} {[%csl Re5]} 2. Nf3 {Well played.} *',
             },
         });
+        await startLesson();
         // The hint must not reveal the first move.
         expect(await studentTurn()).toBeVisible();
         expect(screen.getByText('Start here.')).toBeVisible();
@@ -1807,7 +1821,7 @@ describe('StudyPage: playing a lesson', () => {
         expect(screen.getByTestId('study-mark-done')).toBeDisabled();
         const expectMoveShown = () => {
             expect(screen.getByText('1. e4')).toBeVisible();
-            expect(screen.getByText('Central space.')).toBeVisible();
+            expectNoText('Central space.');
             expect(ground().drawable.autoShapes).toEqual([
                 { orig: 'e2', dest: 'e4', brush: 'green' },
             ]);
@@ -1871,8 +1885,12 @@ describe('StudyPage: playing a lesson', () => {
         expectNoText('Now develop.');
         expect(session.markItemDone).toHaveBeenCalledExactlyOnceWith(first, undefined);
         expect(button('Next chapter')).toBeEnabled();
-        expect(button('Open in Read')).toBeEnabled();
+        expect(button('Review lesson')).toBeEnabled();
+        expectNoButton('Open in Read');
         fireEvent.click(button('Play again'));
+        expect(screen.getByText('Start here.')).toBeVisible();
+        expectNoText('Advance');
+        await startLesson();
         expect(screen.getByText('Start here.')).toBeVisible();
         expect(button('Hide hint')).toBeVisible();
         expect(screen.getByText('Advance')).toBeVisible();
@@ -1883,6 +1901,226 @@ describe('StudyPage: playing a lesson', () => {
         move('g1', 'f3');
         expect(button('Play again')).toBeVisible();
         expect(session.markItemDone).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the student leaves and comes back', () => {
+        const pgn =
+            '1. e4 {[%dojoHint Advance] Central space.} e5 {Now develop.} 2. Nf3 {Well played.} Nc6 {Last word.} *';
+        const visitRead = () => {
+            fireEvent.click(screen.getByTestId('study-mode-read'));
+            expect(screen.queryByTestId('study-lesson-card')).toBeNull();
+            const buttons = screen.queryByTestId('study-mode-lesson');
+            if (!buttons) throw new Error('No way back to the lesson');
+            fireEvent.click(buttons);
+        };
+        const status = () => screen.getByTestId('study-lesson-card').dataset.status;
+        const finish = () => {
+            move('e2', 'e4');
+            fireEvent.click(button('Continue'));
+            move('g1', 'f3');
+            fireEvent.click(button('Continue'));
+            expect(screen.getByText('Lesson complete')).toBeVisible();
+        };
+
+        it('resumes an unfinished attempt with its question, hint and answers', async () => {
+            const session = readyOn(mapping, { lesson: { side: 'white', pgn } });
+            await studentTurn();
+            fireEvent.click(button('Hide hint'));
+            fireEvent.click(button('Show the move'));
+            visitRead();
+            expect(screen.getByTestId('study-lesson-solution')).toBeVisible();
+            expect(button('Hint')).toBeVisible();
+
+            move('e2', 'e4');
+            visitRead();
+            expect(screen.getByText('Central space.')).toBeVisible();
+            fireEvent.click(button('Continue'));
+            visitRead();
+            expect(status()).toBe('turn');
+            expect(screen.getByText('Now develop.')).toBeVisible();
+            expect(button('Next Move')).toBeDisabled();
+            expect(ground().pieces.has('e5')).toBe(true);
+
+            fireEvent.click(button('Previous Move'));
+            visitRead();
+            expect(status()).toBe('review');
+            expect(screen.getByText('Central space.')).toBeVisible();
+            fireEvent.click(button('Back to lesson'));
+            move('g1', 'f3');
+            fireEvent.click(button('Continue'));
+            expect(session.markItemDone).toHaveBeenCalledTimes(1);
+        });
+
+        it('opens a lesson completed just now for review and saves nothing more', async () => {
+            const session = readyOn(mapping, { lesson: { side: 'white', pgn } });
+            await studentTurn();
+            finish();
+            // The mark can still be saving.
+            visitRead();
+            expect(status()).toBe('review');
+            expect(screen.getByTestId('study-lesson-completed')).toBeVisible();
+            session.done.add(first.key);
+            for (const text of ['Central space.', 'Now develop.', 'Well played.']) {
+                fireEvent.click(button('Next Move'));
+                expect(screen.getByText(text)).toBeVisible();
+            }
+            visitRead();
+            expect(screen.getByText('Well played.')).toBeVisible();
+            fireEvent.click(button('Next Move'));
+            expect(screen.getByText('Last word.')).toBeVisible();
+            expect(session.markItemDone).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps a replay of a saved completion and does not mark it again', () => {
+            const session = readyOn(mapping, { lesson: { side: 'white', pgn }, isDone: true });
+            expect(status()).toBe('review');
+            fireEvent.click(button('Play again'));
+            move('e2', 'e4');
+            fireEvent.click(button('Continue'));
+            visitRead();
+            expect(status()).toBe('turn');
+            expect(button('Next Move')).toBeDisabled();
+            move('g1', 'f3');
+            fireEvent.click(button('Continue'));
+            expect(screen.getByText('Lesson complete')).toBeVisible();
+            expect(session.markItemDone).not.toHaveBeenCalled();
+        });
+
+        const rows = () => screen.getAllByTestId('study-item');
+        const visitSecondChapter = () => {
+            fireEvent.click(rows()[1]);
+            expect(status()).toBe('turn');
+            expect(ground().pieces.has('e2')).toBe(true);
+            fireEvent.click(rows()[0]);
+        };
+        const reload = (options: Parameters<typeof readyOn>[1] = {}) => {
+            cleanup();
+            return readyOn(mapping, { lesson: { side: 'white', pgn }, ...options });
+        };
+
+        it.each(['another chapter', 'a reload'])(
+            'resumes the question, help, feedback and review after %s',
+            async (how) => {
+                const feedback = pgn.replace('} e5', '} (1. d4 {Try the other pawn.}) 1... e5');
+                const lesson = { side: 'white' as const, pgn: feedback };
+                const goAndReturn = () =>
+                    how === 'a reload' ? void reload({ lesson }) : visitSecondChapter();
+                readyOn(mapping, { lesson });
+                await studentTurn();
+                fireEvent.click(button('Show the move'));
+                goAndReturn();
+                expect(screen.getByTestId('study-lesson-solution')).toBeVisible();
+                const arrow = { orig: 'e2', dest: 'e4', brush: 'green' };
+                await waitFor(() => expect(ground().drawable.autoShapes).toEqual([arrow]));
+
+                move('d2', 'd4');
+                goAndReturn();
+                expect(screen.getByText('Try the other pawn.')).toBeVisible();
+                expect(ground().pieces.has('d4')).toBe(true);
+                fireEvent.click(button('Try again'));
+                expect(ground().pieces.has('d2')).toBe(true);
+                expect(button('Hint')).toBeVisible();
+
+                move('e2', 'e4');
+                fireEvent.click(button('Continue'));
+                goAndReturn();
+                expect(status()).toBe('turn');
+                expect(screen.getByText('Now develop.')).toBeVisible();
+                expect(ground().pieces.has('e5')).toBe(true);
+
+                fireEvent.click(button('Previous Move'));
+                goAndReturn();
+                expect(status()).toBe('review');
+                expect(screen.getByText('Central space.')).toBeVisible();
+                fireEvent.click(button('Back to lesson'));
+                expect(screen.getByText('Now develop.')).toBeVisible();
+            },
+        );
+
+        it('takes back a wrong move and plays a reply that were pending at a reload', async () => {
+            const lesson = { side: 'white' as const, pgn: '1. e4 e5 2. Nf3 *' };
+            readyOn(mapping, { lesson });
+            await studentTurn();
+            move('c2', 'c4');
+            reload({ lesson });
+            expect(status()).toBe('takingBack');
+            await studentTurn();
+            expect(ground().pieces.has('c2')).toBe(true);
+            move('e2', 'e4');
+            reload({ lesson });
+            expect(status()).toBe('waiting');
+            await studentTurn();
+            expect(ground().pieces.has('e5')).toBe(true);
+            // Both timeouts are now part of the saved attempt.
+            reload({ lesson });
+            expect(status()).toBe('turn');
+            expect(ground().pieces.has('e5')).toBe(true);
+        });
+
+        it('keeps a finished lesson and a replay after a reload without marking it again', async () => {
+            const session = readyOn(mapping, { lesson: { side: 'white', pgn } });
+            await studentTurn();
+            finish();
+            expect(session.markItemDone).toHaveBeenCalledTimes(1);
+
+            reload({ isDone: true });
+            expect(status()).toBe('review');
+            expect(screen.getByTestId('study-lesson-completed')).toBeVisible();
+            fireEvent.click(button('Next Move'));
+            reload({ isDone: true });
+            expect(screen.getByText('Central space.')).toBeVisible();
+
+            fireEvent.click(button('Play again'));
+            move('e2', 'e4');
+            const reloaded = reload({ isDone: true });
+            expect(status()).toBe('waiting');
+            fireEvent.click(button('Continue'));
+            move('g1', 'f3');
+            fireEvent.click(button('Continue'));
+            expect(screen.getByText('Lesson complete')).toBeVisible();
+            expect(reloaded.markItemDone).not.toHaveBeenCalled();
+        });
+
+        it('starts over for another member, cohort, preview or version of the chapter', async () => {
+            onTestFinished(() => {
+                mocks.user.username = 'student';
+            });
+            readyOn(mapping, { lesson: { side: 'white', pgn } });
+            await studentTurn();
+            const expectFreshStart = () => {
+                expect(status()).toBe('turn');
+                expect(ground().pieces.has('e2')).toBe(true);
+            };
+            move('e2', 'e4');
+            reload();
+            expect(status()).toBe('waiting');
+
+            mocks.user.username = 'other';
+            reload();
+            expectFreshStart();
+            mocks.user.username = 'student';
+            const preview = new URLSearchParams({ preview: PREVIEW_RETURN, view: 'read' });
+            for (const params of [new URLSearchParams({ cohort: '1000-1100' }), preview]) {
+                mocks.searchParams = params;
+                reload();
+                expectFreshStart();
+            }
+            mocks.searchParams = new URLSearchParams();
+            reload();
+            expect(status()).toBe('waiting');
+            reload({ lesson: { side: 'white', pgn: pgn.replace('Central', 'More') } });
+            expectFreshStart();
+        });
+    });
+
+    it('does not mistake a reviewed rook move for a promotion', () => {
+        // The pawn stands on the rook's square at the end of the game.
+        const pgn = '[SetUp "1"]\n[FEN "8/R6k/P7/8/8/8/8/7K w - - 0 1"]\n\n1. Ra8 Kg7 2. a7 Kh7 *';
+        readyOn(mapping, { lesson: { side: 'white', pgn }, isDone: true });
+        expect(screen.getByTestId('study-lesson-completed')).toBeVisible();
+        move('a7', 'a8');
+        expect(screen.queryByTestId('promotion-dialog')).toBeNull();
+        expect(screen.getByText('1. Ra8')).toBeVisible();
     });
 
     it('prompts on an unannotated turn and replies without waiting for Continue', async () => {

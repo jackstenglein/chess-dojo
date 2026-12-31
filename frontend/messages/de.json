@@ -5235,6 +5235,39 @@
             "wrong": "If the student plays anything else",
             "variation": "Why this move is wrong",
             "unsafeText": "PGN cannot store {token} in this field.",
+            "stepKinds": {
+                "label": "Zugart",
+                "guided": "Geführt",
+                "question": "Frage",
+                "help": {
+                    "guided": "zeigt den Zug mit Kommentaren. Schüler spielen ihn oder drücken auf „{continue}“. Er zählt nie als Antwort.",
+                    "question": "lässt Schüler den Zug selbst finden. Dabei helfen Hinweise und Feedback zu den Antworten."
+                },
+                "before": "Kommentar vor dem Zug",
+                "after": "Kommentar nach {move}",
+                "kept": "Zu diesem Zug gibt es auch einen Hinweis oder andere Antworten. Schüler sehen sie, wenn du ihn zur Frage machst.",
+                "several": "Mehrere Züge ändern",
+                "first": "Erster Zug",
+                "last": "Letzter Zug",
+                "count": "{count, plural, =1 {Das ändert # Zug.} other {Das ändert # Züge.}}",
+                "make": {
+                    "guided": "Geführt",
+                    "question": "Als Fragen"
+                },
+                "startHere": "Lektion hier beginnen",
+                "startsHere": "Die Lektion beginnt hier.",
+                "skipped": "Die Lektion überspringt diese Stellung. Sie beginnt nach {move}.",
+                "earlier": "Schüler klicken sich durch diese Stellung. Die Lektion beginnt nach {move}.",
+                "clickThrough": "Schüler die früheren Züge durchklicken lassen",
+                "arrows": "Pfeile für geführte Züge zeigen",
+                "startAtBeginning": "Von Anfang an beginnen",
+                "importDefault": "Züge des Schülers in neuen Lektionen",
+                "import": {
+                    "guided": "Geführt: jeden Zug mit Kommentaren zeigen",
+                    "question": "Frage: Schüler suchen jeden Zug selbst"
+                },
+                "importHelp": "Du kannst jeden Zug später ändern. Kapitel, die schon Lektionen im Reader sind, behalten ihre Auswahl."
+            },
             "steps": {
                 "view": "Editoransicht",
                 "steps": "Stellungen",
@@ -5770,6 +5803,10 @@
         "lesson": {
             "modeSwitch": "Read or play the lesson",
             "prompt": "Was würdest du hier spielen?",
+            "start": "Lektion starten",
+            "back": "Zurück zur Lektion",
+            "startsAfter": "Die Lektion beginnt nach {move}.",
+            "play": "Spiele {move}",
             "hint": "Hint",
             "hideHint": "Hide hint",
             "alwaysShowHints": "Hinweise immer anzeigen",
@@ -5780,6 +5817,7 @@
             "resume": "Wir machen mit {move} weiter.",
             "complete": "Lesson complete",
             "next": "Next chapter",
+            "review": "Lektion durchsehen",
             "replay": "Play again",
             "read": "Open in Read"
         },

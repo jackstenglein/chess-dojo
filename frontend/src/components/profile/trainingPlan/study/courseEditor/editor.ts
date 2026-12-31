@@ -35,7 +35,9 @@ import {
     ITEM_TAGS,
     readItemFacts,
     TagPatch,
+    writeGuidedArrows,
     writeIntro,
+    writeLessonStart,
     writeMoveTexts,
     writeTags,
 } from './itemPgn';
@@ -99,6 +101,12 @@ export interface BoundBoard {
 
     /** Write the introduction before the first move. The same comment restrictions apply. */
     setIntro(text: string): TextResult;
+
+    /** Start the lesson after a mainline move and keep the moves before it. Null clears the mark. */
+    setStart(move: Move | null, skipEarlier?: boolean): void;
+
+    /** Draw an arrow for each of the chapter's guided moves. */
+    setGuidedArrows(shown: boolean): void;
 
     /**
      * Call on unmount to copy the final board state into the draft and stop listening. Return
@@ -1036,6 +1044,20 @@ function createSession(
                 setTexts: (move, patch) =>
                     bound === binding ? writeMoveTexts(chess, move, patch) : released,
                 setIntro: (text) => (bound === binding ? writeIntro(chess, text) : released),
+                setStart(move, skipEarlier) {
+                    if (bound === binding) writeLessonStart(chess, move, skipEarlier);
+                },
+                setGuidedArrows(shown) {
+                    if (bound !== binding) return;
+                    // The draft supplies the item tags on save. The board needs its own copy to
+                    // refresh the editor and the preview.
+                    const result = editor.apply({
+                        type: 'setItemSettings',
+                        items: [item],
+                        settings: { guidedArrows: shown },
+                    });
+                    if (result.ok) writeGuidedArrows(chess, shown);
+                },
                 release() {
                     if (bound === binding) {
                         endBinding(binding, true);

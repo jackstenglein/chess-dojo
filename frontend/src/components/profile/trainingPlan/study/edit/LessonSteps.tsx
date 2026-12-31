@@ -26,10 +26,19 @@ import {
 import { useTranslations } from 'next-intl';
 import { ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { moveLabel } from '../bookview/shared';
-import { BoundBoard, ItemPlan, readIntro, readMoveTexts, Side } from '../courseEditor';
+import {
+    BoundBoard,
+    ItemPlan,
+    readIntro,
+    readLesson,
+    readMoveTexts,
+    Side,
+    StepKind,
+} from '../courseEditor';
 import { HelpButton } from './ChapterHelp';
 import { TextEntry } from './ChapterText';
 import { findQuestion, LessonQuestion, movePath } from './lessonQuestion';
+import { GuidedArrowsSwitch, LessonStart, StepKindToggle, StepRangeDialog } from './StepKind';
 import { VariationMenu } from './VariationMenu';
 
 const REFRESH_EVENTS = [
@@ -42,6 +51,7 @@ const REFRESH_EVENTS = [
     EventType.UpdateComment,
     EventType.UpdateCommand,
     EventType.UpdateNags,
+    EventType.UpdateHeader,
 ];
 
 function useQuestion(chess: Chess, side: Side) {
@@ -83,13 +93,15 @@ export function LessonSteps({
         boardRef?.current?.scrollIntoView({ block: 'nearest' });
     };
 
-    // Skip the opponent's opening move on the first visit only.
+    // Open the lesson's first student move on the first visit only.
     const opened = useRef(false);
     useEffect(() => {
         if (opened.current) return;
         opened.current = true;
-        if (!chess.currentMove()) show(findQuestion(chess, plan.side, null)?.before ?? null);
-    }, [chess, plan.side, show]);
+        if (chess.currentMove()) return;
+        const first = readLesson(chess, plan).after(null)?.expected ?? null;
+        show(findQuestion(chess, plan.side, first)?.before ?? null);
+    }, [chess, plan, show]);
 
     return (
         <Box data-testid='lesson-steps' className={BlockBoardKeyboardShortcuts}>
@@ -98,6 +110,7 @@ export function LessonSteps({
                     key={movePath(question.before)}
                     chess={chess}
                     binding={binding}
+                    plan={plan}
                     question={question}
                     current={current}
                     show={show}
@@ -191,6 +204,7 @@ const arrowSx = {
 function StepFields({
     chess,
     binding,
+    plan,
     question,
     current,
     show,
@@ -198,6 +212,7 @@ function StepFields({
 }: {
     chess: Chess;
     binding: BoundBoard;
+    plan: ItemPlan;
     question: LessonQuestion;
     current: Move | null;
     show: (move: Move | null) => void;
@@ -206,12 +221,52 @@ function StepFields({
     const t = useTranslations('study.edit');
     const questionId = useId();
     const hintId = useId();
+    const afterId = useId();
     const { before, expected, steps } = question;
+    const lesson = readLesson(chess, plan);
+    // The lesson never plays a variation, so its moves have no kind.
+    const step = expected ? lesson.step(expected) : undefined;
+    const guided = step?.guided === true;
+    const [choosingRange, setChoosingRange] = useState(false);
+    const setKind = (moves: Move[], kind: StepKind) => {
+        for (const move of moves) binding.setTexts(move, { step: kind });
+    };
+    const beforeLabel = guided ? t('stepKinds.before') : t('steps.question');
     return (
         <Stack sx={fieldsSx}>
             {!expected && <Note>{t('steps.addSolution')}</Note>}
             {before && before === chess.history()[0] && (
                 <IntroField chess={chess} binding={binding} />
+            )}
+            {expected && step && (
+                <Stack direction='row' sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
+                    <StepKindToggle
+                        guided={guided}
+                        onChange={(kind) => setKind([expected], kind)}
+                    />
+                    {steps.length > 1 && (
+                        <Button size='small' onClick={() => setChoosingRange(true)} sx={actionSx}>
+                            {t('stepKinds.several')}
+                        </Button>
+                    )}
+                    {choosingRange && (
+                        <StepRangeDialog
+                            lesson={lesson}
+                            steps={steps}
+                            current={expected}
+                            onApply={(moves, kind) => {
+                                setKind(moves, kind);
+                                setChoosingRange(false);
+                            }}
+                            onClose={() => setChoosingRange(false)}
+                        />
+                    )}
+                    <LessonStart
+                        lesson={lesson}
+                        position={before}
+                        onChange={(start, skip) => binding.setStart(start, skip)}
+                    />
+                </Stack>
             )}
             <Stack sx={{ gap: 0.5 }}>
                 <Stack
@@ -224,7 +279,7 @@ function StepFields({
                         rowGap: 0.5,
                     }}
                 >
-                    <FieldLabel htmlFor={questionId}>{t('steps.question')}</FieldLabel>
+                    <FieldLabel htmlFor={questionId}>{beforeLabel}</FieldLabel>
                     <Stack
                         direction='row'
                         sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.5, minWidth: 0 }}
@@ -252,8 +307,8 @@ function StepFields({
                 </Stack>
                 <TextEntry
                     id={questionId}
-                    label={t('steps.question')}
-                    placeholder={t('steps.questionPlaceholder')}
+                    label={beforeLabel}
+                    placeholder={guided ? t('steps.optional') : t('steps.questionPlaceholder')}
                     rows={2}
                     value={before ? readMoveTexts(before).comment : readIntro(chess)}
                     write={(text) =>
@@ -266,28 +321,54 @@ function StepFields({
             </Stack>
             {expected && (
                 <>
-                    <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
-                        <FieldLabel htmlFor={hintId}>{t('steps.hintLabel')}</FieldLabel>
-                        <TextEntry
-                            id={hintId}
-                            label={t('steps.hint', { move: moveLabel(expected) })}
-                            placeholder={t('steps.optional')}
-                            rows={1}
-                            value={readMoveTexts(expected).hint}
-                            write={(hint) => binding.setTexts(expected, { hint })}
-                            onFocus={() => show(before)}
-                        />
-                    </Stack>
-                    <AnswerFeedback
-                        chess={chess}
-                        binding={binding}
-                        before={before}
-                        expected={expected}
-                        alternatives={question.alternatives}
-                        current={current}
-                        show={show}
-                        playFrom={playFrom}
-                    />
+                    {step && guided ? (
+                        <Stack sx={{ gap: 0.5 }}>
+                            <FieldLabel htmlFor={afterId}>
+                                {t('stepKinds.after', { move: moveLabel(expected) })}
+                            </FieldLabel>
+                            <TextEntry
+                                id={afterId}
+                                label={t('stepKinds.after', { move: moveLabel(expected) })}
+                                placeholder={t('steps.optional')}
+                                rows={2}
+                                value={step.texts.comment}
+                                write={(comment) => binding.setTexts(expected, { comment })}
+                                onFocus={() => show(expected)}
+                            />
+                            {(step.texts.hint || step.texts.wrong || step.answered.length > 0) && (
+                                <Note>{t('stepKinds.kept')}</Note>
+                            )}
+                            <GuidedArrowsSwitch
+                                checked={lesson.arrows}
+                                onChange={(shown) => binding.setGuidedArrows(shown)}
+                            />
+                        </Stack>
+                    ) : (
+                        <>
+                            <Stack direction='row' sx={{ alignItems: 'center', gap: 1 }}>
+                                <FieldLabel htmlFor={hintId}>{t('steps.hintLabel')}</FieldLabel>
+                                <TextEntry
+                                    id={hintId}
+                                    label={t('steps.hint', { move: moveLabel(expected) })}
+                                    placeholder={t('steps.optional')}
+                                    rows={1}
+                                    value={readMoveTexts(expected).hint}
+                                    write={(hint) => binding.setTexts(expected, { hint })}
+                                    onFocus={() => show(before)}
+                                />
+                            </Stack>
+                            <AnswerFeedback
+                                chess={chess}
+                                binding={binding}
+                                before={before}
+                                expected={expected}
+                                alternatives={question.alternatives}
+                                current={current}
+                                show={show}
+                                playFrom={playFrom}
+                            />
+                        </>
+                    )}
                     {steps.at(-1) === expected &&
                         (current === expected && !expected.next ? (
                             <Note>{t('steps.addReply')}</Note>
