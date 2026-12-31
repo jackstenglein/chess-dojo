@@ -266,6 +266,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
           )
         : sizes;
 
+    const showRightSymbols = showNagControls && hasRightPanel && showPgn;
     // Beside the board and the left panel, the right panel is as tall as the window allows.
     const fullHeight = showPanelControls && sizes.breakpoint === 'md';
     let paneHeight = fullHeight ? sizes.pgn.height : boardAreaHeight;
@@ -277,7 +278,6 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
             breakpoint === 'xs' ? Math.max(0, (boardAreaHeight ?? 0) - plannedHeight) : 0;
         paneHeight = Math.max(pgn.minHeight, pgn.height - wrapped);
     }
-    const showRightSymbols = showNagControls && hasRightPanel && showPgn;
     const notationSize = {
         ...displayedSizes.pgn,
         height: Math.max(

@@ -44,7 +44,7 @@ export type Hint = 'none' | HintChoice;
 
 interface Turn {
     step: LessonStep;
-    /** The comment on the position, which serves as the prompt. */
+    /** The comment on the position, shown as the prompt. */
     text: string;
     hint: Hint;
 }

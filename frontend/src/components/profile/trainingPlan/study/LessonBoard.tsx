@@ -404,6 +404,7 @@ export function LessonBoard({
         [chess, review, send],
     );
 
+    const passed = passedPages(chess, state);
     return (
         <PracticeLayout
             mode='lesson'
@@ -426,9 +427,7 @@ export function LessonBoard({
                 state,
                 send,
                 page,
-                hasPrevious: page
-                    ? page.move !== passedPages(chess, state)[0]?.move
-                    : passedPages(chess, state).length > 0,
+                hasPrevious: page ? page.move !== passed[0]?.move : passed.length > 0,
                 review,
             })}
         />
