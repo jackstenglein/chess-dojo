@@ -1,7 +1,7 @@
 import { useAuth } from '@/auth/Auth';
 import useGame from '@/context/useGame';
 import { Event, EventType, Move } from '@jackstenglein/chess';
-import { useCallback, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import { getInlineCommentsForMove } from '../boardTools/underboard/comments/positionComments';
 import {
@@ -13,6 +13,7 @@ import { Ellipsis } from './Ellipsis';
 import Interrupt, { hasInterrupt } from './Interrupt';
 import MoveButton from './MoveButton';
 import MoveNumber from './MoveNumber';
+import { MoveTextSlot } from './MoveTextSlot';
 
 interface MoveProps {
     move: Move;
@@ -24,6 +25,7 @@ const MoveDisplay: React.FC<MoveProps> = ({ move, handleScroll, forceInline }) =
     const { user } = useAuth();
     const username = user?.username;
     const { chess } = useChess();
+    const slot = use(MoveTextSlot);
     const { game } = useGame();
     const [, setForceRender] = useState(0);
     const [, setHasComment] = useState(move.commentAfter && move.commentAfter !== '');
@@ -114,9 +116,10 @@ const MoveDisplay: React.FC<MoveProps> = ({ move, handleScroll, forceInline }) =
         setNeedReminder(move.previous === null || hasMoveInterrupt(move.previous));
     }, [setNeedReminder, move, hasMoveInterrupt]);
 
+    const editorAbove = move.previous !== null && slot?.move === move.previous;
     return (
         <>
-            {!forceInline && (move.ply % 2 === 1 || needReminder) && (
+            {!forceInline && (move.ply % 2 === 1 || needReminder || editorAbove) && (
                 <>
                     <MoveNumber key={`move-number-${move.ply}`} ply={move.ply} />
 

@@ -1,11 +1,12 @@
 import { SolitaireAfterPgnText } from '@/board/pgn/solitaire/SolitaireAfterPgnText';
 import { UnpublishedGameBanner } from '@/components/games/edit/UnpublishedGameBanner';
 import { UnsavedGameBanner } from '@/components/games/edit/UnsavedGameBanner';
+import { isWorkingCopy } from '@/components/profile/trainingPlan/study/copies';
 import useGame from '@/context/useGame';
 import { useIsInMyGames } from '@/hooks/useIsInMyGames';
 import { useLightMode } from '@/style/useLightMode';
 import { Box, Card, Stack } from '@mui/material';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Resizable, ResizeCallbackData } from 'react-resizable';
 import { useLocalStorage } from 'usehooks-ts';
 import { useChess } from '../PgnBoard';
@@ -14,6 +15,7 @@ import { SaveAllVariationsButton } from '../boardTools/underboard/comments/SaveA
 import { HideEngine } from '../boardTools/underboard/settings/ViewerSettings';
 import {
     getPgnTextFontSx,
+    getPgnTextSizeStyle,
     PgnTextFontSize,
     PgnTextFontSizeKey,
 } from '../boardTools/underboard/settings/viewerSettingsConstants';
@@ -24,7 +26,12 @@ import StartingPositionComments from './StartingPositionComments';
 import Variation from './Variation';
 import EngineSection from './engine/EngineSection';
 
-const PgnTextBody = () => {
+interface PgnTextBodyProps {
+    /** The text size in px. By default, the text follows the viewer's font size setting. */
+    textSize?: number;
+}
+
+const PgnTextBody = ({ textSize }: PgnTextBodyProps) => {
     const ref = useRef<HTMLDivElement>(null);
     const { config, slots, slotProps, solitaire } = useChess();
     const [hideEngine] = useLocalStorage(HideEngine.Key, HideEngine.Default);
@@ -33,7 +40,8 @@ const PgnTextBody = () => {
         PgnTextFontSize.Standard,
     );
 
-    const handleScroll = (child: HTMLElement | null) => {
+    // A new handler on every timer tick would scroll back to the selected move.
+    const handleScroll = useCallback((child: HTMLElement | null) => {
         const scrollParent = ref.current;
         if (child && scrollParent) {
             const parentRect = scrollParent.getBoundingClientRect();
@@ -45,7 +53,7 @@ const PgnTextBody = () => {
                 scrollParent.scrollTop -
                 scrollParent.clientHeight / 2;
         }
-    };
+    }, []);
 
     return (
         <>
@@ -65,6 +73,7 @@ const PgnTextBody = () => {
                     width: 1,
                     ...getPgnTextFontSx(fontSize),
                 }}
+                style={textSize === undefined ? undefined : getPgnTextSizeStyle(textSize)}
             >
                 <GameComment />
                 <StartingPositionComments />
@@ -83,21 +92,24 @@ const PgnTextBody = () => {
 };
 
 export function PgnTextBanners() {
-    const { unsaved, game, isOwner } = useGame();
+    const { unsaved, silentUnsaved, game, isOwner } = useGame();
 
     // Games kept elsewhere, such as studies, are usually unpublished on purpose.
-    const showUnpublished = useIsInMyGames(game, Boolean(game?.unlisted && isOwner));
+    const showUnpublished = useIsInMyGames(
+        game,
+        Boolean(game?.unlisted && isOwner && !isWorkingCopy(game.headers)),
+    );
 
     return (
         <>
             {showUnpublished && <UnpublishedGameBanner dismissable />}
-            {unsaved && <UnsavedGameBanner dismissable />}
+            {unsaved && !silentUnsaved && <UnsavedGameBanner dismissable />}
             <SaveAllVariationsButton />
         </>
     );
 }
 
-export const UnderboardPgnText = () => {
+export const UnderboardPgnText = ({ textSize }: PgnTextBodyProps) => {
     return (
         <Stack
             data-testid='pgn-text'
@@ -108,7 +120,7 @@ export const UnderboardPgnText = () => {
                 flexGrow: 1,
             }}
         >
-            <PgnTextBody />
+            <PgnTextBody textSize={textSize} />
         </Stack>
     );
 };

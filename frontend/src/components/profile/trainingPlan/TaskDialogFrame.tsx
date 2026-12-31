@@ -1,7 +1,8 @@
-import { RequirementCategory } from '@/database/requirement';
+import { CustomTask, Requirement, RequirementCategory } from '@/database/requirement';
 import { AddCircleOutlined, Close, History, InfoOutlined } from '@mui/icons-material';
 import {
     Box,
+    Button,
     DialogActions,
     DialogTitle,
     IconButton,
@@ -15,6 +16,7 @@ import { useTranslations } from 'next-intl';
 import { ReactNode } from 'react';
 import { CategoryLabel } from './CategoryLabel';
 import { TaskDialogView } from './TaskDialog';
+import { TaskStudyButton } from './TaskStudyButton';
 
 /** The style of a task dialog's main action, the same in every view. */
 export const taskDialogPrimaryButtonSx = {
@@ -70,12 +72,16 @@ export function TaskDialogHeader({
  * actions on the right.
  */
 export function TaskDialogFooter({
+    task,
+    onClose,
     view,
     setView,
     disabled,
     extra,
     children,
 }: {
+    task: Requirement | CustomTask;
+    onClose: () => void;
     view: TaskDialogView;
     setView?: (view: TaskDialogView) => void;
     disabled?: boolean;
@@ -105,7 +111,10 @@ export function TaskDialogFooter({
     ].filter((v) => v.view !== view);
 
     return (
-        <DialogActions sx={{ px: 3, pb: 2.5, pt: 1, gap: 1, flexWrap: 'wrap' }}>
+        <DialogActions
+            disableSpacing
+            sx={{ px: { xs: 2, sm: 3 }, pb: 2.5, pt: 1, gap: 1, flexWrap: 'wrap' }}
+        >
             <Stack direction='row' sx={{ alignItems: 'center', mr: 'auto', ml: -1 }}>
                 {setView &&
                     views.map((v) => (
@@ -123,7 +132,30 @@ export function TaskDialogFooter({
                     ))}
                 {extra}
             </Stack>
-            {children}
+            <Stack
+                direction='row'
+                sx={(theme) => ({
+                    ml: 'auto',
+                    gap: 1,
+                    flexWrap: 'wrap',
+                    justifyContent: 'end',
+                    [theme.breakpoints.down('sm')]: {
+                        gap: 0.5,
+                        '& > .MuiButton-root': { px: 1 },
+                    },
+                })}
+            >
+                <Button
+                    color='inherit'
+                    onClick={onClose}
+                    disabled={disabled}
+                    sx={{ textTransform: 'none' }}
+                >
+                    {t('cancel')}
+                </Button>
+                <TaskStudyButton task={task} placement='dialog' disabled={disabled} />
+                {children}
+            </Stack>
         </DialogActions>
     );
 }

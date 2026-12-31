@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { ModuleProps } from './Module';
 import PgnSelector from './PgnSelector';
+import { getModuleExportControls } from './courseUtils';
 
 function getCompleted(user: User | undefined, module: CourseModule): boolean[] {
     let exercises: boolean[] = [];
@@ -27,9 +28,10 @@ function getCompleted(user: User | undefined, module: CourseModule): boolean[] {
     });
 }
 
-const ExercisesModule = ({ module, preview }: ModuleProps) => {
+const ExercisesModule = ({ module, course, preview }: ModuleProps) => {
     const t = useTranslations('courses.exercises');
     const { user } = useAuth();
+    const { disableExport } = getModuleExportControls(user, course);
     const [completed, setCompleted] = useState(getCompleted(user, module));
     const [selectedIndex, setSelectedIndex] = useState(0);
     const request = useRequest();
@@ -132,8 +134,9 @@ const ExercisesModule = ({ module, preview }: ModuleProps) => {
                     </Typography>
                 </Stack>
 
-                <PgnErrorBoundary pgn={module.pgns[selectedIndex]}>
+                <PgnErrorBoundary pgn={module.pgns[selectedIndex]} disableExport={disableExport}>
                     <PuzzleBoard
+                        disableExport={disableExport}
                         key={module.pgns[selectedIndex]}
                         pgn={module.pgns[selectedIndex]}
                         coachUrl={coachUrls[module.coach as Coach]}

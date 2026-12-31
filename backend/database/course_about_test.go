@@ -10,7 +10,7 @@ import (
 
 func TestCourseAboutDynamoRoundTrip(t *testing.T) {
 	about := CourseAbout{
-		{Key: "introduction", Text: "Find the plan."},
+		{Key: "introduction", Text: "Find the plan.", Author: "Paul Morphy", SourceLabel: "Workbook", SourceURL: "https://example.org"},
 		{Key: "references", Hidden: true, References: []CourseReference{{Label: "Workbook"}}},
 		{Key: "steps", Steps: []string{"Calculate first."}},
 	}
@@ -20,6 +20,11 @@ func TestCourseAboutDynamoRoundTrip(t *testing.T) {
 	}
 	if len(row["about"].L) != len(about) {
 		t.Fatal("About was not stored as a list")
+	}
+	for _, name := range []string{"author", "sourceLabel", "sourceUrl"} {
+		if row["about"].L[0].M[name] == nil || row["about"].L[1].M[name] != nil {
+			t.Fatalf("expected %s only on the introduction", name)
+		}
 	}
 	var next Course
 	if err := dynamodbattribute.UnmarshalMap(row, &next); err != nil {

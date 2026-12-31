@@ -1,5 +1,6 @@
 // Based off of https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary
 
+import { exportBlocked } from '@/components/profile/trainingPlan/study/copies';
 import { logger } from '@/logging/logger';
 import { ContentCopy } from '@mui/icons-material';
 import { Button, Container, Stack, Typography } from '@mui/material';
@@ -12,7 +13,9 @@ import DeleteGameButton from './DeleteGameButton';
 
 interface PgnErrorBoundaryProps {
     pgn?: string;
+    disableExport?: boolean;
     getCurrentPgn?: () => string | undefined;
+    fallbackActions?: React.ReactNode;
     game?: Game;
 }
 
@@ -64,27 +67,34 @@ class PgnErrorBoundary extends Component<
         }
 
         const { t } = this.props;
-        const pgn = this.getPgn();
+        const pgn = exportBlocked(this.props, this.props.game?.headers) ? undefined : this.getPgn();
         return (
             <Container maxWidth='md' sx={{ pt: 6, pb: 4, gridArea: 'pgn' }}>
                 <Stack spacing={4}>
                     <Typography variant='h5'>{t('invalidPgn')}</Typography>
-                    <Typography variant='body1'>{t('invalidPgnDescription')}</Typography>
+                    {pgn !== undefined && (
+                        <Typography variant='body1'>{t('invalidPgnDescription')}</Typography>
+                    )}
+                    {this.props.fallbackActions}
 
-                    <Button
-                        variant='contained'
-                        startIcon={<ContentCopy />}
-                        onClick={() => void navigator.clipboard.writeText(pgn)}
-                        sx={{ alignSelf: 'flex-start' }}
-                    >
-                        {t('copyPgn')}
-                    </Button>
+                    {pgn !== undefined && (
+                        <Button
+                            variant='contained'
+                            startIcon={<ContentCopy />}
+                            onClick={() => void navigator.clipboard.writeText(pgn)}
+                            sx={{ alignSelf: 'flex-start' }}
+                        >
+                            {t('copyPgn')}
+                        </Button>
+                    )}
 
                     {this.props.game?.owner === this.props.username && (
                         <Stack direction='row' spacing={2}>
-                            <Button variant='contained' href={window.location.href + '/edit'}>
-                                {t('resubmitPgn')}
-                            </Button>
+                            {pgn !== undefined && (
+                                <Button variant='contained' href={window.location.href + '/edit'}>
+                                    {t('resubmitPgn')}
+                                </Button>
+                            )}
 
                             <DeleteGameButton
                                 games={[
@@ -98,27 +108,33 @@ class PgnErrorBoundary extends Component<
                         </Stack>
                     )}
 
-                    <Typography
-                        variant='body1'
-                        color='error'
-                        sx={{
-                            whiteSpace: 'pre-line',
-                        }}
-                    >
-                        {this.state.error ? this.state.error.toString() : t('nullError')}
-                        {this.state.info ? this.state.info.componentStack : t('noComponentStack')}
-                    </Typography>
+                    {pgn !== undefined && (
+                        <>
+                            <Typography
+                                variant='body1'
+                                color='error'
+                                sx={{
+                                    whiteSpace: 'pre-line',
+                                }}
+                            >
+                                {this.state.error ? this.state.error.toString() : t('nullError')}
+                                {this.state.info
+                                    ? this.state.info.componentStack
+                                    : t('noComponentStack')}
+                            </Typography>
 
-                    <Typography
-                        variant='body1'
-                        sx={{
-                            whiteSpace: 'pre-line',
-                        }}
-                    >
-                        {`${t('rawPgnLabel')}
+                            <Typography
+                                variant='body1'
+                                sx={{
+                                    whiteSpace: 'pre-line',
+                                }}
+                            >
+                                {`${t('rawPgnLabel')}
 
                         ${pgn}`}
-                    </Typography>
+                            </Typography>
+                        </>
+                    )}
                 </Stack>
             </Container>
         );

@@ -1,5 +1,6 @@
 import { useAuth } from '@/auth/Auth';
 import Avatar from '@/profile/Avatar';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Person2Icon from '@mui/icons-material/Person2';
@@ -100,6 +101,15 @@ const ProfileButton = () => {
                         >
                             {t('coachPortal')}
                         </Typography>
+                    </MenuItem>
+                )}
+
+                {user.isAdmin && (
+                    <MenuItem component='a' href='/admin'>
+                        <ListItemIcon>
+                            <AdminPanelSettingsIcon />
+                        </ListItemIcon>
+                        <Typography sx={{ textAlign: 'center' }}>{t('admin')}</Typography>
                     </MenuItem>
                 )}
 

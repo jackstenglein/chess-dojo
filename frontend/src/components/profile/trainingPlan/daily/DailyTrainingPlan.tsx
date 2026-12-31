@@ -4,6 +4,7 @@ import {
     formatTime,
     getCurrentCount,
     getTotalCount,
+    isBlocked,
     isPinnable,
     isRequirement,
     Requirement,
@@ -45,6 +46,7 @@ import { TaskDescription } from '../TaskDescription';
 import { TaskDialog, TaskDialogView } from '../TaskDialog';
 import { taskDisplayName } from '../taskDisplayName';
 import { TaskName } from '../TaskName';
+import { TaskStudyButton } from '../TaskStudyButton';
 import { getTaskUnit } from '../taskUnit';
 import { getCheckOffVerbLabel } from '../taskVerb';
 import { TaskVerbIcon } from '../TaskVerbIcon';
@@ -297,9 +299,21 @@ function DailyTrainingPlanItem({
     const tDaily = useTranslations('profile.trainingPlan.daily');
     const tTime = useTranslations('common');
     const task = useTranslatedRequirement(suggestion.task) ?? suggestion.task;
-    const { isCurrentUser, pinnedTasks, openPinEditor, timeline, planTimeline, user, toggleSkip } =
-        use(TrainingPlanContext);
+    const {
+        isCurrentUser,
+        pinnedTasks,
+        openPinEditor,
+        timeline,
+        planTimeline,
+        user,
+        toggleSkip,
+        allRequirements,
+    } = use(TrainingPlanContext);
     const isPinned = pinnedTasks.some((t) => t.id === task.id);
+    const studyButton = isCurrentUser &&
+        !isBlocked(user.dojoCohort, user, task, allRequirements, timeline).isBlocked && (
+            <TaskStudyButton task={task} placement='card' />
+        );
 
     const totalCount = getTotalCount(user.dojoCohort, task, true);
     const tasks = useMemo(() => [suggestion], [suggestion]);
@@ -534,6 +548,7 @@ function DailyTrainingPlanItem({
                             {tDaily('verbRead')}
                         </Button>
                     )}
+                    {checkOff && studyButton}
                     {!checkOff && (
                         <>
                             {isCurrentUser && (
@@ -551,6 +566,7 @@ function DailyTrainingPlanItem({
                                     </Button>
                                 </Tooltip>
                             )}
+                            {studyButton}
                             {/* Takes the space between the Log training button and the time
                                 pill, with the timer centered in it. */}
                             {isCurrentUser && (

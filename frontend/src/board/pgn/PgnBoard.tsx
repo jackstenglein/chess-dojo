@@ -50,6 +50,10 @@ interface ChessConfig {
     disableTakebacks?: Color | 'both';
     disableNullMoves?: boolean;
     disableEngine?: boolean;
+    /** The course sets the export policy. Standalone copies use the PGN's StudyExport header. */
+    disableExport?: boolean;
+    /** Hides full-game PGN copy, download and clone in legacy course modules. */
+    disableGameCopy?: boolean;
     showElapsedMoveTimes?: boolean;
 }
 
@@ -89,6 +93,8 @@ export interface PgnBoardSlots {
     /** Shown above the engine and the PGN text, at the top of the PGN panel. */
     beforePgnText?: JSX.Element;
     afterPgnText?: JSX.Element;
+    /** Rendered at the right end of the row under the board. */
+    boardButtons?: JSX.Element;
     /** Pinned under the PGN text, outside its scrolling, so it is always in view. */
     pgnFooter?: JSX.Element;
     /** Shown over the middle of the PGN panel, halfway down it. It does not catch clicks. */
@@ -123,6 +129,8 @@ interface PgnBoardProps extends ChessConfig {
     sidePanelTabs?: DefaultUnderboardTab[];
     /** Start with the board as big as the window allows, with narrower side panels. */
     largeBoard?: boolean;
+    /** Size the right panel for reading commentary at this text size. */
+    commentaryTextSize?: number;
     pgn?: string;
     fen?: string;
     showPlayerHeaders?: boolean;
@@ -144,6 +152,7 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
             tabStorageKeyPrefix,
             sidePanelTabs,
             largeBoard,
+            commentaryTextSize,
             pgn,
             fen,
             showPlayerHeaders = true,
@@ -156,6 +165,8 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
             disableTakebacks,
             disableNullMoves: disableNullMovesProp,
             disableEngine,
+            disableExport,
+            disableGameCopy,
             showElapsedMoveTimes,
             slots,
             slotProps,
@@ -255,6 +266,11 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
             }
         }, [acceptNavigation, hasUnsavedBoardChanges, navGuard.active, pendingGameNavigation]);
 
+        // Pages that manage their own saves can track unsaved board edits through this setter.
+        const reportUnsaved = gameContext.setHasUnsavedGameChanges;
+        useEffect(() => {
+            reportUnsaved?.(hasUnsavedGameChanges);
+        }, [reportUnsaved, hasUnsavedGameChanges]);
         const guardedGameContext = useMemo(
             () => ({
                 ...gameContext,
@@ -291,6 +307,8 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                     allowDeleteBefore,
                     disableTakebacks,
                     disableEngine,
+                    disableExport,
+                    disableGameCopy,
                     showElapsedMoveTimes,
                 },
                 toggleOrientation,
@@ -322,6 +340,8 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                 slotProps,
                 disableTakebacks,
                 disableEngine,
+                disableExport,
+                disableGameCopy,
                 initKey,
                 showElapsedMoveTimes,
                 solitaire,
@@ -427,6 +447,7 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                                             tabStorageKeyPrefix,
                                             sidePanelTabs,
                                             largeBoard,
+                                            commentaryTextSize,
                                             showPlayerHeaders,
                                             pgn,
                                             fen,

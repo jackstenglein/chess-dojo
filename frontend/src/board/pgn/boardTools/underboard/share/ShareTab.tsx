@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/Auth';
 import { useChess } from '@/board/pgn/PgnBoard';
 import { DirectorySelectButton } from '@/components/directories/select/DirectorySelectButton';
 import { DirectoryCacheProvider } from '@/components/profile/directories/DirectoryCache';
+import { exportBlocked } from '@/components/profile/trainingPlan/study/copies';
 import { getConfig } from '@/config';
 import useGame from '@/context/useGame';
 import { pgnExportOptions, usePgnExportOptions } from '@/hooks/usePgnExportOptions';
@@ -48,7 +49,7 @@ const config = getConfig();
 
 export function ShareTab() {
     const t = useTranslations('analysisBoard.underboard.share');
-    const { chess, board } = useChess();
+    const { chess, board, config: chessConfig } = useChess();
     const { game } = useGame();
     const [copied, setCopied] = useState('');
     const api = useApi();
@@ -81,6 +82,8 @@ export function ShareTab() {
         plyBetweenDiagrams,
         setPlyBetweenDiagrams,
     } = usePgnExportOptions();
+
+    const exportDisabled = exportBlocked(chessConfig, game?.headers);
 
     const pdfRequest = useRequest();
     const cloneRequest = useRequest();
@@ -337,6 +340,55 @@ export function ShareTab() {
             });
     };
 
+    const positionActions = (
+        <Stack
+            direction='row'
+            sx={{
+                gap: 1,
+                flexWrap: 'wrap',
+                mb: 2,
+                justifyContent: 'center',
+            }}
+        >
+            {game && (
+                <DirectoryCacheProvider>
+                    <DirectorySelectButton
+                        request={addToFolderRequest}
+                        onSelect={onAddToFolder}
+                        slotProps={{ button: { children: t('addToFolder') } }}
+                    />
+                </DirectoryCacheProvider>
+            )}
+
+            <CopyButton name='url' startIcon={<Link />} onClick={onCopyUrl} copied={copied}>
+                {t('copyUrl')}
+            </CopyButton>
+
+            <CopyButton name='fen' startIcon={<ContentPaste />} onClick={onCopyFen} copied={copied}>
+                {t('copyFen')}
+            </CopyButton>
+
+            <Button variant='contained' startIcon={<OpenInNew />} onClick={onOpenBoardImage}>
+                {t('image')}
+            </Button>
+
+            {!exportDisabled && (
+                <Button variant='contained' startIcon={<Download />} onClick={onDownloadGif}>
+                    {t('gif')}
+                </Button>
+            )}
+        </Stack>
+    );
+
+    if (exportDisabled) {
+        return (
+            <CardContent data-testid='underboard-tab-share'>
+                <RequestSnackbar request={addToFolderRequest} showSuccess />
+                {positionActions}
+            </CardContent>
+        );
+    }
+
     return (
         <CardContent data-testid='underboard-tab-share'>
             <Stack>
@@ -344,50 +396,7 @@ export function ShareTab() {
                 <RequestSnackbar request={cloneRequest} />
                 <RequestSnackbar request={addToFolderRequest} showSuccess />
 
-                <Stack
-                    direction='row'
-                    sx={{
-                        gap: 1,
-                        flexWrap: 'wrap',
-                        mb: 2,
-                        justifyContent: 'center',
-                    }}
-                >
-                    {game && (
-                        <DirectoryCacheProvider>
-                            <DirectorySelectButton
-                                request={addToFolderRequest}
-                                onSelect={onAddToFolder}
-                                slotProps={{ button: { children: t('addToFolder') } }}
-                            />
-                        </DirectoryCacheProvider>
-                    )}
-
-                    <CopyButton name='url' startIcon={<Link />} onClick={onCopyUrl} copied={copied}>
-                        {t('copyUrl')}
-                    </CopyButton>
-
-                    <CopyButton
-                        name='fen'
-                        startIcon={<ContentPaste />}
-                        onClick={onCopyFen}
-                        copied={copied}
-                    >
-                        {t('copyFen')}
-                    </CopyButton>
-
-                    <Button
-                        variant='contained'
-                        startIcon={<OpenInNew />}
-                        onClick={onOpenBoardImage}
-                    >
-                        {t('image')}
-                    </Button>
-
-                    <Button variant='contained' startIcon={<Download />} onClick={onDownloadGif}>
-                        {t('gif')}
-                    </Button>
-                </Stack>
+                {positionActions}
 
                 <Divider />
 
@@ -544,18 +553,26 @@ export function ShareTab() {
                         justifyContent: 'center',
                     }}
                 >
-                    <CopyButton
-                        name='pgn'
-                        startIcon={<ContentPaste />}
-                        onClick={onCopyPgn}
-                        copied={copied}
-                    >
-                        {t('copyPgn')}
-                    </CopyButton>
+                    {!chessConfig?.disableGameCopy && (
+                        <>
+                            <CopyButton
+                                name='pgn'
+                                startIcon={<ContentPaste />}
+                                onClick={onCopyPgn}
+                                copied={copied}
+                            >
+                                {t('copyPgn')}
+                            </CopyButton>
 
-                    <Button variant='contained' startIcon={<Download />} onClick={onDownloadPgn}>
-                        {t('downloadPgn')}
-                    </Button>
+                            <Button
+                                variant='contained'
+                                startIcon={<Download />}
+                                onClick={onDownloadPgn}
+                            >
+                                {t('downloadPgn')}
+                            </Button>
+                        </>
+                    )}
 
                     <Button
                         variant='contained'
@@ -589,13 +606,15 @@ export function ShareTab() {
                                 onClose={() => setShowMergeDialog(false)}
                             />
 
-                            <Button
-                                variant='contained'
-                                loading={cloneRequest.isLoading()}
-                                onClick={onCloneGame}
-                            >
-                                {t('cloneGame')}
-                            </Button>
+                            {!chessConfig?.disableGameCopy && (
+                                <Button
+                                    variant='contained'
+                                    loading={cloneRequest.isLoading()}
+                                    onClick={onCloneGame}
+                                >
+                                    {t('cloneGame')}
+                                </Button>
+                            )}
                         </>
                     )}
                 </Stack>

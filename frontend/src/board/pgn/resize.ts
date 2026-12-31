@@ -27,6 +27,11 @@ export interface BoardLayoutOptions {
     largeBoard?: boolean;
     /** Whether the buttons under the board are hidden. */
     hideBoardButtons?: boolean;
+    /**
+     * The commentary's text size in pixels. Larger text gets a wider side panel. The panel moves
+     * below the board when the two do not fit side by side.
+     */
+    commentaryTextSize?: number;
 }
 
 /**
@@ -138,6 +143,8 @@ export interface AreaSizes {
     pgn: ResizableData;
     padding: number;
     spacing: number;
+    /** Whether `pgn.height` ends the panel at the bottom of the window. */
+    fitsWindow?: boolean;
 }
 
 export function getSizes(
@@ -147,7 +154,9 @@ export function getSizes(
     options: BoardLayoutOptions = {},
 ): AreaSizes {
     let sizes: AreaSizes;
-    if (parentWidth < breakpoints.sm) {
+    if (options.commentaryTextSize && parentWidth > maxPhoneWidth) {
+        sizes = commentarySizes(parentWidth, options.commentaryTextSize, hidePlayerHeaders);
+    } else if (parentWidth < breakpoints.sm) {
         sizes = xsSizes(parentWidth, showUnderboard, hidePlayerHeaders, options);
     } else if (parentWidth < breakpoints.md) {
         sizes = smSizes(parentWidth, showUnderboard, hidePlayerHeaders, options);
@@ -158,12 +167,141 @@ export function getSizes(
     return sizes;
 }
 
+/**
+ * While a phone rotates, Chrome reports a larger innerHeight that fits the previous, wider page and
+ * sends no other window resize event.
+ */
+function getLayoutHeight(): number {
+    return document.documentElement.clientHeight || window.innerHeight;
+}
+
+/** Phones keep a full-width board above the commentary. */
+const maxPhoneWidth = 446;
+
+/** The column beside the board grows with the text size from `preferred` to `max`. */
+const commentaryWidth = { min: 320, preferred: 380, max: 520 };
+
+/** The commentary narrows by up to 60px to keep the board at `comfortable`. */
+const commentaryBoard = { min: 320, comfortable: 480 };
+
+/**
+ * Sizes for a board with commentary. In a landscape window the commentary goes beside the board, and
+ * the board shrinks to leave it a readable width. Otherwise the commentary goes below the board at
+ * full width, and the board takes at most 58% of the height.
+ */
+function commentarySizes(
+    parentWidth: number,
+    textSize: number,
+    hidePlayerHeaders?: boolean,
+): AreaSizes {
+    const padding = 2;
+    const spacing = 8;
+    // A scrollbar that appears after measuring must not wrap the row.
+    const scrollbarWidth = 17;
+    const rowGap = 4;
+    const minPanelHeight = 200;
+    const bottomMargin = 16;
+    const barsHeight = getBoardAreaHeight(0, hidePlayerHeaders);
+
+    const windowHeight = getLayoutHeight();
+    const container = document.getElementById(CONTAINER_ID);
+    const top = container ? container.getBoundingClientRect().top + window.scrollY : 0;
+    // In a very short window, fill the height that is left after scrolling. The navbar stays in
+    // view from the md breakpoint.
+    const stickyHeight = window.innerWidth >= breakpoints.md ? navbarHeight : 0;
+    const height = Math.max(
+        windowHeight - top - bottomMargin,
+        Math.min(windowHeight - stickyHeight - bottomMargin, 360 + barsHeight),
+    );
+
+    const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const preferredWidth = Math.min(
+        commentaryWidth.max,
+        Math.max(commentaryWidth.preferred, 20 * textSize * (rootSize / 16)),
+    );
+    const availableWidth = parentWidth - padding - spacing - scrollbarWidth;
+    const maxBoardSize = height - barsHeight;
+    const fitsStacked = maxBoardSize >= commentaryBoard.min + rowGap + minPanelHeight;
+    const minWidth = fitsStacked ? preferredWidth - 60 : commentaryWidth.min;
+    const roomForBoard = availableWidth - minWidth;
+
+    if (parentWidth > height && roomForBoard >= Math.min(commentaryBoard.min, maxBoardSize)) {
+        const boardSize = Math.min(
+            maxBoardSize,
+            Math.max(
+                availableWidth - preferredWidth,
+                Math.min(commentaryBoard.comfortable, roomForBoard),
+            ),
+        );
+        const panelWidth = Math.min(availableWidth - boardSize, commentaryWidth.max);
+        return {
+            breakpoint: 'md',
+            availableWidth,
+            board: {
+                width: boardSize,
+                height: boardSize,
+                minWidth: Math.min(minBoardSize, boardSize),
+                minHeight: Math.min(minBoardSize, boardSize),
+                maxWidth: boardSize,
+                maxHeight: maxBoardSize,
+            },
+            pgn: {
+                width: panelWidth,
+                height,
+                minWidth: narrowestPanelWidth(panelWidth),
+                minHeight: Math.min(minPanelHeight, height),
+                maxWidth: panelWidth,
+                maxHeight: height,
+            },
+            underboard: { ...hiddenPanel },
+            padding,
+            spacing,
+            fitsWindow: true,
+        };
+    }
+
+    const fullWidth = parentWidth - padding;
+    const boardSize = Math.min(
+        fullWidth,
+        Math.max(
+            commentaryBoard.min,
+            Math.min(height * 0.58, maxBoardSize - rowGap - minPanelHeight),
+        ),
+    );
+    const panelHeight = Math.max(minPanelHeight, maxBoardSize - boardSize - rowGap);
+    return {
+        breakpoint: 'xs',
+        availableWidth: fullWidth,
+        board: {
+            width: boardSize,
+            height: boardSize,
+            minWidth: boardSize,
+            minHeight: boardSize,
+            maxWidth: boardSize,
+            maxHeight: boardSize,
+        },
+        pgn: {
+            width: fullWidth,
+            height: panelHeight,
+            minWidth: fullWidth,
+            minHeight: minPanelHeight,
+            maxWidth: fullWidth,
+            maxHeight: Infinity,
+        },
+        underboard: { ...hiddenPanel },
+        padding,
+        spacing: 0,
+        fitsWindow: true,
+    };
+}
+
 function xsSizes(
     parentWidth: number,
     showUnderboard?: boolean,
     hidePlayerHeaders?: boolean,
-    { showPanelControls }: BoardLayoutOptions = {},
+    { showPanelControls, commentaryTextSize }: BoardLayoutOptions = {},
 ): AreaSizes {
+    const windowHeight = commentaryTextSize ? getLayoutHeight() : window.innerHeight;
     const padding = 6;
     const boardSize = parentWidth - padding;
     const playerHeadersHeight = hidePlayerHeaders ? 0 : 2 * playerHeaderHeight;
@@ -185,7 +323,7 @@ function xsSizes(
             maxWidth: boardSize,
             height: Math.max(
                 showPanelControls ? 200 : -Infinity,
-                window.innerHeight -
+                windowHeight -
                     boardSize -
                     controlsHeight -
                     controlsMargin -
@@ -369,12 +507,14 @@ export function getNewSizes(
         return currentSizes;
     }
 
-    const maxBoardHeight = getMaxBoardHeight(
-        hidePlayerHeaders,
-        options.showPanelControls,
-        options.hideBoardButtons,
-        options.extraControlsHeight,
-    );
+    const maxBoardHeight = currentSizes.fitsWindow
+        ? currentSizes.pgn.height - getBoardAreaHeight(0, hidePlayerHeaders)
+        : getMaxBoardHeight(
+              hidePlayerHeaders,
+              options.showPanelControls,
+              options.hideBoardButtons,
+              options.extraControlsHeight,
+          );
     const { availableWidth, board } = currentSizes;
     const leftInRow = currentSizes.breakpoint === 'md';
 

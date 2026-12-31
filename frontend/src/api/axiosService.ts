@@ -26,7 +26,10 @@ axiosService.interceptors.request.use(async (request) => {
 });
 
 axiosService.interceptors.request.use((request) => {
-    logger.debug?.(`${request.functionName ?? request.url} request:`, request);
+    logger.debug?.(
+        `${request.functionName ?? request.url} request:`,
+        request.omitPayloadFromLogs ? request.method : request,
+    );
     return request;
 });
 
@@ -37,7 +40,7 @@ axiosService.interceptors.response.use(
         response.latencyMillis = endTime - startTime;
         logger.debug?.(
             `${response.config.functionName ?? response.config.url} response:`,
-            response,
+            response.config.omitPayloadFromLogs ? response.status : response,
         );
         return response;
     },
@@ -45,11 +48,12 @@ axiosService.interceptors.response.use(
         const endTime = new Date().getTime();
         const startTime = err.config?.startTime ?? 0;
         err.latencyMillis = endTime - startTime;
-        logger.error?.(
-            `${err.config?.functionName ?? err.config?.url} error:`,
-            err,
-            JSON.stringify(err, null, 2),
-        );
+        const message = `${err.config?.functionName ?? err.config?.url} error:`;
+        if (err.config?.omitPayloadFromLogs) {
+            logger.error?.(message, err.response?.status, err.message);
+        } else {
+            logger.error?.(message, err, JSON.stringify(err, null, 2));
+        }
         trackEvent(EventType.ApiRequest, {
             result: 'failure',
             statusCode: err.status,

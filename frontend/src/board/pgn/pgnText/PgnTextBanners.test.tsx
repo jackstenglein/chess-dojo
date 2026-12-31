@@ -1,5 +1,5 @@
 import { GameContext } from '@/context/useGame';
-import { Game } from '@/database/game';
+import { Game, GameResult } from '@/database/game';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgnTextBanners } from './PgnText';
@@ -9,7 +9,9 @@ vi.mock('@/api/Api', () => ({ useApi: () => api }));
 vi.mock('@/components/games/edit/UnpublishedGameBanner', () => ({
     UnpublishedGameBanner: () => <div>not published</div>,
 }));
-vi.mock('@/components/games/edit/UnsavedGameBanner', () => ({ UnsavedGameBanner: () => null }));
+vi.mock('@/components/games/edit/UnsavedGameBanner', () => ({
+    UnsavedGameBanner: () => <div>unsaved</div>,
+}));
 vi.mock('../boardTools/underboard/comments/SaveAllVariationsButton', () => ({
     default: () => null,
     SaveAllVariationsButton: () => null,
@@ -42,6 +44,32 @@ describe('PgnTextBanners', () => {
         renderBanners({ unlisted: true, directories: ['me/other', 'me/mygames'] });
         expect(screen.getByText('not published')).toBeInTheDocument();
         expect(api.listBreadcrumbs).not.toHaveBeenCalled();
+    });
+
+    it('skips the folder lookup for a Reader working copy', () => {
+        renderBanners({
+            unlisted: true,
+            directories: ['me/inside'],
+            headers: {
+                White: '',
+                Black: '',
+                Site: '',
+                Date: '',
+                Result: GameResult.Incomplete,
+                StudyItem: 'chapter',
+            },
+        });
+        expect(api.listBreadcrumbs).not.toHaveBeenCalled();
+        expect(screen.queryByText('not published')).not.toBeInTheDocument();
+    });
+
+    it.each([true, false])('honors silentUnsaved=%s', (silentUnsaved) => {
+        render(
+            <GameContext.Provider value={{ unsaved: true, silentUnsaved }}>
+                <PgnTextBanners />
+            </GameContext.Provider>,
+        );
+        expect(Boolean(screen.queryByText('unsaved'))).toBe(!silentUnsaved);
     });
 
     it('shows the notice for a game in a folder inside My Games', async () => {

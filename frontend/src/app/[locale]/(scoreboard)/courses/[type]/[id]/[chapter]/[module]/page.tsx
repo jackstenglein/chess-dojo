@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { redirectReaderCourse } from '../../readerCourse';
 import { CoursePage } from './CoursePage';
 
 const MAX_CHAPTER = 12;
@@ -17,9 +18,10 @@ export function generateStaticParams() {
 }
 
 export default async function Page(props: {
-    params: Promise<{ type: string; id: string; chapter: string; module: string }>;
+    params: Promise<{ locale: string; type: string; id: string; chapter: string; module: string }>;
 }) {
     const params = await props.params;
+    redirectReaderCourse(params);
     return (
         <Suspense>
             <CoursePage params={params} />

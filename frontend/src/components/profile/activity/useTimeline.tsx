@@ -26,12 +26,15 @@ export interface UseTimelineResponse {
 
 const TimelineContext = createContext<UseTimelineResponse | undefined>(undefined);
 export const useTimelineContext = () => {
-    const context = useContext(TimelineContext);
+    const context = useOptionalTimelineContext();
     if (!context) {
         throw new Error('useTimelineContext must be used within a TimelineProvider');
     }
     return context;
 };
+
+/** Pages outside a timeline provider can use this hook to check for a timeline. */
+export const useOptionalTimelineContext = () => useContext(TimelineContext);
 
 interface TimelineProviderProps {
     owner: string;

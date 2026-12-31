@@ -1,4 +1,4 @@
-import { AxiosResponse } from 'axios';
+import { AxiosResponse, isAxiosError } from 'axios';
 import { Course } from '../database/course';
 import { axiosService } from './axiosService';
 
@@ -55,6 +55,12 @@ export interface CourseApiContextType {
      * @returns An AxiosResponse containing the Course as saved in the database.
      */
     setCourse: (course: Course) => Promise<AxiosResponse<Course>>;
+    setCourseCover: (
+        type: string,
+        id: string,
+        revision: string | undefined,
+        image: string | null,
+    ) => Promise<AxiosResponse<Course>>;
 }
 
 /** A response to a getCourse request. */
@@ -218,4 +224,80 @@ export function setCourse(idToken: string, course: Course) {
         headers: { Authorization: 'Bearer ' + idToken },
         functionName: 'setCourse',
     });
+}
+
+export function setCourseCover(
+    idToken: string,
+    type: string,
+    id: string,
+    revision: string | undefined,
+    image: string | null,
+) {
+    return axiosService.put<Course>(
+        `/courses/${encodeURIComponent(type)}/${encodeURIComponent(id)}/cover`,
+        { revision: revision ?? '', imageData: image ?? '' },
+        {
+            headers: { Authorization: 'Bearer ' + idToken },
+            functionName: 'setCourseCover',
+            omitPayloadFromLogs: true,
+        },
+    );
+}
+
+/**
+ * Only owners and admins can delete member courses. Other signed-in users get a 404
+ * even if the course exists. For other course types the server returns 400.
+ */
+export function deleteCourse(type: string, id: string) {
+    return axiosService.delete<Course>(`/courses/${type}/${encodeURIComponent(id)}`, {
+        functionName: 'deleteCourse',
+    });
+}
+
+/** The server returns `courses: null` for an empty page of member courses. */
+export interface ListMemberCoursesResponse {
+    courses: Course[] | null;
+    lastEvaluatedKey?: string;
+}
+
+/**
+ * Lists member course summaries, including drafts. DynamoDB filters by owner after
+ * pagination, so even an empty page can have a `lastEvaluatedKey`.
+ * @param owner Defaults to the caller. The server ignores overrides from non-admins.
+ * @param startKey The `lastEvaluatedKey` of the previous page.
+ */
+export function listMemberCoursePage(owner?: string, startKey?: string) {
+    const params: { owner?: string; startKey?: string } = {};
+    if (owner) params.owner = owner;
+    if (startKey) params.startKey = startKey;
+    return axiosService.get<ListMemberCoursesResponse>(`/courses/MEMBER`, {
+        params,
+        functionName: 'listMemberCoursePage',
+    });
+}
+
+export interface CourseRequestError {
+    status: number;
+    /** Empty if the response has no message. */
+    message: string;
+    /** Current server version after a save conflict (HTTP 409). */
+    course?: Course;
+}
+
+/** Returns undefined if the server never responded. */
+export function readCourseRequestError(error: unknown): CourseRequestError | undefined {
+    if (!isAxiosError(error) || !error.response) {
+        return undefined;
+    }
+    const body: unknown = error.response.data;
+    const fields =
+        typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+    const result: CourseRequestError = {
+        status: error.response.status,
+        message: typeof fields.message === 'string' ? fields.message : '',
+    };
+    if (typeof fields.course === 'object' && fields.course !== null) {
+        result.course = fields.course as Course;
+    }
+    return result;
 }

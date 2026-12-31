@@ -1,4 +1,5 @@
 import { AuthStatus } from '@/auth/Auth';
+import { renderWithIntl } from '@/i18n/intl.test';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from './layout';
@@ -44,6 +45,7 @@ describe('admin pages', () => {
         '/admin/game-review',
         '/admin/blog/new',
         '/admin/courses',
+        '/admin/courses/study',
         '/admin/some-new-page',
         '/admin/banners-old',
     ])('sends junior admins from %s to their list of tools', (pathname) => {
@@ -62,7 +64,7 @@ describe('admin pages', () => {
 
     it('lists only the tools the user can open', () => {
         mocks.auth = { user: JUNIOR };
-        render(<Page />);
+        renderWithIntl(<Page />);
         expect(screen.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
             '/admin/landing-pages',
             '/admin/whats-new',
@@ -70,7 +72,12 @@ describe('admin pages', () => {
         ]);
         cleanup();
         mocks.auth = { user: ADMIN };
-        render(<Page />);
-        expect(screen.getAllByRole('link')).toHaveLength(8);
+        renderWithIntl(<Page />);
+        const courses = screen.getByRole('link', { name: 'Courses' });
+        const reader = screen.getByRole('link', { name: 'Courses for Reader' });
+        expect(reader).toHaveAttribute('href', '/admin/courses/study');
+        const links = screen.getAllByRole('link');
+        expect(links).toHaveLength(9);
+        expect(links[links.indexOf(courses) + 1]).toBe(reader);
     });
 });

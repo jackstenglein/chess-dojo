@@ -1,8 +1,10 @@
+import { PracticeLayout } from '@/components/profile/trainingPlan/study/PracticeLayout';
 import { renderWithIntl as render } from '@/i18n/intl.test';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ResizableContainer from './ResizableContainer';
 import { DefaultUnderboardTab } from './boardTools/underboard/underboardTabs';
+import { ManualSizesProvider } from './manualSizes';
 
 import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 import type { UnderboardApi } from './boardTools/underboard/Underboard';
@@ -121,6 +123,7 @@ describe('ResizableContainer side panels', () => {
         left = true,
         right = true,
         showPlayerHeaders = true,
+        commentaryTextSize?: number,
     ) => (
         <div id='resize-container'>
             <ResizableContainer
@@ -128,6 +131,7 @@ describe('ResizableContainer side panels', () => {
                 showPlayerHeaders={showPlayerHeaders}
                 underboardTabs={left ? [DefaultUnderboardTab.Explorer] : []}
                 rightTabs={right ? [DefaultUnderboardTab.PgnText] : []}
+                commentaryTextSize={commentaryTextSize}
                 onInitialize={vi.fn()}
             />
         </div>
@@ -322,6 +326,70 @@ describe('ResizableContainer side panels', () => {
         Object.defineProperty(window, 'innerHeight', {
             configurable: true,
             value: 900,
+        });
+    });
+
+    describe('Manual board and panel sizes', () => {
+        const read = (item = 'a') => (
+            <ManualSizesProvider key={item}>
+                {board(false, false, true, false, 18)}
+            </ManualSizesProvider>
+        );
+        const lesson = (item = 'a') => (
+            <ManualSizesProvider key={item}>
+                <PracticeLayout
+                    board={<div>Lesson board</div>}
+                    panel={<div>Lesson panel</div>}
+                    boardKey={item}
+                    mode='lesson'
+                />
+            </ManualSizesProvider>
+        );
+        const readWidth = () => Number(screen.getByTestId('board-area').dataset.width);
+        const lessonBoard = () => screen.getByText('Lesson board').parentElement;
+        const lessonColumn = () => screen.getByText('Lesson panel').parentElement?.parentElement;
+
+        it('keeps the board and panel sizes when the mode changes', () => {
+            const { rerender } = render(read());
+            expect(readWidth()).toBe(793);
+            fireEvent.click(screen.getByRole('button', { name: 'Resize right-' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+
+            rerender(lesson());
+            expect(lessonBoard()).toHaveStyle({ width: '300px', height: '300px' });
+            expect(lessonColumn()).toHaveStyle({ width: '200px' });
+
+            rerender(read());
+            expect(readWidth()).toBe(300);
+        });
+
+        it('resets the saved sizes on window resize', () => {
+            const { rerender } = render(read());
+            fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+            rerender(lesson());
+            fireEvent(window, new Event('resize'));
+            expect(lessonBoard()).toHaveStyle({ width: '793px' });
+
+            rerender(read());
+            expect(readWidth()).toBe(793);
+        });
+
+        it('ignores saved sizes when the available space changes between modes', () => {
+            const { rerender } = render(read());
+            fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+                width: 1000,
+                top: 0,
+            } as DOMRect);
+            rerender(lesson());
+            expect(lessonBoard()).not.toHaveStyle({ width: '300px' });
+        });
+
+        it('keeps saved sizes local to each item', () => {
+            const { rerender } = render(read());
+            fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
+            rerender(read('b'));
+            expect(readWidth()).toBe(793);
         });
     });
 

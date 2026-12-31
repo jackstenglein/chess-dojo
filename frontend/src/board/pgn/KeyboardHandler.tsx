@@ -59,7 +59,7 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
 
     const onKeyDown = useCallback(
         (event: KeyboardEvent) => {
-            if (!chess || !board) {
+            if (!chess || !board || boardRef?.current?.closest('[inert]')) {
                 return;
             }
 
@@ -140,6 +140,7 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
         },
         [
             board,
+            boardRef,
             chess,
             keyBindings,
             toggleOrientation,
