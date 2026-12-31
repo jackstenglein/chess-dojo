@@ -26,6 +26,18 @@ import { KeyBinding, ShortcutAction, ShortcutBindings } from './ShortcutAction';
 /** The valid modifier keys. */
 export const modifierKeys = ['Shift', 'Control', 'Alt'];
 
+/**
+ * Returns the modifier keys held during the given event. This is read from the event instead
+ * of tracking keydown/keyup, because the keyup is lost when the window loses focus (e.g. when
+ * taking a screenshot), which left the modifier stuck on.
+ * @param event The keyboard event to read.
+ */
+export function getModifiers(
+    event: Pick<KeyboardEvent, 'shiftKey' | 'ctrlKey' | 'altKey'>,
+): Record<string, boolean> {
+    return { Shift: event.shiftKey, Control: event.ctrlKey, Alt: event.altKey };
+}
+
 /** Options passed to ShortcutHandler functions. Not all handlers use all options. */
 interface ShortcutHandlerOptions {
     /**
