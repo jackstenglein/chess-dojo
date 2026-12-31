@@ -39,6 +39,16 @@ const named = (dailies: Map<string, Daily>, name: string) => {
     return daily;
 };
 
+/** Something a member did in the Vision Trainer, as saved by the drills service. */
+export interface VisionEvent {
+    username?: string;
+    /** When it happened, in ISO 8601. */
+    at?: string;
+    type?: string;
+    /** The time spent, for events of type time. */
+    ms?: number;
+}
+
 /** Reads a recorded set's completion time. Older records only have a session timestamp. */
 export function forgerSetCompletedAt(set: unknown[], sessionTime?: number): string | undefined {
     const timing = set[5] as { end?: number; puzzleMs?: unknown[] } | null | undefined;
@@ -109,6 +119,22 @@ export class ResultsBuilder {
         if (tool !== 'forger') bump(this.tactics[tool][tier], day, 1);
         if (seconds > 0) {
             bump(this.tacticsSeconds[tool][tier], day, Math.min(seconds, MAX_ATTEMPT_SECONDS));
+        }
+    }
+
+    /**
+     * Adds something a member did in the Vision Trainer: a finished puzzle or run, or
+     * time spent there. Anything else, such as opening a drill, is left out.
+     */
+    addVision(event: VisionEvent) {
+        const day = event.at ? toDay(Date.parse(event.at)) : NaN;
+        if (Number.isNaN(day) || day < EARLIEST_DAY || day > toDay(this.now.getTime())) return;
+        const tier = !!event.username && !!this.periodOn(event.username, day) ? 'paid' : 'free';
+        if (event.type === 'puzzle' || event.type === 'run') {
+            bump(this.tactics.vision[tier], day, 1);
+        } else if (event.type === 'time' && event.ms) {
+            const seconds = Math.min(event.ms / 1000, MAX_ATTEMPT_SECONDS);
+            bump(this.tacticsSeconds.vision[tier], day, seconds);
         }
     }
 
