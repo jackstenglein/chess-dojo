@@ -14,9 +14,9 @@ function showMute(){$("mute").setAttribute("aria-pressed",muted);$("mute").inner
 $("mute").addEventListener("click",()=>{muted=!muted;store.set("muted",muted);showMute();tell({muted})});
 // ---- what is saved. Sessions: {at, ms, n, k: level and set (before 30 December 2026 d: moves before the tactic, 0 = mixed), r: [[id, puzzle rating, ms, wrong tries, 1 if shown, moves before], …]}
 const sessions=()=>store.get("sessions",[]),okay=x=>!x[3]&&!x[4],far=(s,x)=>x[5]||s.d||1;
-// 4 levels (1 to 4 moves before the tactic) of 6 stages, easy to hard, of 5 sets: the first 5 of the 9 in sets.js, the other 4 are kept to add later. A set is k = 1 to 30 in its level n. sets: {"n-k": {c: most right on the first try, ms}}. 3 of 5 clear it, for one star, 4 are two and 5 three.
+// 4 levels (1 to 4 moves before the tactic) of 6 stages, easy to hard, of 5 sets: the first 5 of the 9 in sets.js, the other 4 are kept to add later. A set is k = 1 to 30 in its level n. sets: {"n-k": {c: most right on the first try, ms}}. 4 of 5 pass it, for two stars, 5 are three.
 for(const l of STEPS)for(const s of l)s.splice(5);
-const PER=STEPS[0][0].length,ALL=PER*STEPS[0].length,LAST=STEPS.length,idOf=m=>m.n+"-"+m.k,stage=k=>Math.floor((k-1)/PER),recs=()=>store.get("sets",{}),stars=o=>o?Math.max(0,o.c-2):0,level=()=>LADDER.frozen(recs());
+const PER=STEPS[0][0].length,ALL=PER*STEPS[0].length,LAST=STEPS.length,idOf=m=>m.n+"-"+m.k,stage=k=>Math.floor((k-1)/PER),recs=()=>store.get("sets",{}),PASS=4,stars=o=>o&&o.c>=PASS?o.c-2:0,level=()=>LADDER.frozen(recs());
 const puzzles=m=>STEPS[m.n-1][stage(m.k)][(m.k-1)%PER].split(" ").map(id=>({...FROZEN[m.n-1].find(p=>p.id===id),d:m.n}));
 const clearedIn=(n,R=recs())=>{let c=0;for(let k=1;k<=ALL;k++)if(stars(R[n+"-"+k]))c++;return c},after=m=>m.k<ALL?{n:m.n,k:m.k+1}:m.n<LAST?{n:m.n+1,k:1}:null;
 // Every set left halfway is kept, after each puzzle and each wrong try. left: the one left last. next: the set after the one just played.
@@ -57,7 +57,7 @@ const el=sq=>$("board").querySelector(`[data-sq="${sq}"]`),flip=()=>R.me==="b";
 function draw(slide){const g=new Chess(R.fens[R.ply]),b=flip();let h="";for(let y=0;y<8;y++)for(let x=0;x<8;x++){const sq=b?F[7-x]+(y+1):F[x]+(8-y),p=g.get(sq);h+=`<div class="sq" data-sq="${sq}">${p?`<i style="${img(p)}"></i>`:""}</div>`}
   $("board").innerHTML=h;$("ranks").innerHTML=[0,1,2,3,4,5,6,7].map(i=>`<span>${b?i+1:8-i}</span>`).join("");$("files").innerHTML=[0,1,2,3,4,5,6,7].map(i=>`<span>${F[b?7-i:i]}</span>`).join("");
   const m=R.done&&R.ply&&R.mv[R.ply-1];if(m){el(m.u.slice(0,2)).classList.add("last");el(m.u.slice(2,4)).classList.add(R.ply===R.lead+1?"ans":"last");
-    const i=slide&&!calm.matches&&el(m.u.slice(2,4)).firstElementChild;if(i){const A=el(m.u.slice(0,2)).getBoundingClientRect(),B=el(m.u.slice(2,4)).getBoundingClientRect();i.style.zIndex=3;i.animate([{transform:`translate(${A.left-B.left}px,${A.top-B.top}px)`},{transform:"none"}],{duration:180,easing:"ease-out"})}}
+    const i=slide&&!calm.matches&&el(m.u.slice(2,4)).firstElementChild;if(i){const A=el(m.u.slice(0,2)).getBoundingClientRect(),B=el(m.u.slice(2,4)).getBoundingClientRect();i.style.zIndex=3;i.animate([{transform:`translate(${A.left-B.left}px,${A.top-B.top}px)`},{transform:"none"}],{duration:110,easing:"ease-out"})}}
   if(R.sel)el(R.sel).classList.add("sel")}
 function go(n,own){if(!R||!R.done)return;if(own)R.tour=null;n=Math.max(0,Math.min(R.fens.length-1,n));if(n===R.ply)return;const fwd=n===R.ply+1;R.ply=n;draw(fwd);foot();if(fwd)sound("move")}
 // ---- answering on the board: the piece may not be on its square yet
@@ -72,7 +72,7 @@ function over(m,shown){const ms=performance.now()-R.t0,p=R.p,g=new Chess(R.fens.
   // A right move: a green arrow at once, before anything moves.
   if(m)arrow(m.from+m.to,"#30d158");
   // Everything plays out from the frozen position, up to the tactic and what follows.
-  const tour=R.tour={},play=()=>{if(R&&R.tour===tour&&R.ply<R.fens.length-1){go(R.ply+1);setTimeout(play,R.ply===R.lead?900:560)}};setTimeout(play,m?1000:650)}
+  const tour=R.tour={},play=()=>{if(R&&R.tour===tour&&R.ply<R.fens.length-1){go(R.ply+1);setTimeout(play,R.ply===R.lead?900:560)}};setTimeout(play,m?700:500)}
 function onward(){R.tour=null;if(R.tut)return view("home");if(R.i+1<SET){R.i++;round()}else finish()}
 function save(){const a=sessions().filter(s=>s.at!==R.at);a.push({at:R.at,ms:Math.round(R.used),n:R.n,k:R.k,r:R.log});store.set("sessions",a.slice(-1000))}
 // Board input: tap the square the piece is on by then, tap where it goes. Or drag, from that square, with or without a piece there.
@@ -85,9 +85,9 @@ const other=(from,to)=>{const own=g=>g.get(to)?.color===R.me;return(own(R.g)||ow
 document.addEventListener("pointerdown",e=>{if(!e.target.closest("#board,button"))cancel()});$("board").addEventListener("contextmenu",e=>{if(R?.sel)e.preventDefault();cancel()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!D)cancel()});
 $("board").addEventListener("pointerdown",e=>{if(!R||R.done||e.button>0||!e.isPrimary)return;e.preventDefault();if(R.tut&&R.tut<3)return;const sq=sqAt(e);if(!sq)return;if(R.sel&&R.sel!==sq&&!other(R.sel,sq)){attempt(R.sel,sq);if(!R.done&&!R.tut)foot();return}
-  try{$("board").setPointerCapture(e.pointerId)}catch(_){}D={sq,was:R.sel===sq,x:e.clientX,y:e.clientY,ghost:null};R.sel=sq;paint()});
-$("board").addEventListener("pointermove",e=>{if(!D)return;if(!D.ghost){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<5)return;const i=el(D.sq).firstElementChild,g=D.ghost=document.createElement("div");g.id="ghost";if(i){g.style.backgroundImage=i.style.backgroundImage;i.style.opacity=.25}else g.className="dot";$("board").append(g)}
-  const r=$("board").getBoundingClientRect(),w=r.width/8;D.ghost.style.transform=`translate(${e.clientX-r.left-w/2}px,${e.clientY-r.top-w/2}px) scale(${D.ghost.className?.55:1.15})`});
+  try{$("board").setPointerCapture(e.pointerId)}catch(_){}D={sq,was:R.sel===sq,x:e.clientX,y:e.clientY,ghost:null,r:$("board").getBoundingClientRect()};R.sel=sq;paint()});
+$("board").addEventListener("pointermove",e=>{if(!D)return;if(!D.ghost){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<3)return;const i=el(D.sq).firstElementChild,g=D.ghost=document.createElement("div");g.id="ghost";if(i){g.style.backgroundImage=i.style.backgroundImage;i.style.opacity=.25}else g.className="dot";$("board").append(g)}
+  const r=D.r,w=r.width/8;D.ghost.style.transform=`translate(${e.clientX-r.left-w/2}px,${e.clientY-r.top-w/2}px) scale(${D.ghost.className?.55:1.15})`});
 $("board").addEventListener("pointerup",e=>{const d=D;D=null;if(!d||!R)return;if(!d.ghost){if(d.was){R.sel=null;paint()}if(!R.tut)foot();return}d.ghost.remove();const to=sqAt(e),i=el(d.sq).firstElementChild;if(i)i.style.opacity="";R.sel=null;paint();if(to&&to!==d.sq&&!other(d.sq,to))attempt(d.sq,to);if(!R.done&&!R.tut)foot()});
 $("board").addEventListener("pointercancel",()=>{if(D?.ghost)D.ghost.remove();D=null;if(R&&!R.done){R.sel=null;draw();if(!R.tut)foot()}});
 $("show").addEventListener("click",()=>{if(!R)return;if(R.done)onward();else if(R.tut){R.tut++;lesson()}else if(R.sel)cancel();else over(null,true)});
@@ -99,10 +99,10 @@ document.addEventListener("keydown",e=>{if(!R||e.metaKey||e.ctrlKey||e.altKey)re
 const NAME=s=>s.n?`Level ${s.n}${s.k?" · Set "+s.k:""}`:s.d?each(s.d)+" before":"Mixed",pct=v=>Math.round(v.filter(okay).length/v.length*100)+"%";
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.500 2.900 6.200 6.800.8-5 4.600 1.300 6.700L12 17.500l-6 3.300 1.300-6.700-5-4.600 6.800-.8z"/></svg>';
 function bar(n){const c=clearedIn(n);return`<div class="prog"><span class="bar"><i style="width:${c/ALL*100}%"></i></span><span>${c}/${ALL}</span></div>`}
-function finish(){const m={n:R.n,k:R.k},s=sessions().find(s=>s.at===R.at),n=s.r.filter(okay).length,A=recs(),id=idOf(m),old=A[id],was=clearedIn(m.n),st=Math.max(0,n-2),nx=after(m),{[id]:_,...rest}=opened();R.tour=null;
+function finish(){const m={n:R.n,k:R.k},s=sessions().find(s=>s.at===R.at),n=s.r.filter(okay).length,A=recs(),id=idOf(m),old=A[id],was=clearedIn(m.n),st=stars({c:n}),nx=after(m),{[id]:_,...rest}=opened();R.tour=null;
   store.set("sets",{...A,[id]:!old||n>old.c||n===old.c&&s.ms<old.ms?{c:n,ms:s.ms}:old});store.set("halfway",rest);store.set("next",nx);told("setEnd",{level:m.n,set:m.k,solved:n,cleared:st>0,ms:s.ms});
   const up=was<ALL&&clearedIn(m.n)===ALL;
-  $("end").innerHTML=`<h1>${n===SET?"Perfect!":st?"Set complete":"Not cleared"}</h1><div class="stars" role="img" aria-label="${st} of 3 stars">${[1,2,3].map(i=>`<i class="${i<=st?"on":""}">${STAR}</i>`).join("")}</div><div class="big">${n}/${SET}</div><div class="vs${st?"":" slow"}">${up?`Level ${m.n} complete!`:st?"":"3 right clears the set"}</div><p class="lead">Level ${m.n} · Set ${m.k}</p>${bar(m.n)}
+  $("end").innerHTML=`<h1>${n===SET?"Perfect!":st?"Set passed":"Not passed"}</h1><div class="stars" role="img" aria-label="${st} of 3 stars">${[1,2,3].map(i=>`<i class="${i<=st?"on":""}">${STAR}</i>`).join("")}</div><div class="big">${n}/${SET}</div><div class="vs${st?"":" slow"}">${up?`Level ${m.n} complete!`:st?"":"4 right passes the set"}</div><p class="lead">Level ${m.n} · Set ${m.k}</p>${bar(m.n)}
     <div class="tiles"><div><b>${secs(avg(s.r.map(x=>x[2])))}</b><small>Average</small></div><div><b>${m.n}</b><small>${m.n>1?"Moves":"Move"} ahead</small></div><div><b>${secs(s.ms)}</b><small>Total time</small></div></div>
     ${nx?'<button class="btn primary" id="nextset">Next Set</button>':""}${st&&nx?"":`<button class="btn${nx?"":" primary"}" id="again">Try Again</button>`}`;
   view("end");lv=nx?nx.n:m.n;sel=nx?nx.k:m.k;if($("again"))$("again").onclick=()=>play(m);if(nx)$("nextset").onclick=()=>play(nx)}

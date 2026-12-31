@@ -22,7 +22,7 @@ const LADDER=(()=>{
   // Passed: that level is finished, or a higher one is. In the drills where any level can be picked (all: which are finished), being on a higher level is not enough.
   const COHORTS=["0–400","400–800","800–1200","1200–1600","1600–2000","2000–2400","2400+"],AIM={colors:[1,2,3,5,5,5,5],vision:[1,2,3,5,5,5,5],frozen:[0,1,2,3,4,4,4],puzzles:[0,0,1,2,3,4,5],resource:[0,0,0,2,3,4,5],games:[0,0,0,0,1,2,3]};
   const key=g=>[g[0],g[1],g[2],g[5]].join("|");
-  // Stepping Stone: 30 sets in each of 4 levels, 1 to 4 moves before the tactic (frozen/sets.js), 3 of 5 right clears one.
+  // Stepping Stone: 30 sets in each of 4 levels, 1 to 4 moves before the tactic (frozen/sets.js), 4 of 5 right passes one.
   // For a few hours on 2026-12-29 it had 6 levels of 4 stages, with the moves as the stages. The sets are the same ones, so what was done moves to its new number, once.
   try{if(!read("frozen-board","moves",0)){const put=(k,v)=>localStorage.setItem("frozen-board:"+k,JSON.stringify(v)),to=(n,k)=>({n:Math.floor((k-1)/9)+1,k:(n-1)*9+(k-1)%9+1}),all=o=>Object.fromEntries(Object.entries(o).map(([id,v])=>{const m=to(...id.split("-").map(Number));return[m.n+"-"+m.k,v]}));
     const S=read("frozen-board","sets"),H=read("frozen-board","halfway"),X=read("frozen-board","next"),L=read("frozen-board","sessions",[]);
@@ -30,11 +30,11 @@ const LADDER=(()=>{
   // Its stages had 9 sets until 2026-12-30. The first 5 stay and get new numbers, once. A set cleared among the other 4 takes the place of one not cleared yet in its stage. sets9: how it was.
   try{if(!read("frozen-board","fives",0)){const put=(k,v)=>localStorage.setItem("frozen-board:"+k,JSON.stringify(v)),num=k=>(k-1)%9<5?Math.floor((k-1)/9)*5+(k-1)%9+1:0;
     const S=read("frozen-board","sets"),H=read("frozen-board","halfway"),X=read("frozen-board","next"),L=read("frozen-board","sessions",[]),N={},left=[],half={};
-    if(S){for(const [id,v] of Object.entries(S)){const [n,k]=id.split("-").map(Number);if(num(k))N[n+"-"+num(k)]=v;else if(v.c>2)left.push([n,Math.floor((k-1)/9)*5,v])}
-      for(const [n,g,v] of left)for(let k=g+1;k<=g+5;k++)if(!(N[n+"-"+k]?.c>2)){N[n+"-"+k]=v;break}put("sets9",S);put("sets",N)}
+    if(S){for(const [id,v] of Object.entries(S)){const [n,k]=id.split("-").map(Number);if(num(k))N[n+"-"+num(k)]=v;else if(v.c>3)left.push([n,Math.floor((k-1)/9)*5,v])}
+      for(const [n,g,v] of left)for(let k=g+1;k<=g+5;k++)if(!(N[n+"-"+k]?.c>3)){N[n+"-"+k]=v;break}put("sets9",S);put("sets",N)}
     if(H){for(const [id,v] of Object.entries(H)){const [n,k]=id.split("-").map(Number);if(num(k))half[n+"-"+num(k)]=v}put("halfway",half)}
     if(X)put("next",{n:X.n,k:num(X.k)||Math.min(30,Math.floor((X.k-1)/9)*5+6)});if(L.some(s=>s.n))put("sessions",L.map(s=>s.n?{...s,k:num(s.k)}:s));put("fives",1)}}catch(e){}
-  const frozen=R=>solved([1,2,3,4].map(n=>[Object.keys(R).filter(k=>k.startsWith(n+"-")&&R[k].c>2).length,30]));
+  const frozen=R=>solved([1,2,3,4].map(n=>[Object.keys(R).filter(k=>k.startsWith(n+"-")&&R[k].c>3).length,30]));
   const games=(G,D)=>solved(G.map(A=>[A.filter(g=>D[key(g)]?.[0]>1).length,A.length]));
   return{COHORTS,AIM,GOAL,TIME,MATES_AT,goalAdd,reached,goal,NEED,TIMES,visionAdd,vision,frozen,solved,games,
     saved:{colors:()=>goal("colors",read("square-color","level",{lv:1,b:0})),mates:()=>goal("mates",reached("mates",read("mate-one","level",{lv:1,b:0}))),vision:()=>vision(read("piece-vision","level",{lv:1,n:0})),frozen:()=>frozen(read("frozen-board","sets",{})),
