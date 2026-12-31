@@ -125,10 +125,17 @@ func TestSummaryIndexDuringBackfill(t *testing.T) {
 		t.Fatalf("missing fields for existing list filters or images: %v", old)
 	}
 	want := append([]string{}, old...)
-	want = slices.DeleteFunc(want, func(name string) bool { return name == "includedWithSubscription" })
+	want = slices.DeleteFunc(want, func(name string) bool {
+		return name == "includedWithSubscription" || name == "whatsIncluded"
+	})
 	want = append(want, "includedTiers", "liveClassId", "purchaseIncludesLiveMeetings", "showOnLiveClassesPage", "teacher", "tags")
 	slices.Sort(want)
-	if got := summaryIndexAttributes(t, "CourseCatalogIndex"); !slices.Equal(got, want) {
+	got := summaryIndexAttributes(t, "CourseCatalogIndex")
+	if !slices.Equal(got, want) {
 		t.Errorf("new projection %v, want %v", got, want)
+	}
+	// Keys are type and id; INCLUDE projections allow at most 20 non-key attributes.
+	if nonKey := len(got) - 2; nonKey > 20 {
+		t.Errorf("CourseCatalogIndex projects %d non-key attributes, DynamoDB allows 20", nonKey)
 	}
 }

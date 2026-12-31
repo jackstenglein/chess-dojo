@@ -423,7 +423,6 @@ resources:
               NonKeyAttributes:
                 - name
                 - description
-                - whatsIncluded
                 - color
                 - cohorts
                 - cohortRange

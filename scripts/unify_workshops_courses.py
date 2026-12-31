@@ -27,7 +27,7 @@ DOJO_COHORTS = [
 
 # Shop course name -> live class name. Existing shop course IDs are kept.
 MERGE_PAIRS = [
-    ('Learn to Play Blindfolded', 'Basic Board Visualization'),
+    ('Learn to Play Blindfolded — Basic Board Visualization', 'Basic Board Visualization'),
     ('Endgame Fundamentals', 'Endgame Fundamentals'),
     ('The Tactical Nimzo', 'The Tactical Nimzo'),
     ('Calculation Training', 'Calculation Training'),
@@ -64,7 +64,7 @@ def migrate_included_tiers(course: dict[str, Any]) -> dict[str, Any]:
     updated = deepcopy(course)
     if 'includedTiers' not in updated:
         updated['includedTiers'] = included_tiers_from_legacy(course)
-    updated.pop('includedWithSubscription', None)
+    # updated.pop('includedWithSubscription', None)
     return updated
 
 
@@ -150,7 +150,7 @@ def lecture_to_course(lecture: dict[str, Any]) -> dict[str, Any]:
                 'currentPrice': 0,
             }
         ],
-        'status': 'PUBLISHED',
+        'status': 'DRAFT',
     }
 
 

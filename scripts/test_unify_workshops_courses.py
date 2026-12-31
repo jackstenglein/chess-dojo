@@ -5,6 +5,7 @@ from unify_workshops_courses import (
     MERGE_PAIRS,
     backfill_recordings,
     included_tiers_from_legacy,
+    lecture_to_course,
     migrate_included_tiers,
 )
 
@@ -28,6 +29,11 @@ class UnifyWorkshopsCoursesTests(unittest.TestCase):
     def test_merge_pairs_cover_the_seven_shop_workshops(self):
         self.assertEqual(len(MERGE_PAIRS), 7)
         self.assertIn(('Strategy for Beginners', 'Evaluation for Beginners'), MERGE_PAIRS)
+
+    def test_new_live_only_courses_start_as_drafts(self):
+        course = lecture_to_course({'id': 'class-1', 'name': 'New Workshop', 'recordings': []})
+        self.assertEqual(course['status'], 'DRAFT')
+        self.assertEqual(course['liveClassId'], 'class-1')
 
     def test_backfill_skips_existing_youtube_urls(self):
         course = {
