@@ -248,8 +248,8 @@ func TestScanCoursesInputExcludesMemberCourses(t *testing.T) {
 			if diff := cmp.Diff(values, stringValues(input.ExpressionAttributeValues)); diff != "" {
 				t.Errorf("values mismatch (-want +got):\n%s", diff)
 			}
-			if got := aws.StringValue(input.IndexName); got != "CourseSummaryIndex" {
-				t.Errorf("index = %q, want CourseSummaryIndex", got)
+			if got := aws.StringValue(input.IndexName); got != "CourseCatalogIndex" {
+				t.Errorf("index = %q, want CourseCatalogIndex", got)
 			}
 		})
 	}
@@ -270,8 +270,8 @@ func TestListMemberCoursesInput(t *testing.T) {
 	if diff := cmp.Diff(map[string]string{":type": "MEMBER", ":owner": "memberA"}, stringValues(input.ExpressionAttributeValues)); diff != "" {
 		t.Errorf("values mismatch (-want +got):\n%s", diff)
 	}
-	if got := aws.StringValue(input.IndexName); got != "CourseSummaryIndex" {
-		t.Errorf("index = %q, want CourseSummaryIndex", got)
+	if got := aws.StringValue(input.IndexName); got != "CourseCatalogIndex" {
+		t.Errorf("index = %q, want CourseCatalogIndex", got)
 	}
 }
 
@@ -449,7 +449,7 @@ func TestEmptyNestedCourseListsRoundTripAsNil(t *testing.T) {
 // Exercise the three list paths through the AWS client without a socket or a table.
 func TestListCoursesUsesSelectedSummaryIndex(t *testing.T) {
 	for _, tc := range []struct{ name, override, index string }{
-		{"normal", "", "CourseSummaryIndex"}, {"during backfill", "SummaryIndex", "SummaryIndex"},
+		{"normal", "", "CourseCatalogIndex"}, {"during backfill", "SummaryIndex", "SummaryIndex"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("courseSummaryIndex", tc.override)
@@ -478,7 +478,7 @@ func TestListCoursesUsesSelectedSummaryIndex(t *testing.T) {
 				}
 				operations = append(operations, r.Operation.Name)
 				row := `{"type":{"S":"STUDY"},"id":{"S":"one"},"imageUrl":{"S":"old-image"}`
-				if tc.index == "CourseSummaryIndex" {
+				if tc.index == "CourseCatalogIndex" {
 					row += `,"coverUrl":{"S":"new-cover"},"kind":{"S":"tactics"},"milestoneCount":{"N":"3"}`
 				}
 				r.HTTPResponse = &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"Items":[` + row + `}]}`))}

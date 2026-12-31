@@ -91,7 +91,7 @@ function GameReviewActions({ event }: { event: Event }) {
 function LectureActions({ event }: { event: Event }) {
     const t = useTranslations('calendar');
     const { user } = useAuth();
-    if (isParticipant(user, event)) {
+    if (event.location || isParticipant(user, event)) {
         return (
             <>
                 <Button variant='contained' href={`/meeting/${event.id}`}>
@@ -107,8 +107,7 @@ function LectureActions({ event }: { event: Event }) {
         );
     }
 
-    // The user is on the basic or free tiers and must upgrade if they want to do anything with
-    // this event.
+    // The user cannot join this workshop and must upgrade or purchase the course.
     return (
         <UpsellButton
             buttonProps={{

@@ -35,7 +35,7 @@ function makeCourse(overrides: Partial<Course> = {}): Course {
         color: 'None',
         cohorts: [],
         cohortRange: '',
-        includedWithSubscription: false,
+        includedTiers: [],
         availableForFreeUsers: true,
         purchaseOptions: [],
         chapters: [

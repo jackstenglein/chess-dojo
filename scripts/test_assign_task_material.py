@@ -14,7 +14,7 @@ def link(course_id, course_type='STUDY'):
 def course(course_id, pgns, course_type='STUDY', **fields):
     return {
         'type': course_type, 'id': course_id, 'name': course_id.upper(),
-        'status': 'PUBLISHED', 'includedWithSubscription': True,
+        'status': 'PUBLISHED', 'includedTiers': ['BASIC', 'LECTURE', 'GAME_REVIEW'],
         'chapters': [None, {'modules': [None, {'pgns': pgns}]}],
         **fields,
     }
@@ -57,7 +57,7 @@ class PlanningTests(unittest.TestCase):
             with self.subTest(ids=ids), self.assertRaisesRegex(ValueError, match):
                 plan_material(row, self.sources, 'add', ids, 1)
         for fields, match in [({'type': 'MEMBER'}, 'Dojo STUDY'), ({'status': 'DRAFT'}, '[Pp]ublish'),
-                              ({'includedWithSubscription': False,
+                              ({'includedTiers': [],
                                 'availableForFreeUsers': True}, 'subscription')]:
             sources = dict(self.sources)
             sources['courses', 'STUDY', 'b'] = {**sources['courses', 'STUDY', 'b'], **fields}
@@ -211,7 +211,7 @@ class CommandTests(unittest.TestCase):
         update, check = ops[0]['Update'], ops[1]['ConditionCheck']
         self.assertEqual(check['TableName'], 'dev-courses')
         self.assertEqual(check['Key'], {'type': 'STUDY', 'id': 'b'})
-        for field in ['id', 'status', 'includedWithSubscription', 'chapters']:
+        for field in ['id', 'status', 'includedTiers', 'chapters']:
             token = next(k for k, v in check['ExpressionAttributeNames'].items() if v == field)
             self.assertIn(token, check['ConditionExpression'])
         for field in ['material', 'updatedAt']:

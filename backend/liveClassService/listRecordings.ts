@@ -25,6 +25,12 @@ import {
     LIVE_CLASSES_TABLE,
     USER_TABLE,
 } from '../directoryService/database';
+import {
+    attachCourseAccess,
+    canAccessLiveClassContent,
+    courseForLiveClass,
+    loadWorkshopCourses,
+} from './courseAccess';
 import { MeetingInfo, parseMeetingInfo } from './meetingInfo';
 
 const S3_BUCKET = process.env.s3Bucket;
@@ -48,10 +54,23 @@ let cachedClasses: { fetchedAt: number; classes: LiveClass[] } | undefined;
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
         console.log('Event: ', event);
-        const [allClasses, user] = await Promise.all([fetchClasses(), fetchCaller(event)]);
+        const [allClasses, user, courses] = await Promise.all([
+            fetchClasses(),
+            fetchCaller(event),
+            loadWorkshopCourses(),
+        ]);
         // Redaction changes the classes, so it works on a copy of the cached list.
-        const classes = structuredClone(allClasses);
-        redactRecordings(user?.subscriptionTier ?? SubscriptionTier.Free, classes);
+        const classes = structuredClone(allClasses)
+            .map((liveClass) => {
+                attachCourseAccess(liveClass, courseForLiveClass(courses, liveClass.id));
+                return liveClass;
+            })
+            .filter(
+                (liveClass) =>
+                    liveClass.type !== SubscriptionTier.Lecture ||
+                    liveClass.showOnLiveClassesPage !== false,
+            );
+        redactRecordings(user, classes, courses);
         redactCoaches(user, classes);
         return jsonResponse(event, { classes });
     } catch (err) {
@@ -253,11 +272,6 @@ export function redactCoaches(user: User | undefined, classes: LiveClass[]) {
     }
 }
 
-const tiersByType: Partial<Record<SubscriptionTier, SubscriptionTier[]>> = {
-    [SubscriptionTier.Lecture]: [SubscriptionTier.Lecture, SubscriptionTier.GameReview],
-    [SubscriptionTier.GameReview]: [SubscriptionTier.GameReview],
-};
-
 /**
  * Returns the caller, or undefined for public requests.
  * @param event The event that triggered the lambda.
@@ -271,14 +285,21 @@ async function fetchCaller(event: APIGatewayProxyEventV2): Promise<User | undefi
 }
 
 /**
- * Redacts the recordings URL for classes the given tier does not include.
+ * Redacts recording URLs the caller cannot access.
  * The classes are modified in place.
- * @param tier The caller's subscription tier.
- * @param classes The list of live classes to redact.
  */
-function redactRecordings(tier: SubscriptionTier, classes: LiveClass[]) {
+export function redactRecordings(
+    user: User | undefined,
+    classes: LiveClass[],
+    courses: Awaited<ReturnType<typeof loadWorkshopCourses>> = [],
+) {
     for (const liveClass of classes) {
-        if (!tiersByType[liveClass.type]?.includes(tier)) {
+        const course = courseForLiveClass(courses, liveClass.id);
+        const allowed =
+            liveClass.type === SubscriptionTier.GameReview
+                ? canAccessLiveClassContent(user, SubscriptionTier.GameReview, undefined)
+                : canAccessLiveClassContent(user, SubscriptionTier.Lecture, course);
+        if (!allowed) {
             for (const recording of liveClass.recordings) {
                 recording.url = undefined;
             }

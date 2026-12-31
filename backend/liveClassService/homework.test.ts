@@ -15,6 +15,7 @@ vi.mock('@aws-sdk/client-dynamodb', async (importOriginal) => ({
 
 import { marshall } from '@aws-sdk/util-dynamodb';
 import { handler as setCoaches } from './admin/setCoaches';
+import { resetWorkshopCourseCache } from './courseAccess';
 import { handler as getHomework } from './getHomework';
 import { handler as setHomework } from './setHomework';
 
@@ -35,6 +36,9 @@ const setEvent = event({
 /** Runs a handler with the given user in the database. */
 async function run(handler: unknown, handlerEvent: object, user: object, item?: object) {
     mocks.send.mockResolvedValueOnce({ Item: marshall({ username: 'user', ...user }) });
+    if (handler === getHomework && !(user as { isAdmin?: boolean }).isAdmin) {
+        mocks.send.mockResolvedValueOnce({ Items: [] });
+    }
     mocks.send.mockResolvedValueOnce(
         item ? { Item: marshall(item), Attributes: marshall(item) } : {},
     );
@@ -51,6 +55,7 @@ const coachedBy = (username: string) => ({ coaches: [{ username, displayName: 'C
 describe('homework handlers', () => {
     beforeEach(() => {
         mocks.send.mockReset();
+        resetWorkshopCourseCache();
     });
 
     it.each([
@@ -67,8 +72,8 @@ describe('homework handlers', () => {
         const result = await run(getHomework, getEvent, user, { pgn: PGN });
         expect(result.statusCode).toBe(403);
         expect(result.body).not.toContain('HW 1');
-        // The user and the coaches of the class, but not the homework.
-        expect(mocks.send).toHaveBeenCalledTimes(2);
+        // The user, the workshop catalogue, and the coaches of the class, but not the homework.
+        expect(mocks.send).toHaveBeenCalledTimes(3);
     });
 
     it.each([
@@ -79,7 +84,8 @@ describe('homework handlers', () => {
         const result = await run(getHomework, getEvent, user, { name: 'HW 1', pgn: PGN });
         expect(result.statusCode).toBe(200);
         expect(JSON.parse(result.body).homework.pgn).toBe(PGN);
-        expect(mocks.send.mock.calls[1][0].input.Key.id.S).toBe('class-1/2026-01-18');
+        const homeworkCall = mocks.send.mock.calls.at(-1)?.[0].input.Key.id.S;
+        expect(homeworkCall).toBe('class-1/2026-01-18');
     });
 
     it('returns 404 when the recording has no homework', async () => {

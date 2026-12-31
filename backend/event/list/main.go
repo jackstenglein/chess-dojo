@@ -47,12 +47,23 @@ func Handler(ctx context.Context, request api.Request) (api.Response, error) {
 		return api.Failure(err), nil
 	}
 
+	workshops, err := database.LoadWorkshopCourses(repository)
+	if err != nil {
+		log.Errorf("Failed to list workshop courses: %v", err)
+		workshops = nil
+	}
+
 	finalEvents := make([]*database.Event, 0, len(events))
 	for _, e := range events {
 		if visibility.ShouldRemoveEvent(e, user) {
 			continue
 		}
-		if visibility.ShouldHideEventDetails(e, user) {
+		hide := visibility.ShouldHideEventDetails(e, user)
+		if e.Type == database.EventType_LectureTier {
+			course := database.ResolveLectureCourse(e, workshops)
+			hide = !database.CanJoinLectureEvent(user, e, course)
+		}
+		if hide {
 			e.Location = ""
 			e.Messages = nil
 		}

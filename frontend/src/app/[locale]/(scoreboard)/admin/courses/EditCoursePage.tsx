@@ -9,6 +9,8 @@ import { CohortSelect } from '@/components/ui/CohortSelect';
 import { Course, CourseStatus, CourseType, displayCourseType } from '@/database/course';
 import { useRouter } from '@/hooks/useRouter';
 import LoadingPage from '@/loading/LoadingPage';
+import { COURSE_INCLUDED_TIERS } from '@jackstenglein/chess-dojo-common/src/courses/access';
+import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import {
     Box,
@@ -282,20 +284,37 @@ export function EditCoursePage({ type, id }: { type?: string; id?: string }) {
                             values={course.whatsIncluded ?? []}
                             onChange={(whatsIncluded) => setCourse({ ...course, whatsIncluded })}
                         />
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    checked={course.includedWithSubscription}
-                                    onChange={(e) =>
-                                        setCourse({
-                                            ...course,
-                                            includedWithSubscription: e.target.checked,
-                                        })
+                        <Stack spacing={0.5}>
+                            <Typography variant='subtitle2'>
+                                Included with subscription tiers
+                            </Typography>
+                            {COURSE_INCLUDED_TIERS.map((tier) => (
+                                <FormControlLabel
+                                    key={tier}
+                                    control={
+                                        <Checkbox
+                                            checked={(course.includedTiers ?? []).includes(tier)}
+                                            onChange={(e) => {
+                                                const current = course.includedTiers ?? [];
+                                                setCourse({
+                                                    ...course,
+                                                    includedTiers: e.target.checked
+                                                        ? [...current, tier]
+                                                        : current.filter((value) => value !== tier),
+                                                });
+                                            }}
+                                        />
+                                    }
+                                    label={
+                                        tier === SubscriptionTier.Basic
+                                            ? 'Core'
+                                            : tier === SubscriptionTier.Lecture
+                                              ? 'Workshops'
+                                              : 'Sensei Review'
                                     }
                                 />
-                            }
-                            label='Included with Training Plan subscription'
-                        />
+                            ))}
+                        </Stack>
                         <FormControlLabel
                             control={
                                 <Checkbox
@@ -310,6 +329,118 @@ export function EditCoursePage({ type, id }: { type?: string; id?: string }) {
                             }
                             label='Available for free-tier users to purchase'
                         />
+                        {course.type === CourseType.Workshop && (
+                            <Stack spacing={2}>
+                                <TextField
+                                    label='Live class id'
+                                    value={course.liveClassId ?? ''}
+                                    onChange={(e) =>
+                                        setCourse({ ...course, liveClassId: e.target.value })
+                                    }
+                                    fullWidth
+                                    helperText='LECTURE id in the live-classes table. Leave empty for a recordings-only shop course.'
+                                />
+                                <TextField
+                                    label='Teacher'
+                                    value={course.teacher ?? ''}
+                                    onChange={(e) =>
+                                        setCourse({ ...course, teacher: e.target.value })
+                                    }
+                                    fullWidth
+                                />
+                                <TextField
+                                    label='Tags'
+                                    value={(course.tags ?? []).join(', ')}
+                                    onChange={(e) =>
+                                        setCourse({
+                                            ...course,
+                                            tags: e.target.value
+                                                .split(',')
+                                                .map((tag) => tag.trim())
+                                                .filter(Boolean),
+                                        })
+                                    }
+                                    fullWidth
+                                    helperText='Comma-separated tags for the live-classes filters'
+                                />
+                                <TextField
+                                    label='Google Meet names'
+                                    value={(course.googleMeetNames ?? []).join('\n')}
+                                    onChange={(e) =>
+                                        setCourse({
+                                            ...course,
+                                            googleMeetNames: e.target.value
+                                                .split('\n')
+                                                .map((name) => name.trim())
+                                                .filter(Boolean),
+                                        })
+                                    }
+                                    fullWidth
+                                    multiline
+                                    minRows={2}
+                                />
+                                <TextField
+                                    label='Google Meet ids'
+                                    value={(course.googleMeetIds ?? []).join('\n')}
+                                    onChange={(e) =>
+                                        setCourse({
+                                            ...course,
+                                            googleMeetIds: e.target.value
+                                                .split('\n')
+                                                .map((id) => id.trim())
+                                                .filter(Boolean),
+                                        })
+                                    }
+                                    fullWidth
+                                    multiline
+                                    minRows={2}
+                                />
+                                <TextField
+                                    label='S3 folder'
+                                    value={course.awsS3Folder ?? ''}
+                                    onChange={(e) =>
+                                        setCourse({ ...course, awsS3Folder: e.target.value })
+                                    }
+                                    fullWidth
+                                />
+                                <TextField
+                                    label='YouTube playlist id'
+                                    value={course.playlistId ?? ''}
+                                    onChange={(e) =>
+                                        setCourse({ ...course, playlistId: e.target.value })
+                                    }
+                                    fullWidth
+                                />
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            checked={!!course.purchaseIncludesLiveMeetings}
+                                            onChange={(e) =>
+                                                setCourse({
+                                                    ...course,
+                                                    purchaseIncludesLiveMeetings: e.target.checked,
+                                                })
+                                            }
+                                        />
+                                    }
+                                    label='A la carte purchase includes live meetings'
+                                />
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            checked={!!course.showOnLiveClassesPage}
+                                            onChange={(e) =>
+                                                setCourse({
+                                                    ...course,
+                                                    showOnLiveClassesPage: e.target.checked,
+                                                })
+                                            }
+                                        />
+                                    }
+                                    label='Show on the live-classes page'
+                                />
+                            </Stack>
+                        )}
                         <PurchaseOptionsEditor
                             options={course.purchaseOptions ?? []}
                             onChange={(purchaseOptions) =>

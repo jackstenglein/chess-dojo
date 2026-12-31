@@ -36,7 +36,7 @@ var clearedFields = []struct {
 	{"purchaseOptions", func(c *database.Course) {
 		c.PurchaseOptions = []database.CoursePurchaseOption{{Name: "Course", FullPrice: 2000}}
 	}, func(c database.Course) any { return c.PurchaseOptions }, nil},
-	{"includedWithSubscription", func(c *database.Course) { c.IncludedWithSubscription = true }, func(c database.Course) any { return c.IncludedWithSubscription }, nil},
+	{"includedTiers", func(c *database.Course) { c.IncludedTiers = database.AllPaidCourseTiers() }, func(c database.Course) any { return c.IncludedTiers }, nil},
 	{"availableForFreeUsers", func(c *database.Course) { c.AvailableForFreeUsers = true }, func(c database.Course) any { return c.AvailableForFreeUsers }, nil},
 	{"hideChapterIndices", func(c *database.Course) { c.HideChapterIndices = true }, func(c database.Course) any { return c.HideChapterIndices }, nil},
 	{"hideModuleIndices", func(c *database.Course) { c.HideModuleIndices = true }, func(c database.Course) any { return c.HideModuleIndices }, nil},

@@ -98,7 +98,7 @@ function savedCourse(overrides: Partial<Course> = {}): Course {
         color: 'White',
         cohorts: ['1200-1300'],
         cohortRange: '1200-1300',
-        includedWithSubscription: false,
+        includedTiers: [],
         availableForFreeUsers: true,
         purchaseOptions: [{ name: 'Full', fullPrice: 4900, currentPrice: 0, sellingPoints: [] }],
         chapters: [

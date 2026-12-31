@@ -80,6 +80,12 @@ export interface Event {
     /** The ID of the game review cohort of the event. Only relevant for game & profile review tier events. */
     gameReviewCohortId?: string;
 
+    /** The unified workshop course id. Only relevant for lecture tier events. */
+    courseId?: string;
+
+    /** The LECTURE live-class id. Only relevant for lecture tier events. */
+    liveClassId?: string;
+
     /**
      * The game review cohort of the event. Populated in output only and will not be saved to the database.
      * Only relevant for game & profile review tier events.

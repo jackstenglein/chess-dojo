@@ -1,9 +1,5 @@
 import { getRecording, viewRecording } from '@/api/liveClassesApi';
-import { useAuth } from '@/auth/Auth';
-import {
-    getSubscriptionTier,
-    SubscriptionTier,
-} from '@jackstenglein/chess-dojo-common/src/database/user';
+import { SubscriptionTier } from '@jackstenglein/chess-dojo-common/src/database/user';
 import {
     LiveClassRecording,
     SAMPLE_LIVE_CLASS_S3_KEY,
@@ -22,29 +18,9 @@ export function useLiveClassPlayback() {
     const [playingUrl, setPlayingUrl] = useState<string>();
     const [showUpsell, setShowUpsell] = useState<SubscriptionTier>();
     const [presignedUrls, setPresignedUrls] = useState<Record<string, PresignedUrlData>>({});
-    const { user } = useAuth();
-    const subscriptionTier = getSubscriptionTier(user);
 
     const getPresignedLink = useCallback(
         async (s3Key: string, tier: SubscriptionTier) => {
-            if (s3Key !== SAMPLE_LIVE_CLASS_S3_KEY) {
-                if (
-                    tier === SubscriptionTier.GameReview &&
-                    subscriptionTier !== SubscriptionTier.GameReview
-                ) {
-                    setShowUpsell(SubscriptionTier.GameReview);
-                    return;
-                }
-
-                if (
-                    subscriptionTier !== SubscriptionTier.Lecture &&
-                    subscriptionTier !== SubscriptionTier.GameReview
-                ) {
-                    setShowUpsell(SubscriptionTier.Lecture);
-                    return;
-                }
-            }
-
             if (presignedUrls[s3Key]?.url) {
                 return presignedUrls[s3Key]?.url;
             }
@@ -56,9 +32,16 @@ export function useLiveClassPlayback() {
                 return resp.data.url;
             } catch (_err) {
                 setPresignedUrls((urls) => ({ ...urls, [s3Key]: { loading: false } }));
+                if (s3Key !== SAMPLE_LIVE_CLASS_S3_KEY) {
+                    setShowUpsell(
+                        tier === SubscriptionTier.GameReview
+                            ? SubscriptionTier.GameReview
+                            : SubscriptionTier.Lecture,
+                    );
+                }
             }
         },
-        [presignedUrls, subscriptionTier],
+        [presignedUrls],
     );
 
     const playRecording = useCallback(

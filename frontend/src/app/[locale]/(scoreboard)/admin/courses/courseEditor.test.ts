@@ -63,7 +63,7 @@ function validCourse(overrides: Partial<Course> = {}): Course {
         color: 'White',
         cohorts: ['1200-1300'],
         cohortRange: '1200-1300',
-        includedWithSubscription: false,
+        includedTiers: [],
         availableForFreeUsers: true,
         purchaseOptions: [
             { name: 'Full course', fullPrice: 4900, currentPrice: 0, sellingPoints: [] },
@@ -90,7 +90,7 @@ describe('empty factories', () => {
             color: 'None',
             cohorts: [],
             cohortRange: '',
-            includedWithSubscription: false,
+            includedTiers: [],
             availableForFreeUsers: true,
             purchaseOptions: [],
             chapters: [],
@@ -316,7 +316,7 @@ describe('publishValidationError', () => {
             publishValidationError(
                 validCourse({
                     purchaseOptions: [],
-                    includedWithSubscription: true,
+                    includedTiers: ['BASIC', 'LECTURE', 'GAME_REVIEW'],
                     availableForFreeUsers: true,
                 }),
             ),
@@ -327,7 +327,7 @@ describe('publishValidationError', () => {
             publishValidationError(
                 validCourse({
                     purchaseOptions: [],
-                    includedWithSubscription: true,
+                    includedTiers: ['BASIC', 'LECTURE', 'GAME_REVIEW'],
                     availableForFreeUsers: false,
                 }),
             ),

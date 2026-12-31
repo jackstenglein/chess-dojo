@@ -59,7 +59,7 @@ func everyFieldSet(t *testing.T) database.Course {
 		Color:                    database.CourseColor_White,
 		Cohorts:                  []database.DojoCohort{"1500-1600"},
 		CohortRange:              "1500-1600",
-		IncludedWithSubscription: true,
+		IncludedTiers:            database.AllPaidCourseTiers(),
 		AvailableForFreeUsers:    true,
 		PurchaseOptions:          []database.CoursePurchaseOption{{Name: "Course", FullPrice: 100}},
 		Chapters:                 []*database.Chapter{{Name: "One"}},
@@ -78,6 +78,15 @@ func everyFieldSet(t *testing.T) database.Course {
 		ItemsKeyed:               true,
 		MilestoneMode:            "chapter",
 		MilestoneCount:           1,
+		LiveClassId:              "class-1",
+		PurchaseIncludesLiveMeetings: true,
+		ShowOnLiveClassesPage:    true,
+		Teacher:                  "GM Example",
+		Tags:                     []string{"Opening"},
+		GoogleMeetNames:          []string{"Example Meet"},
+		GoogleMeetIds:            []string{"abc-defg-hij"},
+		AwsS3Folder:              "example",
+		PlaylistId:               "PLexample",
 	}
 	v := reflect.ValueOf(c)
 	for i := range v.NumField() {
@@ -105,19 +114,28 @@ func TestSummaryKeepsExactlyTheProjectedAttributes(t *testing.T) {
 	}
 	slices.Sort(kept)
 
-	if want := summaryIndexAttributes(t, "CourseSummaryIndex"); !slices.Equal(kept, want) {
-		t.Errorf("Summary keeps %v, CourseSummaryIndex projects %v", kept, want)
+	if want := summaryIndexAttributes(t, "CourseCatalogIndex"); !slices.Equal(kept, want) {
+		t.Errorf("Summary keeps %v, CourseCatalogIndex projects %v", kept, want)
 	}
 }
 
 func TestSummaryIndexDuringBackfill(t *testing.T) {
-	old := summaryIndexAttributes(t, "SummaryIndex")
+	old := summaryIndexAttributes(t, "CourseSummaryIndex")
 	if !slices.Contains(old, "owner") || !slices.Contains(old, "status") || !slices.Contains(old, "imageUrl") {
 		t.Fatalf("missing fields for existing list filters or images: %v", old)
 	}
-	want := append(old, "coverUrl", "kind", "milestoneCount")
+	want := append([]string{}, old...)
+	want = slices.DeleteFunc(want, func(name string) bool {
+		return name == "includedWithSubscription" || name == "whatsIncluded"
+	})
+	want = append(want, "includedTiers", "liveClassId", "purchaseIncludesLiveMeetings", "showOnLiveClassesPage", "teacher", "tags")
 	slices.Sort(want)
-	if got := summaryIndexAttributes(t, "CourseSummaryIndex"); !slices.Equal(got, want) {
+	got := summaryIndexAttributes(t, "CourseCatalogIndex")
+	if !slices.Equal(got, want) {
 		t.Errorf("new projection %v, want %v", got, want)
+	}
+	// Keys are type and id; INCLUDE projections allow at most 20 non-key attributes.
+	if nonKey := len(got) - 2; nonKey > 20 {
+		t.Errorf("CourseCatalogIndex projects %d non-key attributes, DynamoDB allows 20", nonKey)
 	}
 }

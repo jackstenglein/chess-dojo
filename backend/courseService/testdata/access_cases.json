@@ -100,7 +100,7 @@
       "color": "Black",
       "cohorts": ["1500-1600"],
       "cohortRange": "1500-1600",
-      "includedWithSubscription": true,
+      "includedTiers": ["BASIC", "LECTURE", "GAME_REVIEW"],
       "status": "PUBLISHED"
     }
   },
@@ -137,7 +137,7 @@
         "owner": "memberA",
         "ownerDisplayName": "Spoofed",
         "stripeId": "acct_spoofed",
-        "includedWithSubscription": true,
+        "includedTiers": ["BASIC", "LECTURE", "GAME_REVIEW"],
         "availableForFreeUsers": true,
         "purchaseOptions": [{ "name": "Course", "fullPrice": 2000, "currentPrice": 0 }],
         "color": ""
@@ -150,7 +150,7 @@
           "owner": "memberB",
           "ownerDisplayName": "Member B",
           "stripeId": "",
-          "includedWithSubscription": false,
+          "includedTiers": null,
           "availableForFreeUsers": false,
           "purchaseOptions": null,
           "color": "None",

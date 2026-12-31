@@ -9,6 +9,7 @@ import {
     getLiveClasses,
     jsonResponse,
     redactCoaches,
+    redactRecordings,
 } from './listRecordings';
 import type { MeetingInfo } from './meetingInfo';
 
@@ -217,6 +218,37 @@ describe('addHomework', () => {
             '2026-02-01': undefined,
         });
         expect(liveClass.upcomingHomework).toBeUndefined();
+    });
+});
+
+describe('redactRecordings', () => {
+    it('hides lecture URLs from Core subscribers when the course is Workshops-only', () => {
+        const liveClass = {
+            type: SubscriptionTier.Lecture,
+            id: 'class-1',
+            name: 'Test Lecture',
+            recordings: [
+                { date: '2026-01-18', s3Key: 'LECTURE/test/2026-01-18', url: 'https://youtu.be/a' },
+            ],
+        };
+        redactRecordings(
+            {
+                username: 'core',
+                subscriptionStatus: 'SUBSCRIBED',
+                subscriptionTier: SubscriptionTier.Basic,
+            } as User,
+            [liveClass as never],
+            [
+                {
+                    type: 'WORKSHOP',
+                    id: 'course-1',
+                    name: 'Test Lecture',
+                    liveClassId: 'class-1',
+                    includedTiers: [SubscriptionTier.Lecture, SubscriptionTier.GameReview],
+                },
+            ],
+        );
+        expect(liveClass.recordings[0].url).toBeUndefined();
     });
 });
 

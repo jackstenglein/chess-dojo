@@ -20,7 +20,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         console.log('Event: ', event);
         const request = parseBody(event, getRecordingRequestSchema);
         const userInfo = requireUserInfo(event);
-        requireRecordingAccess(await getUser(userInfo.username), request.s3Key);
+        await requireRecordingAccess(await getUser(userInfo.username), request.s3Key);
         await countOpen(request.s3Key, userInfo.username);
         return success({});
     } catch (err) {

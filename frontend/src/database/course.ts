@@ -55,12 +55,40 @@ export interface Course {
     cohortRange: string;
 
     /**
-     * Whether the course is included with a training-plan subscription.
+     * Paid subscription tiers that unlock the course. An empty list means the
+     * course is sold a la carte only.
      */
-    includedWithSubscription: boolean;
+    includedTiers: string[];
 
     /** Whether the course is available for free-tier users. */
     availableForFreeUsers: boolean;
+
+    /** LECTURE live-class id when this workshop course is linked to a live class. */
+    liveClassId?: string;
+
+    /** Whether an a la carte purchase also grants live meeting access. */
+    purchaseIncludesLiveMeetings?: boolean;
+
+    /** Whether the workshop appears on the live-classes pages. */
+    showOnLiveClassesPage?: boolean;
+
+    /** Workshop instructor shown on live-class cards. */
+    teacher?: string;
+
+    /** Workshop filters shown on the live-classes pages. */
+    tags?: string[];
+
+    /** Google Meet names used to match recordings. */
+    googleMeetNames?: string[];
+
+    /** Google Meet ids used to match recordings. */
+    googleMeetIds?: string[];
+
+    /** S3 folder for this workshop's recordings. */
+    awsS3Folder?: string;
+
+    /** YouTube playlist that receives new workshop recordings. */
+    playlistId?: string;
 
     /**
      * The options to purchase the course.
