@@ -59,8 +59,8 @@ def member_access(course):
         return 'Select a Dojo STUDY course in the Reader course list first.'
     if course.get('status') not in (None, '', 'PUBLISHED'):
         return 'Publish the course to the Members audience first.'
-    if course.get('includedWithSubscription') is not True:
-        return 'Include the course with the training-plan subscription first.'
+    if not course.get('includedTiers'):
+        return 'Include the course with at least one subscription tier first.'
     return None
 
 
@@ -142,7 +142,7 @@ def read_book(material, sources):
                     book.unavailable = True
                 book.notes.append(f'Members cannot open the unpublished {partition}/{source_id}'
                                   + (' unless they own it.' if partition == 'MEMBER' else '.'))
-            elif partition != 'MEMBER' and source.get('includedWithSubscription') is not True:
+            elif partition != 'MEMBER' and not source.get('includedTiers'):
                 book.notes.append(f'Only members who purchased {partition}/{source_id} can open this book.')
         else:
             if source.get('visibility') != 'PUBLIC':
@@ -288,7 +288,7 @@ def write_plan(db, env, task, sources, after):
                   UpdateExpression=f'SET {material} = :after')
     items = [{'Update': update}]
     for (table, partition, source_id), source in sources.items():
-        fields = {'id', 'status', 'includedWithSubscription', 'chapters', 'name', 'revision'}
+        fields = {'id', 'status', 'includedTiers', 'chapters', 'name', 'revision'}
         if table == 'directories':
             fields = {'id', 'items', 'itemIds', 'visibility', 'name'}
         check = snapshot_condition(source or {}, fields if source else {'id'})

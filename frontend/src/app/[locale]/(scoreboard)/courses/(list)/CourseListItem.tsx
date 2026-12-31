@@ -9,6 +9,10 @@ import { getCohortRange } from '@/database/user';
 import { useRouter } from '@/hooks/useRouter';
 import { CategoryColors } from '@/style/ThemeProvider';
 import { useTranslatedCourse } from '@/translation/useTranslatedCourse';
+import {
+    canAccessCourseContent,
+    courseIncludedForUser,
+} from '@jackstenglein/chess-dojo-common/src/courses/access';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
@@ -80,8 +84,7 @@ const CourseListItem: React.FC<CourseListItemProps> = ({
     const api = useApi();
     const request = useRequest();
     const { user } = useAuth();
-    const isAccessible =
-        user?.isAdmin || isPurchased || (course.includedWithSubscription && !isFreeTier);
+    const isAccessible = user?.isAdmin || isPurchased || canAccessCourseContent(course, user);
     const router = useRouter();
 
     if (!preview && filters) {
@@ -149,7 +152,7 @@ const CourseListItem: React.FC<CourseListItemProps> = ({
             );
         }
 
-        if (course.includedWithSubscription && !isFreeTier) {
+        if (courseIncludedForUser(course, user)) {
             return (
                 <Chip
                     size='small'

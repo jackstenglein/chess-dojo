@@ -32,10 +32,13 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const request = parseEvent(event, getLiveClassHomeworkRequestSchema);
         const userInfo = requireUserInfo(event);
         const user = await getUser(userInfo.username);
-        if (!canViewHomework(user) && !(await isAdminOrClassCoach(user, request.classId))) {
+        if (
+            !(await canViewHomework(user, request.classId)) &&
+            !(await isAdminOrClassCoach(user, request.classId))
+        ) {
             throw new ApiError({
                 statusCode: 403,
-                publicMessage: `You must be a subscriber on the Workshops tier or higher to download this homework`,
+                publicMessage: `You do not have access to this homework`,
             });
         }
 
@@ -57,9 +60,18 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
  * Returns true if the user can view the homework of every live class.
  * @param user The user to check.
  */
-export function canViewHomework(user: User): boolean {
+export async function canViewHomework(user: User, classId?: string): Promise<boolean> {
+    if (user.isAdmin) {
+        return true;
+    }
+    if (classId) {
+        const { canAccessLiveClassContent, courseForLiveClass, loadWorkshopCourses } =
+            await import('./courseAccess');
+        const course = courseForLiveClass(await loadWorkshopCourses(), classId);
+        if (course) {
+            return canAccessLiveClassContent(user, SubscriptionTier.Lecture, course);
+        }
+    }
     const tier = getSubscriptionTier(user);
-    return (
-        user.isAdmin || tier === SubscriptionTier.Lecture || tier === SubscriptionTier.GameReview
-    );
+    return tier === SubscriptionTier.Lecture || tier === SubscriptionTier.GameReview;
 }

@@ -298,7 +298,7 @@ const PurchaseMessage: React.FC<PurchaseMessageProps> = ({ course, isFreeTier })
         if (!course.availableForFreeUsers) {
             return <UpsellAlert>{t('subscribersOnly')}</UpsellAlert>;
         }
-        if (course.includedWithSubscription) {
+        if ((course.includedTiers ?? []).length > 0) {
             return (
                 <Alert
                     severity='info'

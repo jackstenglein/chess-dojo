@@ -173,6 +173,10 @@ functions:
           - ${param:EventsTableArn}
           - ${param:UsersTableArn}
           - ${param:LiveClassesTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses/index/CourseCatalogIndex
 
   list:
     handler: list/main.go
@@ -204,6 +208,10 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses/index/CourseCatalogIndex
 
   ics:
     handler: ./ics

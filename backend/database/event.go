@@ -223,6 +223,12 @@ type Event struct {
 	// The ID of the game review cohort of the event. Only relevant for game & profile review tier events.
 	GameReviewCohortId string `dynamodbav:"gameReviewCohortId,omitempty" json:"gameReviewCohortId,omitempty"`
 
+	// CourseId is the unified workshop course linked to a lecture-tier event.
+	CourseId string `dynamodbav:"courseId,omitempty" json:"courseId,omitempty"`
+
+	// LiveClassId is the LECTURE live-class id linked to a lecture-tier event.
+	LiveClassId string `dynamodbav:"liveClassId,omitempty" json:"liveClassId,omitempty"`
+
 	// The game review cohort of the event. Populated in output only and will not be saved to Dynamo.
 	// Only relevant for game & profile review tier events.
 	GameReviewCohort *GameReviewCohort `dynamodbav:"-" json:"gameReviewCohort,omitempty"`

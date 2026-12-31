@@ -202,17 +202,26 @@ func Summary(c database.Course) database.Course {
 		Color:                    c.Color,
 		Cohorts:                  c.Cohorts,
 		CohortRange:              c.CohortRange,
-		IncludedWithSubscription: c.IncludedWithSubscription,
-		AvailableForFreeUsers:    c.AvailableForFreeUsers,
-		PurchaseOptions:          c.PurchaseOptions,
-		Owner:                    c.Owner,
-		OwnerDisplayName:         c.OwnerDisplayName,
-		ImageUrl:                 c.ImageUrl,
-		CoverURL:                 c.CoverURL,
-		Kind:                     c.Kind,
-		Status:                   c.Status,
-		MilestoneCount:           c.MilestoneCount,
+		IncludedTiers:                 c.IncludedTiers,
+		AvailableForFreeUsers:         c.AvailableForFreeUsers,
+		PurchaseOptions:               c.PurchaseOptions,
+		Owner:                         c.Owner,
+		OwnerDisplayName:              c.OwnerDisplayName,
+		ImageUrl:                      c.ImageUrl,
+		CoverURL:                      c.CoverURL,
+		Kind:                          c.Kind,
+		Status:                        c.Status,
+		MilestoneCount:                c.MilestoneCount,
+		LiveClassId:                   c.LiveClassId,
+		PurchaseIncludesLiveMeetings:  c.PurchaseIncludesLiveMeetings,
+		ShowOnLiveClassesPage:         c.ShowOnLiveClassesPage,
+		Teacher:                       c.Teacher,
+		Tags:                          c.Tags,
 	}
+}
+
+func (r *Repository) UpsertLectureClass(course *database.Course) error {
+	return nil
 }
 
 func (r *Repository) DeleteCourse(courseType, id, owner string) (*database.Course, error) {

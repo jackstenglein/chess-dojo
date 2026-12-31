@@ -77,7 +77,7 @@
       "color": "Black",
       "cohorts": ["1500-1600", "1600-1700", "1700-1800", "1800-1900"],
       "cohortRange": "1500-1900",
-      "includedWithSubscription": false,
+      "includedTiers": [],
       "availableForFreeUsers": true,
       "purchaseOptions": [
         {

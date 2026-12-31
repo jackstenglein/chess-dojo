@@ -15,7 +15,7 @@ provider:
   logRetentionInDays: 14
   environment:
     stage: ${sls:stage}
-    courseSummaryIndex: ${env:COURSE_SUMMARY_INDEX, 'CourseSummaryIndex'}
+    courseSummaryIndex: ${env:COURSE_SUMMARY_INDEX, 'CourseCatalogIndex'}
     memberCourses: ${env:MEMBER_COURSES, 'admins'}
   httpApi:
     id: ${param:httpApiId}
@@ -86,6 +86,10 @@ functions:
               - ''
               - - !GetAtt CoursesTable.Arn
                 - '/index/CourseSummaryIndex'
+          - Fn::Join:
+              - ''
+              - - !GetAtt CoursesTable.Arn
+                - '/index/CourseCatalogIndex'
           - Fn::Join:
               - ''
               - - !GetAtt CoursesTable.Arn
@@ -162,10 +166,18 @@ functions:
               - ''
               - - !GetAtt CoursesTable.Arn
                 - '/index/CourseSummaryIndex'
+          - Fn::Join:
+              - ''
+              - - !GetAtt CoursesTable.Arn
+                - '/index/CourseCatalogIndex'
       - Effect: Allow
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-live-classes
 
   cover:
     handler: cover/main.go
@@ -400,3 +412,33 @@ resources:
                 - milestoneCount
                 - coverUrl
                 - kind
+          - IndexName: CourseCatalogIndex
+            KeySchema:
+              - AttributeName: type
+                KeyType: HASH
+              - AttributeName: id
+                KeyType: RANGE
+            Projection:
+              ProjectionType: INCLUDE
+              NonKeyAttributes:
+                - name
+                - description
+                - whatsIncluded
+                - color
+                - cohorts
+                - cohortRange
+                - includedTiers
+                - availableForFreeUsers
+                - purchaseOptions
+                - owner
+                - ownerDisplayName
+                - imageUrl
+                - status
+                - milestoneCount
+                - coverUrl
+                - kind
+                - liveClassId
+                - purchaseIncludesLiveMeetings
+                - showOnLiveClassesPage
+                - teacher
+                - tags

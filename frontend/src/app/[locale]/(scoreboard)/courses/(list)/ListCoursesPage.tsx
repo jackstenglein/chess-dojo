@@ -6,6 +6,7 @@ import { useAuth, useFreeTier } from '@/auth/Auth';
 import { Course, CourseType, isCoursePublished } from '@/database/course';
 import { getCohortRange } from '@/database/user';
 import LoadingPage from '@/loading/LoadingPage';
+import { canAccessCourseContent } from '@jackstenglein/chess-dojo-common/src/courses/access';
 import { Container, Divider, Grid, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
@@ -43,7 +44,8 @@ const ListCoursesPage = () => {
                 ? user.purchasedCourses[course.id]
                 : getCheckoutSessionId(course.id) !== '';
 
-            const isAccessible = isPurchased || (course.includedWithSubscription && !isFreeTier);
+            const isAccessible =
+                isPurchased || canAccessCourseContent(course, user) || !!user?.isAdmin;
 
             if (!courseFilters.categories[course.type]) {
                 return false;
