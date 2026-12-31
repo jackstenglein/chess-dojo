@@ -5,7 +5,9 @@ import {
     ChevronLeft,
     ChevronRight,
     EmojiEvents,
+    FirstPage,
     Lightbulb,
+    Replay,
     School,
     Visibility,
 } from '@mui/icons-material';
@@ -15,6 +17,7 @@ import {
     AlertTitle,
     Box,
     Button,
+    type ButtonProps,
     IconButton,
     Stack,
     Typography,
@@ -152,6 +155,46 @@ const PAGE_MIN_MS = 400;
 
 const actionSx = { color: 'text.secondary' };
 const stepSx = { ...actionSx, width: ACTION_HEIGHT, height: ACTION_HEIGHT };
+
+/** In a narrower panel, labels on every completion action would take up to three rows. */
+const NARROW_ACTIONS = '@container lesson-actions (max-width: 30rem)';
+
+/** An action that shows its label, or its icon where the panel is too narrow for the label. */
+function SecondaryAction({
+    label,
+    icon,
+    sx,
+    narrowSx,
+    ...props
+}: Omit<ButtonProps, 'children' | 'sx'> & {
+    label: string;
+    icon: ReactNode;
+    sx?: object;
+    narrowSx?: object;
+}) {
+    return (
+        <Button
+            aria-label={label}
+            title={label}
+            {...props}
+            sx={{
+                flexShrink: 0,
+                '& svg': { display: 'none' },
+                [NARROW_ACTIONS]: {
+                    minWidth: ACTION_HEIGHT,
+                    px: 0,
+                    '& svg': { display: 'block' },
+                    '& span[data-label]': { display: 'none' },
+                    ...narrowSx,
+                },
+                ...sx,
+            }}
+        >
+            {icon}
+            <span data-label>{label}</span>
+        </Button>
+    );
+}
 
 const keycapSx = {
     display: 'none',
@@ -442,13 +485,22 @@ export function LessonCard({
                     minHeight: (theme) => `calc(${ACTION_HEIGHT}px + ${theme.spacing(1)} + 1px)`,
                     borderTop: 1,
                     borderColor: 'divider',
+                    containerType: 'inline-size',
+                    containerName: 'lesson-actions',
                     '& .MuiButton-root': { minHeight: ACTION_HEIGHT },
                 }}
             >
                 <Stack
                     direction='row'
                     data-testid='study-lesson-actions'
-                    sx={{ flexGrow: 1, flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}
+                    sx={{
+                        flexGrow: 1,
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 0.5,
+                        [NARROW_ACTIONS]:
+                            state.phase === 'complete' ? { flexWrap: 'nowrap' } : undefined,
+                    }}
                 >
                     {/* Separate buttons prevent focus from jumping to Show the move. */}
                     {!page && state.phase === 'turn' && (
@@ -501,7 +553,9 @@ export function LessonCard({
                                 <CheckCircle color='success' fontSize='small' />
                                 {t('session.completed')}
                             </Stack>
-                            <Button
+                            <SecondaryAction
+                                label={t('lesson.replay')}
+                                icon={<Replay />}
                                 color='inherit'
                                 onClick={(event) => {
                                     const doubleClickBeganBeforeReview =
@@ -509,9 +563,7 @@ export function LessonCard({
                                     if (!doubleClickBeganBeforeReview) send({ type: 'reset' });
                                 }}
                                 sx={actionSx}
-                            >
-                                {t('lesson.replay')}
-                            </Button>
+                            />
                         </>
                     )}
                     {((page && !isFreeReview) || canContinue) && (
@@ -536,18 +588,29 @@ export function LessonCard({
                     {!page && state.phase === 'complete' && (
                         <>
                             {onNext && (
-                                <Button variant='contained' onClick={onNext}>
+                                <Button
+                                    variant='contained'
+                                    onClick={onNext}
+                                    // The smallest phones break the label over two lines.
+                                    sx={{ [NARROW_ACTIONS]: { py: 0.5, lineHeight: 1.35 } }}
+                                >
                                     {t('lesson.next')}
                                 </Button>
                             )}
                             {played && (
                                 <>
-                                    <Button onClick={() => review('first')}>
-                                        {t('lesson.review')}
-                                    </Button>
-                                    <Button onClick={() => send({ type: 'reset' })}>
-                                        {t('lesson.replay')}
-                                    </Button>
+                                    <SecondaryAction
+                                        label={t('lesson.review')}
+                                        icon={<FirstPage />}
+                                        onClick={() => review('first')}
+                                        // Place the icon beside the arrows that step through moves.
+                                        narrowSx={{ order: 1, ml: 'auto' }}
+                                    />
+                                    <SecondaryAction
+                                        label={t('lesson.replay')}
+                                        icon={<Replay />}
+                                        onClick={() => send({ type: 'reset' })}
+                                    />
                                 </>
                             )}
                             {!played && onRead && (
