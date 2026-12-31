@@ -30,12 +30,14 @@ TOP_MAX_RD = 110
 BAND = 50
 PER_BAND = 50  # puzzles per 50-point rung (5 sets of 10)
 
-# Each stage covers its own rating range, so the three stages form one climb.
+# Each theme's rating range. Basic themes start at 400, Intermediate at 1000 and Advanced at 1500; all run
+# to MAX_RATING, so a strong player gets hard puzzles in the basic themes too. (The stages above 1000 and
+# 1500 were added later by extend_ladders.py.)
 # Keep these lists in sync with TACTIC_STAGES in app.js.
 STAGE_RANGES = [
-    ((400, 1000), ['hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'attackingF2F7',
+    ((400, MAX_RATING), ['hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'attackingF2F7',
                    'mateIn1', 'backRankMate', 'smotheredMate']),
-    ((1000, 1500), ['trappedPiece', 'promotion', 'doubleCheck', 'capturingDefender', 'deflection',
+    ((1000, MAX_RATING), ['trappedPiece', 'promotion', 'doubleCheck', 'capturingDefender', 'deflection',
                     'attraction', 'sacrifice', 'exposedKing', 'kingsideAttack', 'advancedPawn', 'enPassant',
                     'mateIn2', 'anastasiaMate', 'arabianMate', 'hookMate', 'operaMate',
                     'cornerMate', 'killBoxMate', 'triangleMate']),
