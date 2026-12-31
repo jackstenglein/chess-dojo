@@ -2,7 +2,7 @@
 
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
-import { useAuth, useFreeTier } from '@/auth/Auth';
+import { useAuth } from '@/auth/Auth';
 import { Course, CourseType, isCoursePublished } from '@/database/course';
 import { getCohortRange } from '@/database/user';
 import LoadingPage from '@/loading/LoadingPage';
@@ -20,7 +20,6 @@ const ListCoursesPage = () => {
     const request = useRequest<Course[]>();
     const api = useApi();
     const { user } = useAuth();
-    const isFreeTier = useFreeTier();
 
     useEffect(() => {
         if (!request.isSent()) {
@@ -115,7 +114,6 @@ const ListCoursesPage = () => {
                             >
                                 <CourseListItem
                                     course={workshop}
-                                    isFreeTier={isFreeTier}
                                     isPurchased={
                                         user?.purchasedCourses
                                             ? user.purchasedCourses[workshop.id]
@@ -171,7 +169,6 @@ const ListCoursesPage = () => {
                             <CourseListItem
                                 key={course.id}
                                 course={course}
-                                isFreeTier={isFreeTier}
                                 isPurchased={
                                     user?.purchasedCourses
                                         ? user.purchasedCourses[course.id]

@@ -17,10 +17,10 @@ class UnifyWorkshopsCoursesTests(unittest.TestCase):
     def test_legacy_false_becomes_empty(self):
         self.assertEqual(included_tiers_from_legacy({'includedWithSubscription': False}), [])
 
-    def test_migrate_removes_boolean(self):
+    def test_migrate_keeps_boolean_during_transition(self):
         course = migrate_included_tiers({'includedWithSubscription': True, 'id': 'c1'})
         self.assertEqual(course['includedTiers'], ALL_PAID_TIERS)
-        self.assertNotIn('includedWithSubscription', course)
+        self.assertTrue(course['includedWithSubscription'])
 
     def test_opening_courses_stay_available_to_core(self):
         course = migrate_included_tiers({'type': 'OPENING', 'includedWithSubscription': True})

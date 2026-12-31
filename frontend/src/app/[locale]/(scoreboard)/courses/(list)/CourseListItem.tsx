@@ -66,7 +66,6 @@ function CourseThumbnail({ course, categoryColor }: { course: Course; categoryCo
 
 interface CourseListItemProps {
     course: Course;
-    isFreeTier: boolean;
     isPurchased: boolean;
     filters?: CourseFilters;
     preview?: boolean;
@@ -74,7 +73,6 @@ interface CourseListItemProps {
 
 const CourseListItem: React.FC<CourseListItemProps> = ({
     course: rawCourse,
-    isFreeTier,
     isPurchased,
     filters,
     preview,
