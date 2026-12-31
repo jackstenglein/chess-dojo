@@ -7,6 +7,7 @@ import { LocalizationProvider } from '@/components/mui/LocalizationProvider';
 import Navbar from '@/components/navigation/navbar/Navbar';
 import { TimerContextProvider } from '@/components/timer/TimerContext';
 import { AnnotationTimeLogger } from '@/games/time/AnnotationTimeLogger';
+import { PlayedGameLogger } from '@/games/time/PlayedGameLogger';
 import ThemeProvider from '@/style/ThemeProvider';
 import { TranslationProvider } from '@/translation/TranslationProvider';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v14-appRouter';
@@ -27,6 +28,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                                         {children}
                                         <FolderErrorSnackbar />
                                         <AnnotationTimeLogger />
+                                        <PlayedGameLogger />
                                     </TimerContextProvider>
                                 </LocalizationProvider>
                             </TranslationProvider>

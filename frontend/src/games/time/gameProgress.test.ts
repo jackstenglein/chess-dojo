@@ -12,7 +12,7 @@ import {
     getGameMarker,
     getGameNotes,
     logAnnotationTime,
-    logPlayedGame,
+    syncPlayedGame,
 } from './gameProgress';
 
 vi.mock('@/api/gameApi', async () => {
@@ -151,57 +151,138 @@ describe('logAnnotationTime', () => {
     });
 });
 
-describe('logPlayedGame', () => {
-    const date = DateTime.fromISO('2026-12-20');
-    const log = (force?: boolean) =>
-        logPlayedGame({ api: gameApi, game, date, minutes: 95, force });
-
-    it('adds one game on its date', async () => {
-        progress = { [CLASSICAL_GAMES_TASK_ID]: { counts: { [COHORT]: 3 }, minutesSpent: {} } };
-        expect(await log()).toBe('logged');
-        const request = api.updateUserProgress.mock.calls[0][0] as unknown as {
-            date: DateTime;
-        };
-        expect(request).toMatchObject({
+describe('syncPlayedGame', () => {
+    const played = { date: '2026-12-20', minutes: 180, notes: 'Ann vs Bob' };
+    const automatic = { date: '2026-12-20', minutes: '180', notes: 'Ann vs Bob' };
+    const sync = (game: typeof played | undefined = played, since?: string) =>
+        syncPlayedGame(gameApi, { gameId: 'game1', game, since });
+    const remove = () => syncPlayedGame(gameApi, { gameId: 'game1', since: played.date });
+    const logged = async (values: Partial<TimelineEntry> = {}, headers: object = automatic) =>
+        entry({
+            id: '2026-12-20_a',
             requirementId: CLASSICAL_GAMES_TASK_ID,
+            date: '2026-12-20T12:00',
+            createdAt: '2026-12-21T09:00',
             previousCount: 3,
             newCount: 4,
-            incrementalMinutesSpent: 95,
+            minutesSpent: 180,
+            totalMinutesSpent: 500,
+            notes: 'Ann vs Bob',
+            gameInfo: { id: await getGameMarker('game1'), headers } as TimelineEntry['gameInfo'],
+            ...values,
+        });
+    const update = () =>
+        api.updateUserTimeline.mock.calls[0][0] as {
+            progress: unknown;
+            updated: TimelineEntry[];
+            deleted: TimelineEntry[];
+        };
+
+    beforeEach(() => {
+        progress = {
+            [CLASSICAL_GAMES_TASK_ID]: { counts: { [COHORT]: 5 }, minutesSpent: { [COHORT]: 500 } },
+        };
+    });
+
+    it('adds one game on its date', async () => {
+        expect(await sync()).toBe('logged');
+        const request = api.updateUserProgress.mock.calls[0][0] as unknown as { date: DateTime };
+        expect(request).toMatchObject({
+            requirementId: CLASSICAL_GAMES_TASK_ID,
+            previousCount: 5,
+            newCount: 6,
+            incrementalMinutesSpent: 180,
             notes: 'Ann vs Bob',
         });
         expect(request.date.toISODate()).toBe('2026-12-20');
+        expect(update().updated[0].gameInfo?.headers).toEqual(automatic);
     });
 
-    it('does not log the same game twice', async () => {
-        entries = [
-            entry({
-                id: '2026-12-20_a',
-                requirementId: CLASSICAL_GAMES_TASK_ID,
-                date: '2026-12-20T12:00',
-                gameInfo: { id: await getGameMarker('game1'), headers: {} },
-            }),
-        ];
-        expect(await log(true)).toBe('alreadyLogged');
+    it('changes nothing if the entry is up to date', async () => {
+        entries = [await logged()];
+        expect(await sync()).toBeUndefined();
         expect(api.updateUserProgress).not.toHaveBeenCalled();
+        expect(api.updateUserTimeline).not.toHaveBeenCalled();
     });
 
-    it('asks first if a game was logged by hand that day', async () => {
-        entries = [
-            entry({
-                id: '2026-12-20_a',
-                requirementId: CLASSICAL_GAMES_TASK_ID,
-                date: '2026-12-20T18:00',
-                newCount: 1,
-            }),
-        ];
-        expect(await log()).toBe('maybeLogged');
+    it('updates the time and date of its entry', async () => {
+        entries = [await logged()];
+        await sync({ ...played, date: '2026-12-22', minutes: 95 });
         expect(api.updateUserProgress).not.toHaveBeenCalled();
-        expect(await log(true)).toBe('logged');
+        const { progress, updated } = update();
+        expect(progress).toEqual({ counts: { [COHORT]: 5 }, minutesSpent: { [COHORT]: 415 } });
+        expect(updated).toHaveLength(1);
+        expect(updated[0]).toMatchObject({ minutesSpent: 95, totalMinutesSpent: 415, newCount: 4 });
+        expect(DateTime.fromISO(updated[0].date ?? '').toISODate()).toBe('2026-12-22');
+    });
+
+    it('keeps the time the user edited', async () => {
+        entries = [await logged({ minutesSpent: 200 })];
+        await sync({ ...played, minutes: 95 });
+        expect(api.updateUserTimeline).not.toHaveBeenCalled();
+    });
+
+    it('takes a game logged by hand that day to be this one, and never deletes it', async () => {
+        const byHand = await logged({ gameInfo: undefined });
+        entries = [byHand];
+        expect(await sync()).toBeUndefined();
+        expect(api.updateUserProgress).not.toHaveBeenCalled();
+        const [marked] = update().updated;
+        expect(marked).toMatchObject({
+            minutesSpent: 180,
+            gameInfo: { headers: { byHand: 'true' } },
+        });
+
+        api.updateUserTimeline.mockClear();
+        entries = [marked];
+        await remove();
+        expect(update()).toMatchObject({ deleted: [], updated: [{ gameInfo: undefined }] });
+    });
+
+    it('adds a second game on the same day', async () => {
+        entries = [await logged({ gameInfo: { id: 'other', headers: {} } })];
+        expect(await sync()).toBe('logged');
+    });
+
+    it('removes the entry, and its game from later entries', async () => {
+        const own = await logged();
+        const later = entry({
+            ...own,
+            id: '2026-12-24_b',
+            createdAt: '2026-12-24T09:00',
+            previousCount: 4,
+            newCount: 5,
+            gameInfo: undefined,
+        });
+        entries = [later, own];
+        await remove();
+        expect(update()).toMatchObject({
+            progress: { counts: { [COHORT]: 4 }, minutesSpent: { [COHORT]: 320 } },
+            updated: [{ id: later.id, previousCount: 3, newCount: 4 }],
+            deleted: [{ id: own.id }],
+        });
+    });
+
+    it('looks as far back as the game was ever logged', async () => {
+        const page = [entry({ id: '2025-06-01_a' })];
+        const old = await logged(
+            { id: '2024-12-20_a', date: '2024-12-20T12:00' },
+            {
+                ...automatic,
+                date: '2024-12-20',
+            },
+        );
+        const list = api.listUserTimeline as unknown as ReturnType<typeof vi.fn>;
+        list.mockResolvedValueOnce({ entries: page, lastEvaluatedKey: 'next' });
+        list.mockResolvedValueOnce({ entries: [old], lastEvaluatedKey: '' });
+        await sync(played, '2024-12-20');
+        expect(api.updateUserProgress).not.toHaveBeenCalled();
+        expect(update().updated).toHaveLength(1);
     });
 
     it('still counts as logged if marking the entry fails', async () => {
         api.updateUserTimeline.mockRejectedValueOnce(new Error('offline'));
-        expect(await log()).toBe('logged');
+        expect(await sync()).toBe('logged');
     });
 });
 

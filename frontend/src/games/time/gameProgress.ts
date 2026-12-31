@@ -6,11 +6,12 @@ import {
     CLASSICAL_GAMES_TASK_ID,
 } from '@/components/profile/trainingPlan/suggestedTasks';
 import { Game } from '@/database/game';
-import { getCurrentCount } from '@/database/requirement';
+import { getCurrentCount, Requirement, RequirementProgress } from '@/database/requirement';
 import { TimelineEntry } from '@/database/timeline';
-import { User } from '@/database/user';
+import { ALL_COHORTS, User } from '@/database/user';
 import { logger } from '@/logging/logger';
 import { DateTime } from 'luxon';
+import { PlayedGame, PlayedGameRecord } from './playedGameStore';
 
 /** The API calls needed to log time on a game. */
 export type GameProgressApi = Pick<
@@ -69,18 +70,19 @@ function isOnDay(entry: TimelineEntry, day: DateTime): boolean {
     return DateTime.fromISO(entry.date || entry.createdAt).hasSame(day, 'day');
 }
 
-/** Creates a timeline entry and marks it as belonging to the game. */
+/** Creates a timeline entry and marks it as belonging to the game, with the given values. */
 async function createEntry(
     api: GameProgressApi,
     marker: string,
     request: Parameters<GameProgressApi['updateUserProgress']>[0],
+    headers: Record<string, string> = {},
 ) {
     const { user, timelineEntry } = (await api.updateUserProgress(request)).data;
     try {
         await api.updateUserTimeline({
             requirementId: request.requirementId,
             progress: user.progress[request.requirementId],
-            updated: [{ ...timelineEntry, gameInfo: { id: marker, headers: {} } }],
+            updated: [{ ...timelineEntry, gameInfo: { id: marker, headers } }],
             deleted: [],
         });
     } catch (err) {
@@ -160,73 +162,176 @@ export async function logAnnotationTime({
     });
 }
 
-/**
- * The result of logging a played game: logged, already logged earlier with the button, or not
- * logged because the user logged a game by hand on that day, which may be this one.
- */
-export type LogPlayedGameResult = 'logged' | 'alreadyLogged' | 'maybeLogged';
+/** What was last saved automatically in a played game's entry. Values that differ were edited. */
+type AutomaticValues = Partial<Record<'date' | 'minutes' | 'notes', string>>;
+
+/** Marks a played game's entry as logged by hand, so that it is never changed or deleted. */
+const BY_HAND = { byHand: 'true' };
 
 /**
- * Logs a played game to the user's classical games task.
+ * Makes the user's timeline match how the game should be logged as a played classical game. What
+ * the user edited in the game's entry stays as it is. If the user logged a game by hand on the
+ * same day, that entry is taken to be this game.
  * @param api The API to use.
- * @param game The game to log.
- * @param date The day the game was played.
- * @param minutes How long the game took.
- * @param force Whether to log the game even if one was logged by hand on the same day.
+ * @param record The game and how to log it, or without that, to remove it from the timeline.
+ * @returns 'logged' if a new entry was created.
  */
-export async function logPlayedGame({
-    api,
-    game,
-    date,
-    minutes,
-    force,
-}: {
-    api: GameProgressApi;
-    game: Pick<Game, 'id' | 'unlisted' | 'headers'>;
-    date: DateTime;
-    minutes: number;
-    force?: boolean;
-}): Promise<LogPlayedGameResult> {
+export async function syncPlayedGame(
+    api: GameProgressApi,
+    { gameId, game: played, since }: Pick<PlayedGameRecord, 'gameId' | 'game' | 'since'>,
+): Promise<'logged' | undefined> {
     const now = DateTime.now();
-    const marker = await getGameMarker(game.id);
+    const marker = await getGameMarker(gameId);
     const user: User = (await api.getUser()).data;
-    const [requirement, entries] = await Promise.all([
+    const day = played ? DateTime.fromISO(played.date) : now;
+    const [requirement, allEntries] = await Promise.all([
         api.getRequirement(CLASSICAL_GAMES_TASK_ID).then((resp) => resp.data),
         // The task counts the games of the past year.
         listEntriesSince(
             api,
             user.username,
-            DateTime.min(date.startOf('day'), now.minus({ years: 1 })),
+            DateTime.min(day, now.minus({ years: 1 }), since ? DateTime.fromISO(since) : now),
         ),
     ]);
+    const entries = allEntries.filter((e) => e.requirementId === requirement.id);
+    const progress = user.progress[requirement.id];
+    const entry = entries.find((e) => e.gameInfo?.id === marker);
 
-    const logged = entries.filter((e) => e.requirementId === requirement.id);
-    if (logged.some((e) => e.gameInfo?.id === marker)) {
-        return 'alreadyLogged';
+    const save = (update: Pick<Parameters<typeof api.updateUserTimeline>[0], 'updated'>) =>
+        api.updateUserTimeline({
+            requirementId: requirement.id,
+            progress,
+            deleted: [],
+            ...update,
+        });
+
+    if (!played) {
+        if (entry?.gameInfo?.headers?.byHand) {
+            await save({ updated: [{ ...entry, gameInfo: undefined }] });
+        } else if (entry && progress) {
+            await removeGameEntry(api, requirement, progress, entries, entry);
+        }
+        return;
     }
-    if (
-        !force &&
-        logged.some((e) => !e.gameInfo && e.newCount > e.previousCount && isOnDay(e, date))
-    ) {
-        return 'maybeLogged';
+
+    if (entry) {
+        const update = getEntryUpdate(entry, played, now);
+        if (update && progress) {
+            const added = update.minutesSpent - entry.minutesSpent;
+            const total = (progress.minutesSpent?.[entry.cohort] ?? 0) + added;
+            await api.updateUserTimeline({
+                requirementId: requirement.id,
+                progress: {
+                    ...progress,
+                    minutesSpent: { ...progress.minutesSpent, [entry.cohort]: total },
+                },
+                updated: [update],
+                deleted: [],
+            });
+        }
+        return;
+    }
+
+    const byHand = entries.find(
+        (e) => !e.gameInfo && e.newCount > e.previousCount && isOnDay(e, day),
+    );
+    if (byHand && progress) {
+        await save({ updated: [{ ...byHand, gameInfo: { id: marker, headers: BY_HAND } }] });
+        return;
     }
 
     const cohort = user.dojoCohort;
-    const count = getCurrentCount({
-        cohort,
-        requirement,
-        progress: user.progress[requirement.id],
-        timeline: entries,
-    });
-    await createEntry(api, marker, {
-        cohort,
-        requirementId: requirement.id,
-        previousCount: count,
-        newCount: count + 1,
-        incrementalMinutesSpent: minutes,
-        // Noon, so that the game stays on its day in nearby timezones.
-        date: DateTime.min(date.startOf('day').set({ hour: 12 }), now),
-        notes: getGameNotes(game),
-    });
+    const count = getCurrentCount({ cohort, requirement, progress, timeline: allEntries });
+    await createEntry(
+        api,
+        marker,
+        {
+            cohort,
+            requirementId: requirement.id,
+            previousCount: count,
+            newCount: count + 1,
+            incrementalMinutesSpent: played.minutes,
+            date: getEntryDate(played, now),
+            notes: played.notes,
+        },
+        getAutomaticValues(played),
+    );
     return 'logged';
+}
+
+/** Returns noon of the day of the game, so that it stays on its day in nearby timezones. */
+function getEntryDate(played: PlayedGame, now: DateTime): DateTime {
+    return DateTime.min(DateTime.fromISO(played.date).set({ hour: 12 }), now);
+}
+
+function getAutomaticValues(played: PlayedGame): Record<string, string> {
+    return { date: played.date, minutes: `${played.minutes}`, notes: played.notes };
+}
+
+/** Returns the entry with the values that the user did not edit updated, if any changed. */
+function getEntryUpdate(
+    entry: TimelineEntry,
+    played: PlayedGame,
+    now: DateTime,
+): TimelineEntry | undefined {
+    const old: AutomaticValues = entry.gameInfo?.headers ?? {};
+    const update = { ...entry };
+    let changed = false;
+    if (old.date && old.date !== played.date && isOnDay(entry, DateTime.fromISO(old.date))) {
+        update.date = getEntryDate(played, now).toUTC().toISO() ?? entry.date;
+        changed = true;
+    }
+    if (old.minutes === `${entry.minutesSpent}` && entry.minutesSpent !== played.minutes) {
+        update.minutesSpent = played.minutes;
+        update.totalMinutesSpent += played.minutes - entry.minutesSpent;
+        changed = true;
+    }
+    if (old.notes === (entry.notes ?? '') && old.notes !== played.notes) {
+        update.notes = played.notes;
+        changed = true;
+    }
+    if (!changed || !entry.gameInfo) {
+        return undefined;
+    }
+    update.gameInfo = { ...entry.gameInfo, headers: getAutomaticValues(played) };
+    return update;
+}
+
+/** Deletes the entry of a played game and takes it off the task's progress. */
+async function removeGameEntry(
+    api: GameProgressApi,
+    requirement: Requirement,
+    progress: RequirementProgress,
+    entries: TimelineEntry[],
+    entry: TimelineEntry,
+) {
+    const { cohort } = entry;
+    const countKey = requirement.numberOfCohorts <= 1 ? ALL_COHORTS : cohort;
+    const removed = entry.newCount - entry.previousCount;
+    const minutes = (progress.minutesSpent?.[cohort] ?? 0) - entry.minutesSpent;
+    await api.updateUserTimeline({
+        requirementId: requirement.id,
+        progress: {
+            ...progress,
+            counts: {
+                ...progress.counts,
+                [countKey]: Math.max(0, (progress.counts?.[countKey] ?? 0) - removed),
+            },
+            minutesSpent: { ...progress.minutesSpent, [cohort]: Math.max(0, minutes) },
+        },
+        // The entries logged after it counted it too.
+        updated: entries
+            .filter(
+                (e) =>
+                    e.previousCount >= entry.newCount &&
+                    e.createdAt > entry.createdAt &&
+                    (countKey === ALL_COHORTS || e.cohort === cohort),
+            )
+            .map((e) => ({
+                ...e,
+                previousCount: e.previousCount - removed,
+                newCount: e.newCount - removed,
+            })),
+        deleted: [entry],
+    });
 }

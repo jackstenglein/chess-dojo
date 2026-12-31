@@ -129,6 +129,14 @@
             "disconnectSuccess": "Conta do Discord desconectada."
         },
         "trainingPlan": {
+            "addGame": {
+                "addNewGame": "Adicionar partida",
+                "addToMyGames": "Adicionar a Minhas partidas",
+                "logManually": "Registrar manualmente",
+                "title": "Nova partida",
+                "cancel": "Cancelar",
+                "next": "Próximo"
+            },
             "common": {
                 "pinned": "Fixada",
                 "close": "Fechar",
@@ -2255,16 +2263,8 @@
             "analysisNotSaved": "Análise não salva",
             "saveReminder": "Salvar esta partida em Minhas partidas?"
         },
-        "logGame": {
-            "logGame": "Registrar partida",
-            "logged": "Registrada",
-            "gameLogged": "Partida registrada!",
-            "alreadyLogged": "Esta partida já está registrada",
-            "maybeLogged": "Você já registrou uma partida neste dia. Registrar outra?",
-            "date": "Data",
-            "minutes": "Minutos",
-            "cancel": "Cancelar",
-            "log": "Registrar"
+        "playedGame": {
+            "gameLogged": "Partida registrada!"
         },
         "unsavedNavigationGuard": {
             "title": "Alterações não salvas?",
@@ -2461,6 +2461,15 @@
             "submit": "Enviar"
         },
         "edit": {
+            "info": {
+                "white": "Brancas",
+                "black": "Pretas",
+                "swap": "Trocar as cores",
+                "tournament": "Torneio",
+                "date": "Data",
+                "minutes": "Tempo (min)",
+                "increment": "Incremento (s)"
+            },
             "editGamePage": {
                 "replacePgn": "Substituir PGN",
                 "replacePgnDescription": "Sobrescrever os dados PGN desta partida? Os comentários serão mantidos."
@@ -4215,9 +4224,9 @@
                 "playCorrectSoundLabel": "Reproduzir som ao acertar o lance (no xadrez solitário)",
                 "playIncorrectSoundLabel": "Reproduzir som ao errar o lance (no xadrez solitário)",
                 "gameSettingsTitle": "Configurações da partida",
-                "whitesNameLabel": "Nome das brancas",
-                "blacksNameLabel": "Nome das pretas",
-                "datePlayedLabel": "Data da partida",
+                "trainingLogLabel": "Registrar no plano de treino",
+                "classicalGamesLabel": "Partidas clássicas",
+                "annotateGamesLabel": "Anotar partidas",
                 "defaultOrientationLabel": "Orientação padrão",
                 "whiteOrientationLabel": "Brancas",
                 "blackOrientationLabel": "Pretas",

@@ -32,6 +32,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { use, useMemo, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
+import { AddNewGameButton, isAddGameTask } from '../AddNewGame';
 import { useDoneColor } from '../barColor';
 import { CategoryLabel } from '../CategoryLabel';
 import { displayProgress } from '../full/FullTrainingPlanItem';
@@ -351,6 +352,8 @@ function DailyTrainingPlanItem({
     const title = taskDisplayName({ task, cohort: user.dojoCohort });
     const isGuide = isGuideTask(task, user.dojoCohort);
 
+    const isAddGame = isAddGameTask(task.id);
+
     const menuActions: DailyTaskMenuAction[] = [
         {
             key: 'details',
@@ -532,7 +535,14 @@ function DailyTrainingPlanItem({
                     )}
                     {!checkOff && (
                         <>
-                            {isCurrentUser && (
+                            {isCurrentUser && isAddGame && (
+                                <AddNewGameButton
+                                    taskId={task.id}
+                                    variant='button'
+                                    onLogManually={() => onOpenTask(task, TaskDialogView.Progress)}
+                                />
+                            )}
+                            {isCurrentUser && !isAddGame && (
                                 <Tooltip title={tQuickLog('logTooltip')}>
                                     <Button
                                         size='small'

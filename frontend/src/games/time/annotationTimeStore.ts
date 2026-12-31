@@ -124,12 +124,13 @@ export function claimUnsavedTime(
     if (!time) {
         return;
     }
+    const carried = { ...time };
     if (inMyGames && time.edited) {
         addAnnotationTime({ ...game, ms: time.ms });
-        return;
+        carried.ms = 0;
     }
     try {
-        sessionStorage.setItem(CARRIED_KEY_PREFIX + game.gameId, JSON.stringify(time));
+        sessionStorage.setItem(CARRIED_KEY_PREFIX + game.gameId, JSON.stringify(carried));
     } catch {
         // Storage can be full or turned off.
     }

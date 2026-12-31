@@ -47,7 +47,7 @@ describe('time from before a game was saved', () => {
         setUnsavedTime({ ms: 120_000, edited: true });
         claimUnsavedTime(time, true);
         expect(listAnnotationTimes('me', 2)).toHaveLength(1);
-        expect(takeCarriedTime('g').ms).toBe(0);
+        expect(takeCarriedTime('g')).toEqual({ ms: 0, edited: true });
     });
 
     it.each([

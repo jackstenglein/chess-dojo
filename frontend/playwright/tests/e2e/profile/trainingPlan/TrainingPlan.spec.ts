@@ -224,7 +224,7 @@ test.describe('Training Plan', () => {
 
         await expect(page.getByText('Minimum Reached').first()).toBeVisible();
         await expect(page.getByText(/44 \/ 40 min\./).first()).toBeVisible();
-        await expect(page.getByTestId('update-task-button').first()).toBeVisible();
+        await expect(page.getByTestId('add-game-button').first()).toBeVisible();
     });
 
     test('displays pinned tasks from other cohorts in today', async ({ page }) => {
