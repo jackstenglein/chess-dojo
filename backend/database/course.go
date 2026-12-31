@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/aws/aws-sdk-go/aws/awserr"
@@ -14,10 +15,10 @@ import (
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/errors"
 )
 
-// List and member-count queries can use the existing index until DynamoDB
-// finishes backfilling CourseSummaryIndex.
+// List and member-count queries can use an older index until DynamoDB
+// finishes backfilling CourseCatalogIndex.
 func courseSummaryIndex() string {
-	return cmp.Or(os.Getenv("courseSummaryIndex"), "CourseSummaryIndex")
+	return cmp.Or(os.Getenv("courseSummaryIndex"), "CourseCatalogIndex")
 }
 
 type CourseType string
@@ -86,8 +87,9 @@ type Course struct {
 	// The human-readable range of the cohorts the course is designed for.
 	CohortRange string `dynamodbav:"cohortRange" json:"cohortRange"`
 
-	// Whether the course is included with a training-plan subscription.
-	IncludedWithSubscription bool `dynamodbav:"includedWithSubscription" json:"includedWithSubscription"`
+	// IncludedTiers are the paid subscription tiers that unlock the course.
+	// An empty list means the course is sold a la carte only.
+	IncludedTiers []SubscriptionTier `dynamodbav:"includedTiers" json:"includedTiers"`
 
 	// Whether the course can be purchased by free-tier users.
 	AvailableForFreeUsers bool `dynamodbav:"availableForFreeUsers" json:"availableForFreeUsers"`
@@ -144,6 +146,49 @@ type Course struct {
 	// The server counts readable milestones on save so list requests can skip
 	// loading the full course.
 	MilestoneCount int `dynamodbav:"milestoneCount,omitempty" json:"milestoneCount,omitempty"`
+
+	// LiveClassId links a WORKSHOP course to a LECTURE item in the live-classes table.
+	LiveClassId string `dynamodbav:"liveClassId,omitempty" json:"liveClassId,omitempty"`
+
+	// PurchaseIncludesLiveMeetings is true when an a la carte purchase also grants
+	// access to the workshop's live meetings.
+	PurchaseIncludesLiveMeetings bool `dynamodbav:"purchaseIncludesLiveMeetings,omitempty" json:"purchaseIncludesLiveMeetings,omitempty"`
+
+	// ShowOnLiveClassesPage is true when the workshop should appear on the live-classes pages.
+	ShowOnLiveClassesPage bool `dynamodbav:"showOnLiveClassesPage,omitempty" json:"showOnLiveClassesPage,omitempty"`
+
+	// Teacher is the workshop instructor shown on live-class cards.
+	Teacher string `dynamodbav:"teacher,omitempty" json:"teacher,omitempty"`
+
+	// Tags are the workshop filters shown on the live-classes pages.
+	Tags []string `dynamodbav:"tags,omitempty" json:"tags,omitempty"`
+
+	// GoogleMeetNames match recording file names for this workshop.
+	GoogleMeetNames []string `dynamodbav:"googleMeetNames,omitempty" json:"googleMeetNames,omitempty"`
+
+	// GoogleMeetIds match recording file names for this workshop.
+	GoogleMeetIds []string `dynamodbav:"googleMeetIds,omitempty" json:"googleMeetIds,omitempty"`
+
+	// AwsS3Folder is the live-class recordings folder for this workshop.
+	AwsS3Folder string `dynamodbav:"awsS3Folder,omitempty" json:"awsS3Folder,omitempty"`
+
+	// PlaylistId is the YouTube playlist that receives new workshop recordings.
+	PlaylistId string `dynamodbav:"playlistId,omitempty" json:"playlistId,omitempty"`
+}
+
+// IncludedForTier reports whether a paid subscription of the given tier unlocks the course.
+func (c *Course) IncludedForTier(tier SubscriptionTier) bool {
+	return slices.Contains(c.IncludedTiers, tier)
+}
+
+// HasIncludedTiers reports whether any subscription tier unlocks the course.
+func (c *Course) HasIncludedTiers() bool {
+	return len(c.IncludedTiers) > 0
+}
+
+// IsUnifiedWorkshop reports whether the course is linked to a live workshop.
+func (c *Course) IsUnifiedWorkshop() bool {
+	return c.LiveClassId != ""
 }
 
 // CourseAbout is an ordered list of the five predefined Reader questions.

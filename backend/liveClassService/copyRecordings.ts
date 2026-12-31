@@ -15,7 +15,8 @@ import {
     getFallbackRecordingMetadata,
 } from './generateRecordingMetadata';
 import { findTranscriptFile } from './meetChatTranscript';
-import { MeetingInfo, parseMeetingInfo } from './meetingInfo';
+import { loadLectureMeetingInfos, MeetingInfo, parseMeetingInfo } from './meetingInfo';
+import { syncRecordingToCourse } from './syncCourseRecording';
 
 const MEET_RECORDINGS_DRIVE_FOLDER = process.env.meetRecordingsDriveFolder;
 const FINISHED_UPLOADS_DRIVE_FOLDER = process.env.finishedUploadsDriveFolder;
@@ -51,10 +52,7 @@ export const handler = async () => {
             return;
         }
 
-        const lectureMeetingInfos = parseMeetingInfo(
-            `lectures-${STAGE}.json`,
-            SubscriptionTier.Lecture,
-        );
+        const lectureMeetingInfos = await loadLectureMeetingInfos(STAGE);
         const gameReviewMeetingInfos = parseMeetingInfo(
             `game-reviews-${STAGE}.json`,
             SubscriptionTier.GameReview,
@@ -454,6 +452,14 @@ async function handleYouTubeUpload({
             ])
             .table(LIVE_CLASSES_TABLE)
             .send();
+        if (meetingInfo.type === SubscriptionTier.Lecture && meetingInfo.id) {
+            await syncRecordingToCourse({
+                liveClassId: meetingInfo.id,
+                date: meetDate,
+                url: `https://www.youtube.com/embed/${videoId}`,
+                title: metadata.title,
+            });
+        }
     } finally {
         await Promise.all([
             unlink(recordingPath).catch(console.error),

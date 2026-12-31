@@ -37,7 +37,7 @@ export function emptyCourse(user: User): Course {
         color: 'None',
         cohorts: [],
         cohortRange: '',
-        includedWithSubscription: false,
+        includedTiers: [],
         availableForFreeUsers: true,
         purchaseOptions: [],
         chapters: [],
@@ -181,7 +181,7 @@ export function publishValidationError(course: Course): string | undefined {
         return 'Select at least one cohort to publish';
     }
     if (
-        (course.availableForFreeUsers || !course.includedWithSubscription) &&
+        (course.availableForFreeUsers || (course.includedTiers ?? []).length === 0) &&
         (course.purchaseOptions ?? []).length === 0
     ) {
         return 'Add a purchase option, or include the course with a subscription and hide it from free-tier users';

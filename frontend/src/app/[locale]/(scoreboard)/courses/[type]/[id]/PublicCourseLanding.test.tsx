@@ -65,7 +65,7 @@ function course(overrides: Partial<Course> = {}): Course {
         color: 'Black',
         cohorts: ['1400-1500'],
         cohortRange: '1400-2000',
-        includedWithSubscription: false,
+        includedTiers: [],
         availableForFreeUsers: true,
         imageUrl: 'https://cdn.example.com/dragon.jpg',
         status: CourseStatus.Published,

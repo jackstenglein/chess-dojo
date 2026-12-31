@@ -43,6 +43,24 @@ export interface LiveClass {
     upcomingHomework?: LiveClassHomeworkSummary[];
     /** The coaches of the class. Output only, and only for admins and the coaches themselves. */
     coaches?: LiveClassCoach[];
+    /** The unified workshop course id, when this LECTURE class is linked to a course. */
+    courseId?: string;
+    /** Paid tiers that unlock the linked course. Output only. */
+    includedTiers?: string[];
+    /** Whether free users can buy the linked course. Output only. */
+    availableForFreeUsers?: boolean;
+    /** Whether an a la carte purchase of the linked course includes live meetings. Output only. */
+    purchaseIncludesLiveMeetings?: boolean;
+    /** Whether the linked course is listed on the live-classes pages. Output only. */
+    showOnLiveClassesPage?: boolean;
+    /** Google Meet names used to match recordings. */
+    googleMeetNames?: string[];
+    /** Google Meet ids used to match recordings. */
+    googleMeetIds?: string[];
+    /** S3 folder for this class's recordings. */
+    awsS3Folder?: string;
+    /** YouTube playlist that receives new recordings. */
+    playlistId?: string;
 }
 
 /** The partition key of the coaches items in the live classes DynamoDB table. */

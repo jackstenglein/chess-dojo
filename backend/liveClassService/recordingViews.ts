@@ -12,30 +12,61 @@ import { ApiError } from '../directoryService/api';
 import { LIVE_CLASSES_TABLE, UpdateItemBuilder } from '../directoryService/database';
 
 /**
- * Throws a 403 error if the user's subscription does not include the recording.
+ * Throws a 403 error if the user cannot access the recording.
  * @param user The user to check.
  * @param s3Key The S3 key of the recording.
  */
-export function requireRecordingAccess(user: User, s3Key: string) {
-    const subscriptionTier = getSubscriptionTier(user);
-    if (
-        s3Key.startsWith(SubscriptionTier.GameReview) &&
-        subscriptionTier !== SubscriptionTier.GameReview
-    ) {
-        throw new ApiError({
-            statusCode: 403,
-            publicMessage: `You must be a subscriber on the Sensei Review tier to download this recording`,
-        });
+export async function requireRecordingAccess(user: User, s3Key: string) {
+    if (user.isAdmin) {
+        return;
     }
-    if (
-        subscriptionTier !== SubscriptionTier.GameReview &&
-        subscriptionTier !== SubscriptionTier.Lecture
-    ) {
-        throw new ApiError({
-            statusCode: 403,
-            publicMessage: `You must be a subscriber on the Group Classes tier or higher to download this recording`,
-        });
+    if (s3Key.startsWith(SubscriptionTier.GameReview)) {
+        if (getSubscriptionTier(user) !== SubscriptionTier.GameReview) {
+            throw new ApiError({
+                statusCode: 403,
+                publicMessage: `You must be a subscriber on the Sensei Review tier to download this recording`,
+            });
+        }
+        return;
     }
+
+    const { courseForRecording, loadWorkshopCourses, requireLiveClassContentAccess } =
+        await import('./courseAccess');
+    const courses = await loadWorkshopCourses();
+    const liveClasses = await loadLectureClassesForAccess();
+    requireLiveClassContentAccess(user, s3Key, courseForRecording(courses, liveClasses, s3Key));
+}
+
+async function loadLectureClassesForAccess() {
+    const { QueryCommand } = await import('@aws-sdk/client-dynamodb');
+    const { unmarshall } = await import('@aws-sdk/util-dynamodb');
+    const { dynamo, LIVE_CLASSES_TABLE } = await import('../directoryService/database');
+    const classes: { id: string; awsS3Folder?: string; recordings?: { s3Key: string }[] }[] = [];
+    let lastEvaluatedKey:
+        Record<string, import('@aws-sdk/client-dynamodb').AttributeValue> | undefined;
+    do {
+        const response = await dynamo.send(
+            new QueryCommand({
+                TableName: LIVE_CLASSES_TABLE,
+                KeyConditionExpression: '#type = :type',
+                ExpressionAttributeNames: { '#type': 'type' },
+                ExpressionAttributeValues: { ':type': { S: SubscriptionTier.Lecture } },
+                ExclusiveStartKey: lastEvaluatedKey,
+            }),
+        );
+        classes.push(
+            ...(response.Items ?? []).map(
+                (item) =>
+                    unmarshall(item) as {
+                        id: string;
+                        awsS3Folder?: string;
+                        recordings?: { s3Key: string }[];
+                    },
+            ),
+        );
+        lastEvaluatedKey = response.LastEvaluatedKey;
+    } while (lastEvaluatedKey);
+    return classes;
 }
 
 /**

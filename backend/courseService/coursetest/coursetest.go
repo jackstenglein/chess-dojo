@@ -21,7 +21,7 @@ import (
 // Repository stores courses and users in memory. It applies the same write
 // conditions as putCourseInput and deleteCourseInput. Index reads use the
 // filters from scanCoursesInput and listMemberCoursesInput and return only the
-// attributes in CourseSummaryIndex.
+// attributes in CourseCatalogIndex.
 type Repository struct {
 	Users   map[string]database.User
 	Courses map[string]database.Course
@@ -190,7 +190,8 @@ func (r *Repository) indexRead(startKey string, keep func(database.Course) bool)
 }
 
 // Summary returns only the course attributes that serverless.yml lists for
-// CourseSummaryIndex.
+// CourseCatalogIndex. DynamoDB INCLUDE projections allow at most 20 non-key
+// attributes, so whatsIncluded stays on the full course item.
 func Summary(c database.Course) database.Course {
 	c = copyCourse(c)
 	return database.Course{
@@ -198,21 +199,29 @@ func Summary(c database.Course) database.Course {
 		Id:                       c.Id,
 		Name:                     c.Name,
 		Description:              c.Description,
-		WhatsIncluded:            c.WhatsIncluded,
 		Color:                    c.Color,
 		Cohorts:                  c.Cohorts,
 		CohortRange:              c.CohortRange,
-		IncludedWithSubscription: c.IncludedWithSubscription,
-		AvailableForFreeUsers:    c.AvailableForFreeUsers,
-		PurchaseOptions:          c.PurchaseOptions,
-		Owner:                    c.Owner,
-		OwnerDisplayName:         c.OwnerDisplayName,
-		ImageUrl:                 c.ImageUrl,
-		CoverURL:                 c.CoverURL,
-		Kind:                     c.Kind,
-		Status:                   c.Status,
-		MilestoneCount:           c.MilestoneCount,
+		IncludedTiers:                 c.IncludedTiers,
+		AvailableForFreeUsers:         c.AvailableForFreeUsers,
+		PurchaseOptions:               c.PurchaseOptions,
+		Owner:                         c.Owner,
+		OwnerDisplayName:              c.OwnerDisplayName,
+		ImageUrl:                      c.ImageUrl,
+		CoverURL:                      c.CoverURL,
+		Kind:                          c.Kind,
+		Status:                        c.Status,
+		MilestoneCount:                c.MilestoneCount,
+		LiveClassId:                   c.LiveClassId,
+		PurchaseIncludesLiveMeetings:  c.PurchaseIncludesLiveMeetings,
+		ShowOnLiveClassesPage:         c.ShowOnLiveClassesPage,
+		Teacher:                       c.Teacher,
+		Tags:                          c.Tags,
 	}
+}
+
+func (r *Repository) UpsertLectureClass(course *database.Course) error {
+	return nil
 }
 
 func (r *Repository) DeleteCourse(courseType, id, owner string) (*database.Course, error) {

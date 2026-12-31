@@ -2,6 +2,7 @@ import { getLiveClassHomework, setLiveClassHomework } from '@/api/liveClassesApi
 import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useAuth } from '@/auth/Auth';
 import { Link } from '@/components/navigation/Link';
+import { canAccessCourseContent } from '@jackstenglein/chess-dojo-common/src/courses/access';
 import {
     getSubscriptionTier,
     SubscriptionTier,
@@ -82,7 +83,17 @@ export function HomeworkButtons({
 
     const tier = getSubscriptionTier(user);
     const hasAccess =
-        canManage || tier === SubscriptionTier.Lecture || tier === SubscriptionTier.GameReview;
+        canManage ||
+        (liveClass.courseId
+            ? canAccessCourseContent(
+                  {
+                      id: liveClass.courseId,
+                      includedTiers: liveClass.includedTiers,
+                      availableForFreeUsers: liveClass.availableForFreeUsers,
+                  },
+                  user,
+              )
+            : tier === SubscriptionTier.Lecture || tier === SubscriptionTier.GameReview);
 
     const onDownload = async () => {
         if (!hasAccess) {

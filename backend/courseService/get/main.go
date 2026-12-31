@@ -8,6 +8,7 @@ import (
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/errors"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/api/log"
+	"github.com/jackstenglein/chess-dojo-scheduler/backend/courseService/internal/access"
 	"github.com/jackstenglein/chess-dojo-scheduler/backend/database"
 	payment "github.com/jackstenglein/chess-dojo-scheduler/backend/paymentService"
 	"github.com/stripe/stripe-go/v81"
@@ -64,28 +65,14 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 		return api.Failure(err), nil
 	}
 
-	if caller.IsAdmin {
-		return accessGranted(course)
-	}
-
-	if !course.IsPublished() {
-		return api.Failure(errors.New(404, "Invalid request: course not found", "")), nil
-	}
-
-	// The caller must subscribe to access the course
-	if !course.AvailableForFreeUsers && caller.SubscriptionStatus != database.SubscriptionStatus_Subscribed {
+	if err := access.CheckCourseRead(caller, course); err != nil {
+		var aerr *errors.Error
+		if errors.As(err, &aerr) && aerr.Code == 404 {
+			return api.Failure(err), nil
+		}
 		return accessDenied(course)
 	}
-
-	if caller.SubscriptionStatus == database.SubscriptionStatus_Subscribed && course.IncludedWithSubscription {
-		return accessGranted(course)
-	}
-
-	if caller.PurchasedCourses[course.Id] {
-		return accessGranted(course)
-	}
-
-	return accessDenied(course)
+	return accessGranted(course)
 }
 
 func getMemberCourse(info *api.UserInfo, course *database.Course) (api.Response, error) {

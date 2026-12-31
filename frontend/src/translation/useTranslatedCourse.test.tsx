@@ -36,7 +36,7 @@ const course: Course = {
     color: 'white',
     cohorts: ['1500-1600'],
     cohortRange: '1500-1800',
-    includedWithSubscription: true,
+    includedTiers: ['BASIC', 'LECTURE', 'GAME_REVIEW'],
     availableForFreeUsers: false,
     chapters: [
         {

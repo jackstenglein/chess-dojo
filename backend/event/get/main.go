@@ -46,6 +46,10 @@ func handler(ctx context.Context, request api.Request) (api.Response, error) {
 		return getGameReviewEvent(info, event), nil
 	}
 
+	if event.Type == database.EventType_LectureTier {
+		return getLectureEvent(info, event)
+	}
+
 	if event.Owner == info.Username {
 		return api.Success(&event), nil
 	}
@@ -61,6 +65,24 @@ func handler(ctx context.Context, request api.Request) (api.Response, error) {
 		event.Messages = nil
 	}
 
+	return api.Success(&event), nil
+}
+
+func getLectureEvent(userInfo *api.UserInfo, event *database.Event) (api.Response, error) {
+	user, err := repository.GetUser(userInfo.Username)
+	if err != nil {
+		return api.Failure(err), nil
+	}
+	courses, err := database.LoadWorkshopCourses(repository)
+	if err != nil {
+		return api.Failure(err), nil
+	}
+	course := database.ResolveLectureCourse(event, courses)
+	if database.CanJoinLectureEvent(user, event, course) {
+		return api.Success(&event), nil
+	}
+	event.Location = ""
+	event.Messages = nil
 	return api.Success(&event), nil
 }
 

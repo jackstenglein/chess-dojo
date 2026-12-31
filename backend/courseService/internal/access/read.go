@@ -23,10 +23,18 @@ func CheckCourseRead(caller *database.User, course *database.Course) error {
 	if !course.IsPublished() {
 		return database.CourseNotFound()
 	}
-	subscribed := caller.IsSubscribed()
-	if (subscribed && course.IncludedWithSubscription) ||
-		((subscribed || course.AvailableForFreeUsers) && caller.PurchasedCourses[course.Id]) {
+	if CourseContentAccess(caller, course) {
 		return nil
 	}
 	return errors.New(403, "Invalid request: you do not have access to this course", "")
+}
+
+// CourseContentAccess reports whether the caller may read a published catalogue course.
+func CourseContentAccess(caller *database.User, course *database.Course) bool {
+	return database.CourseContentAccess(caller, course)
+}
+
+// CourseLiveMeetingAccess reports whether the caller may join a unified workshop's live meetings.
+func CourseLiveMeetingAccess(caller *database.User, course *database.Course) bool {
+	return database.CourseLiveMeetingAccess(caller, course)
 }
