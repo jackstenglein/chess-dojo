@@ -100,7 +100,7 @@ describe('an accepted alternative', () => {
         );
         wait(300);
         move('c7', 'c5');
-        expect(screen.getByText('Correct! 1... c5 works too.')).toBeVisible();
+        expect(screen.getByText('Also correct: 1... c5')).toBeVisible();
         expect(screen.getByText('Sicilian.')).toBeVisible();
         expect(screen.getByText('The lesson continues with 1... e5.')).toBeVisible();
         wait(10_000);
@@ -120,7 +120,7 @@ describe('an accepted alternative', () => {
     it('waits without feedback and completes on the main move at the end of the line', () => {
         const { onComplete } = mount('1. e4 {Central.} (1. d4 {[%dojoAccept 1]}) *', 'white');
         move('d2', 'd4');
-        expect(screen.getByText('Correct! 1. d4 works too.')).toBeVisible();
+        expect(screen.getByText('Also correct: 1. d4')).toBeVisible();
         expect(screen.getByText('The lesson continues with 1. e4.')).toBeVisible();
         expect(screen.queryByText('Lesson complete')).toBeNull();
         expect(onComplete).not.toHaveBeenCalled();
@@ -129,6 +129,25 @@ describe('an accepted alternative', () => {
         expectLastMove('e2', 'e4');
         expect(screen.getByText('Lesson complete')).toBeVisible();
         expect(screen.getByText('Central.')).toBeVisible();
+        expect(onComplete).toHaveBeenCalledTimes(1);
+    });
+
+    it('credits a move on the last question and plays the game move on Space', () => {
+        const { onComplete } = mount(
+            '[SetUp "1"]\n[FEN "rnb1k1nr/pp1p1ppp/4p3/1N6/4P3/2N1b3/P1P2PPP/1q1QKB1R w Kkq - 0 9"]\n\n' +
+                '9. Nxb1 {Up a queen.} (9. Qxb1 {[%dojoAccept 1] Equally good.}) 1-0',
+            'white',
+        );
+        move('d1', 'b1');
+        expectLastMove('d1', 'b1');
+        expect(screen.getByTestId('study-lesson-alternative')).toHaveTextContent(
+            'Also correct: 9. Qxb1Equally good.The lesson continues with 9. Nxb1.',
+        );
+        expect(button('Try again')).toBeNull();
+
+        fireEvent.keyDown(document.body, { key: ' ' });
+        expectLastMove('c3', 'b1');
+        expect(screen.getByText('Up a queen.')).toBeVisible();
         expect(onComplete).toHaveBeenCalledTimes(1);
     });
 

@@ -5776,7 +5776,7 @@
             "showMove": "[T] Show the move",
             "hideMove": "[T] Hide the move",
             "retry": "[T] Try again",
-            "accepted": "[T] Correct! {move} works too.",
+            "accepted": "[T] Also correct: {move}",
             "resume": "[T] The lesson continues with {move}.",
             "complete": "[T] Lesson complete",
             "next": "[T] Next chapter",

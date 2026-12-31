@@ -1,4 +1,4 @@
-import { EmojiEvents, Lightbulb, Visibility } from '@mui/icons-material';
+import { AltRoute, EmojiEvents, Lightbulb, Visibility } from '@mui/icons-material';
 import { Alert, type AlertColor, AlertTitle, Box, Button, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
@@ -27,7 +27,7 @@ function isBehindDialog(element: HTMLElement) {
     );
 }
 
-type CalloutKind = 'correct' | 'wrong' | 'complete' | 'hint' | 'solution';
+type CalloutKind = 'correct' | 'alternative' | 'wrong' | 'complete' | 'hint' | 'solution';
 
 interface CalloutProps {
     kind: CalloutKind;
@@ -46,6 +46,12 @@ interface CalloutStyle {
 
 const CALLOUTS: Record<CalloutKind, CalloutStyle> = {
     correct: { severity: 'success', light: 'success.dark', dark: 'success.light' },
+    alternative: {
+        severity: 'success',
+        icon: <AltRoute fontSize='inherit' />,
+        light: 'success.dark',
+        dark: 'success.light',
+    },
     wrong: { severity: 'error', light: 'error.dark', dark: 'error.light' },
     complete: {
         severity: 'info',
@@ -159,7 +165,7 @@ export function LessonCard({
             : state.phase === 'waiting' && state.after
               ? state.resume
                   ? {
-                        kind: 'correct',
+                        kind: 'alternative',
                         title: t('lesson.accepted', { move: moveLabel(state.after) }),
                         note: t('lesson.resume', { move: moveLabel(state.resume.expected) }),
                     }

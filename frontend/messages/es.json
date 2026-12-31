@@ -5776,7 +5776,7 @@
             "showMove": "Show the move",
             "hideMove": "Hide the move",
             "retry": "Try again",
-            "accepted": "¡Correcto! {move} también funciona.",
+            "accepted": "También es correcto: {move}",
             "resume": "Seguimos con {move}.",
             "complete": "Lesson complete",
             "next": "Next chapter",
