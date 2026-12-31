@@ -186,4 +186,24 @@ describe('ResultsBuilder', () => {
         // One attempt counts for two hours at most.
         expect(results.tacticsMinutes?.forger.paid[at(results, '2026-03-04')]).toBe(120.5);
     });
+
+    it('counts Vision Trainer puzzles, runs and time', () => {
+        const builder = new ResultsBuilder(history, units, now);
+        const event = { username: 'ann', at: '2026-03-04T10:00:00Z' };
+        builder.addVision({ ...event, type: 'open' });
+        builder.addVision({ ...event, type: 'drill' });
+        builder.addVision({ ...event, type: 'run' });
+        builder.addVision({ ...event, type: 'time', ms: 30_000 });
+        builder.addVision({ ...event, type: 'time', ms: 60_000 });
+        builder.addVision({ ...event, username: 'bob', type: 'puzzle', ms: 9000 });
+        builder.addVision({ ...event, at: 'not a date', type: 'run' });
+        const results = builder.build();
+        const day = at(results, '2026-03-04');
+
+        expect(results.tactics.vision.paid[day]).toBe(1);
+        expect(results.tactics.vision.free[day]).toBe(1);
+        expect(results.tacticsMinutes?.vision.paid[day]).toBe(1.5);
+        // A puzzle's own time is already in the time events.
+        expect(results.tacticsMinutes?.vision.free[day]).toBe(0);
+    });
 });

@@ -1,5 +1,6 @@
-import { DojoDrillsUsage } from './DojoDrillsUsage';
+import { redirect } from 'next/navigation';
 
+/** The usage of the drills moved into Site Stats. */
 export default function Page() {
-    return <DojoDrillsUsage />;
+    redirect('/admin/stats?tab=drills');
 }
