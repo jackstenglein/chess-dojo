@@ -29,7 +29,7 @@ button{font:inherit;color:inherit}
 .chip b{font:700 16px var(--display);white-space:nowrap;position:relative}
 .chip.score b{color:var(--accent)}
 .mute{border:0;background:none;padding:8px;margin:0 -8px 0 -2px;color:var(--muted);cursor:pointer;line-height:0;border-radius:10px}.mute:hover{color:var(--text)}.mute svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.mute .off,.mute[aria-pressed=true] .on{display:none}.mute[aria-pressed=true] .off{display:inline}
-.hearts{display:flex;gap:2px;padding-top:2px}.hearts svg{width:15px;height:15px}
+.chip .made{color:var(--good-ink)}
 .mile{color:var(--accent);white-space:nowrap}.chip.hit{animation:hit 1.4s ease-out}
 @keyframes hit{0%{transform:scale(1)}12%{transform:scale(1.08);background:#6d28d9}60%{background:#6d28d9}100%{transform:scale(1)}}
 .chip.hit small{animation:hitlabel 1.4s ease-out}@keyframes hitlabel{0%,70%{color:#fff}}
@@ -51,7 +51,7 @@ body[data-look=resource] .board::before{background-image:url(board-green.png)}
 .fx{position:relative;pointer-events:none;z-index:3}
 /* The box only carries the position. Size changes happen on the circle drawn inside it, so growing never shifts it off the pointer. */
 .ghost{position:absolute;left:0;top:0;width:11%;height:11%;pointer-events:none;z-index:4;will-change:transform}
-.ghost::before{content:"";position:absolute;inset:0;border-radius:50%;transition:transform .1s ease-out;animation:pick .09s ease-out;
+.ghost::before{content:"";position:absolute;inset:0;border-radius:50%;
   background:radial-gradient(circle,rgba(200,150,255,.45),rgba(150,70,255,.3) 70%);box-shadow:0 0 0 3px var(--ring),0 0 14px 2px rgba(150,70,255,.55)}
 .sq.hint::after,.sq.sel::after{content:"";position:absolute;inset:6%;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle,rgba(200,150,255,.45),rgba(150,70,255,.3) 70%);box-shadow:0 0 0 3px var(--ring),0 0 14px 2px rgba(150,70,255,.55)}
@@ -60,7 +60,10 @@ body[data-look=resource] .board::before{background-image:url(board-green.png)}
 .ghost.hover{opacity:.85}.ghost.hover::before,.ghost.still::before{animation:none}.ghost.hover::before{box-shadow:0 0 0 2.5px var(--ring)}.ghost[hidden]{display:none}
 .ghost.lift::before{transform:scale(1.14)}
 .ghost.bad::before{background:rgba(255,69,58,.3);box-shadow:0 0 0 3px var(--bad),0 0 14px 2px rgba(255,69,58,.5)}
-@keyframes pick{from{transform:scale(.8)}}
+/* Opponent's Resource: the piece itself is in your hand, so no circle: the picked square is lit, and that is all. */
+body[data-look=resource] .ghost::before,body[data-look=resource] .ghost.hover{display:none}
+body[data-look=resource] .sq:is(.sel,.hint)::after{inset:0;z-index:-1;border-radius:0;background:rgba(255,206,64,.72);box-shadow:none}
+body[data-look=resource] .sq.drop{background:rgba(255,255,255,.3)}
 /* Promotion picker: four pieces down the file, starting on the promotion square. */
 .promo{position:relative;pointer-events:none;z-index:3}.promo[hidden]{display:none}
 .promo div{position:absolute;top:0;width:12.5%;height:50%;display:grid;grid-template-rows:repeat(4,1fr);pointer-events:auto;background:#dfe6ea;border-radius:6px;overflow:hidden;box-shadow:0 0 0 3px var(--ring),0 8px 24px rgba(0,0,0,.5);animation:promo .1s ease-out;transform-origin:top}
@@ -87,13 +90,12 @@ body[data-look=resource] .board::before{background-image:url(board-green.png)}
 .frame.edges+.board-next{margin-left:28px}
 .worth{margin-left:auto;text-align:right;flex:none}.worth b{color:var(--accent);font-variant-numeric:tabular-nums}
 .status small{display:block;font-size:14px;font-weight:400;color:var(--muted)}.status .tm{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}.status .cost{color:#ff8f87;font-weight:600;margin-left:3px}
-.pc{position:absolute;inset:0;background:center/cover no-repeat;animation:fade .18s ease-out;pointer-events:none}
+.pc{position:absolute;inset:0;background:center/cover no-repeat;pointer-events:none}
 .pc.out{opacity:0;transition:opacity .25s ease-out}
 .board.peeking .pc,.board.glance .pc{animation:none}
 /* The first puzzle: the pieces fade in and out behind the pop-up, then fade in and out once more for the real look. */
 .board.demo .pc{animation:demo 3s ease-in-out infinite}@keyframes demo{0%,100%{opacity:0}45%,55%{opacity:1}}
 .board.soft .pc{animation:softin .6s ease-out}@keyframes softin{from{opacity:0}}.board.soft .pc.out{transition-duration:.6s}
-@keyframes fade{from{opacity:0;transform:scale(.85)}}
 .board-next{display:flex;gap:8px;margin-top:12px}
 .board-next .btn{flex:1 1 auto;border-radius:14px}
 .board-next .btn.nav{flex:0 0 auto;min-width:48px;padding:8px 12px}.btn.nav:disabled{opacity:.35;cursor:default}
@@ -235,7 +237,7 @@ body.home .brand span{display:inline}
 .frame{width:var(--bw,100%);align-self:center}.board-next .btn{flex:1 1 0;min-height:calc(44px + var(--b,0px))}#peek{flex-grow:1.5}.msg{min-height:21px}
 body:not(.home) .brand img{display:none}.stats{gap:6px}.frame.edges{grid-template-columns:20px minmax(0,1fr)}.ranks,.files{font-size:16px}.topbar{padding:8px 12px}.chip{padding:3px 8px}.chip small{font-size:10px}.status{min-height:56px;font-size:17px;padding:6px 12px;line-height:1.25}.status small{font-size:13px}.dot{width:32px;height:32px}}
 @media(max-width:600px) and (max-height:700px){main{padding:0 12px 40px}.play{gap:calc(6px + var(--g,0px))}.topbar{padding:4px 10px}.chip{min-height:36px}.card{padding:6px 10px}.colour{min-height:26px}.colour+.colour{margin-top:4px}.pz{font-size:15px;line-height:24px}.pz i{width:24px;height:24px}.list{gap:4px}.who{width:80px;font-size:12px}.status{min-height:44px;padding:4px 10px;font-size:16px}.status .dot+span small{display:none}.dot{width:28px;height:28px}.mark{width:32px;height:32px}.mark svg{width:18px;height:18px}.status small{line-height:1.2}.log{font-size:15px;line-height:23px;min-height:23px}.files{padding-top:5px}.board-next .btn{min-height:42px}.set-name h2{font-size:20px}}
-@media(max-width:380px){.mine dt{font-size:12px}.stats{gap:4px;flex-wrap:nowrap}.chip{padding:3px 6px}.chip b{font-size:15px}.hearts svg{width:13px;height:13px}.mute{padding:6px}}
+@media(max-width:380px){.mine dt{font-size:12px}.stats{gap:4px;flex-wrap:nowrap}.chip{padding:3px 6px}.chip b{font-size:15px}.mute{padding:6px}}
 @media(max-width:350px){.board-next .btn.nav{min-width:40px;padding:8px 6px}.board-next{gap:5px}#next{padding:8px 4px}.mine dd{font-size:18px}.chip small{font-size:9px}.board-next .btn small{display:none}.chip{padding:3px 6px}}
 @media(max-width:600px),(max-width:860px) and (min-height:700px){.stats{flex-wrap:nowrap}.chip small{white-space:nowrap}}
 @media(max-width:430px){body:not(.home) .count{display:none}} /* the progress bars already say it */
@@ -265,7 +267,7 @@ body.anl .stats .chip,body.anl #count{display:none!important}body.anl .brand spa
 /* Opponent's Resource: the pieces are on the board, so there is no written list and no peek. */
 .board.theirs .sq{cursor:default}.board.theirs .sq.can{cursor:grab}.board.theirs:has(.sel) .sq{cursor:pointer}.board.theirs.dragging .sq{cursor:grabbing}
 .board.theirs .sq.from .pc{opacity:.28}.board.theirs .sq.from::before{display:none}
-.ghost.landing::before{opacity:0;transition:opacity .15s}.ghost.landing .pc{visibility:visible!important}.ghost .pc{inset:-7%;animation:none;transition:transform .1s ease-out}.ghost.held:not(.lift) .pc{visibility:hidden}.ghost.lift .pc{transform:scale(1.12)}.ghost.finger.lift .pc{transform:scale(1.5)}.ghost.finger.lift::before{transform:scale(1.75)}
+.ghost.landing::before{opacity:0;transition:opacity .15s}.ghost.landing .pc{visibility:visible!important}.ghost .pc{inset:-7%;animation:none}.ghost.held:not(.lift) .pc{visibility:hidden}.ghost.lift .pc{transform:scale(1.12)}.ghost.finger.lift .pc{transform:scale(1.5)}.ghost.finger.lift::before{transform:scale(1.75)}
 .yes{color:var(--good)}
 @media(max-width:860px){.play .log{order:-2}.play .status{order:0}}@media(min-width:601px) and (max-width:860px){.log{white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}} 
 .setrow .coord{width:50px;height:30px;border:0;border-radius:15px;padding:3px;background:#48484a;cursor:pointer;transition:background .15s}.setrow .coord i{display:block;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.setrow .coord[aria-checked=true]{background:var(--main)}.setrow .coord[aria-checked=true] i{transform:translateX(20px)}
@@ -308,9 +310,8 @@ body.hubbed #gear,body.anl #gear,#gear[hidden]{display:none}@media(max-width:600
 /* First puzzle of Opponent's Resource: an arrow for the move you want to play. */
 .arrow-mv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.82;fill:var(--bad)}.arrow-mv.right{fill:#15911f;opacity:.75}.arrow-mv.bye{opacity:0;transition:opacity .13s}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-/* One puzzle at a time: no lives. */
-/* The calibration test: no score, lives or help, and before each flash the board and the list stay empty. */
-body.cal .stats .chip,body.cal .pips,body.cal .worth,body.cal #listen{visibility:hidden}body.cal #how,body.cal #how2,body.cal #hint,body.cal #skip small,body.cal #gear{display:none!important}
+/* The calibration test: no score or help, and before each flash the board and the list stay empty. */
+body.cal .stats .chip,body.cal .pips,body.cal .worth,body.cal #listen{visibility:hidden}body.cal #how,body.cal #how2,body.cal #hint,body.cal #gear{display:none!important}
 body.calwait #pos{visibility:hidden}body.calwait #frame,body.calwait #skip,body.calwait #peek{pointer-events:none}
 body.cal .board-next{grid-template-columns:1fr!important}body.cal #peek{grid-column:1/-1;min-height:64px;font-size:19px;background:var(--main);color:#fff}body.cal #skip{grid-column:1/-1}
 .tut-row #tutLater{margin-left:auto;min-width:88px}.tut-row #tutLater:not([hidden])+.btn{margin-left:0}
@@ -349,7 +350,7 @@ body.only.home #front{display:none!important}
   <div class="brand"><button id="back" class="back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="front" class="back front" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 9.500V20h4.500v-5.500h3V20H18V9.500"/></svg></button><img src="logo-kick.png" alt=""><span id="brand">Visualization Training</span><b id="count" class="count"></b></div>
   <div class="stats">
     <div class="chip score"><small>Score</small><b id="score">0</b></div>
-    <div class="chip"><small>Lives</small><div class="hearts" id="lives"></div></div>
+    <div class="chip"><small>To pass</small><b id="right"></b></div>
     <div class="chip"><small>Clean streak</small><b id="streak">0</b></div>
     <div class="chip"><small>Best</small><b id="best">0</b></div>
     <button id="how" class="mute" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.700 2.700 0 1 1 4 2.400c-.9.5-1.300 1-1.300 2M12 16.800v.1"/></svg></button>
@@ -387,7 +388,7 @@ body.only.home #front{display:none!important}
       <div class="board-next">
         <button id="peek" class="btn primary"><span id="peekTxt">Hold to peek</span></button>
         <button id="hint" class="btn">Hint <small id="hintCost"></small></button>
-        <button id="skip" class="btn">Skip <small>−1 life</small></button>
+        <button id="skip" class="btn">Skip</button>
         <button class="btn nav" data-nav="first" aria-label="Start position" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6l-6 6 6 6M7 6v12"/></svg></button><button class="btn nav" data-nav="prev" aria-label="Previous move" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="btn nav" data-nav="next" aria-label="Next move" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn nav" data-nav="last" aria-label="Final position" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6l6 6-6 6M17 6v12"/></svg></button>
         <button id="next" class="btn primary" hidden>Next puzzle</button>
       </div>
@@ -414,7 +415,7 @@ body.only.home #front{display:none!important}
     <div id="ovnew" class="note"></div>
     <div class="big" id="ovscore">0</div>
     <dl>
-      <div><dt>Solved</dt><dd id="ovsolved">0</dd></div>
+      <div><dt>Right</dt><dd id="ovsolved">0</dd></div>
       <div><dt>Without help</dt><dd id="ovclean">0</dd></div>
       <div><dt>Average solve</dt><dd id="ovtime">–</dd></div>
       <div><dt id="ovlast">Average board time</dt><dd id="ovboard">–</dd></div>
@@ -6668,7 +6669,7 @@ function start(mode){
   mode={...mode,d:drill};
   homeLv=mode.n;
   const r=recOf(mode);
-  Object.assign(S,{mode,live:true,score:0,lives:3,streak:0,bestStreak:0,solved:0,cleanN:0,perfectN:0,peeksTotal:0,time:{n:0,t:0,b:0},cal:null,calAsked:false,idx:0,queue:SETS[mode.n][mode.k-1],results:[],took:[],helped:[],plays:[],after:null,best:r?r.best:0});
+  Object.assign(S,{mode,live:true,score:0,wrong:[],streak:0,bestStreak:0,solved:0,cleanN:0,perfectN:0,peeksTotal:0,time:{n:0,t:0,b:0},cal:null,calAsked:false,idx:0,queue:SETS[mode.n][mode.k-1],results:[],took:[],helped:[],plays:[],after:null,best:r?r.best:0});
   S.cold=false;track("setStart",inSet());showPlay();load()}
 function showPlay(){$("hub").hidden=true;document.body.classList.remove("hubbed");$("over").hidden=true;$("home").hidden=true;$("play").hidden=false;document.body.classList.remove("home");scrollTo(0,0)}
 // Going home pauses the set, clock included, so Continue picks it up where it was.
@@ -6688,16 +6689,16 @@ function showHome(){hush();closeAn();if(S.cal)calStop(true);
   closePromo();endPeek();if(S.live&&!$("play").hidden)S.pausedAt=performance.now();
   $("over").hidden=true;$("play").hidden=true;$("home").hidden=false;document.body.classList.add("home");if(!leftOff(drill)&&homeLv&&doneIn(records(),homeLv))homeLv=0;selSet=0;renderHome();scrollTo(0,0)}
 // A set is saved after every puzzle, each one apart, so any of them can be gone back to, also once the page has been closed. The puzzle you were on starts over. live: the one being played. open: all that are unfinished, by drill, level and set. last: the one left last in each drill.
-const KEEP=["mode","score","lives","streak","bestStreak","solved","cleanN","perfectN","peeksTotal","time","idx","results","took","helped","best"],here=()=>S.at??S.idx;
+const KEEP=["mode","score","wrong","streak","bestStreak","solved","cleanN","perfectN","peeksTotal","time","idx","results","took","helped","best"],here=()=>S.at??S.idx;
 const opened=()=>store.get("open",{}),openKey=m=>m.d+":"+keyOf(m);
 function saveLive(){if(S.cal)return;const o=S.live?{...Object.fromEntries(KEEP.map(k=>[k,S[k]])),plays:S.plays,id:S.queue[0].id}:null,all=opened(),last=store.get("last",{}),k=openKey(S.mode),d=S.mode.d;store.set("live",o);
-  delete all[k];if(o&&(o.results.length||o.lives<3)){all[k]=o;last[d]=k}else if(!o)delete last[d];for(const x of Object.keys(all).slice(0,-100))delete all[x];store.set("open",all);store.set("last",last)}
+  delete all[k];if(o&&(o.results.length||o.wrong.length)){all[k]=o;last[d]=k}else if(!o)delete last[d];for(const x of Object.keys(all).slice(0,-100))delete all[x];store.set("open",all);store.set("last",last)}
 // The set you left off in.
 const leftOff=d=>S.live&&S.mode.d===d?S.mode:opened()[store.get("last",{})[d]]?.mode;
 // Goes on with a set, or starts it.
 function openSet(m){m={...m,d:drill};if(S.live&&openKey(S.mode)===openKey(m))return resume();if(S.live)saveLive();if(restore(opened()[openKey(m)]))resume();else start(m)}
 function restoreLive(){if(restore(store.get("live",null)))saveLive()}
-function restore(o){const q=o&&o.mode&&DRILLS[o.mode.d]?.S[o.mode.n]?.[o.mode.k-1];if(!q||q[0].id!==o.id||!q[o.idx]||KEEP.some(k=>o[k]===undefined))return false;
+function restore(o){if(o&&!o.wrong)o.wrong=[];const q=o&&o.mode&&DRILLS[o.mode.d]?.S[o.mode.n]?.[o.mode.k-1];if(!q||q[0].id!==o.id||!q[o.idx]||KEEP.some(k=>o[k]===undefined))return false;
   for(const k of KEEP)S[k]=o[k];Object.assign(S,{plays:o.plays||[],queue:q,live:true,cold:true,done:true,cal:null,calAsked:false,after:null});return true}
 function resume(){if(S.cold){S.cold=false;S.pausedAt=0;showPlay();if(S.results[S.idx])next();else load();return}
   S.t0+=performance.now()-(S.pausedAt||performance.now());S.pausedAt=0;showPlay();syncHover()}
@@ -6833,7 +6834,7 @@ function load(){
   if(calDue())return calBegin(load);
   closePromo();hush();
   P=S.queue[S.idx];G=new Chess(P.fen);const vis=!!P.bad,badMove=vis&&tryMove(G,P.bad);$("play").classList.toggle("vis",vis);$("board").setAttribute("aria-label",vis?"Chessboard":"Empty chessboard");
-  Object.assign(S,{gen:(S.gen||0)+1,shown:0,queued:null,review:null,ply:0,failMarks:{},peekPen:0,peekMs:0,missed:0,look:S.cal?S.cal.ms:lookFor(totals().pp,P.n),lookMs:0,seenMs:0,badPen:0,hinted:false,glance:!vis,demo:false,soft:false,guide:false,gKey:"",view:vis?new Chess(P.fen):null,bad:vis?badMove.san:"",good:"",at:null,edges:S.level===1,lastMv:null,me:G.turn(),side:vis?badMove.color:G.turn(),step:0,sel:null,hint:null,peeks:0,peeking:false,done:false,busy:false,show:vis,marks:{},log:vis?[{san:badMove.san+"?",c:badMove.color,n:1,u:P.bad}]:[],prev:null,t0:performance.now()});S.hard=hardOn&&!vis&&!S.cal;if(S.hard)S.glance=false;if(vis||S.hard)S.look=0;
+  Object.assign(S,{gen:(S.gen||0)+1,shown:0,queued:null,review:null,ply:0,failMarks:{},peekPen:0,peekMs:0,missed:S.wrong[S.idx]?1:0,look:S.cal?S.cal.ms:lookFor(totals().pp,P.n),lookMs:0,seenMs:0,badPen:0,hinted:false,glance:!vis,demo:false,soft:false,guide:false,gKey:"",view:vis?new Chess(P.fen):null,bad:vis?badMove.san:"",good:"",at:null,edges:S.level===1,lastMv:null,me:G.turn(),side:vis?badMove.color:G.turn(),step:0,sel:null,hint:null,peeks:0,peeking:false,done:false,busy:false,show:vis,marks:{},log:vis?[{san:badMove.san+"?",c:badMove.color,n:1,u:P.bad}]:[],prev:null,t0:performance.now()});S.hard=hardOn&&!vis&&!S.cal;if(S.hard)S.glance=false;if(vis||S.hard)S.look=0;
   const first=TUTORIAL&&!S.cal&&!store.get("tut",{})[drill],coach=S.cal?0:store.get("coach",{})[drill],tour=TUTORIAL&&!vis&&!first&&coach===2;S.coach=vis?first||!!coach:!first&&!!coach;S.grad=false;
   saveLive();setStatus();tip(vis?S.coach?"The arrow is your move. Play the reply.":"The move isn’t shown. Play the reply.":S.hard?"Use the list of pieces to picture it, then move.":"Take a quick look…");
   render();reserve();fit();
@@ -6854,7 +6855,7 @@ function load(){
       ["pos","You’re allowed to look here","This list shows where every piece is. Use it to figure out the position, or press the headphones to hear it. Both are free.","Next"],
       ["peek","Still stuck?","Hold this to see the pieces again. The time you look counts as board time.","Next"],
       ["hint","Need a hint?","This shows which piece to move. The puzzle is then worth much less.","Next"],
-      ["skip","Want to move on?","This shows the answer. It costs a life.","Next"],
+      ["skip","Want to move on?","This shows the answer. The puzzle counts as missed.","Next"],
       S.hard?["board","Ready?","The pieces stay hidden. Now it’s your turn!","I’m ready"]:store.get("cal",{}).ms?["board","You’re on your own now","The flash gets faster or slower by itself, based on how you do. Have fun!","Let’s go"]:["board","Ready?","The pieces show up for a moment. Then it’s your turn!","I’m ready"]],()=>{lessonDone();if(store.get("cal",{}).ms){S.coach=false;store.set("coach",{...store.get("coach",{}),[drill]:0})}if(!S.hard)flash()});
 }
 // The look is counted from when the pieces are really on the screen, not from when the puzzle starts loading. The first one after opening the
@@ -6875,7 +6876,7 @@ const calPuzzle=(i,turn)=>{const x=CAL.set[i][turn%2],[fen,u,t]=x.split("|");ret
 let calT=0;
 // The set being played is put aside and comes back when the test ends or is left. then: what follows; null = back to the levels.
 function calBegin(then){const turn=store.get("cal",{}).turn||0,keep={S:{...S},P,G};
-  S.cal={ms:CAL.first,log:[],keep,then,turn,intro:true};S.live=false;S.idx=0;S.mode={n:1,k:1,d:"puzzles"};S.queue=CAL.set.map((_,i)=>calPuzzle(i,turn));Object.assign(S,{results:[],took:[],helped:[],plays:[],lives:3});
+  S.cal={ms:CAL.first,log:[],keep,then,turn,intro:true};S.live=false;S.idx=0;S.mode={n:1,k:1,d:"puzzles"};S.queue=CAL.set.map((_,i)=>calPuzzle(i,turn));Object.assign(S,{results:[],took:[],helped:[],plays:[],wrong:[]});
   document.body.classList.add("cal");load()}
 function calStop(home){clearTimeout(calT);clearTimeout(glanceT);const {keep,then}=S.cal,gen=S.gen+1;for(const k of Object.keys(S))delete S[k];Object.assign(S,keep.S,{gen,cal:null});P=keep.P;G=keep.G;
   document.body.classList.remove("cal","calwait");$("peekTxt").textContent="Hold to peek";if(home){$("play").hidden=true;if(then&&S.live)S.cold=true}return then}
@@ -6987,8 +6988,8 @@ function render(){renderBoard();renderPos();renderLog();renderStats();renderPips
   const d=S.done&&!S.cal;$("play").classList.toggle("ended",d);
   $("sub").innerHTML=`Puzzle <b>${here()+1}</b>`+(P.r<100?"":` · Rating <b>${P.r}</b>`);$("count").textContent=here()+1;$("head").textContent=d?P.theme:modeName(S.mode);if(S.cal){$("sub").innerHTML=`Flash <b>${secs(S.cal.ms)}</b>`;$("count").textContent="";$("head").textContent="Calibration"}
   renderNav();
-  $("peek").hidden=d||!!P.bad;$("hint").hidden=d;$("skip").hidden=d;$("next").hidden=!d;$("analyze").hidden=!d;document.body.classList.toggle("fin",d&&(S.lives<=0||S.idx+1>=S.queue.length));
-  $("next").textContent=S.lives>0&&S.idx+1<S.queue.length?"Next puzzle":"See results";
+  $("peek").hidden=d||!!P.bad;$("hint").hidden=d;$("skip").hidden=d;$("next").hidden=!d;$("analyze").hidden=!d;document.body.classList.toggle("fin",d&&S.idx+1>=S.queue.length);
+  $("next").textContent=S.idx+1<S.queue.length?"Next puzzle":"See results";
   $("pager").hidden=!d||!S.plays.some((r,i)=>r&&i!==S.idx);$("pageN").textContent=here()+1;for(const b of $("pager").querySelectorAll("button"))b.disabled=!S.plays[here()+ +b.dataset.p]}
 
 function renderNav(){
@@ -7059,12 +7060,11 @@ function renderLog(){
   const last=S.log.length-1,pop=S.log.length>(S.shown||0);S.shown=S.log.length;
   $("log").innerHTML=logHtml(S.log.map((m,i)=>({n:m.n,san:m.san,cls:i===last?"now"+(pop?" fresh":""):""})),lastNum());slideLog()}
 // The set so far: solved puzzles show their time (paler if a peek or hint was used), missed ones a cross.
-function renderPips(){$("pips").innerHTML=S.queue.map((_,i)=>{const r=S.results[i],t=r==="ok"?secs(S.took[i]):"";
-  return `<div class="pip ${r||(i===S.idx?"cur":"")}${S.helped[i]?" helped":""}${S.at!==null&&i===S.at?" at":""}" role="img" aria-label="Puzzle ${i+1}: ${r==="ok"?`solved in ${t}${S.helped[i]?" with help":""}`:r?"missed":i===S.idx?"playing now":"to come"}"><span>${r==="bad"?"✕":t}</span></div>`}).join("")}
+function renderPips(){$("pips").innerHTML=S.queue.map((_,i)=>{const r=S.wrong[i]?"bad":S.results[i],t=r==="ok"?secs(S.took[i]):"";
+  return `<div class="pip ${r||""}${i===S.idx&&!S.results[i]?" cur":""}${S.helped[i]?" helped":""}${S.at!==null&&i===S.at?" at":""}" role="img" aria-label="Puzzle ${i+1}: ${r==="ok"?`solved in ${t}${S.helped[i]?" with help":""}`:r?"missed":i===S.idx?"playing now":"to come"}"><span>${r==="bad"?"✕":t}</span></div>`}).join("")}
 function renderStats(){
   $("score").textContent=S.score;$("streak").textContent=totals().run;$("best").textContent=S.best;
-  const heart=f=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3 5 6.4 5c2 0 3.6 1.2 4.6 2.7h2C14 6.2 15.6 5 17.6 5 21 5 23 8.4 21.6 11.7 19.5 16.4 12 21 12 21z" fill="${f?"var(--bad)":"none"}" stroke="${f?"var(--bad)":"#636366"}" stroke-width="1.8"/></svg>`;
-  $("lives").innerHTML=[0,1,2].map(i=>heart(i<S.lives)).join("");$("lives").setAttribute("aria-label",S.lives+" lives");
+  const n=rightN();$("right").textContent=n+"/"+PASS;$("right").className=n>=PASS?"made":"";$("right").parentElement.setAttribute("aria-label",`${n} right, ${PASS} pass the set`);
 }
 // Moves are numbered from 1, whatever move of the real game the puzzle came from.
 const numOf=g=>g.fen().split(" ")[5]-P.fen.split(" ")[5]+1,moveNum=()=>numOf(G);
@@ -7076,15 +7076,15 @@ function startReview(extra){
   S.review=R;S.ply=R.played;S.failMarks=S.marks;
 }
 // After a solve in Opponent's Resource the board is still on the starting position. A green arrow shows your reply at once and stays while your move is played, then goes as the reply is played. Stepping through by hand or moving on stops it.
-function playBack(){const R=S.review,tour=S.tour={},go=(n,ms)=>setTimeout(()=>{if(S.tour!==tour||S.review!==R)return;setPly(n,280);if(playing())clip(R.moves[n-1].san.includes("x")?"capture":"move")},ms);
-  drawArrow();R.moves.forEach((_,i)=>go(i+1,480+850*i))}
+function playBack(){const R=S.review,tour=S.tour={},go=(n,ms)=>setTimeout(()=>{if(S.tour!==tour||S.review!==R)return;setPly(n,150);if(playing())clip(R.moves[n-1].san.includes("x")?"capture":"move")},ms);
+  drawArrow();R.moves.forEach((_,i)=>go(i+1,350+700*i))}
 const step=n=>{S.tour=null;setPly(n)};
 function setPly(n,ms){const R=S.review;if(!R)return;n=Math.max(0,Math.min(R.moves.length,n));if(n===S.ply)return;
   const dir=n-S.ply,mv=Math.abs(dir)===1?R.moves[Math.min(n,S.ply)]:null;
   S.ply=n;G=new Chess(R.fens[n]);S.marks=n===R.played?S.failMarks:{};S.prev=null;
   stepBoard(mv&&(dir>0?[mv.from,mv.to]:[mv.to,mv.from]),ms);renderPos();renderLog();renderNav();drawArrow()}
 // Replay: touch only the squares that changed, and slide the piece that moved. No full redraw, so nothing flickers.
-function stepBoard(slide,ms=130){
+function stepBoard(slide,ms=100){
   for(const el of $("board").children){const sq=el.dataset.sq;if(!sq)continue;
     el.classList.toggle("ans",S.marks[sq]==="ans");
     const p=G.get(sq),want=p?p.color+p.type:"",old=el.firstElementChild;
@@ -7176,16 +7176,15 @@ function attempt(from,to,piece){
   S.busy=true;render();card("good",`${m.san} is right`);tip("Waiting for the reply…");
   const gen=S.gen;setTimeout(()=>{if(S.gen!==gen)return;const n=moveNum(),om=tryMove(G,P.sol[S.step]);pushLog(om,n);S.lastMv=[om.from,om.to];S.step++;S.busy=false;render();setStatus();
     tip("Your move.");
-    if(S.queued){const q=S.queued;S.queued=null;attempt(q[0],q[1])}},160);
+    if(S.queued){const q=S.queued;S.queued=null;attempt(q[0],q[1])}},90);
 }
-// Lives belong to a set. One puzzle at a time has none: try as often as you like, or skip.
-// A wrong move costs a life and part of the points, and then it is the same position again. The answer stays hidden.
-function countMiss(){if(!S.missed){const T=totals();T.run=0;adapt(T,false);store.set(DRILLS[drill].totals,T)}S.missed++;S.lives--;S.streak=0}
+// A set is always played to its end, and 4 of the 5 right pass it. Right: solved without a wrong move first.
+// After a wrong move it is the same position again, for fewer points and only for practice: try as often as you like, or skip. The answer stays hidden.
+const PASS=4,rightN=()=>S.results.filter((r,i)=>r==="ok"&&!S.wrong[i]).length;
+function countMiss(){if(!S.missed){const T=totals();T.run=0;adapt(T,false);store.set(DRILLS[drill].totals,T)}S.missed++;S.wrong[S.idx]=1;S.streak=0}
 function miss(m){
   if(S.cal)return calEnd(false);
   sound("wrong");countMiss();S.badPen+=WRONG;
-  if(S.lives<=0){S.done=true;S.show=true;S.marks={};S.results[S.idx]="bad";startReview();saveLive();trackPuzzle("missed",performance.now()-S.t0);
-    render();card("bad","Out of lives",`${m.san} isn’t it.${boardLine()}`);keepPlay();say("");endCard();$("next").focus({preventScroll:true});return}
   saveLive();render();showWorth();say(`${m.san} isn’t it. Try again!`,"bad");sqEl(m.to)?.classList.add("no")}
 // Skipped: this is the one that shows the answer.
 function fail(why){
@@ -7218,7 +7217,7 @@ function solved(){
   startReview(P.more);if(P.bad){S.ply=0;G=new Chess(S.review.fens[0])}addScore(pts);render();const inRow=mile?`<b class="mile">${run} in a row!</b>`:"";card("good",`<span class="yes">Correct!</span>${P.bad?"":" "+inRow}`,P.bad?inRow||`${P.theme} · ${secs(took)}`:`<span class="tm">Solved in ${secs(took)}</span>${boardLine(cost)}`,pts);keepPlay(P.more);say("");endCard();countUp(pts);saveLive();
   if(mile){const c=$("streak").parentElement;c.classList.remove("hit");void c.offsetWidth;c.classList.add("hit")};
   $("next").focus({preventScroll:true});if(P.bad)playBack();
-  if(S.coach){S.grad=true;const gen=S.gen;setTimeout(()=>{if(S.gen===gen&&S.grad&&S.done&&playing())graduate(()=>{})},P.bad?1100+850*S.review.moves.length:1300)}
+  if(S.coach){S.grad=true;const gen=S.gen;setTimeout(()=>{if(S.gen===gen&&S.grad&&S.done&&playing())graduate(()=>{})},P.bad?1100+700*S.review.moves.length:1300)}
 }
 // What it takes to show a finished puzzle again: the moves played, the rest of the line, and its result card.
 function keepPlay(more){S.plays[S.idx]={log:S.log,more:more||[],marks:S.failMarks,good:S.good,card:S.card};saveLive()}
@@ -7229,21 +7228,21 @@ function showPuzzle(i){const r=S.plays[i];if(!S.done||!r||i===here())return;
   startReview(r.more);G=new Chess(S.review.fens[S.ply]);render();card(...r.card);say("")}
 function next(){
   S.tour=null;if(S.grad)return graduate(next);
-  if(S.lives<=0||S.idx+1>=S.queue.length)return finish();
+  if(S.idx+1>=S.queue.length)return finish();
   S.idx++;load();
 }
 function finish(){
   // Already counted: the results were closed to look at the puzzles.
   if(!S.live){$("over").hidden=false;$(S.after?"nextset":"again").focus();return}
-  S.live=false;saveLive();track("setEnd",{...inSet(),score:S.score,solved:S.solved,cleared:S.lives>0});
-  const R=records(),k=keyOf(S.mode),old=R[k],cleared=S.lives>0,perfect=S.perfectN===S.queue.length,nb=!old||S.score>old.best;
+  S.live=false;saveLive();track("setEnd",{...inSet(),score:S.score,solved:rightN(),cleared:rightN()>=PASS});
+  const R=records(),k=keyOf(S.mode),old=R[k],cleared=rightN()>=PASS,perfect=S.perfectN===S.queue.length,nb=!old||S.score>old.best;
   const o=old||{best:0,clean:0};R[k]={best:Math.max(o.best,S.score),clean:Math.max(o.clean,S.cleanN),cleared:!!o.cleared||cleared,perfect:!!o.perfect||perfect};const sg=stageOf(S.mode.k),was=stageDone(R,S.mode.n,sg)-(cleared&&!(old&&old.cleared)?1:0);store.set(DRILLS[drill].sets,R);S.best=R[k].best;const stageUp=was<STAGE&&stageDone(R,S.mode.n,sg)===STAGE?STAGES[sg]:"";
   // Too easy: the big button jumps ahead, and Next set takes the place of Play again.
   const up=cleared?pushUp(R,!(old&&old.cleared)):null,stay=up&&nextMode(S.mode),nx=up||(cleared?nextMode(S.mode):null);
   S.stay=stay&&keyOf(stay)!==keyOf(up)?stay:null;S.goWas=pushOf().go||null;if(up){setPush({...pushOf(),go:up});homeLv=up.n}
-  $("ovt").textContent=stageUp?stageUp+" cleared!":perfect?"Perfect set!":cleared?"Set cleared":"Out of lives";
-  $("ovnew").textContent=DRILLS[drill].name+" · "+modeName(S.mode)+(nb&&S.score?" · New best!":` · Best ${S.best}`);
-  $("ovscore").textContent=S.score;$("ovsolved").textContent=S.solved;$("ovclean").textContent=S.cleanN;
+  $("ovt").textContent=stageUp?stageUp+" cleared!":perfect?"Perfect set!":cleared?"Set passed":"Not passed";
+  $("ovnew").textContent=cleared?DRILLS[drill].name+" · "+modeName(S.mode)+(nb&&S.score?" · New best!":` · Best ${S.best}`):`${PASS} right passes the set`;
+  $("ovscore").textContent=S.score;$("ovsolved").textContent=rightN();$("ovclean").textContent=S.cleanN;
   const tm=S.time;$("ovtime").textContent=tm.n?secs(tm.t/tm.n):"–";$("ovlast").textContent=drill==="resource"?"Longest streak":"Average board time";$("ovboard").textContent=drill==="resource"?S.bestStreak:tm.n?secs(tm.b/tm.n):"–";
   $("nextset").hidden=!nx;if(up)$("nextset").textContent="Jump to "+(up.n===S.mode.n?STAGES[stageOf(up.k)]:`Level ${up.n}`);else if(nx)$("nextset").textContent=nx.n===S.mode.n?stageOf(nx.k)!==stageOf(S.mode.k)?STAGES[stageOf(nx.k)]:"Next set":`Level ${nx.n}`;S.after=nx;
   $("again").classList.toggle("primary",!nx);$("again").textContent=S.stay?"Next set":"Play again";
@@ -7291,17 +7290,17 @@ bd.addEventListener("pointerleave",()=>{H=null;syncHover()});
 function glideHome(g,sq,r){
   const pc=sqEl(sq)?.querySelector(".pc"),[x,y]=centre(sq,r),end=()=>{if(pc)pc.style.opacity="";g.remove()};if(calm.matches)return end();
   if(pc)pc.style.opacity=0;g.classList.remove("lift");g.classList.add("landing");
-  g.animate([{transform:at(g.px,g.py)},{transform:at(x,y)}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"forwards"});setTimeout(end,200)}
+  g.animate([{transform:at(g.px,g.py)},{transform:at(x,y)}],{duration:80,easing:"ease-out",fill:"forwards"});setTimeout(end,80)}
 function settle(g,sq,r,ms,bad){
   if(calm.matches){g.remove();return}
   g.classList.remove("lift");g.classList.toggle("bad",!!bad);const [x,y]=centre(sq,r),from=at(g.px,g.py),to=at(x,y);
-  g.animate([{transform:from,opacity:1,easing:"cubic-bezier(.2,.8,.3,1)"},{transform:to,opacity:1,offset:ms/(ms+110)},{transform:to,opacity:0}],{duration:ms+110,fill:"forwards"});
-  setTimeout(()=>g.remove(),ms+110)}
+  g.animate([{transform:from,opacity:1,easing:"cubic-bezier(.2,.8,.3,1)"},{transform:to,opacity:1,offset:ms/(ms+80)},{transform:to,opacity:0}],{duration:ms+80,fill:"forwards"});
+  setTimeout(()=>g.remove(),ms+80)}
 // Play a move and send the circle to its square: purple if it was fine, red if not.
-function play(from,to,g,r,ms){const pen=S.badPen,lives=S.lives;const vis=seen();attempt(from,to);const home=vis&&(!S.done||S.results[S.idx]==="ok");if(home&&g.classList.contains("held"))return glideHome(g,from,r);if(home)return g.remove();settle(g,to,r,ms,S.badPen>pen||S.lives<lives)}
-// The circle starts on the square's centre and eases onto the pointer over the first few pixels, so it never jumps.
+function play(from,to,g,r,ms){const pen=S.badPen,vis=seen();attempt(from,to);const home=vis&&(!S.done||S.results[S.idx]==="ok");if(home&&g.classList.contains("held"))return glideHome(g,from,r);if(home)return g.remove();settle(g,to,r,ms,S.badPen>pen)}
+// What you hold is under the pointer from the first pixel: easing onto it felt like dragging through mud.
 function moveGhost(){if(!D)return;const r=D.r,x=D.cx-r.left,y=D.cy-r.top;
-  const k=Math.max(0,1-Math.hypot(D.cx-D.x,D.cy-D.y)/Math.min(36,r.width/20));place(D.ghost,x+D.ox*k,y+D.oy*k);if(!D.moving)return;
+  if(!D.moving)return;place(D.ghost,x,y);
   const o=sqAt(D.cx,D.cy,r);if(o===D.over)return;
   D.over=o;aim(o)}
 // Throwing a piece aside is free: it was let go on the board's outer squares, somewhere that kind of piece never moves.
@@ -7321,9 +7320,9 @@ bd.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")H=null;const b=
   try{bd.setPointerCapture(e.pointerId)}catch(_){}
   const g=circle(sq,r),x=e.clientX,y=e.clientY;if(seen()){g.classList.add("held");if(e.pointerType==="touch")g.classList.add("finger");g.innerHTML=pieceHtml(S.view.get(sq))}
   if(e.pointerType==="mouse"){H={x,y};g.classList.add("still");place(g,x-r.left,y-r.top)}
-  D={from:sq,wasSel:S.sel===sq,x,y,cx:x,cy:y,ox:g.px-(x-r.left),oy:g.py-(y-r.top),moving:false,over:null,ghost:g,r,mouse:e.pointerType==="mouse"};syncHover()});
+  D={from:sq,wasSel:S.sel===sq,x,y,cx:x,cy:y,moving:false,over:null,ghost:g,r,mouse:e.pointerType==="mouse"};syncHover()});
 bd.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")H={x:e.clientX,y:e.clientY};if(!D){syncHover();return}D.cx=e.clientX;D.cy=e.clientY;
-  if(!D.moving){if(Math.hypot(D.cx-D.x,D.cy-D.y)<4){moveGhost();return}D.moving=true;S.sel=null;paint();bd.classList.add("dragging");D.ghost.classList.add("lift");sqEl(D.from)?.classList.add("from")}
+  if(!D.moving){if(Math.hypot(D.cx-D.x,D.cy-D.y)<3)return;D.moving=true;S.sel=null;paint();bd.classList.add("dragging");D.ghost.classList.add("lift");sqEl(D.from)?.classList.add("from")}
   moveGhost()});
 bd.addEventListener("pointerup",e=>{const d=dragEnd();if(!d)return;const g=d.ghost;
   if(!d.moving){g.remove();S.sel=d.wasSel?null:d.from;paint();return}
@@ -7430,7 +7429,7 @@ function closeAn(){if($("an").hidden)return;anPromo();AN.sel=AN.drag=null;$("an"
 const anEl=sq=>ab.querySelector(`[data-a="${sq}"]`);
 function anGo(n,slide=true){const from=AN.at;AN.at=n;AN.sel=null;anPromo();anBoard();
   if(slide&&from&&!calm.matches){const mv=n.par===from?[n.from,n.to]:from.par===n?[from.to,from.from]:null,a=mv&&anEl(mv[0]),pc=mv&&anEl(mv[1])?.querySelector(".pc");
-    if(pc){const A=a.getBoundingClientRect(),B=pc.parentElement.getBoundingClientRect();pc.style.zIndex=3;pc.animate([{transform:`translate(${A.left-B.left}px,${A.top-B.top}px)`},{transform:"none"}],{duration:140,easing:"ease-out"}).onfinish=()=>pc.style.zIndex=""}}
+    if(pc){const A=a.getBoundingClientRect(),B=pc.parentElement.getBoundingClientRect();pc.style.zIndex=3;pc.animate([{transform:`translate(${A.left-B.left}px,${A.top-B.top}px)`},{transform:"none"}],{duration:100,easing:"ease-out"}).onfinish=()=>pc.style.zIndex=""}}
   anTree();anLines();for(const b of $("anav").children){const k=b.dataset.an;b.disabled=k==="first"||k==="prev"?!n.par:!n.kids.length}
   think(n)}
 function anBoard(){const g=AN.g=anG(AN.at),flip=AN.side==="b",o=[0,1,2,3,4,5,6,7];

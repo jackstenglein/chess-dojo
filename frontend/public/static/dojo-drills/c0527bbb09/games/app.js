@@ -63,7 +63,7 @@ const el=sq=>$("board").querySelector(`[data-sq="${sq}"]`),flip=()=>R.me==="b";
 function draw(slide){const see=R.at==="over"||R.seen,g=new Chess(R.fens[R.ply]),b=flip();let h="";for(let y=0;y<8;y++)for(let x=0;x<8;x++){const sq=b?F[7-x]+(y+1):F[x]+(8-y),p=see&&g.get(sq);h+=`<div class="sq" data-sq="${sq}">${p?`<i style="${img(p)}"></i>`:""}</div>`}
   $("board").innerHTML=h;$("ranks").innerHTML=[0,1,2,3,4,5,6,7].map(i=>`<span>${b?i+1:8-i}</span>`).join("");$("files").innerHTML=[0,1,2,3,4,5,6,7].map(i=>`<span>${F[b?7-i:i]}</span>`).join("");
   const m=see&&R.ply&&R.mv[R.ply-1];if(m){el(m.u.slice(0,2)).classList.add("last");el(m.u.slice(2,4)).classList.add(R.at==="over"&&R.ply===R.q+1?"ans":"last");
-    const i=slide&&!calm.matches&&el(m.u.slice(2,4)).firstElementChild;if(i){const A=el(m.u.slice(0,2)).getBoundingClientRect(),B=el(m.u.slice(2,4)).getBoundingClientRect();i.style.zIndex=3;i.animate([{transform:`translate(${A.left-B.left}px,${A.top-B.top}px)`},{transform:"none"}],{duration:180,easing:"ease-out"})}}
+    const i=slide&&!calm.matches&&el(m.u.slice(2,4)).firstElementChild;if(i){const A=el(m.u.slice(0,2)).getBoundingClientRect(),B=el(m.u.slice(2,4)).getBoundingClientRect();i.style.zIndex=3;i.animate([{transform:`translate(${A.left-B.left}px,${A.top-B.top}px)`},{transform:"none"}],{duration:110,easing:"ease-out"})}}
   if(R.sel)el(R.sel).classList.add("sel")}
 // ---- following the game
 function next(){if(R.at==="ready"||R.at==="walk"){say("");if(R.at==="walk"&&R.ply===R.q){R.at="ask";R.since=performance.now();sound("done")}else{if(R.at==="ready")clock(true);R.at="walk";R.ply++;sound("move")}show()}}
@@ -89,9 +89,9 @@ document.addEventListener("keydown",e=>{if(!R||e.metaKey||e.ctrlKey||e.altKey)re
 let D=null;const sqAt=e=>{const r=$("board").getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*8),y=Math.floor((e.clientY-r.top)/r.height*8);return x<0||y<0||x>7||y>7?null:flip()?F[7-x]+(y+1):F[x]+(8-y)};
 const paint=()=>{for(const s of $("board").querySelectorAll(".sel"))s.classList.remove("sel");if(R.sel)el(R.sel).classList.add("sel");if(R.tut)guide()};
 $("board").addEventListener("pointerdown",e=>{if(R?.at!=="ask"||e.button>0||!e.isPrimary)return;e.preventDefault();const sq=sqAt(e);if(!sq)return;if(R.sel&&R.sel!==sq)return attempt(R.sel,sq);
-  try{$("board").setPointerCapture(e.pointerId)}catch(_){}D={sq,was:R.sel===sq,x:e.clientX,y:e.clientY,ghost:null};R.sel=sq;paint()});
-$("board").addEventListener("pointermove",e=>{if(!D)return;if(!D.ghost){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<5)return;const i=el(D.sq).firstElementChild,g=D.ghost=document.createElement("div");g.id="ghost";if(i){g.style.backgroundImage=i.style.backgroundImage;i.style.opacity=.25}else g.className="dot";$("board").append(g)}
-  const r=$("board").getBoundingClientRect(),w=r.width/8;D.ghost.style.transform=`translate(${e.clientX-r.left-w/2}px,${e.clientY-r.top-w/2}px) scale(${D.ghost.className?.55:1.15})`});
+  try{$("board").setPointerCapture(e.pointerId)}catch(_){}D={sq,was:R.sel===sq,x:e.clientX,y:e.clientY,ghost:null,r:$("board").getBoundingClientRect()};R.sel=sq;paint()});
+$("board").addEventListener("pointermove",e=>{if(!D)return;if(!D.ghost){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<3)return;const i=el(D.sq).firstElementChild,g=D.ghost=document.createElement("div");g.id="ghost";if(i){g.style.backgroundImage=i.style.backgroundImage;i.style.opacity=.25}else g.className="dot";$("board").append(g)}
+  const r=D.r,w=r.width/8;D.ghost.style.transform=`translate(${e.clientX-r.left-w/2}px,${e.clientY-r.top-w/2}px) scale(${D.ghost.className?.55:1.15})`});
 $("board").addEventListener("pointerup",e=>{const d=D;D=null;if(!d||!R)return;if(!d.ghost){if(d.was){R.sel=null;paint()}return}d.ghost.remove();const to=sqAt(e),i=el(d.sq).firstElementChild;if(i)i.style.opacity="";R.sel=null;paint();if(to&&to!==d.sq)attempt(d.sq,to)});
 $("board").addEventListener("pointercancel",()=>{if(D?.ghost)D.ghost.remove();D=null;if(R?.at==="ask"){R.sel=null;draw()}});
 // ---- start page
