@@ -5,7 +5,10 @@ import { Request, RequestSnackbar, useRequest } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
 import { getPieceSx } from '@/board/boardThemes';
 import { formatTime } from '@/board/pgn/boardTools/underboard/clock/ClockUsage';
-import { matchAction } from '@/board/pgn/boardTools/underboard/settings/KeyboardShortcuts';
+import {
+    getModifiers,
+    matchAction,
+} from '@/board/pgn/boardTools/underboard/settings/KeyboardShortcuts';
 import {
     ShortcutAction,
     ShortcutBindings,
@@ -740,7 +743,7 @@ function AfterPgnText({
     onNextPuzzle: () => void;
 }) {
     const t = useTranslations('puzzles.checkmate');
-    const { solitaire, keydownMap } = useChess();
+    const { solitaire } = useChess();
     const [keyBindings] = useLocalStorage(ShortcutBindings.key, ShortcutBindings.default);
     const keyBinding =
         keyBindings[ShortcutAction.NextPuzzle] ??
@@ -754,7 +757,7 @@ function AfterPgnText({
             const matchedAction = matchAction(
                 keyBindings,
                 event.code.replace('Key', ''),
-                keydownMap?.current || {},
+                getModifiers(event),
             );
             if (matchedAction === ShortcutAction.NextPuzzle) {
                 onNextPuzzle();
@@ -763,7 +766,7 @@ function AfterPgnText({
 
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [solitaire?.complete, keyBindings, keydownMap, onNextPuzzle]);
+    }, [solitaire?.complete, keyBindings, onNextPuzzle]);
 
     if (solitaire?.complete) {
         return (

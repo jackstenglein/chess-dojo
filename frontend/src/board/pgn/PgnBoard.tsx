@@ -59,7 +59,6 @@ interface ChessContextType {
     boardRef?: RefObject<HTMLDivElement | null>;
     config?: ChessConfig;
     toggleOrientation?: () => void;
-    keydownMap?: React.RefObject<Record<string, boolean>>;
     slots?: PgnBoardSlots;
     slotProps?: PgnBoardSlotProps;
     orientation?: 'white' | 'black';
@@ -203,7 +202,6 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
             id: string;
         }>();
         const [orientation, setOrientation] = useState(game?.orientation || startOrientation);
-        const keydownMap = useRef<Record<string, boolean>>({});
         const solitaire = useSolitaireChess(chess, board);
         const addEngineMoveRef = useRef<(() => void) | null>(null);
 
@@ -296,7 +294,6 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                     showElapsedMoveTimes,
                 },
                 toggleOrientation,
-                keydownMap,
                 slots,
                 slotProps: {
                     ...slotProps,
@@ -321,7 +318,6 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                 allowDeleteBefore,
                 orientation,
                 toggleOrientation,
-                keydownMap,
                 slots,
                 slotProps,
                 disableTakebacks,
