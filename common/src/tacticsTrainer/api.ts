@@ -63,6 +63,18 @@ export const tacticsForgerSummarySchema = z.object({
         )
         .max(5)
         .optional(),
+    /**
+     * How the player's overall rating moved at the last weekly update. Left out until they've been
+     * rated in every tab for a whole week, and by older app versions.
+     */
+    ratingChange: z
+        .object({
+            /** The update it's for, in epoch milliseconds. */
+            at: z.number().int().nonnegative(),
+            /** Points gained (or lost, if negative) on the Dojo scale. */
+            overall: z.number().int(),
+        })
+        .optional(),
 });
 
 /** The numbers shown on the Tactics Forger leaderboard. */
