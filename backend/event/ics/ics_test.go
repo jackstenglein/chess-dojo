@@ -229,3 +229,20 @@ func TestIcsRRule(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatICS_MovedOccurrence(t *testing.T) {
+	user := &database.User{Username: "alice"}
+	events := []*database.Event{{
+		Id:         "evt-1",
+		Type:       database.EventType_LectureTier,
+		Title:      "Weekly Class",
+		DurationMs: 3600000,
+		RRule:      "DTSTART:20261114T180000Z\nRRULE:FREQ=WEEKLY\nRDATE:20270103T210000Z\nEXDATE:20270102T180000Z",
+	}}
+
+	ics := formatICS(events, user, "")
+	want := "RRULE:FREQ=WEEKLY\r\nRDATE:20270103T210000Z\r\nEXDATE:20270102T180000Z\r\nEND:VEVENT\r\n"
+	if !strings.Contains(ics, want) {
+		t.Fatalf("ICS missing %q\n%s", want, ics)
+	}
+}
