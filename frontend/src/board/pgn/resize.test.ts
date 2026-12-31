@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     applyChosenSizes,
+    CONTAINER_ID,
     getBarsHiddenSizes,
     getChosenSizes,
     getNewSizes,
@@ -19,6 +20,90 @@ afterEach(() => {
     if (originalInnerHeight) {
         Object.defineProperty(window, 'innerHeight', originalInnerHeight);
     }
+});
+
+describe('commentary sizing', () => {
+    const TOP = 128;
+    const place = (paneWidth: number, height: number, textSize = 18) => {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+        document.body.innerHTML = `<div id="${CONTAINER_ID}"></div>`;
+        const pane = document.getElementById(CONTAINER_ID);
+        if (pane) pane.getBoundingClientRect = () => ({ top: TOP }) as DOMRect;
+        return getSizes(paneWidth, false, true, {
+            showPgn: true,
+            commentaryTextSize: textSize,
+        });
+    };
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it.each([
+        ['1024x768', 992, 768],
+        ['1366x1024 beside the catalog', 1018, 1024],
+        ['900x700', 868, 700],
+        ['844x390 phone', 828, 390],
+    ])('puts readable commentary beside the board at %s', (_, width, height) => {
+        const { board, pgn, breakpoint } = place(width, height);
+        expect(breakpoint).toBe('md');
+        expect(pgn.width).toBeGreaterThanOrEqual(320);
+        expect(pgn.width).toBeLessThanOrEqual(520);
+        // The row wraps if it is wider than the pane, which a scrollbar can narrow by 17px.
+        expect(board.width + 8 + pgn.width).toBeLessThanOrEqual(width - 17);
+        // The board and its toolbar fit in the window.
+        expect(board.height + 48 + 16).toBeLessThanOrEqual(height);
+    });
+
+    it.each([
+        ['768x1024', 752, 1024],
+        ['1024x1366', 992, 1366],
+        ['820x1180', 804, 1180],
+    ])('stacks a smaller board and full-width commentary at %s', (_, width, height) => {
+        const { board, pgn, breakpoint } = place(width, height);
+        expect(breakpoint).toBe('xs');
+        expect(board.width).toBeLessThan(width * 0.8);
+        expect(board.width).toBeGreaterThan(width * 0.6);
+        expect(pgn.width).toBeGreaterThan(width * 0.98);
+        expect(TOP + board.height + 48 + 4 + pgn.height + 16).toBeCloseTo(height);
+    });
+
+    it('gives larger text a wider column', () => {
+        const usual = place(1018, 1024, 18);
+        const large = place(1018, 1024, 24);
+        expect(large.pgn.width).toBeGreaterThan(usual.pgn.width);
+        expect(large.board.width).toBeGreaterThanOrEqual(480);
+    });
+
+    it('keeps the largest text beside the board when there is no height to stack', () => {
+        const { board, pgn, breakpoint } = place(667, 512, 32);
+        expect(breakpoint).toBe('md');
+        expect(board.width).toBeGreaterThanOrEqual(320);
+        expect(pgn.width).toBeGreaterThanOrEqual(320);
+    });
+
+    it('lets the board keep its starting size in a short window', () => {
+        const sizes = place(1018, 450);
+        expect(getNewSizes(sizes, true, { showPgn: true }).board.maxWidth).toBe(sizes.board.width);
+    });
+
+    it('fits the board below the sticky navbar in a very short window', () => {
+        vi.stubGlobal('innerWidth', 1366);
+        expect(75 + place(1018, 400).board.height + 48).toBeLessThanOrEqual(400);
+        vi.unstubAllGlobals();
+    });
+
+    it('ignores the inflated window height while a phone rotates', () => {
+        const settled = place(344, 800);
+        vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+        expect(place(344, 947)).toEqual(settled);
+        vi.restoreAllMocks();
+    });
+
+    it('keeps the full-width board on a phone', () => {
+        const width = 390;
+        const phone = place(width, 844);
+        expect(phone).toEqual(getSizes(width, false, true, { showPgn: true }));
+    });
 });
 
 describe('collapsible panel sizing', () => {

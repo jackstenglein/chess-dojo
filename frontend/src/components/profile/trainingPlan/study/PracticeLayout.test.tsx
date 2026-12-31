@@ -68,11 +68,11 @@ it('fits the board in the pane before and after a resize', async () => {
     expect(boxHeight('Panel')).toBe(748);
 });
 
-it('ends the panel at the board toolbar when the width limits the board', () => {
+it('uses the window height for the panel when the width limits the board', () => {
     setWindow(900, 96, 932);
     renderLayout();
     expect(boxHeight('Board')).toBeLessThan(600);
-    expect(boxHeight('Panel') - boxHeight('Board')).toBeCloseTo(48);
+    expect(96 + boxHeight('Panel') + 16).toBe(900);
 });
 
 it('keeps the actions below the board in view on a phone', () => {
@@ -80,6 +80,14 @@ it('keeps the actions below the board in view on a phone', () => {
     renderLayout();
     expect(boxHeight('Board')).toBe(384);
     expect(140 + boxHeight('Board') + 4 + boxHeight('Panel') + 16).toBe(844);
+});
+
+it('fits the commentary and its actions below the board on a portrait tablet', () => {
+    setWindow(1024, 128, 752);
+    renderLayout();
+    expect(boxHeight('Board')).toBeLessThan(752 * 0.8);
+    expect(boxHeight('Panel')).toBeGreaterThan(300);
+    expect(128 + boxHeight('Board') + 4 + boxHeight('Panel') + 16).toBeCloseTo(1024);
 });
 
 it('keeps a readable panel on very short screens', () => {

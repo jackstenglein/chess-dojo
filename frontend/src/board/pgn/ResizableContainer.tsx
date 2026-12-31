@@ -64,6 +64,8 @@ interface ResizableContainerProps {
     hideBoardButtons?: boolean;
     startOrientation?: Color;
     onInitialize: onInitializeFunc;
+    /** Size the right panel for reading commentary at this text size. */
+    commentaryTextSize?: number;
 }
 
 const ResizableContainer: React.FC<ResizableContainerProps> = ({
@@ -81,6 +83,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
     startOrientation,
     onInitialize,
     largeBoard,
+    commentaryTextSize,
 }) => {
     const { isOwner } = useGame();
     const showNagControls =
@@ -125,6 +128,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                 showPgn: hasRightPanel,
                 showPanelControls,
                 largeBoard,
+                commentaryTextSize,
             };
             // getNewSizes includes side panel space in the board's drag limit.
             const measured = getNewSizes(
@@ -143,6 +147,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
             hasRightPanel,
             showPanelControls,
             largeBoard,
+            commentaryTextSize,
             hideBoardButtons,
             extraControlsHeight,
         ],
@@ -261,9 +266,18 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
           )
         : sizes;
 
-    const showRightSymbols = showNagControls && hasRightPanel && showPgn;
     // Beside the board and the left panel, the right panel is as tall as the window allows.
     const fullHeight = showPanelControls && sizes.breakpoint === 'md';
+    let paneHeight = fullHeight ? sizes.pgn.height : boardAreaHeight;
+    if (sizes.fitsWindow) {
+        const { breakpoint, board, pgn } = sizes;
+        const plannedHeight = getBoardAreaHeight(board.height, !showPlayerHeaders);
+        // The toolbar wraps under a small board and takes height from the stacked panel.
+        const wrapped =
+            breakpoint === 'xs' ? Math.max(0, (boardAreaHeight ?? 0) - plannedHeight) : 0;
+        paneHeight = Math.max(pgn.minHeight, pgn.height - wrapped);
+    }
+    const showRightSymbols = showNagControls && hasRightPanel && showPgn;
     const notationSize = {
         ...displayedSizes.pgn,
         height: Math.max(
@@ -274,7 +288,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                     ? Infinity
                     : barsHidden
                       ? displayedSizes.board.height
-                      : (boardAreaHeight ??
+                      : (paneHeight ??
                         getBoardAreaHeight(
                             displayedSizes.board.height,
                             !showPlayerHeaders,
@@ -349,7 +363,7 @@ const ResizableContainer: React.FC<ResizableContainerProps> = ({
                     showPgn
                         ? {
                               width: displayedSizes.pgn.width,
-                              height: fullHeight ? displayedSizes.pgn.height : boardAreaHeight,
+                              height: paneHeight,
                           }
                         : undefined
                 }

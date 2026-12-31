@@ -15,6 +15,7 @@ import { CourseCover } from '@/components/profile/trainingPlan/study/CourseCover
 import { CourseOverview } from '@/components/profile/trainingPlan/study/CourseOverview';
 import { LessonBoard } from '@/components/profile/trainingPlan/study/LessonBoard';
 import { PracticeLayout } from '@/components/profile/trainingPlan/study/PracticeLayout';
+import { useReaderTextSize } from '@/components/profile/trainingPlan/study/ReaderTextSettings';
 import { ReaderFonts } from '@/components/profile/trainingPlan/study/ReaderTypography';
 import { SolveBoard, SolveStatus } from '@/components/profile/trainingPlan/study/SolveBoard';
 import type { SolveReview } from '@/components/profile/trainingPlan/study/SolveCard';
@@ -47,7 +48,6 @@ import { findDraft } from '@/components/profile/trainingPlan/study/edit/draftSto
 import { lessonStatsSource } from '@/components/profile/trainingPlan/study/lessonStats';
 import { PreviewBar } from '@/components/profile/trainingPlan/study/manage/PreviewBar';
 import { previewReturnPath } from '@/components/profile/trainingPlan/study/manage/previewRoute';
-import { hasMilestonePath } from '@/components/profile/trainingPlan/study/milestoneModel';
 import { taskTitle } from '@/components/profile/trainingPlan/study/selectors';
 import {
     StudyBoard,
@@ -585,7 +585,6 @@ function StudyReadyView({
                         onCollapse={onCollapse}
                     />
                 )}
-                hasMilestones={hasMilestonePath(book)}
                 catalogOpen={catalogOpen}
                 onToggleCatalog={() => setCatalogOpen(!catalogOpen)}
             >
@@ -717,6 +716,7 @@ function ReadPane({
 }) {
     const [pgn] = useState(board.latestPgn);
     const [engineOn, setEngineOn] = useState(false);
+    const { size } = useReaderTextSize();
     const engineControl = useMemo(
         () => ({ enabled: engineOn, setEnabled: setEngineOn }),
         [engineOn],
@@ -734,6 +734,7 @@ function ReadPane({
                     underboardTabs={[]}
                     rightTabs={rightTabs}
                     initialRightTab={READER_TAB}
+                    commentaryTextSize={size}
                     allowMoveDeletion={!preview}
                     allowDeleteBefore={!preview}
                     slots={READ_SLOTS}

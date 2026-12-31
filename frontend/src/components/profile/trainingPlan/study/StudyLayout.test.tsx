@@ -17,7 +17,7 @@ it('preserves the mounted board when the window crosses the catalog breakpoint',
     const listeners = new Set<() => void>();
     vi.stubGlobal('matchMedia', (query: string) => ({
         get matches() {
-            // Only the md breakpoint follows the window size. Keep the color scheme fixed.
+            // Only the catalog breakpoint follows the window size. Keep the color scheme fixed.
             return query.includes('min-width') ? wide : false;
         },
         media: query,
@@ -74,11 +74,10 @@ it('keeps the narrow catalog open for navigation and closes it after choosing a 
                 <StudyLayout
                     catalog={(_, onNavigate) => (
                         <>
-                            <button>Switch tab</button>
+                            <button>Expand chapter</button>
                             <button onClick={onNavigate}>Open game</button>
                         </>
                     )}
-                    hasMilestones
                     catalogOpen
                     onToggleCatalog={() => undefined}
                 >
@@ -87,7 +86,7 @@ it('keeps the narrow catalog open for navigation and closes it after choosing a 
             </ThemeProvider>,
         );
         fireEvent.click(screen.getByRole('button', { name: 'catalog' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Switch tab' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Expand chapter' }));
         await act(() => vi.advanceTimersByTimeAsync(theme.transitions.duration.leavingScreen + 1));
         fireEvent.click(screen.getByRole('button', { name: 'Open game' }));
         await act(() => vi.advanceTimersByTimeAsync(theme.transitions.duration.leavingScreen + 1));

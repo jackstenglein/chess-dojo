@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { CSSProperties, ReactNode, Ref, useEffect, useRef, useState } from 'react';
 import type { StudyItem } from '../book';
 import { bookTypography, readerTypographyStyle, useBookSettings } from '../ReaderTypography';
+import { DOCKED_CATALOG } from '../StudyLayout';
 import { EditChapterButton, StudyPanel, type StudyPanelProps } from '../StudyPanel';
 import type { StudyBoard } from '../useStudy';
 import { BookSettings } from './BookSettings';
@@ -132,9 +133,10 @@ export function BookPane({
                 elevation={light ? undefined : 3}
                 sx={{
                     '--preview-height': fullscreenHeader ? '56px' : '0px',
-                    height: {
-                        xs: 'max(400px, calc(100svh - var(--navbar-height, 64px) - var(--preview-height) - 80px))',
-                        md: 'max(400px, calc(100svh - var(--navbar-height, 64px) - var(--preview-height) - 32px))',
+                    // Leave room for the button that opens the catalog drawer.
+                    height: 'max(400px, calc(100svh - var(--navbar-height, 64px) - var(--preview-height) - 80px))',
+                    [`@media ${DOCKED_CATALOG}`]: {
+                        height: 'max(400px, calc(100svh - var(--navbar-height, 64px) - var(--preview-height) - 32px))',
                     },
                     '&:fullscreen, dialog:modal > &': {
                         height: '100%',

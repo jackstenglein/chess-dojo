@@ -255,6 +255,7 @@ export function StudyPanel({
         </Box>
     );
 
+    const browsing = !session && !preview;
     return (
         <Stack data-testid='study-panel' sx={{ flexGrow: 1, minHeight: 0 }}>
             {(titled || onOpenCopy || hasCopy) && (
@@ -298,7 +299,7 @@ export function StudyPanel({
             <Stack
                 role={titled ? undefined : 'region'}
                 aria-label={titled ? undefined : current.name}
-                sx={{ flexGrow: 1, minHeight: 0 }}
+                sx={{ flex: '1 1 6rem', minHeight: browsing ? '6rem' : 0 }}
                 style={mode === 'book' ? undefined : readerTextStyle(text)}
             >
                 {status?.kind === 'lesson' ? (
@@ -319,8 +320,9 @@ export function StudyPanel({
                     (bookContent ?? <UnderboardPgnText textSize={text.size} />)
                 )}
             </Stack>
-            {!session && !preview && (
-                <Box sx={{ mx: 1.5, mb: 1 }}>
+            {browsing && (
+                // In a short panel the notice scrolls and leaves room for the text above it.
+                <Box sx={{ mx: 1.5, mb: 1, minHeight: 0, overflowY: 'auto' }}>
                     <StudyBrowseNotice />
                 </Box>
             )}

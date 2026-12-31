@@ -43,6 +43,11 @@ declare const happyDOM: DetachedWindowAPI;
 
 beforeEach(allowSubscriberCourses);
 
+// The catalog is docked beside the board on a desktop.
+const defaultWidth = window.innerWidth;
+beforeEach(() => happyDOM.setViewport({ width: 1366 }));
+afterEach(() => happyDOM.setViewport({ width: defaultWidth }));
+
 beforeEach(() => {
     mocks.searchParams = new URLSearchParams();
 });

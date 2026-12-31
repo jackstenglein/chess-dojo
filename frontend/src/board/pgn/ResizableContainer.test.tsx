@@ -123,6 +123,7 @@ describe('ResizableContainer side panels', () => {
         left = true,
         right = true,
         showPlayerHeaders = true,
+        commentaryTextSize?: number,
     ) => (
         <div id='resize-container'>
             <ResizableContainer
@@ -130,6 +131,7 @@ describe('ResizableContainer side panels', () => {
                 showPlayerHeaders={showPlayerHeaders}
                 underboardTabs={left ? [DefaultUnderboardTab.Explorer] : []}
                 rightTabs={right ? [DefaultUnderboardTab.PgnText] : []}
+                commentaryTextSize={commentaryTextSize}
                 onInitialize={vi.fn()}
             />
         </div>
@@ -329,7 +331,9 @@ describe('ResizableContainer side panels', () => {
 
     describe('Manual board and panel sizes', () => {
         const read = (item = 'a') => (
-            <ManualSizesProvider key={item}>{board(false, false, true, false)}</ManualSizesProvider>
+            <ManualSizesProvider key={item}>
+                {board(false, false, true, false, 18)}
+            </ManualSizesProvider>
         );
         const lesson = (item = 'a') => (
             <ManualSizesProvider key={item}>
@@ -347,7 +351,7 @@ describe('ResizableContainer side panels', () => {
 
         it('keeps the board and panel sizes when the mode changes', () => {
             const { rerender } = render(read());
-            expect(readWidth()).toBe(708);
+            expect(readWidth()).toBe(793);
             fireEvent.click(screen.getByRole('button', { name: 'Resize right-' }));
             fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
 
@@ -364,10 +368,10 @@ describe('ResizableContainer side panels', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
             rerender(lesson());
             fireEvent(window, new Event('resize'));
-            expect(lessonBoard()).toHaveStyle({ width: '708px' });
+            expect(lessonBoard()).toHaveStyle({ width: '793px' });
 
             rerender(read());
-            expect(readWidth()).toBe(708);
+            expect(readWidth()).toBe(793);
         });
 
         it('ignores saved sizes when the available space changes between modes', () => {
@@ -385,7 +389,7 @@ describe('ResizableContainer side panels', () => {
             const { rerender } = render(read());
             fireEvent.click(screen.getByRole('button', { name: 'Resize board' }));
             rerender(read('b'));
-            expect(readWidth()).toBe(708);
+            expect(readWidth()).toBe(793);
         });
     });
 

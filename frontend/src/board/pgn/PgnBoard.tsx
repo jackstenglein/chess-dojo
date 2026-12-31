@@ -130,6 +130,8 @@ interface PgnBoardProps extends ChessConfig {
     sidePanelTabs?: DefaultUnderboardTab[];
     /** Start with the board as big as the window allows, with narrower side panels. */
     largeBoard?: boolean;
+    /** Size the right panel for reading commentary at this text size. */
+    commentaryTextSize?: number;
     pgn?: string;
     fen?: string;
     showPlayerHeaders?: boolean;
@@ -151,6 +153,7 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
             tabStorageKeyPrefix,
             sidePanelTabs,
             largeBoard,
+            commentaryTextSize,
             pgn,
             fen,
             showPlayerHeaders = true,
@@ -448,6 +451,7 @@ const PgnBoard = forwardRef<PgnBoardApi, PgnBoardProps>(
                                             tabStorageKeyPrefix,
                                             sidePanelTabs,
                                             largeBoard,
+                                            commentaryTextSize,
                                             showPlayerHeaders,
                                             pgn,
                                             fen,
