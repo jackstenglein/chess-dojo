@@ -723,7 +723,7 @@ export function AdminWhatsNewPage() {
                 <Typography color='text.secondary'>No cards yet.</Typography>
             ) : (
                 <Stack spacing={1.5}>
-                    {cards.map((card) => {
+                    {cards.map((card, index) => {
                         const status = getWhatsNewCardStatus(card);
                         const targeting = targetingLabel(card);
                         return (
@@ -739,7 +739,7 @@ export function AdminWhatsNewPage() {
                                         opacity: status === 'live' ? 1 : 0.5,
                                     }}
                                 >
-                                    <WhatsNewCardItem card={card} />
+                                    <WhatsNewCardItem card={card} index={index} />
                                 </Box>
                                 <Stack direction='row' sx={{ alignItems: 'center', gap: 0.5 }}>
                                     <Stack sx={{ alignItems: 'flex-end', mr: 0.5, gap: 0.25 }}>

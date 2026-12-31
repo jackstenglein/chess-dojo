@@ -283,7 +283,7 @@ export interface RankRow {
 }
 
 /** The bar of one row, as wide as its share of the largest. */
-function Bar({ share, color }: { share: number; color: string }) {
+export function Bar({ share, color }: { share: number; color: string }) {
     return (
         <Box sx={{ height: 8, borderRadius: 1, bgcolor: 'action.hover', overflow: 'hidden' }}>
             <Box
