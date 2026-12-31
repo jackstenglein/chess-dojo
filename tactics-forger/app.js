@@ -262,6 +262,9 @@ function themeTurn(keys, recent, value) {
   // Ties: the one you played longest ago, then the weaker.
   return pool.reduce((a, b) => ((due(b) - due(a) || mine.lastIndexOf(b) - mine.lastIndexOf(a) || (val(b) < val(a) ? -1 : 0)) < 0 ? b : a));
 }
+// Middlegames goes around its tiers (Basic, Intermediate, Advanced), so everyone keeps training all three
+// at their own level: the one you played longest ago first, the others in case it has nothing left to play.
+const tierTurn = (tiers, recent) => [...tiers].sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b));
 // ---- Next set -- end ----------------------------------------------------------------------------
 // Every set you've played through, oldest first (not sets cleared by puzzles solved elsewhere).
 let setRunsMemo = { of: null, n: -1 };
@@ -293,6 +296,7 @@ function goFlat(meta) {
     else at = last && last.at > Date.now() - NEXT.days * 864e5
       ? placeAfter(bands, start, last, PASS_SCORE, (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f))
       : bands[start].from;
+    at = Math.max(at, easySets(meta)); // not back among the stages far below you
   }
   return nextFlat({ ...(tp ?? { stars: {} }), at }, meta.sets);
 }
@@ -790,7 +794,6 @@ function seedRating() {
 const START_POINTS = [400, 1000, 1500];
 const startOpen = {}; // tabs where "change starting point" is open
 const knowsStart = () => !!(progress.seed?.cohort || cloud.cohort || progress.placement);
-const tierOf = (r) => (r < 1000 ? 0 : r < 1500 ? 1 : 2);
 const tierStart = (r) => (r < 1000 ? 400 : r < 1500 ? 1000 : 1500);
 function cohortStart(cohort) {
   if (!cohort && !knowsStart()) return null;
@@ -870,7 +873,7 @@ function placeFromPlacement(tr) {
     const s = tierStart(placementStart(r));
     if (s > (progress.start.tactics?.rating ?? 400)) {
       progress.start.tactics = { rating: s, auto: true };
-      moved = `Your ladder now starts at <b>${startName('tactics', s)}</b>.`;
+      moved = 'Your themes now start near your rating.';
     }
   } else {
     const s = placementStart(r);
@@ -1471,6 +1474,10 @@ const TACTIC_STAGES = [
     mates: ['mateIn3', 'mateIn4', 'bodenMate', 'doubleBishopMate', 'dovetailMate', 'vukovicMate', 'pillsburysMate', 'balestraMate', 'blindSwineMate', 'epauletteMate', 'morphysMate', 'swallowstailMate'],
   },
 ];
+const tacticTier = (key) => {
+  const i = TACTIC_STAGES.findIndex((st) => st.tactics.includes(key) || st.mates.includes(key));
+  return i < 0 ? TACTIC_STAGES.length - 1 : i;
+};
 let STAGES = TACTIC_STAGES;
 const GROUP_ICONS = { material: '♜', skills: '♚' };
 function groupStages(tr) {
@@ -1502,6 +1509,38 @@ function stageKeys(si) {
   return keys.filter((k) => index.themes.some((t) => t.key === k));
 }
 const themeMeta = (k) => index.themes.find((t) => t.key === k);
+// Stages EASY_GAP or more below your rating (both as shown) are hidden: you don't have to do them, and
+// they don't count in how far along you are, unless you cleared them. Your rating in that section, once
+// the tab is rated. A theme's top stage always stays.
+const EASY_GAP = 400;
+const easyLevel = (tr, key) => {
+  const rt = trackRating(tr);
+  if (!rt.calibrated) return -Infinity;
+  const eng = ratingEngine(), u = unitOf(tr, key);
+  return dojoRating(tr, eng.units[u]?.games.length ? eng.estOf(u) : rt.exact) - EASY_GAP;
+};
+// How many of a ladder's sets are hidden: always the first ones.
+function easySets(meta, tr = track) {
+  const level = easyLevel(tr, meta.key);
+  let n = 0;
+  for (const b of setBands(meta.bandSets, catalog(tr).bandSize).slice(0, -1)) {
+    if (dojoRating(tr, b.max) > level) break;
+    n += b.n;
+  }
+  return n;
+}
+// The sets a ladder has for you: all of them, less the hidden ones you haven't cleared.
+function needSets(meta, tr = track) {
+  const stars = store(tr)[meta.key]?.stars ?? {};
+  let n = meta.sets;
+  for (let f = easySets(meta, tr) - 1; f >= 0; f--) if (!(stars[f] > 0)) n--;
+  return n;
+}
+// Leaves out themes whose hardest puzzles are that far below you, unless that's all there is.
+function notEasy(keys, tr = track) {
+  const left = keys.filter((k) => dojoRating(tr, setBands(themeMeta(k).bandSets, index.bandSize).at(-1).max) > easyLevel(tr, k));
+  return left.length ? left : keys;
+}
 const themeCleared = (k) => topDone(store()[k], themeMeta(k).sets);
 function clearedCount(key) {
   const tp = store()[key];
@@ -1509,9 +1548,9 @@ function clearedCount(key) {
 }
 function stageProgress(si) {
   const keys = stageKeys(si);
-  const sets = sum(keys.map((k) => themeMeta(k).sets));
+  const sets = sum(keys.map((k) => needSets(themeMeta(k))));
   const cleared = sum(keys.map(clearedCount));
-  const done = keys.filter((k) => clearedCount(k) >= themeMeta(k).sets).length;
+  const done = keys.filter((k) => clearedCount(k) >= needSets(themeMeta(k))).length;
   return { keys, sets, cleared, frac: sets ? cleared / sets : 0, themesDone: done };
 }
 const stageOf = (key) => STAGES.findIndex((_, si) => stageKeys(si).includes(key));
@@ -1558,10 +1597,10 @@ function ringsSvg({ stages, size = 300, stroke = 20, gap = 8, highlight = null, 
       const a0 = j * span + gapDeg / 2;
       const a1 = (j + 1) * span - gapDeg / 2;
       const len = (r * (a1 - a0) * Math.PI) / 180;
-      const cl = clearedCount(key);
+      const cl = clearedCount(key), need = needSets(t);
       const st = sg?.[key];
       // Strengths: a scored slice is filled in its score's colour; no score yet = empty track.
-      const frac = sg ? (st?.score != null ? 1 : 0) : cl / t.sets;
+      const frac = sg ? (st?.score != null ? 1 : 0) : cl / need;
       const col = sg ? (st?.score != null ? strengthColor(st.score) : '#3a3a3c') : color;
       const start = before && key in before ? before[key] : frac;
       const d = arcD(c, r, a0, a1);
@@ -1569,7 +1608,7 @@ function ringsSvg({ stages, size = 300, stroke = 20, gap = 8, highlight = null, 
         <path class="fill ${frac >= 1 ? 'full' : ''}" d="${d}" stroke="${col}" stroke-width="${stroke}"
           data-len="${len.toFixed(2)}" data-frac="${visFrac(frac)}" stroke-dasharray="${(len * visFrac(start)).toFixed(2)} ${(len + 2).toFixed(2)}"/>
         ${key === highlight ? `<path class="hl" d="${d}" stroke-width="${stroke + 6}"/>` : ''}
-        <title>${esc(t.name)} — ${sg ? (st?.score != null ? `${st.label} (${st.score}) · ${Math.round(st.acc * 100)}% first try · ${fmtSec(st.med)} median` : `not enough puzzles yet (${st?.n ?? 0}/${STRENGTH.min})`) : `${cl}/${t.sets} sets (${ringPct(frac)}%)`}</title>`;
+        <title>${esc(t.name)} — ${sg ? (st?.score != null ? `${st.label} (${st.score}) · ${Math.round(st.acc * 100)}% first try · ${fmtSec(st.med)} median` : `not enough puzzles yet (${st?.n ?? 0}/${STRENGTH.min})`) : `${cl}/${need} sets (${ringPct(frac)}%)`}</title>`;
       let label = '';
       if (labels) {
         const mid = (a0 + a1) / 2;
@@ -1580,7 +1619,7 @@ function ringsSvg({ stages, size = 300, stroke = 20, gap = 8, highlight = null, 
         const nm = sn.length > 17 ? `${sn.slice(0, 16)}…` : sn;
         label = `<text class="seg-label ${sg ? '' : frac >= 1 ? 'done' : cl ? 'started' : ''}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="${base}">${esc(nm)}</text>`;
       }
-      const attrs = `data-key="${key}" data-name="${esc(shortName(t))}" data-cl="${cl}" data-sets="${t.sets}"`;
+      const attrs = `data-key="${key}" data-name="${esc(shortName(t))}" data-cl="${cl}" data-sets="${need}"`;
       // Clicking a slice starts that theme's next set (its ladder once complete).
       const go = hrefTheme(key); // a slice opens that theme's ladder
       out += links ? `<a href="${go}" class="seg-link" ${attrs}>${seg}${label}</a>` : `<g ${attrs}>${seg}${label}</g>`;
@@ -1800,20 +1839,14 @@ function calibrationProgressCard() {
     strip.title = `Rating calibration${cl ? `: your cohort ${cl.level?.name ?? 'Unrated'}` : ''}, Dojo-wide ${dl.players} / ${dl.playersGoal} rated players for ${dl.tier.name}. ${rated ? "You're rated." : left ? `Solve ${left} more puzzles to get rated.` : ''}`;
     strip.hidden = false;
   }
-  // Dojo totals: one line of two numbers; the next milestone shows on hover.
-  // Dojo totals as compact bars toward the next round number; the details show on hover.
-  const totals = [['Sets cleared', sum(players.map((p) => p.setsCleared || 0))], ['Puzzles solved', sum(players.map((p) => p.solved || 0))]].map(([label, v]) => {
-    const goal = nextMilestone(v);
-    return `<div class="cp-row" title="Dojo-wide · next milestone ${goal.toLocaleString()} (${(goal - v).toLocaleString()} to go)">
-      <div class="cp-top"><span>${label}</span><b>${v.toLocaleString()} / ${goal.toLocaleString()}</b></div>
-      <div class="cp-bar ${bump ? 'bump' : ''}"><div style="width:${pct(v, goal)}%"></div></div></div>`;
-  }).join('');
+  // The Dojo's rank and the next one, with the totals it takes (everyone's sets and puzzles).
+  const totals = dojoGoalHtml({ sets: sum(players.map((p) => p.setsCleared || 0)), solved: sum(players.map((p) => p.solved || 0)) }, { bump });
   return `<div class="tp-card cal-card">
     <div class="tp-head"><b>Rating calibration</b><a class="tp-link cp-comm" href="#/leaderboard">Community ${ICON.chevron}</a>${infoIcon('calibration-and-the-leaderboard', 'Ratings get more accurate as more players in each cohort get rated. Every puzzle you solve helps.')}</div>
     <p class="cp-intro">${intro}</p>
     ${cohortRow}
     ${dojoRow}
-    <div class="cp-totals">${totals}</div>
+    <a class="cp-totals" href="#/leaderboard/dojo" title="Dojo Milestones">${totals}</a>
   </div>`;
 }
 // Puzzles solved (and time spent) today, this week, month, year and in all, under Today.
@@ -1977,7 +2010,19 @@ function dojoRank(st) {
   DOJO_TIERS.forEach((t, k) => { if (st.solved >= t[1] && st.sets >= t[2]) i = k; });
   return i;
 }
-const dojoTierIcon = (name, size = 16) => `<span class="dj-medal" style="--tier:${DOJO_TIER_COLOR[name] ?? '#f2c14e'};--s:${size}px">${DOJO_TIER_ICON}</span>`;
+const dojoTierIcon = (name, size = 16) => `<span class="dj-medal" style="--tier:${DOJO_TIER_COLOR[name] ?? (name ? '#f2c14e' : 'var(--faint)')};--s:${size}px">${DOJO_TIER_ICON}</span>`;
+// The Dojo's rank now, the next rank, and a bar for each thing the next rank needs. Gold
+// bars, so it doesn't read as rating calibration (orange).
+function dojoGoalHtml(st, { size = 15, bump = false } = {}) {
+  const at = dojoRank(st);
+  const next = DOJO_TIERS[at + 1];
+  const tier = (t, label) => `<span class="dg-tier" style="--tier:${t ? DOJO_TIER_COLOR[t[0]] : 'var(--faint)'}">${dojoTierIcon(t?.[0], size)}<span><small>${label}</small><b>${t ? t[0] : 'Unranked'}</b></span></span>`;
+  const bar = (label, v, goal) => `<span class="dg-row"><span class="cp-top"><span>${label}</span><b>${v >= goal ? '<i>✓</i> ' : ''}${v.toLocaleString()}${next ? ` / ${goal.toLocaleString()}` : ''}</b></span>
+      <span class="cp-bar ${bump ? 'bump' : ''}"><span style="width:${Math.min(100, (v / goal) * 100).toFixed(1)}%"></span></span></span>`;
+  const [, solvedGoal, setsGoal] = next ?? DOJO_TIERS[at];
+  return `<span class="dg-head">${tier(DOJO_TIERS[at], 'Dojo rank')}${next ? `<span class="dg-arrow" aria-hidden="true">→</span>${tier(next, 'Next rank')}` : ''}</span>
+    ${bar('Sets cleared', st.sets, setsGoal)}${bar('Puzzles solved', st.solved, solvedGoal)}`;
+}
 function dojoStatsHtml(st, { top = 5 } = {}) {
   const pct = st.accuracy == null ? '–' : `${Math.round(st.accuracy * 100)}%`;
   const share = (v) => (st.solved ? `${Math.round((v / st.solved) * 100)}%` : '');
@@ -2392,9 +2437,11 @@ function strengths(tr = track) {
 }
 // Red (weak) -> amber -> green (strong).
 const strengthColor = (score) => `hsl(${Math.round(Math.min(100, Math.max(0, score)) * 1.2)} 62% 52%)`;
+// Not ladders that start well above your level (Advanced themes and Zugzwang start at 1500).
+const inReach = (meta, level) => meta.min <= Math.max(RATING_FLOOR, level) + 100;
 // The next set to play in this tab. Once the tab is rated: the set you left partway, or the next set
 // (goFlat) of the theme whose turn it is. Themes take turns within your repertoire (Openings), the
-// tier for your rating (Middlegames), or all sections (Endgames). Before that: where you left off.
+// three tiers and then within the tier (Middlegames), or all sections (Endgames). Before that: where you left off.
 function nextUp() {
   const rt = trackRating(track);
   if (track === 'openings' && !rt.calibrated) return null;
@@ -2409,11 +2456,10 @@ function nextUp() {
       return { tr, key, flat: Number(flat), t: o.at ?? 0 };
     }).filter((o) => o.tr === track && o.t > (runs.at(-1)?.at ?? 0) && o.flat < (themeMeta(o.key)?.sets ?? 0)).sort((x, y) => y.t - x.t)[0];
     if (left) return at(left.key, left.flat);
-    const want = tierOf(r - NEXT.ease);
     const tiers = [...STAGES.keys()];
     const groups = track === 'openings' ? [[...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))]
       : track === 'endgames' ? [tiers.flatMap(stageKeys)]
-      : tiers.filter((si) => si >= want).concat(tiers.filter((si) => si < want).reverse()).map(stageKeys);
+      : tierTurn(tiers, runs.map((x) => stageOf(x.key))).map((si) => notEasy(stageKeys(si).filter((k) => inReach(themeMeta(k), r))));
     const st = strengths();
     const value = (k) => (track === 'tactics' ? st[k]?.score ?? null : eng.units[unitOf(track, k)]?.games.length ? eng.estOf(unitOf(track, k)) : null);
     // Themes you haven't cleared yet; once they all are, the sets left in them.
@@ -2430,7 +2476,7 @@ function nextUp() {
     }
   }
   const si = activeStage();
-  const key = stageProgress(si).keys.find((k) => clearedCount(k) < themeMeta(k).sets);
+  const key = stageProgress(si).keys.find((k) => clearedCount(k) < needSets(themeMeta(k)));
   if (!key) return null;
   const meta = themeMeta(key);
   const flat = nextFlat(store()[key], meta.sets);
@@ -2442,7 +2488,7 @@ function nextUpBox() {
   const n = nextUp();
   if (!n) return '';
   return `<div class="rr-up" style="--cat:${CAT_LOOK[track].color}">
-    <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>${shownRange(track, n.band)} · set ${n.band.n + 1} of ${n.band.count}</span>
+    <small>Next up</small><b>${esc(n.meta.opening ?? n.meta.name)}</b><span>Puzzles ${shownRange(track, n.band)} · set ${n.band.n + 1} of ${n.band.count}</span>
     <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : 'Continue solving'}</a>
   </div>`;
 }
@@ -2452,7 +2498,7 @@ function continueBar() {
   if (!n) return '';
   return `<section class="continue-bar" style="--cat:${CAT_LOOK[track].color}">
     <span class="cc-icon">${CAT_LOOK[track].icon}</span>
-    <div class="cb-text"><small>Next up</small><b>${esc(n.meta.name)}</b><span>${shownRange(track, n.band)} · set ${n.band.n + 1} of ${n.band.count}</span></div>
+    <div class="cb-text"><small>Next up</small><b>${esc(n.meta.name)}</b><span>Puzzles ${shownRange(track, n.band)} · set ${n.band.n + 1} of ${n.band.count}</span></div>
     <a class="btn primary" href="${hrefPlay(n.key, n.flat)}">${openSet(sessionKey(n.key), n.flat) ? 'Resume set' : solvedCount(track) ? 'Continue solving' : 'Start solving'}</a>
   </section>`;
 }
@@ -2461,7 +2507,7 @@ function showHome() {
   const totals = index.themes.map((t) => {
     const tp = store()[t.key];
     return {
-      sets: t.sets,
+      sets: needSets(t),
       cleared: tp ? Object.values(tp.stars).filter((s) => s > 0).length : 0,
       stars: tp ? sum(Object.values(tp.stars)) : 0,
       started: !!tp,
@@ -2519,7 +2565,7 @@ function showHome() {
     const si = ringView[track];
     const sp = stageProgress(si);
     const color = STAGE_COLORS[si];
-    const nextKey = sp.keys.find((k) => clearedCount(k) < themeMeta(k).sets);
+    const nextKey = sp.keys.find((k) => clearedCount(k) < needSets(themeMeta(k)));
     const nextT = nextKey && themeMeta(nextKey);
     const nextF = nextKey ? goFlat(nextT) : 0;
     const nextB = nextT && bandOfFlat(nextT, nextF);
@@ -2542,7 +2588,7 @@ function showHome() {
     const rows = sp.keys.map((k) => {
       const t = themeMeta(k);
       const cl = clearedCount(k);
-      const f = cl / t.sets;
+      const f = cl / needSets(t);
       const done = themeCleared(k);
       // Tapping a category starts its next set; the ☰ button opens its full ladder.
       const flat = goFlat(t);
@@ -2602,7 +2648,7 @@ function showHome() {
     const center = hero.querySelector('.ring-center');
     const show = (k) => {
       const t = themeMeta(k);
-      const cl = clearedCount(k);
+      const cl = clearedCount(k), need = needSets(t);
       hero.querySelectorAll('[data-key]').forEach((n) => n.classList.toggle('hover', n.dataset.key === k));
       const st = sg[k];
       center.innerHTML = strong
@@ -2613,9 +2659,9 @@ function showHome() {
             <em>score ${st.score}/100 · last ${st.n} puzzles</em>`
           : `<small>${esc(t.name)}</small><span>${st?.n ?? 0}/${STRENGTH.min} puzzles played</span><em>Play more to see your strength here</em>`
         : `<small>${esc(t.name)}</small>
-        <b style="color:${color}">${ringPct(cl / t.sets)}%</b>
-        <span>${cl} / ${t.sets} sets cleared</span>
-        <em>${((t.sets - cl) * SET_SIZE).toLocaleString()} puzzles to go</em>`;
+        <b style="color:${color}">${ringPct(cl / need)}%</b>
+        <span>${cl} / ${need} sets cleared</span>
+        <em>${((need - cl) * SET_SIZE).toLocaleString()} puzzles to go</em>`;
     };
     const reset = () => {
       hero.querySelectorAll('.hover').forEach((n) => n.classList.remove('hover'));
@@ -2648,16 +2694,16 @@ function showHome() {
     return el(`<a class="card ${tp ? 'started' : ''} ${done ? 'complete' : ''}" href="${hrefTheme(t.key)}">
       <div class="card-top">
         <span class="card-name">${esc(shortName(t))}</span>
-        <span class="card-stars">★ ${tot.stars}<small>/${t.sets * 3}</small></span>
+        <span class="card-stars">★ ${tot.stars}<small>/${tot.sets * 3}</small></span>
       </div>
       <div class="card-rung">${done ? 'Complete' : themeCleared(t.key) ? 'Cleared' : shownRange(track, b)}</div>
       <div class="card-sub">${done ? 'Every stage cleared' : `Stage ${rungNo} of ${t.bands} · set ${b.n + 1} of ${b.count}`}</div>
       <div class="segs" title="Sets in this stage">${segs}</div>
       <div class="card-foot">
-        <div class="bar"><div style="width:${pct(tot.cleared, t.sets)}%"></div></div>
-        <span>${pct(tot.cleared, t.sets)}%</span>
+        <div class="bar"><div style="width:${pct(tot.cleared, tot.sets)}%"></div></div>
+        <span>${pct(tot.cleared, tot.sets)}%</span>
       </div>
-      <div class="card-meta">${tot.cleared}/${t.sets} sets · ${(solvedBy[sessionKey(t.key)] || 0).toLocaleString()}/${t.puzzles.toLocaleString()} puzzles solved</div>
+      <div class="card-meta">${tot.cleared}/${tot.sets} sets · ${(solvedBy[sessionKey(t.key)] || 0).toLocaleString()}/${t.puzzles.toLocaleString()} puzzles solved</div>
     </a>`);
   };
   const curStage = activeStage();
@@ -2668,7 +2714,7 @@ function showHome() {
     ]);
     const all = groups.flatMap(([, list]) => list);
     if (!all.length) return;
-    const sets = sum(all.map((t) => t.sets));
+    const sets = sum(all.map((t) => needSets(t)));
     const cl = sum(all.map((t) => totals[index.themes.indexOf(t)].cleared));
     const stars = sum(all.map((t) => totals[index.themes.indexOf(t)].stars));
     const startedN = all.filter((t) => store()[t.key]).length;
@@ -2770,7 +2816,8 @@ function repCard(t, slot) {
   const b = bandOfFlat(t, frontier);
   const rungNo = t.bandSets.findIndex(([m]) => m === b.min) + 1;
   const solved = openingSolved(t.key);
-  const p = pct(cleared, t.sets);
+  const need = needSets(t, 'openings');
+  const p = pct(cleared, need);
   const cat = catalogs.openings;
   const swap = `<label class="rep-swap" title="Swap this pick">⇄<select data-slot="${slot.key}">${cat.themes.filter((o) => o.slot === slot.key).map((o) =>
     `<option value="${o.key}" ${o.key === t.key ? 'selected' : ''}>${styleOf(o.key)?.icon ?? ''} ${esc(o.opening)}${openingSets(o.key) ? ` · ${openingSets(o.key)} sets` : ''}</option>`).join('')}</select></label>`;
@@ -2783,7 +2830,7 @@ function repCard(t, slot) {
       <div><b class="rep-name">${esc(t.opening)}</b><small>${sub}${st ? ` · <span style="color:${STARTER_COLORS[st.color]}">${st.icon} ${st.label}</span>` : ''}</small></div></div>
     <a class="rep-stage" href="${hrefTheme(t.key, 'openings')}">${done ? '<span>Ladder complete</span>' : `<span>${themeCleared(t.key) ? 'Cleared · ' : ''}Stage ${rungNo}/${t.bands} · Set ${b.n + 1}/${b.count}</span><b>${shownRange('openings', b)}</b>`}</a>
     <div class="rep-bar"><i style="width:${p > 0 ? Math.max(p, 1.5) : 0}%"></i></div>
-    <div class="rep-nums"><span><b>${cleared}</b>/${t.sets} sets</span><span>★ <b>${stars}</b></span><span><b>${solved.toLocaleString()}</b>/${t.puzzles.toLocaleString()} solved</span></div>
+    <div class="rep-nums"><span><b>${cleared}</b>/${need} sets</span><span>★ <b>${stars}</b></span><span><b>${solved.toLocaleString()}</b>/${t.puzzles.toLocaleString()} solved</span></div>
     ${done ? `<a class="btn rep-go" href="${hrefTheme(t.key, 'openings')}">View ladder</a>` : `<a class="btn primary rep-go" href="${hrefPlay(t.key, frontier, 'openings')}">${cleared || tp ? 'Continue solving' : 'Start solving'}</a>`}
   </div>`;
 }
@@ -2831,7 +2878,7 @@ function showOpeningsHome() {
           return `<a class="try-card" href="${hrefTheme(t.key, 'openings')}" style="--c:${optColor(t)}">
             ${openingDiagram(t)}
             <span class="try-name">${esc(t.opening)}</span>${styleBadge(t.key)}
-            <span class="try-meta">${cl ? `${cl}/${t.sets} sets cleared` : `${t.puzzles.toLocaleString()} puzzles`}</span>
+            <span class="try-meta">${cl ? `${cl}/${needSets(t)} sets cleared` : `${t.puzzles.toLocaleString()} puzzles`}</span>
             <button type="button" class="btn ghost small" data-make-spec="${t.key}">${sp[slot.key] ? 'Swap in' : 'Make it my pick'}</button>
           </a>`;
         }).join('')}</div></div>`;
@@ -3185,9 +3232,8 @@ const wPick = (xs, w) => {
 };
 // The tabs Keep training mixes: the ones you've been placed in (placement puzzles don't come from ladders).
 const nextTracks = () => NEXT_TRACKS.filter((tr) => indexes[tr] && calibrationStatus(tr).done && !tabLocked(tr));
-// The themes Keep training draws from in one tab: your repertoire for Openings; for Middlegames the
-// tier for the puzzles you'd get (Basic under 1000, Intermediate to 1500, Advanced above), whatever tier your
-// ladder started in; for Endgames every theme.
+// The themes Keep training draws from in one tab: your repertoire for Openings; every theme within
+// reach for Middlegames (all three tiers, evenly: see nextPuzzles) and Endgames.
 function nextThemes(tr) {
   const was = track;
   setTrack(tr);
@@ -3196,11 +3242,10 @@ function nextThemes(tr) {
     const r = liveLevel(tr);
     const all = tr === 'openings'
       ? [...new Set(Object.values(progress.specialty ?? {}))].filter((k) => k && themeMeta(k))
-      : tr === 'tactics' ? stageKeys(tierOf(r - 50))
-      // Not ladders that start well above your rating (Zugzwang starts at 1500).
-      : STAGES.flatMap((_, si) => stageKeys(si)).filter((k) => themeMeta(k).min <= Math.max(RATING_FLOOR, r) + 100);
-    const open = all.filter((k) => !themeCleared(k));
-    return open.length ? open : all;
+      : STAGES.flatMap((_, si) => stageKeys(si)).filter((k) => inReach(themeMeta(k), r));
+    const fit = notEasy(all);
+    const open = fit.filter((k) => !themeCleared(k));
+    return open.length ? open : fit;
   } finally {
     setTrack(was);
   }
@@ -3301,7 +3346,9 @@ async function nextPuzzles() {
     while (out.length < slots[tr]) {
       const cands = themes[tr].filter((k) => (uses[k] ?? 0) < cap);
       if (!cands.length) break;
-      const key = wPick(cands, (k) => nextThemeWeight(st[k]));
+      // Middlegames: the three tiers come up equally often, however many themes each has.
+      const inTier = (k) => (tr === 'tactics' ? cands.filter((x) => tacticTier(x) === tacticTier(k)).length : 1);
+      const key = wPick(cands, (k) => nextThemeWeight(st[k]) / inTier(k));
       const p = await nextPuzzleIn(tr, key, taken);
       if (!p) { themes[tr] = themes[tr].filter((k) => k !== key); continue; }
       taken.add(p.id);
@@ -3653,6 +3700,7 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
       <h1>${title}</h1>
       <div class="result-score"><b>${score}</b>/${puzzles.length}</div>
       ${resultListHtml(puzzles, r.results, r.puzzleMs)}
+      <div class="controls center"></div>
       <div class="result-time">
         <div><b>${fmtClock(r.runMs)}</b><small>set time</small></div>
         <div><b>${fmtSec(sum(r.puzzleMs) / Math.max(1, r.puzzleMs.length))}</b><small>avg / puzzle</small></div>
@@ -3662,7 +3710,6 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
       ${practice ? '' : changes}
       ${extra}
       ${session ? sessionResultHtml() : ''}
-      <div class="controls center"></div>
     </div>
   </div>`);
   const ctr = panel.querySelector('.controls');
@@ -5093,10 +5140,6 @@ async function liveLeaderboard({ force = false } = {}) {
 const DOJO_COHORTS = ['0-300', '300-400', '400-500', '500-600', '600-700', '700-800', '800-900', '900-1000',
   '1000-1100', '1100-1200', '1200-1300', '1300-1400', '1400-1500', '1500-1600', '1600-1700', '1700-1800',
   '1800-1900', '1900-2000', '2000-2100', '2100-2200', '2200-2300', '2300-2400', '2400+'];
-// Next Dojo-wide milestone above v: 1, 2, 5, 10, 20, 50, ... (so a bar always has a target).
-function nextMilestone(v) {
-  for (let m = 1; ; m *= 10) for (const k of [1, 2, 5]) if (k * m > v) return k * m;
-}
 const cohortOrder = (c) => Number(String(c).match(/\d+/)?.[0] ?? 9999);
 function communityStats(players) {
   const tot = (list) => {
@@ -5143,14 +5186,10 @@ function communitySection(players, myCohort) {
       <div><b>${st.all.accuracy == null ? '–' : `${Math.round(st.all.accuracy * 100)}%`}</b><small>first-try accuracy</small></div>
     </div>
     ${dojoAccuracyBox(players)}
-    <div class="cm-goal all">
-      <div class="cm-goal-top"><b>Dojo Milestones</b><span>everyone together</span></div>
-      ${[['Sets cleared', st.all.sets], ['Puzzles solved', st.all.solved]].map(([label, v]) => {
-        const goal = nextMilestone(v);
-        return `<div class="cm-tier"><div class="cm-goal-top"><span><b>${label}</b> · next milestone ${goal.toLocaleString()}</span><span>${(goal - v).toLocaleString()} to go · ${v.toLocaleString()} / ${goal.toLocaleString()}</span></div>
-        ${bar(v, goal)}</div>`;
-      }).join('')}
-    </div>
+    <a class="cm-goal dj-goal" href="#/leaderboard/dojo">
+      <span class="cm-goal-top"><b>Dojo Milestones</b>${ICON.chevron}</span>
+      ${dojoGoalHtml(st.all, { size: 20 })}
+    </a>
     ${cl ? `<div class="cm-goal ${cl.next ? '' : 'done'}">
       <div class="cm-goal-top"><b>${esc(cl.group)}</b><span>${cl.next ? `${cl.rated} / ${cl.next.per} rated players for ${cl.next.name}` : `${cl.rated} rated players`}</span></div>
       ${bar(cl.rated, (cl.next ?? cl.level).per)}
@@ -5996,6 +6035,7 @@ function showSessions() {
 }
 
 // ---- Ladder ---------------------------------------------------------------------
+const easyShown = new Set(); // ladders whose hidden easier stages you've opened
 async function showLadder(key) {
   const meta = catalog(track).themes.find((t) => t.key === key);
   if (!meta) return (location.hash = track === 'tactics' && MOVED[key] ? hrefTheme(splitKey(key)[1], splitKey(key)[0]) : hrefHome());
@@ -6019,7 +6059,7 @@ async function showLadder(key) {
         <label class="jump">Jump to
           <select id="jump">${theme.bands.map((b, i) => {
             const flat = theme.sets.findIndex((s) => s.band === i);
-            return `<option value="${flat}">${shownEdge(track, b.min)}</option>`;
+            return `<option value="${flat}">${shownRange(track, b)}</option>`;
           }).join('')}</select>
         </label>
     </div>
@@ -6041,6 +6081,7 @@ async function showLadder(key) {
   });
   // Summary
   const total = theme.sets.length;
+  const need = needSets(meta);
   const cleared = Object.values(tp.stars).filter((s) => s > 0).length;
   const stars = sum(Object.values(tp.stars));
   const perfect = Object.values(tp.stars).filter((s) => s === 3).length;
@@ -6055,12 +6096,22 @@ async function showLadder(key) {
     <div class="sum-rank"><span class="rank-icon">${rankIcon(rIcon, 48)}</span><div class="sum-rank-main"><b>${rTitle}</b>
       <small>${T().label} rating ${ratingText(track)} · ${solvedCount(track).toLocaleString()} solved${lrp.next ? ` · next ${lrp.next[2]}` : ' · top rank'}</small>
       <div class="rr-bar small"><div style="width:${lrp.frac > 0 ? Math.max(2, lrp.frac * 100) : 0}%"></div></div></div></div>
-    <div class="sum-tile"><small>Current stage</small><b>${shownRange(track, curSet)}</b><span>Stage ${rungNo} of ${theme.bands.length}</span></div>
-    <div class="sum-tile"><small>Sets cleared</small><b>${cleared}/${total}</b><span>${pct(cleared, total)}% complete</span></div>
-    <div class="sum-tile"><small>Stars</small><b>★ ${stars}</b><span>of ${total * 3} · ${perfect} perfect</span></div>
-    <div class="sum-bar"><div class="bar big"><div style="width:${pct(cleared, total)}%"></div></div></div>`;
+    <div class="sum-tile"><small>Puzzle rating</small><b>${shownRange(track, curSet)}</b><span>Stage ${rungNo} of ${theme.bands.length}</span></div>
+    <div class="sum-tile"><small>Sets cleared</small><b>${cleared}/${need}</b><span>${pct(cleared, need)}% complete</span></div>
+    <div class="sum-tile"><small>Stars</small><b>★ ${stars}</b><span>of ${need * 3} · ${perfect} perfect</span></div>
+    <div class="sum-bar"><div class="bar big"><div style="width:${pct(cleared, need)}%"></div></div></div>`;
 
-  const bandEntries = [...byBand.entries()]; // lowest rung first, work down the page
+  // Stages far below your rating stay out of the way behind a button.
+  const easy = easyShown.has(key) ? 0 : easySets(meta);
+  const bandEntries = [...byBand.entries()].filter(([, flats]) => flats.at(-1) >= easy || flats.includes(here)); // lowest rung first, work down the page
+  const hiddenN = byBand.size - bandEntries.length;
+  if (hiddenN) {
+    const shown = new Set(bandEntries.map(([bi]) => bi));
+    [...page.querySelector('#jump').options].forEach((o, bi) => shown.has(bi) || o.remove());
+    const more = el(`<button type="button" class="easy-more">Show ${hiddenN} easier ${hiddenN === 1 ? 'stage' : 'stages'}</button>`);
+    more.onclick = () => { easyShown.add(key); showLadder(key); };
+    ladder.append(more);
+  }
   bandEntries.forEach(([bi, flats], i) => {
     const b = theme.bands[bi];
     const rungCleared = flats.filter((f) => tp.stars[f] > 0).length;
@@ -6069,7 +6120,7 @@ async function showLadder(key) {
     const isCurrent = flats.includes(here);
     const complete = rungCleared === flats.length;
     const rung = el(`<div class="rung ${isCurrent ? 'current' : ''} ${complete ? 'complete' : ''}">
-      <div class="rung-label"><b>${shownEdge(track, b.min)}</b><small>–${shownEdge(track, b.max)}</small><span class="rung-no">Stage ${bi + 1}</span></div>
+      <div class="rung-label"><b>${shownRange(track, b)}</b><small>puzzle rating</small><span class="rung-no">Stage ${bi + 1}</span></div>
       <div class="rung-sets"></div>
       <div class="rung-count"><b>${rungCleared}/${flats.length}</b><small>sets</small><span>★ ${rungStars}/${flats.length * 3}</span></div>
     </div>`);
@@ -6527,10 +6578,10 @@ async function showPlay(key, flat) {
       ${waitMs ? `<div class="wait-badge" title="You missed this set. Play it as much as you like; it can be cleared again in ${fmtWait(waitMs)}.">Practice only · clear it in ${fmtWait(waitMs)}</div>` : ''}
       ${tryingAhead && !waitMs ? `<div class="ahead-badge" title="You've skipped ahead of sets you haven't cleared. Clearing this one saves its stars and fills your ring; the lower sets stay open.">Trying ahead</div>` : ''}
       ${resume ? `<div class="resume-badge" title="You left this set partway; your results so far are kept.">Resumed · ${resume.idx}/${setPuzzles.length} done</div>` : ''}
-      <div class="set-sub"><b>${shownRange(track, set)}</b> · Stage ${set.band + 1}/${theme.bands.length} · Set ${set.n + 1}/${theme.sets.filter((s) => s.band === set.band).length}${known ? ` · <span class="known-note" title="Puzzles you've solved before are underlined in the progress row.">${known}/${set.puzzles.length} seen before</span>` : ''}</div>`,
+      <div class="set-sub"><b>Puzzles ${shownRange(track, set)}</b> · Stage ${set.band + 1}/${theme.bands.length} · Set ${set.n + 1}/${theme.sets.filter((s) => s.band === set.band).length}${known ? ` · <span class="known-note" title="Puzzles you've solved before are underlined in the progress row.">${known}/${set.puzzles.length} seen before</span>` : ''}</div>`,
     progress: `<div class="theme-progress">
-        <div class="tp-row"><span>Sets cleared</span><span>${cleared}/${theme.sets.length}</span></div>
-        <div class="bar"><div style="width:${pct(cleared, theme.sets.length)}%"></div></div>
+        <div class="tp-row"><span>Sets cleared</span><span>${cleared}/${needSets(meta)}</span></div>
+        <div class="bar"><div style="width:${pct(cleared, needSets(meta))}%"></div></div>
       </div>`,
     rule: waitMs ? `Practice run: this set can be cleared again in ${fmtWait(waitMs)}.` : 'Your place is saved after every puzzle: you can leave and pick up where you left off.',
     passScore: PASS_SCORE - removedN,
@@ -6551,7 +6602,7 @@ async function showPlay(key, flat) {
     if (stars > 0 && tp.failed) delete tp.failed[flat];
     const waitNow = waitLeft(tp, flat);
     const si = stageOf(key);
-    const beforeFrac = clearedCount(key) / theme.sets.length;
+    const beforeFrac = clearedCount(key) / needSets(meta);
     const wasCleared = topDone(tp, theme.sets.length);
     const stageBefore = si >= 0 ? stageProgress(si).frac : 0;
     let bonus = 0;
@@ -6599,6 +6650,7 @@ async function showPlay(key, flat) {
           <h1>${passed ? (stars === 3 ? 'Perfect set!' : 'Set cleared!') : practice && score >= PASS_SCORE ? 'Nice practice!' : 'Not quite'}</h1>
           <div class="result-score"><b>${score}</b>/${SET_SIZE}</div>
           ${resultListHtml(setPuzzles, results, puzzleMs)}
+          <div class="controls center"></div>
           <div class="result-time">
             <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
             <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
@@ -6606,7 +6658,7 @@ async function showPlay(key, flat) {
             <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
           </div>
           <p>${passed
-            ? newRung ? `New stage unlocked: <b>${shownRange(track, next)}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
+            ? newRung ? `New stage unlocked: <b>puzzles ${shownRange(track, next)}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
             : practice ? `Practice run. You can clear this set in <b>${fmtWait(waitNow)}</b>.`
             : `You need ${PASS_SCORE}/${SET_SIZE} to clear this set. You can practice it now and clear it in <b>24 hours</b>.`}</p>
           ${xpb.html}
@@ -6618,16 +6670,15 @@ async function showPlay(key, flat) {
               <div class="ring-center"><small>${esc(STAGES[si].name)}</small><b style="color:${STAGE_COLORS[si]}">${ringPct(stageAfter)}%</b></div>
             </div>
             <div class="result-ring-text">${stageAfter > stageBefore
-              ? `<b style="color:${STAGE_COLORS[si]}">+${ringPct(stageAfter - stageBefore)}%</b> ${esc(STAGES[si].name)}<br><small>${esc(theme.name)} slice ${ringPct(clearedCount(key) / theme.sets.length)}% full</small>`
+              ? `<b style="color:${STAGE_COLORS[si]}">+${ringPct(stageAfter - stageBefore)}%</b> ${esc(STAGES[si].name)}<br><small>${esc(theme.name)} slice ${ringPct(clearedCount(key) / needSets(meta))}% full</small>`
               : `<small>Clear the set to fill your ${esc(theme.name)} slice.</small>`}</div>
           </div>` : ''}
           <div class="result-progress">
-            <div class="tp-row"><span>Stage ${shownRange(track, set)}</span><span>${rungCleared}/${rungSets.length} sets</span></div>
+            <div class="tp-row"><span>Puzzles ${shownRange(track, set)}</span><span>${rungCleared}/${rungSets.length} sets</span></div>
             <div class="segs">${rungSets.map((f) => `<span class="seg ${tp.stars[f] ? 'on' : ''} ${f === flat ? 'cur' : ''}"></span>`).join('')}</div>
-            <div class="tp-row"><span>${esc(theme.name)} ladder</span><span>${themeCleared}/${theme.sets.length} sets · ${pct(themeCleared, theme.sets.length)}%</span></div>
-            <div class="bar"><div style="width:${pct(themeCleared, theme.sets.length)}%"></div></div>
+            <div class="tp-row"><span>${esc(theme.name)} ladder</span><span>${themeCleared}/${needSets(meta)} sets · ${pct(themeCleared, needSets(meta))}%</span></div>
+            <div class="bar"><div style="width:${pct(themeCleared, needSets(meta))}%"></div></div>
           </div>
-          <div class="controls center"></div>
         </div>
       </div>`);
       const ctr = panel.querySelector('.controls');
