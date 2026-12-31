@@ -60,6 +60,7 @@ const TACTICS_INFO: Record<AdminTacticsTool, { label: string; unit: string; colo
     mateInOne: { label: 'Mate in One', unit: 'runs', color: '#4fc3a1' },
     squareColors: { label: 'Square Colors', unit: 'runs', color: '#f5c451' },
     forger: { label: 'Tactics Forger', unit: 'sets', color: '#b08bf0' },
+    vision: { label: 'Vision Trainer', unit: 'puzzles and runs', color: '#e87fb4' },
 };
 
 const SYSTEM_NAMES: Record<string, string> = {

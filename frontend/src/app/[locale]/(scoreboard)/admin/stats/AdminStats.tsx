@@ -6,9 +6,11 @@ import LoadingPage from '@/loading/LoadingPage';
 import { GetAdminStatsResponse } from '@jackstenglein/chess-dojo-common/src/adminStats/api';
 import { Refresh } from '@mui/icons-material';
 import { Button, Chip, Container, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 import { ActivityStats, useTrendSettings } from './ActivityStats';
 import { CustomPlanStats } from './CustomPlanStats';
+import { DrillStats } from './DrillStats';
 import { MemberJourney } from './MemberJourney';
 import { MemberStats } from './MemberStats';
 import { Overview } from './Overview';
@@ -20,7 +22,7 @@ import { TrendControls } from './TrendControls';
 import { useSetting } from './useSetting';
 import { ViewStats } from './ViewStats';
 
-type StatsTab = 'overview' | 'activity' | 'journey' | 'results' | 'views' | 'details';
+type StatsTab = 'overview' | 'activity' | 'journey' | 'results' | 'drills' | 'views' | 'details';
 type DetailView = 'accounts' | 'signups' | 'training' | 'starter' | 'custom';
 
 const DETAIL_VIEWS: { value: DetailView; label: string }[] = [
@@ -34,6 +36,11 @@ const DETAIL_VIEWS: { value: DetailView; label: string }[] = [
 export function AdminStats() {
     const request = useRequest<GetAdminStatsResponse>();
     const [tab, setTab] = useSetting<StatsTab>('page.AdminStats.tab', 'overview');
+    // The old Drills usage page links here.
+    const toDrills = useSearchParams().get('tab') === 'drills';
+    useEffect(() => {
+        if (toDrills) setTab('drills');
+    }, [toDrills, setTab]);
 
     const load = useCallback(() => {
         request.onStart();
@@ -100,6 +107,7 @@ export function AdminStats() {
                     <Tab value='activity' label='Activity' />
                     <Tab value='journey' label='Member journey' />
                     <Tab value='results' label='Results' />
+                    <Tab value='drills' label='Drills' />
                     <Tab value='views' label='Live Classes' />
                     <Tab value='details' label='Details' />
                 </Tabs>
@@ -108,6 +116,7 @@ export function AdminStats() {
                 {tab === 'activity' && <ActivityStats stats={stats} />}
                 {tab === 'journey' && <MemberJourney />}
                 {tab === 'results' && <Results />}
+                {tab === 'drills' && <DrillStats />}
                 {tab === 'views' && <ViewStats />}
                 {tab === 'details' && <Details stats={stats} />}
             </Stack>

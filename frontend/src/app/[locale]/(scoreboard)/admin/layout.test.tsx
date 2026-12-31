@@ -72,6 +72,6 @@ describe('admin pages', () => {
         cleanup();
         mocks.auth = { user: ADMIN };
         render(<Page />);
-        expect(screen.getAllByRole('link')).toHaveLength(9);
+        expect(screen.getAllByRole('link')).toHaveLength(8);
     });
 });
