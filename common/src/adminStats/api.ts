@@ -681,6 +681,7 @@ export const ADMIN_TACTICS_TOOLS = [
     'mateInOne',
     'squareColors',
     'forger',
+    'vision',
 ] as const;
 export type AdminTacticsTool = (typeof ADMIN_TACTICS_TOOLS)[number];
 
@@ -722,9 +723,9 @@ export interface AdminResults {
     categoryMinutes: Record<'paid' | 'free', Record<string, number[]>>;
     /**
      * Attempts each day in each tactics trainer: Dojo Rush runs, checkmate
-     * trainer puzzles, mate-in-one runs, square colour runs and completed Tactics
-     * Forger sets; by members who were subscribed that day (paid) and by everyone
-     * else (free).
+     * trainer puzzles, mate-in-one runs, square colour runs, completed Tactics
+     * Forger sets and Vision Trainer puzzles and runs; by members who were
+     * subscribed that day (paid) and by everyone else (free).
      */
     tactics: Record<AdminTacticsTool, Record<'paid' | 'free', number[]>>;
     /** Older snapshots counted Forger puzzles and omit this marker. */

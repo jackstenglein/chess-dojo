@@ -115,6 +115,8 @@ functions:
           - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-square-color-results
           # The Tactics Forger: one row per player, read for the puzzles they played.
           - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-tactics-trainer-progress
+          # The Vision Trainer: one row per thing a player did.
+          - arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-dojo-drills-events
       - Effect: Allow
         Action:
           - s3:PutObject

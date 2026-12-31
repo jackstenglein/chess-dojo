@@ -30,7 +30,7 @@ import { readPaymentAnalytics, SubscriptionEnd } from './firstPayments';
 import { listStarterRequirements, listStatsUsers } from './handlers';
 import { LifetimeBuilder, StripeSubscription, subscriptionHistory, WixExport } from './lifetime';
 import { MemberJourneyBuilder } from './memberJourney';
-import { forgerSetCompletedAt, ResultsBuilder } from './results';
+import { forgerSetCompletedAt, ResultsBuilder, VisionEvent } from './results';
 import { dailyRevenue, mergeRevenue, PaidInvoice, revenueReadFrom, SavedRevenue } from './revenue';
 import { computeStarterStats, StarterMemberPlan, starterTaskIds } from './starter';
 import { buildCustomPlanUsage, buildStarterProgress } from './starterProgress';
@@ -69,7 +69,7 @@ const TIMELINE_TABLE = `${process.env.stage}-timeline`;
 const REQUIREMENTS_TABLE = `${process.env.stage}-requirements`;
 
 /** The table each tactics trainer saves its attempts in, one row per attempt. */
-const TACTICS_TABLES: Record<Exclude<AdminTacticsTool, 'forger'>, string> = {
+const TACTICS_TABLES: Record<Exclude<AdminTacticsTool, 'forger' | 'vision'>, string> = {
     rush: `${process.env.stage}-puzzle-rush-results`,
     checkmate: `${process.env.stage}-puzzle-results`,
     mateInOne: `${process.env.stage}-mate-in-one-results`,
@@ -77,6 +77,8 @@ const TACTICS_TABLES: Record<Exclude<AdminTacticsTool, 'forger'>, string> = {
 };
 /** The Tactics Forger keeps one row per player: their whole saved state, gzipped. */
 const FORGER_PROGRESS_TABLE = `${process.env.stage}-tactics-trainer-progress`;
+/** The Vision Trainer keeps one row per thing a player did (dojoDrillsService). */
+const VISION_EVENTS_TABLE = `${process.env.stage}-dojo-drills-events`;
 
 /** How many parts the timeline scan is split into, read in parallel. */
 const SCAN_SEGMENTS = 8;
@@ -295,6 +297,7 @@ export const buildUsageHandler = async () => {
                     results.addTactic('forger', username, createdAt, seconds),
                 (username, completedAt) => results.addForgerSet(username, completedAt),
             ),
+            scanVisionEvents((event) => results.addVision(event)),
         ]);
         users.forEach((user) => results.addRatings(user));
         const built = results.build();
@@ -582,6 +585,42 @@ async function scanAttempts(table: string, onAttempt: OnAttempt) {
         } while (startKey);
     } catch (err) {
         console.error(`Failed to read ${table}; skipping its attempts`, err);
+    }
+}
+
+/**
+ * Reads what members did in the Vision Trainer. If the table cannot be read it is
+ * skipped, so the rest is still built.
+ */
+async function scanVisionEvents(onEvent: (event: VisionEvent) => void) {
+    try {
+        let startKey: Record<string, AttributeValue> | undefined;
+        do {
+            const output = await dynamo.send(
+                new ScanCommand({
+                    TableName: VISION_EVENTS_TABLE,
+                    ProjectionExpression: '#username, #at, #type, #ms',
+                    ExpressionAttributeNames: {
+                        '#username': 'username',
+                        '#at': 'at',
+                        '#type': 'type',
+                        '#ms': 'ms',
+                    },
+                    ExclusiveStartKey: startKey,
+                }),
+            );
+            for (const item of output.Items ?? []) {
+                onEvent({
+                    username: item.username?.S,
+                    at: item.at?.S,
+                    type: item.type?.S,
+                    ms: Number(item.ms?.N) || 0,
+                });
+            }
+            startKey = output.LastEvaluatedKey;
+        } while (startKey);
+    } catch (err) {
+        console.error(`Failed to read ${VISION_EVENTS_TABLE}; skipping its activity`, err);
     }
 }
 
