@@ -33,10 +33,11 @@ export function WhatsNewList({
 
     return (
         <Stack spacing={1}>
-            {cards.map((card) => (
+            {cards.map((card, index) => (
                 <WhatsNewCardItem
                     key={card.id}
                     card={card}
+                    index={index}
                     unread={isUnread(card)}
                     onMarkRead={() => onMarkRead(card.id)}
                     onClick={() => onClick(card)}
