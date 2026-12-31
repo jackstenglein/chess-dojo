@@ -248,7 +248,7 @@ function commentarySizes(
             pgn: {
                 width: panelWidth,
                 height,
-                minWidth: 100,
+                minWidth: narrowestPanelWidth(panelWidth),
                 minHeight: Math.min(minPanelHeight, height),
                 maxWidth: panelWidth,
                 maxHeight: height,

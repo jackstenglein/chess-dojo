@@ -81,6 +81,10 @@ describe('commentary sizing', () => {
         expect(pgn.width).toBeGreaterThanOrEqual(320);
     });
 
+    it('stops the commentary from being dragged too narrow to read', () => {
+        expect(place(1018, 1024).pgn.minWidth).toBe(260);
+    });
+
     it('lets the board keep its starting size in a short window', () => {
         const sizes = place(1018, 450);
         expect(getNewSizes(sizes, true, { showPgn: true }).board.maxWidth).toBe(sizes.board.width);
