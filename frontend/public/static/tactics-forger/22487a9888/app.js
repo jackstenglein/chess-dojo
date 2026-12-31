@@ -646,6 +646,7 @@ function refreshSpecialty() {
   const cat = catalogs.openings;
   if (!cat) return;
   indexes.openings = { ...cat, themes: specialtyKeys().map((k) => cat.themes.find((t) => t.key === k)) };
+  if (track === 'openings') index = indexes.openings; // a pick swapped on the Openings page is looked up in it
 }
 function setTrack(tr) {
   track = tr;
@@ -947,7 +948,7 @@ function xpPreview(p) {
 // Rating, rank and XP per track, taken before a run so the result screen can show what changed.
 const ratingSnap = () => Object.fromEntries(Object.keys(TRACKS).map((tr) => {
   const r = trackRating(tr);
-  return [tr, { rating: r.rating, calibrated: r.calibrated, rank: userRank(tr), xp: tabXp(tr) }];
+  return [tr, { rating: r.rating, shown: r.shown, calibrated: r.calibrated, rank: userRank(tr), xp: tabXp(tr) }];
 }));
 // Rating changes, XP earned and rank-ups for every track the run touched.
 function ratingChanges(before, skipXp) {
@@ -959,8 +960,8 @@ function ratingChanges(before, skipXp) {
     const L = TRACKS[tr].label;
     const r = trackRating(tr);
     if (r.calibrated && !b.calibrated) html += `<div class="rating-change">${L} rating unlocked: <b>${r.shown}</b></div>`;
-    else if (r.calibrated && r.shown !== shownRating(tr, b.rating)) {
-      const d = r.shown - shownRating(tr, b.rating);
+    else if (r.calibrated && r.rating !== b.rating && r.shown !== (b.shown ?? shownRating(tr, b.rating))) {
+      const d = r.shown - (b.shown ?? shownRating(tr, b.rating));
       html += `<div class="rating-change">${L} rating <b>${r.shown}</b> <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</span></div>`;
     }
     const gained = Math.round(tabXp(tr) - b.xp);
@@ -1349,6 +1350,23 @@ function overallText() {
 // The overall rating: the average of the three tab ratings, once all three are calibrated.
 const overallRating = () => (Object.keys(TRACKS).every((tr) => trackRating(tr).calibrated)
   ? Math.round(sum(Object.keys(TRACKS).map((tr) => dojoRating(tr, trackRating(tr).exact))) / Object.keys(TRACKS).length) : null);
+// How the overall rating moved at the last weekly update: { at: that update, overall: points }.
+// null before the first update, or if you weren't rated in all three tabs by the one before.
+let changeMemo = { eng: null, value: null };
+function lastRatingChange() {
+  const eng = ratingEngine();
+  if (changeMemo.eng === eng) return changeMemo.value;
+  const at = lastUpdate();
+  const overall = (e) => {
+    const rs = Object.keys(TRACKS).map((tr) => trackRating(tr, e));
+    return rs.every((x) => x.calibrated) ? Math.round(sum(Object.keys(TRACKS).map((tr, i) => dojoRating(tr, rs[i].exact))) / rs.length) : null;
+  };
+  const now = at == null ? null : overall(eng);
+  const before = now == null ? null : overall(ratingEngine(prevUpdate(at)));
+  const value = before == null ? null : { at, overall: now - before };
+  changeMemo = { eng, value };
+  return value;
+}
 // How close you are to the next rank.
 function rankProgress(tr = track) {
   const xp = tabXp(tr);
@@ -4254,12 +4272,21 @@ function cohortCell(cohort) {
   const glow = cohort === '2300-2400' ? ' glow-silver' : cohort === '2400+' ? ' glow-gold' : '';
   return `<span class="lb-cohort" style="--cc:${COHORT_COLOR[cohort]}" title="Cohort ${esc(cohort)}"><img class="${glow.trim()}" src="${cohortIconUrl(cohort)}" alt="" width="20" height="20" loading="lazy" crossorigin="anonymous"><span class="lb-coh-t">${esc(cohort.replace('-', '–'))}</span></span>`;
 }
+// ▲, ▼ or = before a name: how their overall rating moved at the last weekly update. Blank for
+// players who aren't rated yet or haven't opened the Forger since that update.
+function moveMark(p) {
+  const c = p.ratingChange;
+  if (!c || c.at !== lastUpdate()) return '<span class="lb-move"></span>';
+  const d = c.overall;
+  const tip = d ? `Overall rating ${d > 0 ? '+' : '−'}${Math.abs(d)} in the last update` : 'Overall rating unchanged in the last update';
+  return `<span class="lb-move ${d > 0 ? 'up' : d < 0 ? 'down' : ''}" role="img" title="${tip}" aria-label="${tip}">${d > 0 ? '▲' : d < 0 ? '▼' : '='}</span>`;
+}
 // A leaderboard name: links to their Dojo profile (new tab) on the site.
 function lbName(p) {
   const user = p.me ? cloud.username : p.id ?? p.username;
   const name = esc(p.name);
   const you = p.me ? ' <span class="you">you</span>' : '';
-  return HOSTED && user ? `<a class="lb-who" href="/profile/${encodeURIComponent(user)}" target="_blank" rel="noopener">${name}</a>${you}` : `<span class="lb-who">${name}</span>${you}`;
+  return moveMark(p) + (HOSTED && user ? `<a class="lb-who" href="/profile/${encodeURIComponent(user)}" target="_blank" rel="noopener">${name}</a>${you}` : `<span class="lb-who">${name}</span>${you}`);
 }
 // Explains the move to the Dojo scale, above your ratings, until you close it (kept with your account).
 // oldOverall: the plain average on the puzzle scale, which is what Overall showed before.
@@ -4322,7 +4349,7 @@ function fillBoard(sec, players, view) {
 }
 const boardHtml = () => `<section class="panel hub-board">
   <div class="hb-head"><h2>Leaderboard</h2><div class="seg-tabs hb-tabs"></div></div>
-  <div class="lb-scroll"><table class="theme-table lb"><thead><tr><th>#</th><th>Dojoer</th>${HUB_COLS.map((c) => `<th class="${c.acc ? 'lb-acc' : ''}" title="${c.title ?? c.label}"><button type="button" class="lb-sort" data-k="${c.key}">${c.label}<i></i></button></th>`).join('')}</tr></thead><tbody></tbody></table></div>
+  <div class="lb-scroll"><table class="theme-table lb lb-moves"><thead><tr><th>#</th><th>Dojoer</th>${HUB_COLS.map((c) => `<th class="${c.acc ? 'lb-acc' : ''}" title="${c.title ?? c.label}"><button type="button" class="lb-sort" data-k="${c.key}">${c.label}<i></i></button></th>`).join('')}</tr></thead><tbody></tbody></table></div>
   <p class="hb-note"></p></section>`;
 async function showHub() {
   const cal = Object.fromEntries(Object.keys(TRACKS).map((tr) => [tr, calibrationStatus(tr)]));
@@ -5010,6 +5037,7 @@ const COHORT_SOURCES = {
         rating: shownRating('tactics', p.tracks?.tactics?.rating), openingsRating: shownRating('openings', p.tracks?.openings?.rating),
         endgamesRating: shownRating('endgames', p.tracks?.endgames?.rating), attempts: p.attempts, xp: p.xp,
         openingsAcc: p.tracks?.openings?.accuracy ?? null, tacticsAcc: p.tracks?.tactics?.accuracy ?? null, endgamesAcc: p.tracks?.endgames?.accuracy ?? null,
+        ratingChange: p.ratingChange,
       })).map((p) => {
         // Overall once all three tab ratings are calibrated, like your own.
         const rs = [p.rating, p.openingsRating, p.endgamesRating];
@@ -5037,7 +5065,7 @@ const COHORT_SOURCES = {
           endgamesRating: solved && rnd() < 0.5 ? Math.round(400 + rnd() * 600) : null, attempts: solved, xp: solved * 15,
           cohort: DEMO_COHORTS[Math.floor(rnd() * DEMO_COHORTS.length)],
         };
-      }).map((p) => ({ ...p, overallRating: p.rating && p.openingsRating && p.endgamesRating ? Math.round((p.rating + p.openingsRating + p.endgamesRating) / 3) : null }));
+      }).map((p, i) => ({ ...p, ratingChange: p.rating && p.openingsRating && p.endgamesRating && i % 7 ? { at: lastUpdate(), overall: (i % 5) * 6 - 12 } : null, overallRating: p.rating && p.openingsRating && p.endgamesRating ? Math.round((p.rating + p.openingsRating + p.endgamesRating) / 3) : null }));
       return [...me, ...fake];
     },
   },
@@ -5194,6 +5222,7 @@ function myProfile() {
     endgamesRating: rt('endgames'),
     attempts: n,
     xp: totalXp(),
+    ratingChange: lastRatingChange(),
   };
 }
 const METRICS = [
@@ -5346,7 +5375,7 @@ async function showStanding() {
     ${communitySection(everyone, meAll.cohort)}
     <section class="metric-grid"></section>
     <section class="panel"><h2>${cohortOnly ? 'Your cohort' : 'All Dojoers'} <span class="h2-meta">click a column to sort</span></h2>
-      <div class="lb-scroll"><table class="theme-table lb"><thead><tr><th>#</th>${LB_COLS.map((c) => `<th><button type="button" class="lb-sort" data-k="${c.key}">${c.label}<i></i></button></th>`).join('')}</tr></thead><tbody></tbody></table></div>
+      <div class="lb-scroll"><table class="theme-table lb lb-moves"><thead><tr><th>#</th>${LB_COLS.map((c) => `<th><button type="button" class="lb-sort" data-k="${c.key}">${c.label}<i></i></button></th>`).join('')}</tr></thead><tbody></tbody></table></div>
       ${HOSTED ? '' : `<label class="name-edit">Your display name <input id="dname" maxlength="24" placeholder="You" value="${esc(progress.settings.name || '')}"></label>`}
     </section>
   </div>`);
@@ -7662,6 +7691,7 @@ function cloudSummary() {
   const p = myProfile();
   const track = (tr) => ({ solved: solvedCount(tr), rating: trackRating(tr).calibrated ? trackRating(tr).rating : null, rank: userRank(tr)[2], accuracy: recentAccuracy(tr) });
   return {
+    ratingChange: p.ratingChange ?? undefined,
     solved: p.solved, setsCleared: p.setsCleared, stars: p.stars, attempts: p.attempts,
     accuracy: p.accuracy, avgMs: p.avgMs, xp: Math.max(0, p.xp),
     tracks: { tactics: track('tactics'), openings: track('openings'), endgames: track('endgames') },
