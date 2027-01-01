@@ -6,16 +6,16 @@ import {
     TeamTask,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 
-/** What the page shows: every task, or those of one person, project or tag. */
+/** What the page shows: every task, those of one person, project or tag, or a list of these. */
 export type TaskView =
-    | { kind: 'all' }
+    | { kind: 'all' | 'projects' | 'people' }
     | { kind: 'person'; id: string }
     | { kind: 'project'; id: string }
     | { kind: 'tag'; id: string };
 
 /** Returns the search params of a view. */
 export function viewParams(view: TaskView): Record<string, string> {
-    return view.kind === 'all' ? { view: 'all' } : { [view.kind]: view.id };
+    return 'id' in view ? { [view.kind]: view.id } : { view: view.kind };
 }
 
 /** Returns the link to a view. */
@@ -43,7 +43,11 @@ export function parseView(
     if (tag) {
         return { kind: 'tag', id: tag };
     }
-    return me.role === 'manager' || params.get('view') === 'all'
+    const list = params.get('view');
+    if (list === 'projects' || list === 'people') {
+        return { kind: list };
+    }
+    return me.role === 'manager' || list === 'all'
         ? { kind: 'all' }
         : { kind: 'person', id: me.username };
 }
@@ -53,6 +57,9 @@ export function isInView(task: TeamTask, view: TaskView): boolean {
     switch (view.kind) {
         case 'all':
             return true;
+        case 'projects':
+        case 'people':
+            return false;
         case 'person':
             return task.assignee === view.id;
         case 'project':

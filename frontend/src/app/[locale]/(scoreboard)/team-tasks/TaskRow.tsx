@@ -5,7 +5,6 @@ import {
     Checklist,
     ExpandLess,
     ExpandMore,
-    Flag,
     RadioButtonUnchecked,
     Repeat,
 } from '@mui/icons-material';
@@ -14,12 +13,14 @@ import { useState } from 'react';
 import { ProjectDot } from './projectColors';
 import { Subtasks } from './Subtasks';
 import { dueLabel, repeatLabel, TaskPlace } from './taskGroups';
+import { UrgentLabel } from './UrgentLabel';
 
 /** One task: a circle to finish it and its details, which open it. */
 export function TaskRow({
     task,
     place,
     today,
+    showAssignee,
     disabled,
     onSetDone,
     onSetSubtaskDone,
@@ -29,6 +30,8 @@ export function TaskRow({
     /** Where the task belongs, or undefined where the page already shows that. */
     place?: TaskPlace;
     today: string;
+    /** Whether to show who does it, which a page per person leaves out. */
+    showAssignee: boolean;
     /** Whether the task cannot be finished or reopened by the user. */
     disabled: boolean;
     onSetDone: (done: boolean) => void;
@@ -49,8 +52,8 @@ export function TaskRow({
                     checked={done}
                     disabled={disabled}
                     onChange={(e) => onSetDone(e.target.checked)}
-                    icon={<RadioButtonUnchecked />}
-                    checkedIcon={<CheckCircle />}
+                    icon={<RadioButtonUnchecked sx={{ fontSize: 26 }} />}
+                    checkedIcon={<CheckCircle sx={{ fontSize: 26 }} />}
                     color='success'
                     slotProps={{ input: { 'aria-label': `Finish ${task.title}` } }}
                     sx={{ ml: 0.5 }}
@@ -61,7 +64,7 @@ export function TaskRow({
                         flexGrow: 1,
                         minWidth: 0,
                         gap: 1.5,
-                        py: 1.25,
+                        py: { xs: 1.75, md: 1.25 },
                         pl: 0.5,
                         pr: 2,
                         textAlign: 'left',
@@ -72,19 +75,14 @@ export function TaskRow({
                         <Typography
                             sx={{
                                 overflowWrap: 'anywhere',
+                                fontWeight: 500,
+                                lineHeight: 1.35,
                                 ...(done && {
                                     textDecoration: 'line-through',
                                     color: 'text.secondary',
                                 }),
                             }}
                         >
-                            {task.urgent && !done && (
-                                <Flag
-                                    titleAccess='Urgent'
-                                    color='error'
-                                    sx={{ fontSize: 18, mr: 0.5, verticalAlign: 'text-bottom' }}
-                                />
-                            )}
                             {task.title}
                         </Typography>
                         <Stack
@@ -93,9 +91,12 @@ export function TaskRow({
                                 alignItems: 'center',
                                 flexWrap: 'wrap',
                                 columnGap: 1.5,
+                                rowGap: 0.25,
+                                mt: 0.5,
                                 color: 'text.secondary',
                             }}
                         >
+                            {task.urgent && !done && <UrgentLabel />}
                             {!done && task.dueDate && (
                                 <Typography
                                     variant='body2'
@@ -131,9 +132,15 @@ export function TaskRow({
                                 <Stack direction='row' sx={{ alignItems: 'center', gap: 0.75 }}>
                                     <ProjectDot color={place.project.color} size={8} />
                                     <Typography variant='body2'>
-                                        {[place.project.name, place.thread?.name]
-                                            .filter(Boolean)
-                                            .join(' › ')}
+                                        {place.project.name}
+                                        {place.thread && (
+                                            <Box
+                                                component='span'
+                                                sx={{ display: { xs: 'none', md: 'inline' } }}
+                                            >
+                                                {` › ${place.thread.name}`}
+                                            </Box>
+                                        )}
                                     </Typography>
                                 </Stack>
                             )}
@@ -148,23 +155,28 @@ export function TaskRow({
                             ))}
                         </Stack>
                     </Box>
-                    <Stack
-                        direction='row'
-                        sx={{ alignItems: 'center', gap: 1, flexShrink: 0, maxWidth: 140 }}
-                    >
-                        <Typography
-                            variant='body2'
-                            noWrap
-                            sx={{ color: 'text.secondary', display: { xs: 'none', sm: 'block' } }}
+                    {showAssignee && (
+                        <Stack
+                            direction='row'
+                            sx={{ alignItems: 'center', gap: 1, flexShrink: 0, maxWidth: 140 }}
                         >
-                            {task.assigneeName}
-                        </Typography>
-                        <Avatar
-                            username={task.assignee}
-                            displayName={task.assigneeName}
-                            size={28}
-                        />
-                    </Stack>
+                            <Typography
+                                variant='body2'
+                                noWrap
+                                sx={{
+                                    color: 'text.secondary',
+                                    display: { xs: 'none', sm: 'block' },
+                                }}
+                            >
+                                {task.assigneeName}
+                            </Typography>
+                            <Avatar
+                                username={task.assignee}
+                                displayName={task.assigneeName}
+                                size={28}
+                            />
+                        </Stack>
+                    )}
                 </ButtonBase>
                 {task.subtasks.length > 0 && (
                     <IconButton

@@ -5,20 +5,23 @@ import { ReactNode } from 'react';
 export function Section({
     name,
     count,
-    alert,
+    tone,
     empty,
     action,
+    plain,
     children,
 }: {
     name: string;
     /** How many things there are, if that is worth showing. */
     count?: number;
-    /** Whether the tasks need attention, which makes the heading red. */
-    alert?: boolean;
+    /** The color of the heading, for tasks that need attention. */
+    tone?: 'error' | 'warning';
     /** What to say when there are none. */
     empty?: string;
     /** A button next to the heading. */
     action?: ReactNode;
+    /** Whether what is under the heading has cards of its own. */
+    plain?: boolean;
     children: ReactNode;
 }) {
     return (
@@ -29,7 +32,7 @@ export function Section({
                     sx={{
                         fontWeight: 600,
                         overflowWrap: 'anywhere',
-                        color: alert ? 'error.main' : undefined,
+                        color: tone && `${tone}.main`,
                     }}
                 >
                     {name}
@@ -41,12 +44,16 @@ export function Section({
                 )}
                 {action && <Box sx={{ ml: 'auto' }}>{action}</Box>}
             </Stack>
-            <Paper variant='outlined' sx={{ overflow: 'hidden', borderRadius: 2 }}>
-                {children}
-                {count === 0 && empty && (
-                    <Typography sx={{ p: 2, color: 'text.secondary' }}>{empty}</Typography>
-                )}
-            </Paper>
+            {plain ? (
+                children
+            ) : (
+                <Paper variant='outlined' sx={{ overflow: 'hidden', borderRadius: 3 }}>
+                    {children}
+                    {count === 0 && empty && (
+                        <Typography sx={{ p: 2, color: 'text.secondary' }}>{empty}</Typography>
+                    )}
+                </Paper>
+            )}
         </Box>
     );
 }

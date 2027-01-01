@@ -5,19 +5,9 @@ import {
     TeamProject,
     TeamTask,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
-import { Add, ArrowDropDown, FormatListBulleted, Person, Tag } from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    ButtonBase,
-    Menu,
-    MenuItem,
-    Stack,
-    Typography,
-    useMediaQuery,
-    useTheme,
-} from '@mui/material';
-import { ReactNode, useState } from 'react';
+import { Add, FormatListBulleted, Person, Tag } from '@mui/icons-material';
+import { Box, ButtonBase, Stack, Typography } from '@mui/material';
+import { ReactNode } from 'react';
 import { ProjectDot } from './projectColors';
 import { countTags } from './taskGroups';
 import { TaskView, viewHref } from './taskView';
@@ -27,12 +17,12 @@ interface NavLink {
     view: TaskView;
     icon: ReactNode;
     label: string;
-    /** A second line, left out on phones. */
+    /** A second line. */
     detail?: string;
     count: number;
 }
 
-/** Links to every view. A list beside the tasks, or a row with menus above them on phones. */
+/** Links to every view, in a list beside the tasks. Phones have tabs instead. */
 export function ProjectNav({
     view,
     projects,
@@ -49,7 +39,6 @@ export function ProjectNav({
     /** Opens the form for a new project, for those who can add one. */
     onAddProject?: () => void;
 }) {
-    const isSmall = useMediaQuery(useTheme().breakpoints.down('md'));
     const open = tasks.filter((t) => t.status === 'open');
     const isSelected = (other: TaskView) => viewHref(view) === viewHref(other);
     const assigned = (id: string) => open.filter((t) => t.assignee === id).length;
@@ -68,9 +57,10 @@ export function ProjectNav({
             count: open.length,
         },
     ];
-    const groups: { name: string; links: NavLink[]; onAdd?: () => void }[] = [
+    const groups: { name: string; view?: TaskView; links: NavLink[]; onAdd?: () => void }[] = [
         {
             name: 'Projects',
+            view: { kind: 'projects' },
             links: projects.map((p) => ({
                 view: { kind: 'project', id: p.id },
                 icon: <ProjectDot color={p.color} />,
@@ -82,6 +72,7 @@ export function ProjectNav({
         },
         {
             name: 'People',
+            view: { kind: 'people' },
             links: members
                 .filter((m) => m.id !== username)
                 .map((m) => ({
@@ -103,35 +94,6 @@ export function ProjectNav({
     ];
     const shown = groups.filter((g) => g.links.length > 0 || g.onAdd);
 
-    if (isSmall) {
-        return (
-            <Stack
-                component='nav'
-                aria-label='Task lists'
-                direction='row'
-                sx={{ gap: 1, flexWrap: 'wrap' }}
-            >
-                {main.map((link) => (
-                    <Button
-                        key={link.label}
-                        component={Link}
-                        href={viewHref(link.view)}
-                        size='small'
-                        color={isSelected(link.view) ? 'primary' : 'inherit'}
-                        variant={isSelected(link.view) ? 'contained' : 'outlined'}
-                        aria-current={isSelected(link.view) ? 'page' : undefined}
-                        sx={pillStyle}
-                    >
-                        {link.label} {link.count > 0 && `(${link.count})`}
-                    </Button>
-                ))}
-                {shown.map((group) => (
-                    <NavMenu key={group.name} {...group} isSelected={isSelected} />
-                ))}
-            </Stack>
-        );
-    }
-
     return (
         <Stack
             component='nav'
@@ -141,14 +103,20 @@ export function ProjectNav({
             {main.map((link) => (
                 <NavItem key={link.label} {...link} selected={isSelected(link.view)} />
             ))}
-            {shown.map(({ name, links, onAdd }) => (
+            {shown.map(({ name, view: list, links, onAdd }) => (
                 <Stack key={name} sx={{ gap: 0.25 }}>
                     <Typography
                         variant='overline'
                         component='h2'
                         sx={{ mt: 2, px: 1.5, color: 'text.secondary' }}
                     >
-                        {name}
+                        {list ? (
+                            <Link href={viewHref(list)} color='inherit' underline='hover'>
+                                {name}
+                            </Link>
+                        ) : (
+                            name
+                        )}
                     </Typography>
                     {links.map((link) => (
                         <NavItem
@@ -170,8 +138,6 @@ export function ProjectNav({
         </Stack>
     );
 }
-
-const pillStyle = { borderRadius: 5, px: 1.5, textTransform: 'none' };
 
 const itemStyle = {
     gap: 1.5,
@@ -239,69 +205,5 @@ function NavItem({ view, icon, label, detail, count, selected }: NavLink & { sel
                 </Typography>
             )}
         </ButtonBase>
-    );
-}
-
-/** A button that opens a menu with the links of one group, for phones. */
-function NavMenu({
-    name,
-    links,
-    onAdd,
-    isSelected,
-}: {
-    name: string;
-    links: NavLink[];
-    onAdd?: () => void;
-    isSelected: (view: TaskView) => boolean;
-}) {
-    const [anchor, setAnchor] = useState<HTMLElement>();
-    const selected = links.find((l) => isSelected(l.view));
-    const close = () => setAnchor(undefined);
-
-    return (
-        <>
-            <Button
-                size='small'
-                color={selected ? 'primary' : 'inherit'}
-                variant={selected ? 'contained' : 'outlined'}
-                endIcon={<ArrowDropDown />}
-                onClick={(e) => setAnchor(e.currentTarget)}
-                sx={pillStyle}
-            >
-                {selected?.label ?? name}
-            </Button>
-            <Menu open={!!anchor} anchorEl={anchor} onClose={close}>
-                {links.map((link) => (
-                    <MenuItem
-                        key={viewHref(link.view)}
-                        component={Link}
-                        href={viewHref(link.view)}
-                        selected={isSelected(link.view)}
-                        onClick={close}
-                        sx={{ gap: 1.5, color: 'text.primary', textDecoration: 'none' }}
-                    >
-                        <NavIcon>{link.icon}</NavIcon>
-                        <Box sx={{ flexGrow: 1 }}>{link.label}</Box>
-                        <Typography variant='body2' sx={{ color: 'text.secondary', pl: 2 }}>
-                            {link.count || ''}
-                        </Typography>
-                    </MenuItem>
-                ))}
-                {onAdd && (
-                    <MenuItem
-                        onClick={() => {
-                            close();
-                            onAdd();
-                        }}
-                        sx={{ gap: 1.5 }}
-                    >
-                        <NavIcon>
-                            <Add fontSize='small' />
-                        </NavIcon>
-                        New project
-                    </MenuItem>
-                )}
-            </Menu>
-        </>
     );
 }

@@ -10,7 +10,6 @@ import {
     Alert,
     Autocomplete,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
@@ -21,6 +20,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useState } from 'react';
+import { FormDialog } from './FormDialog';
 
 const ROLE_NAMES: Record<TeamRole, string> = { manager: 'Manager', member: 'Member' };
 
@@ -46,7 +46,7 @@ export function TeamDialog({
     const onTeam = new Set(members.map((m) => m.id));
 
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth='sm'>
+        <FormDialog open onClose={onClose}>
             <DialogTitle>Team</DialogTitle>
             <DialogContent>
                 <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
@@ -126,6 +126,6 @@ export function TeamDialog({
             <DialogActions>
                 <Button onClick={onClose}>Done</Button>
             </DialogActions>
-        </Dialog>
+        </FormDialog>
     );
 }

@@ -117,12 +117,13 @@ async function open(
     username: string,
     role: 'manager' | 'member',
     data: Partial<ListTeamTasksResponse> = {},
+    heading = 'Tasks',
 ) {
     api.listTeamTasks.mockResolvedValue({
         data: { me: { username, role }, members, projects: [], tasks, ...data },
     });
     render(<TeamTasksPage />);
-    await screen.findByRole('heading', { name: 'Tasks' });
+    await screen.findByRole('heading', { level: 1, name: heading });
 }
 
 describe('TeamTasksPage', () => {
@@ -131,7 +132,10 @@ describe('TeamTasksPage', () => {
         url.set('');
         api.listProjectUpdates.mockResolvedValue({ data: { updates: [] } });
     });
-    afterEach(cleanup);
+    afterEach(() => {
+        cleanup();
+        vi.unstubAllGlobals();
+    });
 
     it('shows members their own tasks and nothing for managers', async () => {
         await open('ann', 'member');
@@ -319,6 +323,38 @@ describe('TeamTasksPage', () => {
         // Only their own can be deleted by someone who does not run the project.
         expect(screen.getByRole('button', { name: 'Delete update by ann' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Delete update by boss' })).toBeNull();
+    });
+
+    it('has tabs on phones that lead to the projects and each part of one', async () => {
+        vi.stubGlobal('scrollTo', vi.fn());
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query.includes('max-width'),
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+        }));
+        await open(
+            'ann',
+            'member',
+            { projects: [{ ...promo, details: 'Sell 100 spots' }] },
+            'My tasks',
+        );
+
+        const tabs = within(screen.getByRole('navigation'));
+        fireEvent.click(tabs.getByRole('link', { name: 'Projects' }));
+        expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('link', { name: /January promo/ }));
+
+        expect(screen.getAllByRole('button', { name: /Add task to/ })).toHaveLength(2);
+        expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
+        fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+        expect(screen.getByRole('region', { name: 'Details' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Add task to/ })).toBeNull();
+
+        fireEvent.click(tabs.getByRole('link', { name: 'People' }));
+        expect(screen.getByRole('link', { name: /Ann \(me\)/ })).toBeTruthy();
     });
 
     it('filters by tag and adds tags and subtasks', async () => {

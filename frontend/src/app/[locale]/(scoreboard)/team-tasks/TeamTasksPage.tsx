@@ -13,12 +13,12 @@ import {
     updateTeamProject,
     updateTeamTask,
 } from '@/api/teamTaskApi';
+import { Link } from '@/components/navigation/Link';
 import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
 import Avatar from '@/profile/Avatar';
 import {
     canFinishTask,
-    canRunProject,
     ListTeamTasksResponse,
     PROJECT_COLORS,
     TeamProject,
@@ -27,29 +27,35 @@ import {
     TeamTaskFields,
     teamToday,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
-import { Add, Edit, Group } from '@mui/icons-material';
-import { Alert, Box, Button, Container, Paper, Snackbar, Stack, Typography } from '@mui/material';
+import { Add, ArrowBack, Group } from '@mui/icons-material';
+import {
+    Alert,
+    Box,
+    Button,
+    Container,
+    Fab,
+    Paper,
+    Snackbar,
+    Stack,
+    Typography,
+} from '@mui/material';
 import { useEffect, useState } from 'react';
 import { errorMessage } from './errorMessage';
-import { LinkedText } from './LinkedText';
-import { ManagedProjects } from './ManagedProjects';
-import { ProjectDot } from './projectColors';
+import { PeopleList } from './PeopleList';
+import { PHONE_TABS_HEIGHT, PhoneTabs } from './PhoneTabs';
+import { ProjectCards } from './ProjectCards';
 import { ProjectDialog } from './ProjectDialog';
 import { ProjectNav } from './ProjectNav';
-import { ProjectUpdates } from './ProjectUpdates';
+import { ProjectPage } from './ProjectPage';
 import { Section } from './Section';
+import { TagChips } from './TagChips';
+import { TaskCounts } from './TaskCounts';
 import { TaskDialog } from './TaskDialog';
-import {
-    countTags,
-    finishedTasks,
-    groupByThread,
-    groupForPerson,
-    groupTasks,
-    placeOf,
-} from './taskGroups';
+import { countTags, finishedTasks, groupForPerson, groupTasks, placeOf } from './taskGroups';
 import { TaskRow } from './TaskRow';
-import { isInView, parseView, TaskView, viewParams } from './taskView';
+import { isInView, parseView, TaskView, viewHref, viewParams } from './taskView';
 import { TeamDialog } from './TeamDialog';
+import { useIsPhone } from './useIsPhone';
 
 /** The form that is open, if any. */
 type OpenDialog =
@@ -78,6 +84,15 @@ export function TeamTasksPage() {
             .then(({ data }) => setData(data))
             .catch((err: unknown) => setLoadError(errorMessage(err)));
     }, []);
+
+    // Each view starts at its top, as it would if it were a page of its own.
+    const isPhone = useIsPhone();
+    const viewKey = searchParams.toString();
+    useEffect(() => {
+        if (isPhone) {
+            window.scrollTo(0, 0);
+        }
+    }, [isPhone, viewKey]);
 
     if (loadError) {
         return (
@@ -228,7 +243,7 @@ export function TeamTasksPage() {
         save(async () => {
             await deleteTeamProject(existing.id);
             setData({ ...data, projects: projects.filter((p) => p.id !== existing.id) });
-            setView({ kind: 'all' });
+            setView({ kind: 'projects' });
             setDialog(undefined);
         });
 
@@ -241,6 +256,7 @@ export function TeamTasksPage() {
                     task={task}
                     place={project ? undefined : place}
                     today={today}
+                    showAssignee={view.kind !== 'person'}
                     disabled={saving || !canFinishTask(me, task, place.project)}
                     onSetDone={(isDone) => void onSetDone(task, isDone)}
                     onSetSubtaskDone={(id, isDone) => void onSetSubtaskDone(task, id, isDone)}
@@ -269,27 +285,50 @@ export function TeamTasksPage() {
     const personTasks = view.kind === 'person' ? groupForPerson(shown) : undefined;
     const managed = view.kind === 'person' ? projects.filter((p) => p.owner === view.id) : [];
     const groups = project || personTasks ? [] : groupTasks(shown, today);
-    const runsProject = !!project && canRunProject(me, project);
+    const isList = view.kind === 'projects' || view.kind === 'people';
+    const back: TaskView | undefined = project
+        ? { kind: 'projects' }
+        : view.kind === 'person' && view.id !== me.username
+          ? { kind: 'people' }
+          : undefined;
+    const teamButton = isManager && (
+        <Button color='inherit' startIcon={<Group />} onClick={() => openDialog({ kind: 'team' })}>
+            Team
+        </Button>
+    );
 
     return (
-        <Container maxWidth='lg' sx={{ py: { xs: 3, md: 5 } }}>
-            <Stack direction='row' sx={{ alignItems: 'center', gap: 1, mb: 3 }}>
-                <Typography variant='h4' component='h1' sx={{ flexGrow: 1 }}>
-                    Tasks
-                </Typography>
-                {isManager && (
+        <Container
+            maxWidth='lg'
+            sx={{
+                pt: { xs: 2, md: 5 },
+                // Keeps the last task clear of the tabs and the button over them.
+                pb: { xs: `${PHONE_TABS_HEIGHT + 88}px`, md: 5 },
+            }}
+        >
+            {isPhone ? (
+                back && (
                     <Button
+                        component={Link}
+                        href={viewHref(back)}
                         color='inherit'
-                        startIcon={<Group />}
-                        onClick={() => openDialog({ kind: 'team' })}
+                        startIcon={<ArrowBack />}
+                        sx={{ ml: -1, mb: 1, textTransform: 'none', color: 'text.secondary' }}
                     >
-                        Team
+                        {back.kind === 'projects' ? 'Projects' : 'People'}
                     </Button>
-                )}
-                <Button variant='contained' startIcon={<Add />} onClick={() => onNewTask()}>
-                    New task
-                </Button>
-            </Stack>
+                )
+            ) : (
+                <Stack direction='row' sx={{ alignItems: 'center', gap: 1, mb: 3 }}>
+                    <Typography variant='h4' component='h1' sx={{ flexGrow: 1 }}>
+                        Tasks
+                    </Typography>
+                    {teamButton}
+                    <Button variant='contained' startIcon={<Add />} onClick={() => onNewTask()}>
+                        New task
+                    </Button>
+                </Stack>
+            )}
 
             {error && !dialog && (
                 <Alert severity='error' onClose={() => setError('')} sx={{ mb: 2 }}>
@@ -298,153 +337,37 @@ export function TeamTasksPage() {
             )}
 
             <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: { xs: 2, md: 4 } }}>
-                <ProjectNav
-                    view={view}
-                    projects={projects}
-                    members={members}
-                    tasks={tasks}
-                    username={me.username}
-                    onAddProject={isManager ? onNewProject : undefined}
-                />
+                {!isPhone && (
+                    <ProjectNav
+                        view={view}
+                        projects={projects}
+                        members={members}
+                        tasks={tasks}
+                        username={me.username}
+                        onAddProject={isManager ? onNewProject : undefined}
+                    />
+                )}
 
                 <Box component='main' sx={{ flexGrow: 1, minWidth: 0 }}>
                     {project ? (
-                        <>
-                            <Stack
-                                direction='row'
-                                sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}
-                            >
-                                <ProjectDot color={project.color} size={14} />
-                                <Typography
-                                    variant='h5'
-                                    component='h2'
-                                    sx={{ overflowWrap: 'anywhere' }}
-                                >
-                                    {project.name}
-                                </Typography>
-                                <Stack
-                                    direction='row'
-                                    sx={{ alignItems: 'center', gap: 1, flexGrow: 1 }}
-                                >
-                                    <Avatar
-                                        username={project.owner}
-                                        displayName={project.ownerName}
-                                        size={26}
-                                    />
-                                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                                        {project.ownerName} is in charge
-                                    </Typography>
-                                </Stack>
-                                {runsProject && (
-                                    <Button
-                                        size='small'
-                                        startIcon={<Edit />}
-                                        onClick={onEditProject}
-                                    >
-                                        Edit project
-                                    </Button>
-                                )}
-                            </Stack>
-                            <Box
-                                sx={{
-                                    display: 'grid',
-                                    columnGap: 3,
-                                    gridTemplateColumns: {
-                                        xs: 'minmax(0, 1fr)',
-                                        lg: 'minmax(0, 1fr) 340px',
-                                    },
-                                }}
-                            >
-                                {/* Above the tasks on small screens and beside them on large ones. */}
-                                <Box sx={{ order: { lg: 1 } }}>
-                                    {(project.details || runsProject) && (
-                                        <Section
-                                            name='Details'
-                                            action={
-                                                runsProject &&
-                                                project.details && (
-                                                    <Button size='small' onClick={onEditProject}>
-                                                        Edit
-                                                    </Button>
-                                                )
-                                            }
-                                        >
-                                            {project.details ? (
-                                                <Box sx={{ p: 2 }}>
-                                                    <LinkedText text={project.details} />
-                                                </Box>
-                                            ) : (
-                                                <Button
-                                                    fullWidth
-                                                    startIcon={<Add />}
-                                                    onClick={onEditProject}
-                                                    sx={{ py: 1.5, textTransform: 'none' }}
-                                                >
-                                                    Add details or a vision
-                                                </Button>
-                                            )}
-                                        </Section>
-                                    )}
-                                    <ProjectUpdates key={project.id} project={project} me={me} />
-                                </Box>
-                                <div>
-                                    {groupByThread(project, shown).map(
-                                        ({ thread, tasks: list }) => (
-                                            <Section
-                                                key={thread?.id ?? ''}
-                                                name={
-                                                    thread?.name ??
-                                                    (project.threads.length ? 'General' : 'Tasks')
-                                                }
-                                                count={list.length}
-                                            >
-                                                {rows(list)}
-                                                <Button
-                                                    color='inherit'
-                                                    startIcon={<Add />}
-                                                    onClick={() => onNewTask(thread?.id)}
-                                                    sx={{
-                                                        width: 1,
-                                                        px: 2,
-                                                        py: 1,
-                                                        justifyContent: 'flex-start',
-                                                        color: 'text.secondary',
-                                                        textTransform: 'none',
-                                                        ...(list.length > 0 && {
-                                                            borderTop: 1,
-                                                            borderColor: 'divider',
-                                                            borderRadius: 0,
-                                                        }),
-                                                    }}
-                                                    aria-label={
-                                                        thread
-                                                            ? `Add task to ${thread.name}`
-                                                            : 'Add task'
-                                                    }
-                                                >
-                                                    Add task
-                                                </Button>
-                                            </Section>
-                                        ),
-                                    )}
-                                    {runsProject && (
-                                        <Button
-                                            startIcon={<Add />}
-                                            onClick={() =>
-                                                openDialog({
-                                                    kind: 'project',
-                                                    project,
-                                                    initial: project,
-                                                    addThread: true,
-                                                })
-                                            }
-                                        >
-                                            New thread
-                                        </Button>
-                                    )}
-                                </div>
-                            </Box>
-                        </>
+                        <ProjectPage
+                            key={project.id}
+                            project={project}
+                            tasks={shown}
+                            today={today}
+                            me={me}
+                            rows={rows}
+                            onNewTask={onNewTask}
+                            onEdit={onEditProject}
+                            onAddThread={() =>
+                                openDialog({
+                                    kind: 'project',
+                                    project,
+                                    initial: project,
+                                    addThread: true,
+                                })
+                            }
+                        />
                     ) : (
                         <>
                             <Stack
@@ -455,24 +378,50 @@ export function TeamTasksPage() {
                                     <Avatar
                                         username={view.id}
                                         displayName={viewTitle()}
-                                        size={34}
+                                        size={44}
                                     />
                                 )}
-                                <Typography
-                                    variant='h5'
-                                    component='h2'
-                                    sx={{ overflowWrap: 'anywhere' }}
-                                >
-                                    {viewTitle()}
-                                </Typography>
+                                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                                    <Typography
+                                        variant={isPhone ? 'h4' : 'h5'}
+                                        component={isPhone ? 'h1' : 'h2'}
+                                        sx={{
+                                            overflowWrap: 'anywhere',
+                                            fontWeight: isPhone ? 700 : undefined,
+                                        }}
+                                    >
+                                        {viewTitle()}
+                                    </Typography>
+                                    {!isList && <TaskCounts tasks={shown} today={today} />}
+                                </Box>
+                                {isPhone && view.kind === 'people' && teamButton}
                             </Stack>
+                            {isPhone && (view.kind === 'all' || view.kind === 'tag') && (
+                                <TagChips tags={countTags(tasks)} view={view} />
+                            )}
+                            {view.kind === 'projects' && (
+                                <ProjectCards
+                                    projects={projects}
+                                    tasks={tasks}
+                                    today={today}
+                                    onAdd={isManager ? onNewProject : undefined}
+                                />
+                            )}
+                            {view.kind === 'people' && (
+                                <PeopleList
+                                    members={members}
+                                    tasks={tasks}
+                                    today={today}
+                                    username={me.username}
+                                />
+                            )}
                             {personTasks && (
                                 <>
                                     {personTasks.urgent.length > 0 && (
                                         <Section
                                             name='Urgent'
                                             count={personTasks.urgent.length}
-                                            alert
+                                            tone='warning'
                                         >
                                             {rows(personTasks.urgent)}
                                         </Section>
@@ -499,8 +448,9 @@ export function TeamTasksPage() {
                                                     : 'Projects they manage'
                                             }
                                             count={managed.length}
+                                            plain
                                         >
-                                            <ManagedProjects
+                                            <ProjectCards
                                                 projects={managed}
                                                 tasks={tasks}
                                                 today={today}
@@ -509,8 +459,11 @@ export function TeamTasksPage() {
                                     )}
                                 </>
                             )}
-                            {!personTasks && groups.length === 0 && (
-                                <Paper variant='outlined' sx={{ p: 5, textAlign: 'center' }}>
+                            {!personTasks && !isList && groups.length === 0 && (
+                                <Paper
+                                    variant='outlined'
+                                    sx={{ p: 5, borderRadius: 3, textAlign: 'center' }}
+                                >
                                     <Typography sx={{ color: 'text.secondary' }}>
                                         Nothing to do.
                                     </Typography>
@@ -521,7 +474,13 @@ export function TeamTasksPage() {
                                     key={group.name}
                                     name={group.name}
                                     count={group.tasks.length}
-                                    alert={group.name === 'Urgent' || group.name === 'Overdue'}
+                                    tone={
+                                        group.name === 'Urgent'
+                                            ? 'warning'
+                                            : group.name === 'Overdue'
+                                              ? 'error'
+                                              : undefined
+                                    }
                                 >
                                     {rows(group.tasks)}
                                 </Section>
@@ -549,8 +508,28 @@ export function TeamTasksPage() {
                 </Box>
             </Stack>
 
+            {isPhone && (
+                <>
+                    <Fab
+                        color='primary'
+                        aria-label='New task'
+                        onClick={() => onNewTask()}
+                        sx={{
+                            position: 'fixed',
+                            right: 16,
+                            bottom: `calc(${PHONE_TABS_HEIGHT + 16}px + env(safe-area-inset-bottom))`,
+                        }}
+                    >
+                        <Add />
+                    </Fab>
+                    <PhoneTabs view={view} username={me.username} />
+                </>
+            )}
+
             {renderDialog()}
             <Snackbar
+                // Above the button for a new task on phones.
+                sx={{ bottom: { xs: PHONE_TABS_HEIGHT + 84, md: 24 } }}
                 open={!!finished}
                 autoHideDuration={6000}
                 onClose={(_, reason) => reason !== 'clickaway' && setFinished(undefined)}
@@ -576,6 +555,10 @@ export function TeamTasksPage() {
                     : (members.find((m) => m.id === view.id)?.displayName ?? view.id);
             case 'tag':
                 return `#${view.id}`;
+            case 'projects':
+                return 'Projects';
+            case 'people':
+                return 'People';
             default:
                 return 'All tasks';
         }

@@ -11,7 +11,6 @@ import {
     Alert,
     Button,
     ButtonBase,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
@@ -22,6 +21,7 @@ import {
     Typography,
 } from '@mui/material';
 import { SyntheticEvent, useState } from 'react';
+import { FormDialog } from './FormDialog';
 import { PROJECT_COLOR_CODES } from './projectColors';
 
 /** Adds a project or changes one: its name, color, threads and who is in charge. */
@@ -78,13 +78,7 @@ export function ProjectDialog({
     };
 
     return (
-        <Dialog
-            open
-            onClose={onClose}
-            fullWidth
-            maxWidth='sm'
-            slotProps={{ paper: { component: 'form', onSubmit } }}
-        >
+        <FormDialog open onClose={onClose} slotProps={{ paper: { component: 'form', onSubmit } }}>
             <DialogTitle>{project ? 'Edit project' : 'New project'}</DialogTitle>
             <DialogContent>
                 <Stack spacing={2.5} sx={{ pt: 1 }}>
@@ -208,7 +202,15 @@ export function ProjectDialog({
                     </div>
                 </Stack>
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2 }}>
+            <DialogActions
+                sx={{
+                    px: 3,
+                    pt: 1.5,
+                    pb: 'max(16px, env(safe-area-inset-bottom))',
+                    borderTop: { xs: 1, md: 0 },
+                    borderColor: { xs: 'divider' },
+                }}
+            >
                 {project && me.role === 'manager' && (
                     <Button
                         color='error'
@@ -224,6 +226,6 @@ export function ProjectDialog({
                     {project ? 'Save' : 'Add project'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </FormDialog>
     );
 }

@@ -17,7 +17,7 @@ import {
     TeamTaskFields,
     teamToday,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
-import { Add, Close, EventRepeat, Flag, OutlinedFlag, TaskAlt } from '@mui/icons-material';
+import { Add, Check, Close, EventRepeat, TaskAlt } from '@mui/icons-material';
 import {
     Alert,
     Autocomplete,
@@ -37,6 +37,7 @@ import {
     Typography,
 } from '@mui/material';
 import { SyntheticEvent, useState } from 'react';
+import { FormDialog } from './FormDialog';
 import { ProjectDot } from './projectColors';
 import { Subtasks } from './Subtasks';
 import { dueLabel, placeOf, repeatLabel } from './taskGroups';
@@ -198,13 +199,7 @@ export function TaskDialog({
     };
 
     return (
-        <Dialog
-            open
-            onClose={onClose}
-            fullWidth
-            maxWidth='sm'
-            slotProps={{ paper: { component: 'form', onSubmit } }}
-        >
+        <FormDialog open onClose={onClose} slotProps={{ paper: { component: 'form', onSubmit } }}>
             <DialogTitle>{task ? 'Edit task' : 'New task'}</DialogTitle>
             <DialogContent>
                 <Stack spacing={2.5} sx={{ pt: 1 }}>
@@ -219,9 +214,9 @@ export function TaskDialog({
                             slotProps={{ htmlInput: { maxLength: 200 } }}
                         />
                         <Chip
-                            icon={fields.urgent ? <Flag /> : <OutlinedFlag />}
+                            icon={fields.urgent ? <Check /> : undefined}
                             label='Urgent'
-                            color={fields.urgent ? 'error' : 'default'}
+                            color={fields.urgent ? 'warning' : 'default'}
                             variant={fields.urgent ? 'filled' : 'outlined'}
                             aria-pressed={fields.urgent}
                             onClick={() => setFields({ ...fields, urgent: !fields.urgent })}
@@ -477,7 +472,15 @@ export function TaskDialog({
                     />
                 </Stack>
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2 }}>
+            <DialogActions
+                sx={{
+                    px: 3,
+                    pt: 1.5,
+                    pb: 'max(16px, env(safe-area-inset-bottom))',
+                    borderTop: { xs: 1, md: 0 },
+                    borderColor: { xs: 'divider' },
+                }}
+            >
                 {task && (
                     <Button
                         color='error'
@@ -493,6 +496,6 @@ export function TaskDialog({
                     {task ? 'Save' : 'Add task'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </FormDialog>
     );
 }

@@ -38,6 +38,11 @@ export function groupTasks(tasks: TeamTask[], today: string): TaskGroup[] {
     return groups.filter((g) => g.tasks.length > 0);
 }
 
+/** Returns the open task to do first, if any. */
+export function nextTask(tasks: TeamTask[]): TeamTask | undefined {
+    return tasks.filter((t) => t.status === 'open').sort(byUrgency)[0];
+}
+
 /** The open tasks of one person. Each task is in one list only. */
 export interface PersonTasks {
     urgent: TeamTask[];
