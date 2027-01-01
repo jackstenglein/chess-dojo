@@ -10,7 +10,7 @@ export const TEAM_UPDATE_TYPE = 'UPDATE';
 export const TEAM_TIME_ZONE = 'America/New_York';
 
 /** The path of the team tasks page. */
-export const TEAM_TASKS_PATH = '/team-tasks';
+export const TEAM_TASKS_PATH = '/team';
 
 /** How many days a finished task is kept. */
 export const DONE_TASK_DAYS = 90;

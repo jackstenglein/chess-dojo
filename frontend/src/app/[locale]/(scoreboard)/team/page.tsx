@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { TeamTasksPage } from './TeamTasksPage';
 
 export const metadata: Metadata = {
-    title: 'Team Tasks | ChessDojo',
+    title: 'Team | ChessDojo',
     robots: { index: false },
 };
 

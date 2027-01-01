@@ -97,7 +97,7 @@ describe('task messages', () => {
     it('announces a new task on Discord and by email', async () => {
         await notifyAssigned(task({ title: 'Fix <b> & *stars*' }), boss);
         expect(posts()).toEqual([
-            '📌 <@42>: [Fix \\<b\\> & \\*stars\\*](https://dojo.test/team-tasks) (due Mon, Jan 4, every week), from Boss',
+            '📌 <@42>: [Fix \\<b\\> & \\*stars\\*](https://dojo.test/team) (due Mon, Jan 4, every week), from Boss',
         ]);
         expect(mocks.post.mock.calls[0][1].allowed_mentions).toEqual({ parse: ['users'] });
         const [{ Destination, Content }] = emails();
@@ -133,7 +133,7 @@ describe('task messages', () => {
         mocks.listTasks.mockResolvedValue([task(inPromo)]);
         await digest();
         expect(posts()[0]).toBe(
-            '📌 <@42>: [Post the reel](https://dojo.test/team-tasks) (due Mon, Jan 4) in January promo › Emails, from Boss',
+            '📌 <@42>: [Post the reel](https://dojo.test/team) (due Mon, Jan 4) in January promo › Emails, from Boss',
         );
         expect(posts()[1]).toBe('✅ Ann finished **Post the reel** in January promo › Emails');
         expect(posts()[2]).toContain('• Post the reel: <@42> in January promo › Emails');
@@ -155,9 +155,7 @@ describe('task messages', () => {
         } as const;
         await notifyUpdate(update, promo, boss);
         const [first, second, third] = posts()[0].split('\n');
-        expect(first).toBe(
-            '💬 Boss on **[January promo](https://dojo.test/team-tasks?project=p1)**',
-        );
+        expect(first).toBe('💬 Boss on **[January promo](https://dojo.test/team?project=p1)**');
         expect(second).toBe('> Emails are \\*out\\*');
         expect(third).toMatch(/^> x+…$/);
         expect(posts()[0].length).toBeLessThan(800);
@@ -193,7 +191,7 @@ describe('task messages', () => {
     it('tells the team and the person who is now in charge of a project', async () => {
         await notifyInCharge(promo, boss);
         expect(posts()).toEqual([
-            '📁 <@42> is in charge of **[January promo](https://dojo.test/team-tasks?project=p1)**',
+            '📁 <@42> is in charge of **[January promo](https://dojo.test/team?project=p1)**',
         ]);
         expect(emails()[0].Content.Simple.Subject.Data).toBe('You are in charge of January promo');
         await notifyInCharge(promo, ann);
@@ -212,7 +210,7 @@ describe('task messages', () => {
         await digest();
         expect(posts()).toEqual([
             [
-                '☀️ **[Tasks for Mon, Jan 4](https://dojo.test/team-tasks)**',
+                '☀️ **[Tasks for Mon, Jan 4](https://dojo.test/team)**',
                 '**Due today**',
                 '• Today: <@42>',
                 '**Overdue**',
