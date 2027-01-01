@@ -9,10 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     create,
     createProject,
+    createUpdate,
     list,
+    listProjectUpdates,
     remove,
     removeMember,
     removeProject,
+    removeUpdate,
     setDone,
     setMember,
     setSubtaskDone,
@@ -27,6 +30,7 @@ const mocks = vi.hoisted(() => ({
     notifyAssigned: vi.fn(),
     notifyFinished: vi.fn(),
     notifyInCharge: vi.fn(),
+    notifyUpdate: vi.fn(),
 }));
 
 vi.mock('../directoryService/database', () => ({
@@ -37,6 +41,7 @@ vi.mock('./notify', () => ({
     notifyAssigned: mocks.notifyAssigned,
     notifyFinished: mocks.notifyFinished,
     notifyInCharge: mocks.notifyInCharge,
+    notifyUpdate: mocks.notifyUpdate,
 }));
 
 const member = (id: string, role: TeamMember['role'] = 'member'): TeamMember => ({
@@ -74,6 +79,7 @@ const project = (fields: Partial<TeamProject> = {}): TeamProject => ({
     owner: 'ann',
     ownerName: 'ANN',
     color: 'blue',
+    details: '',
     threads: [{ id: 'emails', name: 'Emails' }],
     createdAt: '2027-01-01T00:00:00Z',
     createdBy: 'boss',
@@ -106,7 +112,10 @@ async function send(command: any) {
         }
         case 'QueryCommand': {
             const type = input.ExpressionAttributeValues[':type'].S;
-            const items = [...mocks.items.values()].filter((i) => i.type === type);
+            const prefix = input.ExpressionAttributeValues[':prefix']?.S ?? '';
+            const items = [...mocks.items.values()]
+                .filter((i) => i.type === type && i.id.startsWith(prefix))
+                .sort((a, b) => (a.id < b.id ? -1 : 1));
             return { Items: items.map((i) => marshall(i, { removeUndefinedValues: true })) };
         }
         case 'PutItemCommand':
@@ -143,6 +152,7 @@ describe('team tasks', () => {
         mocks.notifyAssigned.mockReset();
         mocks.notifyFinished.mockReset();
         mocks.notifyInCharge.mockReset();
+        mocks.notifyUpdate.mockReset();
         [member('boss', 'manager'), member('ann'), member('bob')].forEach(save);
     });
     afterEach(() => {
@@ -340,6 +350,43 @@ describe('team tasks', () => {
         expect((await call(removeProject, 'boss', undefined, id)).status).toBe(200);
         const { body } = await call(setDone, 'ann', { done: false }, { id: 't1' });
         expect(body.task).toMatchObject({ status: 'open', projectId: '', threadId: '' });
+    });
+
+    it('lets anyone on the team post updates, shown latest first', async () => {
+        save(project());
+        const id = { id: 'p1' };
+        expect((await call(createUpdate, 'stranger', { text: 'hi' }, id)).status).toBe(403);
+        expect((await call(createUpdate, 'bob', { text: '  ' }, id)).status).toBe(400);
+        expect((await call(createUpdate, 'bob', { text: 'hi' }, { id: 'gone' })).status).toBe(404);
+
+        const { body: first } = await call(createUpdate, 'bob', { text: 'Emails are out' }, id);
+        expect(first).toMatchObject({ author: 'bob', authorName: 'BOB', projectId: 'p1' });
+        expect(mocks.notifyUpdate).toHaveBeenCalledTimes(1);
+        vi.setSystemTime(new Date('2027-01-05T15:00:00Z'));
+        const { body: second } = await call(createUpdate, 'ann', { text: 'Thanks' }, id);
+        expect((await call(listProjectUpdates, 'bob', undefined, id)).body).toEqual({
+            updates: [second, first],
+        });
+        // The project list stays free of them.
+        expect((await call(list, 'bob')).body.projects).toHaveLength(1);
+    });
+
+    it('lets people delete their own updates and those on projects they run', async () => {
+        save(project());
+        save(project({ id: 'p2', owner: 'bob' }));
+        const post = async (username: string) =>
+            (await call(createUpdate, username, { text: 'x' }, { id: 'p1' })).body.id;
+        const byAnn = await post('ann');
+        const byBob = await post('bob');
+        const del = async (username: string, updateId: string, id = 'p1') =>
+            (await call(removeUpdate, username, undefined, { id, updateId })).status;
+        expect(await del('bob', byAnn)).toBe(403);
+        expect(await del('bob', byAnn, 'p2')).toBe(403);
+        expect(await del('ann', byBob)).toBe(200);
+        expect(await del('ann', byBob)).toBe(404);
+
+        await call(removeProject, 'boss', undefined, { id: 'p1' });
+        expect([...mocks.items.values()].filter((i) => i.type === 'UPDATE')).toEqual([]);
     });
 
     it('keeps people on the team while they are in charge of a project', async () => {

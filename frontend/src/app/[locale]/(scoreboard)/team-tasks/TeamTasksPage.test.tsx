@@ -19,6 +19,9 @@ const api = vi.hoisted(() => ({
     createTeamProject: vi.fn(),
     updateTeamProject: vi.fn(),
     deleteTeamProject: vi.fn(),
+    listProjectUpdates: vi.fn(),
+    createProjectUpdate: vi.fn(),
+    deleteProjectUpdate: vi.fn(),
     setTeamMember: vi.fn(),
     removeTeamMember: vi.fn(),
 }));
@@ -91,6 +94,7 @@ const promo: TeamProject = {
     owner: 'ann',
     ownerName: 'Ann',
     color: 'blue',
+    details: '',
     threads: [
         { id: 'emails', name: 'Emails' },
         { id: 'videos', name: 'Videos' },
@@ -125,6 +129,7 @@ describe('TeamTasksPage', () => {
     beforeEach(() => {
         Object.values(api).forEach((m) => m.mockReset());
         url.set('');
+        api.listProjectUpdates.mockResolvedValue({ data: { updates: [] } });
     });
     afterEach(cleanup);
 
@@ -225,6 +230,7 @@ describe('TeamTasksPage', () => {
             name: 'January promo',
             owner: 'boss',
             color: 'orange',
+            details: '',
             threads: [{ id: '', name: 'Emails' }],
         });
     });
@@ -280,6 +286,39 @@ describe('TeamTasksPage', () => {
         await screen.findByText('Ann is in charge');
         expect(url.get()).toBe('project=p1');
         expect(screen.getByText('Not hers')).toBeTruthy();
+    });
+
+    it('shows the details of a project and lets anyone post updates', async () => {
+        const details = 'Sell 100 spots. Plan: https://dojo.test/plan.';
+        const update = (id: string, author: string, text: string) => ({
+            type: 'UPDATE',
+            id,
+            projectId: 'p1',
+            text,
+            author,
+            authorName: author,
+            createdAt: '2027-01-01T12:00:00Z',
+        });
+        api.listProjectUpdates.mockResolvedValue({
+            data: { updates: [update('u1', 'boss', 'Banner is live')] },
+        });
+        api.createProjectUpdate.mockResolvedValue({ data: update('u2', 'ann', 'Emails sent') });
+        url.set('project=p1');
+        await open('ann', 'member', { projects: [{ ...promo, owner: 'boss', details }] });
+
+        const link = screen.getByRole<HTMLAnchorElement>('link', { name: /dojo.test/ });
+        expect(link.getAttribute('href')).toBe('https://dojo.test/plan');
+        expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+        await screen.findByText('Banner is live');
+
+        const box = screen.getByRole('textbox', { name: 'Share an update' });
+        fireEvent.change(box, { target: { value: 'Emails sent' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+        await screen.findByText('Emails sent', { selector: 'p' });
+        expect(api.createProjectUpdate).toHaveBeenCalledWith('p1', 'Emails sent');
+        // Only their own can be deleted by someone who does not run the project.
+        expect(screen.getByRole('button', { name: 'Delete update by ann' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Delete update by boss' })).toBeNull();
     });
 
     it('filters by tag and adds tags and subtasks', async () => {

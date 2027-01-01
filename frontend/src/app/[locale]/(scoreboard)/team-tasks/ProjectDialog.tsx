@@ -56,6 +56,7 @@ export function ProjectDialog({
         name: initial.name,
         owner: initial.owner,
         color: initial.color,
+        details: initial.details,
     });
     // Each row has a key of its own, as new threads have no id yet.
     const [threads, setThreads] = useState(() => [
@@ -130,6 +131,17 @@ export function ProjectDialog({
                             </ButtonBase>
                         ))}
                     </Stack>
+
+                    <TextField
+                        label='Details or vision (optional)'
+                        multiline
+                        minRows={3}
+                        maxRows={12}
+                        value={fields.details}
+                        onChange={(e) => setFields({ ...fields, details: e.target.value })}
+                        helperText='The goal, the plan, links: anything the team should know.'
+                        slotProps={{ htmlInput: { maxLength: 10000 } }}
+                    />
 
                     <div>
                         <Typography variant='subtitle1' component='h3' sx={{ fontWeight: 600 }}>

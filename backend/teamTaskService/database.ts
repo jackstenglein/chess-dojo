@@ -9,9 +9,11 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import {
+    ProjectUpdate,
     TEAM_MEMBER_TYPE,
     TEAM_PROJECT_TYPE,
     TEAM_TASK_TYPE,
+    TEAM_UPDATE_TYPE,
     TeamCaller,
     TeamMember,
     TeamProject,
@@ -23,17 +25,22 @@ import { dynamo, getUser } from '../directoryService/database';
 /** The name of the DynamoDB table containing the team and its tasks. */
 export const teamTasksTable = process.env.stage + '-team-tasks';
 
-/** Reads every item in one partition of the team tasks table. */
-async function queryPartition(type: string): Promise<Record<string, any>[]> {
+/** Reads every item of a type, or those whose id starts with the given prefix. */
+async function queryPartition(type: string, prefix = ''): Promise<Record<string, any>[]> {
     const items: Record<string, any>[] = [];
     let startKey: Record<string, any> | undefined = undefined;
     do {
         const output: QueryCommandOutput = await dynamo.send(
             new QueryCommand({
                 TableName: teamTasksTable,
-                KeyConditionExpression: '#type = :type',
+                KeyConditionExpression: prefix
+                    ? '#type = :type AND begins_with(id, :prefix)'
+                    : '#type = :type',
                 ExpressionAttributeNames: { '#type': 'type' },
-                ExpressionAttributeValues: { ':type': { S: type } },
+                ExpressionAttributeValues: {
+                    ':type': { S: type },
+                    ...(prefix && { ':prefix': { S: prefix } }),
+                },
                 ExclusiveStartKey: startKey,
             }),
         );
@@ -66,6 +73,27 @@ export async function listTasks(): Promise<TeamTask[]> {
 export async function listProjects(): Promise<TeamProject[]> {
     const projects = (await queryPartition(TEAM_PROJECT_TYPE)) as TeamProject[];
     return projects.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Returns what the ids of all updates of a project start with. */
+export const updatePrefix = (projectId: string) => `${projectId}_`;
+
+/** Fetches the updates of a project, latest first. */
+export async function listUpdates(projectId: string): Promise<ProjectUpdate[]> {
+    const updates = (await queryPartition(
+        TEAM_UPDATE_TYPE,
+        updatePrefix(projectId),
+    )) as ProjectUpdate[];
+    return updates.reverse();
+}
+
+/** Fetches an update, or throws a 404. */
+export async function requireUpdate(id: string): Promise<ProjectUpdate> {
+    const update = (await getItem(TEAM_UPDATE_TYPE, id)) as ProjectUpdate | undefined;
+    if (!update) {
+        throw new ApiError({ statusCode: 404, publicMessage: 'That update no longer exists' });
+    }
+    return update;
 }
 
 /** Fetches a project. Returns undefined for a task in no project or a deleted one. */
@@ -105,8 +133,8 @@ export async function requireTask(id: string): Promise<TeamTask> {
     return task;
 }
 
-/** Saves someone on the team, a project or a task. */
-export async function putItem(item: TeamMember | TeamProject | TeamTask) {
+/** Saves any item of the team tasks table. */
+export async function putItem(item: TeamMember | TeamProject | TeamTask | ProjectUpdate) {
     await dynamo.send(
         new PutItemCommand({
             TableName: teamTasksTable,
@@ -115,7 +143,7 @@ export async function putItem(item: TeamMember | TeamProject | TeamTask) {
     );
 }
 
-/** Deletes someone on the team, a project or a task. */
+/** Deletes any item of the team tasks table. */
 export async function deleteItem(type: string, id: string) {
     await dynamo.send(
         new DeleteItemCommand({ TableName: teamTasksTable, Key: marshall({ type, id }) }),

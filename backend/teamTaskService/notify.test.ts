@@ -1,6 +1,13 @@
 import { TeamProject, TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { digest, digestMessages, notifyAssigned, notifyFinished, notifyInCharge } from './notify';
+import {
+    digest,
+    digestMessages,
+    notifyAssigned,
+    notifyFinished,
+    notifyInCharge,
+    notifyUpdate,
+} from './notify';
 
 const mocks = vi.hoisted(() => ({
     ses: vi.fn(),
@@ -55,6 +62,7 @@ const promo: TeamProject = {
     owner: 'ann',
     ownerName: 'Ann',
     color: 'blue',
+    details: '',
     threads: [{ id: 'emails', name: 'Emails' }],
     createdAt: '',
     createdBy: 'boss',
@@ -132,6 +140,31 @@ describe('task messages', () => {
         expect(emails()[0].Content.Simple.Body.Text.Data).toContain(
             'Project: January promo › Emails',
         );
+    });
+
+    it('shares an update on Discord and with the person in charge', async () => {
+        const update = {
+            type: 'UPDATE',
+            id: 'p1_1_x',
+            projectId: 'p1',
+            text: `Emails are *out*\n${'x'.repeat(1000)}`,
+            author: 'boss',
+            authorName: 'Boss',
+            createdAt: '',
+        } as const;
+        await notifyUpdate(update, promo, boss);
+        const [first, second, third] = posts()[0].split('\n');
+        expect(first).toBe(
+            '💬 Boss on **[January promo](https://dojo.test/team-tasks?project=p1)**',
+        );
+        expect(second).toBe('> Emails are \\*out\\*');
+        expect(third).toMatch(/^> x+…$/);
+        expect(posts()[0].length).toBeLessThan(800);
+        expect(emails()[0].Destination.ToAddresses).toEqual(['ann@dojo.test']);
+        expect(emails()[0].Content.Simple.Body.Text.Data).toContain('x'.repeat(1000));
+
+        await notifyUpdate({ ...update, author: 'ann' }, promo, ann);
+        expect(emails()).toHaveLength(1);
     });
 
     it('makes urgent tasks stand out', async () => {

@@ -231,6 +231,7 @@ functions:
 
   deleteProject:
     handler: handlers.removeProject
+    timeout: 20
     events:
       - httpApi:
           path: /team-projects/{id}
@@ -243,6 +244,73 @@ functions:
         Action:
           - dynamodb:GetItem
           - dynamodb:Query
+          - dynamodb:DeleteItem
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  listProjectUpdates:
+    handler: handlers.listProjectUpdates
+    events:
+      - httpApi:
+          path: /team-projects/{id}/updates
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:Query
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  createUpdate:
+    handler: handlers.createUpdate
+    timeout: 20
+    environment: ${self:custom.notifyEnvironment}
+    events:
+      - httpApi:
+          path: /team-projects/{id}/updates
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - ses:SendEmail
+        Resource:
+          - arn:aws:ses:${aws:region}:${aws:accountId}:identity/chessdojo.club
+
+  deleteUpdate:
+    handler: handlers.removeUpdate
+    events:
+      - httpApi:
+          path: /team-projects/{id}/updates/{updateId}
+          method: delete
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
           - dynamodb:DeleteItem
         Resource: !GetAtt TeamTasksTable.Arn
       - Effect: Allow

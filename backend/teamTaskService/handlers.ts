@@ -8,14 +8,19 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import { marshall } from '@aws-sdk/util-dynamodb';
 import {
+    canDeleteUpdate,
     canEditTask,
     canFinishTask,
     canRunProject,
+    createProjectUpdateSchema,
     createTeamProjectSchema,
     createTeamTaskSchema,
     DONE_TASK_DAYS,
+    ListProjectUpdatesResponse,
     ListTeamTasksResponse,
     nextDueDate,
+    ProjectUpdate,
+    projectUpdateIdSchema,
     removeTeamMemberSchema,
     setSubtaskDoneSchema,
     setTeamMemberSchema,
@@ -24,6 +29,7 @@ import {
     TEAM_MEMBER_TYPE,
     TEAM_PROJECT_TYPE,
     TEAM_TASK_TYPE,
+    TEAM_UPDATE_TYPE,
     TeamCaller,
     TeamMember,
     TeamProject,
@@ -53,15 +59,18 @@ import {
     listMembers,
     listProjects,
     listTasks,
+    listUpdates,
     putItem,
     requireManager,
     requireMember,
     requireProject,
     requireTask,
     requireTeam,
+    requireUpdate,
     teamTasksTable,
+    updatePrefix,
 } from './database';
-import { notifyAssigned, notifyFinished, notifyInCharge } from './notify';
+import { notifyAssigned, notifyFinished, notifyInCharge, notifyUpdate } from './notify';
 
 /** Wraps a handler so that what it returns is the response and what it throws is an error. */
 function handle(
@@ -385,7 +394,53 @@ export const removeProject = handle(async (event, username) => {
         });
     }
     await deleteItem(TEAM_PROJECT_TYPE, id);
+    for (const update of await listUpdates(id)) {
+        await deleteItem(TEAM_UPDATE_TYPE, update.id);
+    }
     return { id };
+});
+
+/** Lists the updates of a project, latest first. */
+export const listProjectUpdates = handle(
+    async (event, username): Promise<ListProjectUpdatesResponse> => {
+        await requireTeam(username);
+        const { id } = parsePathParameters(event, teamProjectIdSchema);
+        return { updates: await listUpdates(id) };
+    },
+);
+
+/** Posts an update on a project. Anyone on the team can. */
+export const createUpdate = handle(async (event, username): Promise<ProjectUpdate> => {
+    const me = await requireTeam(username);
+    const { id, text } = parseEvent(event, createProjectUpdateSchema);
+    const project = await requireProject(id);
+
+    const now = new Date();
+    const update: ProjectUpdate = {
+        type: TEAM_UPDATE_TYPE,
+        id: `${updatePrefix(id)}${now.getTime()}_${uuidv4()}`,
+        projectId: id,
+        text,
+        author: username,
+        authorName: me.name,
+        createdAt: now.toISOString(),
+    };
+    await putItem(update);
+    await notifyUpdate(update, project, me);
+    return update;
+});
+
+/** Deletes an update. Only for who posted it and those who run the project. */
+export const removeUpdate = handle(async (event, username) => {
+    const me = await requireTeam(username);
+    const { id, updateId } = parsePathParameters(event, projectUpdateIdSchema);
+    const [project, update] = await Promise.all([requireProject(id), requireUpdate(updateId)]);
+    // Otherwise someone could name a project they run to delete an update on another one.
+    if (update.projectId !== id || !canDeleteUpdate(me, update, project)) {
+        throw forbidden('You can only delete your own updates');
+    }
+    await deleteItem(TEAM_UPDATE_TYPE, updateId);
+    return { id: updateId };
 });
 
 /** Adds someone to the team or changes their role. Managers only. */

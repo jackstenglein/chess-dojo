@@ -29,12 +29,15 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { Add, Edit, Group } from '@mui/icons-material';
 import { Alert, Box, Button, Container, Paper, Snackbar, Stack, Typography } from '@mui/material';
-import { AxiosError } from 'axios';
-import { ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { errorMessage } from './errorMessage';
+import { LinkedText } from './LinkedText';
 import { ManagedProjects } from './ManagedProjects';
 import { ProjectDot } from './projectColors';
 import { ProjectDialog } from './ProjectDialog';
 import { ProjectNav } from './ProjectNav';
+import { ProjectUpdates } from './ProjectUpdates';
+import { Section } from './Section';
 import { TaskDialog } from './TaskDialog';
 import {
     countTags,
@@ -47,12 +50,6 @@ import {
 import { TaskRow } from './TaskRow';
 import { isInView, parseView, TaskView, viewParams } from './taskView';
 import { TeamDialog } from './TeamDialog';
-
-/** Returns what to tell the user about a failed request. */
-function errorMessage(err: unknown): string {
-    const response = (err as AxiosError<{ message?: string }>).response;
-    return response?.data.message ?? 'Something went wrong. Please try again.';
-}
 
 /** The form that is open, if any. */
 type OpenDialog =
@@ -142,10 +139,14 @@ export function TeamTasksPage() {
                 color:
                     PROJECT_COLORS.find((c) => !used.has(c)) ??
                     PROJECT_COLORS[projects.length % PROJECT_COLORS.length],
+                details: '',
                 threads: [],
             },
         });
     };
+
+    const onEditProject = () =>
+        project && openDialog({ kind: 'project', project, initial: project });
 
     /** Runs a request, showing what went wrong if it fails. */
     const save = async (run: () => Promise<void>) => {
@@ -338,68 +339,111 @@ export function TeamTasksPage() {
                                     <Button
                                         size='small'
                                         startIcon={<Edit />}
-                                        onClick={() =>
-                                            openDialog({
-                                                kind: 'project',
-                                                project,
-                                                initial: project,
-                                            })
-                                        }
+                                        onClick={onEditProject}
                                     >
                                         Edit project
                                     </Button>
                                 )}
                             </Stack>
-                            {groupByThread(project, shown).map(({ thread, tasks: list }) => (
-                                <Section
-                                    key={thread?.id ?? ''}
-                                    name={
-                                        thread?.name ??
-                                        (project.threads.length ? 'General' : 'Tasks')
-                                    }
-                                    count={list.length}
-                                >
-                                    {rows(list)}
-                                    <Button
-                                        color='inherit'
-                                        startIcon={<Add />}
-                                        onClick={() => onNewTask(thread?.id)}
-                                        sx={{
-                                            width: 1,
-                                            px: 2,
-                                            py: 1,
-                                            justifyContent: 'flex-start',
-                                            color: 'text.secondary',
-                                            textTransform: 'none',
-                                            ...(list.length > 0 && {
-                                                borderTop: 1,
-                                                borderColor: 'divider',
-                                                borderRadius: 0,
-                                            }),
-                                        }}
-                                        aria-label={
-                                            thread ? `Add task to ${thread.name}` : 'Add task'
-                                        }
-                                    >
-                                        Add task
-                                    </Button>
-                                </Section>
-                            ))}
-                            {runsProject && (
-                                <Button
-                                    startIcon={<Add />}
-                                    onClick={() =>
-                                        openDialog({
-                                            kind: 'project',
-                                            project,
-                                            initial: project,
-                                            addThread: true,
-                                        })
-                                    }
-                                >
-                                    New thread
-                                </Button>
-                            )}
+                            <Box
+                                sx={{
+                                    display: 'grid',
+                                    columnGap: 3,
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0, 1fr)',
+                                        lg: 'minmax(0, 1fr) 340px',
+                                    },
+                                }}
+                            >
+                                {/* Above the tasks on small screens and beside them on large ones. */}
+                                <Box sx={{ order: { lg: 1 } }}>
+                                    {(project.details || runsProject) && (
+                                        <Section
+                                            name='Details'
+                                            action={
+                                                runsProject &&
+                                                project.details && (
+                                                    <Button size='small' onClick={onEditProject}>
+                                                        Edit
+                                                    </Button>
+                                                )
+                                            }
+                                        >
+                                            {project.details ? (
+                                                <Box sx={{ p: 2 }}>
+                                                    <LinkedText text={project.details} />
+                                                </Box>
+                                            ) : (
+                                                <Button
+                                                    fullWidth
+                                                    startIcon={<Add />}
+                                                    onClick={onEditProject}
+                                                    sx={{ py: 1.5, textTransform: 'none' }}
+                                                >
+                                                    Add details or a vision
+                                                </Button>
+                                            )}
+                                        </Section>
+                                    )}
+                                    <ProjectUpdates key={project.id} project={project} me={me} />
+                                </Box>
+                                <div>
+                                    {groupByThread(project, shown).map(
+                                        ({ thread, tasks: list }) => (
+                                            <Section
+                                                key={thread?.id ?? ''}
+                                                name={
+                                                    thread?.name ??
+                                                    (project.threads.length ? 'General' : 'Tasks')
+                                                }
+                                                count={list.length}
+                                            >
+                                                {rows(list)}
+                                                <Button
+                                                    color='inherit'
+                                                    startIcon={<Add />}
+                                                    onClick={() => onNewTask(thread?.id)}
+                                                    sx={{
+                                                        width: 1,
+                                                        px: 2,
+                                                        py: 1,
+                                                        justifyContent: 'flex-start',
+                                                        color: 'text.secondary',
+                                                        textTransform: 'none',
+                                                        ...(list.length > 0 && {
+                                                            borderTop: 1,
+                                                            borderColor: 'divider',
+                                                            borderRadius: 0,
+                                                        }),
+                                                    }}
+                                                    aria-label={
+                                                        thread
+                                                            ? `Add task to ${thread.name}`
+                                                            : 'Add task'
+                                                    }
+                                                >
+                                                    Add task
+                                                </Button>
+                                            </Section>
+                                        ),
+                                    )}
+                                    {runsProject && (
+                                        <Button
+                                            startIcon={<Add />}
+                                            onClick={() =>
+                                                openDialog({
+                                                    kind: 'project',
+                                                    project,
+                                                    initial: project,
+                                                    addThread: true,
+                                                })
+                                            }
+                                        >
+                                            New thread
+                                        </Button>
+                                    )}
+                                </div>
+                            </Box>
                         </>
                     ) : (
                         <>
@@ -605,49 +649,4 @@ export function TeamTasksPage() {
                 );
         }
     }
-}
-
-/** A heading and a card with the tasks under it. */
-function Section({
-    name,
-    count,
-    alert,
-    empty,
-    children,
-}: {
-    name: string;
-    count: number;
-    /** Whether the tasks need attention, which makes the heading red. */
-    alert?: boolean;
-    /** What to say when there are none. */
-    empty?: string;
-    children: ReactNode;
-}) {
-    return (
-        <Box component='section' aria-label={name} sx={{ mb: 3 }}>
-            <Stack direction='row' sx={{ alignItems: 'baseline', gap: 1, mb: 1 }}>
-                <Typography
-                    component='h3'
-                    sx={{
-                        fontWeight: 600,
-                        overflowWrap: 'anywhere',
-                        color: alert ? 'error.main' : undefined,
-                    }}
-                >
-                    {name}
-                </Typography>
-                {count > 0 && (
-                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                        {count}
-                    </Typography>
-                )}
-            </Stack>
-            <Paper variant='outlined' sx={{ overflow: 'hidden', borderRadius: 2 }}>
-                {children}
-                {count === 0 && empty && (
-                    <Typography sx={{ p: 2, color: 'text.secondary' }}>{empty}</Typography>
-                )}
-            </Paper>
-        </Box>
-    );
 }

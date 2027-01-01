@@ -2,6 +2,7 @@
 
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import {
+    ProjectUpdate,
     TASK_REPEAT_LABELS,
     TEAM_TASKS_PATH,
     TeamCaller,
@@ -18,6 +19,9 @@ const SENDER = 'ChessDojo <notifications@chessdojo.club>';
 
 /** The most characters Discord accepts in a message. */
 const DISCORD_MAX = 2000;
+
+/** How much of an update is posted on Discord. The rest is on the project page. */
+const UPDATE_MAX = 600;
 
 type Caller = TeamCaller & { name: string };
 
@@ -145,6 +149,36 @@ export async function notifyInCharge(project: TeamProject, by: Caller) {
                       ]
                     : []),
             ]);
+        })(),
+    ]);
+}
+
+/** Shows the team an update on a project, and emails it to the person in charge. */
+export async function notifyUpdate(update: ProjectUpdate, project: TeamProject, by: Caller) {
+    const text =
+        update.text.length > UPDATE_MAX
+            ? `${update.text.slice(0, UPDATE_MAX).trimEnd()}…`
+            : update.text;
+    // Each line on its own, as escaping joins lines.
+    const quote = text.split('\n').map((line) => `> ${escapeDiscord(line)}`);
+    await settle([
+        postToDiscord(
+            [
+                `💬 ${escapeDiscord(by.name)} on **[${escapeDiscord(project.name)}](${tasksUrl()}?project=${project.id})**`,
+                ...quote,
+            ].join('\n'),
+        ),
+        (async () => {
+            if (project.owner === by.username) {
+                return;
+            }
+            const { email } = await getContact(project.owner, project.ownerName);
+            if (email) {
+                await sendEmail(email, `Update on ${project.name}`, [
+                    `${by.name} posted an update on ${project.name}:`,
+                    update.text,
+                ]);
+            }
         })(),
     ]);
 }

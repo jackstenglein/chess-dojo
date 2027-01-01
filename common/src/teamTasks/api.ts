@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const TEAM_TASK_TYPE = 'TASK';
 export const TEAM_MEMBER_TYPE = 'MEMBER';
 export const TEAM_PROJECT_TYPE = 'PROJECT';
+export const TEAM_UPDATE_TYPE = 'UPDATE';
 
 /** The time zone that decides which day it is for the team. */
 export const TEAM_TIME_ZONE = 'America/New_York';
@@ -79,6 +80,8 @@ export const createTeamProjectSchema = z.object({
     /** The username of the person in charge. */
     owner: z.string().min(1),
     color: z.enum(PROJECT_COLORS).default('orange'),
+    /** What the project is about: its goal, vision and anything worth knowing. */
+    details: z.string().trim().max(10000).default(''),
     /** The threads in order. New ones have no id yet. */
     threads: z
         .array(z.object({ id: z.string().default(''), name: z.string().trim().min(1).max(100) }))
@@ -105,6 +108,39 @@ export interface TeamProject extends TeamProjectFields {
     createdAt: string;
     createdBy: string;
     updatedAt: string;
+}
+
+/** The longest update, in characters. */
+export const MAX_UPDATE_LENGTH = 5000;
+
+/** A request to post an update on a project, named by its id. */
+export const createProjectUpdateSchema = z.object({
+    id: z.string().min(1),
+    text: z.string().trim().min(1).max(MAX_UPDATE_LENGTH),
+});
+
+/** A request that only names an update of a project. */
+export const projectUpdateIdSchema = z.object({
+    id: z.string().min(1),
+    updateId: z.string().min(1),
+});
+
+/** An update that someone posted on a project. */
+export interface ProjectUpdate {
+    type: typeof TEAM_UPDATE_TYPE;
+    /** Starts with the id of the project and the time, so updates are saved in order. */
+    id: string;
+    projectId: string;
+    text: string;
+    /** The username of who posted it. */
+    author: string;
+    authorName: string;
+    createdAt: string;
+}
+
+/** The updates of a project, latest first. */
+export interface ListProjectUpdatesResponse {
+    updates: ProjectUpdate[];
 }
 
 /** The most subtasks and tags a task can have, and the longest tag. */
@@ -247,6 +283,15 @@ export interface SetTeamTaskDoneResponse {
  */
 export function canRunProject(me: TeamCaller, project?: Pick<TeamProject, 'owner'>): boolean {
     return me.role === 'manager' || project?.owner === me.username;
+}
+
+/** Returns whether the caller can delete the update: their own, or any on a project they run. */
+export function canDeleteUpdate(
+    me: TeamCaller,
+    update: Pick<ProjectUpdate, 'author'>,
+    project: Pick<TeamProject, 'owner'>,
+): boolean {
+    return update.author === me.username || canRunProject(me, project);
 }
 
 /**

@@ -1,5 +1,7 @@
 import {
+    ListProjectUpdatesResponse,
     ListTeamTasksResponse,
+    ProjectUpdate,
     SetTeamTaskDoneResponse,
     TeamMember,
     TeamProject,
@@ -87,6 +89,38 @@ export function deleteTeamProject(id: string): Promise<AxiosResponse<{ id: strin
     return axiosService.delete<{ id: string }>(projectPath(id), {
         functionName: 'deleteTeamProject',
     });
+}
+
+/** Lists the updates of a project, latest first. */
+export function listProjectUpdates(
+    projectId: string,
+): Promise<AxiosResponse<ListProjectUpdatesResponse>> {
+    return axiosService.get<ListProjectUpdatesResponse>(`${projectPath(projectId)}/updates`, {
+        functionName: 'listProjectUpdates',
+    });
+}
+
+/** Posts an update on a project. */
+export function createProjectUpdate(
+    projectId: string,
+    text: string,
+): Promise<AxiosResponse<ProjectUpdate>> {
+    return axiosService.post<ProjectUpdate>(
+        `${projectPath(projectId)}/updates`,
+        { text },
+        { functionName: 'createProjectUpdate' },
+    );
+}
+
+/** Deletes an update. Only for who posted it and those who run the project. */
+export function deleteProjectUpdate(
+    projectId: string,
+    updateId: string,
+): Promise<AxiosResponse<{ id: string }>> {
+    return axiosService.delete<{ id: string }>(
+        `${projectPath(projectId)}/updates/${encodeURIComponent(updateId)}`,
+        { functionName: 'deleteProjectUpdate' },
+    );
 }
 
 /** Adds someone to the team or changes their role. Managers only. */
