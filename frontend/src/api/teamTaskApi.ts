@@ -47,6 +47,19 @@ export function setTeamTaskDone(
     );
 }
 
+/** Ticks or unticks a subtask. */
+export function setSubtaskDone(
+    id: string,
+    subtaskId: string,
+    done: boolean,
+): Promise<AxiosResponse<TeamTask>> {
+    return axiosService.put<TeamTask>(
+        `${taskPath(id)}/subtasks/${encodeURIComponent(subtaskId)}`,
+        { done },
+        { functionName: 'setSubtaskDone' },
+    );
+}
+
 /** Deletes a task. */
 export function deleteTeamTask(id: string): Promise<AxiosResponse<{ id: string }>> {
     return axiosService.delete<{ id: string }>(taskPath(id), { functionName: 'deleteTeamTask' });

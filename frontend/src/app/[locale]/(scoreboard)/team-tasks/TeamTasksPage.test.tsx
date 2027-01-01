@@ -4,8 +4,9 @@ import {
     TeamTask,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dueLabel, groupByThread, groupTasks, repeatLabel } from './taskGroups';
+import { dueLabel, groupByThread, groupForPerson, groupTasks, repeatLabel } from './taskGroups';
 import { TeamTasksPage } from './TeamTasksPage';
 
 const api = vi.hoisted(() => ({
@@ -13,6 +14,7 @@ const api = vi.hoisted(() => ({
     createTeamTask: vi.fn(),
     updateTeamTask: vi.fn(),
     setTeamTaskDone: vi.fn(),
+    setSubtaskDone: vi.fn(),
     deleteTeamTask: vi.fn(),
     createTeamProject: vi.fn(),
     updateTeamProject: vi.fn(),
@@ -21,6 +23,42 @@ const api = vi.hoisted(() => ({
     removeTeamMember: vi.fn(),
 }));
 vi.mock('@/api/teamTaskApi', () => api);
+/** A stand-in for the address bar. */
+const url = vi.hoisted(() => {
+    let params = '';
+    const listeners = new Set<() => void>();
+    return {
+        get: () => params,
+        set: (next: string) => {
+            params = next;
+            listeners.forEach((l) => l());
+        },
+        subscribe: (l: () => void) => {
+            listeners.add(l);
+            return () => listeners.delete(l);
+        },
+    };
+});
+vi.mock('@/hooks/useNextSearchParams', () => ({
+    useNextSearchParams: () => ({
+        searchParams: new URLSearchParams(useSyncExternalStore(url.subscribe, url.get)),
+        setSearchParams: (p: Record<string, string>) => url.set(new URLSearchParams(p).toString()),
+    }),
+}));
+vi.mock('@/components/navigation/Link', () => ({
+    Link: ({ href, children, ...props }: React.ComponentProps<'a'>) => (
+        <a
+            href={href}
+            aria-label={props['aria-label']}
+            onClick={(e) => {
+                e.preventDefault();
+                url.set(href?.split('?')[1] ?? '');
+            }}
+        >
+            {children}
+        </a>
+    ),
+}));
 vi.mock('@/hooks/useMemberSearch', () => ({ useMemberSearch: () => [] }));
 vi.mock('@/profile/Avatar', () => ({ default: () => null }));
 vi.mock('@/loading/LoadingPage', () => ({ default: () => <div>loading</div> }));
@@ -36,6 +74,9 @@ const task = (fields: Partial<TeamTask>): TeamTask => ({
     repeat: 'none',
     projectId: '',
     threadId: '',
+    urgent: false,
+    tags: [],
+    subtasks: [],
     status: 'open',
     createdAt: '',
     createdBy: 'boss',
@@ -81,7 +122,10 @@ async function open(
 }
 
 describe('TeamTasksPage', () => {
-    beforeEach(() => Object.values(api).forEach((m) => m.mockReset()));
+    beforeEach(() => {
+        Object.values(api).forEach((m) => m.mockReset());
+        url.set('');
+    });
     afterEach(cleanup);
 
     it('shows members their own tasks and nothing for managers', async () => {
@@ -91,7 +135,7 @@ describe('TeamTasksPage', () => {
         expect(screen.queryByRole('button', { name: 'Team' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
 
-        fireEvent.click(screen.getByRole('button', { name: /All tasks/ }));
+        fireEvent.click(screen.getByRole('link', { name: /All tasks/ }));
         const other = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Finish Newsletter' });
         expect(other.disabled).toBe(true);
 
@@ -121,6 +165,9 @@ describe('TeamTasksPage', () => {
             repeat: 'none',
             projectId: '',
             threadId: '',
+            urgent: false,
+            tags: [],
+            subtasks: [],
         });
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
@@ -145,7 +192,8 @@ describe('TeamTasksPage', () => {
         api.createTeamTask.mockImplementation((fields: object) =>
             Promise.resolve({ data: task({ ...fields, id: 'new' }) }),
         );
-        fireEvent.click(screen.getByRole('button', { name: /January promo/ }));
+        const managed = within(screen.getByRole('region', { name: 'Projects I manage' }));
+        fireEvent.click(managed.getByRole('link', { name: /January promo/ }));
         expect(screen.getByText('Ann is in charge')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Add task to Videos' }));
         expect(screen.getByLabelText('Who')).toBeTruthy();
@@ -183,7 +231,7 @@ describe('TeamTasksPage', () => {
 
     it('keeps projects of others closed to members', async () => {
         await open('ann', 'member', { projects: [{ ...promo, owner: 'boss', ownerName: 'Boss' }] });
-        fireEvent.click(screen.getByRole('button', { name: /January promo/ }));
+        fireEvent.click(screen.getByRole('link', { name: /January promo/ }));
         expect(screen.queryByRole('button', { name: 'Edit project' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'New thread' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Add task to Emails' }));
@@ -206,6 +254,80 @@ describe('TeamTasksPage', () => {
         await waitFor(() => expect(screen.queryByText('Show finished (1)')).toBeNull());
         expect(api.setTeamTaskDone).toHaveBeenLastCalledWith('a', false);
         expect(screen.getAllByText('Reel')).toHaveLength(1);
+    });
+
+    it('gives each person a page with current, recurring and managed work', async () => {
+        await open('boss', 'manager', {
+            projects: [promo],
+            tasks: [
+                task({ id: 'a', title: 'Reel' }),
+                task({ id: 'b', title: 'Fire', urgent: true }),
+                task({ id: 'c', title: 'Digest', repeat: 'weekly', dueDate: '2999-01-01' }),
+                task({ id: 'd', title: 'Due now', repeat: 'daily', dueDate: '2020-01-01' }),
+                task({ id: 'e', title: 'Not hers', assignee: 'boss', projectId: 'p1' }),
+            ],
+        });
+        fireEvent.click(screen.getByRole('link', { name: /^Ann/ }));
+        await screen.findByRole('heading', { name: 'Ann' });
+        const section = (name: string) => within(screen.getByRole('region', { name }));
+        expect(section('Urgent').getByText('Fire')).toBeTruthy();
+        expect(section('Current tasks').getByText('Reel')).toBeTruthy();
+        expect(section('Recurring tasks').getByText('Due now')).toBeTruthy();
+        expect(section('Recurring tasks').getByText('Digest')).toBeTruthy();
+        expect(screen.queryByText('Not hers')).toBeNull();
+
+        fireEvent.click(section('Projects they manage').getByRole('link'));
+        await screen.findByText('Ann is in charge');
+        expect(url.get()).toBe('project=p1');
+        expect(screen.getByText('Not hers')).toBeTruthy();
+    });
+
+    it('filters by tag and adds tags and subtasks', async () => {
+        await open('boss', 'manager', {
+            tasks: [
+                task({ id: 'a', title: 'Reel', tags: ['video'] }),
+                task({ id: 'b', title: 'Mail' }),
+            ],
+        });
+        api.createTeamTask.mockResolvedValue({
+            data: task({ id: 'new', title: 'Cut', tags: ['video'] }),
+        });
+        fireEvent.click(screen.getByRole('link', { name: /^video/ }));
+        await screen.findByRole('heading', { name: '#video' });
+        expect(screen.queryByText('Mail')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+        const title = screen.getByLabelText('What needs to be done?');
+        fireEvent.change(title, { target: { value: 'Cut' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Urgent' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add subtask' }));
+        const first = screen.getByRole('textbox', { name: 'Subtask 1' });
+        fireEvent.change(first, { target: { value: 'Trim' } });
+        fireEvent.keyDown(first, { key: 'Enter' });
+        expect(screen.getByRole('textbox', { name: 'Subtask 2' })).toBeTruthy();
+        expect(api.createTeamTask).not.toHaveBeenCalled();
+        // A tag that was typed without Enter counts too.
+        fireEvent.change(screen.getByLabelText('Tags (optional)'), { target: { value: '#Reels' } });
+        fireEvent.submit(title);
+        await screen.findByText('Cut');
+        expect(api.createTeamTask.mock.calls[0][0]).toMatchObject({
+            urgent: true,
+            tags: ['video', 'reels'],
+            subtasks: [{ id: '', title: 'Trim', done: false }],
+        });
+    });
+
+    it('ticks a subtask from the list', async () => {
+        const reel = task({ title: 'Reel', subtasks: [{ id: 's', title: 'Trim', done: false }] });
+        await open('ann', 'member', { tasks: [reel] });
+        api.setSubtaskDone.mockResolvedValue({
+            data: { ...reel, subtasks: [{ id: 's', title: 'Trim', done: true }] },
+        });
+        expect(screen.getByText('0/1')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Show subtasks of Reel' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Trim' }));
+        await screen.findByText('1/1');
+        expect(api.setSubtaskDone).toHaveBeenCalledWith('t1', 's', true);
     });
 
     it('shows why someone cannot leave the team', async () => {
@@ -236,6 +358,22 @@ describe('TeamTasksPage', () => {
 });
 
 describe('task groups', () => {
+    it('puts each task of a person in one list', () => {
+        const due = (id: string, fields: Partial<TeamTask>) => task({ id, title: id, ...fields });
+        const { urgent, current, recurring } = groupForPerson([
+            due('later', { repeat: 'weekly', dueDate: '2027-01-05' }),
+            due('today', { repeat: 'weekly', dueDate: '2027-01-04' }),
+            due('undated', {}),
+            due('urgent', { urgent: true, repeat: 'weekly', dueDate: '2027-01-05' }),
+            due('done', { status: 'done' }),
+        ]);
+        expect([urgent, current, recurring].map((l) => l.map((t) => t.id))).toEqual([
+            ['urgent'],
+            ['undated'],
+            ['today', 'later'],
+        ]);
+    });
+
     it('sorts open tasks by when they are due', () => {
         const due = (id: string, dueDate: string) => task({ id, title: id, dueDate });
         const groups = groupTasks(
@@ -243,12 +381,14 @@ describe('task groups', () => {
                 due('later', '2027-02-01'),
                 due('none', ''),
                 due('soon', '2027-01-05'),
+                { ...due('fire', '2027-03-01'), urgent: true },
                 due('late', '2027-01-03'),
                 { ...due('done', '2027-01-04'), status: 'done' },
             ],
             '2027-01-04',
         );
         expect(groups.map((g) => [g.name, g.tasks.map((t) => t.id)])).toEqual([
+            ['Urgent', ['fire']],
             ['Overdue', ['late']],
             ['Upcoming', ['soon', 'later']],
             ['No due date', ['none']],

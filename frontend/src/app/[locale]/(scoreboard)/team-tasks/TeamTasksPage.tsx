@@ -7,11 +7,13 @@ import {
     deleteTeamTask,
     listTeamTasks,
     removeTeamMember,
+    setSubtaskDone,
     setTeamMember,
     setTeamTaskDone,
     updateTeamProject,
     updateTeamTask,
 } from '@/api/teamTaskApi';
+import { useNextSearchParams } from '@/hooks/useNextSearchParams';
 import LoadingPage from '@/loading/LoadingPage';
 import Avatar from '@/profile/Avatar';
 import {
@@ -26,26 +28,24 @@ import {
     teamToday,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { Add, Edit, Group } from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Container,
-    MenuItem,
-    Paper,
-    Snackbar,
-    Stack,
-    TextField,
-    Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Container, Paper, Snackbar, Stack, Typography } from '@mui/material';
 import { AxiosError } from 'axios';
 import { ReactNode, useEffect, useState } from 'react';
+import { ManagedProjects } from './ManagedProjects';
 import { ProjectDot } from './projectColors';
 import { ProjectDialog } from './ProjectDialog';
-import { ProjectNav, TaskView } from './ProjectNav';
+import { ProjectNav } from './ProjectNav';
 import { TaskDialog } from './TaskDialog';
-import { finishedTasks, groupByThread, groupTasks, placeOf } from './taskGroups';
+import {
+    countTags,
+    finishedTasks,
+    groupByThread,
+    groupForPerson,
+    groupTasks,
+    placeOf,
+} from './taskGroups';
 import { TaskRow } from './TaskRow';
+import { isInView, parseView, TaskView, viewParams } from './taskView';
 import { TeamDialog } from './TeamDialog';
 
 /** Returns what to tell the user about a failed request. */
@@ -71,18 +71,14 @@ export function TeamTasksPage() {
     const [loadError, setLoadError] = useState('');
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
-    const [view, setView] = useState<TaskView>({ kind: 'mine' });
-    const [person, setPerson] = useState('');
+    const { searchParams, setSearchParams } = useNextSearchParams();
     const [dialog, setDialog] = useState<OpenDialog>();
     const [showFinished, setShowFinished] = useState(false);
     const [finished, setFinished] = useState<TeamTask>();
 
     useEffect(() => {
         listTeamTasks()
-            .then(({ data }) => {
-                setData(data);
-                setView({ kind: data.me.role === 'manager' ? 'all' : 'mine' });
-            })
+            .then(({ data }) => setData(data))
             .catch((err: unknown) => setLoadError(errorMessage(err)));
     }, []);
 
@@ -100,17 +96,10 @@ export function TeamTasksPage() {
     const { me, members, projects, tasks } = data;
     const isManager = me.role === 'manager';
     const today = teamToday();
+    const view = parseView(searchParams, data);
+    const setView = (next: TaskView) => setSearchParams(viewParams(next));
     const project = view.kind === 'project' ? projects.find((p) => p.id === view.id) : undefined;
-    const shown = tasks.filter((t) => {
-        switch (view.kind) {
-            case 'mine':
-                return t.assignee === me.username;
-            case 'all':
-                return !person || t.assignee === person;
-            case 'project':
-                return t.projectId === view.id;
-        }
-    });
+    const shown = tasks.filter((t) => isInView(t, view));
     const done = finishedTasks(shown);
 
     const openDialog = (next: OpenDialog | undefined) => {
@@ -127,12 +116,17 @@ export function TeamTasksPage() {
                 title: '',
                 notes: '',
                 assignee:
-                    (view.kind === 'all' && isManager && person) ||
+                    (view.kind === 'person' &&
+                        isManager &&
+                        members.find((m) => m.id === view.id)?.id) ||
                     (onTeam ? me.username : (project?.owner ?? members[0]?.id ?? '')),
                 dueDate: '',
                 repeat: 'none',
                 projectId: project?.id ?? '',
                 threadId,
+                urgent: false,
+                tags: view.kind === 'tag' ? [view.id] : [],
+                subtasks: [],
             },
         });
     };
@@ -186,18 +180,12 @@ export function TeamTasksPage() {
             applyTasks([saved]);
             setDialog(undefined);
             // Shows a new task that would otherwise seem to have disappeared.
-            if (!task && view.kind === 'project' && saved.projectId !== view.id) {
+            if (!task && !isInView(saved, view)) {
                 setView(
                     saved.projectId
                         ? { kind: 'project', id: saved.projectId }
-                        : { kind: saved.assignee === me.username ? 'mine' : 'all' },
+                        : { kind: 'person', id: saved.assignee },
                 );
-                setPerson('');
-            } else if (!task && view.kind === 'mine' && saved.assignee !== me.username) {
-                setView({ kind: 'all' });
-                setPerson('');
-            } else if (!task && saved.assignee !== person) {
-                setPerson('');
             }
         });
 
@@ -213,6 +201,11 @@ export function TeamTasksPage() {
             const { data: result } = await setTeamTaskDone(task.id, isDone);
             applyTasks(result.next ? [result.task, result.next] : [result.task], result.removedId);
             setFinished(isDone ? result.task : undefined);
+        });
+
+    const onSetSubtaskDone = (task: TeamTask, subtaskId: string, isDone: boolean) =>
+        save(async () => {
+            applyTasks([(await setSubtaskDone(task.id, subtaskId, isDone)).data]);
         });
 
     const onSaveProject = (fields: TeamProjectFields, existing?: TeamProject) =>
@@ -249,6 +242,7 @@ export function TeamTasksPage() {
                     today={today}
                     disabled={saving || !canFinishTask(me, task, place.project)}
                     onSetDone={(isDone) => void onSetDone(task, isDone)}
+                    onSetSubtaskDone={(id, isDone) => void onSetSubtaskDone(task, id, isDone)}
                     onOpen={() => openDialog({ kind: 'task', task, initial: task })}
                 />
             );
@@ -271,7 +265,9 @@ export function TeamTasksPage() {
         );
     }
 
-    const groups = project ? [] : groupTasks(shown, today);
+    const personTasks = view.kind === 'person' ? groupForPerson(shown) : undefined;
+    const managed = view.kind === 'person' ? projects.filter((p) => p.owner === view.id) : [];
+    const groups = project || personTasks ? [] : groupTasks(shown, today);
     const runsProject = !!project && canRunProject(me, project);
 
     return (
@@ -304,12 +300,9 @@ export function TeamTasksPage() {
                 <ProjectNav
                     view={view}
                     projects={projects}
+                    members={members}
                     tasks={tasks}
                     username={me.username}
-                    onChange={(next) => {
-                        setView(next);
-                        setShowFinished(false);
-                    }}
                     onAddProject={isManager ? onNewProject : undefined}
                 />
 
@@ -412,33 +405,67 @@ export function TeamTasksPage() {
                         <>
                             <Stack
                                 direction='row'
-                                sx={{ alignItems: 'center', gap: 2, mb: 2, minHeight: 40 }}
+                                sx={{ alignItems: 'center', gap: 1.5, mb: 2, minHeight: 40 }}
                             >
-                                <Typography variant='h5' component='h2' sx={{ flexGrow: 1 }}>
-                                    {view.kind === 'mine' ? 'My tasks' : 'All tasks'}
-                                </Typography>
-                                {view.kind === 'all' && (
-                                    <TextField
-                                        select
-                                        size='small'
-                                        value={person}
-                                        onChange={(e) => setPerson(e.target.value)}
-                                        slotProps={{
-                                            select: { displayEmpty: true },
-                                            htmlInput: { 'aria-label': 'Whose tasks' },
-                                        }}
-                                        sx={{ minWidth: 140 }}
-                                    >
-                                        <MenuItem value=''>Everyone</MenuItem>
-                                        {members.map((m) => (
-                                            <MenuItem key={m.id} value={m.id}>
-                                                {m.displayName}
-                                            </MenuItem>
-                                        ))}
-                                    </TextField>
+                                {view.kind === 'person' && view.id !== me.username && (
+                                    <Avatar
+                                        username={view.id}
+                                        displayName={viewTitle()}
+                                        size={34}
+                                    />
                                 )}
+                                <Typography
+                                    variant='h5'
+                                    component='h2'
+                                    sx={{ overflowWrap: 'anywhere' }}
+                                >
+                                    {viewTitle()}
+                                </Typography>
                             </Stack>
-                            {groups.length === 0 && (
+                            {personTasks && (
+                                <>
+                                    {personTasks.urgent.length > 0 && (
+                                        <Section
+                                            name='Urgent'
+                                            count={personTasks.urgent.length}
+                                            alert
+                                        >
+                                            {rows(personTasks.urgent)}
+                                        </Section>
+                                    )}
+                                    <Section
+                                        name='Current tasks'
+                                        count={personTasks.current.length}
+                                        empty='Nothing to do right now.'
+                                    >
+                                        {rows(personTasks.current)}
+                                    </Section>
+                                    <Section
+                                        name='Recurring tasks'
+                                        count={personTasks.recurring.length}
+                                        empty='No recurring tasks.'
+                                    >
+                                        {rows(personTasks.recurring)}
+                                    </Section>
+                                    {managed.length > 0 && (
+                                        <Section
+                                            name={
+                                                view.kind === 'person' && view.id === me.username
+                                                    ? 'Projects I manage'
+                                                    : 'Projects they manage'
+                                            }
+                                            count={managed.length}
+                                        >
+                                            <ManagedProjects
+                                                projects={managed}
+                                                tasks={tasks}
+                                                today={today}
+                                            />
+                                        </Section>
+                                    )}
+                                </>
+                            )}
+                            {!personTasks && groups.length === 0 && (
                                 <Paper variant='outlined' sx={{ p: 5, textAlign: 'center' }}>
                                     <Typography sx={{ color: 'text.secondary' }}>
                                         Nothing to do.
@@ -450,7 +477,7 @@ export function TeamTasksPage() {
                                     key={group.name}
                                     name={group.name}
                                     count={group.tasks.length}
-                                    late={group.name === 'Overdue'}
+                                    alert={group.name === 'Urgent' || group.name === 'Overdue'}
                                 >
                                     {rows(group.tasks)}
                                 </Section>
@@ -497,6 +524,19 @@ export function TeamTasksPage() {
         </Container>
     );
 
+    function viewTitle(): string {
+        switch (view.kind) {
+            case 'person':
+                return view.id === me.username
+                    ? 'My tasks'
+                    : (members.find((m) => m.id === view.id)?.displayName ?? view.id);
+            case 'tag':
+                return `#${view.id}`;
+            default:
+                return 'All tasks';
+        }
+    }
+
     function renderDialog() {
         if (!data || !dialog) {
             return null;
@@ -504,13 +544,20 @@ export function TeamTasksPage() {
         const shared = { me, members, saving, error, onClose: () => openDialog(undefined) };
         switch (dialog.kind) {
             case 'task': {
-                const { task, initial } = dialog;
+                const { initial } = dialog;
+                // The latest version, as its subtasks can be ticked while it is open.
+                const task =
+                    dialog.task && (tasks.find((t) => t.id === dialog.task?.id) ?? dialog.task);
                 return (
                     <TaskDialog
                         {...shared}
                         task={task}
                         initial={initial}
                         projects={projects}
+                        tags={countTags(tasks).map(({ tag }) => tag)}
+                        onSetSubtaskDone={(id, isDone) =>
+                            task && void onSetSubtaskDone(task, id, isDone)
+                        }
                         onSave={(fields) => void onSaveTask(fields, task)}
                         onDelete={() => task && void onDeleteTask(task)}
                     />
@@ -552,7 +599,6 @@ export function TeamTasksPage() {
                                     ...data,
                                     members: members.filter((m) => m.id !== member.id),
                                 });
-                                setPerson((prev) => (prev === member.id ? '' : prev));
                             })
                         }
                     />
@@ -565,13 +611,16 @@ export function TeamTasksPage() {
 function Section({
     name,
     count,
-    late,
+    alert,
+    empty,
     children,
 }: {
     name: string;
     count: number;
-    /** Whether the tasks are overdue, which makes the heading red. */
-    late?: boolean;
+    /** Whether the tasks need attention, which makes the heading red. */
+    alert?: boolean;
+    /** What to say when there are none. */
+    empty?: string;
     children: ReactNode;
 }) {
     return (
@@ -582,7 +631,7 @@ function Section({
                     sx={{
                         fontWeight: 600,
                         overflowWrap: 'anywhere',
-                        color: late ? 'error.main' : undefined,
+                        color: alert ? 'error.main' : undefined,
                     }}
                 >
                     {name}
@@ -595,6 +644,9 @@ function Section({
             </Stack>
             <Paper variant='outlined' sx={{ overflow: 'hidden', borderRadius: 2 }}>
                 {children}
+                {count === 0 && empty && (
+                    <Typography sx={{ p: 2, color: 'text.secondary' }}>{empty}</Typography>
+                )}
             </Paper>
         </Box>
     );

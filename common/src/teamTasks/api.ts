@@ -107,6 +107,23 @@ export interface TeamProject extends TeamProjectFields {
     updatedAt: string;
 }
 
+/** The most subtasks and tags a task can have, and the longest tag. */
+export const MAX_SUBTASKS = 50;
+export const MAX_TAGS = 10;
+export const MAX_TAG_LENGTH = 30;
+
+/** A step of a task, with its own checkbox. */
+export interface Subtask {
+    id: string;
+    title: string;
+    done: boolean;
+}
+
+/** Returns a tag as it is saved, so "#Video" and "video" are the same one. */
+export function normalizeTag(tag: string): string {
+    return tag.trim().replace(/^#+/, '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 const taskFieldsObject = z.object({
     title: z.string().trim().min(1).max(200),
     notes: z.string().trim().max(5000).default(''),
@@ -119,6 +136,24 @@ const taskFieldsObject = z.object({
     projectId: z.string().default(''),
     /** The thread of the project the task is in. Empty if it is in none. */
     threadId: z.string().default(''),
+    /** Whether the task goes above all others. */
+    urgent: z.boolean().default(false),
+    tags: z
+        .array(z.string().transform(normalizeTag).pipe(z.string().min(1).max(MAX_TAG_LENGTH)))
+        .max(MAX_TAGS)
+        .default([])
+        .transform((tags) => [...new Set(tags)]),
+    /** The steps of the task in order. New ones have no id yet. */
+    subtasks: z
+        .array(
+            z.object({
+                id: z.string().default(''),
+                title: z.string().trim().min(1).max(200),
+                done: z.boolean().default(false),
+            }),
+        )
+        .max(MAX_SUBTASKS)
+        .default([]),
 });
 
 const repeatNeedsDueDate = {
@@ -140,6 +175,13 @@ export const updateTeamTaskSchema = taskFieldsObject
 
 /** A request to finish or reopen a task. */
 export const setTeamTaskDoneSchema = z.object({ id: z.string().min(1), done: z.boolean() });
+
+/** A request to tick or untick a subtask. */
+export const setSubtaskDoneSchema = z.object({
+    id: z.string().min(1),
+    subtaskId: z.string().min(1),
+    done: z.boolean(),
+});
 
 /** A request that only names a task. */
 export const teamTaskIdSchema = z.object({ id: z.string().min(1) });

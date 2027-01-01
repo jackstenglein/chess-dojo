@@ -61,6 +61,15 @@ describe('roles', () => {
 });
 
 describe('createTeamTaskSchema', () => {
+    it('treats tags that differ only in # and case as one', () => {
+        const tags = ['#Video', 'video', ' social  media '];
+        const task = createTeamTaskSchema.parse({ title: 'x', assignee: 'ann', tags });
+        expect(task.tags).toEqual(['video', 'social media']);
+        expect(
+            createTeamTaskSchema.safeParse({ title: 'x', assignee: 'ann', tags: ['#'] }).success,
+        ).toBe(false);
+    });
+
     it('needs only a title and an assignee', () => {
         expect(createTeamTaskSchema.parse({ title: ' Post the reel ', assignee: 'ann' })).toEqual({
             title: 'Post the reel',
@@ -70,6 +79,9 @@ describe('createTeamTaskSchema', () => {
             repeat: 'none',
             projectId: '',
             threadId: '',
+            urgent: false,
+            tags: [],
+            subtasks: [],
         });
     });
 

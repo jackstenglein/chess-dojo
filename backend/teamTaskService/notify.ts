@@ -134,7 +134,7 @@ export async function notifyInCharge(project: TeamProject, by: Caller) {
             const contact = await getContact(project.owner, project.ownerName);
             await settle([
                 postToDiscord(
-                    `📁 ${mention(contact)} is in charge of **[${escapeDiscord(project.name)}](${tasksUrl()})**`,
+                    `📁 ${mention(contact)} is in charge of **[${escapeDiscord(project.name)}](${tasksUrl()}?project=${project.id})**`,
                 ),
                 ...(contact.email && project.owner !== by.username
                     ? [
@@ -164,19 +164,26 @@ export async function notifyAssigned(task: TeamTask, by: Caller, project?: TeamP
 
             await settle([
                 postToDiscord(
-                    `📌 ${mention(contact)}: [${escapeDiscord(task.title)}](${tasksUrl()})${suffix}` +
+                    `${task.urgent ? '🚨 Urgent for' : '📌'} ${mention(contact)}: [${escapeDiscord(task.title)}](${tasksUrl()})${suffix}` +
                         (place ? ` in ${escapeDiscord(place)}` : '') +
                         (own ? '' : `, from ${escapeDiscord(by.name)}`),
                 ),
                 // Nobody needs an email about a task they gave themselves.
                 ...(contact.email && !own
                     ? [
-                          sendEmail(contact.email, `New task: ${task.title}`, [
-                              `${by.name} gave you a task:`,
-                              `${task.title}${suffix}`,
-                              ...(place ? [`Project: ${place}`] : []),
-                              ...(task.notes ? [task.notes] : []),
-                          ]),
+                          sendEmail(
+                              contact.email,
+                              `${task.urgent ? 'Urgent' : 'New'} task: ${task.title}`,
+                              [
+                                  `${by.name} gave you a task:`,
+                                  `${task.title}${suffix}`,
+                                  ...(place ? [`Project: ${place}`] : []),
+                                  ...(task.notes ? [task.notes] : []),
+                                  ...(task.subtasks.length > 0
+                                      ? [task.subtasks.map((s) => `• ${s.title}`).join('\n')]
+                                      : []),
+                              ],
+                          ),
                       ]
                     : []),
             ]);
@@ -202,9 +209,11 @@ export async function notifyFinished(
     ]);
 }
 
-/** Orders tasks by due date, then title. */
-const byDueDate = (a: TeamTask, b: TeamTask) =>
-    a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title);
+/** Orders tasks with the urgent ones first, then by due date and title. */
+const byUrgency = (a: TeamTask, b: TeamTask) =>
+    Number(b.urgent) - Number(a.urgent) ||
+    a.dueDate.localeCompare(b.dueDate) ||
+    a.title.localeCompare(b.title);
 
 /**
  * Returns the messages of the morning digest: as many as it takes to list every task
@@ -222,7 +231,7 @@ export function digestMessages(
             projects.find((p) => p.id === t.projectId),
         );
         return (
-            `• ${escapeDiscord(t.title)}: ${mention(contacts[t.assignee] ?? { name: t.assigneeName })}` +
+            `• ${t.urgent ? '🚨 ' : ''}${escapeDiscord(t.title)}: ${mention(contacts[t.assignee] ?? { name: t.assigneeName })}` +
             (t.dueDate < today ? ` (was due ${formatDay(t.dueDate)})` : '') +
             (place ? ` in ${escapeDiscord(place)}` : '')
         );
@@ -256,7 +265,7 @@ export const digest = async () => {
     const [all, projects] = await Promise.all([listTasks(), listProjects()]);
     const tasks = all
         .filter((t) => t.status === 'open' && t.dueDate && t.dueDate <= today)
-        .sort(byDueDate);
+        .sort(byUrgency);
     if (tasks.length === 0) {
         console.log('Nothing is due');
         return;
@@ -292,7 +301,7 @@ export const digest = async () => {
                 own
                     .map(
                         (t) =>
-                            `• ${t.title}${t.dueDate < today ? ` (was due ${formatDay(t.dueDate)})` : ''}`,
+                            `• ${t.urgent ? '🚨 ' : ''}${t.title}${t.dueDate < today ? ` (was due ${formatDay(t.dueDate)})` : ''}`,
                     )
                     .join('\n'),
             ]);

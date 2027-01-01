@@ -1,7 +1,12 @@
 import {
     addDays,
     canEditTask,
+    canFinishTask,
     canRunProject,
+    MAX_SUBTASKS,
+    MAX_TAG_LENGTH,
+    MAX_TAGS,
+    normalizeTag,
     TASK_REPEAT_LABELS,
     TASK_REPEATS,
     TaskRepeat,
@@ -12,15 +17,18 @@ import {
     TeamTaskFields,
     teamToday,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
-import { EventRepeat, TaskAlt } from '@mui/icons-material';
+import { Add, Close, EventRepeat, Flag, OutlinedFlag, TaskAlt } from '@mui/icons-material';
 import {
     Alert,
+    Autocomplete,
     Button,
+    Checkbox,
     Chip,
     Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
+    IconButton,
     MenuItem,
     Stack,
     TextField,
@@ -30,6 +38,7 @@ import {
 } from '@mui/material';
 import { SyntheticEvent, useState } from 'react';
 import { ProjectDot } from './projectColors';
+import { Subtasks } from './Subtasks';
 import { dueLabel, placeOf, repeatLabel } from './taskGroups';
 
 /** Adds a task, or shows one and lets those who can edit it change or delete it. */
@@ -39,8 +48,10 @@ export function TaskDialog({
     me,
     members,
     projects,
+    tags,
     saving,
     error,
+    onSetSubtaskDone,
     onSave,
     onDelete,
     onClose,
@@ -52,9 +63,13 @@ export function TaskDialog({
     me: TeamCaller;
     members: TeamMember[];
     projects: TeamProject[];
+    /** The tags in use, to pick from. */
+    tags: string[];
     saving: boolean;
     /** What went wrong with the last change, shown here as the dialog covers the page. */
     error: string;
+    /** Ticks a subtask right away, for those who cannot edit the task. */
+    onSetSubtaskDone: (subtaskId: string, done: boolean) => void;
     onSave: (fields: TeamTaskFields) => void;
     onDelete: () => void;
     onClose: () => void;
@@ -69,7 +84,15 @@ export function TaskDialog({
         repeat: initial.repeat,
         projectId: start.project?.id ?? '',
         threadId: start.thread?.id ?? '',
+        urgent: initial.urgent,
+        tags: initial.tags,
+        subtasks: [],
     });
+    // Each row has a key of its own, as new subtasks have no id yet.
+    const [subtasks, setSubtasks] = useState(() =>
+        initial.subtasks.map((s) => ({ ...s, key: s.id })),
+    );
+    const [tagInput, setTagInput] = useState('');
     const today = teamToday();
 
     if (task && (task.status === 'done' || !canEditTask(me, task, start.project))) {
@@ -82,12 +105,27 @@ export function TaskDialog({
                             task.assigneeName,
                             task.dueDate && dueLabel(task.dueDate, today),
                             task.repeat !== 'none' && repeatLabel(task),
+                            task.urgent && 'Urgent',
                             start.project?.name,
                             start.thread?.name,
+                            ...task.tags.map((tag) => `#${tag}`),
                         ]
                             .filter(Boolean)
                             .join(' · ')}
                     </Typography>
+                    {task.subtasks.length > 0 && (
+                        <Stack sx={{ mt: 2 }}>
+                            <Subtasks
+                                subtasks={task.subtasks}
+                                disabled={
+                                    saving ||
+                                    task.status === 'done' ||
+                                    !canFinishTask(me, task, start.project)
+                                }
+                                onSetDone={onSetSubtaskDone}
+                            />
+                        </Stack>
+                    )}
                     {task.notes && (
                         <Typography
                             sx={{ mt: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
@@ -127,10 +165,35 @@ export function TaskDialog({
         });
     };
 
+    /** Adds an empty subtask, after the one with the given key if there is one. */
+    const addSubtask = (after?: string) => {
+        if (subtasks.length >= MAX_SUBTASKS) {
+            return;
+        }
+        const index = after ? subtasks.findIndex((s) => s.key === after) + 1 : subtasks.length;
+        setSubtasks([
+            ...subtasks.slice(0, index),
+            { id: '', title: '', done: false, key: `new-${Date.now()}` },
+            ...subtasks.slice(index),
+        ]);
+    };
+    const changeSubtask = (key: string, change: { title?: string; done?: boolean }) =>
+        setSubtasks(subtasks.map((s) => (s.key === key ? { ...s, ...change } : s)));
+
     const onSubmit = (e: SyntheticEvent) => {
         e.preventDefault();
         if (ready && !saving) {
-            onSave(fields);
+            // Counts a tag that was typed but not confirmed with Enter.
+            const typed = normalizeTag(tagInput);
+            onSave({
+                ...fields,
+                tags: typed
+                    ? [...new Set([...fields.tags, typed])].slice(0, MAX_TAGS)
+                    : fields.tags,
+                subtasks: subtasks
+                    .filter((s) => s.title.trim() !== '')
+                    .map(({ id, title, done }) => ({ id, title, done })),
+            });
         }
     };
 
@@ -146,13 +209,24 @@ export function TaskDialog({
             <DialogContent>
                 <Stack spacing={2.5} sx={{ pt: 1 }}>
                     {error && <Alert severity='error'>{error}</Alert>}
-                    <TextField
-                        autoFocus={!task}
-                        label='What needs to be done?'
-                        value={fields.title}
-                        onChange={(e) => setFields({ ...fields, title: e.target.value })}
-                        slotProps={{ htmlInput: { maxLength: 200 } }}
-                    />
+                    <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+                        <TextField
+                            fullWidth
+                            autoFocus={!task}
+                            label='What needs to be done?'
+                            value={fields.title}
+                            onChange={(e) => setFields({ ...fields, title: e.target.value })}
+                            slotProps={{ htmlInput: { maxLength: 200 } }}
+                        />
+                        <Chip
+                            icon={fields.urgent ? <Flag /> : <OutlinedFlag />}
+                            label='Urgent'
+                            color={fields.urgent ? 'error' : 'default'}
+                            variant={fields.urgent ? 'filled' : 'outlined'}
+                            aria-pressed={fields.urgent}
+                            onClick={() => setFields({ ...fields, urgent: !fields.urgent })}
+                        />
+                    </Stack>
 
                     <ToggleButtonGroup
                         exclusive
@@ -292,6 +366,106 @@ export function TaskDialog({
                             )}
                         </Stack>
                     )}
+
+                    <div>
+                        <Typography variant='subtitle2' component='h3' sx={{ mb: 0.5 }}>
+                            Subtasks
+                        </Typography>
+                        {subtasks.map((subtask, i) => (
+                            <Stack
+                                key={subtask.key}
+                                direction='row'
+                                sx={{ alignItems: 'center', mb: 0.5 }}
+                            >
+                                <Checkbox
+                                    size='small'
+                                    color='success'
+                                    checked={subtask.done}
+                                    onChange={(e) =>
+                                        changeSubtask(subtask.key, { done: e.target.checked })
+                                    }
+                                    slotProps={{
+                                        input: { 'aria-label': `Finish subtask ${i + 1}` },
+                                    }}
+                                />
+                                <TextField
+                                    fullWidth
+                                    size='small'
+                                    variant='standard'
+                                    autoFocus={subtask.id === ''}
+                                    placeholder='What is the step?'
+                                    value={subtask.title}
+                                    onChange={(e) =>
+                                        changeSubtask(subtask.key, { title: e.target.value })
+                                    }
+                                    onKeyDown={(e) => {
+                                        // Enter goes on to the next subtask instead of saving.
+                                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                                            e.preventDefault();
+                                            if (subtask.title.trim()) {
+                                                addSubtask(subtask.key);
+                                            }
+                                        }
+                                    }}
+                                    slotProps={{
+                                        htmlInput: {
+                                            maxLength: 200,
+                                            'aria-label': `Subtask ${i + 1}`,
+                                        },
+                                    }}
+                                />
+                                <IconButton
+                                    size='small'
+                                    aria-label={`Delete step ${i + 1}`}
+                                    onClick={() =>
+                                        setSubtasks(subtasks.filter((s) => s.key !== subtask.key))
+                                    }
+                                >
+                                    <Close fontSize='small' />
+                                </IconButton>
+                            </Stack>
+                        ))}
+                        {subtasks.length < MAX_SUBTASKS && (
+                            <Button size='small' startIcon={<Add />} onClick={() => addSubtask()}>
+                                Add subtask
+                            </Button>
+                        )}
+                    </div>
+
+                    <Autocomplete
+                        multiple
+                        freeSolo
+                        options={tags}
+                        value={fields.tags}
+                        inputValue={tagInput}
+                        onInputChange={(_, value) => setTagInput(value)}
+                        onChange={(_, value) =>
+                            setFields({
+                                ...fields,
+                                tags: [...new Set(value.map(normalizeTag).filter(Boolean))].slice(
+                                    0,
+                                    MAX_TAGS,
+                                ),
+                            })
+                        }
+                        filterSelectedOptions
+                        renderInput={(params) => (
+                            <TextField
+                                {...params}
+                                label='Tags (optional)'
+                                placeholder={
+                                    fields.tags.length === 0 ? 'Type a tag and press Enter' : ''
+                                }
+                                slotProps={{
+                                    ...params.slotProps,
+                                    htmlInput: {
+                                        ...params.slotProps.htmlInput,
+                                        maxLength: MAX_TAG_LENGTH,
+                                    },
+                                }}
+                            />
+                        )}
+                    />
 
                     <TextField
                         label='Notes (optional)'

@@ -15,6 +15,7 @@ import {
     removeProject,
     setDone,
     setMember,
+    setSubtaskDone,
     update,
     updateProject,
 } from './handlers';
@@ -56,6 +57,9 @@ const task = (fields: Partial<TeamTask> = {}): TeamTask => ({
     repeat: 'none',
     projectId: '',
     threadId: '',
+    urgent: false,
+    tags: [],
+    subtasks: [],
     status: 'open',
     createdAt: '2027-01-01T00:00:00Z',
     createdBy: 'boss',
@@ -209,6 +213,38 @@ describe('team tasks', () => {
         expect(undone.body.removedId).toBe(body.next.id);
         expect(tasks()).toEqual([
             { ...task({ repeat: 'weekly' }), updatedAt: '2027-01-04T15:00:00.000Z' },
+        ]);
+    });
+
+    it('lets the assignee tick subtasks, which start over when the task repeats', async () => {
+        const fields = {
+            title: 'Newsletter',
+            assignee: 'ann',
+            dueDate: '2027-01-04',
+            repeat: 'weekly',
+            tags: ['#Email'],
+            subtasks: [{ title: 'Write' }, { title: 'Send' }],
+        };
+        const { body: created } = await call(create, 'boss', fields);
+        expect(created.tags).toEqual(['email']);
+        const [write, mail] = created.subtasks;
+        const path = { id: created.id, subtaskId: write.id };
+        expect((await call(setSubtaskDone, 'bob', { done: true }, path)).status).toBe(403);
+        const { body } = await call(setSubtaskDone, 'ann', { done: true }, path);
+        expect(body.subtasks).toEqual([{ ...write, done: true }, mail]);
+        const gone = { id: created.id, subtaskId: 'gone' };
+        expect((await call(setSubtaskDone, 'ann', { done: true }, gone)).status).toBe(404);
+
+        // An edit keeps what was ticked and the ids.
+        const edit = { ...fields, subtasks: [...body.subtasks, { title: 'Archive' }] };
+        const { body: edited } = await call(update, 'boss', edit, { id: created.id });
+        expect(edited.subtasks.slice(0, 2)).toEqual(body.subtasks);
+
+        const { body: finished } = await call(setDone, 'ann', { done: true }, { id: created.id });
+        expect(finished.next.subtasks.map((s: { done: boolean }) => s.done)).toEqual([
+            false,
+            false,
+            false,
         ]);
     });
 

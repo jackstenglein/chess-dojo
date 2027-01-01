@@ -11,9 +11,13 @@ package:
   individually: true
 
 custom:
+  # The page is only on beta for now, so that is where the messages link to. Delete this
+  # once it is on the main site.
+  taskHosts:
+    prod: https://beta.chessdojo.club
   notifyEnvironment:
     stage: ${sls:stage}
-    frontendHost: ${file(../config-${sls:stage}.yml):frontendHost}
+    frontendHost: ${self:custom.taskHosts.${sls:stage}, file(../config-${sls:stage}.yml):frontendHost}
     # The webhook of the channel that gets the posts. Without one, nothing is posted.
     discordTasksWebhookUrl: ${file(../discord.yml):discordTasksWebhookUrl, ''}
 
@@ -130,6 +134,26 @@ functions:
           - ses:SendEmail
         Resource:
           - arn:aws:ses:${aws:region}:${aws:accountId}:identity/chessdojo.club
+
+  setSubtaskDone:
+    handler: handlers.setSubtaskDone
+    events:
+      - httpApi:
+          path: /team-tasks/{id}/subtasks/{subtaskId}
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
 
   delete:
     handler: handlers.remove

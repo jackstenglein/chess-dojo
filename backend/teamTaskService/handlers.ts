@@ -16,8 +16,8 @@ import {
     DONE_TASK_DAYS,
     ListTeamTasksResponse,
     nextDueDate,
-    ProjectThread,
     removeTeamMemberSchema,
+    setSubtaskDoneSchema,
     setTeamMemberSchema,
     SetTeamTaskDoneResponse,
     setTeamTaskDoneSchema,
@@ -27,7 +27,6 @@ import {
     TeamCaller,
     TeamMember,
     TeamProject,
-    TeamProjectFields,
     teamProjectIdSchema,
     TeamTask,
     TeamTaskFields,
@@ -101,6 +100,16 @@ async function checkPlace(
     return project;
 }
 
+/**
+ * Returns threads or subtasks with ids: those that already exist keep theirs, and new ones
+ * get one.
+ */
+function withIds<T extends { id: string }>(items: T[], existing: { id: string }[] = []): T[] {
+    const known = new Set(existing.map((i) => i.id));
+    // Deleting an id from the set means a repeated one counts only once.
+    return items.map((item) => ({ ...item, id: known.delete(item.id) ? item.id : uuidv4() }));
+}
+
 /** Returns the day of the month that a monthly task falls on. */
 function repeatDay({ repeat, dueDate }: TeamTaskFields): number | undefined {
     return repeat === 'monthly' ? Number(dueDate.slice(8)) : undefined;
@@ -129,6 +138,7 @@ export const create = handle(async (event, username): Promise<TeamTask> => {
         ...fields,
         type: TEAM_TASK_TYPE,
         id: uuidv4(),
+        subtasks: withIds(fields.subtasks),
         assigneeName: assignee.displayName,
         repeatDay: repeatDay(fields),
         status: 'open',
@@ -155,6 +165,7 @@ export const update = handle(async (event, username): Promise<TeamTask> => {
     const task: TeamTask = {
         ...existing,
         ...fields,
+        subtasks: withIds(fields.subtasks, existing.subtasks),
         assigneeName: assignee.displayName,
         // Kept while the date is the same, so a task on the 31st that is now due on
         // February 28th still goes back to the 31st.
@@ -196,7 +207,13 @@ export const setDone = handle(async (event, username): Promise<SetTeamTaskDoneRe
     const now = new Date();
     const dueDate = nextDueDate(existing, teamToday(now));
     const next: TeamTask | undefined = dueDate
-        ? { ...existing, id: uuidv4(), dueDate, createdAt: now.toISOString() }
+        ? {
+              ...existing,
+              id: uuidv4(),
+              dueDate,
+              subtasks: existing.subtasks.map((s) => ({ ...s, done: false })),
+              createdAt: now.toISOString(),
+          }
         : undefined;
     const task: TeamTask = {
         ...existing,
@@ -213,6 +230,28 @@ export const setDone = handle(async (event, username): Promise<SetTeamTaskDoneRe
     ]);
     await notifyFinished(task, me, next, project);
     return { task, next };
+});
+
+/** Ticks or unticks a subtask of an open task. */
+export const setSubtaskDone = handle(async (event, username): Promise<TeamTask> => {
+    const me = await requireTeam(username);
+    const { id, subtaskId, done } = parseEvent(event, setSubtaskDoneSchema);
+    const existing = await requireTask(id);
+    if (!canFinishTask(me, existing, await getProject(existing.projectId))) {
+        throw forbidden(
+            'Only managers and the person in charge can finish the tasks of other people',
+        );
+    }
+    if (!existing.subtasks.some((s) => s.id === subtaskId)) {
+        throw new ApiError({ statusCode: 404, publicMessage: 'That subtask no longer exists' });
+    }
+    const task: TeamTask = {
+        ...existing,
+        subtasks: existing.subtasks.map((s) => (s.id === subtaskId ? { ...s, done } : s)),
+        updatedAt: new Date().toISOString(),
+    };
+    await write([putIfStatus(task, 'open')]);
+    return task;
 });
 
 /** Reopens a finished task and takes back the task that replaced it. */
@@ -285,18 +324,6 @@ export const remove = handle(async (event, username) => {
     return { id };
 });
 
-/** Gives new threads an id and keeps the ids the project already has. */
-function toThreads(
-    threads: TeamProjectFields['threads'],
-    existing: ProjectThread[] = [],
-): ProjectThread[] {
-    const known = new Set(existing.map((t) => t.id));
-    return threads.map(({ id, name }) => {
-        // Deleting it from the set means a repeated id counts only once.
-        return { id: known.delete(id) ? id : uuidv4(), name };
-    });
-}
-
 /** Adds a project. Managers only. */
 export const createProject = handle(async (event, username): Promise<TeamProject> => {
     const me = await requireManager(username);
@@ -309,7 +336,7 @@ export const createProject = handle(async (event, username): Promise<TeamProject
         type: TEAM_PROJECT_TYPE,
         id: uuidv4(),
         ownerName: owner.displayName,
-        threads: toThreads(fields.threads),
+        threads: withIds(fields.threads),
         createdAt: now,
         createdBy: username,
         updatedAt: now,
@@ -336,7 +363,7 @@ export const updateProject = handle(async (event, username): Promise<TeamProject
         ...existing,
         ...fields,
         ownerName: owner.displayName,
-        threads: toThreads(fields.threads, existing.threads),
+        threads: withIds(fields.threads, existing.threads),
         updatedAt: new Date().toISOString(),
     };
     await putItem(project);

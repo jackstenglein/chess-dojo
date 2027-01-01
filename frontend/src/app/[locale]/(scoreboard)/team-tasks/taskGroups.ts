@@ -8,22 +8,64 @@ import {
 
 /** A heading and the tasks under it. */
 export interface TaskGroup {
-    name: 'Overdue' | 'Today' | 'Upcoming' | 'No due date';
+    name: 'Urgent' | 'Overdue' | 'Today' | 'Upcoming' | 'No due date';
     tasks: TeamTask[];
 }
 
-/** Sorts the open tasks under headings by when they are due, leaving out empty headings. */
+/** Orders tasks with the urgent ones first, then soonest first and undated last. */
+function byUrgency(a: TeamTask, b: TeamTask): number {
+    return (
+        Number(b.urgent) - Number(a.urgent) ||
+        (a.dueDate || '9999').localeCompare(b.dueDate || '9999') ||
+        a.title.localeCompare(b.title)
+    );
+}
+
+/**
+ * Sorts the open tasks under headings, leaving out empty ones: the urgent tasks first, then
+ * the others by when they are due.
+ */
 export function groupTasks(tasks: TeamTask[], today: string): TaskGroup[] {
-    const open = tasks
-        .filter((t) => t.status === 'open')
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));
+    const all = tasks.filter((t) => t.status === 'open').sort(byUrgency);
+    const open = all.filter((t) => !t.urgent);
     const groups: TaskGroup[] = [
+        { name: 'Urgent', tasks: all.filter((t) => t.urgent) },
         { name: 'Overdue', tasks: open.filter((t) => t.dueDate && t.dueDate < today) },
         { name: 'Today', tasks: open.filter((t) => t.dueDate === today) },
         { name: 'Upcoming', tasks: open.filter((t) => t.dueDate > today) },
         { name: 'No due date', tasks: open.filter((t) => !t.dueDate) },
     ];
     return groups.filter((g) => g.tasks.length > 0);
+}
+
+/** The open tasks of one person. Each task is in one list only. */
+export interface PersonTasks {
+    urgent: TeamTask[];
+    /** One-time tasks. */
+    current: TeamTask[];
+    recurring: TeamTask[];
+}
+
+/** Sorts the tasks of one person into what is urgent, current and recurring. */
+export function groupForPerson(tasks: TeamTask[]): PersonTasks {
+    const open = tasks.filter((t) => t.status === 'open').sort(byUrgency);
+    const rest = open.filter((t) => !t.urgent);
+    return {
+        urgent: open.filter((t) => t.urgent),
+        current: rest.filter((t) => t.repeat === 'none'),
+        recurring: rest.filter((t) => t.repeat !== 'none'),
+    };
+}
+
+/** Returns the tags of the open tasks with how many have each, by name. */
+export function countTags(tasks: TeamTask[]): { tag: string; count: number }[] {
+    const counts = new Map<string, number>();
+    for (const tag of tasks.filter((t) => t.status === 'open').flatMap((t) => t.tags)) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return [...counts]
+        .map(([tag, count]) => ({ tag, count }))
+        .sort((a, b) => a.tag.localeCompare(b.tag));
 }
 
 /** Returns the finished tasks, latest first. */
@@ -74,15 +116,11 @@ export interface ThreadGroup {
     tasks: TeamTask[];
 }
 
-/** Sorts the open tasks of a project by thread, soonest first and undated last. */
+/** Sorts the open tasks of a project by thread, the urgent ones first. */
 export function groupByThread(project: TeamProject, tasks: TeamTask[]): ThreadGroup[] {
     const open = tasks
         .filter((t) => t.status === 'open' && t.projectId === project.id)
-        .sort(
-            (a, b) =>
-                (a.dueDate || '9999').localeCompare(b.dueDate || '9999') ||
-                a.title.localeCompare(b.title),
-        );
+        .sort(byUrgency);
     const ids = new Set(project.threads.map((t) => t.id));
     const loose = open.filter((t) => !ids.has(t.threadId));
     return [

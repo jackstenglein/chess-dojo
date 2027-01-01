@@ -38,6 +38,9 @@ const task = (fields: Partial<TeamTask> = {}): TeamTask => ({
     repeat: 'weekly',
     projectId: '',
     threadId: '',
+    urgent: false,
+    tags: [],
+    subtasks: [],
     status: 'open',
     createdAt: '',
     createdBy: 'boss',
@@ -131,10 +134,28 @@ describe('task messages', () => {
         );
     });
 
+    it('makes urgent tasks stand out', async () => {
+        const urgent = task({
+            urgent: true,
+            repeat: 'none',
+            subtasks: [{ id: 's', title: 'Call Jo', done: false }],
+        });
+        await notifyAssigned(urgent, boss);
+        expect(posts()[0]).toMatch(/^🚨 Urgent for <@42>: /);
+        expect(emails()[0].Content.Simple.Subject.Data).toBe('Urgent task: Post the reel');
+        expect(emails()[0].Content.Simple.Body.Text.Data).toContain('• Call Jo');
+        mocks.listTasks.mockResolvedValue([
+            task({ title: 'A' }),
+            task({ title: 'B', urgent: true }),
+        ]);
+        await digest();
+        expect(posts()[1]).toMatch(/• 🚨 B: .*\n• A: /);
+    });
+
     it('tells the team and the person who is now in charge of a project', async () => {
         await notifyInCharge(promo, boss);
         expect(posts()).toEqual([
-            '📁 <@42> is in charge of **[January promo](https://dojo.test/team-tasks)**',
+            '📁 <@42> is in charge of **[January promo](https://dojo.test/team-tasks?project=p1)**',
         ]);
         expect(emails()[0].Content.Simple.Subject.Data).toBe('You are in charge of January promo');
         await notifyInCharge(promo, ann);
