@@ -456,7 +456,7 @@ button.att { border: 0; font: inherit; font-size: 11px; cursor: pointer; }
 /* ---- Timing ---- */
 .clock { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .clock b { color: var(--text); }
-.result-time { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 10px; }
+.result-time { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 4px 0 10px; }
 .result-time div { background: var(--panel-2); border-radius: 8px; padding: 6px 4px; }
 .result-time b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
 .result-time small { font-size: 11px; color: var(--muted); }
