@@ -297,6 +297,12 @@ function goFlat(meta) {
       ? placeAfter(bands, start, last, PASS_SCORE, (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f))
       : bands[start].from;
     at = Math.max(at, easySets(meta)); // not back among the stages far below you
+    // After a clear, never down a stage while this one (or a higher one) has sets left.
+    if (last?.score >= PASS_SCORE) {
+      const open = (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f);
+      const firstFrom = (f) => { while (f < meta.sets && !open(f)) f++; return f; };
+      if (firstFrom(at) >= meta.sets) at = firstFrom(bands.find((b) => last.flat < b.from + b.n).from);
+    }
   }
   return nextFlat({ ...(tp ?? { stars: {} }), at }, meta.sets);
 }
@@ -1315,6 +1321,19 @@ function sinceUpdate(tr) {
   const games = eng.rows.filter((r) => r.pend && r.tr === tr).map((r) => [r.a[1], r.a[2] ? 1 : 0, r.wt]);
   return { n: games.length, perf: games.length ? shownRating(tr, estimateRating(games, trackRating(tr, eng).exact)) : null };
 }
+// Your performance on one set, as a result tile with how far it is from your rating: what just these
+// puzzles point to, worked out like the dashboard's Performance (from your current rating, so one set
+// only moves it so far). Mixed sets average their tabs by puzzles. Under PERF_MIN puzzles: no tile.
+function perfTile(puzzles, results) {
+  if (puzzles.length < PERF_MIN) return '';
+  const by = {};
+  puzzles.forEach((p, i) => (by[p.track ?? track] ??= []).push([p.rating, results[i] ? 1 : 0]));
+  const avg = (fn) => Math.round(sum(Object.entries(by).map(([tr, g]) => fn(tr, g) * g.length)) / puzzles.length);
+  const perf = avg((tr, g) => dojoRating(tr, estimateRating(g, trackRating(tr).exact)));
+  const placed = Object.keys(by).every((tr) => trackRating(tr).calibrated);
+  const d = placed ? perf - avg((tr) => trackRating(tr).shown) : 0;
+  return `<div class="rt-perf" title="The rating these ${puzzles.length} puzzles point to."><b>${perf}${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}</b><small>performance</small></div>`;
+}
 // Your level right now, for picking puzzles only: the rating plus the puzzles waiting for the weekly
 // update, so a good (or bad) week changes what you get straight away. One theme's level, or without a
 // key the whole tab's. The rating you see still moves once a week.
@@ -2121,12 +2140,24 @@ async function loadFeed() {
       feed.following ? null : askHost('following').catch(() => null),
     ]);
     if (fol?.ok) feed.following = new Set(fol.data);
-    if (res?.ok) feed.items = res.data.items;
+    if (res?.ok) { feed.items = res.data.items; feed.next = res.data.next; }
     feed.fetchedAt = Date.now();
   } finally {
     feed.loading = false;
   }
   renderFeed();
+  feed.onLoad?.(); // the full page (#/feed), while it's open
+  if (feed.again) { feed.again = false; loadFeed(); }
+}
+// A save posts your cleared sets and new ranks to the feed: fetch it again right after one that had any.
+const feedKey = (summary) => JSON.stringify([summary.setsCleared, Object.values(summary.tracks).map((t) => t.rank)]);
+function feedAfterSave(summary) {
+  const key = feedKey(summary);
+  const changed = feed.posted != null && feed.posted !== key;
+  feed.posted = key;
+  if (!changed) return;
+  if (feed.loading) feed.again = true;
+  else loadFeed();
 }
 // One feed entry (the sidebar and the full page).
 function feedRow(it, fresh = false, pin = false) {
@@ -2141,7 +2172,7 @@ function feedRow(it, fresh = false, pin = false) {
 function showFullFeed() {
   const tabs = [['all', 'Everyone'], ['friends', 'Friends'], ['milestones', 'Dojo Milestones']];
   let tab = 'all';
-  let items = [], next, loading = false, done = false;
+  let items = [], next, loading = false, done = false, drawn = [];
   const page = el(`<div class="practice-page full-feed">
     <div class="sessions-head"><h1>Activity</h1><div class="seg-tabs stats-tabs head-tabs">${tabs.map(([k, l]) => `<button type="button" data-ft="${k}">${l}</button>`).join('')}</div></div>
     <div id="ffBody"></div>
@@ -2154,10 +2185,11 @@ function showFullFeed() {
     const diff = Math.round((d0(today) - d0(d)) / 864e5);
     return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
   };
-  const draw = () => {
+  const draw = (fresh) => {
     page.querySelectorAll('[data-ft]').forEach((b) => b.classList.toggle('on', b.dataset.ft === tab));
     // Dojo milestones have their own tab.
     const shown = tab === 'milestones' ? items : items.filter((it) => it.type !== 'milestone' && (tab === 'all' || it.username?.toLowerCase() === me || feed.following?.has(it.username)));
+    drawn = shown;
     const days = [];
     for (const it of shown) {
       const name = dayName(it.createdAt);
@@ -2165,7 +2197,7 @@ function showFullFeed() {
       days.at(-1)[1].push(it);
     }
     const body = page.querySelector('#ffBody');
-    body.innerHTML = days.map(([name, its]) => `<h2 class="vt-h2 ff-day">${esc(name)}</h2><ul class="fd-list ff-list">${its.map((it) => feedRow(it)).join('')}</ul>`).join('')
+    body.innerHTML = days.map(([name, its]) => `<h2 class="vt-h2 ff-day">${esc(name)}</h2><ul class="fd-list ff-list">${its.map((it) => feedRow(it, fresh?.has(feedId(it)))).join('')}</ul>`).join('')
       || `<div class="empty-card">${loading ? 'Loading…' : tab === 'friends' && !feed.following?.size ? 'Follow people on ChessDojo to see them here.' : 'Nothing here yet.'}</div>`;
     fitFeedLines(body);
     const more = page.querySelector('#ffMore');
@@ -2190,6 +2222,22 @@ function showFullFeed() {
     if (reset) { items = []; next = undefined; done = false; load(); } else draw();
   });
   page.querySelector('#ffMore').onclick = load;
+  // Stays current while open: each time the feed is fetched (FEED_POLL_MS), new entries go on top.
+  const addNew = () => {
+    if (!page.isConnected) return void (feed.onLoad === addNew && (feed.onLoad = null));
+    if (loading || !items.length || !feed.items) return;
+    const have = new Set(items.map(feedId));
+    const latest = tab === 'milestones' ? feed.items.filter((it) => it.type === 'milestone') : feed.items;
+    const add = latest.filter((it) => !have.has(feedId(it)) && it.createdAt >= items[0].createdAt);
+    // A whole page of new entries (e.g. back after hours away): there may be more between, so start over from them.
+    if (tab !== 'milestones' && add.length && add.length === latest.length) { items = add; next = feed.next; done = !next; } else items = add.concat(items);
+    // Nothing new: only the times move on (redrawing would ask for every picture again).
+    if (!add.length) return page.querySelectorAll('#ffBody .fd-list > li').forEach((li, i) => { const t = li.querySelector('time'); if (t && drawn[i]) t.textContent = feedAgo(drawn[i].createdAt); });
+    const y = scrollY, h = document.documentElement.scrollHeight;
+    draw(new Set(add.map(feedId)));
+    if (y > 0) scrollTo(0, y + document.documentElement.scrollHeight - h); // keep what you were reading in place
+  };
+  feed.onLoad = addNew;
   if (!HOSTED || !cloud.ready) { done = true; return void (page.querySelector('#ffBody').innerHTML = '<div class="empty-card">Activity is on chessdojo.club.</div>'); }
   load();
 }
@@ -3692,7 +3740,7 @@ function startPracticeRun(scope, candidates) {
   });
 }
 // Result panel for Practice and Review runs.
-function runResult(r, puzzles, { title, again, back, extra = '', session = false, practice = false }) {
+function runResult(r, puzzles, { title, again, back, extra = '', session = false, practice = false, perf = true }) {
   cleanupBoard();
   const score = r.results.filter(Boolean).length;
   const xpb = xpBar(r.snapAtStart);
@@ -3705,6 +3753,7 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
       ${resultListHtml(puzzles, r.results, r.puzzleMs)}
       <div class="controls center"></div>
       <div class="result-time">
+        ${practice || !perf ? '' : perfTile(puzzles, r.results)}
         <div><b>${fmtClock(r.runMs)}</b><small>set time</small></div>
         <div><b>${fmtSec(sum(r.puzzleMs) / Math.max(1, r.puzzleMs.length))}</b><small>avg / puzzle</small></div>
         ${practice ? '' : `<div><b>${r.newlySolved}</b><small>new solves</small></div>`}
@@ -3922,6 +3971,7 @@ async function showPlacement() {
       renderStats();
       runResult(r, puzzles, {
         title: 'Placement test done',
+        perf: false, // its own performance is below
         extra: `<p class="solved-note">Performance ${shownRating('tactics', progress.placement.perf)} · ${trackRating('tactics').games
           ? `your Middlegames rating is now <b>${trackRating('tactics').shown}</b>`
           : `your puzzle ratings start at <b>${seedRating()}</b>`}.</p>${placementHistory().length > 1 ? placementTable() : ''}`,
@@ -6655,10 +6705,9 @@ async function showPlay(key, flat) {
           ${resultListHtml(setPuzzles, results, puzzleMs)}
           <div class="controls center"></div>
           <div class="result-time">
+            ${perfTile(setPuzzles, results)}
             <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
             <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
-            <div><b>${fmtSec(Math.min(...puzzleMs))}</b><small>fastest</small></div>
-            <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
           </div>
           <p>${passed
             ? newRung ? `New stage unlocked: <b>puzzles ${shownRange(track, next)}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
@@ -6691,9 +6740,13 @@ async function showPlay(key, flat) {
         ctr.append(b);
       };
       const replay = () => (route());
+      // Never down a stage after a clear or up after a miss: with only those left in this theme, on to
+      // another theme at your level.
       const nx = goFlat(meta);
-      const canNext = nx !== flat && !(tp.stars[nx] > 0);
-      if (canNext) btn(theme.sets[nx].band < set.band ? 'Easier set →' : 'Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
+      const other = (score >= PASS_SCORE ? theme.sets[nx].band < set.band : theme.sets[nx].band > set.band) ? nextUp() : null;
+      const go = other && other.key !== key ? other : { key, flat: nx };
+      const canNext = go !== other ? nx !== flat && !(tp.stars[nx] > 0) : true;
+      if (canNext) btn('Next set →', () => (location.hash = hrefPlay(go.key, go.flat)), 'primary');
       btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
       btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
       wireResultList(panel, setPuzzles, results);
@@ -7715,6 +7768,7 @@ async function cloudLoad() {
   setProgress(next);
   keepSeedCohort();
   cloud.ready = true;
+  feed.posted = feedKey(cloudSummary()); // what you'd cleared before this visit
   loadFeed();
   loadCalPeople(true); // everyone's numbers (dashboard card, Leaderboard → Dojo), now that you're signed in
   if (!remote || JSON.stringify(next) !== JSON.stringify(remote)) cloudSaveSoon(0);
@@ -7759,8 +7813,10 @@ async function cloudSave(retry = true) {
   cloud.saving = true;
   try {
     const savedAt = progress.savedAt;
-    const res = await askHost('save', { progress, baseVersion: cloud.version, summary: cloudSummary() });
+    const summary = cloudSummary();
+    const res = await askHost('save', { progress, baseVersion: cloud.version, summary });
     if (res.ok) {
+      feedAfterSave(summary);
       cloud.version = res.data.version;
       cloud.retryMs = 0;
       if (progress.savedAt === savedAt) markUnsynced(false);
