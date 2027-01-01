@@ -1315,6 +1315,19 @@ function sinceUpdate(tr) {
   const games = eng.rows.filter((r) => r.pend && r.tr === tr).map((r) => [r.a[1], r.a[2] ? 1 : 0, r.wt]);
   return { n: games.length, perf: games.length ? shownRating(tr, estimateRating(games, trackRating(tr, eng).exact)) : null };
 }
+// Your performance on one set, as a result tile with how far it is from your rating: what just these
+// puzzles point to, worked out like the dashboard's Performance (from your current rating, so one set
+// only moves it so far). Mixed sets average their tabs by puzzles. Under PERF_MIN puzzles: no tile.
+function perfTile(puzzles, results) {
+  if (puzzles.length < PERF_MIN) return '';
+  const by = {};
+  puzzles.forEach((p, i) => (by[p.track ?? track] ??= []).push([p.rating, results[i] ? 1 : 0]));
+  const avg = (fn) => Math.round(sum(Object.entries(by).map(([tr, g]) => fn(tr, g) * g.length)) / puzzles.length);
+  const perf = avg((tr, g) => dojoRating(tr, estimateRating(g, trackRating(tr).exact)));
+  const placed = Object.keys(by).every((tr) => trackRating(tr).calibrated);
+  const d = placed ? perf - avg((tr) => trackRating(tr).shown) : 0;
+  return `<div class="rt-perf" title="The rating these ${puzzles.length} puzzles point to."><b>${perf}${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}</b><small>performance</small></div>`;
+}
 // Your level right now, for picking puzzles only: the rating plus the puzzles waiting for the weekly
 // update, so a good (or bad) week changes what you get straight away. One theme's level, or without a
 // key the whole tab's. The rating you see still moves once a week.
@@ -3718,7 +3731,7 @@ function startPracticeRun(scope, candidates) {
   });
 }
 // Result panel for Practice and Review runs.
-function runResult(r, puzzles, { title, again, back, extra = '', session = false, practice = false }) {
+function runResult(r, puzzles, { title, again, back, extra = '', session = false, practice = false, perf = true }) {
   cleanupBoard();
   const score = r.results.filter(Boolean).length;
   const xpb = xpBar(r.snapAtStart);
@@ -3731,6 +3744,7 @@ function runResult(r, puzzles, { title, again, back, extra = '', session = false
       ${resultListHtml(puzzles, r.results, r.puzzleMs)}
       <div class="controls center"></div>
       <div class="result-time">
+        ${practice || !perf ? '' : perfTile(puzzles, r.results)}
         <div><b>${fmtClock(r.runMs)}</b><small>set time</small></div>
         <div><b>${fmtSec(sum(r.puzzleMs) / Math.max(1, r.puzzleMs.length))}</b><small>avg / puzzle</small></div>
         ${practice ? '' : `<div><b>${r.newlySolved}</b><small>new solves</small></div>`}
@@ -3948,6 +3962,7 @@ async function showPlacement() {
       renderStats();
       runResult(r, puzzles, {
         title: 'Placement test done',
+        perf: false, // its own performance is below
         extra: `<p class="solved-note">Performance ${shownRating('tactics', progress.placement.perf)} · ${trackRating('tactics').games
           ? `your Middlegames rating is now <b>${trackRating('tactics').shown}</b>`
           : `your puzzle ratings start at <b>${seedRating()}</b>`}.</p>${placementHistory().length > 1 ? placementTable() : ''}`,
@@ -6681,10 +6696,9 @@ async function showPlay(key, flat) {
           ${resultListHtml(setPuzzles, results, puzzleMs)}
           <div class="controls center"></div>
           <div class="result-time">
+            ${perfTile(setPuzzles, results)}
             <div><b>${fmtClock(runMs)}</b><small>set time</small></div>
             <div><b>${fmtSec(sum(puzzleMs) / puzzleMs.length)}</b><small>avg / puzzle</small></div>
-            <div><b>${fmtSec(Math.min(...puzzleMs))}</b><small>fastest</small></div>
-            <div><b>${fmtSec(Math.max(...puzzleMs))}</b><small>slowest</small></div>
           </div>
           <p>${passed
             ? newRung ? `New stage unlocked: <b>puzzles ${shownRange(track, next)}</b>` : bonus ? `<span class="xp">+${bonus} bonus XP</span>` : 'Stars updated.'
@@ -6719,7 +6733,7 @@ async function showPlay(key, flat) {
       const replay = () => (route());
       const nx = goFlat(meta);
       const canNext = nx !== flat && !(tp.stars[nx] > 0);
-      if (canNext) btn(theme.sets[nx].band < set.band ? 'Easier set →' : 'Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
+      if (canNext) btn('Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
       btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
       btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
       wireResultList(panel, setPuzzles, results);
