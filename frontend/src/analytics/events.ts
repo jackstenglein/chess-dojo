@@ -97,6 +97,10 @@ export enum EventType {
     ViewItemList = 'view_item_list',
     SelectItem = 'select_item',
 
+    // January Starter Cohort promotion
+    JanuaryView = 'january_view',
+    JanuaryCta = 'january_cta',
+
     // Upsell
     ViewUpsellDialog = 'view_upsell_dialog',
 

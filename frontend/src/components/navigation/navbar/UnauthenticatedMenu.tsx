@@ -6,6 +6,7 @@ import { fontFamily } from '@/style/font';
 import { PresenterIcon } from '@/style/PresenterIcon';
 import {
     ChevronRight,
+    Diamond,
     ExpandLess,
     ExpandMore,
     Forum,
@@ -62,6 +63,12 @@ function unauthenticatedStartItems(
             href: '/live-classes',
         },
         {
+            id: 'pricing',
+            name: t('pricing'),
+            icon: <Diamond />,
+            href: '/prices',
+        },
+        {
             id: 'tournaments',
             name: t('tournaments'),
             icon: <Tournaments />,
@@ -107,7 +114,8 @@ function useNavbarItems(handleClose: () => void) {
     const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
     const t = useTranslations('navbar');
 
-    const showAll = useMediaQuery('(min-width:1012px)');
+    const showAll = useMediaQuery('(min-width:1140px)');
+    const showPricing = useMediaQuery('(min-width:980px)');
     const hide2 = useMediaQuery('(min-width:840px)');
     const hide3 = useMediaQuery('(min-width:676px)');
 
@@ -119,12 +127,14 @@ function useNavbarItems(handleClose: () => void) {
     let startItemCount = 0;
     if (showAll) {
         startItemCount = startItems.length;
-    } else if (hide2) {
+    } else if (showPricing) {
         startItemCount = startItems.length - 2;
-    } else if (hide3) {
+    } else if (hide2) {
         startItemCount = startItems.length - 3;
-    } else {
+    } else if (hide3) {
         startItemCount = startItems.length - 4;
+    } else {
+        startItemCount = startItems.length - 5;
     }
     startItemCount = Math.max(0, startItemCount);
 
