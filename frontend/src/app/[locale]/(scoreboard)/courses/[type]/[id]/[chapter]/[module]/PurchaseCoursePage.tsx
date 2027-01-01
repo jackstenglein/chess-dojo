@@ -1,21 +1,23 @@
 'use client';
 
+import { RequestSnackbar } from '@/api/Request';
+import { useOnSubscribe } from '@/app/[locale]/(scoreboard)/prices/useOnSubscribe';
 import CourseRatingSummary from '@/components/courses/CourseRatingSummary';
 import CourseReviews from '@/components/courses/CourseReviews';
 import { Link } from '@/components/navigation/Link';
 import { Course, displayCourseType } from '@/database/course';
-import { useRouter } from '@/hooks/useRouter';
 import { useTranslatedCourse } from '@/translation/useTranslatedCourse';
-import UpsellAlert from '@/upsell/UpsellAlert';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
 import PlayCircleFilledIcon from '@mui/icons-material/PlayCircleFilled';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
-import { Alert, Box, Button, Chip, Container, Grid, Stack, Typography } from '@mui/material';
+import { Alert, Box, Chip, Container, Grid, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { getCategoryColor } from '../../../../(list)/CourseListItem';
 import PurchaseOption from './PurchaseOption';
+import SubscriptionPurchaseOption from './SubscriptionPurchaseOption';
+import { courseIncludedSubscriptionTiers } from './subscriptionPurchase';
 
 interface PurchaseCoursePageProps {
     course?: Course;
@@ -30,6 +32,10 @@ const PurchaseCoursePage: React.FC<PurchaseCoursePageProps> = ({
 }) => {
     const course = useTranslatedCourse(rawCourse) ?? rawCourse;
     const t = useTranslations('courses.purchase');
+    const tPricing = useTranslations('upsell.pricingPage');
+    const [interval, setInterval] = useState<'month' | 'year'>('year');
+    const checkoutReturn = rawCourse ? `/courses/${rawCourse.type}/${rawCourse.id}` : '';
+    const { tier, request, onSubscribe } = useOnSubscribe(checkoutReturn);
 
     if (!course) {
         return null;
@@ -37,12 +43,19 @@ const PurchaseCoursePage: React.FC<PurchaseCoursePageProps> = ({
 
     const embedUrl = toYouTubeEmbedUrl(course.videoUrl);
     const showHeroMedia = Boolean(course.imageUrl || embedUrl);
-    const showPurchaseOptions = !isFreeTier || course.availableForFreeUsers;
+    const includedTiers = courseIncludedSubscriptionTiers(course.includedTiers);
+    const showALaCarteOptions =
+        (!isFreeTier || course.availableForFreeUsers) &&
+        !!course.purchaseOptions &&
+        course.purchaseOptions.length > 0;
+    const showSubscriptionOptions = includedTiers.length > 0;
+    const showPurchaseSection = showALaCarteOptions || showSubscriptionOptions;
     const category = displayCourseType(course.type);
     const categoryColor = getCategoryColor(category);
 
     return (
         <Container maxWidth='lg' sx={{ pt: { xs: 3, md: 6 }, pb: 6 }}>
+            <RequestSnackbar request={request} />
             <Stack spacing={4}>
                 <PurchaseMessage course={course} isFreeTier={isFreeTier} />
 
@@ -117,67 +130,139 @@ const PurchaseCoursePage: React.FC<PurchaseCoursePageProps> = ({
                     </Grid>
                 </Grid>
 
-                <Grid container spacing={{ xs: 3, md: 4 }} sx={{ alignItems: 'flex-start' }}>
-                    <Grid size={{ xs: 12, md: 7 }}>
-                        <Stack spacing={3}>
-                            <Stack spacing={2}>
-                                {course.description.split('\n\n').map((p, i) => (
-                                    <Typography key={i} sx={{ lineHeight: 1.7 }}>
-                                        {p}
-                                    </Typography>
+                <Stack spacing={3}>
+                    <Stack spacing={2}>
+                        {course.description.split('\n\n').map((p, i) => (
+                            <Typography key={i} sx={{ lineHeight: 1.7 }}>
+                                {p}
+                            </Typography>
+                        ))}
+                    </Stack>
+
+                    {course.whatsIncluded && course.whatsIncluded.length > 0 && (
+                        <Stack spacing={1.5}>
+                            <Typography variant='h6' sx={{ fontWeight: 600 }}>
+                                {t('whatsIncluded')}
+                            </Typography>
+                            <Stack spacing={1.25}>
+                                {course.whatsIncluded.map((item, i) => (
+                                    <Stack
+                                        key={i}
+                                        direction='row'
+                                        spacing={1.5}
+                                        sx={{ alignItems: 'flex-start' }}
+                                    >
+                                        <CheckCircleIcon
+                                            color='success'
+                                            fontSize='small'
+                                            sx={{ mt: 0.35 }}
+                                        />
+                                        <Typography>{item}</Typography>
+                                    </Stack>
                                 ))}
                             </Stack>
-
-                            {course.whatsIncluded && course.whatsIncluded.length > 0 && (
-                                <Stack spacing={1.5}>
-                                    <Typography variant='h6' sx={{ fontWeight: 600 }}>
-                                        {t('whatsIncluded')}
-                                    </Typography>
-                                    <Stack spacing={1.25}>
-                                        {course.whatsIncluded.map((item, i) => (
-                                            <Stack
-                                                key={i}
-                                                direction='row'
-                                                spacing={1.5}
-                                                sx={{ alignItems: 'flex-start' }}
-                                            >
-                                                <CheckCircleIcon
-                                                    color='success'
-                                                    fontSize='small'
-                                                    sx={{ mt: 0.35 }}
-                                                />
-                                                <Typography>{item}</Typography>
-                                            </Stack>
-                                        ))}
-                                    </Stack>
-                                </Stack>
-                            )}
                         </Stack>
-                    </Grid>
+                    )}
+                </Stack>
 
-                    {showPurchaseOptions &&
-                        course.purchaseOptions &&
-                        course.purchaseOptions.length > 0 && (
-                            <Grid size={{ xs: 12, md: 5 }}>
-                                <Stack
-                                    spacing={2}
+                {showPurchaseSection && (
+                    <Stack spacing={4}>
+                        {showALaCarteOptions && (
+                            <Stack spacing={2}>
+                                <Stack spacing={0.5}>
+                                    <Typography variant='h6' sx={{ fontWeight: 600 }}>
+                                        {t('purchaseThisCourse')}
+                                    </Typography>
+                                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                                        {t('permanentAccess')}
+                                    </Typography>
+                                </Stack>
+                                <Grid container spacing={2}>
+                                    {course.purchaseOptions?.map((option) => (
+                                        <Grid key={option.name} size={{ xs: 12, md: 4 }}>
+                                            <PurchaseOption
+                                                course={course}
+                                                purchaseOption={option}
+                                                preview={preview}
+                                            />
+                                        </Grid>
+                                    ))}
+                                </Grid>
+                            </Stack>
+                        )}
+
+                        {showSubscriptionOptions && (
+                            <Stack spacing={2}>
+                                <Stack spacing={0.5}>
+                                    <Typography variant='h6' sx={{ fontWeight: 600 }}>
+                                        {showALaCarteOptions
+                                            ? t('orSubscribeToUnlock')
+                                            : t('subscribeToUnlock')}
+                                    </Typography>
+                                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                                        {t('subscribeBenefits')}
+                                    </Typography>
+                                </Stack>
+                                <Tabs
+                                    value={interval}
+                                    onChange={(_, value: 'month' | 'year') => setInterval(value)}
+                                    textColor='inherit'
                                     sx={{
-                                        position: { md: 'sticky' },
-                                        top: { md: 'calc(var(--navbar-height) + 16px)' },
+                                        minHeight: 36,
+                                        '& .MuiTabs-indicator': {
+                                            backgroundColor: 'var(--mui-palette-text-secondary)',
+                                        },
                                     }}
                                 >
-                                    {course.purchaseOptions.map((option) => (
-                                        <PurchaseOption
-                                            key={option.name}
-                                            course={course}
-                                            purchaseOption={option}
-                                            preview={preview}
-                                        />
+                                    <Tab
+                                        label={tPricing('tabMonthly')}
+                                        value='month'
+                                        sx={{ minHeight: 36 }}
+                                    />
+                                    <Tab
+                                        label={tPricing('tabYearly')}
+                                        value='year'
+                                        sx={{ minHeight: 36 }}
+                                    />
+                                </Tabs>
+                                <Grid container spacing={2}>
+                                    {includedTiers.map((includedTier) => (
+                                        <Grid key={includedTier} size={{ xs: 12, md: 4 }}>
+                                            <SubscriptionPurchaseOption
+                                                tier={includedTier}
+                                                interval={interval}
+                                                preview={preview}
+                                                request={request}
+                                                selectedTier={tier}
+                                                onSubscribe={onSubscribe}
+                                            />
+                                        </Grid>
                                     ))}
-                                </Stack>
-                            </Grid>
+                                </Grid>
+                                <Typography
+                                    variant='body2'
+                                    sx={{
+                                        color: 'text.secondary',
+                                        textAlign: 'center',
+                                    }}
+                                >
+                                    {tPricing('autoRenewNotice')}
+                                </Typography>
+                                {interval === 'year' && (
+                                    <Typography
+                                        variant='body2'
+                                        sx={{
+                                            color: 'text.secondary',
+                                            textAlign: 'center',
+                                        }}
+                                    >
+                                        {tPricing('annualBillingFootnote')}
+                                    </Typography>
+                                )}
+                            </Stack>
                         )}
-                </Grid>
+                    </Stack>
+                )}
             </Stack>
             {!preview && (
                 <CourseReviews
@@ -285,34 +370,13 @@ interface PurchaseMessageProps {
 
 const PurchaseMessage: React.FC<PurchaseMessageProps> = ({ course, isFreeTier }) => {
     const t = useTranslations('courses.purchase');
-    const router = useRouter();
-
-    const onViewPrices = (event: React.MouseEvent) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const currentPage = encodeURIComponent(window.location.href);
-        router.push(`/prices?redirect=${currentPage}`);
-    };
 
     if (isFreeTier) {
-        if (!course.availableForFreeUsers) {
-            return <UpsellAlert>{t('subscribersOnly')}</UpsellAlert>;
-        }
-        if ((course.includedTiers ?? []).length > 0) {
-            return (
-                <Alert
-                    severity='info'
-                    action={
-                        <Button color='inherit' href='/prices' size='small' onClick={onViewPrices}>
-                            {t('viewPrices')}
-                        </Button>
-                    }
-                >
-                    {t('alsoUnlockBySubscribing')}
-                </Alert>
-            );
-        }
         return null;
+    }
+
+    if ((course.includedTiers ?? []).length > 0) {
+        return <Alert severity='info'>{t('upgradeOrBuy')}</Alert>;
     }
 
     return <Alert severity='info'>{t('soldSeparately')}</Alert>;

@@ -18,13 +18,14 @@ import { useState } from 'react';
 
 const config = getConfig();
 
-export function useOnSubscribe() {
+export function useOnSubscribe(defaultRedirect = '') {
     const { user } = useAuth();
     const router = useRouter();
     const [tier, setTier] = useState<SubscriptionTier>();
     const request = useRequest();
     const { searchParams } = useNextSearchParams();
-    const redirect = searchParams.get('redirect') || getProfileReturn(searchParams);
+    const redirect =
+        searchParams.get('redirect') || getProfileReturn(searchParams) || defaultRedirect;
 
     const onSubscribe: onSubscribeFunc = (tier, interval, price) => {
         if (!user) {
