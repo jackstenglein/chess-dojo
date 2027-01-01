@@ -1,6 +1,7 @@
 import {
     addDays,
     ProjectThread,
+    ProjectUpdate,
     TASK_REPEAT_LABELS,
     TeamProject,
     TeamTask,
@@ -38,9 +39,19 @@ export function groupTasks(tasks: TeamTask[], today: string): TaskGroup[] {
     return groups.filter((g) => g.tasks.length > 0);
 }
 
-/** Returns the open task to do first, if any. */
-export function nextTask(tasks: TeamTask[]): TeamTask | undefined {
-    return tasks.filter((t) => t.status === 'open').sort(byUrgency)[0];
+/** Returns the open tasks with what to do first at the top. */
+export function openTasks(tasks: TeamTask[]): TeamTask[] {
+    return tasks.filter((t) => t.status === 'open').sort(byUrgency);
+}
+
+/** How long an important update stays above newer ones. */
+const IMPORTANT_DAYS = 14;
+
+/** Puts the important updates of the last two weeks first. Expects the latest ones first. */
+export function importantFirst(updates: ProjectUpdate[], now: Date): ProjectUpdate[] {
+    const since = new Date(now.getTime() - IMPORTANT_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const isTop = (u: ProjectUpdate) => u.important && u.createdAt >= since;
+    return [...updates.filter(isTop), ...updates.filter((u) => !isTop(u))];
 }
 
 /** The open tasks of one person. Each task is in one list only. */

@@ -93,6 +93,9 @@ export function TaskDialog({
     const [subtasks, setSubtasks] = useState(() =>
         initial.subtasks.map((s) => ({ ...s, key: s.id })),
     );
+    const [showMore, setShowMore] = useState(
+        initial.subtasks.length > 0 || initial.tags.length > 0 || initial.notes !== '',
+    );
     const [tagInput, setTagInput] = useState('');
     const today = teamToday();
 
@@ -362,114 +365,140 @@ export function TaskDialog({
                         </Stack>
                     )}
 
-                    <div>
-                        <Typography variant='subtitle2' component='h3' sx={{ mb: 0.5 }}>
-                            Subtasks
-                        </Typography>
-                        {subtasks.map((subtask, i) => (
-                            <Stack
-                                key={subtask.key}
-                                direction='row'
-                                sx={{ alignItems: 'center', mb: 0.5 }}
-                            >
-                                <Checkbox
-                                    size='small'
-                                    color='success'
-                                    checked={subtask.done}
-                                    onChange={(e) =>
-                                        changeSubtask(subtask.key, { done: e.target.checked })
-                                    }
-                                    slotProps={{
-                                        input: { 'aria-label': `Finish subtask ${i + 1}` },
-                                    }}
-                                />
-                                <TextField
-                                    fullWidth
-                                    size='small'
-                                    variant='standard'
-                                    autoFocus={subtask.id === ''}
-                                    placeholder='What is the step?'
-                                    value={subtask.title}
-                                    onChange={(e) =>
-                                        changeSubtask(subtask.key, { title: e.target.value })
-                                    }
-                                    onKeyDown={(e) => {
-                                        // Enter goes on to the next subtask instead of saving.
-                                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                                            e.preventDefault();
-                                            if (subtask.title.trim()) {
-                                                addSubtask(subtask.key);
+                    {showMore ? (
+                        <>
+                            <div>
+                                <Typography variant='subtitle2' component='h3' sx={{ mb: 0.5 }}>
+                                    Subtasks
+                                </Typography>
+                                {subtasks.map((subtask, i) => (
+                                    <Stack
+                                        key={subtask.key}
+                                        direction='row'
+                                        sx={{ alignItems: 'center', mb: 0.5 }}
+                                    >
+                                        <Checkbox
+                                            size='small'
+                                            color='success'
+                                            checked={subtask.done}
+                                            onChange={(e) =>
+                                                changeSubtask(subtask.key, {
+                                                    done: e.target.checked,
+                                                })
                                             }
-                                        }
-                                    }}
-                                    slotProps={{
-                                        htmlInput: {
-                                            maxLength: 200,
-                                            'aria-label': `Subtask ${i + 1}`,
-                                        },
-                                    }}
-                                />
-                                <IconButton
-                                    size='small'
-                                    aria-label={`Delete step ${i + 1}`}
-                                    onClick={() =>
-                                        setSubtasks(subtasks.filter((s) => s.key !== subtask.key))
-                                    }
-                                >
-                                    <Close fontSize='small' />
-                                </IconButton>
-                            </Stack>
-                        ))}
-                        {subtasks.length < MAX_SUBTASKS && (
-                            <Button size='small' startIcon={<Add />} onClick={() => addSubtask()}>
-                                Add subtask
-                            </Button>
-                        )}
-                    </div>
+                                            slotProps={{
+                                                input: { 'aria-label': `Finish subtask ${i + 1}` },
+                                            }}
+                                        />
+                                        <TextField
+                                            fullWidth
+                                            size='small'
+                                            variant='standard'
+                                            autoFocus={subtask.id === ''}
+                                            placeholder='What is the step?'
+                                            value={subtask.title}
+                                            onChange={(e) =>
+                                                changeSubtask(subtask.key, {
+                                                    title: e.target.value,
+                                                })
+                                            }
+                                            onKeyDown={(e) => {
+                                                // Enter goes on to the next subtask instead of saving.
+                                                if (
+                                                    e.key === 'Enter' &&
+                                                    !e.nativeEvent.isComposing
+                                                ) {
+                                                    e.preventDefault();
+                                                    if (subtask.title.trim()) {
+                                                        addSubtask(subtask.key);
+                                                    }
+                                                }
+                                            }}
+                                            slotProps={{
+                                                htmlInput: {
+                                                    maxLength: 200,
+                                                    'aria-label': `Subtask ${i + 1}`,
+                                                },
+                                            }}
+                                        />
+                                        <IconButton
+                                            size='small'
+                                            aria-label={`Delete step ${i + 1}`}
+                                            onClick={() =>
+                                                setSubtasks(
+                                                    subtasks.filter((s) => s.key !== subtask.key),
+                                                )
+                                            }
+                                        >
+                                            <Close fontSize='small' />
+                                        </IconButton>
+                                    </Stack>
+                                ))}
+                                {subtasks.length < MAX_SUBTASKS && (
+                                    <Button
+                                        size='small'
+                                        startIcon={<Add />}
+                                        onClick={() => addSubtask()}
+                                    >
+                                        Add subtask
+                                    </Button>
+                                )}
+                            </div>
 
-                    <Autocomplete
-                        multiple
-                        freeSolo
-                        options={tags}
-                        value={fields.tags}
-                        inputValue={tagInput}
-                        onInputChange={(_, value) => setTagInput(value)}
-                        onChange={(_, value) =>
-                            setFields({
-                                ...fields,
-                                tags: [...new Set(value.map(normalizeTag).filter(Boolean))].slice(
-                                    0,
-                                    MAX_TAGS,
-                                ),
-                            })
-                        }
-                        filterSelectedOptions
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                label='Tags (optional)'
-                                placeholder={
-                                    fields.tags.length === 0 ? 'Type a tag and press Enter' : ''
+                            <Autocomplete
+                                multiple
+                                freeSolo
+                                options={tags}
+                                value={fields.tags}
+                                inputValue={tagInput}
+                                onInputChange={(_, value) => setTagInput(value)}
+                                onChange={(_, value) =>
+                                    setFields({
+                                        ...fields,
+                                        tags: [
+                                            ...new Set(value.map(normalizeTag).filter(Boolean)),
+                                        ].slice(0, MAX_TAGS),
+                                    })
                                 }
-                                slotProps={{
-                                    ...params.slotProps,
-                                    htmlInput: {
-                                        ...params.slotProps.htmlInput,
-                                        maxLength: MAX_TAG_LENGTH,
-                                    },
-                                }}
+                                filterSelectedOptions
+                                renderInput={(params) => (
+                                    <TextField
+                                        {...params}
+                                        label='Tags (optional)'
+                                        placeholder={
+                                            fields.tags.length === 0
+                                                ? 'Type a tag and press Enter'
+                                                : ''
+                                        }
+                                        slotProps={{
+                                            ...params.slotProps,
+                                            htmlInput: {
+                                                ...params.slotProps.htmlInput,
+                                                maxLength: MAX_TAG_LENGTH,
+                                            },
+                                        }}
+                                    />
+                                )}
                             />
-                        )}
-                    />
 
-                    <TextField
-                        label='Notes (optional)'
-                        multiline
-                        minRows={2}
-                        value={fields.notes}
-                        onChange={(e) => setFields({ ...fields, notes: e.target.value })}
-                        slotProps={{ htmlInput: { maxLength: 5000 } }}
-                    />
+                            <TextField
+                                label='Notes (optional)'
+                                multiline
+                                minRows={2}
+                                value={fields.notes}
+                                onChange={(e) => setFields({ ...fields, notes: e.target.value })}
+                                slotProps={{ htmlInput: { maxLength: 5000 } }}
+                            />
+                        </>
+                    ) : (
+                        <Button
+                            startIcon={<Add />}
+                            onClick={() => setShowMore(true)}
+                            sx={{ alignSelf: 'flex-start', textTransform: 'none' }}
+                        >
+                            Subtasks, tags or notes
+                        </Button>
+                    )}
                 </Stack>
             </DialogContent>
             <DialogActions

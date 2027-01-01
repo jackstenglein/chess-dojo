@@ -12,6 +12,7 @@ import {
     createUpdate,
     list,
     listProjectUpdates,
+    listTeamUpdates,
     remove,
     removeMember,
     removeProject,
@@ -116,6 +117,10 @@ async function send(command: any) {
             const items = [...mocks.items.values()]
                 .filter((i) => i.type === type && i.id.startsWith(prefix))
                 .sort((a, b) => (a.id < b.id ? -1 : 1));
+            if (input.ScanIndexForward === false) {
+                items.reverse();
+            }
+            items.splice(input.Limit ?? items.length);
             return { Items: items.map((i) => marshall(i, { removeUndefinedValues: true })) };
         }
         case 'PutItemCommand':
@@ -369,6 +374,35 @@ describe('team tasks', () => {
         });
         // The project list stays free of them.
         expect((await call(list, 'bob')).body.projects).toHaveLength(1);
+    });
+
+    it('lists the latest updates of every project together', async () => {
+        save(project());
+        save(project({ id: 'p2' }));
+        for (let i = 0; i < 12; i++) {
+            vi.setSystemTime(new Date(Date.UTC(2027, 0, 5, 10, i)));
+            await call(createUpdate, 'bob', { text: `${i}` }, { id: 'p1' });
+        }
+        vi.setSystemTime(new Date(Date.UTC(2027, 0, 5, 10, 10, 30)));
+        await call(createUpdate, 'ann', { text: 'Big', important: true }, { id: 'p2' });
+
+        expect((await call(listTeamUpdates, 'stranger')).status).toBe(403);
+        const { updates } = (await call(listTeamUpdates, 'bob')).body;
+        expect(updates.map((u: { text: string }) => u.text)).toEqual([
+            '11',
+            'Big',
+            '10',
+            '9',
+            '8',
+            '7',
+            '6',
+            '5',
+            '4',
+            '3',
+            '2',
+        ]);
+        expect(updates[0].important).toBe(false);
+        expect(updates[1].important).toBe(true);
     });
 
     it('lets people delete their own updates and those on projects they run', async () => {

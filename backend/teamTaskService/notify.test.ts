@@ -148,6 +148,7 @@ describe('task messages', () => {
             id: 'p1_1_x',
             projectId: 'p1',
             text: `Emails are *out*\n${'x'.repeat(1000)}`,
+            important: false,
             author: 'boss',
             authorName: 'Boss',
             createdAt: '',
@@ -165,6 +166,10 @@ describe('task messages', () => {
 
         await notifyUpdate({ ...update, author: 'ann' }, promo, ann);
         expect(emails()).toHaveLength(1);
+
+        await notifyUpdate({ ...update, important: true }, promo, boss);
+        expect(posts()[2]).toMatch(/^📣 Important from Boss on/);
+        expect(emails()[1].Content.Simple.Subject.Data).toBe('Important update on January promo');
     });
 
     it('makes urgent tasks stand out', async () => {

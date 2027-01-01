@@ -56,6 +56,7 @@ import { dynamo, getUser } from '../directoryService/database';
 import {
     deleteItem,
     getProject,
+    listLatestUpdates,
     listMembers,
     listProjects,
     listTasks,
@@ -409,10 +410,27 @@ export const listProjectUpdates = handle(
     },
 );
 
+/** How many updates of each project are in the list for the dashboard. */
+const LATEST_UPDATES = 10;
+
+/** Lists the latest updates of every project, latest first. */
+export const listTeamUpdates = handle(
+    async (_event, username): Promise<ListProjectUpdatesResponse> => {
+        await requireTeam(username);
+        const projects = await listProjects();
+        return {
+            updates: await listLatestUpdates(
+                projects.map((p) => p.id),
+                LATEST_UPDATES,
+            ),
+        };
+    },
+);
+
 /** Posts an update on a project. Anyone on the team can. */
 export const createUpdate = handle(async (event, username): Promise<ProjectUpdate> => {
     const me = await requireTeam(username);
-    const { id, text } = parseEvent(event, createProjectUpdateSchema);
+    const { id, text, important } = parseEvent(event, createProjectUpdateSchema);
     const project = await requireProject(id);
 
     const now = new Date();
@@ -421,6 +439,7 @@ export const createUpdate = handle(async (event, username): Promise<ProjectUpdat
         id: `${updatePrefix(id)}${now.getTime()}_${uuidv4()}`,
         projectId: id,
         text,
+        important,
         author: username,
         authorName: me.name,
         createdAt: now.toISOString(),

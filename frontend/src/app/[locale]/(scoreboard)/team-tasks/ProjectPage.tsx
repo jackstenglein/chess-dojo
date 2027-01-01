@@ -1,4 +1,3 @@
-import Avatar from '@/profile/Avatar';
 import {
     canRunProject,
     TeamCaller,
@@ -9,14 +8,14 @@ import { Add, Edit } from '@mui/icons-material';
 import { Box, Button, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { ReactNode, useState } from 'react';
 import { LinkedText } from './LinkedText';
-import { PROJECT_COLOR_CODES, projectTint } from './projectColors';
+import { PROJECT_COLOR_CODES, ProjectIcon } from './projectColors';
 import { ProjectUpdates } from './ProjectUpdates';
 import { Section } from './Section';
-import { TaskCounts } from './TaskCounts';
 import { groupByThread } from './taskGroups';
 import { useIsPhone } from './useIsPhone';
 
-type Part = 'tasks' | 'updates' | 'details';
+/** What phones show one at a time. */
+export type ProjectPart = 'tasks' | 'updates' | 'details';
 
 /**
  * One project: its tasks, updates and details. Phones show one of these at a time. Give it
@@ -25,111 +24,85 @@ type Part = 'tasks' | 'updates' | 'details';
 export function ProjectPage({
     project,
     tasks,
-    today,
     me,
     rows,
     onNewTask,
     onEdit,
     onAddThread,
+    initialPart,
 }: {
     project: TeamProject;
     /** The tasks in the project. */
     tasks: TeamTask[];
-    today: string;
     me: TeamCaller;
     /** Shows tasks as rows. */
     rows: (tasks: TeamTask[]) => ReactNode;
     onNewTask: (threadId?: string) => void;
     onEdit: () => void;
     onAddThread: () => void;
+    /** What phones show first. */
+    initialPart: ProjectPart;
 }) {
     const isPhone = useIsPhone();
-    const [part, setPart] = useState<Part>('tasks');
+    const [part, setPart] = useState(initialPart);
     const canEdit = canRunProject(me, project);
     // Hidden instead of left out, so an update that is being written is not lost.
-    const show = (p: Part) => ({ display: isPhone && p !== part ? 'none' : 'block' });
+    const show = (p: ProjectPart) => ({ display: isPhone && p !== part ? 'none' : 'block' });
 
     return (
         <>
-            <Box
-                sx={{
-                    mb: { xs: 2.5, md: 3 },
-                    border: 1,
-                    borderColor: 'divider',
-                    borderRadius: 3,
-                    overflow: 'hidden',
-                    background: projectTint(project.color),
-                }}
-            >
-                <Stack direction='row' sx={{ alignItems: 'flex-start', gap: 1, p: 2, pb: 1.5 }}>
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                        <Typography
-                            variant='h5'
-                            component='h2'
-                            sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
-                        >
-                            {project.name}
-                        </Typography>
-                        <TaskCounts tasks={tasks} today={today} />
-                        <Stack direction='row' sx={{ alignItems: 'center', gap: 1, mt: 1.5 }}>
-                            <Avatar
-                                username={project.owner}
-                                displayName={project.ownerName}
-                                size={26}
-                            />
-                            <Typography variant='body2'>
-                                {project.ownerName} is in charge
-                            </Typography>
-                        </Stack>
-                    </Box>
-                    {canEdit && (
-                        <IconButton aria-label='Edit project' onClick={onEdit}>
-                            <Edit />
-                        </IconButton>
-                    )}
-                </Stack>
-                {isPhone && (
-                    <Tabs
-                        value={part}
-                        onChange={(_, next: Part) => setPart(next)}
-                        variant='fullWidth'
-                        textColor='inherit'
-                        slotProps={{
-                            indicator: {
-                                sx: { height: 3, bgcolor: PROJECT_COLOR_CODES[project.color] },
-                            },
-                        }}
+            <Stack direction='row' sx={{ alignItems: 'center', gap: 1.5, mb: { xs: 1, md: 3 } }}>
+                <ProjectIcon color={project.color} />
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Typography
+                        variant='h5'
+                        component='h1'
+                        sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
                     >
-                        <Tab value='tasks' label='Tasks' sx={tabStyle} />
-                        <Tab value='updates' label='Updates' sx={tabStyle} />
-                        <Tab value='details' label='Details' sx={tabStyle} />
-                    </Tabs>
+                        {project.name}
+                    </Typography>
+                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                        {project.ownerName} is in charge
+                    </Typography>
+                </Box>
+                {canEdit && (
+                    <IconButton aria-label='Edit project' onClick={onEdit}>
+                        <Edit fontSize='small' />
+                    </IconButton>
                 )}
-            </Box>
+            </Stack>
+            {isPhone && (
+                <Tabs
+                    value={part}
+                    onChange={(_, next: ProjectPart) => setPart(next)}
+                    variant='fullWidth'
+                    textColor='inherit'
+                    sx={{ mb: 2.5, borderBottom: 1, borderColor: 'divider' }}
+                    slotProps={{
+                        indicator: {
+                            sx: { height: 3, bgcolor: PROJECT_COLOR_CODES[project.color] },
+                        },
+                    }}
+                >
+                    <Tab value='tasks' label='Tasks' sx={tabStyle} />
+                    <Tab value='updates' label='Updates' sx={tabStyle} />
+                    <Tab value='details' label='Details' sx={tabStyle} />
+                </Tabs>
+            )}
             <Box
                 sx={{
                     display: 'grid',
                     columnGap: 3,
                     gridTemplateColumns: {
                         xs: 'minmax(0, 1fr)',
-                        lg: 'minmax(0, 1fr) 340px',
+                        md: 'minmax(0, 1fr) 320px',
                     },
                 }}
             >
-                <Box sx={{ order: { lg: 1 } }}>
+                <Box sx={{ order: { md: 1 } }}>
                     <Box sx={show('details')}>
                         {(project.details || canEdit || isPhone) && (
-                            <Section
-                                name='Details'
-                                action={
-                                    canEdit &&
-                                    project.details && (
-                                        <Button size='small' onClick={onEdit}>
-                                            Edit
-                                        </Button>
-                                    )
-                                }
-                            >
+                            <Section name='Details' hideName={isPhone}>
                                 {project.details ? (
                                     <Box sx={{ p: 2 }}>
                                         <LinkedText text={project.details} />
@@ -160,34 +133,29 @@ export function ProjectPage({
                         <Section
                             key={thread?.id ?? ''}
                             name={thread?.name ?? (project.threads.length ? 'General' : 'Tasks')}
-                            count={list.length}
+                            isEmpty={list.length === 0}
+                            empty='No tasks.'
+                            action={
+                                <IconButton
+                                    size='small'
+                                    aria-label={thread ? `Add task to ${thread.name}` : 'Add task'}
+                                    onClick={() => onNewTask(thread?.id)}
+                                    sx={{ color: 'text.secondary' }}
+                                >
+                                    <Add fontSize='small' />
+                                </IconButton>
+                            }
                         >
                             {rows(list)}
-                            <Button
-                                color='inherit'
-                                startIcon={<Add />}
-                                onClick={() => onNewTask(thread?.id)}
-                                sx={{
-                                    width: 1,
-                                    px: 2,
-                                    py: 1,
-                                    justifyContent: 'flex-start',
-                                    color: 'text.secondary',
-                                    textTransform: 'none',
-                                    ...(list.length > 0 && {
-                                        borderTop: 1,
-                                        borderColor: 'divider',
-                                        borderRadius: 0,
-                                    }),
-                                }}
-                                aria-label={thread ? `Add task to ${thread.name}` : 'Add task'}
-                            >
-                                Add task
-                            </Button>
                         </Section>
                     ))}
                     {canEdit && (
-                        <Button startIcon={<Add />} onClick={onAddThread}>
+                        <Button
+                            size='small'
+                            startIcon={<Add />}
+                            onClick={onAddThread}
+                            sx={{ textTransform: 'none' }}
+                        >
                             New thread
                         </Button>
                     )}

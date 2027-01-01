@@ -40,22 +40,21 @@ import {
     Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
+import { Dashboard } from './Dashboard';
 import { errorMessage } from './errorMessage';
 import { PeopleList } from './PeopleList';
-import { PHONE_TABS_HEIGHT, PhoneTabs } from './PhoneTabs';
 import { ProjectCards } from './ProjectCards';
 import { ProjectDialog } from './ProjectDialog';
-import { ProjectNav } from './ProjectNav';
 import { ProjectPage } from './ProjectPage';
 import { Section } from './Section';
-import { TagChips } from './TagChips';
-import { TaskCounts } from './TaskCounts';
 import { TaskDialog } from './TaskDialog';
+import { TaskFilter } from './TaskFilter';
 import { countTags, finishedTasks, groupForPerson, groupTasks, placeOf } from './taskGroups';
 import { TaskRow } from './TaskRow';
 import { isInView, parseView, TaskView, viewHref, viewParams } from './taskView';
 import { TeamDialog } from './TeamDialog';
 import { useIsPhone } from './useIsPhone';
+import { PHONE_TABS_HEIGHT, ViewTabs } from './ViewTabs';
 
 /** The form that is open, if any. */
 type OpenDialog =
@@ -196,7 +195,8 @@ export function TeamTasksPage() {
             applyTasks([saved]);
             setDialog(undefined);
             // Shows a new task that would otherwise seem to have disappeared.
-            if (!task && !isInView(saved, view)) {
+            const onDashboard = view.kind === 'dashboard' && saved.assignee === me.username;
+            if (!task && !onDashboard && !isInView(saved, view)) {
                 setView(
                     saved.projectId
                         ? { kind: 'project', id: saved.projectId }
@@ -256,7 +256,7 @@ export function TeamTasksPage() {
                     task={task}
                     place={project ? undefined : place}
                     today={today}
-                    showAssignee={view.kind !== 'person'}
+                    showAssignee={view.kind !== 'person' && view.kind !== 'dashboard'}
                     disabled={saving || !canFinishTask(me, task, place.project)}
                     onSetDone={(isDone) => void onSetDone(task, isDone)}
                     onSetSubtaskDone={(id, isDone) => void onSetSubtaskDone(task, id, isDone)}
@@ -285,7 +285,7 @@ export function TeamTasksPage() {
     const personTasks = view.kind === 'person' ? groupForPerson(shown) : undefined;
     const managed = view.kind === 'person' ? projects.filter((p) => p.owner === view.id) : [];
     const groups = project || personTasks ? [] : groupTasks(shown, today);
-    const isList = view.kind === 'projects' || view.kind === 'people';
+    const isList = view.kind === 'dashboard' || view.kind === 'projects' || view.kind === 'people';
     const back: TaskView | undefined = project
         ? { kind: 'projects' }
         : view.kind === 'person' && view.id !== me.username
@@ -293,41 +293,38 @@ export function TeamTasksPage() {
           : undefined;
     const teamButton = isManager && (
         <Button color='inherit' startIcon={<Group />} onClick={() => openDialog({ kind: 'team' })}>
-            Team
+            Edit team
         </Button>
     );
 
     return (
         <Container
-            maxWidth='lg'
+            maxWidth='md'
             sx={{
                 pt: { xs: 2, md: 5 },
                 // Keeps the last task clear of the tabs and the button over them.
                 pb: { xs: `${PHONE_TABS_HEIGHT + 88}px`, md: 5 },
             }}
         >
-            {isPhone ? (
-                back && (
-                    <Button
-                        component={Link}
-                        href={viewHref(back)}
-                        color='inherit'
-                        startIcon={<ArrowBack />}
-                        sx={{ ml: -1, mb: 1, textTransform: 'none', color: 'text.secondary' }}
-                    >
-                        {back.kind === 'projects' ? 'Projects' : 'People'}
-                    </Button>
-                )
-            ) : (
-                <Stack direction='row' sx={{ alignItems: 'center', gap: 1, mb: 3 }}>
-                    <Typography variant='h4' component='h1' sx={{ flexGrow: 1 }}>
-                        Tasks
-                    </Typography>
-                    {teamButton}
+            {!isPhone && (
+                <Stack direction='row' sx={{ alignItems: 'center', gap: 1, mb: 4 }}>
+                    <ViewTabs view={view} username={me.username} isPhone={false} />
                     <Button variant='contained' startIcon={<Add />} onClick={() => onNewTask()}>
                         New task
                     </Button>
                 </Stack>
+            )}
+            {back && (
+                <Button
+                    component={Link}
+                    href={viewHref(back)}
+                    size='small'
+                    color='inherit'
+                    startIcon={<ArrowBack />}
+                    sx={{ ml: -0.5, mb: 1, textTransform: 'none', color: 'text.secondary' }}
+                >
+                    {back.kind === 'projects' ? 'Projects' : 'People'}
+                </Button>
             )}
 
             {error && !dialog && (
@@ -336,177 +333,149 @@ export function TeamTasksPage() {
                 </Alert>
             )}
 
-            <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: { xs: 2, md: 4 } }}>
-                {!isPhone && (
-                    <ProjectNav
-                        view={view}
-                        projects={projects}
-                        members={members}
-                        tasks={tasks}
-                        username={me.username}
-                        onAddProject={isManager ? onNewProject : undefined}
+            <Box component='main'>
+                {project ? (
+                    <ProjectPage
+                        key={project.id}
+                        project={project}
+                        tasks={shown}
+                        me={me}
+                        rows={rows}
+                        onNewTask={onNewTask}
+                        onEdit={onEditProject}
+                        initialPart={searchParams.get('part') === 'updates' ? 'updates' : 'tasks'}
+                        onAddThread={() =>
+                            openDialog({
+                                kind: 'project',
+                                project,
+                                initial: project,
+                                addThread: true,
+                            })
+                        }
                     />
-                )}
-
-                <Box component='main' sx={{ flexGrow: 1, minWidth: 0 }}>
-                    {project ? (
-                        <ProjectPage
-                            key={project.id}
-                            project={project}
-                            tasks={shown}
-                            today={today}
-                            me={me}
-                            rows={rows}
-                            onNewTask={onNewTask}
-                            onEdit={onEditProject}
-                            onAddThread={() =>
-                                openDialog({
-                                    kind: 'project',
-                                    project,
-                                    initial: project,
-                                    addThread: true,
-                                })
-                            }
-                        />
-                    ) : (
-                        <>
-                            <Stack
-                                direction='row'
-                                sx={{ alignItems: 'center', gap: 1.5, mb: 2, minHeight: 40 }}
-                            >
-                                {view.kind === 'person' && view.id !== me.username && (
-                                    <Avatar
-                                        username={view.id}
-                                        displayName={viewTitle()}
-                                        size={44}
-                                    />
+                ) : (
+                    <>
+                        <Stack
+                            direction='row'
+                            sx={{ alignItems: 'center', gap: 1.5, mb: 2, minHeight: 40 }}
+                        >
+                            {view.kind === 'person' && view.id !== me.username && (
+                                <Avatar username={view.id} displayName={viewTitle()} size={44} />
+                            )}
+                            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                                <Typography
+                                    variant='h4'
+                                    component='h1'
+                                    sx={{
+                                        overflowWrap: 'anywhere',
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {viewTitle()}
+                                </Typography>
+                            </Box>
+                            {view.kind === 'people' && teamButton}
+                        </Stack>
+                        {!isList && !back && (
+                            <TaskFilter
+                                view={view}
+                                tags={countTags(tasks).map(({ tag }) => tag)}
+                                username={me.username}
+                            />
+                        )}
+                        {view.kind === 'dashboard' && (
+                            <Dashboard
+                                me={me}
+                                projects={projects}
+                                tasks={tasks}
+                                today={today}
+                                rows={rows}
+                                onAddProject={isManager ? onNewProject : undefined}
+                            />
+                        )}
+                        {view.kind === 'projects' && (
+                            <ProjectCards
+                                projects={projects}
+                                tasks={tasks}
+                                today={today}
+                                onAdd={isManager ? onNewProject : undefined}
+                            />
+                        )}
+                        {view.kind === 'people' && (
+                            <PeopleList
+                                members={members}
+                                tasks={tasks}
+                                today={today}
+                                username={me.username}
+                            />
+                        )}
+                        {personTasks && (
+                            <>
+                                {personTasks.urgent.length > 0 && (
+                                    <Section name='Urgent'>{rows(personTasks.urgent)}</Section>
                                 )}
-                                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                                    <Typography
-                                        variant={isPhone ? 'h4' : 'h5'}
-                                        component={isPhone ? 'h1' : 'h2'}
-                                        sx={{
-                                            overflowWrap: 'anywhere',
-                                            fontWeight: isPhone ? 700 : undefined,
-                                        }}
-                                    >
-                                        {viewTitle()}
-                                    </Typography>
-                                    {!isList && <TaskCounts tasks={shown} today={today} />}
-                                </Box>
-                                {isPhone && view.kind === 'people' && teamButton}
-                            </Stack>
-                            {isPhone && (view.kind === 'all' || view.kind === 'tag') && (
-                                <TagChips tags={countTags(tasks)} view={view} />
-                            )}
-                            {view.kind === 'projects' && (
-                                <ProjectCards
-                                    projects={projects}
-                                    tasks={tasks}
-                                    today={today}
-                                    onAdd={isManager ? onNewProject : undefined}
-                                />
-                            )}
-                            {view.kind === 'people' && (
-                                <PeopleList
-                                    members={members}
-                                    tasks={tasks}
-                                    today={today}
-                                    username={me.username}
-                                />
-                            )}
-                            {personTasks && (
-                                <>
-                                    {personTasks.urgent.length > 0 && (
-                                        <Section
-                                            name='Urgent'
-                                            count={personTasks.urgent.length}
-                                            tone='warning'
-                                        >
-                                            {rows(personTasks.urgent)}
-                                        </Section>
-                                    )}
-                                    <Section
-                                        name='Current tasks'
-                                        count={personTasks.current.length}
-                                        empty='Nothing to do right now.'
-                                    >
-                                        {rows(personTasks.current)}
-                                    </Section>
-                                    <Section
-                                        name='Recurring tasks'
-                                        count={personTasks.recurring.length}
-                                        empty='No recurring tasks.'
-                                    >
+                                <Section
+                                    name='Current'
+                                    isEmpty={personTasks.current.length === 0}
+                                    empty='Nothing to do right now.'
+                                >
+                                    {rows(personTasks.current)}
+                                </Section>
+                                {personTasks.recurring.length > 0 && (
+                                    <Section name='Recurring'>
                                         {rows(personTasks.recurring)}
                                     </Section>
-                                    {managed.length > 0 && (
-                                        <Section
-                                            name={
-                                                view.kind === 'person' && view.id === me.username
-                                                    ? 'Projects I manage'
-                                                    : 'Projects they manage'
-                                            }
-                                            count={managed.length}
-                                            plain
-                                        >
-                                            <ProjectCards
-                                                projects={managed}
-                                                tasks={tasks}
-                                                today={today}
-                                            />
-                                        </Section>
-                                    )}
-                                </>
-                            )}
-                            {!personTasks && !isList && groups.length === 0 && (
-                                <Paper
-                                    variant='outlined'
-                                    sx={{ p: 5, borderRadius: 3, textAlign: 'center' }}
-                                >
-                                    <Typography sx={{ color: 'text.secondary' }}>
-                                        Nothing to do.
-                                    </Typography>
-                                </Paper>
-                            )}
-                            {groups.map((group) => (
-                                <Section
-                                    key={group.name}
-                                    name={group.name}
-                                    count={group.tasks.length}
-                                    tone={
-                                        group.name === 'Urgent'
-                                            ? 'warning'
-                                            : group.name === 'Overdue'
-                                              ? 'error'
-                                              : undefined
-                                    }
-                                >
-                                    {rows(group.tasks)}
-                                </Section>
-                            ))}
-                        </>
-                    )}
-
-                    {done.length > 0 && (
-                        <Box sx={{ mt: 2 }}>
-                            <Button
-                                size='small'
-                                color='inherit'
-                                onClick={() => setShowFinished(!showFinished)}
-                                sx={{ mb: 1, color: 'text.secondary' }}
+                                )}
+                                {managed.length > 0 && (
+                                    <Section
+                                        name={
+                                            view.kind === 'person' && view.id === me.username
+                                                ? 'Projects I manage'
+                                                : 'Projects they manage'
+                                        }
+                                        plain
+                                    >
+                                        <ProjectCards
+                                            projects={managed}
+                                            tasks={tasks}
+                                            today={today}
+                                        />
+                                    </Section>
+                                )}
+                            </>
+                        )}
+                        {!personTasks && !isList && groups.length === 0 && (
+                            <Paper
+                                variant='outlined'
+                                sx={{ p: 5, borderRadius: 3, textAlign: 'center' }}
                             >
-                                {showFinished ? 'Hide finished' : `Show finished (${done.length})`}
-                            </Button>
-                            {showFinished && (
-                                <Section name='Finished' count={done.length}>
-                                    {rows(done)}
-                                </Section>
-                            )}
-                        </Box>
-                    )}
-                </Box>
-            </Stack>
+                                <Typography sx={{ color: 'text.secondary' }}>
+                                    Nothing to do.
+                                </Typography>
+                            </Paper>
+                        )}
+                        {groups.map((group) => (
+                            <Section key={group.name} name={group.name}>
+                                {rows(group.tasks)}
+                            </Section>
+                        ))}
+                    </>
+                )}
+
+                {done.length > 0 && (
+                    <Box sx={{ mt: 2 }}>
+                        <Button
+                            size='small'
+                            color='inherit'
+                            onClick={() => setShowFinished(!showFinished)}
+                            sx={{ mb: 1, color: 'text.secondary' }}
+                        >
+                            {showFinished ? 'Hide finished' : `Show finished (${done.length})`}
+                        </Button>
+                        {showFinished && <Section name='Finished'>{rows(done)}</Section>}
+                    </Box>
+                )}
+            </Box>
 
             {isPhone && (
                 <>
@@ -522,7 +491,7 @@ export function TeamTasksPage() {
                     >
                         <Add />
                     </Fab>
-                    <PhoneTabs view={view} username={me.username} />
+                    <ViewTabs view={view} username={me.username} isPhone />
                 </>
             )}
 
@@ -551,16 +520,18 @@ export function TeamTasksPage() {
         switch (view.kind) {
             case 'person':
                 return view.id === me.username
-                    ? 'My tasks'
+                    ? 'Tasks'
                     : (members.find((m) => m.id === view.id)?.displayName ?? view.id);
             case 'tag':
                 return `#${view.id}`;
+            case 'dashboard':
+                return 'Dashboard';
             case 'projects':
                 return 'Projects';
             case 'people':
                 return 'People';
             default:
-                return 'All tasks';
+                return 'Tasks';
         }
     }
 

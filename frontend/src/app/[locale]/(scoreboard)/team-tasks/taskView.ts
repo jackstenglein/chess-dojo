@@ -6,9 +6,9 @@ import {
     TeamTask,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 
-/** What the page shows: every task, those of one person, project or tag, or a list of these. */
+/** What the page shows: every task, those of one person, project or tag, a list of these, or the dashboard. */
 export type TaskView =
-    | { kind: 'all' | 'projects' | 'people' }
+    | { kind: 'dashboard' | 'all' | 'projects' | 'people' }
     | { kind: 'person'; id: string }
     | { kind: 'project'; id: string }
     | { kind: 'tag'; id: string };
@@ -25,7 +25,7 @@ export function viewHref(view: TaskView): string {
 
 /**
  * Returns the view that the search params ask for. Without one, or with one that no longer
- * exists, managers see every task and members their own.
+ * exists, it is the dashboard.
  */
 export function parseView(
     params: URLSearchParams,
@@ -44,12 +44,9 @@ export function parseView(
         return { kind: 'tag', id: tag };
     }
     const list = params.get('view');
-    if (list === 'projects' || list === 'people') {
-        return { kind: list };
-    }
-    return me.role === 'manager' || list === 'all'
-        ? { kind: 'all' }
-        : { kind: 'person', id: me.username };
+    return list === 'all' || list === 'projects' || list === 'people'
+        ? { kind: list }
+        : { kind: 'dashboard' };
 }
 
 /** Returns whether a task belongs in a view. */
@@ -57,6 +54,7 @@ export function isInView(task: TeamTask, view: TaskView): boolean {
     switch (view.kind) {
         case 'all':
             return true;
+        case 'dashboard':
         case 'projects':
         case 'people':
             return false;

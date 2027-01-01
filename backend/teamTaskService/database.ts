@@ -87,6 +87,32 @@ export async function listUpdates(projectId: string): Promise<ProjectUpdate[]> {
     return updates.reverse();
 }
 
+/** Fetches the latest updates of each of the projects, latest first. */
+export async function listLatestUpdates(
+    projectIds: string[],
+    limit: number,
+): Promise<ProjectUpdate[]> {
+    const lists = await Promise.all(
+        projectIds.map(async (id) => {
+            const output = await dynamo.send(
+                new QueryCommand({
+                    TableName: teamTasksTable,
+                    KeyConditionExpression: '#type = :type AND begins_with(id, :prefix)',
+                    ExpressionAttributeNames: { '#type': 'type' },
+                    ExpressionAttributeValues: {
+                        ':type': { S: TEAM_UPDATE_TYPE },
+                        ':prefix': { S: updatePrefix(id) },
+                    },
+                    ScanIndexForward: false,
+                    Limit: limit,
+                }),
+            );
+            return (output.Items ?? []).map((i) => unmarshall(i) as ProjectUpdate);
+        }),
+    );
+    return lists.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 /** Fetches an update, or throws a 404. */
 export async function requireUpdate(id: string): Promise<ProjectUpdate> {
     const update = (await getItem(TEAM_UPDATE_TYPE, id)) as ProjectUpdate | undefined;

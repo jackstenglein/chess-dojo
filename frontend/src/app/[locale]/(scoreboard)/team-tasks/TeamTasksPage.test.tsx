@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
     updateTeamProject: vi.fn(),
     deleteTeamProject: vi.fn(),
     listProjectUpdates: vi.fn(),
+    listTeamUpdates: vi.fn(),
     createProjectUpdate: vi.fn(),
     deleteProjectUpdate: vi.fn(),
     setTeamMember: vi.fn(),
@@ -117,13 +118,16 @@ async function open(
     username: string,
     role: 'manager' | 'member',
     data: Partial<ListTeamTasksResponse> = {},
-    heading = 'Tasks',
 ) {
     api.listTeamTasks.mockResolvedValue({
         data: { me: { username, role }, members, projects: [], tasks, ...data },
     });
+    // Most tests are about lists of tasks and not the dashboard.
+    if (!url.get()) {
+        url.set(role === 'manager' ? 'view=all' : `person=${username}`);
+    }
     render(<TeamTasksPage />);
-    await screen.findByRole('heading', { level: 1, name: heading });
+    await screen.findByRole('heading', { level: 1 });
 }
 
 describe('TeamTasksPage', () => {
@@ -131,6 +135,7 @@ describe('TeamTasksPage', () => {
         Object.values(api).forEach((m) => m.mockReset());
         url.set('');
         api.listProjectUpdates.mockResolvedValue({ data: { updates: [] } });
+        api.listTeamUpdates.mockResolvedValue({ data: { updates: [] } });
     });
     afterEach(() => {
         cleanup();
@@ -141,10 +146,10 @@ describe('TeamTasksPage', () => {
         await open('ann', 'member');
         expect(screen.getByText('Reel')).toBeTruthy();
         expect(screen.queryByText('Newsletter')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Team' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Edit team' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
 
-        fireEvent.click(screen.getByRole('link', { name: /All tasks/ }));
+        fireEvent.click(screen.getByRole('link', { name: 'Everyone' }));
         const other = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Finish Newsletter' });
         expect(other.disabled).toBe(true);
 
@@ -220,6 +225,7 @@ describe('TeamTasksPage', () => {
     it('lets managers add a project with threads and someone in charge', async () => {
         await open('boss', 'manager');
         api.createTeamProject.mockResolvedValue({ data: promo });
+        fireEvent.click(screen.getByRole('link', { name: 'Projects' }));
         fireEvent.click(screen.getByRole('button', { name: 'New project' }));
         fireEvent.change(screen.getByLabelText('Project name'), {
             target: { value: 'January promo' },
@@ -240,7 +246,9 @@ describe('TeamTasksPage', () => {
     });
 
     it('keeps projects of others closed to members', async () => {
+        url.set('view=projects');
         await open('ann', 'member', { projects: [{ ...promo, owner: 'boss', ownerName: 'Boss' }] });
+        expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
         fireEvent.click(screen.getByRole('link', { name: /January promo/ }));
         expect(screen.queryByRole('button', { name: 'Edit project' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'New thread' })).toBeNull();
@@ -277,13 +285,14 @@ describe('TeamTasksPage', () => {
                 task({ id: 'e', title: 'Not hers', assignee: 'boss', projectId: 'p1' }),
             ],
         });
+        fireEvent.click(screen.getByRole('link', { name: 'People' }));
         fireEvent.click(screen.getByRole('link', { name: /^Ann/ }));
         await screen.findByRole('heading', { name: 'Ann' });
         const section = (name: string) => within(screen.getByRole('region', { name }));
         expect(section('Urgent').getByText('Fire')).toBeTruthy();
-        expect(section('Current tasks').getByText('Reel')).toBeTruthy();
-        expect(section('Recurring tasks').getByText('Due now')).toBeTruthy();
-        expect(section('Recurring tasks').getByText('Digest')).toBeTruthy();
+        expect(section('Current').getByText('Reel')).toBeTruthy();
+        expect(section('Recurring').getByText('Due now')).toBeTruthy();
+        expect(section('Recurring').getByText('Digest')).toBeTruthy();
         expect(screen.queryByText('Not hers')).toBeNull();
 
         fireEvent.click(section('Projects they manage').getByRole('link'));
@@ -299,6 +308,7 @@ describe('TeamTasksPage', () => {
             id,
             projectId: 'p1',
             text,
+            important: false,
             author,
             authorName: author,
             createdAt: '2027-01-01T12:00:00Z',
@@ -317,9 +327,10 @@ describe('TeamTasksPage', () => {
 
         const box = screen.getByRole('textbox', { name: 'Share an update' });
         fireEvent.change(box, { target: { value: 'Emails sent' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Important' }));
         fireEvent.click(screen.getByRole('button', { name: 'Post' }));
         await screen.findByText('Emails sent', { selector: 'p' });
-        expect(api.createProjectUpdate).toHaveBeenCalledWith('p1', 'Emails sent');
+        expect(api.createProjectUpdate).toHaveBeenCalledWith('p1', 'Emails sent', true);
         // Only their own can be deleted by someone who does not run the project.
         expect(screen.getByRole('button', { name: 'Delete update by ann' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Delete update by boss' })).toBeNull();
@@ -335,12 +346,7 @@ describe('TeamTasksPage', () => {
             addListener: vi.fn(),
             removeListener: vi.fn(),
         }));
-        await open(
-            'ann',
-            'member',
-            { projects: [{ ...promo, details: 'Sell 100 spots' }] },
-            'My tasks',
-        );
+        await open('ann', 'member', { projects: [{ ...promo, details: 'Sell 100 spots' }] });
 
         const tabs = within(screen.getByRole('navigation'));
         fireEvent.click(tabs.getByRole('link', { name: 'Projects' }));
@@ -357,6 +363,49 @@ describe('TeamTasksPage', () => {
         expect(screen.getByRole('link', { name: /Ann \(me\)/ })).toBeTruthy();
     });
 
+    it('starts on a dashboard with projects, tasks and important updates first', async () => {
+        const update = (id: string, text: string, important: boolean, daysAgo: number) => ({
+            type: 'UPDATE',
+            id,
+            projectId: 'p1',
+            text,
+            important,
+            author: 'boss',
+            authorName: 'Boss',
+            createdAt: new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString(),
+        });
+        api.listTeamUpdates.mockResolvedValue({
+            data: {
+                updates: [
+                    update('u1', 'Small news', false, 1),
+                    update('u2', 'Big news', true, 2),
+                    update('u3', 'Old big news', true, 30),
+                ],
+            },
+        });
+        url.set('view=dashboard');
+        await open('ann', 'member', {
+            projects: [promo],
+            tasks: [
+                task({ id: 'a', title: 'Reel' }),
+                task({ id: 'b', title: 'Calm', assignee: 'boss', assigneeName: 'Boss' }),
+                task({ id: 'c', title: 'Fire', assignee: 'boss', urgent: true }),
+            ],
+        });
+        await screen.findByText('Big news');
+        const section = (name: string) => within(screen.getByRole('region', { name }));
+        expect(
+            section('Updates')
+                .getAllByText(/news/)
+                .map((e) => e.textContent),
+        ).toEqual(['Big news', 'Small news', 'Old big news']);
+        expect(section('My tasks').getByText('Reel')).toBeTruthy();
+        expect(screen.queryByText('Calm')).toBeNull();
+
+        fireEvent.click(section('Projects').getByRole('link', { name: /January promo/ }));
+        expect(screen.getByText('Ann is in charge')).toBeTruthy();
+    });
+
     it('filters by tag and adds tags and subtasks', async () => {
         await open('boss', 'manager', {
             tasks: [
@@ -367,7 +416,7 @@ describe('TeamTasksPage', () => {
         api.createTeamTask.mockResolvedValue({
             data: task({ id: 'new', title: 'Cut', tags: ['video'] }),
         });
-        fireEvent.click(screen.getByRole('link', { name: /^video/ }));
+        fireEvent.click(screen.getByRole('link', { name: '#video' }));
         await screen.findByRole('heading', { name: '#video' });
         expect(screen.queryByText('Mail')).toBeNull();
 
@@ -407,7 +456,8 @@ describe('TeamTasksPage', () => {
 
     it('shows why someone cannot leave the team', async () => {
         await open('boss', 'manager');
-        fireEvent.click(screen.getByRole('button', { name: 'Team' }));
+        fireEvent.click(screen.getByRole('link', { name: 'People' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit team' }));
         api.removeTeamMember.mockRejectedValue({
             response: { data: { message: 'They still have 1 open task.' } },
         });

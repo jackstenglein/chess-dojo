@@ -2,18 +2,17 @@ import Avatar from '@/profile/Avatar';
 import { TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import {
     CheckCircle,
-    Checklist,
     ExpandLess,
     ExpandMore,
     RadioButtonUnchecked,
     Repeat,
 } from '@mui/icons-material';
-import { Box, ButtonBase, Checkbox, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Checkbox, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
+import { AttentionLabel } from './AttentionLabel';
 import { ProjectDot } from './projectColors';
 import { Subtasks } from './Subtasks';
 import { dueLabel, repeatLabel, TaskPlace } from './taskGroups';
-import { UrgentLabel } from './UrgentLabel';
 
 /** One task: a circle to finish it and its details, which open it. */
 export function TaskRow({
@@ -41,6 +40,9 @@ export function TaskRow({
     const [expanded, setExpanded] = useState(false);
     const done = task.status === 'done';
     const late = !done && task.dueDate !== '' && task.dueDate < today;
+
+    const hasDetails =
+        !!place?.project || task.repeat !== 'none' || (!done && (task.urgent || !!task.dueDate));
 
     return (
         <Box sx={{ '&:not(:last-of-type)': { borderBottom: 1, borderColor: 'divider' } }}>
@@ -85,108 +87,65 @@ export function TaskRow({
                         >
                             {task.title}
                         </Typography>
-                        <Stack
-                            direction='row'
-                            sx={{
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                                columnGap: 1.5,
-                                rowGap: 0.25,
-                                mt: 0.5,
-                                color: 'text.secondary',
-                            }}
-                        >
-                            {task.urgent && !done && <UrgentLabel />}
-                            {!done && task.dueDate && (
-                                <Typography
-                                    variant='body2'
-                                    sx={{
-                                        fontWeight:
-                                            late || task.dueDate === today ? 600 : undefined,
-                                        color: late
-                                            ? 'error.main'
-                                            : task.dueDate === today
-                                              ? 'success.main'
-                                              : undefined,
-                                    }}
-                                >
-                                    {dueLabel(task.dueDate, today)}
-                                </Typography>
-                            )}
-                            {task.repeat !== 'none' && (
-                                <Stack direction='row' sx={{ alignItems: 'center', gap: 0.5 }}>
-                                    <Repeat sx={{ fontSize: 15 }} />
-                                    <Typography variant='body2'>{repeatLabel(task)}</Typography>
-                                </Stack>
-                            )}
-                            {task.subtasks.length > 0 && (
-                                <Stack direction='row' sx={{ alignItems: 'center', gap: 0.5 }}>
-                                    <Checklist sx={{ fontSize: 16 }} />
-                                    <Typography variant='body2'>
-                                        {task.subtasks.filter((s) => s.done).length}/
-                                        {task.subtasks.length}
-                                    </Typography>
-                                </Stack>
-                            )}
-                            {place?.project && (
-                                <Stack direction='row' sx={{ alignItems: 'center', gap: 0.75 }}>
-                                    <ProjectDot color={place.project.color} size={8} />
-                                    <Typography variant='body2'>
-                                        {place.project.name}
-                                        {place.thread && (
-                                            <Box
-                                                component='span'
-                                                sx={{ display: { xs: 'none', md: 'inline' } }}
-                                            >
-                                                {` › ${place.thread.name}`}
-                                            </Box>
-                                        )}
-                                    </Typography>
-                                </Stack>
-                            )}
-                            {task.tags.map((tag) => (
-                                <Typography
-                                    key={tag}
-                                    variant='body2'
-                                    sx={{ color: 'primary.main' }}
-                                >
-                                    #{tag}
-                                </Typography>
-                            ))}
-                        </Stack>
-                    </Box>
-                    {showAssignee && (
-                        <Stack
-                            direction='row'
-                            sx={{ alignItems: 'center', gap: 1, flexShrink: 0, maxWidth: 140 }}
-                        >
-                            <Typography
-                                variant='body2'
-                                noWrap
+                        {hasDetails && (
+                            <Stack
+                                direction='row'
                                 sx={{
+                                    alignItems: 'center',
+                                    columnGap: 1.25,
+                                    mt: 0.5,
                                     color: 'text.secondary',
-                                    display: { xs: 'none', sm: 'block' },
                                 }}
                             >
-                                {task.assigneeName}
-                            </Typography>
-                            <Avatar
-                                username={task.assignee}
-                                displayName={task.assigneeName}
-                                size={28}
-                            />
-                        </Stack>
+                                {task.urgent && !done && <AttentionLabel text='Urgent' />}
+                                {!done && task.dueDate && (
+                                    <Typography
+                                        variant='body2'
+                                        sx={{
+                                            flexShrink: 0,
+                                            color: late ? 'error.main' : undefined,
+                                        }}
+                                    >
+                                        {dueLabel(task.dueDate, today)}
+                                    </Typography>
+                                )}
+                                {task.repeat !== 'none' && (
+                                    <Repeat titleAccess={repeatLabel(task)} sx={{ fontSize: 15 }} />
+                                )}
+                                {place?.project && (
+                                    <Stack
+                                        direction='row'
+                                        sx={{ alignItems: 'center', gap: 0.75, minWidth: 0 }}
+                                    >
+                                        <ProjectDot color={place.project.color} size={8} />
+                                        <Typography variant='body2' noWrap>
+                                            {place.project.name}
+                                        </Typography>
+                                    </Stack>
+                                )}
+                            </Stack>
+                        )}
+                    </Box>
+                    {showAssignee && (
+                        <Avatar
+                            username={task.assignee}
+                            displayName={task.assigneeName}
+                            size={28}
+                        />
                     )}
                 </ButtonBase>
                 {task.subtasks.length > 0 && (
-                    <IconButton
+                    <Button
+                        size='small'
+                        color='inherit'
                         aria-label={`${expanded ? 'Hide' : 'Show'} subtasks of ${task.title}`}
                         aria-expanded={expanded}
+                        endIcon={expanded ? <ExpandLess /> : <ExpandMore />}
                         onClick={() => setExpanded(!expanded)}
-                        sx={{ mr: 1 }}
+                        sx={{ mr: 1, flexShrink: 0, color: 'text.secondary' }}
                     >
-                        {expanded ? <ExpandLess /> : <ExpandMore />}
-                    </IconButton>
+                        {task.subtasks.filter((t) => t.done).length}/{task.subtasks.length}
+                    </Button>
                 )}
             </Stack>
             {expanded && (

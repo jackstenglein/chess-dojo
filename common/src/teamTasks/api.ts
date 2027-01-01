@@ -117,6 +117,7 @@ export const MAX_UPDATE_LENGTH = 5000;
 export const createProjectUpdateSchema = z.object({
     id: z.string().min(1),
     text: z.string().trim().min(1).max(MAX_UPDATE_LENGTH),
+    important: z.boolean().default(false),
 });
 
 /** A request that only names an update of a project. */
@@ -132,13 +133,15 @@ export interface ProjectUpdate {
     id: string;
     projectId: string;
     text: string;
+    /** Whether everyone should see it, which puts it first on the dashboard. */
+    important: boolean;
     /** The username of who posted it. */
     author: string;
     authorName: string;
     createdAt: string;
 }
 
-/** The updates of a project, latest first. */
+/** Updates of one or all projects, latest first. */
 export interface ListProjectUpdatesResponse {
     updates: ProjectUpdate[];
 }

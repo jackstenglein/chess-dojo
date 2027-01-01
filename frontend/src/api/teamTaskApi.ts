@@ -100,14 +100,22 @@ export function listProjectUpdates(
     });
 }
 
+/** Lists the latest updates of every project, latest first. */
+export function listTeamUpdates(): Promise<AxiosResponse<ListProjectUpdatesResponse>> {
+    return axiosService.get<ListProjectUpdatesResponse>('/team-updates', {
+        functionName: 'listTeamUpdates',
+    });
+}
+
 /** Posts an update on a project. */
 export function createProjectUpdate(
     projectId: string,
     text: string,
+    important: boolean,
 ): Promise<AxiosResponse<ProjectUpdate>> {
     return axiosService.post<ProjectUpdate>(
         `${projectPath(projectId)}/updates`,
-        { text },
+        { text, important },
         { functionName: 'createProjectUpdate' },
     );
 }

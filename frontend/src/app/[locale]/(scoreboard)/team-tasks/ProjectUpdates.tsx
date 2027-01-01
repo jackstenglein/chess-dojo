@@ -1,5 +1,4 @@
 import { createProjectUpdate, deleteProjectUpdate, listProjectUpdates } from '@/api/teamTaskApi';
-import Avatar from '@/profile/Avatar';
 import {
     canDeleteUpdate,
     MAX_UPDATE_LENGTH,
@@ -7,22 +6,16 @@ import {
     TeamCaller,
     TeamProject,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
-import { Close } from '@mui/icons-material';
-import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Check } from '@mui/icons-material';
+import { Alert, Box, Button, Chip, Stack, TextField } from '@mui/material';
 import { SyntheticEvent, useEffect, useState } from 'react';
 import { errorMessage } from './errorMessage';
-import { LinkedText } from './LinkedText';
 import { Section } from './Section';
+import { UpdateRow } from './UpdateRow';
+import { useIsPhone } from './useIsPhone';
 
 /** How many updates are shown at first. */
-const SHOWN = 5;
-
-const timeFormat = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-});
+const SHOWN = 3;
 
 /**
  * The updates on a project and a box to post one, for anyone on the team. Give it the id of
@@ -31,6 +24,7 @@ const timeFormat = new Intl.DateTimeFormat('en-US', {
 export function ProjectUpdates({ project, me }: { project: TeamProject; me: TeamCaller }) {
     const [updates, setUpdates] = useState<ProjectUpdate[]>();
     const [text, setText] = useState('');
+    const [important, setImportant] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [showAll, setShowAll] = useState(false);
@@ -59,9 +53,10 @@ export function ProjectUpdates({ project, me }: { project: TeamProject; me: Team
             return;
         }
         void save(async () => {
-            const { data: update } = await createProjectUpdate(project.id, text);
+            const { data: update } = await createProjectUpdate(project.id, text, important);
             setUpdates((prev) => [update, ...(prev ?? [])]);
             setText('');
+            setImportant(false);
         });
     };
 
@@ -74,7 +69,12 @@ export function ProjectUpdates({ project, me }: { project: TeamProject; me: Team
     const shown = showAll ? updates : updates?.slice(0, SHOWN);
 
     return (
-        <Section name='Updates' count={updates?.length} empty='No updates yet.'>
+        <Section
+            name='Updates'
+            hideName={useIsPhone()}
+            isEmpty={updates?.length === 0}
+            empty='No updates yet.'
+        >
             <Box
                 component='form'
                 onSubmit={onPost}
@@ -96,7 +96,18 @@ export function ProjectUpdates({ project, me }: { project: TeamProject; me: Team
                     }}
                 />
                 {text.trim() && (
-                    <Stack direction='row' sx={{ justifyContent: 'flex-end', mt: 1 }}>
+                    <Stack
+                        direction='row'
+                        sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 1 }}
+                    >
+                        <Chip
+                            label='Important'
+                            icon={important ? <Check /> : undefined}
+                            color={important ? 'warning' : 'default'}
+                            variant={important ? 'filled' : 'outlined'}
+                            aria-pressed={important}
+                            onClick={() => setImportant(!important)}
+                        />
                         <Button type='submit' size='small' variant='contained' disabled={saving}>
                             Post
                         </Button>
@@ -109,42 +120,16 @@ export function ProjectUpdates({ project, me }: { project: TeamProject; me: Team
                 )}
             </Box>
             {shown?.map((update) => (
-                <Stack
+                <UpdateRow
                     key={update.id}
-                    component='article'
-                    direction='row'
-                    sx={{
-                        gap: 1.5,
-                        p: 2,
-                        '&:not(:last-of-type)': { borderBottom: 1, borderColor: 'divider' },
-                    }}
-                >
-                    <Avatar username={update.author} displayName={update.authorName} size={28} />
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                        <Stack direction='row' sx={{ columnGap: 1, flexWrap: 'wrap' }}>
-                            <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                                {update.authorName}
-                            </Typography>
-                            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                                {timeFormat.format(new Date(update.createdAt))}
-                            </Typography>
-                        </Stack>
-                        <LinkedText text={update.text} />
-                    </Box>
-                    {canDeleteUpdate(me, update, project) && (
-                        <IconButton
-                            size='small'
-                            aria-label={`Delete update by ${update.authorName}`}
-                            disabled={saving}
-                            onClick={() =>
-                                window.confirm('Delete this update?') && void onDelete(update)
-                            }
-                            sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}
-                        >
-                            <Close sx={{ fontSize: 16 }} />
-                        </IconButton>
-                    )}
-                </Stack>
+                    update={update}
+                    disabled={saving}
+                    onDelete={
+                        canDeleteUpdate(me, update, project)
+                            ? () => void onDelete(update)
+                            : undefined
+                    }
+                />
             ))}
             {updates && updates.length > SHOWN && !showAll && (
                 <Button fullWidth size='small' onClick={() => setShowAll(true)}>

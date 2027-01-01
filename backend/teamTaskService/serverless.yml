@@ -251,6 +251,26 @@ functions:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
 
+  listTeamUpdates:
+    handler: handlers.listTeamUpdates
+    events:
+      - httpApi:
+          path: /team-updates
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:Query
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
   listProjectUpdates:
     handler: handlers.listProjectUpdates
     events:

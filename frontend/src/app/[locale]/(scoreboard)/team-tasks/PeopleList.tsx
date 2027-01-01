@@ -1,7 +1,6 @@
 import { Link } from '@/components/navigation/Link';
 import Avatar from '@/profile/Avatar';
 import { TeamMember, TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
-import { ChevronRight } from '@mui/icons-material';
 import { Box, ButtonBase, Paper, Typography } from '@mui/material';
 import { TaskCounts } from './TaskCounts';
 import { viewHref } from './taskView';
@@ -37,7 +36,7 @@ export function PeopleList({
                         '&:hover': { bgcolor: 'action.hover' },
                     }}
                 >
-                    <Avatar username={member.id} displayName={member.displayName} size={44} />
+                    <Avatar username={member.id} displayName={member.displayName} size={40} />
                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                         <Typography noWrap sx={{ fontWeight: 600 }}>
                             {member.displayName}
@@ -48,7 +47,6 @@ export function PeopleList({
                             today={today}
                         />
                     </Box>
-                    <ChevronRight sx={{ color: 'text.secondary' }} />
                 </ButtonBase>
             ))}
         </Paper>

@@ -164,7 +164,7 @@ export async function notifyUpdate(update: ProjectUpdate, project: TeamProject, 
     await settle([
         postToDiscord(
             [
-                `💬 ${escapeDiscord(by.name)} on **[${escapeDiscord(project.name)}](${tasksUrl()}?project=${project.id})**`,
+                `${update.important ? '📣 Important from' : '💬'} ${escapeDiscord(by.name)} on **[${escapeDiscord(project.name)}](${tasksUrl()}?project=${project.id})**`,
                 ...quote,
             ].join('\n'),
         ),
@@ -174,10 +174,11 @@ export async function notifyUpdate(update: ProjectUpdate, project: TeamProject, 
             }
             const { email } = await getContact(project.owner, project.ownerName);
             if (email) {
-                await sendEmail(email, `Update on ${project.name}`, [
-                    `${by.name} posted an update on ${project.name}:`,
-                    update.text,
-                ]);
+                await sendEmail(
+                    email,
+                    `${update.important ? 'Important update' : 'Update'} on ${project.name}`,
+                    [`${by.name} posted an update on ${project.name}:`, update.text],
+                );
             }
         })(),
     ]);

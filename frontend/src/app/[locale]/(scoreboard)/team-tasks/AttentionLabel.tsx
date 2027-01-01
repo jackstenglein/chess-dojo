@@ -1,7 +1,7 @@
 import { alpha, Box } from '@mui/material';
 
-/** Marks a task as urgent, in a color of its own, as red is for overdue. */
-export function UrgentLabel() {
+/** Marks what is urgent or important, in a color of its own, as red is for overdue. */
+export function AttentionLabel({ text }: { text: 'Urgent' | 'Important' }) {
     return (
         <Box
             component='span'
@@ -15,7 +15,7 @@ export function UrgentLabel() {
                 bgcolor: (theme) => alpha(theme.palette.warning.main, 0.16),
             }}
         >
-            Urgent
+            {text}
         </Box>
     );
 }

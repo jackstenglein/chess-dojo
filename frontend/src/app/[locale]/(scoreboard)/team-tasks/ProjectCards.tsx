@@ -1,11 +1,9 @@
 import { Link } from '@/components/navigation/Link';
-import Avatar from '@/profile/Avatar';
 import { TeamProject, TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
-import { Add, ChevronRight, Folder } from '@mui/icons-material';
+import { Add } from '@mui/icons-material';
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
-import { PROJECT_COLOR_CODES, projectTint } from './projectColors';
+import { PROJECT_COLOR_CODES, ProjectIcon, projectTint } from './projectColors';
 import { TaskCounts } from './TaskCounts';
-import { nextTask } from './taskGroups';
 import { viewHref } from './taskView';
 
 /** Projects as cards in their own color, each linking to its page. */
@@ -14,12 +12,15 @@ export function ProjectCards({
     tasks,
     today,
     onAdd,
+    inRow,
 }: {
     projects: TeamProject[];
     tasks: TeamTask[];
     today: string;
     /** Opens the form for a new project, for those who can add one. */
     onAdd?: () => void;
+    /** Whether to show them in one row to swipe through on phones. */
+    inRow?: boolean;
 }) {
     return (
         <Box
@@ -27,11 +28,24 @@ export function ProjectCards({
                 display: 'grid',
                 gap: 1.5,
                 gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+                ...(inRow && {
+                    gridTemplateColumns: { md: 'repeat(2, minmax(0, 1fr))' },
+                    gridAutoFlow: { xs: 'column', md: 'row' },
+                    gridAutoColumns: { xs: 'min(78%, 300px)', md: 'auto' },
+                    // Lets the next card show at the edge of the screen.
+                    mx: { xs: -2, sm: -3, md: 0 },
+                    px: { xs: 2, sm: 3, md: 0 },
+                    scrollPaddingInline: { xs: '16px', sm: '24px' },
+                    overflowX: { xs: 'auto', md: 'visible' },
+                    scrollSnapType: { xs: 'x mandatory', md: 'none' },
+                    scrollbarWidth: 'none',
+                    '&::-webkit-scrollbar': { display: 'none' },
+                    '& > *': { scrollSnapAlign: 'start' },
+                }),
             }}
         >
             {projects.map((project) => {
                 const own = tasks.filter((t) => t.projectId === project.id);
-                const next = nextTask(own);
                 return (
                     <ButtonBase
                         key={project.id}
@@ -45,24 +59,10 @@ export function ProjectCards({
                         }}
                     >
                         <Stack direction='row' sx={{ alignItems: 'center', gap: 1.5 }}>
-                            <Box
-                                sx={{
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    flexShrink: 0,
-                                    width: 44,
-                                    height: 44,
-                                    borderRadius: 2.5,
-                                    color: '#fff',
-                                    bgcolor: PROJECT_COLOR_CODES[project.color],
-                                }}
-                            >
-                                <Folder />
-                            </Box>
+                            <ProjectIcon color={project.color} />
                             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                                 <Typography
                                     sx={{
-                                        fontSize: '1.1rem',
                                         fontWeight: 600,
                                         lineHeight: 1.3,
                                         overflowWrap: 'anywhere',
@@ -70,20 +70,8 @@ export function ProjectCards({
                                 >
                                     {project.name}
                                 </Typography>
-                                <TaskCounts tasks={own} today={today} />
+                                <TaskCounts tasks={own} today={today} name={project.ownerName} />
                             </Box>
-                            <ChevronRight sx={{ color: 'text.secondary' }} />
-                        </Stack>
-                        <Stack direction='row' sx={{ alignItems: 'center', gap: 1, mt: 1.5 }}>
-                            <Avatar
-                                username={project.owner}
-                                displayName={project.ownerName}
-                                size={24}
-                            />
-                            <Typography variant='body2' noWrap sx={{ color: 'text.secondary' }}>
-                                {project.ownerName}
-                                {next && ` · Next: ${next.title}`}
-                            </Typography>
                         </Stack>
                     </ButtonBase>
                 );

@@ -4,19 +4,18 @@ import { ReactNode } from 'react';
 /** A heading and a card with what is under it. */
 export function Section({
     name,
-    count,
-    tone,
+    hideName,
+    isEmpty,
     empty,
     action,
     plain,
     children,
 }: {
     name: string;
-    /** How many things there are, if that is worth showing. */
-    count?: number;
-    /** The color of the heading, for tasks that need attention. */
-    tone?: 'error' | 'warning';
-    /** What to say when there are none. */
+    /** Whether the page already shows the name, so only screen readers need it. */
+    hideName?: boolean;
+    isEmpty?: boolean;
+    /** What to say when it is empty. */
     empty?: string;
     /** A button next to the heading. */
     action?: ReactNode;
@@ -25,32 +24,27 @@ export function Section({
     children: ReactNode;
 }) {
     return (
-        <Box component='section' aria-label={name} sx={{ mb: 3 }}>
-            <Stack direction='row' sx={{ alignItems: 'center', gap: 1, mb: 1, minHeight: 30 }}>
-                <Typography
-                    component='h3'
-                    sx={{
-                        fontWeight: 600,
-                        overflowWrap: 'anywhere',
-                        color: tone && `${tone}.main`,
-                    }}
-                >
-                    {name}
-                </Typography>
-                {!!count && (
-                    <Typography variant='body2' sx={{ color: 'text.secondary', flexGrow: 1 }}>
-                        {count}
+        <Box component='section' aria-label={name} sx={{ mb: 4 }}>
+            {!hideName && (
+                <Stack direction='row' sx={{ alignItems: 'center', mb: 1, minHeight: 34 }}>
+                    <Typography
+                        component='h3'
+                        sx={{ flexGrow: 1, fontWeight: 600, overflowWrap: 'anywhere' }}
+                    >
+                        {name}
                     </Typography>
-                )}
-                {action && <Box sx={{ ml: 'auto' }}>{action}</Box>}
-            </Stack>
+                    {action}
+                </Stack>
+            )}
             {plain ? (
                 children
             ) : (
                 <Paper variant='outlined' sx={{ overflow: 'hidden', borderRadius: 3 }}>
                     {children}
-                    {count === 0 && empty && (
-                        <Typography sx={{ p: 2, color: 'text.secondary' }}>{empty}</Typography>
+                    {isEmpty && (
+                        <Typography variant='body2' sx={{ p: 2, color: 'text.secondary' }}>
+                            {empty}
+                        </Typography>
                     )}
                 </Paper>
             )}
