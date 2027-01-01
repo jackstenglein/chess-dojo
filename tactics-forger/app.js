@@ -1907,8 +1907,8 @@ const DOJO_TIER_COLOR = { Pebble: '#c2b49a', Wood: '#9a6b3f', Stone: '#7f8a8c', 
 const DOJO_TIER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10l-2.5 6h-5z"/><circle cx="12" cy="15" r="5.5"/><path d="M12 12.3l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" fill="currentColor" stroke="none"/></svg>';
 const FEED_MIN_KEY = 'tacticsLadder.feedMin';
 const FEED_TAB_KEY = 'tacticsLadder.feedTab';
-const FEED_POLL_MS = 30e3;
-const feed = { items: null, shown: null, following: null, loading: false, fetchedAt: 0, seen: new Set() };
+const FEED_POLL_MS = 10e3;
+const feed = { items: null, shown: null, following: null, loading: false, fetchedAt: 0, drawn: '', room: 0, seen: new Set(), noPicture: new Set() };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const feedSolving = () => !!document.querySelector('.board-frame');
@@ -1916,6 +1916,8 @@ function feedAgo(iso) {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
   return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
 }
+// The time on a card. Redraws update just this text, from data-at.
+const feedTime = (iso) => `<time data-at="${esc(iso)}">${feedAgo(iso)}</time>`;
 // Two lines per card: who + what on the first, where (and the time) on the second. A long name
 // is cut short with "…" so neither line wraps.
 function feedText(it) {
@@ -1948,7 +1950,7 @@ function milestoneCard(it, fresh) {
   const next = k >= 0 ? DOJO_TIERS[k + 1] : undefined; // undefined at the top (or an unknown tier)
   const both = it.stat === 'both' && tier;
   return `<li class="fd-milestone ${fresh ? 'fd-new' : ''}" style="--tier:${color}" data-fid="${esc(feedId(it))}" role="button" tabindex="0" title="See the Dojo's stats">
-    <div class="ms-top"><span class="ms-eyebrow">Dojo milestone</span><time>${feedAgo(it.createdAt)}</time></div>
+    <div class="ms-top"><span class="ms-eyebrow">Dojo milestone</span>${feedTime(it.createdAt)}</div>
     <div class="ms-body">
       <span class="ms-medal">${DOJO_TIER_ICON}</span>
       <div class="ms-head">The Dojo ${Date.now() - Date.parse(it.createdAt) < 864e5 ? 'just ' : ''}reached <span>${esc(it.tier)}</span> rank!!</div>
@@ -1980,7 +1982,7 @@ function milestoneCard(it, fresh) {
 function feedAvatar(it) {
   const name = (it.displayName || it.username || '?').trim();
   const initials = (name.replace(/\(.*?\)/g, '').match(/\p{L}+/gu) ?? [name]).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  const img = cloud.pictures && it.username ? `<img src="${esc(cloud.pictures)}/profile/${encodeURIComponent(it.username)}?c=1" alt="" loading="lazy" crossorigin="anonymous">` : '';
+  const img = cloud.pictures && it.username && !feed.noPicture.has(it.username) ? `<img src="${esc(cloud.pictures)}/profile/${encodeURIComponent(it.username)}?c=1" data-user="${esc(it.username)}" alt="" loading="lazy" crossorigin="anonymous">` : '';
   return `<span class="fd-av">${esc(initials)}${img}</span>`;
 }
 // ---- Dojo-wide stats (milestone card popup and the Leaderboard's Dojo tab) -------------------
@@ -2110,11 +2112,16 @@ function showDojo() {
     }, 300);
   }
 }
-// A missing picture: drop the image so the initials show.
-document.addEventListener('error', (e) => { if (e.target?.matches?.('.fd-av img')) e.target.remove(); }, true);
+// A missing picture: drop the image so the initials show, and don't ask for it again until the page reloads.
+document.addEventListener('error', (e) => {
+  if (!e.target?.matches?.('.fd-av img')) return;
+  if (navigator.onLine) feed.noPicture.add(e.target.dataset.user);
+  e.target.remove();
+}, true);
 async function loadFeed() {
   if (!cloud.ready || feed.loading) return;
   feed.loading = true;
+  feed.fetchedAt = Date.now(); // from when it asked, so a slow answer doesn't push the next check back
   try {
     const [res, fol] = await Promise.all([
       askHost('feed').catch(() => null),
@@ -2122,7 +2129,6 @@ async function loadFeed() {
     ]);
     if (fol?.ok) feed.following = new Set(fol.data);
     if (res?.ok) feed.items = res.data.items;
-    feed.fetchedAt = Date.now();
   } finally {
     feed.loading = false;
   }
@@ -2133,7 +2139,7 @@ function feedRow(it, fresh = false, pin = false) {
   if (it.type === 'milestone') return milestoneCard(it, fresh);
   const [icon, line1, line2] = feedText(it);
   // The time goes on whichever line has room: line 1 for rank-ups, line 2 for set clears.
-  const time = `<time>${feedAgo(it.createdAt)}</time>`;
+  const time = feedTime(it.createdAt);
   return `<li class="${fresh ? 'fd-new' : ''} fd-${it.type} ${pin ? 'fd-pin' : ''}"><span class="fd-ic">${icon}</span><span class="fd-txt"><span class="fd-l1">${line1}${it.type === 'rank' ? time : ''}</span><span class="fd-l2"><span>${line2}</span>${it.type === 'rank' ? '' : time}</span></span></li>`;
 }
 // The full newsfeed (#/feed): everything ever, newest first, by day, a page at a time.
@@ -2193,7 +2199,9 @@ function showFullFeed() {
   if (!HOSTED || !cloud.ready) { done = true; return void (page.querySelector('#ffBody').innerHTML = '<div class="empty-card">Activity is on chessdojo.club.</div>'); }
   load();
 }
-function renderFeed() {
+// Runs every few seconds. It only rebuilds the cards (and their pictures) when something in them
+// changed; otherwise it just updates the times. `force` rebuilds anyway.
+function renderFeed(force = false) {
   const box = document.getElementById('newsFeed');
   if (!box) return;
   if (!cloud.ready || !feed.items) return void (box.hidden = true);
@@ -2213,12 +2221,17 @@ function renderFeed() {
   // The last day here (scroll for all of it); older ones only to fill the room left, not to
   // scroll to (fitFeedHeight drops them). Everything ever is on the full page.
   const isOld = (it) => Date.now() - Date.parse(it.createdAt) >= 864e5;
-  const rows = list.map((it) => feedRow(it, !firstRender && !feed.seen.has(fid(it)), pinned(it)).replace(/^<li class="/, `<li class="${isOld(it) ? 'fd-old ' : ''}`)).join('');
-  for (const it of feed.shown) feed.seen.add(fid(it));
+  const rowsHtml = (fresh) => list.map((it) => feedRow(it, fresh(it), pinned(it)).replace(/^<li class="/, `<li class="${isOld(it) ? 'fd-old ' : ''}`)).join('');
   const empty = tab === 'friends'
     ? (feed.following?.size ? 'Nothing from people you follow yet.' : 'Follow people on ChessDojo to see them here.')
     : 'Nothing yet. Clear a set to get things going!';
-  // Redraws (every few seconds, for the times) keep where you'd scrolled to, unless the tab changed.
+  // What's on screen, without the times, the new-card animation or pictures found missing since.
+  const drawn = JSON.stringify([min, tab, paused, empty, rowsHtml(() => false).replace(/(<time[^>]*>)[^<]*/g, '$1').replace(/<img src=[^>]*data-user=[^>]*>/g, '')]);
+  if (!force && feed.drawn === drawn && box.childElementCount && !feedRoomChanged(box)) return updateFeedTimes(box);
+  feed.drawn = drawn;
+  const rows = rowsHtml((it) => !firstRender && !feed.seen.has(fid(it)));
+  for (const it of feed.shown) feed.seen.add(fid(it));
+  // Redraws keep where you'd scrolled to, unless the tab changed.
   const keepScroll = box.dataset.tab === tab ? box.querySelector('.fd-list')?.scrollTop ?? 0 : 0;
   box.dataset.tab = tab;
   box.className = `news-feed ${min ? 'min' : ''} ${paused ? 'paused' : ''}`; // paused: every animation in it stops
@@ -2245,7 +2258,7 @@ function fitFeedHeight(box = document.getElementById('newsFeed')) {
   list.style.maxHeight = '';
   list.style.gap = '';
   box.classList.remove('fitted');
-  const room = list.clientHeight;
+  const room = feed.room = list.clientHeight;
   // Older-than-a-day entries only fill the room: drop the ones that would need scrolling.
   const bottomOf = (li) => li.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop;
   for (const li of [...list.querySelectorAll(':scope > li.fd-old')].reverse()) {
@@ -2270,11 +2283,33 @@ function fitFeedHeight(box = document.getElementById('newsFeed')) {
   list.style.maxHeight = `${fit + extra * (n - 1)}px`;
   box.classList.add('fitted');
 }
+// Whether the sidebar now has more or less room for the list than when it was last fitted.
+function feedRoomChanged(box) {
+  const list = box.querySelector('.fd-list');
+  if (!list) return false;
+  const { maxHeight, gap } = list.style, fitted = box.classList.contains('fitted'), top = list.scrollTop;
+  list.style.maxHeight = list.style.gap = '';
+  box.classList.remove('fitted');
+  const changed = Math.abs(list.clientHeight - feed.room) > 1;
+  Object.assign(list.style, { maxHeight, gap });
+  box.classList.toggle('fitted', fitted);
+  if (list.scrollTop !== top) list.scrollTop = top;
+  return changed;
+}
+function updateFeedTimes(box) {
+  let changed = false;
+  for (const t of box.querySelectorAll('time[data-at]')) {
+    const ago = feedAgo(t.dataset.at);
+    if (t.textContent !== ago) { t.textContent = ago; changed = true; }
+  }
+  if (changed) fitFeedLines(box); // a longer time leaves its line less room
+}
 let feedResizeT = 0;
-window.addEventListener('resize', () => { clearTimeout(feedResizeT); feedResizeT = setTimeout(renderFeed, 150); }); // redraw: a taller window has room for more
+window.addEventListener('resize', () => { clearTimeout(feedResizeT); feedResizeT = setTimeout(() => renderFeed(true), 150); }); // redraw: a taller window has room for more
 function fitFeedLines(box) {
   for (const sp of box.querySelectorAll('.fd-l2 > span')) {
     let px = 12;
+    sp.style.fontSize = '';
     while (sp.scrollWidth > sp.clientWidth + 0.5 && px > 10) sp.style.fontSize = `${(px -= 0.5)}px`;
   }
 }
@@ -2295,7 +2330,7 @@ document.addEventListener('click', (e) => {
 setInterval(() => {
   if (document.hidden || !cloud.ready) return;
   // While solving it still fetches (so "N new · paused" is right) but renderFeed holds the list.
-  if (Date.now() - feed.fetchedAt >= FEED_POLL_MS) loadFeed();
+  if (Date.now() - feed.fetchedAt >= FEED_POLL_MS - 500) loadFeed(); // -500: timers can run a touch early
   else renderFeed(); // times ("2m"), the paused label and leaving pause
 }, 5e3);
 
