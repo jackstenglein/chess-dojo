@@ -3030,7 +3030,8 @@ function showSpecialtyPicker(opts = {}) {
   const pick = { ...(progress.specialty || {}) };
   const firstOpen = () => { const i = slots.findIndex((k) => !pick[k]); return i < 0 ? slots.length : i; };
   const focus = slots.includes(opts.slot) ? opts.slot : null;
-  let step = focus ? slots.indexOf(focus) : 0;
+  // Open on the first pick still missing (Black, once White is picked); all picked: from the start, to change them.
+  let step = focus ? slots.indexOf(focus) : firstOpen() % slots.length;
   let pending = focus && opts.want ? opts.want : null; // option waiting for "Go with it?"
   let starterReady = null; // a fresh White pick: offer "Start training" / "Explore the openings"
   let styleFilter = null; // highlight one style on the Black steps
@@ -3169,7 +3170,9 @@ function showSpecialtyPicker(opts = {}) {
           else location.hash = dest;
           return;
         }
-        if (t.slot === 'white' && !pick.e4 && !pick.d4) {
+        // A missing pick saves right away, so leaving before "Lock in" doesn't lose it.
+        if (progress.specialty?.white && !progress.specialty[t.slot]) setSpecialty(t.slot, t.key);
+        if (t.slot === 'white' && !progress.specialty?.white && !pick.e4 && !pick.d4) {
           starterReady = t.key; // brand new: start training now, Black picks come later
           render();
           return;
@@ -3970,14 +3973,14 @@ function calibrationCard(tr) {
   const L = TRACKS[tr].label;
   const left = c.total - c.have;
   const units = c.units.filter((x) => x.unit);
-  const pickBtn = (cls) => `<a class="btn ${cls}" href="#/o/choose">Pick openings</a>`;
+  const pickBtn = (cls) => `<a class="btn ${cls}" href="#/o/choose">${c.units.length ? 'Pick Black openings' : 'Pick openings'}</a>`;
   const cta = c.missingRep && !c.open ? pickBtn('primary')
     : `<a class="btn primary" href="#/placement/${tr}">${c.have ? 'Continue solving' : 'Start solving'}</a>${c.missingRep ? pickBtn('ghost') : ''}`;
   return `<section class="placement-card calibration-card" style="--cat:${CAT_LOOK[tr].color}">
     ${infoIcon('placement', 'Your first puzzles in each tab place your rating. Ladder puzzles don’t count until you’re placed.')}
     <div class="pl-head">
       <div><h2>Rating Placement</h2>
-        <p>${c.missingRep && !c.open ? 'Pick your three openings, then solve ' : ''}${left} puzzle${left === 1 ? '' : 's'} to get your ${L} rating.</p></div>
+        <p>${c.missingRep && !c.open ? `Pick your ${c.units.length ? 'Black' : 'three'} openings, then solve ` : ''}${left} puzzle${left === 1 ? '' : 's'} to get your ${L} rating.</p></div>
       <div class="pl-count"><b>${c.have}</b><small>/ ${c.total}</small></div>
     </div>
     <div class="pl-bar"><i style="width:${c.have ? Math.max(1.5, (c.have / c.total) * 100) : 0}%"></i></div>
@@ -4224,7 +4227,7 @@ function catCard(tr, i, next) {
   const provRow = c.done || !Object.keys(TRACKS).some((t) => provisionalRating(t) != null) ? ''
     : `<div class="cc-prov"${prov != null ? ` title="${PROV_TIP}"` : ''}><small>Rating</small>${prov != null ? `<b>${provText(prov)}</b>` : `<span>${Math.max(1, PROV_MIN - c.have)} to go</span>`}</div>`;
   const href = c.done ? hrefHome(tr) : calHref(tr, c);
-  const label = c.done ? 'Continue solving' : c.missingRep && !c.open ? 'Pick your openings' : c.have ? 'Continue solving' : 'Start solving';
+  const label = c.done ? 'Continue solving' : c.missingRep && !c.open ? (c.units.length ? 'Pick Black openings' : 'Pick your openings') : c.have ? 'Continue solving' : 'Start solving';
   return `<div class="cat-card ${c.done ? 'done' : tr === next ? 'next' : ''}" style="--cat:${look.color}">
     <div class="cc-head"><span class="cc-icon">${look.icon}</span>
       <div class="cc-title"><h3>${CAT_TITLE[tr].replace(/^(\S+)/, '<span class="cc-kind">$1</span>')}</h3>${c.done ? '' : `<small>Step ${i + 1} · ${c.total} puzzles</small>`}${status ? `<small>${status}</small>` : ''}</div></div>
