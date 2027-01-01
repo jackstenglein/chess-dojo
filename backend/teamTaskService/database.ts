@@ -10,9 +10,11 @@ import {
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import {
     TEAM_MEMBER_TYPE,
+    TEAM_PROJECT_TYPE,
     TEAM_TASK_TYPE,
     TeamCaller,
     TeamMember,
+    TeamProject,
     TeamTask,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { ApiError } from '../directoryService/api';
@@ -60,6 +62,26 @@ export async function listTasks(): Promise<TeamTask[]> {
     return (await queryPartition(TEAM_TASK_TYPE)) as TeamTask[];
 }
 
+/** Fetches every project, by name. */
+export async function listProjects(): Promise<TeamProject[]> {
+    const projects = (await queryPartition(TEAM_PROJECT_TYPE)) as TeamProject[];
+    return projects.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Fetches a project. Returns undefined for a task in no project or a deleted one. */
+export async function getProject(id: string): Promise<TeamProject | undefined> {
+    return id ? ((await getItem(TEAM_PROJECT_TYPE, id)) as TeamProject | undefined) : undefined;
+}
+
+/** Fetches a project, or throws a 404. */
+export async function requireProject(id: string): Promise<TeamProject> {
+    const project = await getProject(id);
+    if (!project) {
+        throw new ApiError({ statusCode: 404, publicMessage: 'That project no longer exists' });
+    }
+    return project;
+}
+
 /** Fetches someone on the team. */
 export async function getMember(username: string): Promise<TeamMember | undefined> {
     return (await getItem(TEAM_MEMBER_TYPE, username)) as TeamMember | undefined;
@@ -83,8 +105,8 @@ export async function requireTask(id: string): Promise<TeamTask> {
     return task;
 }
 
-/** Saves someone on the team or a task. */
-export async function putItem(item: TeamMember | TeamTask) {
+/** Saves someone on the team, a project or a task. */
+export async function putItem(item: TeamMember | TeamProject | TeamTask) {
     await dynamo.send(
         new PutItemCommand({
             TableName: teamTasksTable,
@@ -93,7 +115,7 @@ export async function putItem(item: TeamMember | TeamTask) {
     );
 }
 
-/** Deletes someone on the team or a task. */
+/** Deletes someone on the team, a project or a task. */
 export async function deleteItem(type: string, id: string) {
     await dynamo.send(
         new DeleteItemCommand({ TableName: teamTasksTable, Key: marshall({ type, id }) }),

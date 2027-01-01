@@ -1,12 +1,13 @@
-import { TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
+import { TeamProject, TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { digest, digestMessages, notifyAssigned, notifyFinished } from './notify';
+import { digest, digestMessages, notifyAssigned, notifyFinished, notifyInCharge } from './notify';
 
 const mocks = vi.hoisted(() => ({
     ses: vi.fn(),
     post: vi.fn(),
     getUser: vi.fn(),
     listTasks: vi.fn(),
+    listProjects: vi.fn(),
 }));
 vi.mock('axios', () => ({ default: { post: mocks.post } }));
 vi.mock('@aws-sdk/client-sesv2', () => ({
@@ -18,7 +19,10 @@ vi.mock('@aws-sdk/client-sesv2', () => ({
     },
 }));
 vi.mock('../directoryService/database', () => ({ getUser: mocks.getUser }));
-vi.mock('./database', () => ({ listTasks: mocks.listTasks }));
+vi.mock('./database', () => ({
+    listTasks: mocks.listTasks,
+    listProjects: mocks.listProjects,
+}));
 
 const boss = { username: 'boss', role: 'manager', name: 'Boss' } as const;
 const ann = { username: 'ann', role: 'member', name: 'Ann' } as const;
@@ -32,12 +36,28 @@ const task = (fields: Partial<TeamTask> = {}): TeamTask => ({
     assigneeName: 'Ann',
     dueDate: '2027-01-04',
     repeat: 'weekly',
+    projectId: '',
+    threadId: '',
     status: 'open',
     createdAt: '',
     createdBy: 'boss',
     updatedAt: '',
     ...fields,
 });
+
+const promo: TeamProject = {
+    type: 'PROJECT',
+    id: 'p1',
+    name: 'January promo',
+    owner: 'ann',
+    ownerName: 'Ann',
+    color: 'blue',
+    threads: [{ id: 'emails', name: 'Emails' }],
+    createdAt: '',
+    createdBy: 'boss',
+    updatedAt: '',
+};
+const inPromo = { projectId: 'p1', threadId: 'emails' };
 
 const posts = () => mocks.post.mock.calls.map(([, body]) => body.content as string);
 const emails = () => mocks.ses.mock.calls.map(([command]) => command.input);
@@ -50,6 +70,7 @@ describe('task messages', () => {
         vi.stubEnv('frontendHost', 'https://dojo.test');
         vi.stubEnv('discordTasksWebhookUrl', 'https://discord.test/hook');
         Object.values(mocks).forEach((m) => m.mockReset());
+        mocks.listProjects.mockResolvedValue([promo]);
         mocks.getUser.mockImplementation(async (username: string) => ({
             username,
             email: `${username}@dojo.test`,
@@ -93,6 +114,31 @@ describe('task messages', () => {
             '✅ Ann finished **Post the reel** (next: Mon, Jan 11)',
             '✅ Boss finished **Post the reel** for Ann',
         ]);
+    });
+
+    it('says which project and thread a task is in', async () => {
+        await notifyAssigned(task({ ...inPromo, repeat: 'none' }), boss, promo);
+        await notifyFinished(task(inPromo), ann, undefined, promo);
+        mocks.listTasks.mockResolvedValue([task(inPromo)]);
+        await digest();
+        expect(posts()[0]).toBe(
+            '📌 <@42>: [Post the reel](https://dojo.test/team-tasks) (due Mon, Jan 4) in January promo › Emails, from Boss',
+        );
+        expect(posts()[1]).toBe('✅ Ann finished **Post the reel** in January promo › Emails');
+        expect(posts()[2]).toContain('• Post the reel: <@42> in January promo › Emails');
+        expect(emails()[0].Content.Simple.Body.Text.Data).toContain(
+            'Project: January promo › Emails',
+        );
+    });
+
+    it('tells the team and the person who is now in charge of a project', async () => {
+        await notifyInCharge(promo, boss);
+        expect(posts()).toEqual([
+            '📁 <@42> is in charge of **[January promo](https://dojo.test/team-tasks)**',
+        ]);
+        expect(emails()[0].Content.Simple.Subject.Data).toBe('You are in charge of January promo');
+        await notifyInCharge(promo, ann);
+        expect(emails()).toHaveLength(1);
     });
 
     it('sends the digest once to the channel and once to each person', async () => {

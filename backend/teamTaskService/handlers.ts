@@ -10,22 +10,30 @@ import { marshall } from '@aws-sdk/util-dynamodb';
 import {
     canEditTask,
     canFinishTask,
+    canRunProject,
+    createTeamProjectSchema,
     createTeamTaskSchema,
     DONE_TASK_DAYS,
     ListTeamTasksResponse,
     nextDueDate,
+    ProjectThread,
     removeTeamMemberSchema,
     setTeamMemberSchema,
     SetTeamTaskDoneResponse,
     setTeamTaskDoneSchema,
     TEAM_MEMBER_TYPE,
+    TEAM_PROJECT_TYPE,
     TEAM_TASK_TYPE,
     TeamCaller,
     TeamMember,
+    TeamProject,
+    TeamProjectFields,
+    teamProjectIdSchema,
     TeamTask,
     TeamTaskFields,
     teamTaskIdSchema,
     teamToday,
+    updateTeamProjectSchema,
     updateTeamTaskSchema,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { APIGatewayProxyEventV2, APIGatewayProxyHandlerV2 } from 'aws-lambda';
@@ -42,16 +50,19 @@ import {
 import { dynamo, getUser } from '../directoryService/database';
 import {
     deleteItem,
+    getProject,
     listMembers,
+    listProjects,
     listTasks,
     putItem,
     requireManager,
     requireMember,
+    requireProject,
     requireTask,
     requireTeam,
     teamTasksTable,
 } from './database';
-import { notifyAssigned, notifyFinished } from './notify';
+import { notifyAssigned, notifyFinished, notifyInCharge } from './notify';
 
 /** Wraps a handler so that what it returns is the response and what it throws is an error. */
 function handle(
@@ -69,11 +80,25 @@ function handle(
 
 const forbidden = (publicMessage: string) => new ApiError({ statusCode: 403, publicMessage });
 
-/** Throws a 403 if a member, who only adds tasks for themselves, picked someone else. */
-function checkAssignee(me: TeamCaller, assignee: string) {
-    if (me.role !== 'manager' && assignee !== me.username) {
-        throw forbidden('Only managers can give tasks to other people');
+/**
+ * Fetches the project that was picked for a task, if any. Throws a 400 if it does not have
+ * the picked thread, and a 403 if the caller picked someone else for the task without
+ * running the project.
+ */
+async function checkPlace(
+    me: TeamCaller,
+    { assignee, projectId, threadId }: TeamTaskFields,
+): Promise<TeamProject | undefined> {
+    const project = projectId ? await requireProject(projectId) : undefined;
+    if (threadId && !project?.threads.some((t) => t.id === threadId)) {
+        throw new ApiError({ statusCode: 400, publicMessage: 'That thread no longer exists' });
     }
+    if (assignee !== me.username && !canRunProject(me, project)) {
+        throw forbidden(
+            'Only managers and the person in charge of the project can give tasks to other people',
+        );
+    }
+    return project;
 }
 
 /** Returns the day of the month that a monthly task falls on. */
@@ -81,18 +106,22 @@ function repeatDay({ repeat, dueDate }: TeamTaskFields): number | undefined {
     return repeat === 'monthly' ? Number(dueDate.slice(8)) : undefined;
 }
 
-/** Lists the team and its tasks. */
+/** Lists the team, its projects and its tasks. */
 export const list = handle(async (_, username): Promise<ListTeamTasksResponse> => {
     const { role } = await requireTeam(username);
-    const [members, tasks] = await Promise.all([listMembers(), listTasks()]);
-    return { me: { username, role }, members, tasks };
+    const [members, projects, tasks] = await Promise.all([
+        listMembers(),
+        listProjects(),
+        listTasks(),
+    ]);
+    return { me: { username, role }, members, projects, tasks };
 });
 
 /** Adds a task. */
 export const create = handle(async (event, username): Promise<TeamTask> => {
     const me = await requireTeam(username);
     const fields = parseBody(event, createTeamTaskSchema);
-    checkAssignee(me, fields.assignee);
+    const project = await checkPlace(me, fields);
     const assignee = await requireMember(fields.assignee);
 
     const now = new Date().toISOString();
@@ -108,7 +137,7 @@ export const create = handle(async (event, username): Promise<TeamTask> => {
         updatedAt: now,
     };
     await putItem(task);
-    await notifyAssigned(task, me);
+    await notifyAssigned(task, me, project);
     return task;
 });
 
@@ -117,10 +146,10 @@ export const update = handle(async (event, username): Promise<TeamTask> => {
     const me = await requireTeam(username);
     const { id, ...fields } = parseEvent(event, updateTeamTaskSchema);
     const existing = await requireTask(id);
-    if (!canEditTask(me, existing)) {
-        throw forbidden('Only managers can edit this task');
+    if (!canEditTask(me, existing, await getProject(existing.projectId))) {
+        throw forbidden('Only managers and the person in charge can edit this task');
     }
-    checkAssignee(me, fields.assignee);
+    const project = await checkPlace(me, fields);
     const assignee = await requireMember(fields.assignee);
 
     const task: TeamTask = {
@@ -137,7 +166,7 @@ export const update = handle(async (event, username): Promise<TeamTask> => {
     };
     await write([putIfStatus(task, 'open')]);
     if (task.assignee !== existing.assignee) {
-        await notifyAssigned(task, me);
+        await notifyAssigned(task, me, project);
     }
     return task;
 });
@@ -147,8 +176,11 @@ export const setDone = handle(async (event, username): Promise<SetTeamTaskDoneRe
     const me = await requireTeam(username);
     const { id, done } = parseEvent(event, setTeamTaskDoneSchema);
     const existing = await requireTask(id);
-    if (!canFinishTask(me, existing)) {
-        throw forbidden('Only managers can finish the tasks of other people');
+    const project = await getProject(existing.projectId);
+    if (!canFinishTask(me, existing, project)) {
+        throw forbidden(
+            'Only managers and the person in charge can finish the tasks of other people',
+        );
     }
     // A second click, or someone else got there first.
     if ((existing.status === 'done') === done) {
@@ -157,7 +189,8 @@ export const setDone = handle(async (event, username): Promise<SetTeamTaskDoneRe
 
     if (!done) {
         await requireMember(existing.assignee);
-        return reopen(existing);
+        // The project may have been deleted since, as only open tasks keep one.
+        return reopen(project ? existing : { ...existing, projectId: '', threadId: '' });
     }
 
     const now = new Date();
@@ -178,7 +211,7 @@ export const setDone = handle(async (event, username): Promise<SetTeamTaskDoneRe
         putIfStatus(task, 'open'),
         ...(next ? [{ Put: { TableName: teamTasksTable, Item: toItem(next) } }] : []),
     ]);
-    await notifyFinished(task, me, next);
+    await notifyFinished(task, me, next, project);
     return { task, next };
 });
 
@@ -244,10 +277,87 @@ async function write(items: TransactWriteItem[]) {
 export const remove = handle(async (event, username) => {
     const me = await requireTeam(username);
     const { id } = parsePathParameters(event, teamTaskIdSchema);
-    if (!canEditTask(me, await requireTask(id))) {
-        throw forbidden('Only managers can delete this task');
+    const task = await requireTask(id);
+    if (!canEditTask(me, task, await getProject(task.projectId))) {
+        throw forbidden('Only managers and the person in charge can delete this task');
     }
     await deleteItem(TEAM_TASK_TYPE, id);
+    return { id };
+});
+
+/** Gives new threads an id and keeps the ids the project already has. */
+function toThreads(
+    threads: TeamProjectFields['threads'],
+    existing: ProjectThread[] = [],
+): ProjectThread[] {
+    const known = new Set(existing.map((t) => t.id));
+    return threads.map(({ id, name }) => {
+        // Deleting it from the set means a repeated id counts only once.
+        return { id: known.delete(id) ? id : uuidv4(), name };
+    });
+}
+
+/** Adds a project. Managers only. */
+export const createProject = handle(async (event, username): Promise<TeamProject> => {
+    const me = await requireManager(username);
+    const fields = parseBody(event, createTeamProjectSchema);
+    const owner = await requireMember(fields.owner);
+
+    const now = new Date().toISOString();
+    const project: TeamProject = {
+        ...fields,
+        type: TEAM_PROJECT_TYPE,
+        id: uuidv4(),
+        ownerName: owner.displayName,
+        threads: toThreads(fields.threads),
+        createdAt: now,
+        createdBy: username,
+        updatedAt: now,
+    };
+    await putItem(project);
+    await notifyInCharge(project, me);
+    return project;
+});
+
+/** Changes a project. Only managers can put someone else in charge. */
+export const updateProject = handle(async (event, username): Promise<TeamProject> => {
+    const me = await requireTeam(username);
+    const { id, ...fields } = parseEvent(event, updateTeamProjectSchema);
+    const existing = await requireProject(id);
+    if (!canRunProject(me, existing)) {
+        throw forbidden('Only managers and the person in charge can change this project');
+    }
+    if (fields.owner !== existing.owner && me.role !== 'manager') {
+        throw forbidden('Only managers can put someone else in charge');
+    }
+    const owner = await requireMember(fields.owner);
+
+    const project: TeamProject = {
+        ...existing,
+        ...fields,
+        ownerName: owner.displayName,
+        threads: toThreads(fields.threads, existing.threads),
+        updatedAt: new Date().toISOString(),
+    };
+    await putItem(project);
+    if (project.owner !== existing.owner) {
+        await notifyInCharge(project, me);
+    }
+    return project;
+});
+
+/** Deletes a project, once it has no open tasks. Managers only. */
+export const removeProject = handle(async (event, username) => {
+    await requireManager(username);
+    const { id } = parsePathParameters(event, teamProjectIdSchema);
+    const open = (await listTasks()).filter((t) => t.status === 'open' && t.projectId === id);
+    if (open.length > 0) {
+        throw new ApiError({
+            statusCode: 400,
+            publicMessage: `This project still has ${open.length} open ${open.length === 1 ? 'task' : 'tasks'}. Finish, move or delete those first.`,
+        });
+    }
+    await deleteItem(TEAM_PROJECT_TYPE, id);
     return { id };
 });
 
@@ -266,11 +376,19 @@ export const setMember = handle(async (event, caller): Promise<TeamMember> => {
     return member;
 });
 
-/** Takes someone off the team, once they have no open tasks. Managers only. */
+/** Takes someone off the team, once they have no open tasks or projects. Managers only. */
 export const removeMember = handle(async (event, caller) => {
     await requireManager(caller);
     const { username } = parsePathParameters(event, removeTeamMemberSchema);
-    const open = (await listTasks()).filter((t) => t.status === 'open' && t.assignee === username);
+    const [tasks, projects] = await Promise.all([listTasks(), listProjects()]);
+    const inCharge = projects.filter((p) => p.owner === username);
+    if (inCharge.length > 0) {
+        throw new ApiError({
+            statusCode: 400,
+            publicMessage: `They are in charge of ${inCharge.map((p) => p.name).join(', ')}. Put someone else in charge first.`,
+        });
+    }
+    const open = tasks.filter((t) => t.status === 'open' && t.assignee === username);
     if (open.length > 0) {
         throw new ApiError({
             statusCode: 400,

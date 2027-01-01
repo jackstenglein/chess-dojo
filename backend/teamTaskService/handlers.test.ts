@@ -1,8 +1,23 @@
 import { TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
-import { TeamMember, TeamTask } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
+import {
+    TeamMember,
+    TeamProject,
+    TeamTask,
+} from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { create, list, remove, removeMember, setDone, setMember, update } from './handlers';
+import {
+    create,
+    createProject,
+    list,
+    remove,
+    removeMember,
+    removeProject,
+    setDone,
+    setMember,
+    update,
+    updateProject,
+} from './handlers';
 
 const mocks = vi.hoisted(() => ({
     send: vi.fn(),
@@ -10,6 +25,7 @@ const mocks = vi.hoisted(() => ({
     items: new Map<string, any>(),
     notifyAssigned: vi.fn(),
     notifyFinished: vi.fn(),
+    notifyInCharge: vi.fn(),
 }));
 
 vi.mock('../directoryService/database', () => ({
@@ -19,6 +35,7 @@ vi.mock('../directoryService/database', () => ({
 vi.mock('./notify', () => ({
     notifyAssigned: mocks.notifyAssigned,
     notifyFinished: mocks.notifyFinished,
+    notifyInCharge: mocks.notifyInCharge,
 }));
 
 const member = (id: string, role: TeamMember['role'] = 'member'): TeamMember => ({
@@ -37,6 +54,8 @@ const task = (fields: Partial<TeamTask> = {}): TeamTask => ({
     assigneeName: 'ANN',
     dueDate: '2027-01-04',
     repeat: 'none',
+    projectId: '',
+    threadId: '',
     status: 'open',
     createdAt: '2027-01-01T00:00:00Z',
     createdBy: 'boss',
@@ -44,8 +63,22 @@ const task = (fields: Partial<TeamTask> = {}): TeamTask => ({
     ...fields,
 });
 
+const project = (fields: Partial<TeamProject> = {}): TeamProject => ({
+    type: 'PROJECT',
+    id: 'p1',
+    name: 'January promo',
+    owner: 'ann',
+    ownerName: 'ANN',
+    color: 'blue',
+    threads: [{ id: 'emails', name: 'Emails' }],
+    createdAt: '2027-01-01T00:00:00Z',
+    createdBy: 'boss',
+    updatedAt: '2027-01-01T00:00:00Z',
+    ...fields,
+});
+
 const key = (item: { type: string; id: string }) => `${item.type}/${item.id}`;
-const save = (item: TeamMember | TeamTask) => mocks.items.set(key(item), item);
+const save = (item: TeamMember | TeamProject | TeamTask) => mocks.items.set(key(item), item);
 const tasks = () => [...mocks.items.values()].filter((i) => i.type === 'TASK') as TeamTask[];
 
 /** A stand-in for the table that applies the writes. */
@@ -105,6 +138,7 @@ describe('team tasks', () => {
         }));
         mocks.notifyAssigned.mockReset();
         mocks.notifyFinished.mockReset();
+        mocks.notifyInCharge.mockReset();
         [member('boss', 'manager'), member('ann'), member('bob')].forEach(save);
     });
     afterEach(() => {
@@ -193,6 +227,90 @@ describe('team tasks', () => {
         await call(update, 'boss', edit, { id: first.next.id });
         const { body: second } = await call(setDone, 'ann', { done: true }, { id: first.next.id });
         expect(second.next).toMatchObject({ title: 'Pay rent', dueDate: '2027-03-31' });
+    });
+
+    it('lets only managers add projects, with someone on the team in charge', async () => {
+        const fields = { name: 'Reels', owner: 'bob', threads: [{ name: 'Ideas' }] };
+        expect((await call(createProject, 'ann', fields)).status).toBe(403);
+        const stranger = await call(createProject, 'boss', { ...fields, owner: 'stranger' });
+        expect(stranger.status).toBe(400);
+
+        const { body } = await call(createProject, 'boss', fields);
+        expect(body).toMatchObject({ name: 'Reels', owner: 'bob', ownerName: 'BOB' });
+        expect(body.threads).toEqual([{ id: expect.stringMatching(/.+/), name: 'Ideas' }]);
+        expect(mocks.notifyInCharge).toHaveBeenCalledTimes(1);
+        expect((await call(list, 'ann')).body.projects).toEqual([body]);
+    });
+
+    it('lets the person in charge run the project but not hand it over', async () => {
+        save(project());
+        const fields = {
+            name: 'January promo',
+            owner: 'ann',
+            threads: [{ id: 'emails', name: 'Mail' }, { name: 'Videos' }, { id: 'x', name: 'X' }],
+        };
+        expect((await call(updateProject, 'bob', fields, { id: 'p1' })).status).toBe(403);
+        const { body } = await call(updateProject, 'ann', fields, { id: 'p1' });
+        // Only threads the project already had keep their id.
+        expect(body.threads[0]).toEqual({ id: 'emails', name: 'Mail' });
+        expect(body.threads[2].id).not.toBe('x');
+        expect(mocks.notifyInCharge).not.toHaveBeenCalled();
+
+        const handover = { ...fields, owner: 'bob' };
+        expect((await call(updateProject, 'ann', handover, { id: 'p1' })).status).toBe(403);
+        expect((await call(updateProject, 'boss', handover, { id: 'p1' })).status).toBe(200);
+        expect(mocks.notifyInCharge).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets the person in charge give out, edit and finish the tasks of the project', async () => {
+        save(project());
+        const fields = { title: 'x', assignee: 'bob', projectId: 'p1', threadId: 'emails' };
+        const { status, body } = await call(create, 'ann', fields);
+        expect(status).toBe(200);
+        expect(body).toMatchObject({ projectId: 'p1', threadId: 'emails' });
+        expect((await call(update, 'bob', fields, { id: body.id })).status).toBe(403);
+        expect((await call(update, 'ann', fields, { id: body.id })).status).toBe(200);
+        // Taking it out of the project would leave them giving tasks outside of it.
+        const moved = { title: 'x', assignee: 'bob' };
+        expect((await call(update, 'ann', moved, { id: body.id })).status).toBe(403);
+        expect((await call(setDone, 'ann', { done: true }, { id: body.id })).status).toBe(200);
+    });
+
+    it('only puts tasks in projects and threads that exist', async () => {
+        save(project());
+        const fields = { title: 'x', assignee: 'ann' };
+        const at = async (place: object) =>
+            (await call(create, 'boss', { ...fields, ...place })).status;
+        expect(await at({ projectId: 'gone' })).toBe(404);
+        expect(await at({ projectId: 'p1', threadId: 'gone' })).toBe(400);
+        expect(await at({ threadId: 'emails' })).toBe(400);
+        expect(await at({ projectId: 'p1' })).toBe(200);
+    });
+
+    it('keeps the next task of a repeating one in its thread', async () => {
+        save(project());
+        save(task({ repeat: 'weekly', projectId: 'p1', threadId: 'emails' }));
+        const { body } = await call(setDone, 'ann', { done: true }, { id: 't1' });
+        expect(body.next).toMatchObject({ projectId: 'p1', threadId: 'emails' });
+    });
+
+    it('deletes a project only without open tasks, and reopened ones then leave it', async () => {
+        save(project());
+        save(task({ projectId: 'p1', threadId: 'emails' }));
+        const id = { id: 'p1' };
+        expect((await call(removeProject, 'ann', undefined, id)).status).toBe(403);
+        expect((await call(removeProject, 'boss', undefined, id)).status).toBe(400);
+        await call(setDone, 'ann', { done: true }, { id: 't1' });
+        expect((await call(removeProject, 'boss', undefined, id)).status).toBe(200);
+        const { body } = await call(setDone, 'ann', { done: false }, { id: 't1' });
+        expect(body.task).toMatchObject({ status: 'open', projectId: '', threadId: '' });
+    });
+
+    it('keeps people on the team while they are in charge of a project', async () => {
+        save(project());
+        const { status, body } = await call(removeMember, 'boss', undefined, { username: 'ann' });
+        expect(status).toBe(400);
+        expect(body.message).toContain('January promo');
     });
 
     it('lets only managers change the team', async () => {

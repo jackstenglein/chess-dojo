@@ -68,6 +68,8 @@ describe('createTeamTaskSchema', () => {
             assignee: 'ann',
             dueDate: '',
             repeat: 'none',
+            projectId: '',
+            threadId: '',
         });
     });
 

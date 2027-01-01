@@ -3,6 +3,7 @@ import { z } from 'zod';
 /** The partition keys of the team tasks table. */
 export const TEAM_TASK_TYPE = 'TASK';
 export const TEAM_MEMBER_TYPE = 'MEMBER';
+export const TEAM_PROJECT_TYPE = 'PROJECT';
 
 /** The time zone that decides which day it is for the team. */
 export const TEAM_TIME_ZONE = 'America/New_York';
@@ -18,7 +19,8 @@ export const TEAM_ROLES = ['manager', 'member'] as const;
 
 /**
  * What someone on the team can do. Managers do everything. Members see every task, finish
- * the ones assigned to them, and add and edit tasks for themselves.
+ * the ones assigned to them, and add and edit tasks for themselves. Whoever is in charge of
+ * a project also runs the tasks and threads in it, whatever their role.
  */
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
@@ -47,6 +49,64 @@ export interface TeamMember {
     role: TeamRole;
 }
 
+/** The colors a project can have. */
+export const PROJECT_COLORS = [
+    'orange',
+    'blue',
+    'green',
+    'purple',
+    'red',
+    'teal',
+    'pink',
+    'yellow',
+] as const;
+
+/** The color of a project. */
+export type ProjectColor = (typeof PROJECT_COLORS)[number];
+
+/** The most threads a project can have. */
+export const MAX_THREADS = 50;
+
+/** A line of work in a project, which groups its tasks. */
+export interface ProjectThread {
+    id: string;
+    name: string;
+}
+
+/** A request to add a project. */
+export const createTeamProjectSchema = z.object({
+    name: z.string().trim().min(1).max(100),
+    /** The username of the person in charge. */
+    owner: z.string().min(1),
+    color: z.enum(PROJECT_COLORS).default('orange'),
+    /** The threads in order. New ones have no id yet. */
+    threads: z
+        .array(z.object({ id: z.string().default(''), name: z.string().trim().min(1).max(100) }))
+        .max(MAX_THREADS)
+        .default([]),
+});
+
+/** A request to change a project. */
+export const updateTeamProjectSchema = createTeamProjectSchema.extend({ id: z.string().min(1) });
+
+/** A request that only names a project. */
+export const teamProjectIdSchema = z.object({ id: z.string().min(1) });
+
+/** The fields of a project that people fill in. */
+export type TeamProjectFields = z.infer<typeof createTeamProjectSchema>;
+
+/** A project of the team, with one person in charge. */
+export interface TeamProject extends TeamProjectFields {
+    type: typeof TEAM_PROJECT_TYPE;
+    id: string;
+    /** The name of the person in charge. */
+    ownerName: string;
+    threads: ProjectThread[];
+    createdAt: string;
+    createdBy: string;
+    updatedAt: string;
+}
+
 const taskFieldsObject = z.object({
     title: z.string().trim().min(1).max(200),
     notes: z.string().trim().max(5000).default(''),
@@ -55,6 +115,10 @@ const taskFieldsObject = z.object({
     /** The day the task is due, as YYYY-MM-DD. Empty if it has no due date. */
     dueDate: z.union([z.iso.date(), z.literal('')]).default(''),
     repeat: z.enum(TASK_REPEATS).default('none'),
+    /** The project the task is part of. Empty if it is in none. */
+    projectId: z.string().default(''),
+    /** The thread of the project the task is in. Empty if it is in none. */
+    threadId: z.string().default(''),
 });
 
 const repeatNeedsDueDate = {
@@ -122,6 +186,7 @@ export interface TeamCaller {
 export interface ListTeamTasksResponse {
     me: TeamCaller;
     members: TeamMember[];
+    projects: TeamProject[];
     tasks: TeamTask[];
 }
 
@@ -134,18 +199,38 @@ export interface SetTeamTaskDoneResponse {
     removedId?: string;
 }
 
-/** Returns whether the caller can finish and reopen the task. */
-export function canFinishTask(me: TeamCaller, task: Pick<TeamTask, 'assignee'>): boolean {
-    return me.role === 'manager' || task.assignee === me.username;
+/**
+ * Returns whether the caller runs the project: changes its threads and gives out, edits and
+ * finishes the tasks in it. Without a project, only managers do.
+ */
+export function canRunProject(me: TeamCaller, project?: Pick<TeamProject, 'owner'>): boolean {
+    return me.role === 'manager' || project?.owner === me.username;
 }
 
-/** Returns whether the caller can edit and delete the task. */
+/**
+ * Returns whether the caller can finish and reopen the task.
+ * @param project The project the task is in, if any.
+ */
+export function canFinishTask(
+    me: TeamCaller,
+    task: Pick<TeamTask, 'assignee'>,
+    project?: Pick<TeamProject, 'owner'>,
+): boolean {
+    return canRunProject(me, project) || task.assignee === me.username;
+}
+
+/**
+ * Returns whether the caller can edit and delete the task.
+ * @param project The project the task is in, if any.
+ */
 export function canEditTask(
     me: TeamCaller,
     task: Pick<TeamTask, 'assignee' | 'createdBy'>,
+    project?: Pick<TeamProject, 'owner'>,
 ): boolean {
     return (
-        me.role === 'manager' || (task.assignee === me.username && task.createdBy === me.username)
+        canRunProject(me, project) ||
+        (task.assignee === me.username && task.createdBy === me.username)
     );
 }
 

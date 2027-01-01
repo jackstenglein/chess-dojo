@@ -50,8 +50,9 @@ export function TeamDialog({
             <DialogTitle>Team</DialogTitle>
             <DialogContent>
                 <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }}>
-                    Managers give out tasks and can change everything. Members see all tasks, tick
-                    off their own and can add tasks for themselves.
+                    Managers give out tasks, add projects and can change everything. Members see all
+                    tasks, tick off their own, add tasks for themselves and run the projects they
+                    are in charge of.
                 </Typography>
                 <Autocomplete
                     value={null}

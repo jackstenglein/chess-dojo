@@ -2,6 +2,8 @@ import {
     ListTeamTasksResponse,
     SetTeamTaskDoneResponse,
     TeamMember,
+    TeamProject,
+    TeamProjectFields,
     TeamRole,
     TeamTask,
     TeamTaskFields,
@@ -10,9 +12,10 @@ import { AxiosResponse } from 'axios';
 import { axiosService } from './axiosService';
 
 const taskPath = (id: string) => `/team-tasks/${encodeURIComponent(id)}`;
+const projectPath = (id: string) => `/team-projects/${encodeURIComponent(id)}`;
 const memberPath = (username: string) => `/team-members/${encodeURIComponent(username)}`;
 
-/** Lists the team and its tasks. Only for people on the team and admins. */
+/** Lists the team, its projects and its tasks. Only for people on the team and admins. */
 export function listTeamTasks(): Promise<AxiosResponse<ListTeamTasksResponse>> {
     return axiosService.get<ListTeamTasksResponse>('/team-tasks', {
         functionName: 'listTeamTasks',
@@ -47,6 +50,30 @@ export function setTeamTaskDone(
 /** Deletes a task. */
 export function deleteTeamTask(id: string): Promise<AxiosResponse<{ id: string }>> {
     return axiosService.delete<{ id: string }>(taskPath(id), { functionName: 'deleteTeamTask' });
+}
+
+/** Adds a project. Managers only. */
+export function createTeamProject(fields: TeamProjectFields): Promise<AxiosResponse<TeamProject>> {
+    return axiosService.post<TeamProject>('/team-projects', fields, {
+        functionName: 'createTeamProject',
+    });
+}
+
+/** Changes a project. Only for managers and the person in charge of it. */
+export function updateTeamProject(
+    id: string,
+    fields: TeamProjectFields,
+): Promise<AxiosResponse<TeamProject>> {
+    return axiosService.put<TeamProject>(projectPath(id), fields, {
+        functionName: 'updateTeamProject',
+    });
+}
+
+/** Deletes a project that has no open tasks. Managers only. */
+export function deleteTeamProject(id: string): Promise<AxiosResponse<{ id: string }>> {
+    return axiosService.delete<{ id: string }>(projectPath(id), {
+        functionName: 'deleteTeamProject',
+    });
 }
 
 /** Adds someone to the team or changes their role. Managers only. */

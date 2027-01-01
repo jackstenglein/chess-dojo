@@ -1,5 +1,5 @@
-# Deploys the team task service: the tasks at /team-tasks, who is on the team, and the
-# Discord posts and emails about them.
+# Deploys the team task service: the tasks at /team-tasks, the projects they
+# are in, who is on the team, and the Discord posts and emails about them.
 
 service: chess-dojo-team-tasks
 
@@ -144,6 +144,81 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:GetItem
+          - dynamodb:DeleteItem
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+
+  createProject:
+    handler: handlers.createProject
+    timeout: 20
+    environment: ${self:custom.notifyEnvironment}
+    events:
+      - httpApi:
+          path: /team-projects
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - ses:SendEmail
+        Resource:
+          - arn:aws:ses:${aws:region}:${aws:accountId}:identity/chessdojo.club
+
+  updateProject:
+    handler: handlers.updateProject
+    timeout: 20
+    environment: ${self:custom.notifyEnvironment}
+    events:
+      - httpApi:
+          path: /team-projects/{id}
+          method: put
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource: !GetAtt TeamTasksTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - ses:SendEmail
+        Resource:
+          - arn:aws:ses:${aws:region}:${aws:accountId}:identity/chessdojo.club
+
+  deleteProject:
+    handler: handlers.removeProject
+    events:
+      - httpApi:
+          path: /team-projects/{id}
+          method: delete
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:Query
           - dynamodb:DeleteItem
         Resource: !GetAtt TeamTasksTable.Arn
       - Effect: Allow

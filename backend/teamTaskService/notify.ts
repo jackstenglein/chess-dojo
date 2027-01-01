@@ -5,12 +5,13 @@ import {
     TASK_REPEAT_LABELS,
     TEAM_TASKS_PATH,
     TeamCaller,
+    TeamProject,
     TeamTask,
     teamToday,
 } from '@jackstenglein/chess-dojo-common/src/teamTasks/api';
 import axios from 'axios';
 import { getUser } from '../directoryService/database';
-import { listTasks } from './database';
+import { listProjects, listTasks } from './database';
 
 const ses = new SESv2Client({ region: 'us-east-1' });
 const SENDER = 'ChessDojo <notifications@chessdojo.club>';
@@ -120,8 +121,36 @@ async function settle(messages: Promise<unknown>[]) {
     }
 }
 
+/** Returns where a task belongs, like "January promo › Emails", or nothing. */
+export function placeName(task: TeamTask, project?: TeamProject): string {
+    const thread = project?.threads.find((t) => t.id === task.threadId);
+    return [project?.name, thread?.name].filter(Boolean).join(' › ');
+}
+
+/** Tells the team, and the person by email, who is now in charge of a project. */
+export async function notifyInCharge(project: TeamProject, by: Caller) {
+    await settle([
+        (async () => {
+            const contact = await getContact(project.owner, project.ownerName);
+            await settle([
+                postToDiscord(
+                    `📁 ${mention(contact)} is in charge of **[${escapeDiscord(project.name)}](${tasksUrl()})**`,
+                ),
+                ...(contact.email && project.owner !== by.username
+                    ? [
+                          sendEmail(contact.email, `You are in charge of ${project.name}`, [
+                              `${by.name} put you in charge of ${project.name}.`,
+                              'You can add threads and give out tasks in it.',
+                          ]),
+                      ]
+                    : []),
+            ]);
+        })(),
+    ]);
+}
+
 /** Tells the team, and the assignee by email, that a task was assigned. */
-export async function notifyAssigned(task: TeamTask, by: Caller) {
+export async function notifyAssigned(task: TeamTask, by: Caller, project?: TeamProject) {
     await settle([
         (async () => {
             const contact = await getContact(task.assignee, task.assigneeName);
@@ -131,10 +160,12 @@ export async function notifyAssigned(task: TeamTask, by: Caller) {
             ].filter(Boolean);
             const suffix = when.length > 0 ? ` (${when.join(', ')})` : '';
             const own = task.assignee === by.username;
+            const place = placeName(task, project);
 
             await settle([
                 postToDiscord(
                     `📌 ${mention(contact)}: [${escapeDiscord(task.title)}](${tasksUrl()})${suffix}` +
+                        (place ? ` in ${escapeDiscord(place)}` : '') +
                         (own ? '' : `, from ${escapeDiscord(by.name)}`),
                 ),
                 // Nobody needs an email about a task they gave themselves.
@@ -143,6 +174,7 @@ export async function notifyAssigned(task: TeamTask, by: Caller) {
                           sendEmail(contact.email, `New task: ${task.title}`, [
                               `${by.name} gave you a task:`,
                               `${task.title}${suffix}`,
+                              ...(place ? [`Project: ${place}`] : []),
                               ...(task.notes ? [task.notes] : []),
                           ]),
                       ]
@@ -153,11 +185,18 @@ export async function notifyAssigned(task: TeamTask, by: Caller) {
 }
 
 /** Tells the team that a task was finished. */
-export async function notifyFinished(task: TeamTask, by: Caller, next?: TeamTask) {
+export async function notifyFinished(
+    task: TeamTask,
+    by: Caller,
+    next?: TeamTask,
+    project?: TeamProject,
+) {
+    const place = placeName(task, project);
     await settle([
         postToDiscord(
             `✅ ${escapeDiscord(by.name)} finished **${escapeDiscord(task.title)}**` +
                 (task.assignee === by.username ? '' : ` for ${escapeDiscord(task.assigneeName)}`) +
+                (place ? ` in ${escapeDiscord(place)}` : '') +
                 (next ? ` (next: ${formatDay(next.dueDate)})` : ''),
         ),
     ]);
@@ -175,10 +214,19 @@ export function digestMessages(
     tasks: TeamTask[],
     contacts: Record<string, Contact>,
     today: string,
+    projects: TeamProject[] = [],
 ): string[] {
-    const line = (t: TeamTask) =>
-        `• ${escapeDiscord(t.title)}: ${mention(contacts[t.assignee] ?? { name: t.assigneeName })}` +
-        (t.dueDate < today ? ` (was due ${formatDay(t.dueDate)})` : '');
+    const line = (t: TeamTask) => {
+        const place = placeName(
+            t,
+            projects.find((p) => p.id === t.projectId),
+        );
+        return (
+            `• ${escapeDiscord(t.title)}: ${mention(contacts[t.assignee] ?? { name: t.assigneeName })}` +
+            (t.dueDate < today ? ` (was due ${formatDay(t.dueDate)})` : '') +
+            (place ? ` in ${escapeDiscord(place)}` : '')
+        );
+    };
     const overdue = tasks.filter((t) => t.dueDate < today);
     const due = tasks.filter((t) => t.dueDate === today);
     const lines = [
@@ -205,7 +253,8 @@ export function digestMessages(
  */
 export const digest = async () => {
     const today = teamToday();
-    const tasks = (await listTasks())
+    const [all, projects] = await Promise.all([listTasks(), listProjects()]);
+    const tasks = all
         .filter((t) => t.status === 'open' && t.dueDate && t.dueDate <= today)
         .sort(byDueDate);
     if (tasks.length === 0) {
@@ -227,7 +276,7 @@ export const digest = async () => {
 
     await settle([
         (async () => {
-            for (const message of digestMessages(tasks, contacts, today)) {
+            for (const message of digestMessages(tasks, contacts, today, projects)) {
                 await postToDiscord(message);
             }
         })(),
