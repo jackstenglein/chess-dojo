@@ -2598,13 +2598,24 @@
             "whatsIncluded": "[T] What's Included:",
             "aboutThisCourse": "[T] About this course",
             "introVideo": "[T] Course introduction",
-            "subscribersOnly": "[T] This course is only available to subscribers",
             "alsoUnlockBySubscribing": "[T] You can also unlock this and all other opening courses by subscribing to the Training Program",
             "viewPrices": "[T] View Prices",
-            "soldSeparately": "[T] This course is sold separately from the Training Plan. Unlock it by purchasing it below."
+            "soldSeparately": "[T] This course is sold separately from the Training Plan. Unlock it by purchasing it below.",
+            "subscribeToUnlock": "[T] Subscribe to unlock this course",
+            "subscriptionAccessNotice": "[T] These options start a ChessDojo subscription. You can access this course only while that subscription is active.",
+            "purchaseThisCourse": "[T] Purchase this course",
+            "permanentAccess": "[T] Permanent access to this course regardless of subscription status",
+            "orSubscribeToUnlock": "[T] Or subscribe to unlock this course",
+            "subscribeBenefits": "[T] Get access to this course and everything else the Dojo offers",
+            "upgradeOrBuy": "[T] This course is included with a subscription. Subscribe below, or buy it separately. Subscription access lasts only while you remain subscribed."
         },
         "purchaseOption": {
             "buy": "[T] Buy"
+        },
+        "subscriptionPurchase": {
+            "accessThisCourseAndOthers": "[T] Access to this course and all others included with this tier",
+            "subscribedAccessOnly": "[T] Access to this course lasts only while your subscription is active.",
+            "subscribe": "[T] Subscribe"
         },
         "exercises": {
             "exerciseNumber": "[T] Exercise #{index}"

@@ -48,4 +48,24 @@ describe('useOnSubscribe checkout return', () => {
             ),
         );
     });
+
+    it('returns to the course page when checkout starts from a purchase option', async () => {
+        mocks.search = '';
+        const { result } = renderHook(() => useOnSubscribe('/courses/OPENING/french'));
+        act(() =>
+            result.current.onSubscribe(SubscriptionTier.Basic, 'year', {
+                currency: 'USD',
+                value: 12,
+            }),
+        );
+        await waitFor(() =>
+            expect(mocks.checkout).toHaveBeenCalledWith(
+                '',
+                expect.objectContaining({
+                    successUrl: '/courses/OPENING/french',
+                    cancelUrl: '/courses/OPENING/french',
+                }),
+            ),
+        );
+    });
 });
