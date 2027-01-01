@@ -2121,12 +2121,24 @@ async function loadFeed() {
       feed.following ? null : askHost('following').catch(() => null),
     ]);
     if (fol?.ok) feed.following = new Set(fol.data);
-    if (res?.ok) feed.items = res.data.items;
+    if (res?.ok) { feed.items = res.data.items; feed.next = res.data.next; }
     feed.fetchedAt = Date.now();
   } finally {
     feed.loading = false;
   }
   renderFeed();
+  feed.onLoad?.(); // the full page (#/feed), while it's open
+  if (feed.again) { feed.again = false; loadFeed(); }
+}
+// A save posts your cleared sets and new ranks to the feed: fetch it again right after one that had any.
+const feedKey = (summary) => JSON.stringify([summary.setsCleared, Object.values(summary.tracks).map((t) => t.rank)]);
+function feedAfterSave(summary) {
+  const key = feedKey(summary);
+  const changed = feed.posted != null && feed.posted !== key;
+  feed.posted = key;
+  if (!changed) return;
+  if (feed.loading) feed.again = true;
+  else loadFeed();
 }
 // One feed entry (the sidebar and the full page).
 function feedRow(it, fresh = false, pin = false) {
@@ -2154,7 +2166,7 @@ function showFullFeed() {
     const diff = Math.round((d0(today) - d0(d)) / 864e5);
     return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
   };
-  const draw = () => {
+  const draw = (fresh) => {
     page.querySelectorAll('[data-ft]').forEach((b) => b.classList.toggle('on', b.dataset.ft === tab));
     // Dojo milestones have their own tab.
     const shown = tab === 'milestones' ? items : items.filter((it) => it.type !== 'milestone' && (tab === 'all' || it.username?.toLowerCase() === me || feed.following?.has(it.username)));
@@ -2165,7 +2177,7 @@ function showFullFeed() {
       days.at(-1)[1].push(it);
     }
     const body = page.querySelector('#ffBody');
-    body.innerHTML = days.map(([name, its]) => `<h2 class="vt-h2 ff-day">${esc(name)}</h2><ul class="fd-list ff-list">${its.map((it) => feedRow(it)).join('')}</ul>`).join('')
+    body.innerHTML = days.map(([name, its]) => `<h2 class="vt-h2 ff-day">${esc(name)}</h2><ul class="fd-list ff-list">${its.map((it) => feedRow(it, fresh?.has(feedId(it)))).join('')}</ul>`).join('')
       || `<div class="empty-card">${loading ? 'Loading…' : tab === 'friends' && !feed.following?.size ? 'Follow people on ChessDojo to see them here.' : 'Nothing here yet.'}</div>`;
     fitFeedLines(body);
     const more = page.querySelector('#ffMore');
@@ -2190,6 +2202,20 @@ function showFullFeed() {
     if (reset) { items = []; next = undefined; done = false; load(); } else draw();
   });
   page.querySelector('#ffMore').onclick = load;
+  // Stays current while open: each time the feed is fetched (FEED_POLL_MS), new entries go on top.
+  const addNew = () => {
+    if (!page.isConnected) return void (feed.onLoad === addNew && (feed.onLoad = null));
+    if (loading || !items.length || !feed.items) return;
+    const have = new Set(items.map(feedId));
+    const latest = tab === 'milestones' ? feed.items.filter((it) => it.type === 'milestone') : feed.items;
+    const add = latest.filter((it) => !have.has(feedId(it)) && it.createdAt >= items[0].createdAt);
+    // A whole page of new entries (e.g. back after hours away): there may be more between, so start over from them.
+    if (tab !== 'milestones' && add.length && add.length === latest.length) { items = add; next = feed.next; done = !next; } else items = add.concat(items);
+    const y = scrollY, h = document.documentElement.scrollHeight;
+    draw(new Set(add.map(feedId)));
+    if (y > 0) scrollTo(0, y + (add.length ? document.documentElement.scrollHeight - h : 0)); // keep what you were reading in place
+  };
+  feed.onLoad = addNew;
   if (!HOSTED || !cloud.ready) { done = true; return void (page.querySelector('#ffBody').innerHTML = '<div class="empty-card">Activity is on chessdojo.club.</div>'); }
   load();
 }
@@ -7715,6 +7741,7 @@ async function cloudLoad() {
   setProgress(next);
   keepSeedCohort();
   cloud.ready = true;
+  feed.posted = feedKey(cloudSummary()); // what you'd cleared before this visit
   loadFeed();
   loadCalPeople(true); // everyone's numbers (dashboard card, Leaderboard → Dojo), now that you're signed in
   if (!remote || JSON.stringify(next) !== JSON.stringify(remote)) cloudSaveSoon(0);
@@ -7759,8 +7786,10 @@ async function cloudSave(retry = true) {
   cloud.saving = true;
   try {
     const savedAt = progress.savedAt;
-    const res = await askHost('save', { progress, baseVersion: cloud.version, summary: cloudSummary() });
+    const summary = cloudSummary();
+    const res = await askHost('save', { progress, baseVersion: cloud.version, summary });
     if (res.ok) {
+      feedAfterSave(summary);
       cloud.version = res.data.version;
       cloud.retryMs = 0;
       if (progress.savedAt === savedAt) markUnsynced(false);
