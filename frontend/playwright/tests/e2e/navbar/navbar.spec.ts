@@ -50,7 +50,7 @@ test.describe('Navbar (unauthenticated)', () => {
         await expect(navbar.getByText('Blog')).toBeVisible();
         await expect(navbar.getByText('Shop')).toBeVisible();
         await expect(navbar.getByText('Sign In')).toBeVisible();
-        await expect(navbar.getByText('Sign Up')).toBeVisible();
+        await expect(navbar.getByText('Sign Up').first()).toBeVisible();
         await expect(navbar.getByText('Profile')).not.toBeVisible();
         await expect(navbar.getByText('Sign Out')).not.toBeVisible();
 
