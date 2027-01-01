@@ -1296,6 +1296,7 @@
         "signIn": "Accedi",
         "signUp": "Registrati",
         "membership": "Abbonamento",
+        "pricing": "Prezzi",
         "merch": "Merch",
         "donate": "Dona",
         "shop": "Shop",
@@ -1314,15 +1315,15 @@
             "imageAlt": "Immagine dei sensei di ChessDojo",
             "stats": {
                 "ratingPoints": {
-                    "value": "Oltre 200.000",
+                    "value": "Oltre 676.000",
                     "label": "Punti di valutazione guadagnati"
                 },
                 "graduations": {
-                    "value": "Oltre 4.700",
+                    "value": "Oltre 5.000",
                     "label": "Lauree"
                 },
                 "hours": {
-                    "value": "99.800+",
+                    "value": "507.000+",
                     "label": "Ore di formazione registrate"
                 }
             }
@@ -2598,13 +2599,24 @@
             "whatsIncluded": "Cosa è incluso:",
             "aboutThisCourse": "Informazioni su questo corso",
             "introVideo": "Introduzione al corso",
-            "subscribersOnly": "Questo corso è disponibile solo per gli abbonati",
             "alsoUnlockBySubscribing": "Puoi anche sbloccare questo e tutti gli altri corsi di apertura abbonandoti al programma di allenamento",
             "viewPrices": "Vedi i prezzi",
-            "soldSeparately": "Questo corso è venduto separatamente dal piano di allenamento. Sbloccalo acquistandolo qui sotto."
+            "soldSeparately": "Questo corso è venduto separatamente dal piano di allenamento. Sbloccalo acquistandolo qui sotto.",
+            "subscribeToUnlock": "Abbonati per sbloccare questo corso",
+            "subscriptionAccessNotice": "Queste opzioni avviano un abbonamento ChessDojo. Puoi accedere a questo corso solo finché l'abbonamento è attivo.",
+            "purchaseThisCourse": "Acquista questo corso",
+            "permanentAccess": "Accesso permanente a questo corso indipendentemente dallo stato dell'abbonamento",
+            "orSubscribeToUnlock": "Oppure abbonati per sbloccare questo corso",
+            "subscribeBenefits": "Ottieni accesso a questo corso e a tutto ciò che il Dojo offre",
+            "upgradeOrBuy": "Questo corso è incluso in un abbonamento. Abbonati qui sotto oppure acquistalo separatamente. L'accesso con abbonamento dura solo finché resti abbonato."
         },
         "purchaseOption": {
             "buy": "Acquista"
+        },
+        "subscriptionPurchase": {
+            "accessThisCourseAndOthers": "Accesso a questo corso e a tutti gli altri inclusi in questo livello",
+            "subscribedAccessOnly": "L'accesso a questo corso dura solo finché l'abbonamento è attivo.",
+            "subscribe": "Abbonati"
         },
         "exercises": {
             "exerciseNumber": "Esercizio #{index}"

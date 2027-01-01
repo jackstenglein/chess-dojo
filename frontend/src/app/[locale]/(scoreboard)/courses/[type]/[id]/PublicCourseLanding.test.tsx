@@ -34,6 +34,15 @@ vi.mock('@/hooks/useRouter', () => ({
     useRouter: () => ({ push: vi.fn() }),
 }));
 
+vi.mock('@/hooks/useNextSearchParams', () => ({
+    useNextSearchParams: () => ({ searchParams: new URLSearchParams() }),
+}));
+
+vi.mock('@/api/paymentApi', () => ({
+    subscriptionCheckout: vi.fn(),
+    subscriptionManage: vi.fn(),
+}));
+
 vi.mock('next/navigation', async (importOriginal) => {
     const actual = await importOriginal<typeof import('next/navigation')>();
     return {

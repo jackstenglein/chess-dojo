@@ -7,12 +7,18 @@ import { Accordion, AccordionDetails, AccordionSummary, Box, Typography } from '
 import { FAQ } from '../content';
 import { Body, HAIRLINE, Heading, ORANGE, Section } from './shared';
 
-export function Faq() {
+export function Faq({
+    items = FAQ,
+    heading = 'Questions before you join',
+}: {
+    items?: { question: string; answer: string }[];
+    heading?: string;
+}) {
     return (
         <Section maxWidth='md'>
-            <Heading center>Questions before you join</Heading>
+            <Heading center>{heading}</Heading>
             <Box>
-                {FAQ.map((item) => (
+                {items.map((item) => (
                     <Accordion
                         key={item.question}
                         disableGutters

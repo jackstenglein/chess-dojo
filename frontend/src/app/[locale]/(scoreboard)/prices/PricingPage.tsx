@@ -2,6 +2,7 @@
 
 import { RequestSnackbar } from '@/api/Request';
 import { AuthStatus, useAuth } from '@/auth/Auth';
+import { JanuarySignupBanner } from '@/components/january/JanuarySignupBanner';
 import LoadingPage from '@/loading/LoadingPage';
 import PriceMatrix from '@/upsell/PriceMatrix';
 import {
@@ -34,6 +35,7 @@ function PricingPage({ tiers, onFreeTier, hideInterval, embedded }: PricingPageP
     const content = (
         <>
             <RequestSnackbar request={request} />
+            {onFreeTier && <JanuarySignupBanner />}
             <Grid
                 container
                 spacing={3}
