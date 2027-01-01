@@ -297,6 +297,12 @@ function goFlat(meta) {
       ? placeAfter(bands, start, last, PASS_SCORE, (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f))
       : bands[start].from;
     at = Math.max(at, easySets(meta)); // not back among the stages far below you
+    // After a clear, never down a stage while this one (or a higher one) has sets left.
+    if (last?.score >= PASS_SCORE) {
+      const open = (f) => !(tp?.stars[f] > 0) && !waitLeft(tp, f);
+      const firstFrom = (f) => { while (f < meta.sets && !open(f)) f++; return f; };
+      if (firstFrom(at) >= meta.sets) at = firstFrom(bands.find((b) => last.flat < b.from + b.n).from);
+    }
   }
   return nextFlat({ ...(tp ?? { stars: {} }), at }, meta.sets);
 }
@@ -6731,9 +6737,13 @@ async function showPlay(key, flat) {
         ctr.append(b);
       };
       const replay = () => (route());
+      // Never down a stage after a clear or up after a miss: with only those left in this theme, on to
+      // another theme at your level.
       const nx = goFlat(meta);
-      const canNext = nx !== flat && !(tp.stars[nx] > 0);
-      if (canNext) btn('Next set →', () => (location.hash = hrefPlay(key, nx)), 'primary');
+      const other = (score >= PASS_SCORE ? theme.sets[nx].band < set.band : theme.sets[nx].band > set.band) ? nextUp() : null;
+      const go = other && other.key !== key ? other : { key, flat: nx };
+      const canNext = go !== other ? nx !== flat && !(tp.stars[nx] > 0) : true;
+      if (canNext) btn('Next set →', () => (location.hash = hrefPlay(go.key, go.flat)), 'primary');
       btn(passed ? 'Replay set' : waitNow ? 'Practice again' : 'Retry set', replay, passed || canNext ? 'ghost' : 'primary');
       btn('Ladder', () => (location.hash = hrefTheme(key)), 'ghost');
       wireResultList(panel, setPuzzles, results);
