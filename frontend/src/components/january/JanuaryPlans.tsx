@@ -210,6 +210,7 @@ function PlanCard({
             ? offer.tier === SubscriptionTier.Basic
             : offer.tier === WORKSHOPS_OFFER.tier;
     const isCurrent = currentTier === offer.tier;
+    const isIncluded = TIER_ORDER.indexOf(offer.tier) < TIER_ORDER.indexOf(currentTier);
     const isUpgrade = TIER_ORDER.indexOf(offer.tier) > TIER_ORDER.indexOf(currentTier);
     const price = offer.price[interval];
     const february = PLANS_COPY.february;
@@ -220,9 +221,11 @@ function PlanCard({
     const cohortUpgrade = mode === 'cohort' && offer.tier !== SubscriptionTier.Basic;
     const buttonLabel = isCurrent
         ? PLANS_COPY.current
-        : memberUpgrade
-          ? PLANS_COPY.upgrade.cta(money(price))
-          : (cta ?? copy.cta);
+        : isIncluded
+          ? PLANS_COPY.included
+          : memberUpgrade
+            ? PLANS_COPY.upgrade.cta(money(price))
+            : (cta ?? copy.cta);
 
     return (
         <Box
@@ -340,7 +343,7 @@ function PlanCard({
                     variant={featured ? 'contained' : 'outlined'}
                     color='dojoOrange'
                     size='large'
-                    disabled={disabled || isCurrent}
+                    disabled={disabled || isCurrent || isIncluded}
                     loading={loading}
                     onClick={onJoin}
                     sx={{ minHeight: 52, fontWeight: 600, fontSize: '1.1rem' }}
