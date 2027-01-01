@@ -2172,7 +2172,7 @@ function feedRow(it, fresh = false, pin = false) {
 function showFullFeed() {
   const tabs = [['all', 'Everyone'], ['friends', 'Friends'], ['milestones', 'Dojo Milestones']];
   let tab = 'all';
-  let items = [], next, loading = false, done = false;
+  let items = [], next, loading = false, done = false, drawn = [];
   const page = el(`<div class="practice-page full-feed">
     <div class="sessions-head"><h1>Activity</h1><div class="seg-tabs stats-tabs head-tabs">${tabs.map(([k, l]) => `<button type="button" data-ft="${k}">${l}</button>`).join('')}</div></div>
     <div id="ffBody"></div>
@@ -2189,6 +2189,7 @@ function showFullFeed() {
     page.querySelectorAll('[data-ft]').forEach((b) => b.classList.toggle('on', b.dataset.ft === tab));
     // Dojo milestones have their own tab.
     const shown = tab === 'milestones' ? items : items.filter((it) => it.type !== 'milestone' && (tab === 'all' || it.username?.toLowerCase() === me || feed.following?.has(it.username)));
+    drawn = shown;
     const days = [];
     for (const it of shown) {
       const name = dayName(it.createdAt);
@@ -2230,9 +2231,11 @@ function showFullFeed() {
     const add = latest.filter((it) => !have.has(feedId(it)) && it.createdAt >= items[0].createdAt);
     // A whole page of new entries (e.g. back after hours away): there may be more between, so start over from them.
     if (tab !== 'milestones' && add.length && add.length === latest.length) { items = add; next = feed.next; done = !next; } else items = add.concat(items);
+    // Nothing new: only the times move on (redrawing would ask for every picture again).
+    if (!add.length) return page.querySelectorAll('#ffBody .fd-list > li').forEach((li, i) => { const t = li.querySelector('time'); if (t && drawn[i]) t.textContent = feedAgo(drawn[i].createdAt); });
     const y = scrollY, h = document.documentElement.scrollHeight;
     draw(new Set(add.map(feedId)));
-    if (y > 0) scrollTo(0, y + (add.length ? document.documentElement.scrollHeight - h : 0)); // keep what you were reading in place
+    if (y > 0) scrollTo(0, y + document.documentElement.scrollHeight - h); // keep what you were reading in place
   };
   feed.onLoad = addNew;
   if (!HOSTED || !cloud.ready) { done = true; return void (page.querySelector('#ffBody').innerHTML = '<div class="empty-card">Activity is on chessdojo.club.</div>'); }
