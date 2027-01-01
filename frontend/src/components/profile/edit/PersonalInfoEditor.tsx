@@ -6,6 +6,7 @@ import Avatar from '@/profile/Avatar';
 import { Delete, Info, Upload } from '@mui/icons-material';
 import { Button, Divider, FormLabel, Stack, TextField, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
+import { AccountSignInInfo } from './AccountSignInInfo';
 import DiscordOAuthButton from './DiscordOAuthButton';
 import { LanguageSelector } from './LanguageSelector';
 
@@ -111,6 +112,8 @@ export function PersonalInfoEditor({
                 </Typography>
                 <Divider />
             </Stack>
+
+            <AccountSignInInfo user={user} />
 
             <Stack>
                 <FormLabel sx={{ mb: 1 }}>{t('profilePicture')}</FormLabel>
