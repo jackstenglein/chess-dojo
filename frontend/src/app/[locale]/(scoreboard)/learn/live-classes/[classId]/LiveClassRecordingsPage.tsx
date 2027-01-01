@@ -190,6 +190,16 @@ export function LiveClassRecordingsPage({ classSlug }: { classSlug: string }) {
                 ))}
             </Stack>
 
+            {liveClass.courseId && (
+                <Button
+                    component={Link}
+                    href={`/courses/WORKSHOP/${liveClass.courseId}`}
+                    sx={{ mb: 2 }}
+                >
+                    {t('recordingsPage.openCourse')}
+                </Button>
+            )}
+
             {liveClass.description && (
                 <Typography
                     variant='body1'

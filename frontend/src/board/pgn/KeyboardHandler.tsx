@@ -7,9 +7,9 @@ import VariationDialog from './VariationDialog';
 import { DeletePrompt, useDeletePrompt } from './boardTools/underboard/DeletePrompt';
 import { UnderboardApi } from './boardTools/underboard/Underboard';
 import {
+    getModifiers,
     keyboardShortcutHandlers,
     matchAction,
-    modifierKeys,
 } from './boardTools/underboard/settings/KeyboardShortcuts';
 import { KeyboardShortcutsDialog } from './boardTools/underboard/settings/KeyboardShortcutsDialog';
 import { ShortcutAction, ShortcutBindings } from './boardTools/underboard/settings/ShortcutAction';
@@ -27,16 +27,8 @@ interface KeyboardHandlerProps {
 }
 
 const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
-    const {
-        chess,
-        config,
-        board,
-        boardRef,
-        keydownMap,
-        toggleOrientation,
-        solitaire,
-        addEngineMoveRef,
-    } = useChess();
+    const { chess, config, board, boardRef, toggleOrientation, solitaire, addEngineMoveRef } =
+        useChess();
     const reconcile = useReconcile();
     const { onDelete, deleteAction, onClose: onCloseDelete } = useDeletePrompt(chess);
     const [variationBehavior] = useLocalStorage(VariationBehaviorKey, VariationBehavior.Dialog);
@@ -71,15 +63,10 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
                 return;
             }
 
-            if (modifierKeys.includes(event.key) && keydownMap) {
-                // eslint-disable-next-line react-hooks/immutability
-                keydownMap.current[event.key] = true;
-            }
-
             const matchedAction = matchAction(
                 keyBindings,
                 event.code.replace('Key', ''),
-                keydownMap?.current || {},
+                getModifiers(event),
             );
             if (!matchedAction) {
                 return;
@@ -155,7 +142,6 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
             board,
             chess,
             keyBindings,
-            keydownMap,
             toggleOrientation,
             variationBehavior,
             setVariationDialogMove,
@@ -168,16 +154,6 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
             onDelete,
             deleteAction,
         ],
-    );
-
-    const onKeyUp = useCallback(
-        (event: KeyboardEvent) => {
-            if (modifierKeys.includes(event.key) && keydownMap) {
-                // eslint-disable-next-line react-hooks/immutability
-                keydownMap.current[event.key] = false;
-            }
-        },
-        [keydownMap],
     );
 
     const onWheel = useCallback(() => {
@@ -223,7 +199,6 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
 
     useEffect(() => {
         window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp);
         const boardNode = boardRef?.current;
         const wheelListener = onWheel();
         if (wheelListener) {
@@ -231,12 +206,11 @@ const KeyboardHandler: React.FC<KeyboardHandlerProps> = ({ underboardRef }) => {
         }
         return () => {
             window.removeEventListener('keydown', onKeyDown);
-            window.removeEventListener('keyup', onKeyUp);
             if (wheelListener) {
                 boardNode?.removeEventListener('wheel', wheelListener);
             }
         };
-    }, [onKeyDown, onKeyUp, onWheel, boardRef]);
+    }, [onKeyDown, onWheel, boardRef]);
 
     return (
         <>

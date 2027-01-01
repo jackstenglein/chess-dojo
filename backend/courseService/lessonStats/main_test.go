@@ -219,8 +219,8 @@ func TestMemberAccess(t *testing.T) {
 func TestOtherTypesAccess(t *testing.T) {
 	cases := coursetest.LoadCases(t)
 	draft := func(c *database.Course) { c.Status = database.CourseStatusDraft }
-	sold := func(c *database.Course) { c.IncludedWithSubscription = false }
-	soldToAll := func(c *database.Course) { c.IncludedWithSubscription, c.AvailableForFreeUsers = false, true }
+	sold := func(c *database.Course) { c.IncludedTiers = nil }
+	soldToAll := func(c *database.Course) { c.IncludedTiers, c.AvailableForFreeUsers = nil, true }
 
 	for name, tc := range map[string]struct {
 		caller    string

@@ -1,10 +1,16 @@
 import { z } from 'zod';
 
-/** The drills inside Dojo Drills. */
-export const DOJO_DRILLS = ['puzzles', 'resource'] as const;
+/** The drills inside Dojo Drills that are made of puzzles. */
+export const DOJO_DRILLS = ['puzzles', 'resource', 'frozen', 'games'] as const;
 
-/** A drill inside Dojo Drills: Blindfold Puzzles or Opponent's Resource. */
+/** A drill made of puzzles: Blindfold Puzzles, Opponent's Resource, Stepping Stone or Deep Visualization. */
 export type DojoDrill = (typeof DOJO_DRILLS)[number];
+
+/** The drills of the Vision Trainer that are played in runs, for a score. */
+export const VISION_RUNS = ['colors', 'vision', 'mates'] as const;
+
+/** A drill played in runs: Square Color, Piece Vision or Mate in One. */
+export type VisionRun = (typeof VISION_RUNS)[number];
 
 /** How many levels each drill has. */
 export const DOJO_DRILLS_LEVELS = 6;
@@ -28,6 +34,8 @@ export const DOJO_DRILLS_EVENT_TYPES = [
     'analyze',
     /** Had the position read out. */
     'listen',
+    /** Finished a run of Square Color, Piece Vision or Mate in One. */
+    'run',
     /** Spent time on the page (sent every 30 seconds of use). */
     'time',
 ] as const;
@@ -43,10 +51,19 @@ export const dojoDrillsEventSchema = z.object({
     at: z.iso.datetime(),
     type: z.enum(DOJO_DRILLS_EVENT_TYPES),
     drill: z.enum(DOJO_DRILLS).optional(),
+    /** The drill of a run. */
+    run: z.enum(VISION_RUNS).optional(),
+    /** Whether a run was against the clock. Only these count for the averages. */
+    timed: z.boolean().optional(),
+    /** How long a timed run was, in seconds. Scores of different lengths are never averaged together. */
+    seconds: z.number().int().min(1).max(3600).optional(),
+    /** Whether coordinates were beside the board, in a run or a puzzle. Averages keep the two apart. */
+    coords: z.boolean().optional(),
     level: z.number().int().min(1).max(DOJO_DRILLS_LEVELS).optional(),
     /** The number of the set in its level. */
     set: z.number().int().min(1).max(1000).optional(),
-    puzzleId: z.string().min(1).max(20).optional(),
+    /** The puzzle, or in Deep Visualization the game: its players, event and move. */
+    puzzleId: z.string().min(1).max(200).optional(),
     /** The puzzle's rating. */
     rating: z.number().int().min(0).max(5000).optional(),
     result: z.enum(['solved', 'missed', 'skipped']).optional(),
@@ -55,12 +72,16 @@ export const dojoDrillsEventSchema = z.object({
     /** How long the pieces were in view in Blindfold Puzzles. */
     boardMs: milliseconds.optional(),
     peeks: count.optional(),
-    /** Wrong moves before the puzzle ended. */
+    /** Wrong moves before the puzzle ended, or wrong answers in a run. */
     misses: count.optional(),
     hint: z.boolean().optional(),
-    /** The points of a finished set. */
+    /** Whether Blindfold Puzzles was in hard mode, where the pieces are never shown. */
+    hard: z.boolean().optional(),
+    /** How many moves had to be pictured, in Stepping Stone and Deep Visualization. */
+    moves: count.optional(),
+    /** The points of a finished set or run. */
     score: z.number().int().min(0).max(100_000).optional(),
-    /** How many puzzles of a finished set were solved. */
+    /** How many puzzles of a finished set, or questions of a run, were solved. */
     solved: count.optional(),
     /** Whether the set was finished with lives left. */
     cleared: z.boolean().optional(),
@@ -103,6 +124,19 @@ export interface DojoDrillsPuzzleStats {
     medianMs: number;
 }
 
+/** How the puzzles of a drill went for one cohort, in one way of playing. */
+export interface DojoDrillsCohortStats {
+    cohort: string;
+    hard: boolean;
+    coords: boolean;
+    players: number;
+    puzzles: number;
+    /** Percent solved without help. Each player counts once, with their own percentage. */
+    clean: number;
+    /** The middle solve time, in milliseconds. 0 if nothing was solved. */
+    medianMs: number;
+}
+
 /** The usage of one drill. */
 export interface DojoDrillsDrillStats extends DojoDrillsPuzzleStats {
     drill: DojoDrill;
@@ -112,6 +146,41 @@ export interface DojoDrillsDrillStats extends DojoDrillsPuzzleStats {
     analyzed: number;
     listened: number;
     levels: (DojoDrillsPuzzleStats & { level: number })[];
+    /** Lowest cohort first. Only puzzles saved with a cohort count. */
+    cohorts: DojoDrillsCohortStats[];
+}
+
+/** How the timed runs of one cohort went. */
+export interface VisionCohortStats {
+    cohort: string;
+    players: number;
+    runs: number;
+    /** The average score. Each player counts once, with the average of their own runs. */
+    average: number;
+}
+
+/** How the timed runs of one drill and one length went, by cohort. Runs with coordinates are apart. */
+export interface VisionRunStats {
+    run: VisionRun;
+    /** The length of the runs, in seconds. */
+    seconds: number;
+    /** Whether these are the runs with coordinates. */
+    coords: boolean;
+    players: number;
+    runs: number;
+    /** Lowest cohort first. Cohorts without runs are left out. */
+    cohorts: VisionCohortStats[];
+}
+
+/** How much one drill is used, whether it is made of puzzles or played in runs. */
+export interface DrillUsage {
+    drill: DojoDrill | VisionRun;
+    /** Members who opened it or did something in it. */
+    players: number;
+    opened: number;
+    /** Puzzles or runs finished. */
+    finished: number;
+    minutes: number;
 }
 
 /** The usage of Dojo Drills. Days are UTC days. */
@@ -125,7 +194,11 @@ export interface DojoDrillsStats {
     puzzles: number;
     minutes: number;
     daily: { date: string; players: number; puzzles: number; minutes: number }[];
+    /** Every drill that was used, the one with the most time first. */
+    usage: DrillUsage[];
     drills: DojoDrillsDrillStats[];
+    /** Scores of the Vision Trainer by cohort: one entry for each drill, run length and choice of coordinates that was played. */
+    runs: VisionRunStats[];
     /** The puzzles missed or skipped most often. */
     hardest: {
         drill: DojoDrill;

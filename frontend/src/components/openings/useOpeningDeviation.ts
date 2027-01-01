@@ -17,48 +17,26 @@ import {
 } from './openingRepertoireCache';
 
 /**
- * Resolves which color the signed-in member played in a game (by username/display match).
+ * Resolves which color the signed-in member played in a game. Only the member's own games
+ * count, and the saved orientation is the side they played.
+ * @returns The color, or null if the game is not the member's.
  */
 export function colorPlayedByUser(game: Game | undefined, username?: string): OpeningColor | null {
-    if (!game || !username) {
+    if (!game || !username || game.owner !== username) {
         return null;
     }
-    const white = game.headers?.White || '';
-    const black = game.headers?.Black || '';
-    const owner = game.owner || '';
-    if (game.headers?.White === username || (owner === username && white)) {
-        // Prefer explicit player fields when present on game object.
-    }
-    const players = (game as { players?: { white?: string; black?: string } }).players;
-    if (players?.white === username) {
-        return 'white';
-    }
-    if (players?.black === username) {
-        return 'black';
-    }
-    if (white.toLowerCase().includes(username.toLowerCase())) {
-        return 'white';
-    }
-    if (black.toLowerCase().includes(username.toLowerCase())) {
-        return 'black';
-    }
-    // Non-owned games: still mark using owner's color if the viewer is the owner.
-    if (game.owner === username) {
-        // Fall back to white if we cannot tell — callers may override.
-        return 'white';
-    }
-    // Viewer comparing opponent games: default to white unless Black matches display.
-    return 'white';
+    return game.orientation === 'black' ? 'black' : 'white';
 }
 
 /**
  * Loads active repertoires for the played color (session-cached) and computes first deviation.
+ * Games the member did not play are never compared with their repertoires.
  */
 export function useOpeningDeviation(game: Game | undefined, colorOverride?: OpeningColor | null) {
     const api = useApi();
     const { user } = useAuth();
     const [cached, setCached] = useState<CachedOpeningRepertoire[]>([]);
-    const color = colorOverride ?? colorPlayedByUser(game, user?.username) ?? 'white';
+    const color = colorOverride ?? colorPlayedByUser(game, user?.username);
     const previousUsername = useRef<string | undefined>(user?.username);
 
     useEffect(() => {
@@ -74,7 +52,7 @@ export function useOpeningDeviation(game: Game | undefined, colorOverride?: Open
     }, [user?.username]);
 
     useEffect(() => {
-        if (!user) {
+        if (!user || !color) {
             setCached([]);
             return;
         }
@@ -105,7 +83,7 @@ export function useOpeningDeviation(game: Game | undefined, colorOverride?: Open
     }, [api, user, color, game?.cohort, game?.id]);
 
     const deviation: FirstDeviation | null = useMemo(() => {
-        if (!game?.pgn || cached.length === 0) {
+        if (!game?.pgn || !color || cached.length === 0) {
             return null;
         }
         try {

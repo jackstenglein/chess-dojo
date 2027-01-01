@@ -137,8 +137,13 @@ def lecture_to_course(lecture: dict) -> dict:
         'color': 'None',
         'cohorts': cohorts_in_range(cohort_range),
         'cohortRange': cohort_range,
-        'includedWithSubscription': False,
+        'includedTiers': ['LECTURE', 'GAME_REVIEW'],
         'availableForFreeUsers': True,
+        'liveClassId': lecture.get('id') or '',
+        'purchaseIncludesLiveMeetings': False,
+        'showOnLiveClassesPage': True,
+        'teacher': lecture.get('teacher') or '',
+        'tags': lecture.get('tags') or [],
         'imageUrl': lecture.get('imageUrl') or '',
         'chapters': [
             {

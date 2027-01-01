@@ -34,6 +34,15 @@ vi.mock('@/hooks/useRouter', () => ({
     useRouter: () => ({ push: vi.fn() }),
 }));
 
+vi.mock('@/hooks/useNextSearchParams', () => ({
+    useNextSearchParams: () => ({ searchParams: new URLSearchParams() }),
+}));
+
+vi.mock('@/api/paymentApi', () => ({
+    subscriptionCheckout: vi.fn(),
+    subscriptionManage: vi.fn(),
+}));
+
 vi.mock('next/navigation', async (importOriginal) => {
     const actual = await importOriginal<typeof import('next/navigation')>();
     return {
@@ -65,7 +74,7 @@ function course(overrides: Partial<Course> = {}): Course {
         color: 'Black',
         cohorts: ['1400-1500'],
         cohortRange: '1400-2000',
-        includedWithSubscription: false,
+        includedTiers: [],
         availableForFreeUsers: true,
         imageUrl: 'https://cdn.example.com/dragon.jpg',
         status: CourseStatus.Published,

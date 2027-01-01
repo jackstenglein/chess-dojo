@@ -82,8 +82,18 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:UpdateItem
+          - dynamodb:Query
         Resource:
           - !GetAtt LiveClassesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses/index/CourseCatalogIndex
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses
 
   listRecordings:
     handler: listRecordings.handler
@@ -121,6 +131,10 @@ functions:
           - ''
           - - 'arn:aws:s3:::'
             - !Ref LiveClassesBucket
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses/index/CourseCatalogIndex
 
   getRecording:
     handler: getRecording.handler
@@ -154,7 +168,12 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:UpdateItem
+          - dynamodb:Query
         Resource: !GetAtt LiveClassesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses/index/CourseCatalogIndex
 
   viewRecording:
     handler: viewRecording.handler
@@ -173,7 +192,12 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:UpdateItem
+          - dynamodb:Query
         Resource: !GetAtt LiveClassesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses/index/CourseCatalogIndex
 
   getViews:
     handler: admin/getViews.handler
@@ -232,6 +256,10 @@ functions:
         Resource:
           - ${param:UsersTableArn}
           - !GetAtt LiveClassesTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:Query
+        Resource: !Sub arn:aws:dynamodb:${aws:region}:${aws:accountId}:table/${sls:stage}-courses/index/CourseCatalogIndex
 
   setHomework:
     handler: setHomework.handler

@@ -24,6 +24,7 @@ var repository interface {
 	database.CourseSetter
 	database.CourseGetter
 	ListMemberCourses(owner, startKey string) ([]database.Course, string, error)
+	UpsertLectureClass(course *database.Course) error
 } = database.DynamoDB
 
 // memberCourseLimit is the number of MEMBER courses a member may own.
@@ -150,6 +151,11 @@ func handler(ctx context.Context, event api.Request) (api.Response, error) {
 	}
 	if saveErr != nil {
 		return api.Failure(saveErr), nil
+	}
+	if course.Type == database.Workshop && course.LiveClassId != "" {
+		if err := repository.UpsertLectureClass(course); err != nil {
+			return api.Failure(err), nil
+		}
 	}
 	return api.Success(course), nil
 }
@@ -351,8 +357,12 @@ func checkCourse(course, stored *database.Course) error {
 		return errors.New(400, "Invalid request: cohortRange cannot be empty", "")
 	}
 
-	if (course.AvailableForFreeUsers || !course.IncludedWithSubscription) && len(course.PurchaseOptions) == 0 {
-		return errors.New(400, "Invalid request: purchaseOptions cannot be empty when availableForFreeUsers is true or includedWithSubscription is false", "")
+	if !database.ValidIncludedTiers(course.IncludedTiers) {
+		return errors.New(400, "Invalid request: includedTiers must contain only BASIC, LECTURE or GAME_REVIEW, each at most once", "")
+	}
+
+	if (course.AvailableForFreeUsers || !course.HasIncludedTiers()) && len(course.PurchaseOptions) == 0 {
+		return errors.New(400, "Invalid request: purchaseOptions cannot be empty when availableForFreeUsers is true or includedTiers is empty", "")
 	}
 	for _, option := range course.PurchaseOptions {
 		if option.FullPrice < 100 {

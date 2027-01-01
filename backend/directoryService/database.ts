@@ -19,6 +19,8 @@ export const USER_TABLE = `${process.env.stage}-users`;
 
 /** The name of the Dynamo table containing live classes info. */
 export const LIVE_CLASSES_TABLE = `${process.env.stage}-live-classes`;
+/** The name of the Dynamo table containing courses. */
+export const COURSES_TABLE = `${process.env.stage}-courses`;
 /** The name of the Dynamo table containing clubs. */
 export const CLUB_TABLE = `${process.env.stage}-clubs`;
 

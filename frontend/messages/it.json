@@ -2599,13 +2599,24 @@
             "whatsIncluded": "Cosa è incluso:",
             "aboutThisCourse": "Informazioni su questo corso",
             "introVideo": "Introduzione al corso",
-            "subscribersOnly": "Questo corso è disponibile solo per gli abbonati",
             "alsoUnlockBySubscribing": "Puoi anche sbloccare questo e tutti gli altri corsi di apertura abbonandoti al programma di allenamento",
             "viewPrices": "Vedi i prezzi",
-            "soldSeparately": "Questo corso è venduto separatamente dal piano di allenamento. Sbloccalo acquistandolo qui sotto."
+            "soldSeparately": "Questo corso è venduto separatamente dal piano di allenamento. Sbloccalo acquistandolo qui sotto.",
+            "subscribeToUnlock": "Abbonati per sbloccare questo corso",
+            "subscriptionAccessNotice": "Queste opzioni avviano un abbonamento ChessDojo. Puoi accedere a questo corso solo finché l'abbonamento è attivo.",
+            "purchaseThisCourse": "Acquista questo corso",
+            "permanentAccess": "Accesso permanente a questo corso indipendentemente dallo stato dell'abbonamento",
+            "orSubscribeToUnlock": "Oppure abbonati per sbloccare questo corso",
+            "subscribeBenefits": "Ottieni accesso a questo corso e a tutto ciò che il Dojo offre",
+            "upgradeOrBuy": "Questo corso è incluso in un abbonamento. Abbonati qui sotto oppure acquistalo separatamente. L'accesso con abbonamento dura solo finché resti abbonato."
         },
         "purchaseOption": {
             "buy": "Acquista"
+        },
+        "subscriptionPurchase": {
+            "accessThisCourseAndOthers": "Accesso a questo corso e a tutti gli altri inclusi in questo livello",
+            "subscribedAccessOnly": "L'accesso a questo corso dura solo finché l'abbonamento è attivo.",
+            "subscribe": "Abbonati"
         },
         "exercises": {
             "exerciseNumber": "Esercizio #{index}"
@@ -3524,6 +3535,7 @@
                 "back": "Torna alle lezioni dal vivo",
                 "notFound": "Lezione non trovata",
                 "playlist": "Registrazioni",
+                "openCourse": "Apri il corso",
                 "aiDescription": "Descrizione generata dall'IA",
                 "viewHomework": "Vedi i compiti",
                 "downloadHomework": "Scarica i compiti",

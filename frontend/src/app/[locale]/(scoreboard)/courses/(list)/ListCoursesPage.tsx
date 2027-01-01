@@ -2,10 +2,11 @@
 
 import { useApi } from '@/api/Api';
 import { RequestSnackbar, useRequest } from '@/api/Request';
-import { useAuth, useFreeTier } from '@/auth/Auth';
+import { useAuth } from '@/auth/Auth';
 import { Course, CourseType, isCoursePublished } from '@/database/course';
 import { getCohortRange } from '@/database/user';
 import LoadingPage from '@/loading/LoadingPage';
+import { canAccessCourseContent } from '@jackstenglein/chess-dojo-common/src/courses/access';
 import { Container, Divider, Grid, Stack, Typography } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
@@ -19,7 +20,6 @@ const ListCoursesPage = () => {
     const request = useRequest<Course[]>();
     const api = useApi();
     const { user } = useAuth();
-    const isFreeTier = useFreeTier();
 
     useEffect(() => {
         if (!request.isSent()) {
@@ -43,7 +43,8 @@ const ListCoursesPage = () => {
                 ? user.purchasedCourses[course.id]
                 : getCheckoutSessionId(course.id) !== '';
 
-            const isAccessible = isPurchased || (course.includedWithSubscription && !isFreeTier);
+            const isAccessible =
+                isPurchased || canAccessCourseContent(course, user) || !!user?.isAdmin;
 
             if (!courseFilters.categories[course.type]) {
                 return false;
@@ -113,7 +114,6 @@ const ListCoursesPage = () => {
                             >
                                 <CourseListItem
                                     course={workshop}
-                                    isFreeTier={isFreeTier}
                                     isPurchased={
                                         user?.purchasedCourses
                                             ? user.purchasedCourses[workshop.id]
@@ -169,7 +169,6 @@ const ListCoursesPage = () => {
                             <CourseListItem
                                 key={course.id}
                                 course={course}
-                                isFreeTier={isFreeTier}
                                 isPurchased={
                                     user?.purchasedCourses
                                         ? user.purchasedCourses[course.id]

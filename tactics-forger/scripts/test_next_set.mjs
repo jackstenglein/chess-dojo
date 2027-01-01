@@ -10,7 +10,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const block = app.match(/\/\/ ---- Next set \(scripts\/test_next_set\.mjs\) -- begin[\s\S]*?\/\/ ---- Next set -- end/);
 if (!block) throw new Error('Next set block not found in app.js');
-const { setBands, startBand, placeAfter, themeTurn, topSets, topDone, fromTop } = new Function(`${block[0]}\nreturn { setBands, startBand, placeAfter, themeTurn, topSets, topDone, fromTop };`)();
+const { setBands, startBand, placeAfter, themeTurn, topSets, topDone, fromTop, tierTurn } = new Function(`${block[0]}\nreturn { setBands, startBand, placeAfter, themeTurn, topSets, topDone, fromTop, tierTurn };`)();
 
 const PASS = 8;
 // 400-2400 in 50-point stages of 5 sets. Rated 1500: starts at 1300-1350 (stage 19, sets 90-94).
@@ -63,6 +63,18 @@ assert.ok(count(three, 'a') >= 9 && count(three, 'c') >= 9);
 const many = play([...'abcdefghi'], () => null, 27);
 for (const k of 'abcdefghi') assert.equal(count(many, k), 3, 'with no strengths yet, every theme gets the same turns');
 assert.deepEqual(play(['a'], () => 1, 2), ['a', 'a']);
+
+// Middlegames goes around its three tiers, so a strong player gets hard puzzles in the basic themes too.
+assert.deepEqual(tierTurn([0, 1, 2], []), [0, 1, 2]);
+assert.deepEqual(tierTurn([0, 1, 2], [2, 2, 2, 2]), [0, 1, 2], 'only advanced so far: basic and intermediate come first');
+assert.deepEqual(tierTurn([0, 1, 2], [2, 2, 0, 1]), [2, 0, 1]);
+const index = JSON.parse(fs.readFileSync(path.join(root, 'data/index.json'), 'utf8'));
+for (const key of ['hangingPiece', 'fork', 'pin', 'deflection', 'mateIn2', 'quietMove']) {
+  const meta = index.themes.find((t) => t.key === key);
+  const b = setBands(meta.bandSets, index.bandSize);
+  const at = meta.bandSets[startBand(b, 2450)][0]; // about 2000 on the Dojo scale
+  assert.equal(at, 2250, `${key} starts a 2450 player at ${at}`);
+}
 
 // A player at their rating clears about half and settles; one much stronger than their rating is moved
 // up within a few sets, even while the start (their level) stays put.

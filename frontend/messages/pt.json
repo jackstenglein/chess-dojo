@@ -2599,13 +2599,24 @@
             "whatsIncluded": "O que está incluído:",
             "aboutThisCourse": "Sobre este curso",
             "introVideo": "Introdução ao curso",
-            "subscribersOnly": "Este curso está disponível apenas para assinantes",
             "alsoUnlockBySubscribing": "Você também pode desbloquear este e todos os outros cursos de abertura assinando o programa de treinamento",
             "viewPrices": "Ver preços",
-            "soldSeparately": "Este curso é vendido separadamente do plano de treinamento. Desbloqueie-o comprando-o abaixo."
+            "soldSeparately": "Este curso é vendido separadamente do plano de treinamento. Desbloqueie-o comprando-o abaixo.",
+            "subscribeToUnlock": "Assine para desbloquear este curso",
+            "subscriptionAccessNotice": "Estas opções iniciam uma assinatura do ChessDojo. Você só pode acessar este curso enquanto essa assinatura estiver ativa.",
+            "purchaseThisCourse": "Comprar este curso",
+            "permanentAccess": "Acesso permanente a este curso, independentemente do status da assinatura",
+            "orSubscribeToUnlock": "Ou assine para desbloquear este curso",
+            "subscribeBenefits": "Tenha acesso a este curso e a tudo o mais que o Dojo oferece",
+            "upgradeOrBuy": "Este curso está incluído em uma assinatura. Assine abaixo ou compre-o separadamente. O acesso por assinatura dura apenas enquanto você permanecer assinante."
         },
         "purchaseOption": {
             "buy": "Comprar"
+        },
+        "subscriptionPurchase": {
+            "accessThisCourseAndOthers": "Acesso a este curso e a todos os outros incluídos neste nível",
+            "subscribedAccessOnly": "O acesso a este curso dura apenas enquanto sua assinatura estiver ativa.",
+            "subscribe": "Assinar"
         },
         "exercises": {
             "exerciseNumber": "Exercício #{index}"
@@ -3524,6 +3535,7 @@
                 "back": "Voltar às aulas ao vivo",
                 "notFound": "Aula não encontrada",
                 "playlist": "Gravações",
+                "openCourse": "Abrir curso",
                 "aiDescription": "Descrição gerada por IA",
                 "viewHomework": "Ver a tarefa",
                 "downloadHomework": "Baixar a tarefa",

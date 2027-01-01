@@ -2599,13 +2599,24 @@
             "whatsIncluded": "Was ist enthalten:",
             "aboutThisCourse": "Über diesen Kurs",
             "introVideo": "Kursvorstellung",
-            "subscribersOnly": "Dieser Kurs ist nur für Abonnenten verfügbar",
             "alsoUnlockBySubscribing": "Du kannst diesen und alle anderen Eröffnungskurse auch freischalten, indem du das Trainingsprogramm abonnierst.",
             "viewPrices": "Preise ansehen",
-            "soldSeparately": "Dieser Kurs wird separat vom Trainingsplan verkauft. Entsperre ihn, indem du ihn unten kaufst."
+            "soldSeparately": "Dieser Kurs wird separat vom Trainingsplan verkauft. Entsperre ihn, indem du ihn unten kaufst.",
+            "subscribeToUnlock": "Abonniere, um diesen Kurs freizuschalten",
+            "subscriptionAccessNotice": "Diese Optionen starten ein ChessDojo-Abo. Du kannst auf diesen Kurs nur zugreifen, solange das Abo aktiv ist.",
+            "purchaseThisCourse": "Diesen Kurs kaufen",
+            "permanentAccess": "Dauerhafter Zugang zu diesem Kurs, unabhängig vom Abo-Status",
+            "orSubscribeToUnlock": "Oder abonniere, um diesen Kurs freizuschalten",
+            "subscribeBenefits": "Erhalte Zugang zu diesem Kurs und allem anderen, was das Dojo bietet",
+            "upgradeOrBuy": "Dieser Kurs ist in einem Abo enthalten. Abonniere unten oder kaufe ihn separat. Der Abo-Zugang gilt nur, solange du abonniert bleibst."
         },
         "purchaseOption": {
             "buy": "Kaufen"
+        },
+        "subscriptionPurchase": {
+            "accessThisCourseAndOthers": "Zugang zu diesem Kurs und allen anderen, die in dieser Stufe enthalten sind",
+            "subscribedAccessOnly": "Der Zugang zu diesem Kurs gilt nur, solange dein Abo aktiv ist.",
+            "subscribe": "Abonnieren"
         },
         "exercises": {
             "exerciseNumber": "Übung #{index}"
@@ -3524,6 +3535,7 @@
                 "back": "Zurück zu Live-Kursen",
                 "notFound": "Kurs nicht gefunden",
                 "playlist": "Aufnahmen",
+                "openCourse": "Kurs öffnen",
                 "aiDescription": "KI-generierte Beschreibung",
                 "viewHomework": "Hausaufgaben ansehen",
                 "downloadHomework": "Hausaufgaben herunterladen",
