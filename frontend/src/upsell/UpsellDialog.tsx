@@ -17,7 +17,7 @@ export enum RestrictedAction {
     AccessOpenings = 'Access all opening courses',
     /** Free 150-move/color Openings budget exceeded. */
     OpeningsMoveCap = 'Unlimited opening repertoire moves (no 150/color free cap)',
-    /** Private repertoire visibility (Core+). */
+    /** Private repertoire visibility. */
     OpeningsPrivate = 'Make opening repertoires private',
     /** Username Viewer/Editor invites (Core+). */
     OpeningsInvite = 'Invite others to private opening repertoires',

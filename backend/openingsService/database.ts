@@ -11,7 +11,9 @@ import {
     OpeningShareSchema,
     ownerColorKey,
 } from '@jackstenglein/chess-dojo-common/src/openings/database';
-import { dynamo, getUser } from '../directoryService/database';
+import * as z from 'zod';
+import { UpdateItemBuilder, attributeExists, dynamo, getUser } from '../directoryService/database';
+import { readRepertoirePgn, writeRepertoirePgn } from './pgnStorage';
 
 export { dynamo, getUser };
 
@@ -31,12 +33,96 @@ export const srsTable = `${process.env.stage}-openings-srs`;
 export const USER_TABLE = `${process.env.stage}-users`;
 
 /**
- * Fetches a repertoire by owner + id, or undefined if missing.
+ * Dynamo item for a repertoire. `pgn` is optional because new writes keep the
+ * tree in S3; legacy items still carry the full PGN until they are migrated.
  */
-export async function fetchRepertoire(
+export const StoredOpeningRepertoireSchema = OpeningRepertoireSchema.extend({
+    pgn: z.string().optional(),
+    /** True when the PGN lives in S3 rather than on this item. */
+    pgnInS3: z.boolean().optional(),
+});
+
+/** A repertoire row as stored in DynamoDB. */
+export type StoredOpeningRepertoire = z.output<typeof StoredOpeningRepertoireSchema>;
+
+/** Options for loading a repertoire's PGN. */
+export interface FetchRepertoireOptions {
+    /**
+     * When true, copy a legacy Dynamo PGN into S3 and drop it from the item.
+     * Use on authenticated reads and writes. Public gets leave the item unchanged.
+     */
+    migrate?: boolean;
+}
+
+/**
+ * Parses a Dynamo repertoire item, defaulting a missing PGN to empty so list
+ * endpoints keep working after the tree moves to S3.
+ */
+export function parseStoredRepertoire(item: Record<string, unknown>): StoredOpeningRepertoire {
+    return StoredOpeningRepertoireSchema.parse(item);
+}
+
+/**
+ * Builds the API repertoire object. `pgn` is always present for clients.
+ */
+export function toApiRepertoire(stored: StoredOpeningRepertoire, pgn: string): OpeningRepertoire {
+    const { pgnInS3: _pgnInS3, ...rest } = stored;
+    return OpeningRepertoireSchema.parse({ ...rest, pgn });
+}
+
+/**
+ * Loads PGN for a stored repertoire: S3 when `pgnInS3` is set, otherwise the
+ * legacy Dynamo attribute.
+ */
+export async function loadRepertoirePgn(stored: StoredOpeningRepertoire): Promise<string> {
+    if (stored.pgnInS3) {
+        const fromS3 = await readRepertoirePgn(stored.owner, stored.id);
+        if (fromS3 !== undefined) {
+            return fromS3;
+        }
+        return stored.pgn ?? '';
+    }
+    return stored.pgn ?? '';
+}
+
+/**
+ * Copies a legacy Dynamo PGN into S3 and removes it from the item.
+ * Failures are logged and ignored so a missing bucket cannot break reads.
+ */
+export async function migrateRepertoirePgn(
+    stored: StoredOpeningRepertoire,
+    pgn: string,
+): Promise<void> {
+    if (stored.pgnInS3) {
+        return;
+    }
+    try {
+        await writeRepertoirePgn(stored.owner, stored.id, pgn);
+        await dynamo.send(
+            new UpdateItemBuilder()
+                .key('owner', stored.owner)
+                .key('id', stored.id)
+                .set('pgnInS3', true)
+                .remove('pgn')
+                .condition(attributeExists('id'))
+                .table(repertoiresTable)
+                .build(),
+        );
+        stored.pgnInS3 = true;
+        stored.pgn = undefined;
+    } catch (err) {
+        console.error('Failed to migrate repertoire PGN to S3', stored.owner, stored.id, err);
+    }
+}
+
+/**
+ * Fetches a repertoire by owner + id without loading S3. `pgn` is empty unless
+ * the item still stores a legacy tree.
+ */
+export async function fetchRepertoireMetadata(
     owner: string,
     id: string,
-): Promise<OpeningRepertoire | undefined> {
+): Promise<StoredOpeningRepertoire | undefined> {
     const output = await dynamo.send(
         new GetItemCommand({
             Key: {
@@ -49,11 +135,32 @@ export async function fetchRepertoire(
     if (!output.Item) {
         return undefined;
     }
-    return OpeningRepertoireSchema.parse(unmarshall(output.Item));
+    return parseStoredRepertoire(unmarshall(output.Item));
+}
+
+/**
+ * Fetches a repertoire by owner + id, or undefined if missing.
+ * Always returns a client-facing repertoire with `pgn` filled in.
+ */
+export async function fetchRepertoire(
+    owner: string,
+    id: string,
+    options?: FetchRepertoireOptions,
+): Promise<OpeningRepertoire | undefined> {
+    const stored = await fetchRepertoireMetadata(owner, id);
+    if (!stored) {
+        return undefined;
+    }
+    const pgn = await loadRepertoirePgn(stored);
+    if (options?.migrate) {
+        await migrateRepertoirePgn(stored, pgn);
+    }
+    return toApiRepertoire(stored, pgn);
 }
 
 /**
  * Lists owned repertoires, optionally filtered by color via OwnerColorIndex.
+ * Does not load S3; list callers only need summary fields.
  */
 export async function listOwnedRepertoires(
     owner: string,
@@ -85,7 +192,8 @@ export async function listOwnedRepertoires(
             ),
         );
         for (const item of output.Items ?? []) {
-            items.push(OpeningRepertoireSchema.parse(unmarshall(item)));
+            const stored = parseStoredRepertoire(unmarshall(item));
+            items.push(toApiRepertoire(stored, stored.pgn ?? ''));
         }
         startKey = output.LastEvaluatedKey;
     } while (startKey);

@@ -12,7 +12,7 @@ import {
     success,
 } from '../directoryService/api';
 import { colorCapFor, loadEntitlementUser, requireOwner } from './access';
-import { fetchRepertoire, sumColorMoveCount } from './database';
+import { fetchRepertoireMetadata, sumColorMoveCount, toApiRepertoire } from './database';
 
 const budgetPathSchema = OpeningRepertoireSchema.pick({ owner: true, id: true });
 
@@ -26,13 +26,14 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const { username } = requireUserInfo(event);
         const { owner, id } = parsePathParameters(event, budgetPathSchema);
 
-        const repertoire = await fetchRepertoire(owner, id);
-        if (!repertoire) {
+        const stored = await fetchRepertoireMetadata(owner, id);
+        if (!stored) {
             throw new ApiError({
                 statusCode: 404,
                 publicMessage: 'Repertoire not found',
             });
         }
+        const repertoire = toApiRepertoire(stored, stored.pgn ?? '');
         requireOwner(repertoire, username);
 
         const user = await loadEntitlementUser(owner);

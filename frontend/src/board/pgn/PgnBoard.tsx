@@ -105,6 +105,11 @@ export interface PgnBoardSlotProps {
         hideResult?: boolean;
         /** Keep the result, but leave out the line above it. */
         hideResultDivider?: boolean;
+        /**
+         * Expand only the current line and its immediate sibling variations.
+         * Deeper branches stay collapsed until the user opens them.
+         */
+        collapseDeepVariations?: boolean;
     };
     board?: {
         onMove?: onMoveFunc;

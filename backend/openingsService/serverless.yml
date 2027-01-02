@@ -16,6 +16,7 @@ provider:
   logRetentionInDays: 14
   environment:
     stage: ${sls:stage}
+    openingsBucket: !Ref OpeningsRepertoiresBucket
   httpApi:
     id: ${param:httpApiId}
   deploymentMethod: direct
@@ -47,6 +48,7 @@ functions:
 
   create:
     handler: create.handler
+    timeout: 15
     events:
       - httpApi:
           path: /openings
@@ -66,9 +68,19 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:DeleteItem
+        Resource: !GetAtt OpeningsRepertoiresTable.Arn
+      - Effect: Allow
+        Action:
+          - s3:PutObject
+          - s3:DeleteObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
 
   get:
     handler: get.handler
+    timeout: 15
     events:
       - httpApi:
           path: /openings/{owner}/{id}
@@ -88,9 +100,23 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:UpdateItem
+        Resource: !GetAtt OpeningsRepertoiresTable.Arn
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt OpeningsRepertoiresBucket.Arn
 
   update:
     handler: update.handler
+    timeout: 15
     events:
       - httpApi:
           path: /openings/{owner}/{id}
@@ -113,9 +139,19 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt OpeningsRepertoiresBucket.Arn
 
   delete:
     handler: delete.handler
+    timeout: 15
     events:
       - httpApi:
           path: /openings/{owner}/{id}
@@ -131,6 +167,15 @@ functions:
         Resource:
           - !GetAtt OpeningsRepertoiresTable.Arn
           - !GetAtt OpeningsSharesTable.Arn
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:DeleteObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt OpeningsRepertoiresBucket.Arn
 
   budget:
     handler: budget.handler
@@ -156,6 +201,7 @@ functions:
 
   getPublic:
     handler: getPublic.handler
+    timeout: 15
     events:
       - httpApi:
           path: /public/openings/{owner}/{id}
@@ -165,6 +211,14 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: !GetAtt OpeningsRepertoiresTable.Arn
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt OpeningsRepertoiresBucket.Arn
 
   listPublic:
     handler: listPublic.handler
@@ -180,6 +234,7 @@ functions:
 
   share:
     handler: share.handler
+    timeout: 15
     events:
       - httpApi:
           path: /openings/{owner}/{id}/share
@@ -203,6 +258,15 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt OpeningsRepertoiresBucket.Arn
 
   listShared:
     handler: listShared.handler
@@ -225,6 +289,7 @@ functions:
 
   ignoredGaps:
     handler: ignoredGaps.handler
+    timeout: 15
     events:
       - httpApi:
           path: /openings/{owner}/{id}/ignored-gaps
@@ -245,6 +310,15 @@ functions:
         Action:
           - dynamodb:GetItem
         Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt OpeningsRepertoiresBucket.Arn
 
   srsDue:
     handler: srsDue.handler
@@ -289,6 +363,7 @@ functions:
 
   fromGame:
     handler: fromGame.handler
+    timeout: 15
     environment:
       frontendHost: ${file(../config-${sls:stage}.yml):frontendHost}
     events:
@@ -313,6 +388,15 @@ functions:
         Resource:
           - ${param:UsersTableArn}
           - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${sls:stage}-games'
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+          - s3:PutObject
+        Resource: !Join ['', [!GetAtt OpeningsRepertoiresBucket.Arn, '/*']]
+      - Effect: Allow
+        Action:
+          - s3:ListBucket
+        Resource: !GetAtt OpeningsRepertoiresBucket.Arn
 
 resources:
   Conditions:
@@ -375,6 +459,17 @@ resources:
             KeyType: HASH
           - AttributeName: repertoireKey
             KeyType: RANGE
+
+    OpeningsRepertoiresBucket:
+      Type: AWS::S3::Bucket
+      DeletionPolicy: Retain
+      Properties:
+        BucketName: chess-dojo-${sls:stage}-openings-repertoires
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
 
     OpeningsSrsTable:
       Type: AWS::DynamoDB::Table

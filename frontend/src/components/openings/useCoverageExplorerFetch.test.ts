@@ -17,7 +17,11 @@ vi.mock('@/database/openings', async () => {
 });
 
 import { renderHook } from '@testing-library/react';
-import { ExplorerUnavailableError, useCoverageExplorerFetch } from './useCoverageExplorerFetch';
+import {
+    COVERAGE_EXPLORER_CONCURRENCY,
+    ExplorerUnavailableError,
+    useCoverageExplorerFetch,
+} from './useCoverageExplorerFetch';
 
 const FEN = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 1';
 
@@ -76,6 +80,36 @@ describe('useCoverageExplorerFetch', () => {
 
         expect(moves.map((m) => m.san)).toEqual(['Nc6']);
         expect(getPosition).toHaveBeenCalledTimes(2);
+    });
+
+    it('limits concurrent explorer requests and reuses the per-FEN cache', async () => {
+        let inFlight = 0;
+        let maxInFlight = 0;
+        getPosition.mockImplementation(async () => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            inFlight -= 1;
+            return lichessResponse([{ san: 'Nc6', white: 10, black: 5, draws: 5 }]);
+        });
+
+        const fens = [
+            'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+            'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+            'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
+            'rnbqkbnr/pppp1ppp/8/4p3/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 2',
+            'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2',
+            'rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2',
+        ];
+
+        const { result } = renderHook(() => useCoverageExplorerFetch('1500-1600'));
+        await Promise.all(fens.map((fen) => result.current(fen)));
+        expect(maxInFlight).toBeGreaterThan(1);
+        expect(maxInFlight).toBeLessThanOrEqual(COVERAGE_EXPLORER_CONCURRENCY);
+        expect(getPosition).toHaveBeenCalledTimes(fens.length);
+
+        await Promise.all(fens.map((fen) => result.current(fen)));
+        expect(getPosition).toHaveBeenCalledTimes(fens.length);
     });
 
     describe('when Lichess is unavailable (lichess: null)', () => {

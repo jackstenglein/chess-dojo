@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs';
 import createNextIntlPlugin from 'next-intl/plugin';
 import path from 'path';
 
@@ -11,6 +12,14 @@ const LOCALE_PATTERN = ':locale(en|pseudo|de|es|pt|fr|it)';
 // chess-dojo-common is linked via file:../common. Turbopack only resolves
 // files under this root, and outputFileTracingRoot must match turbopack.root.
 const monorepoRoot = path.join(import.meta.dirname, '..');
+
+// The Tactics Forger's current folder under /static/tactics-forger (written by its export script).
+const forgerVersion = /'([0-9a-f]+)'/.exec(
+    readFileSync(
+        path.join(import.meta.dirname, 'src/app/[locale]/(scoreboard)/tactics-forger/version.ts'),
+        'utf8',
+    ),
+)[1];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -54,6 +63,16 @@ const nextConfig = {
                     key: 'Cache-Control',
                     value: 'public, max-age=2592000, immutable',
                 }),
+            },
+            // Each Tactics Forger release replaces the last one's folder. Without these, the 404 for
+            // a folder that is gone (or not there yet) would be kept by the browser for 30 days.
+            {
+                source: `/static/tactics-forger/:version((?!${forgerVersion}/)[^/]+)/:path*`,
+                headers: [{ key: 'Cache-Control', value: 'no-store' }],
+            },
+            {
+                source: '/static/tactics-forger/:version/index.html',
+                headers: [{ key: 'Cache-Control', value: 'no-cache' }],
             },
             {
                 source: '/_next/static/:path*',

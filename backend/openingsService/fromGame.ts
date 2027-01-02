@@ -43,7 +43,9 @@ async function fromGame(
     callerUsername: string,
     request: FromGameRequest,
 ): Promise<OpeningRepertoireResponse> {
-    const existing = await fetchRepertoire(request.targetOwner, request.targetId);
+    const existing = await fetchRepertoire(request.targetOwner, request.targetId, {
+        migrate: true,
+    });
     if (!existing) {
         throw new ApiError({ statusCode: 404, publicMessage: 'Repertoire not found' });
     }

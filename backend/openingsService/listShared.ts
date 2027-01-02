@@ -3,7 +3,7 @@
 import { OpeningRepertoireListResponse } from '@jackstenglein/chess-dojo-common/src/openings/api';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import { errToApiGatewayProxyResultV2, requireUserInfo, success } from '../directoryService/api';
-import { fetchRepertoire, listSharesForUser, toSummary } from './database';
+import { fetchRepertoireMetadata, listSharesForUser, toApiRepertoire, toSummary } from './database';
 
 /**
  * Lists repertoires shared with the caller (Viewer/Editor) via the shares index.
@@ -16,9 +16,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
         const repertoires = [];
         for (const share of shares) {
-            const repertoire = await fetchRepertoire(share.owner, share.repertoireId);
-            if (repertoire) {
-                repertoires.push(toSummary(repertoire));
+            const stored = await fetchRepertoireMetadata(share.owner, share.repertoireId);
+            if (stored) {
+                repertoires.push(toSummary(toApiRepertoire(stored, stored.pgn ?? '')));
             }
         }
 

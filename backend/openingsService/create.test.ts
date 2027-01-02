@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
     getUser: vi.fn(),
     sumColorMoveCount: vi.fn(),
     listOwnedRepertoires: vi.fn(),
+    writeRepertoirePgn: vi.fn(),
+    deleteRepertoirePgn: vi.fn(),
 }));
 
 vi.mock('./database', async (importOriginal) => {
@@ -24,6 +26,11 @@ vi.mock('./database', async (importOriginal) => {
         listOwnedRepertoires: mocks.listOwnedRepertoires,
     };
 });
+
+vi.mock('./pgnStorage', () => ({
+    writeRepertoirePgn: mocks.writeRepertoirePgn,
+    deleteRepertoirePgn: mocks.deleteRepertoirePgn,
+}));
 
 function event(body: object, username = 'alice'): APIGatewayProxyEventV2 {
     return {
@@ -39,10 +46,12 @@ beforeEach(() => {
     mocks.sumColorMoveCount.mockResolvedValue(0);
     mocks.dynamoSend.mockResolvedValue({});
     mocks.listOwnedRepertoires.mockResolvedValue([]);
+    mocks.writeRepertoirePgn.mockResolvedValue(undefined);
+    mocks.deleteRepertoirePgn.mockResolvedValue(undefined);
 });
 
 describe('create handler', () => {
-    it('creates a public repertoire for a free user under the move cap', async () => {
+    it('creates a private repertoire for a free user under the move cap', async () => {
         mocks.getUser.mockResolvedValue({
             username: 'alice',
             subscriptionStatus: SubscriptionStatus.NotSubscribed,
@@ -58,13 +67,17 @@ describe('create handler', () => {
         expect(response.statusCode).toBe(200);
         const body = JSON.parse(response.body!);
         expect(body.repertoire.name).toBe('Italian');
-        expect(body.repertoire.visibility).toBe('public');
+        expect(body.repertoire.visibility).toBe('private');
         expect(body.colorCap).toBe(FREE_MOVE_CAP_PER_COLOR);
         expect(body.accessRole).toBe('OWNER');
         expect(mocks.dynamoSend).toHaveBeenCalled();
+        expect(mocks.writeRepertoirePgn).toHaveBeenCalledWith('alice', expect.any(String), '');
+        const put = mocks.dynamoSend.mock.calls[0][0];
+        expect(put.input.Item.pgn).toBeUndefined();
+        expect(put.input.Item.pgnInS3).toEqual({ BOOL: true });
     });
 
-    it('rejects private visibility for free users', async () => {
+    it('allows private visibility for free users', async () => {
         mocks.getUser.mockResolvedValue({
             username: 'alice',
             subscriptionStatus: SubscriptionStatus.NotSubscribed,
@@ -77,8 +90,25 @@ describe('create handler', () => {
             () => undefined,
         )) as APIGatewayProxyStructuredResultV2;
 
-        expect(response.statusCode).toBe(403);
-        expect(JSON.parse(response.body!).message).toMatch(/Core/i);
+        expect(response.statusCode).toBe(200);
+        expect(JSON.parse(response.body!).repertoire.visibility).toBe('private');
+    });
+
+    it('creates a public repertoire when visibility is public', async () => {
+        mocks.getUser.mockResolvedValue({
+            username: 'alice',
+            subscriptionStatus: SubscriptionStatus.NotSubscribed,
+            subscriptionTier: SubscriptionTier.Free,
+        });
+
+        const response = (await handler(
+            event({ name: 'Italian', color: 'white', visibility: 'public' }),
+            {} as never,
+            () => undefined,
+        )) as APIGatewayProxyStructuredResultV2;
+
+        expect(response.statusCode).toBe(200);
+        expect(JSON.parse(response.body!).repertoire.visibility).toBe('public');
     });
 
     it('rejects when free color budget would be exceeded', async () => {
@@ -139,7 +169,7 @@ describe('create handler', () => {
             return { response, body: JSON.parse(response.body!) };
         }
 
-        it('creates a public black repertoire that starts with white’s first move', async () => {
+        it('creates a private black repertoire that starts with white’s first move', async () => {
             mocks.getUser.mockResolvedValue(freeUser);
 
             const { response, body } = await create({
@@ -152,7 +182,7 @@ describe('create handler', () => {
             expect(body.repertoire).toMatchObject({
                 name: 'Response to 1. e4',
                 color: 'black',
-                visibility: 'public',
+                visibility: 'private',
                 moveCount: 1,
                 trainingPlan: { task: 'e4', requirementId: 'req-e4' },
             });

@@ -105,7 +105,7 @@ export const OpeningRepertoireSchema = z.object({
     /** Whether the repertoire is active (drills / leave-book compare). */
     active: z.boolean(),
 
-    /** Public profile+link vs private (Core+ invites). */
+    /** Public link vs private (owner and invitees only). */
     visibility: openingVisibility,
 
     /** Full PGN tree including comments, NAGs, and variations. */

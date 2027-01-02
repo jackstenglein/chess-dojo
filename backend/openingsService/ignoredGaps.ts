@@ -5,8 +5,8 @@ import {
     OpeningRepertoireResponse,
     UpdateIgnoredGapsSchema,
 } from '@jackstenglein/chess-dojo-common/src/openings/api';
-import { OpeningRepertoireSchema } from '@jackstenglein/chess-dojo-common/src/openings/database';
 import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
+import * as z from 'zod';
 import {
     ApiError,
     errToApiGatewayProxyResultV2,
@@ -16,10 +16,20 @@ import {
 } from '../directoryService/api';
 import { UpdateItemBuilder, attributeExists } from '../directoryService/database';
 import { colorCapFor, loadEntitlementUser, requireEditable } from './access';
-import { dynamo, fetchRepertoire, repertoiresTable, sumColorMoveCount } from './database';
+import {
+    dynamo,
+    fetchRepertoire,
+    parseStoredRepertoire,
+    repertoiresTable,
+    sumColorMoveCount,
+    toApiRepertoire,
+} from './database';
 
 const requestSchema = UpdateIgnoredGapsSchema.and(
-    OpeningRepertoireSchema.pick({ owner: true, id: true }),
+    z.object({
+        owner: z.string().min(1),
+        id: z.string().min(1),
+    }),
 );
 
 /**
@@ -31,7 +41,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const { username } = requireUserInfo(event);
         const request = parseEvent(event, requestSchema);
 
-        const existing = await fetchRepertoire(request.owner, request.id);
+        const existing = await fetchRepertoire(request.owner, request.id, { migrate: true });
         if (!existing) {
             throw new ApiError({ statusCode: 404, publicMessage: 'Repertoire not found' });
         }
@@ -58,7 +68,10 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
                 .build(),
         );
 
-        const repertoire = OpeningRepertoireSchema.parse(unmarshall(result.Attributes!));
+        const repertoire = toApiRepertoire(
+            parseStoredRepertoire(unmarshall(result.Attributes!)),
+            existing.pgn,
+        );
         const ownerUser = await loadEntitlementUser(request.owner);
         const colorMoveCount = await sumColorMoveCount(request.owner, repertoire.color);
         const response: OpeningRepertoireResponse = {
