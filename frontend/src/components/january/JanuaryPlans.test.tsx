@@ -182,4 +182,48 @@ describe('JanuaryPlans', () => {
         fireEvent.click(within(members).getByRole('button', { name: 'Sign in to see your price' }));
         expect(mocks.push).toHaveBeenCalledWith('/signin?redirectUri=%2Flive-classes');
     });
+
+    it('marks lower tiers as included and disabled for a Sensei Review subscriber', () => {
+        mocks.auth = {
+            status: AuthStatus.Authenticated,
+            user: {
+                subscriptionStatus: SubscriptionStatus.Subscribed,
+                subscriptionTier: SubscriptionTier.GameReview,
+            },
+        };
+        render(<JanuaryPlans mode='member' redirectUri='/prices' />);
+
+        expect(
+            plan(SubscriptionTier.Basic).getByRole('button', { name: 'Included in your plan' }),
+        ).toBeDisabled();
+        expect(
+            plan(SubscriptionTier.Lecture).getByRole('button', { name: 'Included in your plan' }),
+        ).toBeDisabled();
+        expect(
+            plan(SubscriptionTier.GameReview).getByRole('button', { name: 'Your current plan' }),
+        ).toBeDisabled();
+    });
+
+    it('marks Core as included and keeps Sensei Review enabled for a Workshops subscriber', () => {
+        mocks.auth = {
+            status: AuthStatus.Authenticated,
+            user: {
+                subscriptionStatus: SubscriptionStatus.Subscribed,
+                subscriptionTier: SubscriptionTier.Lecture,
+            },
+        };
+        render(<JanuaryPlans mode='member' redirectUri='/prices' />);
+
+        expect(
+            plan(SubscriptionTier.Basic).getByRole('button', { name: 'Included in your plan' }),
+        ).toBeDisabled();
+        expect(
+            plan(SubscriptionTier.Lecture).getByRole('button', { name: 'Your current plan' }),
+        ).toBeDisabled();
+        expect(
+            plan(SubscriptionTier.GameReview).getByRole('button', {
+                name: 'Upgrade now at $200 / month',
+            }),
+        ).toBeEnabled();
+    });
 });
