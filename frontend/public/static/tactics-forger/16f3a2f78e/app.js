@@ -684,7 +684,8 @@ function reloadForUpdate() {
 }
 async function loadPuzzleFile(url) {
   try {
-    const res = await fetch(url);
+    let res = await fetch(url);
+    if (res.status === 404) res = await fetch(url, { cache: 'reload' }); // the browser may have kept an old 404
     if (res.status === 404 && reloadForUpdate()) return await new Promise(() => {}); // the page is going away
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     return await res.json();

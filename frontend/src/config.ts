@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { LogLevel } from './logging/logLevel';
 
 export const MUI_LICENSE_KEY =
-    '88cd3224ebe6fef491d55087683d3ab3Tz0xMjMxMjIsRT0xNzk3MjkyNzk5MDAwLFM9cHJvLExNPWFubnVhbCxQVj1RMS0yMDI2LFE9MSxBVD1tdWx0aSxLVj0y';
+    '49bd16fe9431831ce7d2e3075bd753deTz0xMzU2MDIsRT0xODMwNTU2Nzk5MDAwLFM9cHJvLExNPWFubnVhbCxQVj1RMS0yMDI2LFE9MSxBVD1zaW5nbGUsS1Y9Mg==';
 
 export const EnvSchema = z.object({
     auth: z.object({
