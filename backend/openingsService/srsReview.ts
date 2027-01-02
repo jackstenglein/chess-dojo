@@ -17,7 +17,7 @@ import {
     success,
 } from '../directoryService/api';
 import { requireEditable } from './access';
-import { dynamo, fetchRepertoire, srsTable } from './database';
+import { dynamo, fetchRepertoireMetadata, srsTable, toApiRepertoire } from './database';
 
 /**
  * Records SRS review outcomes via the swappable SM-2 module.
@@ -31,11 +31,11 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const updated = [];
 
         for (const item of request.items) {
-            const repertoire = await fetchRepertoire(item.repertoireOwner, item.repertoireId);
-            if (!repertoire) {
+            const stored = await fetchRepertoireMetadata(item.repertoireOwner, item.repertoireId);
+            if (!stored) {
                 throw new ApiError({ statusCode: 404, publicMessage: 'Repertoire not found' });
             }
-            requireEditable(repertoire, username);
+            requireEditable(toApiRepertoire(stored, stored.pgn ?? ''), username);
 
             const pk = srsPartitionKey(item.repertoireOwner, item.repertoireId);
             const existing = await dynamo.send(

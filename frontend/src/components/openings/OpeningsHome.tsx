@@ -12,11 +12,9 @@ import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
 import { Alert, Container, Stack, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import DeleteRepertoireDialog from './DeleteRepertoireDialog';
 import MoveBudgetMeter from './MoveBudgetMeter';
-import {
-    removeCachedOpeningRepertoire,
-    upsertCachedOpeningRepertoire,
-} from './openingRepertoireCache';
+import { upsertCachedOpeningRepertoire } from './openingRepertoireCache';
 import OpeningsHomeActions from './OpeningsHomeActions';
 import RepertoireListByColor from './RepertoireListByColor';
 import SuggestedRepertoires from './SuggestedRepertoires';
@@ -44,6 +42,7 @@ export default function OpeningsHome() {
     const listRequest = useRequest<OpeningRepertoireSummary[]>();
     const mutateRequest = useRequest();
     const [upsellAction, setUpsellAction] = useState<string | null>(null);
+    const [deleting, setDeleting] = useState<OpeningRepertoireSummary | null>(null);
     const entitlementsCap = moveCapForUser(user);
     const [colorCaps, setColorCaps] = useState<{
         white: number | null;
@@ -104,45 +103,31 @@ export default function OpeningsHome() {
     };
 
     const onDelete = (rep: OpeningRepertoireSummary) => {
-        if (!window.confirm(`Delete repertoire “${rep.name}”?`)) {
-            return;
-        }
-        mutateRequest.onStart();
-        api.deleteOpening(rep.owner, rep.id)
-            .then(() => {
-                if (user) {
-                    removeCachedOpeningRepertoire(user.username, rep.owner, rep.id);
-                }
-                mutateRequest.onSuccess();
-                refresh();
-            })
-            .catch((err) => mutateRequest.onFailure(err));
+        setDeleting(rep);
     };
 
     const onCreateFailure = (err: unknown) => {
         const message = openingsApiPublicMessage(err);
         if (message.toLowerCase().includes('budget') || message.toLowerCase().includes('cap')) {
             setUpsellAction(RestrictedAction.OpeningsMoveCap);
-        } else if (message.toLowerCase().includes('private')) {
-            setUpsellAction(RestrictedAction.OpeningsPrivate);
         }
         mutateRequest.onFailure(err);
     };
 
-    /** Public, so it works on the free tier; the server also applies the move cap. */
+    /** Defaults to private; the server also applies the free-tier move cap. */
     const onCreateSuggestion = (suggestion: OpeningSuggestion, requirement: Requirement) => {
         mutateRequest.onStart();
         api.createOpening({
             name: suggestion.name,
             color: suggestion.color,
             active: true,
-            visibility: 'public',
+            visibility: 'private',
             trainingPlan: { task: suggestion.task, requirementId: requirement.id },
         })
             .then((resp) => {
                 trackEvent(EventType.CreateOpeningRepertoire, {
                     color: suggestion.color,
-                    visibility: 'public',
+                    visibility: 'private',
                     suggestion: suggestion.task,
                 });
                 if (user) {
@@ -185,7 +170,6 @@ export default function OpeningsHome() {
             >
                 <Typography variant='h4'>Openings</Typography>
                 <OpeningsHomeActions
-                    colorCaps={colorCaps}
                     onCreated={(resp) => {
                         upsertCachedOpeningRepertoire(user.username, resp.repertoire);
                         setColorCaps((prev) => ({
@@ -235,6 +219,15 @@ export default function OpeningsHome() {
                 />
             </Stack>
 
+            <DeleteRepertoireDialog
+                open={!!deleting}
+                repertoire={deleting}
+                onClose={() => setDeleting(null)}
+                onDeleted={() => {
+                    setDeleting(null);
+                    refresh();
+                }}
+            />
             <UpsellDialog
                 open={!!upsellAction}
                 onClose={() => setUpsellAction(null)}

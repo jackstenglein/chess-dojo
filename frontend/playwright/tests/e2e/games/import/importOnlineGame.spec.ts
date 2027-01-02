@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getEnv } from '../../../../lib/env';
+import { useUserOverride } from '../../../../lib/helpers';
 import { verifyGame } from './helpers';
 
 const testUrls = {
@@ -196,14 +197,6 @@ test.describe('Import Games Page - Import Online Games', () => {
         });
     });
 
-    test('submits from recent game', async ({ page }) => {
-        // Click the first recent game button in the list
-        const recentGameButton = page.getByTestId(/online-game-card-/).first();
-        await recentGameButton.click();
-        // Just verify we get to the analysis page - game content varies
-        await expect(page).toHaveURL(/\/games\/analysis(?:\?|$)/);
-    });
-
     test('submits Lichess game from position', async ({ page }) => {
         test.skip(!process.env.LICHESS_API_TOKEN, 'Lichess only exports this game with a token');
         await importUrl(page, testUrls.lichessGameFromPosition);
@@ -218,6 +211,35 @@ test.describe('Import Games Page - Import Online Games', () => {
             lastMoveEmt: '00:01',
             orientation: 'black',
         });
+    });
+});
+
+test.describe('Import Games Page - Import recent online game', () => {
+    test('submits from recent game', async ({ page }) => {
+        await useUserOverride(page, {
+            ratings: {
+                CHESSCOM: {
+                    username: 'JackStenglein',
+                    hideUsername: false,
+                    startRating: 1500,
+                    currentRating: 1520,
+                },
+                LICHESS: {
+                    username: 'JackStenglein',
+                    hideUsername: false,
+                    startRating: 1600,
+                    currentRating: 1610,
+                },
+            },
+        });
+        await page.goto('/games/import');
+        await page.getByRole('button', { name: /Online Game/ }).click();
+
+        // Click the first recent game button in the list
+        const recentGameButton = page.getByTestId(/online-game-card-/).first();
+        await recentGameButton.click();
+        // Just verify we get to the analysis page - game content varies
+        await expect(page).toHaveURL(/\/games\/analysis(?:\?|$)/);
     });
 });
 

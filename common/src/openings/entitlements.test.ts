@@ -57,9 +57,9 @@ describe('move budget', () => {
 });
 
 describe('visibility and invites', () => {
-    it('allows private and invites only for Core+', () => {
+    it('allows private repertoires for free and Core+ users', () => {
         expect(canSetVisibility(OpeningVisibility.public, free)).toBe(true);
-        expect(canSetVisibility(OpeningVisibility.private, free)).toBe(false);
+        expect(canSetVisibility(OpeningVisibility.private, free)).toBe(true);
         expect(canSetVisibility(OpeningVisibility.private, core)).toBe(true);
         expect(canManageInvites(free)).toBe(false);
         expect(canManageInvites(core)).toBe(true);

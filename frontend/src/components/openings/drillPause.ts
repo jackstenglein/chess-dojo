@@ -54,13 +54,11 @@ function trimComment(text: string | undefined): string {
  * Finds the repertoire move at `fen` with SAN `san` and returns its text comments
  * (`commentMove` + `commentAfter`). Empty/whitespace-only → null.
  */
-export function repertoireCommentsForMove(pgn: string, fen: string, san: string): string | null {
-    const trimmed = pgn.trim();
-    if (!trimmed || !san.trim()) {
+export function repertoireCommentsOnTree(chess: Chess, fen: string, san: string): string | null {
+    if (!san.trim()) {
         return null;
     }
 
-    const chess = new Chess({ pgn: trimmed });
     const target = normalizeOpeningFen(fen);
     let found: Move | undefined;
 
@@ -92,4 +90,16 @@ export function repertoireCommentsForMove(pgn: string, fen: string, san: string)
         return null;
     }
     return parts.join('\n\n');
+}
+
+/**
+ * Finds the repertoire move at `fen` with SAN `san` and returns its text comments
+ * (`commentMove` + `commentAfter`). Empty/whitespace-only → null.
+ */
+export function repertoireCommentsForMove(pgn: string, fen: string, san: string): string | null {
+    const trimmed = pgn.trim();
+    if (!trimmed || !san.trim()) {
+        return null;
+    }
+    return repertoireCommentsOnTree(new Chess({ pgn: trimmed }), fen, san);
 }

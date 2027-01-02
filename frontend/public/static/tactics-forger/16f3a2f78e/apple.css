@@ -541,6 +541,9 @@ a.dash-tile { text-decoration: none; transition: background .15s; }
 .result-time { gap: 8px; }
 .result-time div { padding: 10px 6px; border-radius: 12px; background: var(--panel-2); }
 .result-time b { font-size: 17px; font-weight: 600; }
+.rt-perf span { margin-left: 4px; font-size: 12px; font-weight: 600; }
+.rt-perf .up { color: var(--good); }
+.rt-perf .down { color: var(--bad); }
 .result-progress { gap: 8px; padding: 14px 16px; border-radius: var(--r-m); background: var(--panel-2); }
 .rankup { border: 0; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .rating-change b { font-weight: 700; }

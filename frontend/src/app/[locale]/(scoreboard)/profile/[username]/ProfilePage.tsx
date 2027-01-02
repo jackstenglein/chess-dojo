@@ -89,6 +89,13 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
         }
     }, [isFiles, updateSearchParams]);
 
+    const isOpeningsOnOtherProfile = !currentUserProfile && searchParams.get('view') === 'openings';
+    useEffect(() => {
+        if (isOpeningsOnOtherProfile) {
+            updateSearchParams({ view: 'stats' });
+        }
+    }, [isOpeningsOnOtherProfile, updateSearchParams]);
+
     useEffect(() => {
         if (!currentUserProfile && !request.isSent()) {
             request.onStart();
@@ -247,12 +254,14 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                     value='games'
                                     icon={<PawnIcon fontSize='small' />}
                                 />
-                                <ProfileTab
-                                    label='Openings'
-                                    value='openings'
-                                    icon={<AccountTree fontSize='small' />}
-                                    data-testid='profile-tab-openings'
-                                />
+                                {currentUserProfile && (
+                                    <ProfileTab
+                                        label='Openings'
+                                        value='openings'
+                                        icon={<AccountTree fontSize='small' />}
+                                        data-testid='profile-tab-openings'
+                                    />
+                                )}
                                 {showResultsTab && (
                                     <ProfileTab
                                         label={t('tabResults')}
@@ -307,12 +316,11 @@ function AuthProfilePage({ currentUser, username }: { currentUser: User; usernam
                                 />
                             </DirectoryCacheProvider>
                         </TabPanel>
-                        <TabPanel value='openings' sx={{ px: 0, pl: { lg: 1 } }}>
-                            <ProfileOpeningsSection
-                                username={user.username}
-                                isOwnProfile={currentUserProfile}
-                            />
-                        </TabPanel>
+                        {currentUserProfile && (
+                            <TabPanel value='openings' sx={{ px: 0, pl: { lg: 1 } }}>
+                                <ProfileOpeningsSection username={user.username} isOwnProfile />
+                            </TabPanel>
+                        )}
                         <TabPanel value='results' sx={{ px: 0, pl: { lg: 1 } }}>
                             {showResultsTab && <ResultsTab user={user} />}
                         </TabPanel>

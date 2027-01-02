@@ -56,11 +56,11 @@ import { mergeImportedPgns } from './importPgn';
 import { loadOnDemandPosition, type OnDemandPosition } from './onDemandCoverage';
 
 /** Wait for a burst of editor moves to settle before rescanning coverage. */
-const LIVE_PGN_DEBOUNCE_MS = 400;
+const LIVE_TREE_DEBOUNCE_MS = 400;
 
 interface CoveragePanelProps {
     repertoire: OpeningRepertoire;
-    onUpdated: (repertoire: OpeningRepertoire) => void;
+    onUpdated: (repertoire: OpeningRepertoire, chess?: Chess) => void;
     /** Called after from-course merge so the parent can refresh move-budget totals. */
     onBudgetUpdated?: (data: { colorMoveCount: number; colorCap: number | null }) => void;
     /** Lichess explorer moves for a FEN (cohort rating brackets; cached by caller). */
@@ -71,6 +71,7 @@ interface CoveragePanelProps {
     accessRole?: OpeningCallerRole;
     isOwner: boolean;
     onShare: () => void;
+    onDelete: () => void;
 }
 
 interface NodeScan {
@@ -147,6 +148,7 @@ export default function CoveragePanel({
     accessRole,
     isOwner,
     onShare,
+    onDelete,
 }: CoveragePanelProps) {
     const api = useApi();
     const { chess, board } = useChess();
@@ -162,10 +164,10 @@ export default function CoveragePanel({
     const [onDemand, setOnDemand] = useState<OnDemandPosition | null>(null);
     const [onDemandFailed, setOnDemandFailed] = useState(false);
     const [onDemandNonce, setOnDemandNonce] = useState(0);
-    /** Live editor tree (debounced), so coverage does not wait for autosave. */
-    const [livePgn, setLivePgn] = useState(repertoire.pgn);
-    /** PGN the current `scan` was computed from. */
-    const [scannedPgn, setScannedPgn] = useState('');
+    /** Live editor tree revision (debounced), so coverage does not wait for autosave. */
+    const [liveRevision, setLiveRevision] = useState(0);
+    /** Revision the current `scan` was computed from. */
+    const [scannedRevision, setScannedRevision] = useState(-1);
     const [importOpen, setImportOpen] = useState(false);
     const scanKeyRef = useRef('');
 
@@ -209,7 +211,10 @@ export default function CoveragePanel({
             ],
             handler: (_event: Event) => {
                 clearTimeout(timer);
-                timer = setTimeout(() => setLivePgn(chess.renderPgn()), LIVE_PGN_DEBOUNCE_MS);
+                timer = setTimeout(
+                    () => setLiveRevision((revision) => revision + 1),
+                    LIVE_TREE_DEBOUNCE_MS,
+                );
             },
         };
         chess.addObserver(observer);
@@ -230,13 +235,14 @@ export default function CoveragePanel({
     // Full-repertoire scan of the live editor tree (not the persisted pgn): unlimited
     // ply; stops on cumulative % / min-games. Explorer fetches are sequential + cached
     // by fetchExplorerMoves, so rescans after an edit only fetch genuinely new positions.
+    // Sibling branches are scanned concurrently, with a small explorer concurrency limit.
     // The previous scan stays visible until the new one completes.
     useEffect(() => {
-        const key = `${repertoire.owner}/${repertoire.id}|${livePgn}|${xPercent}|${COVERAGE_MIN_GAMES}|${scanNonce}`;
-        if (!livePgn.trim()) {
+        const key = `${repertoire.owner}/${repertoire.id}|${liveRevision}|${xPercent}|${COVERAGE_MIN_GAMES}|${scanNonce}`;
+        if (!chess?.firstMove()) {
             scanKeyRef.current = key;
             setScan([]);
-            setScannedPgn('');
+            setScannedRevision(-1);
             setScanning(false);
             return;
         }
@@ -251,7 +257,7 @@ export default function CoveragePanel({
         void (async () => {
             try {
                 const nodes = await scanOpponentCoverageTree({
-                    pgn: livePgn,
+                    chess,
                     color: repertoire.color,
                     fetchExplorerMoves,
                     xPercent,
@@ -272,11 +278,11 @@ export default function CoveragePanel({
                         pathReach: node.pathReach,
                     })),
                 );
-                setScannedPgn(livePgn);
+                setScannedRevision(liveRevision);
             } catch {
                 if (!cancelled) {
                     setScan([]);
-                    setScannedPgn('');
+                    setScannedRevision(-1);
                     setScanFailed(true);
                 }
             } finally {
@@ -294,15 +300,16 @@ export default function CoveragePanel({
     }, [
         repertoire.owner,
         repertoire.id,
-        livePgn,
+        liveRevision,
         repertoire.color,
         xPercent,
         fetchExplorerMoves,
         scanNonce,
+        chess,
     ]);
 
     const treeMaps = useMemo(() => {
-        if (scan.length === 0 || !scannedPgn.trim()) {
+        if (scan.length === 0 || scannedRevision < 0) {
             return null;
         }
         const explorerByFen = new Map(scan.map((node) => [node.fen, node.explorerMoves] as const));
@@ -326,7 +333,7 @@ export default function CoveragePanel({
             annotated,
             scanByFen,
         };
-    }, [scan, scannedPgn]);
+    }, [scan, scannedRevision]);
 
     const positions: CoveragePosition[] = useMemo(() => {
         if (!treeMaps) {
@@ -357,9 +364,14 @@ export default function CoveragePanel({
     // Persist overall completion after a successful repertoire scan (for /openings list).
     const summarySaveKeyRef = useRef('');
     useEffect(() => {
-        // Only persist once the scan matches the saved pgn, so the stored completion
-        // and moveCount describe the same tree and never race an in-flight autosave.
-        if (!canEdit || !treeMaps || scanning || scannedPgn.trim() !== repertoire.pgn.trim()) {
+        // Only persist once the scan matches the saved tree, so the stored completion
+        // and moveCount describe the same repertoire and never race an in-flight autosave.
+        if (!canEdit || !treeMaps || scanning || scannedRevision !== liveRevision || !chess) {
+            return;
+        }
+        // Compare rendered PGN only here, after a scan, so completion is stored
+        // against the same tree that autosave persisted.
+        if (chess.renderPgn().trim() !== repertoire.pgn.trim()) {
             return;
         }
         const overall = computeRepertoireCoverageCompletion({
@@ -404,7 +416,9 @@ export default function CoveragePanel({
         canEdit,
         treeMaps,
         scanning,
-        scannedPgn,
+        scannedRevision,
+        liveRevision,
+        chess,
         repertoire.pgn,
         dismissed,
         xPercent,
@@ -487,14 +501,17 @@ export default function CoveragePanel({
             minGames: COVERAGE_MIN_GAMES,
             positionGames: scanned.positionGames,
             pathReach: node.pathReach,
-            subtree: {
-                pgn: scannedPgn,
-                color: repertoire.color,
-                explorerByFen: treeMaps.explorerByFen,
-                positionGamesByFen: treeMaps.positionGamesByFen,
-                pathReachByFen: treeMaps.pathReachByFen,
-                bookSansByFen: treeMaps.bookSansByFen,
-            },
+            subtree:
+                chess && scannedRevision === liveRevision
+                    ? {
+                          chess,
+                          color: repertoire.color,
+                          explorerByFen: treeMaps.explorerByFen,
+                          positionGamesByFen: treeMaps.positionGamesByFen,
+                          pathReachByFen: treeMaps.pathReachByFen,
+                          bookSansByFen: treeMaps.bookSansByFen,
+                      }
+                    : undefined,
         });
     }, [
         isOpponentToMove,
@@ -502,7 +519,9 @@ export default function CoveragePanel({
         normalizedFen,
         dismissed,
         xPercent,
-        scannedPgn,
+        chess,
+        scannedRevision,
+        liveRevision,
         repertoire.color,
     ]);
 
@@ -542,9 +561,17 @@ export default function CoveragePanel({
             positionGames: scanned.positionGames,
             pathReach: node.pathReach,
         });
-        // livePgn: the book moves at an outside-the-scan position come from the live tree.
+        // liveRevision: the book moves at an outside-the-scan position come from the live tree.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpponentToMove, treeMaps, normalizedFen, dismissed, xPercent, onDemandHere, livePgn]);
+    }, [
+        isOpponentToMove,
+        treeMaps,
+        normalizedFen,
+        dismissed,
+        xPercent,
+        onDemandHere,
+        liveRevision,
+    ]);
 
     /** Active rows first, then below-threshold, then dismissed. */
     const tableRows = useMemo(
@@ -630,21 +657,21 @@ export default function CoveragePanel({
         const { pgn, games } = mergeImportedPgns(previousPgn, texts, options);
 
         restorePgn(chess, pgn);
-        setLivePgn(pgn);
+        setLiveRevision((revision) => revision + 1);
         reconcile();
         try {
             const resp = await api.updateOpening(repertoire.owner, repertoire.id, {
                 pgn,
                 expectedUpdatedAt: repertoire.updatedAt,
             });
-            onUpdated(resp.data.repertoire);
+            onUpdated(resp.data.repertoire, chess);
             onBudgetUpdated?.({
                 colorMoveCount: resp.data.colorMoveCount,
                 colorCap: resp.data.colorCap,
             });
         } catch (err) {
             restorePgn(chess, previousPgn);
-            setLivePgn(previousPgn);
+            setLiveRevision((revision) => revision + 1);
             reconcile();
             throw err;
         }
@@ -730,6 +757,17 @@ export default function CoveragePanel({
                     {canEdit && (
                         <Button variant='outlined' size='small' onClick={() => setImportOpen(true)}>
                             Import
+                        </Button>
+                    )}
+                    {isOwner && (
+                        <Button
+                            variant='outlined'
+                            size='small'
+                            color='error'
+                            onClick={onDelete}
+                            data-testid='delete-repertoire-button'
+                        >
+                            Delete
                         </Button>
                     )}
                 </Stack>

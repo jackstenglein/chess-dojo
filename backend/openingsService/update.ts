@@ -27,7 +27,15 @@ import {
 } from '../directoryService/api';
 import { UpdateItemBuilder, and, attributeExists, equal } from '../directoryService/database';
 import { colorCapFor, loadEntitlementUser, requireEditable, requireOwner } from './access';
-import { dynamo, fetchRepertoire, repertoiresTable, sumColorMoveCount } from './database';
+import {
+    dynamo,
+    fetchRepertoire,
+    parseStoredRepertoire,
+    repertoiresTable,
+    sumColorMoveCount,
+    toApiRepertoire,
+} from './database';
+import { writeRepertoirePgn } from './pgnStorage';
 import { syncShareDenormName } from './shareIndex';
 
 const updateRequestSchema = UpdateOpeningRepertoireSchema.and(
@@ -57,7 +65,7 @@ export async function updateRepertoire(
     callerUsername: string,
     request: UpdateOpeningRepertoireRequest,
 ): Promise<OpeningRepertoireResponse> {
-    const existing = await fetchRepertoire(owner, id);
+    const existing = await fetchRepertoire(owner, id, { migrate: true });
     if (!existing) {
         throw new ApiError({
             statusCode: 404,
@@ -72,8 +80,8 @@ export async function updateRepertoire(
         requireOwner(existing, callerUsername);
         if (!canSetVisibility(request.visibility, ownerUser)) {
             throw new ApiError({
-                statusCode: 403,
-                publicMessage: 'Private repertoires require a Core subscription',
+                statusCode: 400,
+                publicMessage: 'Invalid request: visibility must be public or private',
             });
         }
     }
@@ -108,6 +116,10 @@ export async function updateRepertoire(
         ? and(attributeExists('id'), equal('updatedAt', request.expectedUpdatedAt))
         : attributeExists('id');
 
+    const nextPgn = request.pgn !== undefined ? request.pgn : existing.pgn;
+    // Always persist the tree to S3 before dropping a legacy Dynamo `pgn`.
+    await writeRepertoirePgn(owner, id, nextPgn);
+
     const builder = new UpdateItemBuilder()
         .key('owner', owner)
         .key('id', id)
@@ -115,17 +127,19 @@ export async function updateRepertoire(
         .set('name', request.name)
         .set('active', request.active)
         .set('visibility', request.visibility)
-        .set('pgn', request.pgn)
+        .set('pgnInS3', true)
         .set('moveCount', request.pgn !== undefined ? nextMoveCount : undefined)
         .set('coverage', request.coverage)
         .set('coverageSummary', request.coverageSummary)
+        .remove('pgn')
         .condition(condition)
         .table(repertoiresTable)
         .return('ALL_NEW');
 
     try {
         const result = await dynamo.send(builder.build());
-        const repertoire = OpeningRepertoireSchema.parse(unmarshall(result.Attributes!));
+        const stored = parseStoredRepertoire(unmarshall(result.Attributes!));
+        const repertoire = toApiRepertoire(stored, nextPgn);
 
         if (request.name !== undefined && request.name !== existing.name) {
             await syncShareDenormName(repertoire);
@@ -140,6 +154,11 @@ export async function updateRepertoire(
             colorCap: colorCapFor(ownerUser),
         };
     } catch (err) {
+        if (request.pgn !== undefined) {
+            await writeRepertoirePgn(owner, id, existing.pgn).catch((restoreErr) => {
+                console.error('Failed to restore repertoire PGN after update error', restoreErr);
+            });
+        }
         if (err instanceof ConditionalCheckFailedException) {
             throw new ApiError({
                 statusCode: 409,
