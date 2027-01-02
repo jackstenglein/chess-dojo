@@ -170,6 +170,21 @@ export const Line: React.FC<LineProps> = ({
 
 const SCROLL_EXPANSION_INTO_VIEW_Y = 110;
 
+/** Whether a variation group starts expanded in the PGN panel. */
+export function defaultPgnVariationExpanded(params: {
+    depth: number;
+    forceExpansion: boolean;
+    collapseDeepVariations?: boolean;
+}): boolean {
+    if (params.forceExpansion) {
+        return true;
+    }
+    if (params.collapseDeepVariations) {
+        return params.depth === 0;
+    }
+    return params.depth < 3 || params.depth % 2 === 0;
+}
+
 interface LinesProps {
     rootVariationsRendered?: boolean;
     lines: Move[][];
@@ -193,8 +208,9 @@ const Lines: React.FC<LinesProps> = ({
     showInlinePositionComments = true,
     slotProps,
 }) => {
-    const { chess } = useChess();
+    const { chess, slotProps: boardSlotProps } = useChess();
     const t = useTranslations('analysisBoard.pgnText');
+    const collapseDeepVariations = Boolean(boardSlotProps?.pgnText?.collapseDeepVariations);
 
     const forceExpansion = useMemo(() => {
         const variation = chess?.currentMove()?.variation;
@@ -211,8 +227,17 @@ const Lines: React.FC<LinesProps> = ({
         return false;
     }, [chess, lines]);
 
-    const [expanded, setExpanded] = useState(forceExpansion || depth < 3 || depth % 2 === 0);
+    const [expanded, setExpanded] = useState(
+        defaultPgnVariationExpanded({ depth, forceExpansion, collapseDeepVariations }),
+    );
     const expandRef = useRef<HTMLHRElement>(null);
+
+    useEffect(() => {
+        if (collapseDeepVariations && forceExpansion) {
+            setExpanded(true);
+            expandParent?.();
+        }
+    }, [collapseDeepVariations, forceExpansion, expandParent]);
 
     useEffect(() => {
         if (chess) {

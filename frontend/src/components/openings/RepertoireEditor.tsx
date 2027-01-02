@@ -227,6 +227,11 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                         disableEngine={!canEdit}
                         startOrientation={repertoire.color}
                         showPlayerHeaders={false}
+                        slotProps={{
+                            pgnText: {
+                                collapseDeepVariations: (repertoire.moveCount ?? 0) >= 200,
+                            },
+                        }}
                         slots={
                             canEdit
                                 ? {
