@@ -33,7 +33,7 @@ import { dynamo, listOwnedRepertoires, repertoiresTable, sumColorMoveCount } fro
 
 /**
  * Creates a repertoire owned by the caller.
- * Enforces free visibility (public only) and free 150/color move budget.
+ * Defaults to private visibility and enforces the free 150/color move budget.
  */
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     try {
@@ -73,12 +73,12 @@ async function createRepertoire(
 
     const color = suggestion?.color ?? request.color;
     const pgn = suggestion ? suggestion.pgn : (request.pgn ?? '');
-    const visibility = request.visibility ?? OpeningVisibility.public;
+    const visibility = request.visibility ?? OpeningVisibility.private;
 
     if (!canSetVisibility(visibility, user)) {
         throw new ApiError({
-            statusCode: 403,
-            publicMessage: 'Private repertoires require a Core subscription',
+            statusCode: 400,
+            publicMessage: 'Invalid request: visibility must be public or private',
         });
     }
 
