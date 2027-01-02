@@ -132,7 +132,7 @@
         "prettier-plugin-organize-imports": "catalog:",
         "serve": "^14.2.5",
         "typedoc": "^0.28.19",
-        "typescript": "^6.0.3",
+        "typescript": "^7.1.2",
         "typescript-eslint": "catalog:",
         "use-intl": "^4.16.2",
         "vite": "^8.4.6",
