@@ -158,6 +158,17 @@ describe('openingRepertoireCache', () => {
         expect(cache.get('alice', 'alice', 'e4')).toBeUndefined();
     });
 
+    it('reuses the parsed tree when upserting the same pgn', () => {
+        const cache = createOpeningRepertoireCacheStore();
+        const first = cache.upsert('alice', repertoire({ id: 'e4', pgn: '1. e4 *' }));
+        const second = cache.upsert(
+            'alice',
+            repertoire({ id: 'e4', pgn: '1. e4 *', name: 'Renamed' }),
+        );
+        expect(second?.chess).toBe(first?.chess);
+        expect(second?.pgn).toBe('1. e4 *');
+    });
+
     it('isolates cache entries per signed-in username', async () => {
         const cache = createOpeningRepertoireCacheStore();
         const fetchOne = vi.fn(() => Promise.resolve(repertoire({ id: 'e4', pgn: '1. e4 *' })));

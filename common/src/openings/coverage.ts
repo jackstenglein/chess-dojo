@@ -1,7 +1,28 @@
 import { Chess, Move } from '@jackstenglein/chess';
 import { COVERAGE_MIN_GAMES, COVERAGE_X_PERCENT } from './config';
 import { ignoredGapKey, OpeningColor } from './database';
-import { normalizeOpeningFen, siblingMoves } from './pgnStats';
+import { normalizeOpeningFen, parseOpeningTree, siblingMoves } from './pgnStats';
+
+/** A parsed tree, or a PGN that still needs parsing. */
+export interface OpeningTreeSource {
+    pgn?: string;
+    chess?: Chess;
+}
+
+/**
+ * Returns the caller's parsed tree, or parses `pgn` once for this call.
+ * Empty when neither source has moves.
+ */
+function resolveOpeningTree(source: OpeningTreeSource): Chess | null {
+    if (source.chess) {
+        return source.chess;
+    }
+    const trimmed = source.pgn?.trim();
+    if (!trimmed) {
+        return null;
+    }
+    return parseOpeningTree(trimmed);
+}
 
 /** True when an optional ply cap is set and this ply is at/past it. */
 function pastMaxPly(ply: number, maxPly: number | undefined): boolean {
@@ -298,7 +319,8 @@ function findMoveFromFen(chess: Chess, fen: string, san: string): Move | null {
  * Empty target → completion 1 (nothing below needs covering).
  */
 export function subtreeCompletion(params: {
-    pgn: string;
+    pgn?: string;
+    chess?: Chess;
     color: OpeningColor;
     fen: string;
     san: string;
@@ -317,12 +339,11 @@ export function subtreeCompletion(params: {
     xPercent?: number;
     minGames?: number;
 }): SubtreeCompletion {
-    const trimmed = params.pgn.trim();
-    if (!trimmed || maxPlyDisabled(params.maxPly)) {
+    const chess = resolveOpeningTree(params);
+    if (!chess || maxPlyDisabled(params.maxPly)) {
         return { coveredWeight: 0, targetWeight: 0, completion: 1 };
     }
 
-    const chess = new Chess({ pgn: trimmed });
     const root = findMoveFromFen(chess, params.fen, params.san);
     if (!root) {
         return { coveredWeight: 0, targetWeight: 0, completion: 1 };
@@ -452,7 +473,8 @@ export function listCoverageMovesAtPosition(params: {
     pathReach?: number;
     /** Tree context for covered-row completion bars. */
     subtree?: {
-        pgn: string;
+        pgn?: string;
+        chess?: Chess;
         color: OpeningColor;
         /** Optional; omit for unlimited depth. */
         maxPly?: number;
@@ -650,10 +672,12 @@ export type ScannedOpponentNode = OpponentNode & {
  * Walks the repertoire book, fetching explorer data for opponent nodes.
  * Stops descending a branch when cumulative path reach falls below `xPercent`
  * or when the position sample is below `minGames` (nothing deeper can qualify).
- * Fetches are sequential; callers should supply a cached `fetchExplorerMoves`.
+ * Sibling branches are walked concurrently; callers should supply a cached,
+ * concurrency-limited `fetchExplorerMoves`.
  */
 export function scanOpponentCoverageTree(params: {
-    pgn: string;
+    pgn?: string;
+    chess?: Chess;
     color: OpeningColor;
     fetchExplorerMoves: (fen: string) => Promise<CoverageExplorerMove[]>;
     xPercent?: number;
@@ -662,14 +686,13 @@ export function scanOpponentCoverageTree(params: {
     maxPly?: number;
     shouldCancel?: () => boolean;
 }): Promise<ScannedOpponentNode[]> {
-    const trimmed = params.pgn.trim();
-    if (!trimmed || maxPlyDisabled(params.maxPly)) {
+    const chess = resolveOpeningTree(params);
+    if (!chess || maxPlyDisabled(params.maxPly)) {
         return Promise.resolve([]);
     }
 
     const xPercent = params.xPercent ?? COVERAGE_X_PERCENT;
     const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
-    const chess = new Chess({ pgn: trimmed });
     const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
     const byFen = new Map<string, ScannedOpponentNode & { book: Set<string> }>();
 
@@ -687,12 +710,7 @@ export function scanOpponentCoverageTree(params: {
         const siblings = siblingMoves(chess, parent);
 
         if (!isOpponent) {
-            for (const move of siblings) {
-                await walk(move, ply + 1, reach);
-                if (params.shouldCancel?.()) {
-                    return;
-                }
-            }
+            await Promise.all(siblings.map((move) => walk(move, ply + 1, reach)));
             return;
         }
 
@@ -701,13 +719,17 @@ export function scanOpponentCoverageTree(params: {
             return;
         }
 
-        const existing = byFen.get(fen);
+        const mergeBook = (node: ScannedOpponentNode & { book: Set<string> }) => {
+            for (const move of siblings) {
+                node.book.add(move.san);
+            }
+            node.bookSans = [...node.book];
+        };
+
+        let existing = byFen.get(fen);
         if (existing && reach <= existing.pathReach) {
             // Already explored this position with equal/better reach — still merge books.
-            for (const move of siblings) {
-                existing.book.add(move.san);
-            }
-            existing.bookSans = [...existing.book];
+            mergeBook(existing);
             return;
         }
 
@@ -719,11 +741,14 @@ export function scanOpponentCoverageTree(params: {
             existing?.positionGames ??
             explorerMoves.reduce((sum, m) => sum + m.white + m.black + m.draws, 0);
 
+        existing = byFen.get(fen);
+        if (existing && reach <= existing.pathReach) {
+            mergeBook(existing);
+            return;
+        }
+
         if (existing) {
-            for (const move of siblings) {
-                existing.book.add(move.san);
-            }
-            existing.bookSans = [...existing.book];
+            mergeBook(existing);
             existing.pathReach = Math.max(existing.pathReach, reach);
         } else {
             const book = new Set(siblings.map((move) => move.san));
@@ -743,16 +768,15 @@ export function scanOpponentCoverageTree(params: {
             return;
         }
 
-        for (const move of siblings) {
-            const nextReach = reach * explorerMoveShare(explorerMoves, move.san, positionGames);
-            if (nextReach * 100 < xPercent) {
-                continue;
-            }
-            await walk(move, ply + 1, nextReach);
-            if (params.shouldCancel?.()) {
-                return;
-            }
-        }
+        await Promise.all(
+            siblings.map(async (move) => {
+                const nextReach = reach * explorerMoveShare(explorerMoves, move.san, positionGames);
+                if (nextReach * 100 < xPercent) {
+                    return;
+                }
+                await walk(move, ply + 1, nextReach);
+            }),
+        );
     };
 
     return walk(null, 0, 1).then(() =>
@@ -774,16 +798,16 @@ export function scanOpponentCoverageTree(params: {
  * Used to seed drill sessions when SRS cards are not yet persisted.
  */
 export function collectOurNodes(params: {
-    pgn: string;
+    pgn?: string;
+    chess?: Chess;
     color: OpeningColor;
     maxPly: number;
 }): OpponentNode[] {
-    const trimmed = params.pgn.trim();
-    if (!trimmed || params.maxPly <= 0) {
+    const chess = resolveOpeningTree(params);
+    if (!chess || params.maxPly <= 0) {
         return [];
     }
 
-    const chess = new Chess({ pgn: trimmed });
     const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
     const byFen = new Map<string, OpponentNode & { book: Set<string> }>();
 

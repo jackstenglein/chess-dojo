@@ -36,7 +36,7 @@ export async function getRepertoire(
     id: string,
     callerUsername: string,
 ): Promise<OpeningRepertoireResponse> {
-    const repertoire = await fetchRepertoire(owner, id);
+    const repertoire = await fetchRepertoire(owner, id, { migrate: true });
     if (!repertoire) {
         throw new ApiError({
             statusCode: 404,

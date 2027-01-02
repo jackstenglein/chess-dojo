@@ -10,11 +10,7 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocalStorage } from 'usehooks-ts';
-import {
-    type DrillPauseMode,
-    repertoireCommentsForMove,
-    shouldPauseAfterSolve,
-} from './drillPause';
+import { type DrillPauseMode, repertoireCommentsOnTree, shouldPauseAfterSolve } from './drillPause';
 import {
     findOpponentReplyToFen,
     isSameDrillBoardPosition,
@@ -50,8 +46,8 @@ interface DrillCardBoardProps {
     onGraded: (grade: DrillGrade) => void;
     /** Pause After Solving mode from Settings. */
     pauseMode?: DrillPauseMode;
-    /** Full repertoire PGN for comment lookup. */
-    repertoirePgn?: string;
+    /** Parsed repertoire tree for comment lookup. */
+    repertoireChess?: Chess;
     /** FEN of the next drill card, if any — used to animate a same-line opponent reply. */
     nextFen?: string;
     /** Square board size in px (fills available column / viewport). */
@@ -71,7 +67,7 @@ export default function DrillCardBoard({
     bookSans,
     onGraded,
     pauseMode = 'always',
-    repertoirePgn = '',
+    repertoireChess,
     nextFen,
     boardSize,
     onStatusChange,
@@ -96,11 +92,11 @@ export default function DrillCardBoard({
 
     const solvedSan = move?.san ?? (revealed ? bookSans[0] : undefined);
     const comment = useMemo(() => {
-        if (!solvedSan || !repertoirePgn.trim()) {
+        if (!solvedSan || !repertoireChess) {
             return null;
         }
-        return repertoireCommentsForMove(repertoirePgn, fen, solvedSan);
-    }, [repertoirePgn, fen, solvedSan]);
+        return repertoireCommentsOnTree(repertoireChess, fen, solvedSan);
+    }, [repertoireChess, fen, solvedSan]);
     const effectivePause = shouldPauseAfterSolve(pauseMode, Boolean(comment));
 
     const enablePlay = useCallback((boardApi: BoardApi, chessApi: Chess) => {

@@ -1,6 +1,6 @@
 'use strict';
 
-import { PutItemCommand } from '@aws-sdk/client-dynamodb';
+import { DeleteItemCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { marshall } from '@aws-sdk/util-dynamodb';
 import {
     CreateOpeningRepertoireRequest,
@@ -30,6 +30,7 @@ import {
 } from '../directoryService/api';
 import { colorCapFor, loadEntitlementUser } from './access';
 import { dynamo, listOwnedRepertoires, repertoiresTable, sumColorMoveCount } from './database';
+import { deleteRepertoirePgn, writeRepertoirePgn } from './pgnStorage';
 
 /**
  * Creates a repertoire owned by the caller.
@@ -118,12 +119,28 @@ async function createRepertoire(
         schemaVersion: 1,
     };
 
+    const { pgn: _pgn, ...metadata } = repertoire;
     await dynamo.send(
         new PutItemCommand({
             TableName: repertoiresTable,
-            Item: marshall(repertoire, { removeUndefinedValues: true }),
+            Item: marshall({ ...metadata, pgnInS3: true }, { removeUndefinedValues: true }),
         }),
     );
+    try {
+        await writeRepertoirePgn(repertoire.owner, repertoire.id, pgn);
+    } catch (cause) {
+        await dynamo.send(
+            new DeleteItemCommand({
+                TableName: repertoiresTable,
+                Key: {
+                    owner: { S: repertoire.owner },
+                    id: { S: repertoire.id },
+                },
+            }),
+        );
+        await deleteRepertoirePgn(repertoire.owner, repertoire.id).catch(() => undefined);
+        throw cause;
+    }
 
     const newColorMoveCount = colorMoveCount + moveCount;
     return {

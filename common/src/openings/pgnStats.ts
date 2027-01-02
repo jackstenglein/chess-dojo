@@ -61,15 +61,18 @@ export function siblingSans(chess: Chess, parent: Move | null): string[] {
 }
 
 /**
- * Returns the repertoire SANs available at `fen` (any sibling match is in book).
+ * Parses a repertoire PGN into a reusable tree. Empty PGN yields a start-position board.
+ */
+export function parseOpeningTree(pgn: string | undefined | null): Chess {
+    const trimmed = pgn?.trim();
+    return trimmed ? new Chess({ pgn: trimmed }) : new Chess();
+}
+
+/**
+ * Returns the repertoire SANs available at `fen` on an already-parsed tree.
  * Empty when the FEN is not reached in the tree or has no continuations.
  */
-export function bookSansAtFen(pgn: string, fen: string): string[] {
-    const trimmed = pgn.trim();
-    if (!trimmed) {
-        return [];
-    }
-    const chess = new Chess({ pgn: trimmed });
+export function bookSansOnTree(chess: Chess, fen: string): string[] {
     const target = normalizeOpeningFen(fen);
     let found: string[] | undefined;
 
@@ -93,4 +96,16 @@ export function bookSansAtFen(pgn: string, fen: string): string[] {
 
     walk(null);
     return found ?? [];
+}
+
+/**
+ * Returns the repertoire SANs available at `fen` (any sibling match is in book).
+ * Empty when the FEN is not reached in the tree or has no continuations.
+ */
+export function bookSansAtFen(pgn: string, fen: string): string[] {
+    const trimmed = pgn.trim();
+    if (!trimmed) {
+        return [];
+    }
+    return bookSansOnTree(parseOpeningTree(trimmed), fen);
 }
