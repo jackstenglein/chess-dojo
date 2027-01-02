@@ -27,15 +27,17 @@ interface RepertoireAutosaveProps {
 /**
  * Debounced autosave for opening repertoires — mirrors game StatusIcon:
  * chess observers → 6s debounce → PUT /openings/{owner}/{id}.
+ * Dirty checks use a tree revision so each edit does not render the full PGN.
  */
 export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAutosaveProps) {
     const { chess } = useChess();
     const api = useApi();
     const request = useRequest();
-    const initialPgnRef = useRef(chess?.renderPgn() || repertoire.pgn || '');
+    const revisionRef = useRef(0);
+    const savedRevisionRef = useRef(0);
     const updatedAtRef = useRef(repertoire.updatedAt);
     const saveInFlightRef = useRef(false);
-    const pendingPgnRef = useRef<string | undefined>(undefined);
+    const pendingRevisionRef = useRef<number | undefined>(undefined);
     const [hasChanges, setHasChanges] = useState(false);
 
     useEffect(() => {
@@ -48,16 +50,16 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
         }
         saveInFlightRef.current = true;
         try {
-            while (pendingPgnRef.current !== undefined) {
-                const pgnText = pendingPgnRef.current;
-                pendingPgnRef.current = undefined;
-                const previousPgn = initialPgnRef.current;
+            while (pendingRevisionRef.current !== undefined) {
+                const revision = pendingRevisionRef.current;
+                pendingRevisionRef.current = undefined;
 
-                if (pgnText === previousPgn) {
-                    setHasChanges(chess?.renderPgn() !== previousPgn);
+                if (revision === savedRevisionRef.current) {
+                    setHasChanges(revisionRef.current !== savedRevisionRef.current);
                     continue;
                 }
 
+                const pgnText = chess?.renderPgn() ?? '';
                 request.onStart();
                 try {
                     const resp = await api.updateOpening(repertoire.owner, repertoire.id, {
@@ -70,7 +72,7 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
                         id: repertoire.id,
                     });
                     updatedAtRef.current = resp.data.repertoire.updatedAt;
-                    initialPgnRef.current = pgnText;
+                    savedRevisionRef.current = revision;
                     request.onSuccess();
                     onSaved(
                         {
@@ -80,7 +82,7 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
                         },
                         chess,
                     );
-                    setHasChanges(chess?.renderPgn() !== pgnText);
+                    setHasChanges(revisionRef.current !== revision);
                 } catch (err) {
                     request.onFailure(err);
                     return;
@@ -91,8 +93,8 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
         }
     };
 
-    const onSave = (pgnText: string) => {
-        pendingPgnRef.current = pgnText;
+    const onSave = () => {
+        pendingRevisionRef.current = revisionRef.current;
         void processSaveQueue();
     };
 
@@ -118,13 +120,15 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
             ],
             handler: (event: Event) => {
                 if (event.type === ChessEventType.Initialized) {
-                    initialPgnRef.current = chess.renderPgn();
+                    revisionRef.current = 0;
+                    savedRevisionRef.current = 0;
+                    pendingRevisionRef.current = undefined;
                     setHasChanges(false);
                     return;
                 }
-                const pgn = chess.renderPgn();
-                setHasChanges(pgn !== initialPgnRef.current);
-                debouncedOnSave(pgn);
+                revisionRef.current += 1;
+                setHasChanges(true);
+                debouncedOnSave();
             },
         };
 
@@ -140,7 +144,7 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
                 </Tooltip>
             ) : request.isFailure() ? (
                 <Tooltip title='Failed to save — click to retry'>
-                    <IconButton onClick={() => chess && onSave(chess.renderPgn())}>
+                    <IconButton onClick={() => chess && onSave()}>
                         <CloudOff color='error' />
                     </IconButton>
                 </Tooltip>
