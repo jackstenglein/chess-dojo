@@ -72,8 +72,8 @@ export async function updateRepertoire(
         requireOwner(existing, callerUsername);
         if (!canSetVisibility(request.visibility, ownerUser)) {
             throw new ApiError({
-                statusCode: 403,
-                publicMessage: 'Private repertoires require a Core subscription',
+                statusCode: 400,
+                publicMessage: 'Invalid request: visibility must be public or private',
             });
         }
     }

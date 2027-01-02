@@ -67,16 +67,14 @@ export function exceedsMoveBudget(
 }
 
 /**
- * Free users may only create/keep public repertoires.
+ * Any signed-in user may create or keep public or private repertoires.
+ * Username invites remain Core+ via {@link canManageInvites}.
  */
 export function canSetVisibility(
     visibility: OpeningVisibility,
-    user?: OpeningsEntitlementUser,
+    _user?: OpeningsEntitlementUser,
 ): boolean {
-    if (visibility === OpeningVisibility.public) {
-        return true;
-    }
-    return isOpeningsCorePlus(user);
+    return visibility === OpeningVisibility.public || visibility === OpeningVisibility.private;
 }
 
 /**

@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe('create handler', () => {
-    it('creates a public repertoire for a free user under the move cap', async () => {
+    it('creates a private repertoire for a free user under the move cap', async () => {
         mocks.getUser.mockResolvedValue({
             username: 'alice',
             subscriptionStatus: SubscriptionStatus.NotSubscribed,
@@ -58,13 +58,13 @@ describe('create handler', () => {
         expect(response.statusCode).toBe(200);
         const body = JSON.parse(response.body!);
         expect(body.repertoire.name).toBe('Italian');
-        expect(body.repertoire.visibility).toBe('public');
+        expect(body.repertoire.visibility).toBe('private');
         expect(body.colorCap).toBe(FREE_MOVE_CAP_PER_COLOR);
         expect(body.accessRole).toBe('OWNER');
         expect(mocks.dynamoSend).toHaveBeenCalled();
     });
 
-    it('rejects private visibility for free users', async () => {
+    it('allows private visibility for free users', async () => {
         mocks.getUser.mockResolvedValue({
             username: 'alice',
             subscriptionStatus: SubscriptionStatus.NotSubscribed,
@@ -77,8 +77,25 @@ describe('create handler', () => {
             () => undefined,
         )) as APIGatewayProxyStructuredResultV2;
 
-        expect(response.statusCode).toBe(403);
-        expect(JSON.parse(response.body!).message).toMatch(/Core/i);
+        expect(response.statusCode).toBe(200);
+        expect(JSON.parse(response.body!).repertoire.visibility).toBe('private');
+    });
+
+    it('creates a public repertoire when visibility is public', async () => {
+        mocks.getUser.mockResolvedValue({
+            username: 'alice',
+            subscriptionStatus: SubscriptionStatus.NotSubscribed,
+            subscriptionTier: SubscriptionTier.Free,
+        });
+
+        const response = (await handler(
+            event({ name: 'Italian', color: 'white', visibility: 'public' }),
+            {} as never,
+            () => undefined,
+        )) as APIGatewayProxyStructuredResultV2;
+
+        expect(response.statusCode).toBe(200);
+        expect(JSON.parse(response.body!).repertoire.visibility).toBe('public');
     });
 
     it('rejects when free color budget would be exceeded', async () => {
@@ -139,7 +156,7 @@ describe('create handler', () => {
             return { response, body: JSON.parse(response.body!) };
         }
 
-        it('creates a public black repertoire that starts with white’s first move', async () => {
+        it('creates a private black repertoire that starts with white’s first move', async () => {
             mocks.getUser.mockResolvedValue(freeUser);
 
             const { response, body } = await create({
@@ -152,7 +169,7 @@ describe('create handler', () => {
             expect(body.repertoire).toMatchObject({
                 name: 'Response to 1. e4',
                 color: 'black',
-                visibility: 'public',
+                visibility: 'private',
                 moveCount: 1,
                 trainingPlan: { task: 'e4', requirementId: 'req-e4' },
             });
