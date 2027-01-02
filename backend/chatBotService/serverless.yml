@@ -1,4 +1,4 @@
-# Deploys the chat bot service.
+# Deploys the in-house DojoAI chat bot service.
 
 service: chess-dojo-chat-bot
 
@@ -16,8 +16,8 @@ provider:
   logRetentionInDays: 14
   environment:
     stage: ${sls:stage}
-    endpoint: ${file(../ai.yml):endpoint}
-    agent: ${file(../ai.yml):agent}
+    threadsTable: !Ref DojoAiThreadsTable
+    knowledgeBucket: !Ref DojoAiKnowledgeBucket
   httpApi:
     id: ${param:httpApiId}
   deploymentMethod: direct
@@ -25,15 +25,104 @@ provider:
 functions:
   chat:
     handler: chat.handler
-    timeout: 25
+    timeout: 29
     events:
+      - httpApi:
+          path: /dojoai/chat
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
       - httpApi:
           path: /public/dojoai/chat
           method: post
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - secretsmanager:GetSecretValue
+        Resource: arn:aws:secretsmanager:${aws:region}:${aws:accountId}:secret:chess-dojo-${sls:stage}-googleGenerativeAiApiKey-*
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:UpdateItem
+        Resource: !GetAtt DojoAiThreadsTable.Arn
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: ${param:UsersTableArn}
+      - Effect: Allow
+        Action:
+          - dynamodb:Scan
+        Resource: ${param:RequirementsTableArn}
+      - Effect: Allow
+        Action:
+          - s3:GetObject
+        Resource: !Sub '${DojoAiKnowledgeBucket.Arn}/*'
 
   history:
     handler: chatHistory.handler
     events:
       - httpApi:
+          path: /dojoai/chat
+          method: get
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+      - httpApi:
           path: /public/dojoai/chat
           method: get
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:GetItem
+        Resource: !GetAtt DojoAiThreadsTable.Arn
+
+  feedback:
+    handler: feedback.handler
+    events:
+      - httpApi:
+          path: /dojoai/feedback
+          method: post
+          authorizer:
+            type: jwt
+            id: ${param:apiAuthorizer}
+      - httpApi:
+          path: /public/dojoai/feedback
+          method: post
+    iamRoleStatements:
+      - Effect: Allow
+        Action:
+          - dynamodb:PutItem
+        Resource: !GetAtt DojoAiThreadsTable.Arn
+
+resources:
+  Resources:
+    DojoAiThreadsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${sls:stage}-dojoai-threads
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: ownerId
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: ownerId
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+
+    DojoAiKnowledgeBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: chess-dojo-${sls:stage}-dojoai-knowledge
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicIgnorePublicAclBlocks: true
+          BlockPublicPolicy: true
+          RestrictPublicBuckets: true

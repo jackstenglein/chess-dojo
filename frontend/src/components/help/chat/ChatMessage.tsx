@@ -4,6 +4,10 @@ import { logger } from '@/logging/logger';
 import { Message } from '@jackstenglein/chess-dojo-common/src/chatBot/api';
 import CheckIcon from '@mui/icons-material/Check';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import ThumbDownIcon from '@mui/icons-material/ThumbDown';
+import ThumbDownOffAltIcon from '@mui/icons-material/ThumbDownOffAlt';
+import ThumbUpIcon from '@mui/icons-material/ThumbUp';
+import ThumbUpOffAltIcon from '@mui/icons-material/ThumbUpOffAlt';
 import { Box, IconButton, Tooltip } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -11,10 +15,17 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 /**
- * Renders a single message in the chat history with the bot.
+ * Renders a single message in the chat history with DojoAI.
  * @param message The message to render.
+ * @param onFeedback Optional callback invoked when the user rates an assistant reply.
  */
-export function ChatMessage({ message }: { message: Message }) {
+export function ChatMessage({
+    message,
+    onFeedback,
+}: {
+    message: Message;
+    onFeedback?: (messageId: string, rating: 'up' | 'down') => void;
+}) {
     const t = useTranslations('help.chat');
     const isUser = message.role === 'user';
     const [copied, setCopied] = useState(false);
@@ -48,11 +59,56 @@ export function ChatMessage({ message }: { message: Message }) {
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
                     <Box
                         sx={{
-                            position: 'absolute',
-                            bottom: 4,
-                            right: 4,
+                            display: 'flex',
+                            justifyContent: 'flex-end',
+                            gap: 0.25,
+                            mt: 0.5,
                         }}
                     >
+                        {onFeedback && (
+                            <>
+                                <Tooltip
+                                    title={
+                                        message.feedback === 'up'
+                                            ? t('feedbackThanks')
+                                            : t('helpful')
+                                    }
+                                >
+                                    <IconButton
+                                        onClick={() => onFeedback(message.id, 'up')}
+                                        size='small'
+                                        color={message.feedback === 'up' ? 'primary' : 'default'}
+                                        aria-label={t('helpful')}
+                                    >
+                                        {message.feedback === 'up' ? (
+                                            <ThumbUpIcon fontSize='inherit' />
+                                        ) : (
+                                            <ThumbUpOffAltIcon fontSize='inherit' />
+                                        )}
+                                    </IconButton>
+                                </Tooltip>
+                                <Tooltip
+                                    title={
+                                        message.feedback === 'down'
+                                            ? t('feedbackThanks')
+                                            : t('notHelpful')
+                                    }
+                                >
+                                    <IconButton
+                                        onClick={() => onFeedback(message.id, 'down')}
+                                        size='small'
+                                        color={message.feedback === 'down' ? 'error' : 'default'}
+                                        aria-label={t('notHelpful')}
+                                    >
+                                        {message.feedback === 'down' ? (
+                                            <ThumbDownIcon fontSize='inherit' />
+                                        ) : (
+                                            <ThumbDownOffAltIcon fontSize='inherit' />
+                                        )}
+                                    </IconButton>
+                                </Tooltip>
+                            </>
+                        )}
                         <Tooltip title={copied ? t('copied') : t('copyToClipboard')}>
                             <IconButton onClick={handleCopy} size='small'>
                                 {copied ? (
