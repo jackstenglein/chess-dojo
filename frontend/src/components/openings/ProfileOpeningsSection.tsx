@@ -11,13 +11,12 @@ import OpeningsHomeActions from './OpeningsHomeActions';
 
 interface ProfileOpeningsSectionProps {
     username: string;
-    /** When true, show the same Shared / Drill / New repertoire actions as /openings. */
+    /** When true, list every owned repertoire (including private) and show home actions. */
     isOwnProfile?: boolean;
 }
 
 /**
- * Public profile section listing the member's public opening repertoires.
- * Own profile also gets the openings home action buttons.
+ * Profile openings tab. Own profile lists all owned repertoires, including private ones.
  */
 export default function ProfileOpeningsSection({
     username,
@@ -28,10 +27,11 @@ export default function ProfileOpeningsSection({
 
     const refresh = useCallback(() => {
         request.onStart();
-        api.listPublicOpenings(username)
-            .then((resp) => request.onSuccess(resp.data.repertoires))
-            .catch((err) => request.onFailure(err));
-    }, [api, username, request]);
+        const list = isOwnProfile ? api.listOpenings() : api.listPublicOpenings(username);
+        list.then((resp) => request.onSuccess(resp.data.repertoires)).catch((err) =>
+            request.onFailure(err),
+        );
+    }, [api, username, request, isOwnProfile]);
 
     useEffect(() => {
         if (!request.isSent()) {
@@ -56,18 +56,21 @@ export default function ProfileOpeningsSection({
                     alignItems: { xs: 'stretch', sm: 'center' },
                 }}
             >
-                <Typography variant='h6'>Public openings</Typography>
+                <Typography variant='h6'>
+                    {isOwnProfile ? 'Openings' : 'Public openings'}
+                </Typography>
                 {isOwnProfile && (
                     <OpeningsHomeActions
                         onCreated={() => {
-                            // Public list only includes public repertoires; refresh either way.
                             refresh();
                         }}
                     />
                 )}
             </Stack>
             {repertoires.length === 0 ? (
-                <Typography color='text.secondary'>No public repertoires.</Typography>
+                <Typography color='text.secondary'>
+                    {isOwnProfile ? 'No repertoires yet.' : 'No public repertoires.'}
+                </Typography>
             ) : (
                 <List>
                     {repertoires.map((rep) => (
@@ -78,7 +81,7 @@ export default function ProfileOpeningsSection({
                         >
                             <ListItemText
                                 primary={rep.name}
-                                secondary={`${rep.color} · ${rep.moveCount} moves`}
+                                secondary={`${rep.color} · ${rep.visibility} · ${rep.moveCount} moves`}
                             />
                         </ListItemButton>
                     ))}

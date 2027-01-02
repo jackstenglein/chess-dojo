@@ -123,26 +123,24 @@ export default function OpeningsHome() {
         const message = openingsApiPublicMessage(err);
         if (message.toLowerCase().includes('budget') || message.toLowerCase().includes('cap')) {
             setUpsellAction(RestrictedAction.OpeningsMoveCap);
-        } else if (message.toLowerCase().includes('private')) {
-            setUpsellAction(RestrictedAction.OpeningsPrivate);
         }
         mutateRequest.onFailure(err);
     };
 
-    /** Public, so it works on the free tier; the server also applies the move cap. */
+    /** Defaults to private; the server also applies the free-tier move cap. */
     const onCreateSuggestion = (suggestion: OpeningSuggestion, requirement: Requirement) => {
         mutateRequest.onStart();
         api.createOpening({
             name: suggestion.name,
             color: suggestion.color,
             active: true,
-            visibility: 'public',
+            visibility: 'private',
             trainingPlan: { task: suggestion.task, requirementId: requirement.id },
         })
             .then((resp) => {
                 trackEvent(EventType.CreateOpeningRepertoire, {
                     color: suggestion.color,
-                    visibility: 'public',
+                    visibility: 'private',
                     suggestion: suggestion.task,
                 });
                 if (user) {
@@ -185,7 +183,6 @@ export default function OpeningsHome() {
             >
                 <Typography variant='h4'>Openings</Typography>
                 <OpeningsHomeActions
-                    colorCaps={colorCaps}
                     onCreated={(resp) => {
                         upsertCachedOpeningRepertoire(user.username, resp.repertoire);
                         setColorCaps((prev) => ({
