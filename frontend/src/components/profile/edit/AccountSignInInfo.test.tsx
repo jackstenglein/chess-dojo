@@ -38,6 +38,11 @@ function makeUser(overrides: Partial<User> = {}): User {
     } as User;
 }
 
+const mockAccessToken = {
+    payload: {},
+    toString: () => 'access-token',
+};
+
 describe('getSignInDetails', () => {
     it('detects Google from Cognito identities payload and extracts email', () => {
         const user = makeUser({
@@ -45,6 +50,7 @@ describe('getSignInDetails', () => {
             cognitoUser: {
                 username: 'linked-user',
                 tokens: {
+                    accessToken: mockAccessToken,
                     idToken: {
                         payload: {
                             email: 'player@example.com',
@@ -78,6 +84,7 @@ describe('getSignInDetails', () => {
             cognitoUser: {
                 username: 'regular-user',
                 tokens: {
+                    accessToken: mockAccessToken,
                     idToken: {
                         payload: { email: 'regular@example.com' },
                         toString: () => 'token',
@@ -101,6 +108,7 @@ describe('AccountSignInInfo', () => {
             cognitoUser: {
                 username: 'google_12345',
                 tokens: {
+                    accessToken: mockAccessToken,
                     idToken: {
                         payload: { email: 'google@example.com' },
                         toString: () => 'token',
@@ -123,6 +131,7 @@ describe('AccountSignInInfo', () => {
             cognitoUser: {
                 username: 'email-user',
                 tokens: {
+                    accessToken: mockAccessToken,
                     idToken: {
                         payload: { email: 'email@example.com' },
                         toString: () => 'token',

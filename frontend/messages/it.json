@@ -60,7 +60,13 @@
             "coachBio": "Bio allenatore",
             "coachBioHelper": "Una bio facoltativa specifica per l'attività di allenatore. Se inclusa, verrà mostrata sulla pagina di coaching e nella scheda allenatore del tuo profilo. Se non inclusa, la pagina di coaching userà la tua bio normale e la scheda allenatore del tuo profilo non avrà una bio aggiuntiva.",
             "pictureTooLarge": "L'immagine del profilo deve essere di 9MB o meno",
-            "fileReadError": "Impossibile leggere il file."
+            "fileReadError": "Impossibile leggere il file.",
+            "signInTitle": "Metodo di accesso",
+            "signedInWithGoogle": "Accesso effettuato con Google",
+            "signedInWithApple": "Accesso effettuato con Apple",
+            "signedInWithEmail": "Accesso effettuato con email e password",
+            "managedByProvider": "Il tuo accesso è gestito da {provider}.",
+            "resetPassword": "Reimposta password"
         },
         "ratings": {
             "heading": "Punteggi",

@@ -60,7 +60,13 @@
             "coachBio": "Biografía de entrenador",
             "coachBioHelper": "Una biografía opcional específica de entrenador. Si la incluyes, se mostrará en la página de coaching y en la pestaña de entrenador de tu perfil. Si no la incluyes, la página de coaching usará tu biografía normal y la pestaña de entrenador de tu perfil no tendrá una biografía adicional.",
             "pictureTooLarge": "La foto de perfil debe pesar como máximo 9 MB",
-            "fileReadError": "No se pudo leer el archivo."
+            "fileReadError": "No se pudo leer el archivo.",
+            "signInTitle": "Método de inicio de sesión",
+            "signedInWithGoogle": "Sesión iniciada con Google",
+            "signedInWithApple": "Sesión iniciada con Apple",
+            "signedInWithEmail": "Sesión iniciada con correo electrónico y contraseña",
+            "managedByProvider": "Tu inicio de sesión es administrado por {provider}.",
+            "resetPassword": "Restablecer contraseña"
         },
         "ratings": {
             "heading": "Ratings",
