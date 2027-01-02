@@ -182,6 +182,32 @@ describe('scanOpponentCoverageTree', () => {
         expect(nodes[0].positionGames).toBe(20);
         expect(fetchExplorerMoves).toHaveBeenCalledTimes(1);
     });
+
+    it('fetches independent opponent branches concurrently', async () => {
+        let inFlight = 0;
+        let maxInFlight = 0;
+        const fetchExplorerMoves = vi.fn(async () => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            inFlight -= 1;
+            return [
+                { san: 'e5', white: 50, black: 0, draws: 0 },
+                { san: 'd5', white: 50, black: 0, draws: 0 },
+            ] satisfies CoverageExplorerMove[];
+        });
+
+        await scanOpponentCoverageTree({
+            pgn: '1. e4 (1. d4 d5) e5 *',
+            color: OpeningColor.white,
+            fetchExplorerMoves,
+            xPercent: 1,
+            minGames: 1,
+        });
+
+        expect(fetchExplorerMoves.mock.calls.length).toBeGreaterThanOrEqual(2);
+        expect(maxInFlight).toBeGreaterThan(1);
+    });
 });
 
 describe('Caro-Kann line ending in 4...Nf6 (Black repertoire)', () => {

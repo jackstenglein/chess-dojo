@@ -672,7 +672,8 @@ export type ScannedOpponentNode = OpponentNode & {
  * Walks the repertoire book, fetching explorer data for opponent nodes.
  * Stops descending a branch when cumulative path reach falls below `xPercent`
  * or when the position sample is below `minGames` (nothing deeper can qualify).
- * Fetches are sequential; callers should supply a cached `fetchExplorerMoves`.
+ * Sibling branches are walked concurrently; callers should supply a cached,
+ * concurrency-limited `fetchExplorerMoves`.
  */
 export function scanOpponentCoverageTree(params: {
     pgn?: string;
@@ -709,12 +710,7 @@ export function scanOpponentCoverageTree(params: {
         const siblings = siblingMoves(chess, parent);
 
         if (!isOpponent) {
-            for (const move of siblings) {
-                await walk(move, ply + 1, reach);
-                if (params.shouldCancel?.()) {
-                    return;
-                }
-            }
+            await Promise.all(siblings.map((move) => walk(move, ply + 1, reach)));
             return;
         }
 
@@ -723,13 +719,17 @@ export function scanOpponentCoverageTree(params: {
             return;
         }
 
-        const existing = byFen.get(fen);
+        const mergeBook = (node: ScannedOpponentNode & { book: Set<string> }) => {
+            for (const move of siblings) {
+                node.book.add(move.san);
+            }
+            node.bookSans = [...node.book];
+        };
+
+        let existing = byFen.get(fen);
         if (existing && reach <= existing.pathReach) {
             // Already explored this position with equal/better reach — still merge books.
-            for (const move of siblings) {
-                existing.book.add(move.san);
-            }
-            existing.bookSans = [...existing.book];
+            mergeBook(existing);
             return;
         }
 
@@ -741,11 +741,14 @@ export function scanOpponentCoverageTree(params: {
             existing?.positionGames ??
             explorerMoves.reduce((sum, m) => sum + m.white + m.black + m.draws, 0);
 
+        existing = byFen.get(fen);
+        if (existing && reach <= existing.pathReach) {
+            mergeBook(existing);
+            return;
+        }
+
         if (existing) {
-            for (const move of siblings) {
-                existing.book.add(move.san);
-            }
-            existing.bookSans = [...existing.book];
+            mergeBook(existing);
             existing.pathReach = Math.max(existing.pathReach, reach);
         } else {
             const book = new Set(siblings.map((move) => move.san));
@@ -765,16 +768,15 @@ export function scanOpponentCoverageTree(params: {
             return;
         }
 
-        for (const move of siblings) {
-            const nextReach = reach * explorerMoveShare(explorerMoves, move.san, positionGames);
-            if (nextReach * 100 < xPercent) {
-                continue;
-            }
-            await walk(move, ply + 1, nextReach);
-            if (params.shouldCancel?.()) {
-                return;
-            }
-        }
+        await Promise.all(
+            siblings.map(async (move) => {
+                const nextReach = reach * explorerMoveShare(explorerMoves, move.san, positionGames);
+                if (nextReach * 100 < xPercent) {
+                    return;
+                }
+                await walk(move, ply + 1, nextReach);
+            }),
+        );
     };
 
     return walk(null, 0, 1).then(() =>

@@ -9,6 +9,8 @@ import { useCallback, useMemo, useRef } from 'react';
 
 const DEFAULT_BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 30_000;
+/** In-flight Lichess explorer requests during a coverage scan. */
+export const COVERAGE_EXPLORER_CONCURRENCY = 4;
 
 /** Tries per position: the first request plus retries after a 429 or an unavailable explorer. */
 const MAX_ATTEMPTS = 3;
@@ -55,6 +57,27 @@ export function useCoverageExplorerFetch(cohort: string | undefined) {
     const inflightRef = useRef(new Map<string, Promise<CacheEntry>>());
     const backoffUntilRef = useRef(0);
     const backoffMsRef = useRef(DEFAULT_BACKOFF_MS);
+    const activeFetchesRef = useRef(0);
+    const fetchQueueRef = useRef<(() => void)[]>([]);
+
+    const acquireFetchSlot = useCallback(async () => {
+        if (activeFetchesRef.current < COVERAGE_EXPLORER_CONCURRENCY) {
+            activeFetchesRef.current += 1;
+            return;
+        }
+        await new Promise<void>((resolve) => {
+            fetchQueueRef.current.push(resolve);
+        });
+    }, []);
+
+    const releaseFetchSlot = useCallback(() => {
+        const next = fetchQueueRef.current.shift();
+        if (next) {
+            next();
+            return;
+        }
+        activeFetchesRef.current -= 1;
+    }, []);
 
     const fetchExplorerMoves = useCallback(
         async (fen: string): Promise<CoverageExplorerMove[]> => {
@@ -79,6 +102,7 @@ export function useCoverageExplorerFetch(cohort: string | undefined) {
                             await sleep(wait);
                         }
 
+                        await acquireFetchSlot();
                         try {
                             const resp = await api.getPosition(normalized, {
                                 ratings: [...ratings],
@@ -115,6 +139,8 @@ export function useCoverageExplorerFetch(cohort: string | undefined) {
                             } else {
                                 throw err;
                             }
+                        } finally {
+                            releaseFetchSlot();
                         }
                     }
                 } finally {
@@ -125,7 +151,7 @@ export function useCoverageExplorerFetch(cohort: string | undefined) {
             inflightRef.current.set(key, run);
             return run;
         },
-        [api, ratings],
+        [api, ratings, acquireFetchSlot, releaseFetchSlot],
     );
 
     return fetchExplorerMoves;

@@ -235,6 +235,7 @@ export default function CoveragePanel({
     // Full-repertoire scan of the live editor tree (not the persisted pgn): unlimited
     // ply; stops on cumulative % / min-games. Explorer fetches are sequential + cached
     // by fetchExplorerMoves, so rescans after an edit only fetch genuinely new positions.
+    // Sibling branches are scanned concurrently, with a small explorer concurrency limit.
     // The previous scan stays visible until the new one completes.
     useEffect(() => {
         const key = `${repertoire.owner}/${repertoire.id}|${liveRevision}|${xPercent}|${COVERAGE_MIN_GAMES}|${scanNonce}`;
