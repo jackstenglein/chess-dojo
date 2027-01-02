@@ -289,6 +289,7 @@ export const PLANS_COPY = {
     },
     billing: { label: 'Billing', month: 'Monthly', year: 'Yearly' },
     current: 'Your current plan',
+    included: 'Included in your plan',
     checkout: 'Secure checkout with Stripe. Cancel any time from your profile.',
     footnote: `Workshops: seven recorded workshop courses sell for $520 and the opening courses for $225 in the Dojo shop. ${VALUE_FOOTNOTE}`,
 };
