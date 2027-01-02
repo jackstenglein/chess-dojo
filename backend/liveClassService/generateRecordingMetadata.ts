@@ -2,7 +2,7 @@ import axios from 'axios';
 import { z } from 'zod';
 import { MeetingInfo } from './meetingInfo';
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-flash-latest';
 const MAX_CHAT_TRANSCRIPT_CHARS = 30_000;
 
 const recordingMetadataSchema = z.object({
