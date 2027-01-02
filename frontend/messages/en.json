@@ -60,7 +60,13 @@
             "coachBio": "Coach Bio",
             "coachBioHelper": "An optional coaching-specific bio. If included, it will be displayed on the coaching page and on the coach tab on your profile. If not included, the coaching page will use your regular bio and the coach tab on your profile will not have an additional bio.",
             "pictureTooLarge": "Profile picture must be 9MB or smaller",
-            "fileReadError": "Failed to read the file."
+            "fileReadError": "Failed to read the file.",
+            "signInTitle": "Sign-in Method",
+            "signedInWithGoogle": "Signed in with Google",
+            "signedInWithApple": "Signed in with Apple",
+            "signedInWithEmail": "Signed in with Email & Password",
+            "managedByProvider": "Your login is managed by {provider}.",
+            "resetPassword": "Reset password"
         },
         "ratings": {
             "heading": "Ratings",

@@ -60,7 +60,13 @@
             "coachBio": "Trainer Bio",
             "coachBioHelper": "Eine optionale Coach-Bio. Falls vorhanden, wird sie auf der Coach-Seite und im Coach-Tab in deinem Profil angezeigt. Falls nicht vorhanden, verwendet die Coach-Seite deine normale Bio, und im Coach-Tab in deinem Profil wird keine zusätzliche Bio angezeigt.",
             "pictureTooLarge": "Profilbild muss 9MB oder kleiner sein",
-            "fileReadError": "Fehler beim Lesen der Datei."
+            "fileReadError": "Fehler beim Lesen der Datei.",
+            "signInTitle": "Anmeldemethode",
+            "signedInWithGoogle": "Mit Google angemeldet",
+            "signedInWithApple": "Mit Apple angemeldet",
+            "signedInWithEmail": "Mit E-Mail und Passwort angemeldet",
+            "managedByProvider": "Deine Anmeldung wird von {provider} verwaltet.",
+            "resetPassword": "Passwort zurücksetzen"
         },
         "ratings": {
             "heading": "Bewertungen",

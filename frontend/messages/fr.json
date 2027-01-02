@@ -60,7 +60,13 @@
             "coachBio": "Bio d'entraîneur",
             "coachBioHelper": "Une bio spécifique à l'entraînement, facultative. Si elle est renseignée, elle s'affichera sur la page d'entraînement et dans l'onglet entraîneur de ton profil. Si elle n'est pas renseignée, la page d'entraînement utilisera ta bio habituelle et l'onglet entraîneur de ton profil n'aura pas de bio supplémentaire.",
             "pictureTooLarge": "La photo de profil doit faire 9 Mo ou moins",
-            "fileReadError": "Échec de la lecture du fichier."
+            "fileReadError": "Échec de la lecture du fichier.",
+            "signInTitle": "Méthode de connexion",
+            "signedInWithGoogle": "Connecté avec Google",
+            "signedInWithApple": "Connecté avec Apple",
+            "signedInWithEmail": "Connecté avec e-mail et mot de passe",
+            "managedByProvider": "Votre connexion est gérée par {provider}.",
+            "resetPassword": "Réinitialiser le mot de passe"
         },
         "ratings": {
             "heading": "Classements",

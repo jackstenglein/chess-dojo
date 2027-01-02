@@ -26,12 +26,22 @@ export function ResetProgressButton() {
                 severity='warning'
                 variant='outlined'
                 icon={<WarningIcon />}
+                sx={{
+                    alignItems: { xs: 'flex-start', sm: 'center' },
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    '& .MuiAlert-action': {
+                        pt: { xs: 1, sm: 0 },
+                        pl: { xs: 0, sm: 2 },
+                        flexShrink: 0,
+                    },
+                }}
                 action={
                     <Button
                         color='error'
                         data-testid='reset-progress-open-button'
                         onClick={() => setOpen(true)}
                         startIcon={<RestartAltIcon />}
+                        sx={{ whiteSpace: 'nowrap' }}
                     >
                         Reset Progress
                     </Button>

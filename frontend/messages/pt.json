@@ -60,7 +60,13 @@
             "coachBio": "Bio de treinador",
             "coachBioHelper": "Uma bio opcional específica para treinamento. Se incluída, será exibida na página de treinamento e na aba de treinador do seu perfil. Se não for incluída, a página de treinamento usará sua bio normal e a aba de treinador do seu perfil não terá uma bio adicional.",
             "pictureTooLarge": "A foto de perfil deve ter no máximo 9 MB",
-            "fileReadError": "Não foi possível ler o arquivo."
+            "fileReadError": "Não foi possível ler o arquivo.",
+            "signInTitle": "Método de login",
+            "signedInWithGoogle": "Conectado com o Google",
+            "signedInWithApple": "Conectado com a Apple",
+            "signedInWithEmail": "Conectado com e-mail e senha",
+            "managedByProvider": "Seu login é gerenciado por {provider}.",
+            "resetPassword": "Redefinir senha"
         },
         "ratings": {
             "heading": "Ratings",
