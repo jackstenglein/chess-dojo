@@ -1,7 +1,28 @@
 import { Chess, Move } from '@jackstenglein/chess';
 import { COVERAGE_MIN_GAMES, COVERAGE_X_PERCENT } from './config';
 import { ignoredGapKey, OpeningColor } from './database';
-import { normalizeOpeningFen, siblingMoves } from './pgnStats';
+import { normalizeOpeningFen, parseOpeningTree, siblingMoves } from './pgnStats';
+
+/** A parsed tree, or a PGN that still needs parsing. */
+export interface OpeningTreeSource {
+    pgn?: string;
+    chess?: Chess;
+}
+
+/**
+ * Returns the caller's parsed tree, or parses `pgn` once for this call.
+ * Empty when neither source has moves.
+ */
+function resolveOpeningTree(source: OpeningTreeSource): Chess | null {
+    if (source.chess) {
+        return source.chess;
+    }
+    const trimmed = source.pgn?.trim();
+    if (!trimmed) {
+        return null;
+    }
+    return parseOpeningTree(trimmed);
+}
 
 /** True when an optional ply cap is set and this ply is at/past it. */
 function pastMaxPly(ply: number, maxPly: number | undefined): boolean {
@@ -298,7 +319,8 @@ function findMoveFromFen(chess: Chess, fen: string, san: string): Move | null {
  * Empty target → completion 1 (nothing below needs covering).
  */
 export function subtreeCompletion(params: {
-    pgn: string;
+    pgn?: string;
+    chess?: Chess;
     color: OpeningColor;
     fen: string;
     san: string;
@@ -317,12 +339,11 @@ export function subtreeCompletion(params: {
     xPercent?: number;
     minGames?: number;
 }): SubtreeCompletion {
-    const trimmed = params.pgn.trim();
-    if (!trimmed || maxPlyDisabled(params.maxPly)) {
+    const chess = resolveOpeningTree(params);
+    if (!chess || maxPlyDisabled(params.maxPly)) {
         return { coveredWeight: 0, targetWeight: 0, completion: 1 };
     }
 
-    const chess = new Chess({ pgn: trimmed });
     const root = findMoveFromFen(chess, params.fen, params.san);
     if (!root) {
         return { coveredWeight: 0, targetWeight: 0, completion: 1 };
@@ -452,7 +473,8 @@ export function listCoverageMovesAtPosition(params: {
     pathReach?: number;
     /** Tree context for covered-row completion bars. */
     subtree?: {
-        pgn: string;
+        pgn?: string;
+        chess?: Chess;
         color: OpeningColor;
         /** Optional; omit for unlimited depth. */
         maxPly?: number;
@@ -653,7 +675,8 @@ export type ScannedOpponentNode = OpponentNode & {
  * Fetches are sequential; callers should supply a cached `fetchExplorerMoves`.
  */
 export function scanOpponentCoverageTree(params: {
-    pgn: string;
+    pgn?: string;
+    chess?: Chess;
     color: OpeningColor;
     fetchExplorerMoves: (fen: string) => Promise<CoverageExplorerMove[]>;
     xPercent?: number;
@@ -662,14 +685,13 @@ export function scanOpponentCoverageTree(params: {
     maxPly?: number;
     shouldCancel?: () => boolean;
 }): Promise<ScannedOpponentNode[]> {
-    const trimmed = params.pgn.trim();
-    if (!trimmed || maxPlyDisabled(params.maxPly)) {
+    const chess = resolveOpeningTree(params);
+    if (!chess || maxPlyDisabled(params.maxPly)) {
         return Promise.resolve([]);
     }
 
     const xPercent = params.xPercent ?? COVERAGE_X_PERCENT;
     const minGames = params.minGames ?? COVERAGE_MIN_GAMES;
-    const chess = new Chess({ pgn: trimmed });
     const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
     const byFen = new Map<string, ScannedOpponentNode & { book: Set<string> }>();
 
@@ -774,16 +796,16 @@ export function scanOpponentCoverageTree(params: {
  * Used to seed drill sessions when SRS cards are not yet persisted.
  */
 export function collectOurNodes(params: {
-    pgn: string;
+    pgn?: string;
+    chess?: Chess;
     color: OpeningColor;
     maxPly: number;
 }): OpponentNode[] {
-    const trimmed = params.pgn.trim();
-    if (!trimmed || params.maxPly <= 0) {
+    const chess = resolveOpeningTree(params);
+    if (!chess || params.maxPly <= 0) {
         return [];
     }
 
-    const chess = new Chess({ pgn: trimmed });
     const ourSide = params.color === OpeningColor.white ? 'w' : 'b';
     const byFen = new Map<string, OpponentNode & { book: Set<string> }>();
 

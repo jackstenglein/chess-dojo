@@ -1,5 +1,6 @@
 import { OpeningColor, OpeningRepertoire, OpeningRepertoireSummary } from '@/database/openings';
 import { Chess } from '@jackstenglein/chess';
+import { parseOpeningTree } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 
 /** Session-cache entry for leave-book / first-deviation lookups. */
 export interface CachedOpeningRepertoire {
@@ -19,12 +20,7 @@ export function openingRepertoireCacheKey(owner: string, id: string): string {
     return `${owner}/${id}`;
 }
 
-function parseTree(pgn: string): Chess {
-    const trimmed = pgn.trim();
-    return trimmed ? new Chess({ pgn }) : new Chess();
-}
-
-function toCached(repertoire: OpeningRepertoire): CachedOpeningRepertoire {
+function toCached(repertoire: OpeningRepertoire, chess?: Chess): CachedOpeningRepertoire {
     return {
         owner: repertoire.owner,
         id: repertoire.id,
@@ -32,7 +28,7 @@ function toCached(repertoire: OpeningRepertoire): CachedOpeningRepertoire {
         active: repertoire.active,
         pgn: repertoire.pgn,
         updatedAt: repertoire.updatedAt,
-        chess: parseTree(repertoire.pgn),
+        chess: chess ?? parseOpeningTree(repertoire.pgn),
     };
 }
 
@@ -76,13 +72,17 @@ export function createOpeningRepertoireCacheStore() {
     const upsert = (
         username: string,
         repertoire: OpeningRepertoire,
+        chess?: Chess,
     ): CachedOpeningRepertoire | null => {
         if (!repertoire.active) {
             remove(username, repertoire.owner, repertoire.id);
             return null;
         }
-        const entry = toCached(repertoire);
-        userMap(username).set(openingRepertoireCacheKey(repertoire.owner, repertoire.id), entry);
+        const key = openingRepertoireCacheKey(repertoire.owner, repertoire.id);
+        const existing = userMap(username).get(key);
+        const tree = chess ?? (existing?.pgn === repertoire.pgn ? existing.chess : undefined);
+        const entry = toCached(repertoire, tree);
+        userMap(username).set(key, entry);
         return entry;
     };
 

@@ -33,6 +33,7 @@ import {
 } from '@jackstenglein/chess-dojo-common/src/openings/coverageNavigate';
 import {
     normalizeOpeningFen,
+    parseOpeningTree,
     siblingMoves,
 } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 import {
@@ -60,7 +61,7 @@ const LIVE_PGN_DEBOUNCE_MS = 400;
 
 interface CoveragePanelProps {
     repertoire: OpeningRepertoire;
-    onUpdated: (repertoire: OpeningRepertoire) => void;
+    onUpdated: (repertoire: OpeningRepertoire, chess?: Chess) => void;
     /** Called after from-course merge so the parent can refresh move-budget totals. */
     onBudgetUpdated?: (data: { colorMoveCount: number; colorCap: number | null }) => void;
     /** Lichess explorer moves for a FEN (cohort rating brackets; cached by caller). */
@@ -235,7 +236,7 @@ export default function CoveragePanel({
     // The previous scan stays visible until the new one completes.
     useEffect(() => {
         const key = `${repertoire.owner}/${repertoire.id}|${livePgn}|${xPercent}|${COVERAGE_MIN_GAMES}|${scanNonce}`;
-        if (!livePgn.trim()) {
+        if (!chess?.firstMove() && !livePgn.trim()) {
             scanKeyRef.current = key;
             setScan([]);
             setScannedPgn('');
@@ -253,7 +254,8 @@ export default function CoveragePanel({
         void (async () => {
             try {
                 const nodes = await scanOpponentCoverageTree({
-                    pgn: livePgn,
+                    chess: chess ?? undefined,
+                    pgn: chess ? undefined : livePgn,
                     color: repertoire.color,
                     fetchExplorerMoves,
                     xPercent,
@@ -301,7 +303,13 @@ export default function CoveragePanel({
         xPercent,
         fetchExplorerMoves,
         scanNonce,
+        chess,
     ]);
+
+    const scannedChess = useMemo(
+        () => (scannedPgn.trim() ? parseOpeningTree(scannedPgn) : null),
+        [scannedPgn],
+    );
 
     const treeMaps = useMemo(() => {
         if (scan.length === 0 || !scannedPgn.trim()) {
@@ -490,7 +498,8 @@ export default function CoveragePanel({
             positionGames: scanned.positionGames,
             pathReach: node.pathReach,
             subtree: {
-                pgn: scannedPgn,
+                chess: scannedChess ?? undefined,
+                pgn: scannedChess ? undefined : scannedPgn,
                 color: repertoire.color,
                 explorerByFen: treeMaps.explorerByFen,
                 positionGamesByFen: treeMaps.positionGamesByFen,
@@ -505,6 +514,7 @@ export default function CoveragePanel({
         dismissed,
         xPercent,
         scannedPgn,
+        scannedChess,
         repertoire.color,
     ]);
 
@@ -639,7 +649,7 @@ export default function CoveragePanel({
                 pgn,
                 expectedUpdatedAt: repertoire.updatedAt,
             });
-            onUpdated(resp.data.repertoire);
+            onUpdated(resp.data.repertoire, chess);
             onBudgetUpdated?.({
                 colorMoveCount: resp.data.colorMoveCount,
                 colorCap: resp.data.colorCap,

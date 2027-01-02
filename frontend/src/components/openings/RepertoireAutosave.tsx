@@ -6,7 +6,7 @@ import { RequestSnackbar, useRequest } from '@/api/Request';
 import { useDebounce } from '@/board/pgn/boardTools/boardButtons/StatusIcon';
 import { useChess } from '@/board/pgn/PgnBoard';
 import { OpeningRepertoire } from '@/database/openings';
-import { EventType as ChessEventType, Event } from '@jackstenglein/chess';
+import { Chess, EventType as ChessEventType, Event } from '@jackstenglein/chess';
 import { CloudDone, CloudOff } from '@mui/icons-material';
 import { Box, CircularProgress, IconButton, Tooltip } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
@@ -14,11 +14,14 @@ import { useEffect, useRef, useState } from 'react';
 interface RepertoireAutosaveProps {
     repertoire: OpeningRepertoire;
     /** Called after a successful autosave. */
-    onSaved: (data: {
-        repertoire: OpeningRepertoire;
-        colorMoveCount: number;
-        colorCap: number | null;
-    }) => void;
+    onSaved: (
+        data: {
+            repertoire: OpeningRepertoire;
+            colorMoveCount: number;
+            colorCap: number | null;
+        },
+        chess?: Chess,
+    ) => void;
 }
 
 /**
@@ -69,11 +72,14 @@ export default function RepertoireAutosave({ repertoire, onSaved }: RepertoireAu
                     updatedAtRef.current = resp.data.repertoire.updatedAt;
                     initialPgnRef.current = pgnText;
                     request.onSuccess();
-                    onSaved({
-                        repertoire: resp.data.repertoire,
-                        colorMoveCount: resp.data.colorMoveCount,
-                        colorCap: resp.data.colorCap,
-                    });
+                    onSaved(
+                        {
+                            repertoire: resp.data.repertoire,
+                            colorMoveCount: resp.data.colorMoveCount,
+                            colorCap: resp.data.colorCap,
+                        },
+                        chess,
+                    );
                     setHasChanges(chess?.renderPgn() !== pgnText);
                 } catch (err) {
                     request.onFailure(err);

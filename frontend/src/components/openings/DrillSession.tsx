@@ -10,8 +10,12 @@ import { Status } from '@/board/puzzle/PuzzleBoard';
 import { Link } from '@/components/navigation/Link';
 import { OpeningColor, OpeningRepertoire, OpeningSrsReviewItem } from '@/database/openings';
 import LoadingPage from '@/loading/LoadingPage';
+import { Chess } from '@jackstenglein/chess';
 import { collectOurNodes } from '@jackstenglein/chess-dojo-common/src/openings/coverage';
-import { bookSansAtFen } from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
+import {
+    bookSansOnTree,
+    parseOpeningTree,
+} from '@jackstenglein/chess-dojo-common/src/openings/pgnStats';
 import { Alert, Box, Button, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -37,8 +41,8 @@ interface DrillItem {
     color: OpeningColor;
     fen: string;
     bookSans: string[];
-    /** Full repertoire PGN for comment lookup / pause-if-comments. */
-    pgn: string;
+    /** Parsed repertoire tree for comment lookup / pause-if-comments. */
+    chess: Chess;
 }
 
 type GradedItem = OpeningSrsReviewItem & {
@@ -102,6 +106,7 @@ export default function DrillSession() {
     /** Wall-clock when the position timer was frozen (effective pause + solved). */
     const positionFrozenAt = useRef<number | null>(null);
     const pgnCache = useRef(new Map<string, OpeningRepertoire>());
+    const treeCache = useRef(new Map<string, Chess>());
     const [nowMs, setNowMs] = useState(() => Date.now());
 
     useEffect(() => {
@@ -157,19 +162,25 @@ export default function DrillSession() {
                 const loadRep = async (owner: string, id: string) => {
                     const key = `${owner}/${id}`;
                     const cached = pgnCache.current.get(key);
-                    if (cached) {
-                        return cached;
+                    const cachedTree = treeCache.current.get(key);
+                    if (cached && cachedTree) {
+                        return { repertoire: cached, chess: cachedTree };
                     }
                     const resp = await api.getOpening(owner, id);
+                    const chess = parseOpeningTree(resp.data.repertoire.pgn);
                     pgnCache.current.set(key, resp.data.repertoire);
-                    return resp.data.repertoire;
+                    treeCache.current.set(key, chess);
+                    return { repertoire: resp.data.repertoire, chess };
                 };
 
                 const items: DrillItem[] = [];
 
                 for (const card of dueCards) {
-                    const rep = await loadRep(card.repertoireOwner, card.repertoireId);
-                    const bookSans = bookSansAtFen(rep.pgn, card.fen);
+                    const { repertoire: rep, chess } = await loadRep(
+                        card.repertoireOwner,
+                        card.repertoireId,
+                    );
+                    const bookSans = bookSansOnTree(chess, card.fen);
                     if (bookSans.length === 0) {
                         continue;
                     }
@@ -180,7 +191,7 @@ export default function DrillSession() {
                         color: card.color ?? rep.color,
                         fen: card.fen,
                         bookSans,
-                        pgn: rep.pgn,
+                        chess,
                     });
                     if (items.length >= MAX_SESSION_CARDS) {
                         break;
@@ -195,9 +206,9 @@ export default function DrillSession() {
                         reps = reps.filter((r) => r.owner === filterOwner && r.id === filterId);
                     }
                     for (const summary of reps) {
-                        const rep = await loadRep(summary.owner, summary.id);
+                        const { repertoire: rep, chess } = await loadRep(summary.owner, summary.id);
                         const nodes = collectOurNodes({
-                            pgn: rep.pgn,
+                            chess,
                             color: rep.color,
                             maxPly: 40,
                         });
@@ -212,7 +223,7 @@ export default function DrillSession() {
                                 color: rep.color,
                                 fen: node.fen,
                                 bookSans: node.bookSans,
-                                pgn: rep.pgn,
+                                chess,
                             });
                             if (items.length >= MAX_SESSION_CARDS) {
                                 break;
@@ -511,7 +522,7 @@ export default function DrillSession() {
                                 bookSans={current.bookSans}
                                 onGraded={onGraded}
                                 pauseMode={pauseMode}
-                                repertoirePgn={current.pgn}
+                                repertoireChess={current.chess}
                                 nextFen={cards[index + 1]?.fen}
                                 boardSize={boardSize}
                                 onStatusChange={onStatusChange}

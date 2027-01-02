@@ -110,19 +110,22 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const isOwner = accessRole === OpeningCallerRole.enum.OWNER;
 
     /** Metadata-only updates (autosave, dismiss gaps, share) — do not touch boardSource. */
-    const onRepertoireMetaUpdated = (next: OpeningRepertoire) => {
+    const onRepertoireMetaUpdated = (next: OpeningRepertoire, chess?: Chess) => {
         setRepertoire(next);
         if (user) {
-            upsertCachedOpeningRepertoire(user.username, next);
+            upsertCachedOpeningRepertoire(user.username, next, chess);
         }
     };
 
-    const onAutosaved = (data: {
-        repertoire: OpeningRepertoire;
-        colorMoveCount: number;
-        colorCap: number | null;
-    }) => {
-        onRepertoireMetaUpdated(data.repertoire);
+    const onAutosaved = (
+        data: {
+            repertoire: OpeningRepertoire;
+            colorMoveCount: number;
+            colorCap: number | null;
+        },
+        chess?: Chess,
+    ) => {
+        onRepertoireMetaUpdated(data.repertoire, chess);
         setColorMoveCount(data.colorMoveCount);
         setColorCap(data.colorCap);
     };
