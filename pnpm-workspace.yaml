@@ -21,7 +21,7 @@ catalog:
   prettier-plugin-organize-imports: ^4.3.0
   rrule: ^2.8.1
   stripe: ^17.5.0
-  typescript-eslint: ^8.70.1
+  typescript-eslint: ^8.79.0
   uuid: ^14.0.2
   vitest: ^5.1.2
   zod: ^4.5.4
