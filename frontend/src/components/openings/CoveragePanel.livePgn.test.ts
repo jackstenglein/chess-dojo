@@ -23,20 +23,19 @@ describe('coverage scan of the live editor tree', () => {
         const persisted = '1. e4 e5 *';
         const chess = new Chess({ pgn: persisted });
         chess.move('Nf3', { previousMove: chess.lastMove() });
-        const live = chess.renderPgn();
-        expect(live).not.toBe(persisted);
 
-        const scan = (pgn: string) =>
+        const persistedChess = new Chess({ pgn: persisted });
+        const scan = (tree: Chess) =>
             scanOpponentCoverageTree({
-                pgn,
+                chess: tree,
                 color: OpeningColor.white,
                 fetchExplorerMoves: explorer,
                 xPercent: 1,
                 minGames: 1,
             });
 
-        const persistedNodes = await scan(persisted);
-        const liveNodes = await scan(live);
+        const persistedNodes = await scan(persistedChess);
+        const liveNodes = await scan(chess);
 
         expect(persistedNodes.map((n) => n.fen)).not.toContain(afterNf3);
         expect(liveNodes.map((n) => n.fen)).toContain(afterNf3);

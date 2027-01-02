@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
     getUser: vi.fn(),
     sumColorMoveCount: vi.fn(),
     listOwnedRepertoires: vi.fn(),
+    writeRepertoirePgn: vi.fn(),
+    deleteRepertoirePgn: vi.fn(),
 }));
 
 vi.mock('./database', async (importOriginal) => {
@@ -24,6 +26,11 @@ vi.mock('./database', async (importOriginal) => {
         listOwnedRepertoires: mocks.listOwnedRepertoires,
     };
 });
+
+vi.mock('./pgnStorage', () => ({
+    writeRepertoirePgn: mocks.writeRepertoirePgn,
+    deleteRepertoirePgn: mocks.deleteRepertoirePgn,
+}));
 
 function event(body: object, username = 'alice'): APIGatewayProxyEventV2 {
     return {
@@ -39,6 +46,8 @@ beforeEach(() => {
     mocks.sumColorMoveCount.mockResolvedValue(0);
     mocks.dynamoSend.mockResolvedValue({});
     mocks.listOwnedRepertoires.mockResolvedValue([]);
+    mocks.writeRepertoirePgn.mockResolvedValue(undefined);
+    mocks.deleteRepertoirePgn.mockResolvedValue(undefined);
 });
 
 describe('create handler', () => {
@@ -62,6 +71,10 @@ describe('create handler', () => {
         expect(body.colorCap).toBe(FREE_MOVE_CAP_PER_COLOR);
         expect(body.accessRole).toBe('OWNER');
         expect(mocks.dynamoSend).toHaveBeenCalled();
+        expect(mocks.writeRepertoirePgn).toHaveBeenCalledWith('alice', expect.any(String), '');
+        const put = mocks.dynamoSend.mock.calls[0][0];
+        expect(put.input.Item.pgn).toBeUndefined();
+        expect(put.input.Item.pgnInS3).toEqual({ BOOL: true });
     });
 
     it('allows private visibility for free users', async () => {

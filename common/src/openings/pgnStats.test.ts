@@ -2,8 +2,10 @@ import { Chess } from '@jackstenglein/chess';
 import { describe, expect, it } from 'vitest';
 import {
     bookSansAtFen,
+    bookSansOnTree,
     countMovesInPgn,
     normalizeOpeningFen,
+    parseOpeningTree,
     siblingMoves,
     siblingSans,
 } from './pgnStats';
@@ -38,6 +40,14 @@ describe('bookSansAtFen', () => {
 
     it('returns empty for unknown fen', () => {
         expect(bookSansAtFen('1. e4 e5 *', '8/8/8/8/8/8/8/8 w - - 0 1')).toEqual([]);
+    });
+
+    it('reads book SANs from an already parsed tree', () => {
+        const fenAfterE4 = normalizeOpeningFen(
+            'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+        );
+        const chess = parseOpeningTree('1. e4 e5 (1... c5) 2. Nf3 *');
+        expect(bookSansOnTree(chess, fenAfterE4).sort()).toEqual(['c5', 'e5']);
     });
 });
 

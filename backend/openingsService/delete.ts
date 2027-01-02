@@ -12,6 +12,7 @@ import {
 } from '../directoryService/api';
 import { requireOwner } from './access';
 import { dynamo, fetchRepertoire, repertoiresTable } from './database';
+import { deleteRepertoirePgn } from './pgnStorage';
 import { deleteAllShareRows } from './shareIndex';
 
 const deletePathSchema = OpeningRepertoireSchema.pick({ owner: true, id: true });
@@ -44,6 +45,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             }),
         );
         await deleteAllShareRows(repertoire);
+        await deleteRepertoirePgn(owner, id);
 
         return success({ repertoire });
     } catch (err) {

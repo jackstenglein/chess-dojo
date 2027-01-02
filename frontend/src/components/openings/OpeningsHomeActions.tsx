@@ -6,6 +6,7 @@ import { RequestSnackbar, useRequest } from '@/api/Request';
 import { Link } from '@/components/navigation/Link';
 import { OpeningColor, OpeningRepertoireResponse } from '@/database/openings';
 import { OrDivider } from '@/games/import/OrDivider';
+import { useRouter } from '@/i18n/navigation';
 import UpsellDialog, { RestrictedAction } from '@/upsell/UpsellDialog';
 import { OpeningPgnMergeError } from '@jackstenglein/chess-dojo-common/src/openings/mergePgn';
 import { Clear } from '@mui/icons-material';
@@ -50,6 +51,7 @@ export interface OpeningsHomeActionsProps {
  */
 export default function OpeningsHomeActions({ onCreated }: OpeningsHomeActionsProps) {
     const api = useApi();
+    const router = useRouter();
     const createRequest = useRequest();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [createOpen, setCreateOpen] = useState(false);
@@ -111,6 +113,7 @@ export default function OpeningsHomeActions({ onCreated }: OpeningsHomeActionsPr
                 createRequest.onSuccess();
                 closeCreateDialog();
                 onCreated?.(resp.data);
+                router.push(`/openings/${resp.data.repertoire.owner}/${resp.data.repertoire.id}`);
             })
             .catch(onCreateFailure);
     };
