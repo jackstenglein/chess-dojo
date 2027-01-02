@@ -277,8 +277,8 @@ importers:
   frontend:
     dependencies:
       '@aws-amplify/adapter-nextjs':
-        specifier: ^1.7.3
-        version: 1.7.3(aws-amplify@6.20.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))
+        specifier: ^1.8.2
+        version: 1.8.2(aws-amplify@6.20.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))
       '@dotenvx/dotenvx':
         specifier: ^2.31.1
         version: 2.31.1
@@ -559,10 +559,10 @@ packages:
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
 
-  '@aws-amplify/adapter-nextjs@1.7.3':
-    resolution: {integrity: sha512-MUPCj3xawjIsEem0ppvRxtAzIsUK5UWB4zNCw0+6g21Rn8ZpIMTJ8JWQViHAnNGqmJXaGOsYxaIn7JDIc+/5kA==}
+  '@aws-amplify/adapter-nextjs@1.8.2':
+    resolution: {integrity: sha512-cJET3Cm62kxmf0nQkIibodWXSOo4O/ZNoU0Jar8GKg3V0O9LMdvoge3JiVNg8ImUQ2cGM+V3FSK9Q+63FLCpAA==}
     peerDependencies:
-      aws-amplify: ^6.16.4
+      aws-amplify: ^6.21.0
       next: '>=13.5.0 <17.0.0'
 
   '@aws-amplify/analytics@7.1.0':
@@ -7852,7 +7852,7 @@ snapshots:
 
   '@adobe/css-tools@4.5.0': {}
 
-  '@aws-amplify/adapter-nextjs@1.7.3(aws-amplify@6.20.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))':
+  '@aws-amplify/adapter-nextjs@1.8.2(aws-amplify@6.20.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))':
     dependencies:
       aws-amplify: 6.20.0
       aws-jwt-verify: 4.0.1
