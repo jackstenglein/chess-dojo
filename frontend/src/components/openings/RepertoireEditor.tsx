@@ -17,6 +17,7 @@ import {
     OpeningRepertoireResponse,
 } from '@/database/openings';
 import PgnErrorBoundary from '@/games/view/PgnErrorBoundary';
+import { useRouter } from '@/i18n/navigation';
 import LoadingPage from '@/loading/LoadingPage';
 import { Chess, FEN } from '@jackstenglein/chess';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
@@ -24,6 +25,7 @@ import { Alert, Box } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CoveragePanel from './CoveragePanel';
+import DeleteRepertoireDialog from './DeleteRepertoireDialog';
 import { upsertCachedOpeningRepertoire } from './openingRepertoireCache';
 import RepertoireAutosave from './RepertoireAutosave';
 import RepertoireTimeLogger from './RepertoireTimeLogger';
@@ -63,6 +65,7 @@ const editorTabs = [
  */
 export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const api = useApi();
+    const router = useRouter();
     const { user, status: authStatus } = useAuth();
     const searchParams = useSearchParams();
     const request = useRequest<OpeningRepertoireResponse>();
@@ -71,6 +74,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
     const [colorCap, setColorCap] = useState<number | null>(null);
     const [colorMoveCount, setColorMoveCount] = useState(0);
     const [shareOpen, setShareOpen] = useState(searchParams.get('mode') === 'share');
+    const [deleteOpen, setDeleteOpen] = useState(false);
     /** Stable PgnBoard input — only set on load; autosave / from-course must not remount. */
     const [boardSource, setBoardSource] = useState<BoardSource | null>(null);
     const boardSourceKeyRef = useRef('');
@@ -152,6 +156,7 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     accessRole={accessRole}
                     isOwner={isOwner}
                     onShare={() => setShareOpen(true)}
+                    onDelete={() => setDeleteOpen(true)}
                 />
             ),
         };
@@ -244,6 +249,17 @@ export default function RepertoireEditor({ owner, id }: RepertoireEditorProps) {
                     onClose={() => setShareOpen(false)}
                     onUpdated={onRepertoireMetaUpdated}
                     requiresUpsell={colorCap !== null}
+                />
+            )}
+            {isOwner && (
+                <DeleteRepertoireDialog
+                    open={deleteOpen}
+                    repertoire={repertoire}
+                    onClose={() => setDeleteOpen(false)}
+                    onDeleted={() => {
+                        setDeleteOpen(false);
+                        router.push('/openings');
+                    }}
                 />
             )}
         </Box>

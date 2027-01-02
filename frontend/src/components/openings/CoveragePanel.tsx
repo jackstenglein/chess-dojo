@@ -71,6 +71,7 @@ interface CoveragePanelProps {
     accessRole?: OpeningCallerRole;
     isOwner: boolean;
     onShare: () => void;
+    onDelete: () => void;
 }
 
 interface NodeScan {
@@ -147,6 +148,7 @@ export default function CoveragePanel({
     accessRole,
     isOwner,
     onShare,
+    onDelete,
 }: CoveragePanelProps) {
     const api = useApi();
     const { chess, board } = useChess();
@@ -730,6 +732,17 @@ export default function CoveragePanel({
                     {canEdit && (
                         <Button variant='outlined' size='small' onClick={() => setImportOpen(true)}>
                             Import
+                        </Button>
+                    )}
+                    {isOwner && (
+                        <Button
+                            variant='outlined'
+                            size='small'
+                            color='error'
+                            onClick={onDelete}
+                            data-testid='delete-repertoire-button'
+                        >
+                            Delete
                         </Button>
                     )}
                 </Stack>
