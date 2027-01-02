@@ -424,8 +424,8 @@ importers:
         specifier: ^9.1.2
         version: 9.1.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react-resizable:
-        specifier: ^4.0.2
-        version: 4.0.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: ^5.0.0
+        version: 5.0.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react-virtuoso:
         specifier: ^4.18.28
         version: 4.18.28(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -6590,11 +6590,15 @@ packages:
     peerDependencies:
       react: ^19.2.8
 
-  react-draggable@4.7.0:
-    resolution: {integrity: sha512-kTpANmKWVnFXiZ76Ag2ZowiFStuBYnJ606PI1TbUsOg29/400/JNIxI9+CuenhiAqFuXWJffz6F4UI3R51kUug==}
+  react-draggable@5.0.0:
+    resolution: {integrity: sha512-lP1enxAHwAPZZw7Lu/WhuPJKTbSTZAMW/CsR1o6d1d82OMyHodTTjdQQ8eYZFk5B1a0Gm4BlFXkTc21/gZZuXg==}
     peerDependencies:
+      '@types/react': '>= 16.3.0'
       react: '>= 16.3.0'
       react-dom: '>= 16.3.0'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   react-ga4@3.0.1:
     resolution: {integrity: sha512-GyCc01bSheWXjzGDyHsXMOqk/SP5Cf/JrcJTg4hcpKx4eeSwaJKpJUc+ipF4ffLTZkmabmf3ZGBv4OKHTXNXyA==}
@@ -6642,8 +6646,8 @@ packages:
       react: ^16.8.0 || ^17 || ^18 || ^19
       react-dom: ^16.8.0 || ^17 || ^18 || ^19
 
-  react-resizable@4.0.2:
-    resolution: {integrity: sha512-jZD9ghYRmyJCw0+awYctSZ+9pmX1WXQvzDrTovELYc8obC/BShTI2r4c14LIVzeQ+vJZNb0yKM7bG2eqv7Vfyg==}
+  react-resizable@5.0.0:
+    resolution: {integrity: sha512-+QOIQX4p9ieQN4RrulwIjaCx3ApE5eWjsrxcbZwL1788tyom4cQUhEkcnVG7Lkd7cYU2A1TIO8SFseasL/BTcQ==}
     peerDependencies:
       react: '>= 16.3'
       react-dom: '>= 16.3'
@@ -14975,12 +14979,12 @@ snapshots:
       react: 19.2.8
       scheduler: 0.27.0
 
-  react-draggable@4.7.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+  react-draggable@5.0.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
-      clsx: 2.1.1
-      prop-types: 15.8.1
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
+    optionalDependencies:
+      '@types/react': 19.2.18
 
   react-ga4@3.0.1: {}
 
@@ -15045,12 +15049,13 @@ snapshots:
       react-dom: 19.2.8(react@19.2.8)
       svg-partial-circle: 1.0.0
 
-  react-resizable@4.0.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+  react-resizable@5.0.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
-      prop-types: 15.8.1
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
-      react-draggable: 4.7.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react-draggable: 5.0.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+    transitivePeerDependencies:
+      - '@types/react'
 
   react-transition-group@4.4.5(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
