@@ -196,15 +196,22 @@ export interface TacticsRatingComponent {
 
 /**
  * Converts a Dojo Rush all-time best score into a Dojo tactics rating.
- * A score of 7 corresponds to the 300-400 cohort midpoint (350), increasing by
- * 100 per point (8 -> 450, 9 -> 550, ...) and stepping down by 100 below 7
- * down to a floor of 0 (6 -> 250, 5 -> 150, 4 -> 50, <= 3 -> 0).
+ * Scores up to 23 (all cohorts below 2000, up through 1900-2000 midpoint 1950)
+ * remain linear at 100 points per puzzle (`Math.max(0, score * 100 - 350)`).
+ * Above 23, the upper end tapers cleanly through 35 -> 2400 (+37.5/puzzle) and
+ * 40 -> 2750 (+70/puzzle) so top scores don't inflate into the 3000s.
  *
  * @param score The user's best Dojo Rush score.
  * @returns The corresponding Dojo Rush tactics rating.
  */
 export function dojoRushScoreToRating(score: number): number {
-    return Math.max(0, score * 100 - 350);
+    if (score <= 23) {
+        return Math.max(0, score * 100 - 350);
+    }
+    if (score <= 35) {
+        return Math.round(1950 + (score - 23) * 37.5);
+    }
+    return Math.round(2400 + (score - 35) * 70);
 }
 
 /**
